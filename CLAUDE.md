@@ -70,9 +70,11 @@ src/main/        Processus principal (Node). Un fichier = une responsabilité.
 src/preload/     contextBridge → window.api (fonctions IPC explicites uniquement)
 src/renderer/    Interface React (App.tsx, components/, input/ clavier+manette)
   components/GameDetails.tsx Panneau de détails (clic sur la boîte du centre, touche I, bouton RB) : jeu à gauche, fiche + succès à droite
+  components/LibraryManager.tsx « Gérer » : suppression en masse (groupes, cases à cocher, Maj+clic) ; mode sélection sur l'étagère dans App.tsx
 src/shared/      types.ts (types communs) et ipc.ts (noms des canaux IPC)
   launch.ts        Règles de lancement communes (launchedByStore, storeName…)
   duplicates.ts    Doublons (même nom = même jeu : une seule boîte affichée, rien supprimé) + origine du jeu
+  libraryGroups.ts Groupes de la suppression en masse (non installés, ajoutés récemment, sans jaquette, doublons, origine)
 build/           Icône de l'appli
 .github/workflows/release.yml  Construit et publie l'installateur quand on pousse un tag v*
 ```

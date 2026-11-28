@@ -18,6 +18,8 @@ interface Props {
   /** Écart avec le jeu sélectionné : 0 = au centre, -1 = juste à gauche, 1 = juste à droite... */
   offset: number
   onSelect: () => void
+  /** Mode sélection (suppression en masse) : la boîte est-elle cochée ? Absent = mode normal. */
+  checked?: boolean
 }
 
 /** Inclinaison maximale (en degrés) quand la souris est au bord de la boîte. */
@@ -89,7 +91,7 @@ function useMouseTilt(enabled: boolean) {
   return { ref, onPointerMove, onPointerLeave: reset }
 }
 
-export default function GameBox({ game, offset, onSelect }: Props) {
+export default function GameBox({ game, offset, onSelect, checked }: Props) {
   const selected = offset === 0
   const distance = Math.abs(offset)
   const hue = colorFromName(game.name)
@@ -106,7 +108,12 @@ export default function GameBox({ game, offset, onSelect }: Props) {
   } as CSSProperties
 
   return (
-    <div className={`cf-item${selected ? ' selected' : ''}${game.installed === false ? ' not-installed' : ''}`} style={style}>
+    <div
+      className={`cf-item${selected ? ' selected' : ''}${game.installed === false ? ' not-installed' : ''}${
+        checked === undefined ? '' : checked ? ' select-mode checked' : ' select-mode'
+      }`}
+      style={style}
+    >
       {/* Toute la boîte est cliquable : au centre, ouvre ses détails (succès, fiche Steam…) ; sinon, la centre */}
       <div
         ref={tilt.ref}
@@ -114,7 +121,13 @@ export default function GameBox({ game, offset, onSelect }: Props) {
         onPointerMove={tilt.onPointerMove}
         onPointerLeave={tilt.onPointerLeave}
         onClick={onSelect}
-        title={selected ? `${game.name} — clic pour voir les détails` : game.name}
+        title={
+          checked !== undefined
+            ? `${game.name} — clic pour ${checked ? 'décocher' : 'cocher'}`
+            : selected
+              ? `${game.name} — clic pour voir les détails`
+              : game.name
+        }
       >
         {/* Enveloppe qui fait flotter doucement la boîte du centre */}
         <div className="box-float">
@@ -150,6 +163,8 @@ export default function GameBox({ game, offset, onSelect }: Props) {
               {isNewGame(game.addedAt) && <span className="box-badge-new">NOUVEAU</span>}
               {/* Jeu de la bibliothèque Steam pas installé : jaquette grisée + badge */}
               {game.installed === false && <span className="box-badge-not-installed">NON INSTALLÉ</span>}
+              {/* Mode sélection : case cochée ou non en haut à gauche */}
+              {checked !== undefined && <span className="box-check">{checked ? '✓' : ''}</span>}
             </div>
           </div>
         </div>

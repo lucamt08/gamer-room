@@ -1729,3 +1729,114 @@ html.overlay-window body {
   transform: scale(1.06);
   box-shadow: 0 0 24px rgba(111, 168, 255, 0.45);
 }
+
+/* ==========================================================================
+   Suppression en masse : fenêtre « Gérer la bibliothèque » + mode sélection
+   ========================================================================== */
+
+/* Boutons des groupes (Non installés, Sans jaquette…) */
+.lib-groups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.lib-group {
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.lib-group:hover,
+.lib-group:focus-visible {
+  border-color: var(--accent);
+}
+
+.lib-group.active {
+  border-color: var(--danger);
+  background: rgba(255, 84, 112, 0.14);
+}
+
+.lib-group-count {
+  margin-left: 4px;
+  color: var(--muted);
+}
+
+.lib-search {
+  flex: 1;
+  min-width: 0;
+}
+
+.lib-list {
+  max-height: 42vh;
+}
+
+/* Petite jaquette dans la liste */
+.lib-thumb {
+  flex: none;
+  width: 26px;
+  height: 39px;
+  border-radius: 3px;
+  object-fit: cover;
+}
+
+.lib-thumb-empty {
+  background: var(--panel);
+}
+
+.lib-empty {
+  padding: 12px;
+}
+
+/* Encadré de confirmation avant de supprimer */
+.lib-confirm {
+  margin: 8px 0;
+  padding: 12px 14px;
+  border: 1px solid var(--danger);
+  border-radius: 8px;
+  background: rgba(255, 84, 112, 0.08);
+}
+
+.lib-confirm p {
+  margin: 6px 0 0;
+}
+
+/* Mode sélection sur l'étagère : case en haut à gauche de chaque jaquette */
+.box-check {
+  position: absolute;
+  z-index: 4;
+  top: 8px;
+  left: 8px;
+  width: 26px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.cf-item.checked .box-check {
+  border-color: var(--danger);
+  background: var(--danger);
+}
+
+/* Jeu coché : liseré rouge autour de la jaquette */
+.cf-item.checked .box-front {
+  outline: 3px solid var(--danger);
+  outline-offset: -3px;
+}
+
+.select-bar {
+  border-top: 1px solid var(--danger);
+}

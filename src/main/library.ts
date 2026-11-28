@@ -200,3 +200,20 @@ export function removeGame(id: string): void {
   games = load().filter((g) => g.id !== id)
   save()
 }
+
+/**
+ * Supprime plusieurs jeux d'un coup (fenêtre « Gérer la bibliothèque »), avec leurs jaquettes en cache.
+ * Le fichier library.json n'est écrit qu'une fois. Les jeux eux-mêmes ne sont PAS désinstallés.
+ * Renvoie le nombre de jeux supprimés.
+ */
+export function removeGames(ids: string[]): number {
+  const toRemove = new Set(ids)
+  const all = load()
+  const removed = all.filter((g) => toRemove.has(g.id))
+  for (const game of removed) {
+    if (game.coverFile) rmSync(coverPath(game.coverFile), { force: true })
+  }
+  games = all.filter((g) => !toRemove.has(g.id))
+  save()
+  return removed.length
+}

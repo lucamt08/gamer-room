@@ -9,6 +9,7 @@ export const IPC = {
   addGame: 'library:add',
   updateGame: 'library:update',
   removeGame: 'library:remove',
+  removeGames: 'library:remove-many', // suppression en masse (fenêtre « Gérer la bibliothèque »)
   gameUpdated: 'library:game-updated', // main → renderer (un jeu a été corrigé en arrière-plan)
 
   // Jeux de la bibliothèque Steam (installés ou non)

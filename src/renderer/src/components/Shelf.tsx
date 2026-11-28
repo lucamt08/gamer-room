@@ -19,9 +19,19 @@ interface Props {
   onOpen: (index: number) => void
   /** Réglages de la molette et du glisser (venant des Paramètres). */
   scroll: ScrollSettings
+  /**
+   * Mode sélection (suppression en masse, voir App.tsx) : les jeux cochés.
+   * Absent = mode normal. En mode sélection, un clic sur une boîte la coche / décoche (et la met au centre).
+   */
+  checkedIds?: Set<string>
+  /** Mode sélection : clic sur une boîte. */
+  onToggle?: (index: number) => void
 }
 
-const Shelf = forwardRef<HTMLDivElement, Props>(function Shelf({ games, selectedIndex, onSelect, onOpen, scroll }, ref) {
+const Shelf = forwardRef<HTMLDivElement, Props>(function Shelf(
+  { games, selectedIndex, onSelect, onOpen, scroll, checkedIds, onToggle },
+  ref
+) {
   // Jeu visé par la molette / le glisser. On le garde à part car plusieurs mouvements
   // peuvent arriver avant que l'interface ait eu le temps de se redessiner.
   const target = useRef(selectedIndex)
@@ -81,8 +91,14 @@ const Shelf = forwardRef<HTMLDivElement, Props>(function Shelf({ games, selected
             game={game}
             offset={index - selectedIndex}
             // Clic sur le jeu du centre : ses détails. Clic sur un jeu de côté : on le met au centre.
+            checked={checkedIds ? checkedIds.has(game.id) : undefined}
             onSelect={() => {
-              if (index === selectedIndex) return onOpen(index)
+              // Mode sélection : on coche / décoche la boîte, et on la met au centre
+              if (checkedIds && onToggle) {
+                onToggle(index)
+              } else if (index === selectedIndex) {
+                return onOpen(index)
+              }
               target.current = index
               onSelect(index)
             }}

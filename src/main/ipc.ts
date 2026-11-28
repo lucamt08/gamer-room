@@ -62,6 +62,11 @@ export function registerIpcHandlers(): void {
     return library.updateGame(id, safe)
   })
   ipcMain.handle(IPC.removeGame, (_event, id: string) => library.removeGame(id))
+  ipcMain.handle(IPC.removeGames, (_event, ids: unknown) => {
+    // On ne garde que des identifiants texte (l'interface n'envoie jamais de chemin)
+    if (!Array.isArray(ids)) throw new Error('Liste de jeux invalide.')
+    return library.removeGames(ids.filter((id): id is string => typeof id === 'string'))
+  })
 
   // --- Jeux Steam ---
   ipcMain.handle(IPC.steamListGames, () => {
