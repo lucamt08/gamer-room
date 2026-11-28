@@ -10,6 +10,7 @@ import { getGame, getGames, updateGame } from './library'
 import { readExeInfo } from './exeInfo'
 import { removeRunAsAdmin } from './compatFlags'
 import { autoCover, nameComesFromLauncher } from './steamgriddb'
+import { isAntiCheatExe } from './knownLaunchers'
 
 /** Deux chemins Windows désignent-ils le même fichier ? (Windows ne fait pas la différence majuscules/minuscules) */
 export function samePath(a: string | null | undefined, b: string | null | undefined): boolean {
@@ -20,6 +21,17 @@ export function samePath(a: string | null | undefined, b: string | null | undefi
 export function isInside(path: string, folder: string): boolean {
   const base = folder.toLowerCase().replace(/\\+$/, '') + '\\'
   return path.toLowerCase().startsWith(base)
+}
+
+/**
+ * Les anciennes versions de Gamer Room ont pu retenir un lanceur d'anti-triche comme « vrai .exe » du jeu
+ * (ARK : ShooterGame_BE.exe, la fenêtre « BattlEye Launcher »). On l'oublie : le vrai jeu sera réappris
+ * au prochain lancement. Renvoie le jeu (corrigé si besoin).
+ */
+export function forgetAntiCheatExe(game: Game): Game {
+  if (!isAntiCheatExe(game.realExePath)) return game
+  console.log(`[launcher] "${game.name}" : ${game.realExePath} est un anti-triche, pas le jeu : on l'oublie`)
+  return updateGame(game.id, { realExePath: null, ...(game.launchKind === 'steam' ? { skipLauncher: undefined } : {}) })
 }
 
 /** Cherche le vrai nom + la jaquette si le jeu porte le nom de son launcher. Renvoie le jeu à jour. */
@@ -53,6 +65,7 @@ export async function fixLauncherNamesAtStartup(onUpdated: (game: Game) => void)
 export async function learnFromGameWindow(gameId: string, windowExePath: string | null): Promise<Game | null> {
   const game = getGame(gameId)
   if (!game || !windowExePath) return null
+  if (isAntiCheatExe(windowExePath)) return null // un anti-triche n'est jamais le vrai jeu (voir knownLaunchers.ts)
   if (samePath(windowExePath, game.exePath) || samePath(windowExePath, game.realExePath)) return null
 
   console.log(`[launcher] Vrai .exe du jeu appris : ${windowExePath}`)

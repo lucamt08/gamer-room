@@ -28,12 +28,33 @@ const LAUNCHER_EXES =
 const STORE_CLIENT_EXES =
   /^(steam|steamwebhelper|epicgameslauncher|epicwebhelper|battle\.net|galaxyclient|gog galaxy|riotclientservices|riotclientux|riot client)\.exe$/i
 
-/** Ce .exe est-il le launcher d'un éditeur (pas un magasin) ? Ex. REDlauncher.exe. */
-export function isPublisherLauncherExe(exe: string | null | undefined): boolean {
-  return isKnownLauncherExe(exe) && !STORE_CLIENT_EXES.test(basename(exe!))
+/**
+ * Les lanceurs d'ANTI-TRICHE : petits programmes qui démarrent la protection, PUIS le vrai jeu.
+ * Ex. ARK : Steam lance ShooterGame_BE.exe (fenêtre « BattlEye Launcher »), qui lance ShooterGame.exe ;
+ * Inazuma Eleven : Steam lance EACLauncher.exe (EasyAntiCheat), qui lance nie.exe.
+ *  - BattlEye : <jeu>_BE.exe, BEService(_x64).exe, BELauncher.exe, <jeu>battleye.exe (Arma 3) ;
+ *  - EasyAntiCheat : EACLauncher.exe, start_protected_game.exe, EasyAntiCheat….exe, <jeu>_EAC(_EOS).exe ;
+ *  - EA AntiCheat : EAAntiCheat.GameServiceLauncher.exe… ; nProtect GameGuard : GameGuard.exe, GameMon(64).exe.
+ * Ils ne sont JAMAIS « le jeu » (pas de plein écran forcé, jamais appris comme vrai .exe), et on ne les
+ * saute JAMAIS (lancer le jeu sans son anti-triche = jeu en ligne refusé, voire compte sanctionné).
+ */
+const ANTI_CHEAT_EXES =
+  /^(.+_be|beservice(_x64)?|belauncher|.*battleye.*|eaclauncher|start_protected_game|easyanticheat.*|.+_eac(_eos)?|eaanticheat\..*|gameguard|gamemon(64)?)\.exe$/i
+
+/** Ce .exe (nom ou chemin complet) est-il le lanceur d'un anti-triche ? */
+export function isAntiCheatExe(exe: string | null | undefined): boolean {
+  return !!exe && ANTI_CHEAT_EXES.test(basename(exe))
 }
 
-/** Ce .exe (nom ou chemin complet) est-il un launcher connu ? */
+/**
+ * Ce .exe est-il le launcher d'un éditeur (pas un magasin, pas un anti-triche) ? Ex. REDlauncher.exe.
+ * Ce sont les seuls launchers que Gamer Room peut sauter (voir steamLauncherSkip.ts).
+ */
+export function isPublisherLauncherExe(exe: string | null | undefined): boolean {
+  return isKnownLauncherExe(exe) && !STORE_CLIENT_EXES.test(basename(exe!)) && !isAntiCheatExe(exe)
+}
+
+/** Ce .exe (nom ou chemin complet) est-il un launcher connu (magasin, éditeur ou anti-triche) ? */
 export function isKnownLauncherExe(exe: string | null | undefined): boolean {
-  return !!exe && LAUNCHER_EXES.test(basename(exe))
+  return !!exe && (LAUNCHER_EXES.test(basename(exe)) || isAntiCheatExe(exe))
 }

@@ -30,12 +30,12 @@ import { launchedByStore, shouldSkipLauncher } from '@shared/launch'
 import * as wm from './windowManager'
 import { ensureLaunchInfo, updateGame } from './library'
 import { removeRunAsAdmin } from './compatFlags'
-import { fixNameIfFromLauncher, isInside, learnFromGameWindow, samePath } from './launchLearning'
+import { fixNameIfFromLauncher, forgetAntiCheatExe, isInside, learnFromGameWindow, samePath } from './launchLearning'
 import { bringHubToFront, getHub, showHubFullscreen } from './hub'
 import { setGameTray } from './background'
 import { prepareForGame } from './flawless'
 import { BATTLE_NET_RETRY_DELAY, ensureBattleNetReady, isBattleNetLaunch } from './pcGames/battleNetLaunch'
-import { isKnownLauncherExe, isPublisherLauncherExe } from './knownLaunchers'
+import { isAntiCheatExe, isKnownLauncherExe, isPublisherLauncherExe } from './knownLaunchers'
 import { isRiotLaunch, requestRiotLaunch } from './pcGames/riotLaunch'
 import { isSteamRunning } from './steamLibrary'
 import { prepareSteamLauncherSkip } from './steamLauncherSkip'
@@ -67,6 +67,10 @@ interface Session {
   gameWindow: wm.Hwnd | null
   /** La dernière fenêtre de launcher mise au premier plan. */
   launcherWindow: wm.Hwnd | null
+  /** A-t-on vu un VRAI launcher (pas un anti-triche) pendant ce lancement ? Sert à décider de le sauter. */
+  skippableLauncherSeen: boolean
+  /** « Quitter le jeu » a déjà été demandé et le jeu est resté ouvert (voir quitGameFromMenu). */
+  quitRefused: boolean
   /** Dernière fois qu'on a vu une fenêtre de launcher ouverte (0 = jamais). */
   launcherSeenAt: number
   /** Fenêtres de launchers déjà remises derrière Gamer Room (une seule fois chacune, voir keepHubInFront). */
@@ -256,7 +260,8 @@ function startGame(gameToLaunch: Game): Promise<void> {
 
     // Jeux ajoutés avant la détection des launchers : on la fait maintenant.
     // Jeu Steam qui passe par le launcher de son éditeur : on prépare le lancement direct (steamLauncherSkip.ts)
-    const game = prepareSteamLauncherSkip(ensureLaunchInfo(gameToLaunch))
+    // Un anti-triche retenu par erreur comme vrai jeu (ARK → ShooterGame_BE.exe) est oublié d'abord.
+    const game = prepareSteamLauncherSkip(forgetAntiCheatExe(ensureLaunchInfo(gameToLaunch)))
 
     // 1. Fenêtres déjà présentes
     const windowsBeforeLaunch = new Set(wm.listAllWindowHandles())
@@ -300,6 +305,8 @@ function startGame(gameToLaunch: Game): Promise<void> {
         gamePids: new Set(),
         gameWindow: null,
         launcherWindow: null,
+        skippableLauncherSeen: false,
+        quitRefused: false,
         launcherSeenAt: 0,
         pushedBack: new Set(),
         windowsBeforeLaunch,
@@ -402,14 +409,20 @@ function findWindows(s: Session): { game: wm.WindowInfo | null; launcher: wm.Win
     return inSteamFolder(w) && (isKnownLauncherExe(path) || (/launch/i.test(path) && !coversScreen(w)))
   }
 
+  // Un lanceur d'anti-triche (fenêtre « BattlEye Launcher » d'ARK, EasyAntiCheat…) n'est JAMAIS le jeu, quel que
+  // soit le jeu ou le magasin : il s'ouvre juste avant le vrai jeu. On le traite comme un launcher (il reste
+  // derrière l'écran de chargement) et on attend la fenêtre du vrai jeu. Voir isAntiCheatExe (knownLaunchers.ts).
+  const isAntiCheat = (w: wm.WindowInfo): boolean => isAntiCheatExe(pathOf(s, w.pid))
+  const candidates = windows.filter((w) => !isAntiCheat(w))
+
   // 1. Fenêtres du vrai jeu, reconnues par le chemin de leur .exe
   const isRealGame = (w: wm.WindowInfo): boolean =>
     samePath(pathOf(s, w.pid), g.realExePath) || (inSteamFolder(w) && !isSteamLauncher(w))
-  let games = windows.filter((w) => isRealGame(w) && wm.looksLikeMainWindow(w))
+  let games = candidates.filter((w) => isRealGame(w) && wm.looksLikeMainWindow(w))
 
   // 2. Sinon, les fenêtres du processus lancé et de ses enfants
   if (games.length === 0 && !launchedByStore(g)) {
-    const fromTree = windows.filter((w) => tree.has(w.pid) && wm.looksLikeMainWindow(w))
+    const fromTree = candidates.filter((w) => tree.has(w.pid) && wm.looksLikeMainWindow(w))
     if (g.launchKind === 'launcher') {
       // Launcher : ses propres fenêtres ne sont pas le jeu… sauf si elles couvrent l'écran
       // (au cas où la détection s'est trompée et que ce "launcher" est le jeu lui-même)
@@ -421,7 +434,7 @@ function findWindows(s: Session): { game: wm.WindowInfo | null; launcher: wm.Win
     // 3. Dernier recours (jeu ou relais) : une nouvelle fenêtre au premier plan
     if (games.length === 0 && g.launchKind !== 'launcher') {
       const foreground = wm.getForegroundWindow()
-      const info = windows.find((w) => w.hwnd === foreground)
+      const info = candidates.find((w) => w.hwnd === foreground)
       if (info && !s.windowsBeforeLaunch.has(info.hwnd) && wm.looksLikeMainWindow(info)) games = [info]
     }
   }
@@ -436,9 +449,12 @@ function findWindows(s: Session): { game: wm.WindowInfo | null; launcher: wm.Win
   // hors du dossier du jeu)
   const isPublisherLauncher = (w: wm.WindowInfo): boolean =>
     launchedByStore(g) && !s.windowsBeforeLaunch.has(w.hwnd) && isPublisherLauncherExe(pathOf(s, w.pid))
+  // (et un anti-triche apparu depuis le lancement, où qu'il soit installé)
+  const isNewAntiCheat = (w: wm.WindowInfo): boolean => !s.windowsBeforeLaunch.has(w.hwnd) && isAntiCheat(w)
   const launchers = windows.filter(
     (w) =>
-      w !== game && ((g.launchKind === 'launcher' && tree.has(w.pid)) || isSteamLauncher(w) || isPublisherLauncher(w))
+      w !== game &&
+      ((g.launchKind === 'launcher' && tree.has(w.pid)) || isSteamLauncher(w) || isPublisherLauncher(w) || isNewAntiCheat(w))
   )
   return { game, launcher: biggestFirst(launchers)[0] ?? null }
 }
@@ -468,7 +484,24 @@ function setHubShield(on: boolean): void {
   // Directement avec Windows (pas setAlwaysOnTop d'Electron : il faisait apparaître toutes les fenêtres du PC
   // une seconde, le hub étant en plein écran)
   const ok = wm.setTopmost(wm.hwndFromBuffer(hub.getNativeWindowHandle()), on)
-  console.log(`[launcher] Bouclier du lancement ${on ? 'activé' : 'retiré'}${ok ? '' : ' (refusé par Windows)'}`)
+  // Les launchers ne peuvent plus prendre la main pendant le lancement : sinon la barre des tâches sortait
+  // (Windows ne la cache que si la fenêtre qui a la main est en plein écran). Voir wm.lockForeground.
+  const locked = wm.lockForeground(on)
+  console.log(
+    `[launcher] Bouclier du lancement ${on ? 'activé' : 'retiré'}${ok ? '' : ' (refusé par Windows)'}` +
+      (on && !locked ? ' (verrou de la main refusé)' : '')
+  )
+}
+
+/**
+ * Bouclier actif mais un launcher a quand même pris la main (Windows lève le verrou si on appuie sur Alt…) :
+ * Gamer Room la reprend aussitôt (sans réafficher la fenêtre, ce qui faisait clignoter l'écran) et reverrouille.
+ */
+function retakeForegroundUnderShield(): void {
+  const hub = getHub()
+  if (!hub || hub.isDestroyed()) return
+  wm.bringToFront(wm.hwndFromBuffer(hub.getNativeWindowHandle()))
+  wm.lockForeground(true)
 }
 
 /**
@@ -504,15 +537,21 @@ function pushLauncherBehindHub(
 ): void {
   if (launchersShownByUser) return // le joueur a demandé à voir le launcher : on le laisse faire
   const foreground = wm.getForegroundWindow()
-  if (!foreground || pushedBack.has(foreground)) return
+  // (Bouclier actif : les launchers sont cachés, le joueur ne peut pas y être allé exprès → pas de « une seule fois »)
+  if (!foreground || (!hubShielded && pushedBack.has(foreground))) return
   const pid = wm.getWindowPid(foreground)
   if (pid === process.pid) return // c'est déjà Gamer Room
   const path = pathOfPid(pid)
   if (foreground !== launcherWindow && !isKnownLauncherExe(path)) return
+  // Bouclier actif : le launcher est déjà caché derrière le hub, on reprend juste la main (sinon la barre des
+  // tâches sort). Sinon, Gamer Room repasse devant.
+  if (hubShielded) {
+    if (!pushedBack.has(foreground)) console.log(`[launcher] Launcher au premier plan (${path ?? pid}) : Gamer Room reprend la main`)
+    pushedBack.add(foreground)
+    retakeForegroundUnderShield()
+    return
+  }
   pushedBack.add(foreground)
-  // Bouclier actif : le launcher est déjà caché derrière le hub, rien à faire (réafficher le hub par-dessus
-  // faisait clignoter l'écran). Sinon, Gamer Room repasse devant.
-  if (hubShielded) return
   console.log(`[launcher] Launcher au premier plan (${path ?? pid}) : Gamer Room repasse devant`)
   bringHubToFront()
 }
@@ -570,6 +609,8 @@ const QUIT_WAIT = 6_000
  * d'abord, PUIS le jeu est fermé derrière (comme sa croix, WM_CLOSE) : on ne voit jamais le bureau.
  * Si le jeu est toujours là après QUIT_WAIT, il demande sûrement « Voulez-vous vraiment quitter ? » :
  * on le remet devant pour que le joueur réponde.
+ * Si le joueur redemande « Quitter le jeu » après ça, c'est que le jeu ne veut pas se fermer (il ignore la
+ * demande) : cette fois, on le ferme de force.
  */
 export function quitGameFromMenu(): void {
   const s = session
@@ -577,6 +618,11 @@ export function quitGameFromMenu(): void {
   const gameWindow = s.gameWindow
   if (!gameWindow || !wm.windowExists(gameWindow)) {
     killRunningGame() // fenêtre du jeu inconnue : seule solution, la fermeture forcée
+    return
+  }
+  if (s.quitRefused) {
+    console.log('[launcher] « Quitter le jeu » redemandé : le jeu a ignoré la 1re demande, fermeture forcée')
+    killRunningGame()
     return
   }
   s.phase = 'closing'
@@ -592,6 +638,7 @@ export function quitGameFromMenu(): void {
   const askTimer = setTimeout(() => {
     if (session !== s || !wm.windowExists(gameWindow)) return
     console.log('[launcher] Le jeu ne s\'est pas fermé : il pose sûrement une question, on le remet devant')
+    s.quitRefused = true
     s.phase = 'playing'
     sendState(s)
     hideHubForGame(s)
@@ -611,7 +658,8 @@ function onGameWindowFound(s: Session, win: wm.WindowInfo): void {
 
     // Jeu Steam qui est passé par le launcher de son éditeur (The Witcher 3 → REDlauncher) : on s'en souvient,
     // les prochaines fois on lancera directement le vrai jeu (voir shouldSkipLauncher). Pas si l'utilisateur a choisi.
-    if (s.game.launchKind === 'steam' && s.launcherWindow && s.game.skipLauncher === undefined) {
+    // (Jamais pour un anti-triche : sans lui, le jeu tournerait sans sa protection.)
+    if (s.game.launchKind === 'steam' && s.skippableLauncherSeen && s.game.skipLauncher === undefined) {
       console.log(`[launcher] "${s.game.name}" ouvre un launcher : la prochaine fois, on lancera directement le jeu`)
       s.game = updateGame(s.game.id, { skipLauncher: true })
     }
@@ -650,9 +698,13 @@ function startWindowSearch(s: Session): void {
 
       // Fenêtre de launcher : on la retient (l'écran de chargement indique qu'il faut peut-être y cliquer sur « Jouer »)
       if (!found.game && found.launcher && found.launcher.hwnd !== s.launcherWindow) {
-        console.log(`[launcher] Fenêtre de launcher : "${found.launcher.title}"`)
+        // Anti-triche (« BattlEye Launcher »…) : il démarre le jeu tout seul, rien à cliquer dessus. On ne propose
+        // pas « Afficher le launcher », et ce n'est pas un launcher à sauter la prochaine fois (voir onGameWindowFound).
+        const antiCheat = isAntiCheatExe(pathOf(s, found.launcher.pid))
+        console.log(`[launcher] Fenêtre de ${antiCheat ? 'l\'anti-triche' : 'launcher'} : "${found.launcher.title}"`)
         s.launcherWindow = found.launcher.hwnd
-        if (s.phase === 'starting') {
+        if (!antiCheat) s.skippableLauncherSeen = true
+        if (s.phase === 'starting' && !antiCheat) {
           s.phase = 'launcher'
           sendState(s)
         }

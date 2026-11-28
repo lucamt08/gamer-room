@@ -100,6 +100,7 @@ const ShowWindow = user32.func('bool __stdcall ShowWindow(void *hwnd, int cmd)')
 const SetForegroundWindow = user32.func('bool __stdcall SetForegroundWindow(void *hwnd)')
 const GetForegroundWindow = user32.func('void * __stdcall GetForegroundWindow()')
 const BringWindowToTop = user32.func('bool __stdcall BringWindowToTop(void *hwnd)')
+const LockSetForegroundWindow = user32.func('bool __stdcall LockSetForegroundWindow(uint32 code)')
 const keybd_event = user32.func('void __stdcall keybd_event(uint8 vk, uint8 scan, uint32 flags, uintptr_t extra)')
 const PostMessageW = user32.func('bool __stdcall PostMessageW(void *hwnd, uint32 msg, uintptr_t wParam, intptr_t lParam)')
 
@@ -559,6 +560,16 @@ export function bringToFront(hwnd: Hwnd): boolean {
   keybd_event(VK_MENU, 0, KEYEVENTF_KEYUP, 0)
   BringWindowToTop(hwnd)
   return Boolean(SetForegroundWindow(hwnd))
+}
+
+/**
+ * Empêche les autres programmes de prendre la main (ou les y autorise à nouveau). Seule l'appli qui a la main
+ * peut verrouiller. Sert pendant un lancement : un launcher qui prend la main fait sortir la barre des tâches
+ * (Windows ne la cache que si la fenêtre qui a la main est en plein écran).
+ * Windows déverrouille tout seul si le joueur appuie sur Alt ou clique sur une autre fenêtre.
+ */
+export function lockForeground(locked: boolean): boolean {
+  return Boolean(LockSetForegroundWindow(locked ? 1 : 2)) // 1 = LSFW_LOCK, 2 = LSFW_UNLOCK
 }
 
 /** Valeurs spéciales de SetWindowPos (-1 et -2, en adresse 64 bits). */
