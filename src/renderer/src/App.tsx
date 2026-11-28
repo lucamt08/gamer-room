@@ -292,7 +292,29 @@ export default function App() {
   }
 
   // --- Navigation (clavier + manette) ---
+  /** L'écran de chargement est affiché (entre le clic sur « Jouer » et le jeu). */
+  const loadingNow = running.running && running.phase !== 'playing'
+  /**
+   * Pendant la partie, le hub reste juste derrière le jeu et affiche ce cache figé au lieu de l'étagère :
+   * c'est ce qu'on voit en premier si le jeu disparaît (voir putHubBehindGame dans gameLauncher.ts).
+   */
+  const coverNow = running.running && running.phase === 'playing' && !!running.hubHidden
+  useEffect(() => {
+    if (!coverNow) return
+    // Deux images plus tard, le cache est vraiment à l'écran : le jeu peut passer devant
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => void window.api.coverPainted())
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [coverNow])
   const onAction = (action: NavAction): void => {
+    // 0. Écran de chargement : seul A (ou Entrée) sert, pour « Afficher le launcher ». Pas d'« Annuler » à la
+    //    manette : un appui par erreur sur B fermerait le jeu en plein démarrage.
+    if (loadingNow) {
+      if (action === 'confirm' && running.phase !== 'closing' && running.phase !== 'flawless') window.api.showLauncher()
+      return
+    }
+
     // 1. Une modale est ouverte : la navigation se fait dedans
     if (modal) {
       if (action === 'back') setModal(null)
@@ -457,8 +479,9 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playingNow, hubVisible])
 
-  // Pendant le chargement : pas de navigation. En pleine partie : seulement quand le hub est à l'écran.
-  const inputEnabled = !running.running || (playingNow && hubVisible)
+  // Pendant le chargement : seulement le bouton A (« Afficher le launcher », voir onAction).
+  // En pleine partie : seulement quand le hub est à l'écran.
+  const inputEnabled = !running.running || loadingNow || (playingNow && hubVisible)
   useKeyboard(onAction, inputEnabled)
   useGamepad(onAction, inputEnabled, { speed: scroll.gamepadSpeed, acceleration: scroll.gamepadAcceleration })
 
@@ -687,17 +710,35 @@ export default function App() {
         />
       )}
 
-      {/* Écran de chargement : entre le clic sur Jouer et l'ouverture du jeu */}
-      {running.running && running.phase !== 'playing' && (
+      {/* Écran de chargement : entre le clic sur Jouer et l'ouverture du jeu, puis, figé (`still`), derrière le
+          jeu pendant la partie (voir putHubBehindGame dans gameLauncher.ts), puis « Retour à Gamer Room… ».
+          TOUJOURS le même élément (jamais retiré puis remis) : pas de fondu qui laisserait voir l'étagère. */}
+      {(loadingNow || coverNow) && (
         <LoadingScreen
           game={games.find((g) => g.id === running.gameId) ?? running.game}
           phase={running.phase}
+          waiting={running.waiting}
+          downloadPercent={running.gameId ? installProgress[running.gameId] : undefined}
+          still={coverNow}
           onCancel={() => window.api.killGame()}
         />
       )}
 
-      {/* Écran de chargement de Gamer Room : démarrage de l'appli, retour d'une partie */}
-      {splash && <SplashScreen text={splash.text} game={games.find((g) => g.id === splash.gameId)} />}
+      {/* Écran de chargement de Gamer Room : démarrage de l'appli, retour d'une partie (même écran que
+          « Retour à Gamer Room… » du jeu, pour que le passage de l'un à l'autre ne se voie pas) */}
+      {splash &&
+        (splash.gameId ? (
+          <LoadingScreen
+            game={games.find((g) => g.id === splash.gameId)}
+            phase="closing"
+            waiting={undefined}
+            downloadPercent={undefined}
+            onTop
+            onCancel={() => {}}
+          />
+        ) : (
+          <SplashScreen text={splash.text} />
+        ))}
 
 
       {dragging && <div className="drop-overlay">Dépose ton .exe ou raccourci ici</div>}

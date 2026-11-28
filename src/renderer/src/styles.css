@@ -765,7 +765,24 @@ input[type='range']:focus-visible {
   justify-content: center;
   overflow: hidden;
   background: var(--bg);
+}
+
+/* Fondu d'entrée : seulement quand l'écran apparaît au clic sur « Jouer » (classe posée une fois pour toutes,
+   voir LoadingScreen.tsx). Ailleurs il doit être opaque tout de suite : sinon on verrait l'étagère à travers. */
+.loading-intro {
   animation: loading-fade-in 0.35s ease-out;
+}
+
+/* Cache figé pendant la partie (hub juste derrière le jeu, voir putHubBehindGame dans gameLauncher.ts) :
+   les animations sont mises en PAUSE là où elles en sont (pas retirées : rien ne saute à l'écran), donc plus
+   rien ne se dessine. Texte et boutons invisibles mais à leur place : la mise en page ne bouge pas. */
+.loading-still,
+.loading-still * {
+  animation-play-state: paused !important;
+}
+.loading-still .loading-text,
+.loading-still .loading-actions {
+  visibility: hidden;
 }
 
 /* Écran de chargement de Gamer Room (démarrage, retour d'une partie : SplashScreen.tsx) :
@@ -876,6 +893,44 @@ input[type='range']:focus-visible {
   display: flex;
   justify-content: center;
   gap: 10px;
+}
+
+/* Mise à jour Steam : la barre montre le vrai avancement (pas d'aller-retour) */
+.loading-bar-progress {
+  animation: none;
+  transition: width 0.6s ease-out;
+}
+
+/* Le lancement attend le joueur : « Afficher le launcher » est mis en avant et « respire » doucement */
+.loading-attention {
+  opacity: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  animation: loading-attention 1.8s ease-in-out infinite;
+}
+
+@keyframes loading-attention {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(255, 255, 255, 0);
+  }
+  50% {
+    box-shadow: 0 0 18px 2px var(--accent);
+  }
+}
+
+/* Petit rond « A » : le bouton A de la manette (ou Entrée) fait la même chose */
+.loading-key {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.9);
+  color: #111;
+  font-size: 12px;
+  font-weight: 700;
 }
 
 @keyframes loading-fade-in {

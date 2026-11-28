@@ -54,6 +54,11 @@ export function isPublisherLauncherExe(exe: string | null | undefined): boolean 
   return isKnownLauncherExe(exe) && !STORE_CLIENT_EXES.test(basename(exe!)) && !isAntiCheatExe(exe)
 }
 
+/** Ce .exe est-il Steam lui-même (steam.exe, ou steamwebhelper.exe qui dessine ses fenêtres) ? */
+export function isSteamClientExe(exe: string | null | undefined): boolean {
+  return !!exe && /^(steam|steamwebhelper)\.exe$/i.test(basename(exe))
+}
+
 /** Ce .exe (nom ou chemin complet) est-il un launcher connu (magasin, éditeur ou anti-triche) ? */
 export function isKnownLauncherExe(exe: string | null | undefined): boolean {
   return !!exe && (LAUNCHER_EXES.test(basename(exe)) || isAntiCheatExe(exe))

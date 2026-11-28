@@ -9,12 +9,23 @@ import { app, BrowserWindow, shell } from 'electron'
 import { join } from 'node:path'
 import { getSettings } from './settings'
 import * as wm from './windowManager'
+import { watchRenderer } from './rendererWatch'
 
 let hub: BrowserWindow | null = null
 
 /** La fenêtre du hub, ou null si elle est fermée (Gamer Room tourne alors en arrière-plan). */
 export function getHub(): BrowserWindow | null {
   return hub && !hub.isDestroyed() ? hub : null
+}
+
+const focusListeners: (() => void)[] = []
+
+/**
+ * Prévient quand le hub reprend la main, quelle que soit la raison : bouton Xbox / PS, clic dessus, icône
+ * près de l'horloge… Sert au cache du hub pendant une partie (voir putHubBehindGame dans gameLauncher.ts).
+ */
+export function onHubFocused(listener: () => void): void {
+  focusListeners.push(listener)
 }
 
 /** Envoie un message à l'interface (ignoré si le hub est fermé). */
@@ -71,6 +82,8 @@ export function createHub(fullscreen = false): BrowserWindow {
   window.on('closed', () => {
     if (hub === window) hub = null
   })
+  window.on('focus', () => focusListeners.forEach((listener) => listener()))
+  watchRenderer(window, 'hub')
   hub = window
   return window
 }
@@ -118,10 +131,13 @@ export function showHubFullscreen(): void {
   // RÉAPPARAÎT : on le cache puis on le réaffiche (invisible pour l'œil, il était derrière le jeu).
   if (window.isVisible() && !window.isFocused()) window.hide()
   // Un jeu au premier plan empêche parfois Windows de nous laisser passer devant : le hub passe
-  // « toujours au-dessus » le temps d'apparaître, puis redevient une fenêtre normale
-  window.setAlwaysOnTop(true, 'screen-saver')
+  // « toujours au-dessus » le temps d'apparaître, puis redevient une fenêtre normale.
+  // (Directement avec Windows : setAlwaysOnTop d'Electron fait d'autres réglages sur une fenêtre en plein
+  // écran, et toutes les fenêtres du PC apparaissaient une fraction de seconde.)
+  const hwnd = wm.hwndFromBuffer(window.getNativeWindowHandle())
+  wm.setTopmost(hwnd, true)
   setTimeout(() => {
-    if (!window.isDestroyed()) window.setAlwaysOnTop(false)
+    if (!window.isDestroyed()) wm.setTopmost(hwnd, false)
   }, 800)
   // Fenêtre pas encore en plein écran : on la rend invisible le temps du passage en plein écran,
   // pour ne pas voir la fenêtre normale (et sa barre en haut) pendant une fraction de seconde

@@ -67,6 +67,8 @@ const api = {
   resumeGame: (): Promise<void> => ipcRenderer.invoke(IPC.resumeGame),
   /** Écran de chargement : montre le launcher caché derrière Gamer Room (pour y cliquer sur « Jouer », se connecter…). */
   showLauncher: (): Promise<void> => ipcRenderer.invoke(IPC.showLauncher),
+  /** Le cache du hub (pendant la partie) est dessiné à l'écran : le jeu peut repasser devant. */
+  coverPainted: (): Promise<void> => ipcRenderer.invoke(IPC.coverPainted),
   onRunningState: (cb: (state: RunningState) => void) => listen(IPC.runningState, cb),
 
   // --- SteamGridDB ---

@@ -58,6 +58,8 @@ src/main/        Processus principal (Node). Un fichier = une responsabilité.
   adminTasks.ts    Tâches planifiées Windows pour lancer un programme en admin (autorisation donnée une fois)
   windowManager.ts TOUT le code Win32 (processus, fenêtres, borderless). N'importe pas Electron.
   gameLauncher.ts  Lancement, recherche de fenêtre (30 s), suivi du processus, kill
+  launchDialogs.ts Boîtes de dialogue d'un lancement (question, erreur) : passent devant l'écran de chargement
+  launchActivity.ts Filet de sécurité : « plus aucun signe de vie depuis 6 s » = une fenêtre attend le joueur
   library.ts       CRUD des jeux (library.json), résolution des .lnk
   settings.ts      Paramètres (settings.json) — contient la clé API SteamGridDB
   steamgriddb.ts   API SteamGridDB v2
@@ -150,6 +152,12 @@ les applis installées proposent la mise à jour.
   qui passe devant est remis derrière une fois par fenêtre (`keepHubInFront`). Les fenêtres de Steam appartiennent à
   `steamwebhelper.exe` (Epic : `EpicWebHelper.exe`), d'où leur place dans `knownLaunchers.ts`.
   Le salon de League of Legends est un launcher (pas de plein écran forcé).
+- **Fenêtres qui attendent le joueur** pendant un lancement (connexion, mise à jour, question) : cachées par le
+  bouclier, le jeu ne démarrerait jamais. Trois parades (`watchForBlockers`, `gameLauncher.ts`) : les boîtes de
+  dialogue (classe `#32770`, ou fenêtre avec propriétaire ET barre de titre) d'un programme du lancement passent
+  devant (`launchDialogs.ts`) ; Steam ouvert sans compte connecté (`ActiveUser` = 0) → Steam affiché ; mise à jour
+  Steam → % sur l'écran de chargement ; sinon, 6 s sans signe de vie → « Afficher le launcher » mis en avant (bouton A).
+  Gamer Room ne sait pas lire le contenu des fenêtres (langue, pages web de Steam / Epic) : seulement ces signes.
 - **Jeux Steam avec le launcher de leur éditeur** (The Witcher 3 → REDlauncher, installé hors du dossier du jeu) :
   au 1er lancement, Gamer Room voit le launcher (`isPublisherLauncherExe`) et note `skipLauncher: true` ; ensuite il
   lance directement le vrai .exe (`realExePath`), seulement si Steam est déjà ouvert. Retour à Steam si le jeu refuse.
@@ -170,11 +178,17 @@ les applis installées proposent la mise à jour.
   ne pas s'y fier. Wikipédia limite à 10 demandes/min sans contact dans le User-Agent (200 avec) : garder l'adresse
   du projet dans `httpJson.ts`.
 - **Bouton Xbox / PS** : appui court en jeu = hub avec « Reprendre le jeu », appui long = menu sur le côté.
-  Pendant la partie, le hub est CACHÉ (`hideHubForGame`) : il ne prend rien à la carte graphique, son icône reste
-  près de l'horloge (`setGameTray`). « Quitter le jeu » (`quitGameFromMenu`) affiche d'abord « Retour à Gamer Room… »
-  (phase `closing`) puis ferme le jeu derrière : pas de bureau. Jeu fermé par lui-même : `SplashScreen.tsx` le temps que
-  l'étagère se redessine. Pour redonner la main au hub par-dessus un jeu, il faut le cacher puis le réafficher
-  (`showHubFullscreen`) : Windows refuse sinon (barre des tâches, manette inactive).
+  Pendant la partie, le hub n'est JAMAIS caché : il reste en plein écran juste DERRIÈRE le jeu (`putHubBehindGame`),
+  comme Steam Big Picture, pour qu'on ne voie jamais le bureau. Il y affiche un cache (l'écran de chargement figé,
+  `still`), jamais l'étagère, dessiné AVANT que le jeu passe devant (l'interface le confirme : `coverPainted`).
+  Raison : Windows remontre la DERNIÈRE image d'une fenêtre qui réapparaît ; cacher le hub faisait revoir l'étagère
+  ou le bureau une fraction de seconde. Rien sur la carte graphique : animations en pause, étagère 3D arrêtée quand
+  le hub n'a pas la main. « Quitter le jeu » (`quitGameFromMenu`) affiche « Retour à Gamer Room… » (phase `closing`,
+  même écran, jamais remonté : pas de fondu) puis ferme le jeu derrière. Pour redonner la main au hub par-dessus
+  un jeu, il faut le cacher puis le réafficher (`showHubFullscreen`) : Windows refuse sinon (barre des tâches,
+  manette inactive) ; l'image remontrée est alors le cache.
+  Le plein écran forcé (`makeBorderlessFullscreen`) se fait dans un autre fil (`.async` de koffi) : un jeu qui charge
+  (Resident Evil Requiem, 3-4 s) ne répond pas à Windows, et Gamer Room restait figé en attendant.
   Windows, Steam et la Game Bar réagissent tous à ce bouton : `controllerPriority.ts` coupe leurs réglages.
   Game Bar = `UseNexusForGameBarEnabled` (relu seulement à l'ouverture de session). Steam = `Controller_CheckGuideButton`
   (hors jeu) et `SteamController_Enable_Chord` (overlay en jeu), écrits seulement quand Steam est fermé (il réécrit le fichier).

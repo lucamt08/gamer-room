@@ -96,6 +96,8 @@ export interface SteamManifest {
   installDir: string
   /** Entièrement installé (StateFlags contient 4) ? */
   installed: boolean
+  /** Une mise à jour est à faire (StateFlags contient 2) : Steam la télécharge avant de lancer le jeu. */
+  updateRequired: boolean
   /** Place sur le disque, en octets. */
   sizeOnDisk: number
   /** Téléchargement : octets à télécharger / déjà téléchargés (0 si rien en cours). */
@@ -127,6 +129,7 @@ export function readManifests(steamFolder: string): Map<number, SteamManifest> {
           installDir: join(steamapps, 'common', installDir),
           // StateFlags 4 = "entièrement installé" (sinon : téléchargement en cours, en attente…)
           installed: (Number(readValue(text, 'StateFlags')) & 4) === 4,
+          updateRequired: (Number(readValue(text, 'StateFlags')) & 2) === 2,
           sizeOnDisk: Number(readValue(text, 'SizeOnDisk')) || 0,
           bytesToDownload: Number(readValue(text, 'BytesToDownload')) || 0,
           bytesDownloaded: Number(readValue(text, 'BytesDownloaded')) || 0

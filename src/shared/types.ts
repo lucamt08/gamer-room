@@ -254,6 +254,18 @@ export interface RunningState {
    *  - 'closing'  : « Quitter le jeu » du menu en jeu : écran « Retour à Gamer Room… » pendant que le jeu se ferme.
    */
   phase?: 'flawless' | 'battlenet' | 'starting' | 'launcher' | 'playing' | 'closing'
+  /**
+   * Le lancement semble attendre le joueur (voir launchActivity.ts) :
+   *  - 'launcher'    : plus rien ne bouge depuis quelques secondes, une fenêtre attend sûrement une réponse
+   *                    (connexion, mise à jour, question…) : « Afficher le launcher » est mis en avant ;
+   *  - 'steam-login' : Steam est ouvert mais personne n'y est connecté : sa fenêtre est affichée.
+   */
+  waiting?: 'launcher' | 'steam-login'
+  /**
+   * Pendant la partie, le hub est caché : l'interface affiche un « cache » au lieu de l'étagère. Windows
+   * remontre la dernière image du hub quand il réapparaît : ce sera ce cache, jamais l'étagère.
+   */
+  hubHidden?: boolean
   /** Message court pour l'utilisateur (ex. "Plein écran appliqué"). */
   message?: string
   /** Le jeu à jour, quand le lancement a appris quelque chose (vrai .exe, nouveau nom, jaquette…). */

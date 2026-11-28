@@ -4,6 +4,8 @@
 //    propre fenêtre d'installation (choix du disque…). Gamer Room ne télécharge rien elle-même.
 //  - Toutes les 5 secondes, on relit les fichiers appmanifest de Steam (voir steamLibrary.ts) :
 //      • téléchargement en cours → pourcentage envoyé à l'interface (barre de progression) ;
+//      • mise à jour d'un jeu installé → pourcentage aussi (l'écran de chargement l'affiche : Steam met
+//        le jeu à jour avant de le lancer, voir getSteamDownloadPercent) ;
 //      • installation terminée → le jeu devient jouable (dossier, taille exacte) ;
 //      • jeu désinstallé dans Steam → il repasse en « Non installé » (ses heures restent affichées).
 
@@ -20,6 +22,16 @@ const CHECK_INTERVAL = 5_000 // on relit les fichiers de Steam toutes les 5 s
 
 let timer: NodeJS.Timeout | null = null
 let lastProgress = '{}'
+/** Dernier avancement connu des téléchargements (id du jeu → pourcentage). */
+let currentProgress: InstallProgress = {}
+
+/**
+ * Avancement du téléchargement (installation ou mise à jour) d'un jeu Steam, en %, ou undefined si rien
+ * n'est en cours. Sert au lancement : un jeu qui se met à jour n'est pas « bloqué » (voir gameLauncher.ts).
+ */
+export function getSteamDownloadPercent(gameId: string): number | undefined {
+  return currentProgress[gameId]
+}
 
 /**
  * Ouvre la fenêtre d'installation du magasin pour ce jeu :
@@ -91,6 +103,10 @@ function refresh(onGameUpdated: (game: Game) => void, onProgress: (progress: Ins
         patch.sizeBytes = m.sizeOnDisk
         patch.sizeIsEstimate = false
       }
+      // Mise à jour en cours (ou en attente) : Steam la fait avant de lancer le jeu
+      if (m.updateRequired && m.bytesToDownload > 0 && m.bytesDownloaded < m.bytesToDownload) {
+        progress[game.id] = Math.floor((m.bytesDownloaded / m.bytesToDownload) * 100)
+      }
     } else {
       // Pas installé (ou téléchargement en cours) : taille estimée à installer
       if (game.installed !== false) {
@@ -114,6 +130,7 @@ function refresh(onGameUpdated: (game: Game) => void, onProgress: (progress: Ins
   }
 
   // On ne prévient l'interface que si l'avancement a changé
+  currentProgress = progress
   const text = JSON.stringify(progress)
   if (text !== lastProgress) {
     lastProgress = text

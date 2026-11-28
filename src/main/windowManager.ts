@@ -91,6 +91,7 @@ const SetWindowLongPtrW = user32.func(
 )
 const GetWindowRect = user32.func('bool __stdcall GetWindowRect(void *hwnd, _Out_ RECT *rect)')
 const GetWindowTextW = user32.func('int __stdcall GetWindowTextW(void *hwnd, _Out_ uint8_t *buf, int max)')
+const GetClassNameW = user32.func('int __stdcall GetClassNameW(void *hwnd, _Out_ uint8_t *buf, int max)')
 const MonitorFromWindow = user32.func('void * __stdcall MonitorFromWindow(void *hwnd, uint32 flags)')
 const GetMonitorInfoW = user32.func('bool __stdcall GetMonitorInfoW(void *hmon, _Inout_ MONITORINFO *info)')
 const SetWindowPos = user32.func(
@@ -420,6 +421,38 @@ export function listAppWindows(): WindowInfo[] {
   return windows
 }
 
+/** Nom de « classe » d'une fenêtre (son type pour Windows). Ex. « #32770 » = boîte de dialogue standard. */
+function getWindowClass(hwnd: Hwnd): string {
+  const buffer = Buffer.alloc(512)
+  const length = GetClassNameW(hwnd, buffer, 256)
+  return buffer.toString('utf16le', 0, length * 2)
+}
+
+/**
+ * Liste les boîtes de dialogue visibles : les fenêtres qui posent une question ou affichent un message
+ * (« Mettre à jour ? », « Choisir DirectX 11 / 12 », « Erreur : fichier manquant »…).
+ * On les reconnaît ainsi :
+ *  - ce sont des boîtes de dialogue standard de Windows (classe « #32770 », ex. les messages d'erreur) ;
+ *  - ou elles ont une fenêtre propriétaire (elles « appartiennent » à la fenêtre d'un programme) ET une
+ *    barre de titre (un écran de démarrage, lui, n'a pas de barre de titre : il ne doit pas passer devant).
+ * listAppWindows les ignore exprès (ce ne sont pas des fenêtres de jeu) : d'où cette liste à part.
+ */
+export function listDialogWindows(): WindowInfo[] {
+  const dialogs: WindowInfo[] = []
+  for (const hwnd of listAllWindowHandles()) {
+    if (!IsWindowVisible(hwnd) || IsIconic(hwnd)) continue
+    if (getExStyle(hwnd) & WS_EX_TOOLWINDOW) continue // bulles, petites barres d'outils…
+    const isStandardDialog = getWindowClass(hwnd) === '#32770'
+    if (!isStandardDialog && !(GetWindow(hwnd, GW_OWNER) && hasCaption(getStyle(hwnd)))) continue
+    const info = getWindowInfo(hwnd)
+    const width = info.rect.right - info.rect.left
+    const height = info.rect.bottom - info.rect.top
+    if (width < 150 || height < 80) continue // trop petite : pas une vraie question (menus, infobulles…)
+    dialogs.push(info)
+  }
+  return dialogs
+}
+
 /** Rectangle complet du moniteur sur lequel se trouve (majoritairement) la fenêtre. */
 export function getMonitorRectForWindow(hwnd: Hwnd): Rect | null {
   const monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST)
@@ -588,6 +621,15 @@ export function setTopmost(hwnd: Hwnd, on: boolean): boolean {
 }
 
 /**
+ * Place une de NOS fenêtres juste derrière une autre (ex. le hub derrière le jeu), sans lui donner la main.
+ * Toujours accepté par Windows (on ne bouge que notre fenêtre), contrairement à « mettre le jeu devant » :
+ * si le jeu a déjà la main, SetForegroundWindow ne le remonte pas, et il restait caché sous le hub.
+ */
+export function placeBehind(hwnd: Hwnd, reference: Hwnd): boolean {
+  return Boolean(SetWindowPos(hwnd, reference, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE))
+}
+
+/**
  * Demande à une fenêtre de se fermer, comme un clic sur sa croix (ou Alt+F4) : le programme reçoit
  * WM_CLOSE et se ferme proprement (sauvegarde, éventuelle question « Quitter ? »).
  * Contrairement à « forcer la fermeture », rien n'est tué : le jeu peut refuser ou demander confirmation.
@@ -623,29 +665,66 @@ export function setProcessPaused(pid: number, paused: boolean): boolean {
  *  3. on la place à la taille exacte du moniteur (SWP_FRAMECHANGED force
  *     Windows à redessiner le cadre avec les nouveaux styles) ;
  *  4. on la met au premier plan.
+ *
+ * SANS BLOQUER Gamer Room : changer le style ou la taille de la fenêtre d'un autre programme oblige Windows
+ * à lui envoyer des messages et à ATTENDRE sa réponse. Un jeu occupé à charger (Resident Evil Requiem et
+ * son moteur RE Engine, au démarrage) ne répond pas pendant plusieurs secondes : Gamer Room restait figé
+ * (hub pas caché, on voyait l'étagère, manette plus lue). Ces étapes se font donc dans un autre fil
+ * (`.async` de koffi), et la promesse se résout quand le jeu a répondu.
+ * Un seul passage à la fois par fenêtre : un 2e appel pendant que le 1er attend reçoit la même promesse.
  */
-export function makeBorderlessFullscreen(hwnd: Hwnd): boolean {
+export function makeBorderlessFullscreen(hwnd: Hwnd): Promise<boolean> {
+  const pending = fullscreenInProgress.get(hwnd)
+  if (pending) return pending
+  const run = applyBorderlessFullscreen(hwnd)
+    .catch((error: unknown) => {
+      console.warn('[fenêtres] Plein écran sans bordure impossible', error)
+      return false
+    })
+    .finally(() => fullscreenInProgress.delete(hwnd))
+  fullscreenInProgress.set(hwnd, run)
+  return run
+}
+
+/** Fenêtres dont la mise en plein écran attend encore la réponse du jeu (voir makeBorderlessFullscreen). */
+const fullscreenInProgress = new Map<Hwnd, Promise<boolean>>()
+
+/** Le plein écran fait vraiment attendre la réponse du jeu (voir makeBorderlessFullscreen) ? */
+export function isFullscreenInProgress(hwnd: Hwnd): boolean {
+  return fullscreenInProgress.has(hwnd)
+}
+
+/** Appelle une fonction Windows dans un autre fil : Gamer Room continue de tourner pendant qu'elle attend. */
+function callInBackground<T>(fn: typeof SetWindowPos, ...args: unknown[]): Promise<T> {
+  return new Promise((resolve, reject) => {
+    fn.async(...args, (error: unknown, result: T) => (error ? reject(error) : resolve(result)))
+  })
+}
+
+async function applyBorderlessFullscreen(hwnd: Hwnd): Promise<boolean> {
   if (!windowExists(hwnd)) return false
 
   // 1. Restaurer si minimisée/maximisée
   if (IsIconic(hwnd) || IsZoomed(hwnd)) {
-    ShowWindow(hwnd, SW_RESTORE)
+    await callInBackground(ShowWindow, hwnd, SW_RESTORE)
   }
 
-  // 2. Retirer bordure et barre de titre
+  // 2. Retirer bordure et barre de titre (lire le style ne demande rien au jeu : pas besoin d'attendre)
   const style = getStyle(hwnd)
   const newStyle = (style & ~(WS_CAPTION | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU)) >>> 0
-  SetWindowLongPtrW(hwnd, GWL_STYLE, newStyle)
+  await callInBackground(SetWindowLongPtrW, hwnd, GWL_STYLE, newStyle)
 
   const exStyle = getExStyle(hwnd)
   const newExStyle =
     (exStyle & ~(WS_EX_DLGMODALFRAME | WS_EX_CLIENTEDGE | WS_EX_STATICEDGE | WS_EX_WINDOWEDGE)) >>> 0
-  SetWindowLongPtrW(hwnd, GWL_EXSTYLE, newExStyle)
+  await callInBackground(SetWindowLongPtrW, hwnd, GWL_EXSTYLE, newExStyle)
 
   // 3. Taille complète du moniteur (barre des tâches comprise)
+  if (!windowExists(hwnd)) return false // le jeu a fermé cette fenêtre pendant qu'on attendait
   const monitor = getMonitorRectForWindow(hwnd)
   if (!monitor) return false
-  const ok = SetWindowPos(
+  const ok = await callInBackground<boolean>(
+    SetWindowPos,
     hwnd,
     null, // HWND_TOP
     monitor.left,
