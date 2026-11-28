@@ -12,6 +12,7 @@ import { join, normalize } from 'node:path'
 import type { SteamGameEntry } from '@shared/types'
 import { libraryAppIds, readAppInfo } from './steamAppInfo'
 import { readSteamPlaytimes } from './steamPlaytime'
+import * as wm from './windowManager'
 
 /** Programmes Steam qui ne sont pas des jeux (outils, redistribuables, Proton...). */
 const NOT_GAMES = /redistributable|proton|steam linux runtime|steamvr|dedicated server|\bsdk\b|soundtrack|benchmark/i
@@ -52,6 +53,14 @@ function readSteamFolder(): string | null {
   }
   const fallback = 'C:\\Program Files (x86)\\Steam'
   return existsSync(fallback) ? fallback : null
+}
+
+/** Steam est-il ouvert en ce moment ? */
+export function isSteamRunning(): boolean {
+  for (const process of wm.snapshotProcesses().values()) {
+    if (process.exeName.toLowerCase() === 'steam.exe') return true
+  }
+  return false
 }
 
 /** Chemin de steam.exe, ou null. */

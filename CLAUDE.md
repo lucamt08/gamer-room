@@ -143,6 +143,9 @@ les applis installées proposent la mise à jour.
   de désactiver le plein écran forcé.
 - Pendant un lancement, un launcher qui passe devant est remis derrière Gamer Room, une fois par fenêtre
   (`keepHubInFront` dans `gameLauncher.ts`). Le salon de League of Legends est un launcher (pas de plein écran forcé).
+- **Jeux Steam avec le launcher de leur éditeur** (The Witcher 3 → REDlauncher, installé hors du dossier du jeu) :
+  au 1er lancement, Gamer Room voit le launcher (`isPublisherLauncherExe`) et note `skipLauncher: true` ; ensuite il
+  lance directement le vrai .exe (`realExePath`), seulement si Steam est déjà ouvert. Retour à Steam si le jeu refuse.
 - **Riot** a désactivé le lancement automatique (`--launch-product` ouvre seulement la page du jeu). `riotLaunch.ts`
   envoie `POST /product-launcher/v1/products/<produit>/patchlines/<version>` à l'interface locale du Riot Client
   (port + mot de passe temporaire dans `%LOCALAPPDATA%\Riot Games\Riot Client\Config\lockfile`). Ne jamais utiliser

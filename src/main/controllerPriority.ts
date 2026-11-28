@@ -26,8 +26,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { getSettings } from './settings'
 import { readJson, writeJson } from './jsonStore'
-import { findSteamFolder } from './steamLibrary'
-import * as wm from './windowManager'
+import { findSteamFolder, isSteamRunning } from './steamLibrary'
 
 const FILE = 'controller-priority.json'
 const GAME_BAR_KEY = 'HKCU\\Software\\Microsoft\\GameBar'
@@ -99,13 +98,6 @@ function steamConfigFiles(): string[] {
   } catch {
     return []
   }
-}
-
-function isSteamRunning(): boolean {
-  for (const process of wm.snapshotProcesses().values()) {
-    if (process.exeName.toLowerCase() === 'steam.exe') return true
-  }
-  return false
 }
 
 /** La ligne d'un réglage, à la racine du fichier (une seule tabulation devant). */

@@ -34,10 +34,12 @@ const GameEditor = forwardRef<HTMLDivElement, Props>(function GameEditor(
 
   const save = async (): Promise<void> => {
     try {
-      // L'option "sauter le launcher" n'est envoyée que pour les launchers dont on connaît le vrai jeu
-      const patch: GamePatch = canSkipLauncher(game)
-        ? { name, args, forceFullscreen, skipLauncher }
-        : { name, args, forceFullscreen }
+      // L'option "sauter le launcher" n'est envoyée que si on l'a changée (pour les launchers dont on connaît
+      // le vrai jeu) : sinon on figerait le choix automatique (un jeu Steam apprend tout seul s'il a un launcher)
+      const patch: GamePatch =
+        canSkipLauncher(game) && skipLauncher !== shouldSkipLauncher(game)
+          ? { name, args, forceFullscreen, skipLauncher }
+          : { name, args, forceFullscreen }
       if (fwsModule !== (game.fwsModule ?? 'auto')) patch.fwsModule = fwsModule
       // Le temps de jeu n'est envoyé que s'il a été modifié : sinon on écraserait le temps
       // compté pendant que cet écran était ouvert
