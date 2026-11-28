@@ -147,6 +147,8 @@ export class ShelfScene {
   private raycaster = new Raycaster()
   private frame = 0
   private firstGames = true
+  /** Mode sélection (suppression en masse, voir App.tsx) : jeux cochés. null = mode normal (pas de cases). */
+  private checked: Set<string> | null = null
   private reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
   // Tailles (px), recalculées quand la fenêtre change
@@ -416,7 +418,7 @@ export class ShelfScene {
       let item = old.get(game.id)
       if (item) {
         old.delete(game.id)
-        const signature = signatureOf(game)
+        const signature = this.signatureOf(game)
         const coverChanged = item.game.coverFile !== game.coverFile
         item.game = game
         if (signature !== item.signature) {
@@ -649,7 +651,7 @@ export class ShelfScene {
     const dist = Math.abs(index - this.selected)
     const item: Item = {
       game,
-      signature: signatureOf(game),
+      signature: this.signatureOf(game),
       img: null,
       root,
       wrap,
@@ -692,8 +694,40 @@ export class ShelfScene {
     img.src = url
   }
 
+  /**
+   * Mode sélection : `checked` = jeux cochés, ou null pour revenir au mode normal.
+   * Seules les boîtes dont la case change sont redessinées.
+   */
+  setChecked(checked: Set<string> | null): void {
+    this.checked = checked
+    for (const item of this.items) {
+      const signature = this.signatureOf(item.game)
+      if (signature === item.signature) continue
+      item.signature = signature
+      this.redrawFront(item)
+    }
+    this.wake()
+  }
+
+  /** Case de la boîte : undefined = pas de case (mode normal), sinon cochée ou non. */
+  private checkOf(game: Game): boolean | undefined {
+    return this.checked ? this.checked.has(game.id) : undefined
+  }
+
+  /** Ce qui change l'apparence d'une boîte : si ça change, on la redessine. */
+  private signatureOf(game: Game): string {
+    const check = this.checkOf(game)
+    return [
+      game.name,
+      game.coverFile ?? '',
+      game.installed === false ? 'off' : 'on',
+      isNewGame(game.addedAt) ? 'new' : '',
+      check === undefined ? '' : check ? 'checked' : 'unchecked'
+    ].join('|')
+  }
+
   private redrawFront(item: Item): void {
-    drawFront(item.frontCanvas, item.game, item.img, this.boxW)
+    drawFront(item.frontCanvas, item.game, item.img, this.boxW, this.checkOf(item.game))
     item.frontTexture.needsUpdate = true
     // Envoyée tout de suite à la carte graphique : sinon elle le serait au moment où la boîte
     // apparaît à l'écran, en plein défilement (petit à-coup)
@@ -911,10 +945,5 @@ export class ShelfScene {
     this.fade.material.dispose()
     this.renderer.dispose()
   }
-}
-
-/** Ce qui change l'apparence d'une boîte : si ça change, on la redessine. */
-function signatureOf(game: Game): string {
-  return [game.name, game.coverFile ?? '', game.installed === false ? 'off' : 'on', isNewGame(game.addedAt) ? 'new' : ''].join('|')
 }
 

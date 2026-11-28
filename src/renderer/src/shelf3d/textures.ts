@@ -117,8 +117,15 @@ function drawBadge(ctx: CanvasRenderingContext2D, text: string, k: number, backg
  * Face avant : la jaquette dans un boîtier sombre (bord plus large côté charnière), un reflet fixe
  * sur le plastique, et les badges. `boxWidth` = largeur de la boîte à l'écran (pour garder
  * la même taille de texte qu'avant). `img` = jaquette chargée, ou null (boîte colorée).
+ * `checked` = mode sélection (suppression en masse) : case cochée ou non ; undefined = pas de case.
  */
-export function drawFront(canvas: HTMLCanvasElement, game: Game, img: HTMLImageElement | null, boxWidth: number): void {
+export function drawFront(
+  canvas: HTMLCanvasElement,
+  game: Game,
+  img: HTMLImageElement | null,
+  boxWidth: number,
+  checked?: boolean
+): void {
   const ctx = canvas.getContext('2d')!
   const W = FRONT_W
   const H = FRONT_H
@@ -175,6 +182,46 @@ export function drawFront(canvas: HTMLCanvasElement, game: Game, img: HTMLImageE
   if (isNewGame(game.addedAt)) drawBadge(ctx, 'NOUVEAU', k, '#ff2d6f', (bw) => [W - bw - 8 * k, 8 * k])
   if (game.installed === false) {
     drawBadge(ctx, 'NON INSTALLÉ', k, 'rgba(0, 0, 0, 0.75)', (bw, bh) => [(W - bw) / 2, H - bh - 10 * k])
+  }
+  if (checked !== undefined) drawCheck(ctx, checked, k, W, H)
+}
+
+/** Rouge des jeux cochés (même couleur que --danger dans styles.css). */
+const CHECK_RED = '#ff5470'
+
+/** Mode sélection : case en haut à gauche, et liseré rouge autour de la jaquette si elle est cochée. */
+function drawCheck(ctx: CanvasRenderingContext2D, checked: boolean, k: number, W: number, H: number): void {
+  if (checked) {
+    ctx.strokeStyle = CHECK_RED
+    ctx.lineWidth = 4 * k
+    ctx.strokeRect(2 * k, 2 * k, W - 4 * k, H - 4 * k)
+  }
+  const size = 26 * k
+  const x = 12 * k
+  const y = 10 * k
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.45)'
+  ctx.shadowBlur = 6 * k
+  ctx.fillStyle = checked ? CHECK_RED : 'rgba(0, 0, 0, 0.55)'
+  ctx.beginPath()
+  ctx.roundRect(x, y, size, size, 6 * k)
+  ctx.fill()
+  ctx.shadowColor = 'transparent'
+  ctx.strokeStyle = checked ? CHECK_RED : 'rgba(255, 255, 255, 0.85)'
+  ctx.lineWidth = 2 * k
+  ctx.stroke()
+  if (checked) {
+    // Coche ✓ dessinée en deux traits
+    ctx.strokeStyle = '#fff'
+    ctx.lineWidth = 3 * k
+    ctx.lineCap = 'round'
+    ctx.lineJoin = 'round'
+    ctx.beginPath()
+    ctx.moveTo(x + size * 0.26, y + size * 0.52)
+    ctx.lineTo(x + size * 0.43, y + size * 0.7)
+    ctx.lineTo(x + size * 0.75, y + size * 0.32)
+    ctx.stroke()
+    ctx.lineCap = 'butt'
+    ctx.lineJoin = 'miter'
   }
 }
 

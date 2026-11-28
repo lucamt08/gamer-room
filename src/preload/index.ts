@@ -37,6 +37,8 @@ const api = {
   addGame: (path: string): Promise<Game> => ipcRenderer.invoke(IPC.addGame, path),
   updateGame: (id: string, patch: GamePatch): Promise<Game> => ipcRenderer.invoke(IPC.updateGame, id, patch),
   removeGame: (id: string): Promise<void> => ipcRenderer.invoke(IPC.removeGame, id),
+  /** Supprime plusieurs jeux d'un coup. Renvoie le nombre de jeux supprimés. */
+  removeGames: (ids: string[]): Promise<number> => ipcRenderer.invoke(IPC.removeGames, ids),
   /** Un jeu a été corrigé en arrière-plan (vrai nom, jaquette…). */
   onGameUpdated: (cb: (game: Game) => void) => listen(IPC.gameUpdated, cb),
   /** Jeux de la bibliothèque Steam (installés ou non). */

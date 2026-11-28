@@ -13,6 +13,7 @@ import UpdateBanner from './components/UpdateBanner'
 import LoadingScreen from './components/LoadingScreen'
 import PcImport from './components/PcImport'
 import GameDetails from './components/GameDetails'
+import LibraryManager from './components/LibraryManager'
 import FpsCounter from './components/FpsCounter'
 import type { NavAction } from './input/actions'
 import { useKeyboard } from './input/useKeyboard'
@@ -67,6 +68,7 @@ type ModalState =
   | { kind: 'cover'; gameId: string; results?: SgdbGame[] }
   | { kind: 'settings' }
   | { kind: 'pc' }
+  | { kind: 'manage'; initialChecked?: string[] } // « Gérer la bibliothèque » (suppression en masse)
 
 export default function App() {
   const [games, setGames] = useState<Game[]>([])
@@ -84,6 +86,8 @@ export default function App() {
   const [detailsOpen, setDetailsOpen] = useState(false)
   // Bouton choisi au clavier / à la manette sous le jeu (index dans FOOTER_BUTTONS), ou null = on est sur l'étagère
   const [footerFocus, setFooterFocus] = useState<number | null>(null)
+  // Mode sélection sur l'étagère (suppression en masse) : null = mode normal, sinon les jeux cochés
+  const [shelfChecked, setShelfChecked] = useState<Set<string> | null>(null)
 
   const shelfRef = useRef<HTMLDivElement>(null)
   const modalRef = useRef<HTMLDivElement>(null)
@@ -244,6 +248,24 @@ export default function App() {
     }
   }
 
+  // --- Suppression en masse : mode sélection sur l'étagère ---
+  /** Coche / décoche un jeu de l'étagère. */
+  const toggleShelfCheck = (game: Game | undefined): void => {
+    if (!game) return
+    setShelfChecked((current) => {
+      const next = new Set(current ?? [])
+      if (next.has(game.id)) next.delete(game.id)
+      else next.add(game.id)
+      return next
+    })
+  }
+
+  /** Ouvre « Gérer la bibliothèque » avec les jeux cochés sur l'étagère (et leurs doublons cachés) pour confirmer. */
+  const reviewShelfSelection = (): void => {
+    const ids = [...(shelfChecked ?? [])].flatMap((id) => [id, ...(otherCopies.get(id)?.map((c) => c.id) ?? [])])
+    setModal({ kind: 'manage', initialChecked: ids })
+  }
+
   // --- Navigation (clavier + manette) ---
   const onAction = (action: NavAction): void => {
     // 1. Une modale est ouverte : la navigation se fait dedans
@@ -254,6 +276,28 @@ export default function App() {
     }
 
     const last = shelfGames.length - 1
+
+    // Mode sélection : A coche / décoche, Y passe à la suppression, B quitte le mode
+    if (shelfChecked) {
+      switch (action) {
+        case 'left':
+          setSelected((i) => Math.max(0, i - 1))
+          break
+        case 'right':
+          setSelected((i) => Math.min(last, i + 1))
+          break
+        case 'confirm':
+          toggleShelfCheck(selectedGame)
+          break
+        case 'edit':
+          if (shelfChecked.size > 0) reviewShelfSelection()
+          break
+        case 'back':
+          setShelfChecked(null)
+          break
+      }
+      return
+    }
 
     // 2. Panneau de détails ouvert : haut/bas font défiler les infos, gauche/droite changent de jeu
     if (detailsOpen) {
@@ -484,6 +528,9 @@ export default function App() {
         >
           + Jeux de ce PC
         </button>
+        <button className="btn" onClick={() => setModal({ kind: 'manage' })} title="Supprimer plusieurs jeux d'un coup">
+          Gérer
+        </button>
         <button className="btn" onClick={() => setModal({ kind: 'settings' })}>
           Paramètres
         </button>
@@ -504,10 +551,39 @@ export default function App() {
             setDetailsOpen(true)
           }}
           scroll={scroll}
+          checkedIds={shelfChecked ?? undefined}
+          onToggle={(index) => toggleShelfCheck(shelfGames[index])}
         />
       </main>
 
-      {selectedGame && (
+      {/* Mode sélection : barre en bas à la place des boutons du jeu */}
+      {shelfChecked && (
+        <footer className="details select-bar">
+          <div>
+            <div className="details-title">Mode sélection</div>
+            <div className="hint">
+              Clique sur les jeux à supprimer (<kbd>Entrée</kbd>/<kbd>A</kbd> à la manette) · <kbd>Y</kbd> supprimer ·{' '}
+              <kbd>Échap</kbd>/<kbd>B</kbd> quitter
+            </div>
+          </div>
+          <div className="details-actions">
+            <span className="hint">
+              {shelfChecked.size} sélectionné{shelfChecked.size > 1 ? 's' : ''}
+            </span>
+            <button className="btn" onClick={() => setShelfChecked(new Set())} disabled={shelfChecked.size === 0}>
+              Tout désélectionner
+            </button>
+            <button className="btn btn-danger" onClick={reviewShelfSelection} disabled={shelfChecked.size === 0}>
+              Supprimer…
+            </button>
+            <button className="btn" onClick={() => setShelfChecked(null)}>
+              Terminer
+            </button>
+          </div>
+        </footer>
+      )}
+
+      {selectedGame && !shelfChecked && (
         <footer className="details">
           <div>
             <div className="details-title">{selectedGame.name}</div>
@@ -631,6 +707,27 @@ export default function App() {
       )}
       {modal?.kind === 'settings' && <SettingsPanel ref={modalRef} onClose={() => setModal(null)} onSaved={setScroll} />}
       {modal?.kind === 'pc' && <PcImport ref={modalRef} onClose={() => setModal(null)} onAdded={onImported} />}
+      {modal?.kind === 'manage' && (
+        <LibraryManager
+          ref={modalRef}
+          games={games}
+          initialChecked={modal.initialChecked}
+          onClose={() => setModal(null)}
+          onRemoved={(ids) => {
+            const removed = new Set(ids)
+            setGames((list) => list.filter((g) => !removed.has(g.id)))
+            setModal(null)
+            setShelfChecked(null)
+            showToast(`${ids.length} jeu${ids.length > 1 ? 'x' : ''} retiré${ids.length > 1 ? 's' : ''} de Gamer Room`)
+          }}
+          onPickOnShelf={() => {
+            setModal(null)
+            setDetailsOpen(false)
+            setFooterFocus(null)
+            setShelfChecked(new Set())
+          }}
+        />
+      )}
     </div>
   )
 }
