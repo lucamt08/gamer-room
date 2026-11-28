@@ -12,7 +12,19 @@ import { basename } from 'node:path'
 
 /** Noms des .exe des launchers connus. */
 const LAUNCHER_EXES =
-  /^(steam|epicgameslauncher|battle\.net|galaxyclient|riotclientservices|riotclientux|riot client|leagueclient(ux|uxrender)?|upc|ubisoftconnect|eadesktop|origin|playnite.*|gog galaxy)\.exe$/i
+  /^(steam|epicgameslauncher|battle\.net|galaxyclient|riotclientservices|riotclientux|riot client|leagueclient(ux|uxrender)?|upc|ubisoftconnect|eadesktop|origin|playnite.*|gog galaxy|redlauncher|redprelauncher)\.exe$/i
+
+/**
+ * Les magasins eux-mêmes (Steam, Epic, Battle.net…). Les autres launchers connus sont ceux des éditeurs
+ * (REDlauncher de CD Projekt pour The Witcher 3 / Cyberpunk, Ubisoft Connect, EA…), que le jeu ouvre AVANT
+ * de démarrer : ils sont souvent installés ailleurs que dans le dossier du jeu.
+ */
+const STORE_CLIENT_EXES = /^(steam|epicgameslauncher|battle\.net|galaxyclient|gog galaxy|riotclientservices|riotclientux|riot client)\.exe$/i
+
+/** Ce .exe est-il le launcher d'un éditeur (pas un magasin) ? Ex. REDlauncher.exe. */
+export function isPublisherLauncherExe(exe: string | null | undefined): boolean {
+  return isKnownLauncherExe(exe) && !STORE_CLIENT_EXES.test(basename(exe!))
+}
 
 /** Ce .exe (nom ou chemin complet) est-il un launcher connu ? */
 export function isKnownLauncherExe(exe: string | null | undefined): boolean {

@@ -6,20 +6,28 @@ function folderOf(path: string): string {
   return path.slice(0, Math.max(path.lastIndexOf('\\'), path.lastIndexOf('/')))
 }
 
-/** Peut-on lancer directement le vrai .exe du jeu, sans passer par son launcher ? */
+/**
+ * Peut-on lancer directement le vrai .exe du jeu, sans passer par son launcher ?
+ *  - jeu ajouté par son launcher (Cyberpunk sur GOG…) dont on connaît le vrai jeu ;
+ *  - jeu Steam qui ouvre le launcher de son éditeur (The Witcher 3 → REDlauncher) : Steam lance le launcher,
+ *    on peut lancer à la place le vrai jeu (Steam ouvert, il voit quand même le jeu : temps, succès, overlay).
+ */
 export function canSkipLauncher(game: Game): boolean {
-  return game.launchKind === 'launcher' && !!game.realExePath
+  return (game.launchKind === 'launcher' || game.launchKind === 'steam') && !!game.realExePath
 }
 
 /**
  * Faut-il sauter le launcher au lancement ?
  *  - si l'utilisateur a choisi (case dans « Modifier »), on respecte son choix ;
+ *  - jeu Steam : seulement si Gamer Room a vu qu'il ouvre un launcher (il le note : skipLauncher = true).
+ *    Les autres jeux Steam passent toujours par Steam (options de lancement de Steam, etc.) ;
  *  - sinon, oui quand le vrai jeu est rangé dans le dossier du launcher (Cyberpunk : bin\x64\Cyberpunk2077.exe),
  *    non quand il est ailleurs (Longshot : le launcher prépare le jeu, mieux vaut le laisser faire).
  */
 export function shouldSkipLauncher(game: Game): boolean {
   if (!canSkipLauncher(game)) return false
   if (typeof game.skipLauncher === 'boolean') return game.skipLauncher
+  if (game.launchKind === 'steam') return false
   return game.realExePath!.toLowerCase().startsWith(folderOf(game.exePath).toLowerCase() + '\\')
 }
 

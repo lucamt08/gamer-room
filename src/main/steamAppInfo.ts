@@ -27,6 +27,30 @@ export interface SteamAppInfo {
   type: string
   /** Place estimée une fois installé, en octets (0 si inconnue). */
   installBytes: number
+  /**
+   * Programme que Steam lance quand on clique sur « Jouer » (chemin dans le dossier du jeu), ou null.
+   * Ex. The Witcher 3 : "redprelauncher.exe" (le launcher de CD Projekt), Elden Ring : "Game/start_protected_game.exe".
+   */
+  launchExe: string | null
+}
+
+/**
+ * Le programme lancé par défaut par Steam sous Windows (section config › launch d'une app) :
+ * la première entrée pour Windows, hors version bêta et hors bonus (artbook, bande originale…).
+ */
+function defaultLaunchExe(app: Kv): string | null {
+  const launch = sub(sub(app, 'config'), 'launch')
+  if (!launch) return null
+  for (const entry of Object.values(launch)) {
+    if (typeof entry !== 'object' || entry === null) continue
+    const config = sub(entry as Kv, 'config')
+    const os = config?.['oslist']
+    if (typeof os === 'string' && os && !os.includes('windows')) continue
+    if (config?.['BetaKey'] !== undefined || config?.['ownsdlc'] !== undefined) continue
+    const exe = (entry as Kv)['executable']
+    if (typeof exe === 'string' && exe.toLowerCase().endsWith('.exe')) return exe
+  }
+  return null
 }
 
 /**
@@ -96,7 +120,8 @@ function parseAppInfo(file: string): Map<number, SteamAppInfo> {
           appId,
           name,
           type: String(common?.['type'] ?? '').toLowerCase(),
-          installBytes: estimateInstallBytes(app)
+          installBytes: estimateInstallBytes(app),
+          launchExe: defaultLaunchExe(app)
         })
       }
     } catch {

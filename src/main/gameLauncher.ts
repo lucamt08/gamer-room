@@ -34,8 +34,10 @@ import { fixNameIfFromLauncher, isInside, learnFromGameWindow, samePath } from '
 import { bringHubToFront, getHub } from './hub'
 import { prepareForGame } from './flawless'
 import { BATTLE_NET_RETRY_DELAY, ensureBattleNetReady, isBattleNetLaunch } from './pcGames/battleNetLaunch'
-import { isKnownLauncherExe } from './knownLaunchers'
+import { isKnownLauncherExe, isPublisherLauncherExe } from './knownLaunchers'
 import { isRiotLaunch, requestRiotLaunch } from './pcGames/riotLaunch'
+import { isSteamRunning } from './steamLibrary'
+import { prepareSteamLauncherSkip } from './steamLauncherSkip'
 
 // Réglages du suivi (en millisecondes)
 const SEARCH_TIMEOUT = 30_000 // jeu "normal" : on cherche la fenêtre pendant 30 s max
@@ -233,14 +235,18 @@ function startGame(gameToLaunch: Game): Promise<void> {
       return
     }
 
-    // Jeux ajoutés avant la détection des launchers : on la fait maintenant
-    const game = ensureLaunchInfo(gameToLaunch)
+    // Jeux ajoutés avant la détection des launchers : on la fait maintenant.
+    // Jeu Steam qui passe par le launcher de son éditeur : on prépare le lancement direct (steamLauncherSkip.ts)
+    const game = prepareSteamLauncherSkip(ensureLaunchInfo(gameToLaunch))
 
     // 1. Fenêtres déjà présentes
     const windowsBeforeLaunch = new Set(wm.listAllWindowHandles())
 
-    // 2. Démarrage du jeu : directement le vrai .exe si on saute le launcher (Cyberpunk), sinon le .exe ajouté
-    const skip = shouldSkipLauncher(game) && existsSync(game.realExePath!)
+    // 2. Démarrage du jeu : directement le vrai .exe si on saute le launcher (Cyberpunk), sinon le .exe ajouté.
+    //    Jeu Steam : seulement si Steam est déjà ouvert (sinon le jeu tournerait sans Steam : pas de temps de jeu,
+    //    de succès… et beaucoup de jeux Steam refusent de démarrer). Sinon on passe par Steam, comme avant.
+    const skip =
+      shouldSkipLauncher(game) && existsSync(game.realExePath!) && (game.launchKind !== 'steam' || isSteamRunning())
     // L'option « Exécuter en tant qu'administrateur » peut avoir été remise (par un launcher, un outil…) :
     // on la retire juste avant de lancer, sinon Windows refuse le lancement direct.
     if (skip && removeRunAsAdmin(game.realExePath)) {
@@ -407,8 +413,13 @@ function findWindows(s: Session): { game: wm.WindowInfo | null; launcher: wm.Win
   const game = games.find((w) => w.hwnd === s.gameWindow) ?? biggestFirst(games)[0] ?? null
   // Fenêtre de launcher : une fenêtre du processus lancé (ou de ses enfants) qui n'est pas le jeu,
   // ou le launcher de l'éditeur d'un jeu Steam
+  // ou le launcher d'un éditeur apparu depuis le lancement (ex. REDlauncher de The Witcher 3, installé à part,
+  // hors du dossier du jeu)
+  const isPublisherLauncher = (w: wm.WindowInfo): boolean =>
+    launchedByStore(g) && !s.windowsBeforeLaunch.has(w.hwnd) && isPublisherLauncherExe(pathOf(s, w.pid))
   const launchers = windows.filter(
-    (w) => w !== game && ((g.launchKind === 'launcher' && tree.has(w.pid)) || isSteamLauncher(w))
+    (w) =>
+      w !== game && ((g.launchKind === 'launcher' && tree.has(w.pid)) || isSteamLauncher(w) || isPublisherLauncher(w))
   )
   return { game, launcher: biggestFirst(launchers)[0] ?? null }
 }
@@ -470,6 +481,13 @@ function onGameWindowFound(s: Session, win: wm.WindowInfo): void {
     s.phase = 'playing'
     hideHubSoon(s)
     sendState(s, { message: `${s.game.name} lancé` })
+
+    // Jeu Steam qui est passé par le launcher de son éditeur (The Witcher 3 → REDlauncher) : on s'en souvient,
+    // les prochaines fois on lancera directement le vrai jeu (voir shouldSkipLauncher). Pas si l'utilisateur a choisi.
+    if (s.game.launchKind === 'steam' && s.launcherWindow && s.game.skipLauncher === undefined) {
+      console.log(`[launcher] "${s.game.name}" ouvre un launcher : la prochaine fois, on lancera directement le jeu`)
+      s.game = updateGame(s.game.id, { skipLauncher: true })
+    }
 
     // Premier lancement : on retient le vrai .exe, et on corrige le nom / la jaquette si besoin
     learnFromGameWindow(s.game.id, pathOf(s, win.pid)).then((updated) => {
