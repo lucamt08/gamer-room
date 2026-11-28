@@ -1,7 +1,9 @@
 // Écran de chargement affiché entre le clic sur "Jouer" et l'ouverture du jeu en plein écran.
 // Pendant ce temps, le hub démarre le jeu (ou son launcher / Steam) et attend la fenêtre du jeu.
 //
-// Les launchers s'ouvrent DERRIÈRE cet écran (voir setHubShield dans gameLauncher.ts). Quand une de leurs
+// Il est affiché par le rideau des transitions (CurtainApp.tsx, main/curtain.ts), et par le hub au retour
+// d'une partie (« Retour à Gamer Room… »).
+// Les launchers s'ouvrent DERRIÈRE cet écran (voir setShield dans gameLauncher.ts). Quand une de leurs
 // fenêtres attend le joueur (connexion, mise à jour, question…), le processus principal le devine
 // (`waiting`, voir watchForBlockers) : le message change et « Afficher le launcher » est mis en avant
 // (bouton A de la manette, ou Entrée).
@@ -20,8 +22,10 @@ interface Props {
    * texte et boutons invisibles mais à leur place (la mise en page ne bouge pas d'un pixel).
    */
   still?: boolean
-  /** Au-dessus de tout, opaque tout de suite (retour d'une partie, voir App.tsx). */
+  /** Au-dessus de tout, opaque tout de suite (rideau, retour d'une partie). */
   onTop?: boolean
+  /** Texte à la place de celui de l'étape (ex. « Reprise de … »). */
+  text?: string
   onCancel: () => void
 }
 
@@ -40,7 +44,7 @@ function phaseText(game: Game | undefined, phase: RunningState['phase'], waiting
   return 'Lancement du jeu…'
 }
 
-export default function LoadingScreen({ game, phase, waiting, downloadPercent, still, onTop, onCancel }: Props) {
+export default function LoadingScreen({ game, phase, waiting, downloadPercent, still, onTop, text, onCancel }: Props) {
   const coverUrl = game?.coverFile ? `cover://img/${encodeURIComponent(game.coverFile)}` : null
   // Fondu d'entrée seulement si l'écran apparaît au clic sur « Jouer » (décidé une fois, à l'apparition :
   // une animation qui redémarre plus tard rendrait l'écran transparent et laisserait voir l'étagère)
@@ -70,11 +74,11 @@ export default function LoadingScreen({ game, phase, waiting, downloadPercent, s
             <div className="loading-bar-fill" />
           )}
         </div>
-        <p className="loading-text">{phaseText(game, phase, waiting, downloadPercent)}</p>
+        <p className="loading-text">{text ?? phaseText(game, phase, waiting, downloadPercent)}</p>
         {/* En quittant le jeu, pas de boutons : le jeu est en train de se fermer */}
-        {phase !== 'closing' && (
+        {phase !== 'closing' && !text && (
           <div className="loading-actions">
-            {/* Les launchers s'ouvrent derrière l'écran de chargement (voir setHubShield dans gameLauncher.ts) :
+            {/* Les launchers s'ouvrent derrière l'écran de chargement (voir setShield dans gameLauncher.ts) :
                 ce bouton les montre, s'il faut cliquer sur « Jouer » ou se connecter. Mis en avant quand le
                 lancement semble attendre le joueur. */}
             {phase !== 'flawless' && (

@@ -18,14 +18,11 @@ export function getHub(): BrowserWindow | null {
   return hub && !hub.isDestroyed() ? hub : null
 }
 
-const focusListeners: (() => void)[] = []
+const closedListeners: (() => void)[] = []
 
-/**
- * Prévient quand le hub reprend la main, quelle que soit la raison : bouton Xbox / PS, clic dessus, icône
- * près de l'horloge… Sert au cache du hub pendant une partie (voir putHubBehindGame dans gameLauncher.ts).
- */
-export function onHubFocused(listener: () => void): void {
-  focusListeners.push(listener)
+/** Prévient quand la fenêtre du hub est fermée (sa croix). */
+export function onHubClosed(listener: () => void): void {
+  closedListeners.push(listener)
 }
 
 /** Envoie un message à l'interface (ignoré si le hub est fermé). */
@@ -81,8 +78,8 @@ export function createHub(fullscreen = false): BrowserWindow {
 
   window.on('closed', () => {
     if (hub === window) hub = null
+    closedListeners.forEach((listener) => listener())
   })
-  window.on('focus', () => focusListeners.forEach((listener) => listener()))
   watchRenderer(window, 'hub')
   hub = window
   return window
@@ -117,9 +114,10 @@ export function bringHubToFront(): void {
 /**
  * Bouton Guide / PS de la manette : ouvre le hub en plein écran, devant tout le reste
  * (même si Gamer Room était seulement près de l'horloge, ou si un jeu est au premier plan).
- * Le bureau ne doit jamais se voir : si le jeu se réduit en perdant la main, le hub est déjà là, devant.
+ * `underCurtain` : le rideau des transitions couvre déjà l'écran (voir curtain.ts) : pas de « toujours au-dessus »
+ * pour le hub, qui passerait sinon par-dessus le rideau et montrerait une vieille image.
  */
-export function showHubFullscreen(): void {
+export function showHubFullscreen(underCurtain = false): void {
   const window = getHub()
   if (!window) {
     createHub(true)
@@ -135,10 +133,12 @@ export function showHubFullscreen(): void {
   // (Directement avec Windows : setAlwaysOnTop d'Electron fait d'autres réglages sur une fenêtre en plein
   // écran, et toutes les fenêtres du PC apparaissaient une fraction de seconde.)
   const hwnd = wm.hwndFromBuffer(window.getNativeWindowHandle())
-  wm.setTopmost(hwnd, true)
-  setTimeout(() => {
-    if (!window.isDestroyed()) wm.setTopmost(hwnd, false)
-  }, 800)
+  if (!underCurtain) {
+    wm.setTopmost(hwnd, true)
+    setTimeout(() => {
+      if (!window.isDestroyed()) wm.setTopmost(hwnd, false)
+    }, 800)
+  }
   // Fenêtre pas encore en plein écran : on la rend invisible le temps du passage en plein écran,
   // pour ne pas voir la fenêtre normale (et sa barre en haut) pendant une fraction de seconde
   if (!window.isFullScreen()) {

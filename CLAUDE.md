@@ -58,6 +58,9 @@ src/main/        Processus principal (Node). Un fichier = une responsabilité.
   adminTasks.ts    Tâches planifiées Windows pour lancer un programme en admin (autorisation donnée une fois)
   windowManager.ts TOUT le code Win32 (processus, fenêtres, borderless). N'importe pas Electron.
   gameLauncher.ts  Lancement, recherche de fenêtre (30 s), suivi du processus, kill
+  curtain.ts       Le RIDEAU des transitions hub ↔ jeu (fenêtre « #curtain », CurtainApp.tsx), voir « Points fragiles »
+  paintAck.ts      « C'est dessiné » : une interface confirme qu'un nouvel état est à l'écran (usePaintAck.ts)
+  rendererWatch.ts Interface d'une fenêtre arrêtée (plantage) : notée dans les logs et rechargée
   launchDialogs.ts Boîtes de dialogue d'un lancement (question, erreur) : passent devant l'écran de chargement
   launchActivity.ts Filet de sécurité : « plus aucun signe de vie depuis 6 s » = une fenêtre attend le joueur
   library.ts       CRUD des jeux (library.json), résolution des .lnk
@@ -73,6 +76,8 @@ src/main/        Processus principal (Node). Un fichier = une responsabilité.
 src/preload/     contextBridge → window.api (fonctions IPC explicites uniquement)
 src/renderer/    Interface React (App.tsx, components/, input/ clavier+manette)
   components/SplashScreen.tsx Écran de chargement de Gamer Room (démarrage, retour d'une partie)
+  components/CurtainApp.tsx Interface du rideau des transitions (#curtain) : écran de chargement, « Retour à Gamer Room… »
+  usePaintAck.ts   Confirme au processus principal qu'un état est dessiné (voir main/paintAck.ts)
   components/GameDetails.tsx Panneau de détails (clic sur la boîte du centre, touche I, bouton RB) : jeu à gauche, fiche + succès à droite
   components/LibraryManager.tsx « Gérer » : suppression en masse (groupes, cases à cocher, Maj+clic) ; mode sélection sur l'étagère dans App.tsx
   components/Shelf.tsx  L'étagère : molette, glisser, clics, et la scène 3D dans un <canvas>
@@ -146,7 +151,15 @@ les applis installées proposent la mise à jour.
 - Le plein écran forcé dépend des jeux : jeux en plein écran exclusif, anti-cheat, launchers (Steam/Epic/Ubisoft)
   qui lancent le jeu via un autre processus, jeux qui se redimensionnent eux-mêmes. Une option par jeu permet
   de désactiver le plein écran forcé.
-- Pendant un lancement, le hub est « toujours au-dessus » (`setHubShield`, via `wm.setTopmost` : PAS `setAlwaysOnTop`
+- **Rideau des transitions** (`curtain.ts`) : TOUTE transition hub ↔ jeu passe par lui. Fenêtre plein écran, au-dessus
+  de tout, qui couvre l'écran en fondu (`coverScreen`) ; derrière, il peut se passer n'importe quoi (launchers, jeu qui
+  recrée sa fenêtre, prend la main en douce comme ARK…). Il ne se lève (`liftCurtain`, fondu) qu'une fois la suite prête
+  et DESSINÉE (`paintAck.ts`). Pendant la partie il reste en fond, figé, juste derrière le jeu : jamais le bureau. Le hub
+  est caché pendant la partie. Ne jamais faire apparaître / disparaître le hub ou le jeu d'un coup à l'écran : Windows
+  remontre la DERNIÈRE image d'une fenêtre qui réapparaît (flash de l'étagère ou du bureau). Chromium arrête de dessiner
+  une fenêtre cachée par une autre : coupé (`CalculateNativeWinOcclusion`, `index.ts`) pour que le hub se redessine
+  sous le rideau.
+- Pendant un lancement, le rideau est « toujours au-dessus » (`setShield`, via `wm.setTopmost` : PAS `setAlwaysOnTop`
   d'Electron, qui faisait apparaître toutes les fenêtres une seconde) : les launchers s'ouvrent derrière l'écran de
   chargement. Bouton « Afficher le launcher » pour y cliquer sur « Jouer » / se connecter. Sans bouclier, un launcher
   qui passe devant est remis derrière une fois par fenêtre (`keepHubInFront`). Les fenêtres de Steam appartiennent à
@@ -155,7 +168,9 @@ les applis installées proposent la mise à jour.
 - **Fenêtres qui attendent le joueur** pendant un lancement (connexion, mise à jour, question) : cachées par le
   bouclier, le jeu ne démarrerait jamais. Trois parades (`watchForBlockers`, `gameLauncher.ts`) : les boîtes de
   dialogue (classe `#32770`, ou fenêtre avec propriétaire ET barre de titre) d'un programme du lancement passent
-  devant (`launchDialogs.ts`) ; Steam ouvert sans compte connecté (`ActiveUser` = 0) → Steam affiché ; mise à jour
+  devant (`launchDialogs.ts`), seulement si elles posent une question : ouvertes depuis 1 s, avec un bouton / une
+  zone de texte / une liste et sans barre d'avancement (`wm.getDialogKind`). Sinon elles restent derrière
+  (ex. « Compilation des shaders » de The Witcher 3, qui passait devant une fraction de seconde) ; Steam ouvert sans compte connecté (`ActiveUser` = 0) → Steam affiché ; mise à jour
   Steam → % sur l'écran de chargement ; sinon, 6 s sans signe de vie → « Afficher le launcher » mis en avant (bouton A).
   Gamer Room ne sait pas lire le contenu des fenêtres (langue, pages web de Steam / Epic) : seulement ces signes.
 - **Jeux Steam avec le launcher de leur éditeur** (The Witcher 3 → REDlauncher, installé hors du dossier du jeu) :
@@ -178,15 +193,12 @@ les applis installées proposent la mise à jour.
   ne pas s'y fier. Wikipédia limite à 10 demandes/min sans contact dans le User-Agent (200 avec) : garder l'adresse
   du projet dans `httpJson.ts`.
 - **Bouton Xbox / PS** : appui court en jeu = hub avec « Reprendre le jeu », appui long = menu sur le côté.
-  Pendant la partie, le hub n'est JAMAIS caché : il reste en plein écran juste DERRIÈRE le jeu (`putHubBehindGame`),
-  comme Steam Big Picture, pour qu'on ne voie jamais le bureau. Il y affiche un cache (l'écran de chargement figé,
-  `still`), jamais l'étagère, dessiné AVANT que le jeu passe devant (l'interface le confirme : `coverPainted`).
-  Raison : Windows remontre la DERNIÈRE image d'une fenêtre qui réapparaît ; cacher le hub faisait revoir l'étagère
-  ou le bureau une fraction de seconde. Rien sur la carte graphique : animations en pause, étagère 3D arrêtée quand
-  le hub n'a pas la main. « Quitter le jeu » (`quitGameFromMenu`) affiche « Retour à Gamer Room… » (phase `closing`,
-  même écran, jamais remonté : pas de fondu) puis ferme le jeu derrière. Pour redonner la main au hub par-dessus
+  Appui court : le rideau couvre le jeu, le hub apparaît dessous (`openHubDuringGame`), le rideau se lève ; « Reprendre »
+  fait l'inverse (`resumeGame`). « Quitter le jeu » (`quitGameFromMenu`) : rideau « Retour à Gamer Room… » d'abord, puis
+  WM_CLOSE au jeu derrière ; la fin de partie (`returnToHub`) ramène le hub sous le rideau. Le « Retour à Gamer Room… »
+  du hub (App.tsx) est identique à celui du rideau : le fondu ne se voit pas. Pour redonner la main au hub par-dessus
   un jeu, il faut le cacher puis le réafficher (`showHubFullscreen`) : Windows refuse sinon (barre des tâches,
-  manette inactive) ; l'image remontrée est alors le cache.
+  manette inactive) ; sous le rideau, rien ne se voit.
   Le plein écran forcé (`makeBorderlessFullscreen`) se fait dans un autre fil (`.async` de koffi) : un jeu qui charge
   (Resident Evil Requiem, 3-4 s) ne répond pas à Windows, et Gamer Room restait figé en attendant.
   Windows, Steam et la Game Bar réagissent tous à ce bouton : `controllerPriority.ts` coupe leurs réglages.

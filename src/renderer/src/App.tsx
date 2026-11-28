@@ -11,6 +11,7 @@ import CoverPicker from './components/CoverPicker'
 import SettingsPanel from './components/SettingsPanel'
 import UpdateBanner from './components/UpdateBanner'
 import LoadingScreen from './components/LoadingScreen'
+import { usePaintAck } from './usePaintAck'
 import PcImport from './components/PcImport'
 import GameDetails from './components/GameDetails'
 import LibraryManager from './components/LibraryManager'
@@ -292,28 +293,15 @@ export default function App() {
   }
 
   // --- Navigation (clavier + manette) ---
-  /** L'écran de chargement est affiché (entre le clic sur « Jouer » et le jeu). */
+  /** Un jeu se lance (l'écran de chargement est sur le rideau, voir CurtainApp.tsx : le hub est caché). */
   const loadingNow = running.running && running.phase !== 'playing'
-  /**
-   * Pendant la partie, le hub reste juste derrière le jeu et affiche ce cache figé au lieu de l'étagère :
-   * c'est ce qu'on voit en premier si le jeu disparaît (voir putHubBehindGame dans gameLauncher.ts).
-   */
-  const coverNow = running.running && running.phase === 'playing' && !!running.hubHidden
-  useEffect(() => {
-    if (!coverNow) return
-    // Deux images plus tard, le cache est vraiment à l'écran : le jeu peut passer devant
-    let frame = requestAnimationFrame(() => {
-      frame = requestAnimationFrame(() => void window.api.coverPainted())
-    })
-    return () => cancelAnimationFrame(frame)
-  }, [coverNow])
+  // Le processus principal attend que le hub ait dessiné son nouvel état avant de lever le rideau
+  usePaintAck(running.paintId)
   const onAction = (action: NavAction): void => {
-    // 0. Écran de chargement : seul A (ou Entrée) sert, pour « Afficher le launcher ». Pas d'« Annuler » à la
-    //    manette : un appui par erreur sur B fermerait le jeu en plein démarrage.
-    if (loadingNow) {
-      if (action === 'confirm' && running.phase !== 'closing' && running.phase !== 'flawless') window.api.showLauncher()
-      return
-    }
+    // 0. Un jeu se lance : l'écran de chargement est sur le rideau, c'est lui qui écoute les boutons
+    //    (CurtainApp.tsx). Le hub ne fait rien : sinon le A qui lance le jeu déclenchait aussi « Afficher le
+    //    launcher », et les launchers n'étaient plus cachés pendant ce lancement.
+    if (loadingNow) return
 
     // 1. Une modale est ouverte : la navigation se fait dedans
     if (modal) {
@@ -710,22 +698,8 @@ export default function App() {
         />
       )}
 
-      {/* Écran de chargement : entre le clic sur Jouer et l'ouverture du jeu, puis, figé (`still`), derrière le
-          jeu pendant la partie (voir putHubBehindGame dans gameLauncher.ts), puis « Retour à Gamer Room… ».
-          TOUJOURS le même élément (jamais retiré puis remis) : pas de fondu qui laisserait voir l'étagère. */}
-      {(loadingNow || coverNow) && (
-        <LoadingScreen
-          game={games.find((g) => g.id === running.gameId) ?? running.game}
-          phase={running.phase}
-          waiting={running.waiting}
-          downloadPercent={running.gameId ? installProgress[running.gameId] : undefined}
-          still={coverNow}
-          onCancel={() => window.api.killGame()}
-        />
-      )}
-
       {/* Écran de chargement de Gamer Room : démarrage de l'appli, retour d'une partie (même écran que
-          « Retour à Gamer Room… » du jeu, pour que le passage de l'un à l'autre ne se voie pas) */}
+          « Retour à Gamer Room… » du rideau : le rideau se lève sur une image identique, on ne voit rien) */}
       {splash &&
         (splash.gameId ? (
           <LoadingScreen

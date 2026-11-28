@@ -773,7 +773,7 @@ input[type='range']:focus-visible {
   animation: loading-fade-in 0.35s ease-out;
 }
 
-/* Cache figé pendant la partie (hub juste derrière le jeu, voir putHubBehindGame dans gameLauncher.ts) :
+/* Rideau figé pendant la partie (en fond juste derrière le jeu, voir main/curtain.ts) :
    les animations sont mises en PAUSE là où elles en sont (pas retirées : rien ne saute à l'écran), donc plus
    rien ne se dessine. Texte et boutons invisibles mais à leur place : la mise en page ne bouge pas. */
 .loading-still,

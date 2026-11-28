@@ -7,7 +7,8 @@ import { getGameInfo } from './gameInfo'
 import { IPC } from '@shared/ipc'
 import * as library from './library'
 import * as sgdb from './steamgriddb'
-import { launchGame, killRunningGame, onCoverPainted, resumeGame, showLauncher } from './gameLauncher'
+import { launchGame, killRunningGame, resumeGame, showLauncher } from './gameLauncher'
+import { onPainted } from './paintAck'
 import { installGame } from './steamInstalls'
 import { addPcGames, listPcGames } from './pcGames/pcGames'
 import { updateGameSizes } from './gameSizes'
@@ -121,7 +122,7 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(IPC.killGame, () => killRunningGame())
   ipcMain.handle(IPC.resumeGame, () => resumeGame())
   ipcMain.handle(IPC.showLauncher, () => showLauncher())
-  ipcMain.handle(IPC.coverPainted, () => onCoverPainted())
+  ipcMain.handle(IPC.painted, (_event, id: number) => onPainted(id))
   // Jeu Steam, Epic ou Riot pas installé : ouvre la fenêtre d'installation du magasin
   ipcMain.handle(IPC.installGame, (_event, id: string) => installGame(id))
 

@@ -240,6 +240,21 @@ export type AutoCoverResult =
   | { status: 'no-key' }
   | { status: 'error'; message: string }
 
+/**
+ * Ce qu'affiche le rideau des transitions (voir main/curtain.ts et renderer CurtainApp.tsx) :
+ *  - 'launch' : l'écran de chargement du jeu, en direct (étapes, « Afficher le launcher », % de mise à jour) ;
+ *  - 'return' : « Retour à Gamer Room… » (on quitte le jeu, ou on rouvre le hub pendant la partie) ;
+ *  - 'resume' : « Reprise du jeu… » (on retourne au jeu depuis le hub).
+ */
+export interface CurtainContent {
+  mode: 'launch' | 'return' | 'resume'
+  game: Game | null
+  /** Rideau en fond derrière le jeu : tout est figé, rien ne se dessine (rien sur la carte graphique). */
+  still?: boolean
+  /** Numéro à renvoyer une fois dessiné (voir main/paintAck.ts). */
+  paintId?: number
+}
+
 /** État du jeu en cours, envoyé à l'interface. */
 export interface RunningState {
   running: boolean
@@ -261,11 +276,8 @@ export interface RunningState {
    *  - 'steam-login' : Steam est ouvert mais personne n'y est connecté : sa fenêtre est affichée.
    */
   waiting?: 'launcher' | 'steam-login'
-  /**
-   * Pendant la partie, le hub est caché : l'interface affiche un « cache » au lieu de l'étagère. Windows
-   * remontre la dernière image du hub quand il réapparaît : ce sera ce cache, jamais l'étagère.
-   */
-  hubHidden?: boolean
+  /** Numéro à renvoyer une fois cet état dessiné à l'écran (voir main/paintAck.ts). */
+  paintId?: number
   /** Message court pour l'utilisateur (ex. "Plein écran appliqué"). */
   message?: string
   /** Le jeu à jour, quand le lancement a appris quelque chose (vrai .exe, nouveau nom, jaquette…). */

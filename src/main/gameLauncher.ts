@@ -6,14 +6,14 @@
 //  2. on démarre le .exe (le jeu, son relais, ou Steam). Pour un launcher dont on connaît le vrai jeu,
 //     on lance DIRECTEMENT le vrai .exe (pas de clic sur "Jouer") ; si le jeu refuse de démarrer
 //     sans son launcher, on ouvre le launcher et on s'en souvient (voir fallbackToLauncher) ;
-//  3. le hub RESTE affiché avec l'écran de chargement (phase 'starting') ;
+//  3. le RIDEAU (curtain.ts) couvre l'écran avec l'écran de chargement, le hub se cache derrière ;
 //  4. toutes les 0,5 s, on cherche :
-//     - la fenêtre d'un launcher → elle reste DERRIÈRE Gamer Room, dans la barre des tâches : on peut
+//     - la fenêtre d'un launcher → elle reste DERRIÈRE le rideau, dans la barre des tâches : on peut
 //       y aller pour cliquer sur "Jouer" (phase 'launcher', voir keepHubInFront) ;
-//     - la fenêtre du VRAI jeu → plein écran sans bordure, puis on cache le hub (phase 'playing') ;
+//     - la fenêtre du VRAI jeu → plein écran sans bordure, puis le rideau se lève sur le jeu (revealGame) ;
 //       au premier lancement, on retient quel .exe l'a ouverte (voir launchLearning.ts) ;
 //  5. toutes les secondes, on vérifie si le jeu tourne encore ;
-//     quand il est fermé, on réaffiche le hub.
+//     quand il est fermé, le rideau couvre l'écran, le hub revient dessous, puis il se lève (returnToHub).
 //
 // Fenêtres qui attendent le joueur (connexion, mise à jour, question…) : elles seraient cachées derrière
 // l'écran de chargement, et le jeu ne démarrerait jamais. Trois parades :
@@ -39,7 +39,9 @@ import * as wm from './windowManager'
 import { ensureLaunchInfo, updateGame } from './library'
 import { removeRunAsAdmin } from './compatFlags'
 import { fixNameIfFromLauncher, forgetAntiCheatExe, isInside, learnFromGameWindow, samePath } from './launchLearning'
-import { bringHubToFront, getHub, onHubFocused, showHubFullscreen } from './hub'
+import { bringHubToFront, getHub, showHubFullscreen } from './hub'
+import { bringCurtainToFront, coverScreen, liftCurtain, onBackdropFocused, setCurtainTopmost } from './curtain'
+import { newPaintRequest } from './paintAck'
 import { setGameTray } from './background'
 import { prepareForGame } from './flawless'
 import { BATTLE_NET_RETRY_DELAY, ensureBattleNetReady, isBattleNetLaunch } from './pcGames/battleNetLaunch'
@@ -105,15 +107,8 @@ interface Session {
   searchDone: boolean
   startedAt: number
   phase: Phase
-  /**
-   * Le jeu est-il déjà passé devant le hub ? Tant que non, l'interface garde l'écran de chargement, même si
-   * le jeu est déjà trouvé (voir uiPhase) : sinon l'étagère se dessinait, et on la voyait avant le jeu.
-   */
-  gameBroughtToFront: boolean
-  /** Hub derrière le jeu : l'interface affiche un cache au lieu de l'étagère (voir putHubBehindGame). */
-  hubCovered: boolean
-  /** Dernière phase de l'écran de chargement envoyée à l'interface (gardée jusqu'à gameBroughtToFront). */
-  loadingPhase: Phase
+  /** Le rideau s'est-il déjà levé sur le jeu (voir revealGame) ? */
+  gameRevealed: boolean
   /** Chemins des .exe déjà lus (lire le chemin d'un processus coûte un peu). */
   paths: Map<number, string | null>
   timers: NodeJS.Timeout[]
@@ -124,14 +119,21 @@ let session: Session | null = null
 let preparing: { cancelled: boolean } | null = null
 /** « Afficher le launcher » cliqué pendant ce lancement : on ne cache plus les launchers (voir showLauncher). */
 let launchersShownByUser = false
-/** Le hub est-il « toujours au-dessus » (bouclier du lancement, voir setHubShield) ? */
+/** Le rideau est-il « toujours au-dessus » avec la main verrouillée (bouclier du lancement, voir setShield) ? */
 let hubShielded = false
+/** Un retour au hub est en cours (voir returnToHub). */
+let returning = false
 let notify: (state: RunningState) => void = () => {}
 
 /** À appeler une fois au démarrage : on donne une fonction pour prévenir l'interface. */
 export function initGameLauncher(onState: (state: RunningState) => void): void {
   notify = onState
-  onHubFocused(onHubFocusedDuringGame)
+  // Le jeu s'est réduit (Alt+Tab…) et Windows a donné la main au rideau resté derrière : on ouvre le hub.
+  // (Pas si la fenêtre du jeu a disparu : le jeu se ferme, la fin de la partie arrive, voir endSession.)
+  onBackdropFocused(() => {
+    const s = session
+    if (s?.gameWindow && wm.windowExists(s.gameWindow)) openHubDuringGame()
+  })
 }
 
 export function isGameRunning(): boolean {
@@ -190,17 +192,7 @@ function isSlowStart(game: Game): boolean {
 
 /** Prévient l'interface de l'état du lancement. */
 function sendState(s: Session, extra: Partial<RunningState> = {}): void {
-  notify({ running: true, gameId: s.game.id, phase: uiPhase(s), waiting: s.waiting, hubHidden: s.hubCovered, ...extra })
-}
-
-/**
- * La phase à montrer dans l'interface. Jeu trouvé mais pas encore passé devant le hub : on garde l'écran de
- * chargement (voir gameBroughtToFront).
- */
-function uiPhase(s: Session): Phase {
-  if (s.phase === 'playing' && !s.gameBroughtToFront) return s.loadingPhase
-  if (s.phase !== 'playing') s.loadingPhase = s.phase
-  return s.phase
+  notify({ running: true, gameId: s.game.id, phase: s.phase, waiting: s.waiting, ...extra })
 }
 
 /**
@@ -213,9 +205,13 @@ export async function launchGame(gameToLaunch: Game): Promise<void> {
   const prep = { cancelled: false }
   preparing = prep
   let warning: string | null
-  // Gamer Room reste devant tout pendant le lancement : aucun launcher ne doit apparaître (voir setHubShield)
   launchersShownByUser = false
-  setHubShield(true)
+  // Le rideau couvre l'écran avec l'écran de chargement (fondu), puis le hub se cache derrière lui.
+  // Il reste devant tout pendant le lancement : aucun launcher ne doit apparaître (voir setShield)
+  notify({ running: true, gameId: gameToLaunch.id, phase: 'starting', game: gameToLaunch })
+  await coverScreen({ mode: 'launch', game: gameToLaunch }, true)
+  getHub()?.hide()
+  setShield(true)
   // Pendant la préparation (Flawless Widescreen, ouverture de Battle.net…), les launchers restent derrière
   const stopGuard = guardHubDuringPreparation()
   try {
@@ -237,14 +233,12 @@ export async function launchGame(gameToLaunch: Game): Promise<void> {
     stopGuard()
     preparing = null
   }
-  if (prep.cancelled) {
-    setHubShield(false)
-    return // « Annuler » cliqué pendant la préparation
-  }
+  if (prep.cancelled) return // « Annuler » cliqué pendant la préparation (le retour au hub est déjà lancé)
   try {
     await startGame(gameToLaunch)
   } catch (error) {
-    setHubShield(false) // le jeu n'a pas pu démarrer : le hub redevient une fenêtre normale
+    // Le jeu n'a pas pu démarrer : retour au hub (qui affichera l'erreur)
+    void returnToHub({ running: false, gameId: null }, gameToLaunch)
     throw error
   }
   if (warning && session) sendState(session, { message: warning })
@@ -368,9 +362,7 @@ function startGame(gameToLaunch: Game): Promise<void> {
         searchDone: false,
         startedAt: Date.now(),
         phase: 'starting',
-        gameBroughtToFront: false,
-        hubCovered: false,
-        loadingPhase: 'starting',
+        gameRevealed: false,
         paths: new Map(),
         timers: []
       }
@@ -531,39 +523,44 @@ function findWindows(s: Session): { game: wm.WindowInfo | null; launcher: wm.Win
  * launcher connu (voir knownLaunchers.ts), où qu'il soit installé.
  */
 /**
- * « Bouclier » du lancement : le hub passe « toujours au-dessus » des autres fenêtres, du clic sur « Jouer »
- * jusqu'à ce qu'il passe derrière le jeu. Ainsi, les fenêtres des launchers (Steam qui démarre, Battle.net,
- * le launcher de l'éditeur…) s'ouvrent DERRIÈRE l'écran de chargement : on ne les voit jamais, même une seconde.
- * (Avant, Gamer Room les remettait derrière après coup, et on les voyait passer.)
- * Retiré : quand le hub passe derrière le jeu, quand la session se termine, ou avec « Afficher le launcher ».
+ * « Bouclier » du lancement : le rideau (écran de chargement) est « toujours au-dessus » des autres fenêtres
+ * et personne d'autre ne peut prendre la main. Les fenêtres des launchers (Steam qui démarre, Battle.net,
+ * le launcher de l'éditeur…) s'ouvrent DERRIÈRE lui : on ne les voit jamais, même une seconde.
+ * Retiré : quand le jeu est prêt (revealGame), au retour au hub, ou avec « Afficher le launcher » (le
+ * launcher passe alors devant le rideau, qui reste visible derrière lui).
  */
-function setHubShield(on: boolean): void {
+function setShield(on: boolean): void {
   hubShielded = on
   // Plus de bouclier : les boîtes de dialogue mises devant n'ont plus besoin d'être « toujours au-dessus »
   // (sinon elles resteraient par-dessus le jeu)
   if (!on) releaseDialogs()
-  const hub = getHub()
-  if (!hub || hub.isDestroyed()) return
-  // Directement avec Windows (pas setAlwaysOnTop d'Electron : il faisait apparaître toutes les fenêtres du PC
-  // une seconde, le hub étant en plein écran)
-  const ok = wm.setTopmost(wm.hwndFromBuffer(hub.getNativeWindowHandle()), on)
+  const ok = setCurtainTopmost(on)
   // Les launchers ne peuvent plus prendre la main pendant le lancement : sinon la barre des tâches sortait
   // (Windows ne la cache que si la fenêtre qui a la main est en plein écran). Voir wm.lockForeground.
   const locked = wm.lockForeground(on)
   console.log(
-    `[launcher] Bouclier du lancement ${on ? 'activé' : 'retiré'}${ok ? '' : ' (refusé par Windows)'}` +
+    `[launcher] Bouclier du lancement ${on ? 'activé' : 'retiré'}${ok ? '' : ' (rideau pas affiché)'}` +
       (on && !locked ? ' (verrou de la main refusé)' : '')
   )
 }
 
 /**
+ * Fin du bouclier SANS toucher au rideau, qui doit rester au-dessus jusqu'à son fondu (voir revealGame,
+ * returnToHub) : seulement le verrou de la main et les boîtes de dialogue.
+ */
+function releaseShield(): void {
+  if (!hubShielded) return
+  hubShielded = false
+  releaseDialogs()
+  wm.lockForeground(false)
+}
+
+/**
  * Bouclier actif mais un launcher a quand même pris la main (Windows lève le verrou si on appuie sur Alt…) :
- * Gamer Room la reprend aussitôt (sans réafficher la fenêtre, ce qui faisait clignoter l'écran) et reverrouille.
+ * le rideau la reprend aussitôt et reverrouille.
  */
 function retakeForegroundUnderShield(): void {
-  const hub = getHub()
-  if (!hub || hub.isDestroyed()) return
-  wm.bringToFront(wm.hwndFromBuffer(hub.getNativeWindowHandle()))
+  bringCurtainToFront()
   wm.lockForeground(true)
 }
 
@@ -582,7 +579,7 @@ export function showLauncher(): void {
  * pendant ce lancement. `prefer` : type de launcher à montrer en priorité (ex. Steam, pour s'y connecter).
  */
 function revealLauncher(prefer?: (path: string | null) => boolean): void {
-  setHubShield(false)
+  setShield(false)
   launchersShownByUser = true // on ne les remet plus derrière pendant ce lancement
   const target = launcherTarget(session, prefer)
   console.log(`[launcher] Afficher le launcher : ${target ? 'le launcher passe devant' : 'aucun launcher trouvé'}`)
@@ -706,7 +703,7 @@ function showBlockingDialogs(s: Session): void {
   // Windows refuse de la mettre « toujours au-dessus » (programme lancé en administrateur) : on retire le
   // bouclier pour qu'elle soit visible
   if (!shown.onTop && hubShielded) {
-    setHubShield(false)
+    setShield(false)
     launchersShownByUser = true
     wm.bringToFront(shown.dialog.hwnd)
   }
@@ -744,8 +741,8 @@ function pushLauncherBehindHub(
     return
   }
   pushedBack.add(foreground)
-  console.log(`[launcher] Launcher au premier plan (${path ?? pid}) : Gamer Room repasse devant`)
-  bringHubToFront()
+  console.log(`[launcher] Launcher au premier plan (${path ?? pid}) : l'écran de chargement repasse devant`)
+  bringCurtainToFront()
 }
 
 /**
@@ -771,97 +768,89 @@ function guardHubDuringPreparation(): () => void {
 }
 
 /**
- * Pendant la partie, le hub n'est JAMAIS caché : il reste en plein écran juste DERRIÈRE le jeu, comme le
- * mode Big Picture de Steam ou l'accueil d'une console. C'est le « sol » de l'écran : si le jeu se réduit,
- * se ferme, ou met du temps à dessiner sa fenêtre, on voit Gamer Room, jamais le bureau. Et comme le hub
- * n'est jamais caché puis réaffiché, Windows n'a pas de « vieille image » à remontrer.
- *
- * Ce que le hub affiche derrière le jeu : un cache, l'écran de chargement figé (voir App.tsx), jamais
- * l'étagère. Il ne coûte rien à la carte graphique (rien ne bouge, l'étagère 3D s'arrête quand le hub n'a
- * pas la main, voir Shelf.tsx), et c'est ce qu'on voit en premier quand le jeu disparaît.
- *
- * Le jeu ne passe devant qu'une fois le cache VRAIMENT dessiné (l'interface le confirme, voir onCoverPainted) :
- * c'est l'image que le hub gardera derrière le jeu. Au lancement, le cache est l'écran de chargement figé
- * (même mise en page) : le changement ne se voit pas.
+ * Le jeu est prêt : le rideau se lève (fondu) sur le jeu.
+ *  1. le jeu prend la main (clavier, manette) ; le rideau, encore au-dessus de tout, le cache toujours ;
+ *  2. le hub se cache (il ne prend rien à la carte graphique pendant la partie) ;
+ *  3. fondu du rideau, qui reste ensuite en FOND juste derrière le jeu (si le jeu couvre l'écran) : si le jeu
+ *     se ferme ou se réduit, on voit « Retour à Gamer Room… », jamais le bureau.
+ * Que le jeu ait déjà eu la main ou pas (ARK la prend pendant son chargement), ça ne change rien : le hub
+ * est caché, rien d'autre que le jeu n'est là quand le rideau se lève.
  */
-function putHubBehindGame(s: Session, then?: () => void): void {
-  s.gameBroughtToFront = true
-  s.hubCovered = true
-  sendState(s)
-  void waitForCoverPainted().then(() => {
-    if (session !== s) return
-    if (s.hubCovered) bringGameInFront(s) // (pas si le hub a repris la main entre-temps)
-    then?.()
-  })
-}
-
-/** Le jeu passe devant le hub (qui reste juste derrière). Sans fenêtre de jeu connue, le hub est caché. */
-function bringGameInFront(s: Session): void {
-  // Fin du bouclier du lancement (retire aussi le « toujours au-dessus » posé par showHubFullscreen)
-  setHubShield(false)
-  const hub = getHub()
-  const game = s.gameWindow
-  if (!game || !wm.windowExists(game)) {
-    hub?.hide() // (jeu pas reconnu : on ne sait pas quoi mettre devant, on laisse la place)
-  } else {
-    // 1. Le hub passe juste DERRIÈRE le jeu (toujours accepté : c'est notre fenêtre). Sans ça, un jeu qui
-    //    avait déjà la main sous l'écran de chargement (ARK, long à charger) restait caché sous le hub figé.
-    if (hub) wm.placeBehind(wm.hwndFromBuffer(hub.getNativeWindowHandle()), game)
-    // 2. Le jeu prend la main (clavier, manette)
-    wm.bringToFront(game)
-    // 3. Vérification : si Gamer Room a quand même gardé la main, le hub se cache pour laisser le jeu (filet)
-    const timer = setTimeout(() => {
-      if (session !== s || !s.hubCovered || !hub || hub.isDestroyed() || !hub.isFocused()) return
-      console.warn('[launcher] Le jeu n\'a pas pris la main : le hub se cache pour le laisser devant')
-      hub.hide()
-    }, 500)
-    s.timers.push(timer)
-  }
+async function revealGame(s: Session): Promise<void> {
+  s.gameRevealed = true
+  releaseShield()
+  const game = s.gameWindow && wm.windowExists(s.gameWindow) ? s.gameWindow : null
+  if (game) wm.bringToFront(game)
+  getHub()?.hide()
   setGameTray(true)
-}
-
-/** Temps maximum d'attente du cache (interface très lente) avant de remettre le jeu devant quand même. */
-const COVER_PAINT_MAX = 500
-let coverPaintedWaiters: (() => void)[] = []
-
-/** L'interface confirme que le cache est dessiné à l'écran (voir App.tsx). */
-export function onCoverPainted(): void {
-  const waiters = coverPaintedWaiters
-  coverPaintedWaiters = []
-  waiters.forEach((done) => done())
-}
-
-function waitForCoverPainted(): Promise<void> {
-  return new Promise((resolve) => {
-    const done = (): void => {
-      clearTimeout(timer)
-      resolve()
-    }
-    const timer = setTimeout(done, COVER_PAINT_MAX)
-    coverPaintedWaiters.push(done)
-  })
+  sendState(s)
+  const info = game ? wm.getWindowInfo(game) : null
+  await liftCurtain(info && coversScreen(info) ? game : null)
 }
 
 /**
- * Le hub reprend la main pendant une partie (bouton Xbox / PS, clic dessus, icône près de l'horloge…) :
- * plus besoin du cache, l'interface affiche ce qu'il faut (étagère avec « Reprendre le jeu », « Retour à
- * Gamer Room… »). La première image vue est le cache, jamais l'étagère d'avant.
+ * Retour au hub (fin de la partie, lancement annulé ou raté) :
+ *  1. le rideau couvre l'écran (« Retour à Gamer Room… ») — déjà fait si on vient de « Quitter le jeu » ;
+ *  2. derrière lui, le hub réapparaît et reprend la main (rien ne se voit : le rideau est au-dessus) ;
+ *  3. on attend que le hub ait dessiné son nouvel état (paintAck.ts) ;
+ *  4. le rideau se lève (fondu) sur le hub. Son écran « Retour à Gamer Room… » est identique à celui du
+ *     rideau (voir App.tsx) : on ne voit rien changer, puis l'étagère apparaît.
  */
-function onHubFocusedDuringGame(): void {
+async function returnToHub(state: RunningState, game: Game | null): Promise<void> {
+  if (returning) return
+  returning = true
+  try {
+    releaseShield()
+    await coverScreen({ mode: 'return', game })
+    bringHubToFront()
+    const painted = newPaintRequest(1_000)
+    notify({ ...state, paintId: painted.id })
+    await painted.done
+    await liftCurtain()
+  } finally {
+    returning = false
+  }
+}
+
+/** Ouverture du hub en cours pendant la partie (voir openHubDuringGame). */
+let openingHub = false
+
+/**
+ * Bouton Xbox / PS (appui court) pendant la partie, ou jeu réduit : le hub s'ouvre avec « Reprendre le jeu ».
+ * Même principe : le rideau couvre le jeu, le hub apparaît derrière et se dessine, le rideau se lève.
+ */
+export function openHubDuringGame(): void {
   const s = session
-  if (!s || !s.hubCovered || !s.gameBroughtToFront) return
-  s.hubCovered = false
-  sendState(s)
+  if (!s || s.phase !== 'playing' || openingHub || returning) return
+  const hub = getHub()
+  if (hub?.isVisible() && hub.isFocused()) return // (le hub est déjà là)
+  openingHub = true
+  void (async () => {
+    try {
+      await coverScreen({ mode: 'return', game: s.game })
+      if (session !== s) return
+      showHubFullscreen(true)
+      const painted = newPaintRequest(1_000)
+      sendState(s, { paintId: painted.id })
+      await painted.done
+      await liftCurtain()
+      // Le jeu est figé tant que le hub est par-dessus : sinon certains jeux (ex. Densha Attack) reçoivent
+      // aussi les boutons de la manette. Il repart avec « Reprendre le jeu » (voir resumeGame).
+      if (session === s && getHub()?.isFocused()) setGamePaused(true)
+    } finally {
+      openingHub = false
+    }
+  })()
 }
 
 /** Met le jeu devant une fois l'écran de chargement resté affiché assez longtemps. */
-function putHubBehindGameSoon(s: Session): void {
+function revealGameSoon(s: Session): void {
   const wait = Math.max(0, MIN_LOADING_TIME - (Date.now() - s.startedAt))
-  const timer = setTimeout(() => putHubBehindGameWhenReady(s, Date.now()), wait)
+  const timer = setTimeout(() => revealGameWhenReady(s, Date.now()), wait)
   s.timers.push(timer)
 }
 
-/** Temps maximum où l'écran de chargement attend qu'un jeu occupé accepte le plein écran (voir putHubBehindGameWhenReady). */
+/** Temps maximum où l'écran de chargement attend qu'un jeu occupé accepte le plein écran (voir revealGameWhenReady). */
 const FULLSCREEN_WAIT_MAX = 15_000
 
 /**
@@ -869,22 +858,23 @@ const FULLSCREEN_WAIT_MAX = 15_000
  * ex. Resident Evil Requiem : 3-4 s) : l'écran de chargement reste devant en attendant, sinon on verrait
  * le jeu dans sa petite fenêtre. Au plus FULLSCREEN_WAIT_MAX, puis le jeu passe devant quand même.
  */
-function putHubBehindGameWhenReady(s: Session, since: number): void {
-  if (session !== s || s.gameBroughtToFront) return
+function revealGameWhenReady(s: Session, since: number): void {
+  if (session !== s || s.gameRevealed) return
   const gameBusy = !!s.gameWindow && wm.isFullscreenInProgress(s.gameWindow)
   if (gameBusy && Date.now() - since < FULLSCREEN_WAIT_MAX) {
-    s.timers.push(setTimeout(() => putHubBehindGameWhenReady(s, since), 250))
+    s.timers.push(setTimeout(() => revealGameWhenReady(s, since), 250))
     return
   }
-  putHubBehindGame(s)
+  void revealGame(s)
 }
 
 /** Temps laissé au jeu pour se fermer après « Quitter le jeu », avant de penser qu'il pose une question. */
 const QUIT_WAIT = 6_000
 
 /**
- * « Quitter le jeu » du menu en jeu. Comme une console : l'écran « Retour à Gamer Room… » apparaît
- * d'abord, PUIS le jeu est fermé derrière (comme sa croix, WM_CLOSE) : on ne voit jamais le bureau.
+ * « Quitter le jeu » du menu en jeu. Comme une console : le rideau « Retour à Gamer Room… » couvre d'abord
+ * l'écran (fondu), PUIS le jeu est fermé derrière (comme sa croix, WM_CLOSE) : on ne voit jamais le bureau.
+ * La fin de la partie (endSession) ramène ensuite le hub sous le rideau, puis le lève.
  * Si le jeu est toujours là après QUIT_WAIT, il demande sûrement « Voulez-vous vraiment quitter ? » :
  * on le remet devant pour que le joueur réponde.
  * Si le joueur redemande « Quitter le jeu » après ça, c'est que le jeu ne veut pas se fermer (il ignore la
@@ -905,22 +895,20 @@ export function quitGameFromMenu(): void {
   }
   s.phase = 'closing'
   sendState(s)
-  showHubFullscreen()
-  setGameTray(false)
-  // Un court instant pour que l'écran de chargement soit dessiné avant que le jeu disparaisse
-  const closeTimer = setTimeout(() => {
+  void (async () => {
+    await coverScreen({ mode: 'return', game: s.game })
     if (session !== s) return
     const sent = wm.requestCloseWindow(gameWindow)
     console.log(`[launcher] Demande de fermeture envoyée au jeu : ${sent ? 'oui' : 'non'}`)
-  }, 300)
-  const askTimer = setTimeout(() => {
-    if (session !== s || !wm.windowExists(gameWindow)) return
-    console.log('[launcher] Le jeu ne s\'est pas fermé : il pose sûrement une question, on le remet devant')
-    s.quitRefused = true
-    s.phase = 'playing'
-    putHubBehindGame(s) // (le jeu repasse devant, le hub juste derrière avec son cache)
-  }, QUIT_WAIT)
-  s.timers.push(closeTimer, askTimer)
+    const askTimer = setTimeout(() => {
+      if (session !== s || !wm.windowExists(gameWindow)) return
+      console.log("[launcher] Le jeu ne s'est pas fermé : il pose sûrement une question, on le remet devant")
+      s.quitRefused = true
+      s.phase = 'playing'
+      void revealGame(s) // (le rideau se lève sur le jeu et sa question)
+    }, QUIT_WAIT)
+    s.timers.push(askTimer)
+  })()
 }
 
 /** La fenêtre du jeu vient d'être trouvée : on passe en phase "en jeu". */
@@ -930,7 +918,7 @@ function onGameWindowFound(s: Session, win: wm.WindowInfo): void {
 
   if (s.phase !== 'playing') {
     s.phase = 'playing'
-    putHubBehindGameSoon(s)
+    revealGameSoon(s)
     // (Pas de message « … lancé » : il s'affichait par-dessus l'écran de chargement, et le jeu se voit bien)
     sendState(s)
 
@@ -1034,10 +1022,10 @@ function startWindowSearch(s: Session): void {
       if (Date.now() - Math.max(s.startedAt, s.launcherSeenAt) > timeout) {
         if (!s.gameWindow) {
           console.warn(`[launcher] Aucune fenêtre de jeu trouvée après ${timeout / 1000} s`)
-          // On cache quand même le hub : le jeu est peut-être là, mais pas reconnu
+          // On lève quand même le rideau : le jeu est peut-être là, mais pas reconnu
           if (s.phase !== 'playing') {
             s.phase = 'playing'
-            putHubBehindGame(s) // (sans fenêtre de jeu connue, le hub est caché)
+            void revealGame(s)
           }
         }
         s.searchDone = true
@@ -1128,36 +1116,34 @@ function startProcessWatch(s: Session): void {
 }
 
 /**
- * « Reprendre le jeu » : le hub a été ouvert pendant la partie (appui court sur le bouton Xbox / PS) ;
- * on le cache et on remet la fenêtre du jeu au premier plan.
+ * « Reprendre le jeu » : le hub a été ouvert pendant la partie (appui court sur le bouton Xbox / PS).
+ * Le rideau « Reprise de … » couvre le hub (fondu), puis se lève sur le jeu (voir revealGame).
  */
 export function resumeGame(): void {
   const s = session
   if (!s || s.phase !== 'playing') return
   setGamePaused(false) // le jeu avait été figé pendant que le carrousel était par-dessus
-  // Le jeu (rouvert s'il s'était réduit) repasse devant, le hub juste derrière (voir putHubBehindGame)
-  putHubBehindGame(s, () => {
+  void (async () => {
+    await coverScreen({ mode: 'resume', game: s.game })
+    if (session !== s) return
     // Jeu en plein écran fenêtré forcé : il a pu reprendre sa taille en se réduisant, on le remet
     if (s.gameWindow && s.game.forceFullscreen && !wm.isBorderlessFullscreen(s.gameWindow)) {
-      void wm.makeBorderlessFullscreen(s.gameWindow)
+      await wm.makeBorderlessFullscreen(s.gameWindow)
     }
-  })
+    if (session === s) await revealGame(s)
+  })()
 }
 
-/** Termine la session : arrête les minuteurs et réaffiche le hub. */
+/** Termine la session : arrête les minuteurs et revient au hub sous le rideau (voir returnToHub). */
 function endSession(message?: string): void {
   setGamePaused(false) // (sécurité : un jeu ne doit jamais rester figé)
-  setHubShield(false) // (le hub redevient une fenêtre normale)
+  const game = session?.game ?? null
   if (session) {
     session.timers.forEach((t) => clearInterval(t))
     session = null
   }
-  // D'abord l'interface (elle affiche « Retour à Gamer Room… » le temps que l'étagère se redessine),
-  // puis le hub, resté juste derrière le jeu, reprend la main (astuce de windowManager, Windows
-  // empêchant sinon une appli en arrière-plan de prendre le focus)
-  notify({ running: false, gameId: null, message })
   setGameTray(false)
-  bringHubToFront()
+  void returnToHub({ running: false, gameId: null, message }, game)
 }
 
 /**
@@ -1177,7 +1163,7 @@ export function killRunningGame(): void {
   // Annulé pendant la préparation de Flawless Widescreen : le jeu ne sera pas lancé
   if (preparing) {
     preparing.cancelled = true
-    notify({ running: false, gameId: null, message: 'Lancement annulé' })
+    void returnToHub({ running: false, gameId: null, message: 'Lancement annulé' }, null)
     return
   }
   const s = session

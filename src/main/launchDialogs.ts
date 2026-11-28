@@ -1,19 +1,34 @@
 // Boîtes de dialogue qui bloquent un lancement.
 //
-// Pendant un lancement, Gamer Room reste « toujours au-dessus » (bouclier, voir setHubShield dans
+// Pendant un lancement, le rideau reste « toujours au-dessus » (bouclier, voir setShield dans
 // gameLauncher.ts) : tout ce qui s'ouvre est caché derrière l'écran de chargement. C'est voulu pour les
 // launchers… mais pas pour une fenêtre qui ATTEND une réponse du joueur : « Choisir DirectX 11 / 12 »,
 // « Une mise à jour est disponible », « Erreur : fichier manquant », réglages d'un vieux jeu Unity…
 // Sans réponse, le jeu ne démarre jamais et on reste bloqué sur l'écran de chargement.
 //
-// Ici : dès qu'une boîte de dialogue d'un programme du lancement apparaît, elle passe DEVANT l'écran de
-// chargement (elle devient « toujours au-dessus », elle aussi). L'écran de chargement reste derrière :
-// on ne voit que la question, pas tout le launcher.
+// Ici : quand une boîte de dialogue d'un programme du lancement apparaît et qu'elle POSE UNE QUESTION, elle
+// passe DEVANT l'écran de chargement (elle devient « toujours au-dessus », elle aussi). L'écran de chargement
+// reste derrière : on ne voit que la question, pas tout le launcher.
+//
+// Pas les fenêtres qui n'attendent rien (« Compilation des shaders… » de The Witcher 3, une barre de
+// chargement…) : elles passaient devant une fraction de seconde et cassaient l'écran de chargement. Une
+// fenêtre ne passe devant que si :
+//  - elle est encore là après DIALOG_MIN_AGE (une fenêtre qui s'ouvre et se ferme toute seule ne se voit pas) ;
+//  - elle contient de quoi répondre (bouton, zone de texte, liste…) et pas de barre d'avancement
+//    (voir wm.getDialogKind).
+// Une fenêtre dessinée par le jeu lui-même (rien de reconnu) reste derrière : si elle bloque le lancement,
+// le filet de sécurité le voit (6 s sans signe de vie → « Afficher le launcher » mis en avant).
 
 import * as wm from './windowManager'
 
 /** Boîtes de dialogue qu'on a fait passer devant pendant ce lancement. */
 const shown = new Set<wm.Hwnd>()
+/** Quand chaque boîte de dialogue a été vue pour la première fois (voir DIALOG_MIN_AGE). */
+const firstSeen = new Map<wm.Hwnd, number>()
+/** Boîtes de dialogue laissées derrière parce qu'elles n'attendent rien (notées une fois dans les logs). */
+const ignored = new Set<wm.Hwnd>()
+/** Une boîte de dialogue doit être ouverte depuis au moins ce temps pour passer devant (ms). */
+const DIALOG_MIN_AGE = 1_000
 
 /** Cette fenêtre est-elle une boîte de dialogue qu'on a fait passer devant (et qui est encore ouverte) ? */
 export function isShownDialog(hwnd: wm.Hwnd): boolean {
@@ -35,7 +50,22 @@ export function showNewDialogs(
 ): { dialog: wm.WindowInfo; onTop: boolean } | null {
   for (const dialog of wm.listDialogWindows()) {
     if (dialog.pid === process.pid || windowsBefore.has(dialog.hwnd) || shown.has(dialog.hwnd)) continue
-    if (!belongsToLaunch(dialog.pid)) continue
+    if (!belongsToLaunch(dialog.pid) || ignored.has(dialog.hwnd)) continue
+    const seenAt = firstSeen.get(dialog.hwnd)
+    if (seenAt === undefined) {
+      firstSeen.set(dialog.hwnd, Date.now())
+      continue
+    }
+    if (Date.now() - seenAt < DIALOG_MIN_AGE) continue
+    const kind = wm.getDialogKind(dialog.hwnd)
+    if (kind !== 'question') {
+      ignored.add(dialog.hwnd)
+      console.log(
+        `[launcher] Fenêtre "${dialog.title}" (pid ${dialog.pid}) laissée derrière l'écran de chargement : ` +
+          (kind === 'progress' ? "barre d'avancement, elle n'attend rien" : 'aucun bouton reconnu')
+      )
+      continue
+    }
     shown.add(dialog.hwnd)
     const onTop = wm.setTopmost(dialog.hwnd, true)
     wm.bringToFront(dialog.hwnd)
@@ -57,4 +87,6 @@ export function releaseDialogs(): void {
 /** Nouveau lancement : on oublie les boîtes de dialogue du lancement précédent. */
 export function resetDialogs(): void {
   shown.clear()
+  firstSeen.clear()
+  ignored.clear()
 }

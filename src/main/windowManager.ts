@@ -77,6 +77,7 @@ const EnumWindowsProc = koffi.proto('bool __stdcall EnumWindowsProc(void *hwnd, 
 
 // --- Fenêtres (user32.dll) ---
 const EnumWindows = user32.func('bool __stdcall EnumWindows(EnumWindowsProc *cb, intptr_t lParam)')
+const EnumChildWindows = user32.func('bool __stdcall EnumChildWindows(void *parent, EnumWindowsProc *cb, intptr_t lParam)')
 const GetWindowThreadProcessId = user32.func(
   'uint32 __stdcall GetWindowThreadProcessId(void *hwnd, _Out_ uint32 *pid)'
 )
@@ -419,6 +420,29 @@ export function listAppWindows(): WindowInfo[] {
     windows.push(info)
   }
   return windows
+}
+
+/**
+ * Que contient une boîte de dialogue ? On regarde le type (« classe ») de ses éléments, sans rien demander au
+ * programme (ça ne bloque jamais, même si le jeu ne répond pas) :
+ *  - 'progress' : une barre d'avancement (« Compilation des shaders… », « Chargement… ») : elle n'attend rien
+ *    du joueur, elle se fermera toute seule ;
+ *  - 'question' : un bouton, une zone de texte, une liste, une case… : elle attend une réponse ;
+ *  - 'unknown'  : aucun élément Windows reconnu (fenêtre dessinée par le jeu lui-même).
+ */
+export function getDialogKind(hwnd: Hwnd): 'progress' | 'question' | 'unknown' {
+  const classes = new Set<string>()
+  EnumChildWindows(
+    hwnd,
+    (child: Hwnd) => {
+      if (IsWindowVisible(child)) classes.add(getWindowClass(child).toLowerCase())
+      return true // true = continuer l'énumération
+    },
+    0
+  )
+  if (classes.has('msctls_progress32')) return 'progress'
+  const interactive = ['button', 'edit', 'combobox', 'listbox', 'syslistview32', 'systreeview32', 'richedit20w', 'richedit50w']
+  return interactive.some((name) => classes.has(name)) ? 'question' : 'unknown'
 }
 
 /** Nom de « classe » d'une fenêtre (son type pour Windows). Ex. « #32770 » = boîte de dialogue standard. */

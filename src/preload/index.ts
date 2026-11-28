@@ -6,6 +6,7 @@ import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import { IPC } from '@shared/ipc'
 import type {
   AutoCoverResult,
+  CurtainContent,
   FwsGameInfo,
   FwsStatus,
   Game,
@@ -67,8 +68,10 @@ const api = {
   resumeGame: (): Promise<void> => ipcRenderer.invoke(IPC.resumeGame),
   /** Écran de chargement : montre le launcher caché derrière Gamer Room (pour y cliquer sur « Jouer », se connecter…). */
   showLauncher: (): Promise<void> => ipcRenderer.invoke(IPC.showLauncher),
-  /** Le cache du hub (pendant la partie) est dessiné à l'écran : le jeu peut repasser devant. */
-  coverPainted: (): Promise<void> => ipcRenderer.invoke(IPC.coverPainted),
+  /** Rideau des transitions : ce qu'il doit afficher (voir main/curtain.ts). */
+  onCurtainContent: (cb: (content: CurtainContent) => void) => listen(IPC.curtainContent, cb),
+  /** L'état numéro `id` est dessiné à l'écran (voir main/paintAck.ts). */
+  painted: (id: number): Promise<void> => ipcRenderer.invoke(IPC.painted, id),
   onRunningState: (cb: (state: RunningState) => void) => listen(IPC.runningState, cb),
 
   // --- SteamGridDB ---

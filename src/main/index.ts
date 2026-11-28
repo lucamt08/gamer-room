@@ -10,7 +10,8 @@ import { getSettings } from './settings'
 import { registerKillShortcut } from './shortcuts'
 import { initUpdater } from './updater'
 import { fixLauncherNamesAtStartup } from './launchLearning'
-import { createHub, getHub, sendToHub, showHub, showHubFullscreen } from './hub'
+import { createHub, onHubClosed, sendToHub, showHub, showHubFullscreen } from './hub'
+import { createCurtain, sendToCurtain } from './curtain'
 import { applyBackgroundMode, isBackgroundMode, startedHidden } from './background'
 import { savePlaytimeNow, startPlaytimeTracker } from './playtimeTracker'
 import { startSteamInstallWatcher } from './steamInstalls'
@@ -21,7 +22,7 @@ import { startGameSizes } from './gameSizes'
 import { startGuideButton } from './guideButton'
 import { applyControllerPriority } from './controllerPriority'
 import { hideOverlay, isOverlayOpen, registerOverlayIpc, toggleOverlay } from './gameOverlay'
-import { getPlayingGame, initGameLauncher, isGameRunning, setGamePaused } from './gameLauncher'
+import { getPlayingGame, initGameLauncher, isGameRunning, openHubDuringGame, setGamePaused } from './gameLauncher'
 
 // Une seule instance du hub à la fois : si on le relance, on remet l'existant au premier plan.
 if (!app.requestSingleInstanceLock()) {
@@ -35,6 +36,12 @@ registerCoverSchemeAsPrivileged()
 // la plus faible aux applis normales, et l'étagère 3D rame. On demande la carte la plus puissante.
 app.commandLine.appendSwitch('force_high_performance_gpu')
 
+// Chromium arrête de dessiner une fenêtre qu'il croit cachée par une autre (« occlusion »). Or le hub doit se
+// redessiner SOUS le rideau des transitions avant que celui-ci se lève (voir curtain.ts) : sinon on verrait
+// son ancienne image. On coupe donc ce calcul. (Rien sur la carte graphique pour autant : le hub est caché
+// pendant la partie, et l'étagère 3D s'arrête quand il n'a pas la main.)
+app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion')
+
 // Gamer Room relancée (raccourci, menu Démarrer…) alors qu'elle tourne déjà : on ouvre le hub
 app.on('second-instance', () => showHub())
 
@@ -43,8 +50,11 @@ app.whenReady().then(() => {
 
   registerIpcHandlers()
   registerOverlayIpc()
+  // Rideau des transitions (hub ↔ jeu) : créé tout de suite, caché, pour être prêt au premier lancement
+  createCurtain()
   initGameLauncher((state) => {
     sendToHub(IPC.runningState, state)
+    sendToCurtain(IPC.runningState, state)
     if (!state.running) hideOverlay(false) // jeu fermé : on ferme aussi le menu en jeu
   })
   initUpdater((status) => sendToHub(IPC.updateStatus, status))
@@ -65,7 +75,10 @@ app.whenReady().then(() => {
   // Jeux Steam : installé ou non, taille, téléchargements en cours. Autres jeux : taille de leur dossier.
   startSteamInstallWatcher(
     (game) => sendToHub(IPC.gameUpdated, game),
-    (progress) => sendToHub(IPC.steamInstallProgress, progress)
+    (progress) => {
+      sendToHub(IPC.steamInstallProgress, progress)
+      sendToCurtain(IPC.steamInstallProgress, progress) // (% de la mise à jour sur l'écran de chargement)
+    }
   )
   startEpicInstallWatcher((game) => sendToHub(IPC.gameUpdated, game))
   startRiotInstallWatcher((game) => sendToHub(IPC.gameUpdated, game))
@@ -86,13 +99,9 @@ app.whenReady().then(() => {
       if (isOverlayOpen()) {
         hideOverlay()
       } else if (getPlayingGame()) {
-        showHubFullscreen()
-        // Le jeu est figé tant que le carrousel est par-dessus : sinon certains jeux (ex. Densha Attack)
-        // reçoivent aussi les boutons de la manette (un A pour « Reprendre » choisissait « Quitter » dans le jeu).
-        // Il repart avec « Reprendre le jeu » (voir resumeGame).
-        setTimeout(() => {
-          if (getPlayingGame() && getHub()?.isFocused()) setGamePaused(true)
-        }, 300)
+        // Le rideau couvre le jeu, le hub apparaît derrière, le rideau se lève (le jeu est figé, voir
+        // openHubDuringGame). Il repart avec « Reprendre le jeu » (voir resumeGame).
+        openHubDuringGame()
       } else if (!isGameRunning()) {
         showHubFullscreen()
       }
@@ -110,9 +119,13 @@ app.whenReady().then(() => {
   }
 })
 
-// Croix du hub : on quitte, sauf en mode arrière-plan (Gamer Room continue de compter le temps de jeu)
-app.on('window-all-closed', () => {
+// Croix du hub : on quitte, sauf en mode arrière-plan (Gamer Room continue de compter le temps de jeu).
+// (Pas « window-all-closed » : le rideau et le menu en jeu restent ouverts, cachés, il n'arriverait jamais.)
+onHubClosed(() => {
   if (!isBackgroundMode()) app.quit()
+})
+app.on('window-all-closed', () => {
+  // (rien : géré par onHubClosed ; sans cet écouteur, Electron quitterait tout seul)
 })
 
 // Avant de quitter : on enregistre le temps de jeu compté depuis la dernière minute
