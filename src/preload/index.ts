@@ -65,6 +65,8 @@ const api = {
   killGame: (): Promise<void> => ipcRenderer.invoke(IPC.killGame),
   /** Jeu en cours : cache Gamer Room et remet le jeu au premier plan. */
   resumeGame: (): Promise<void> => ipcRenderer.invoke(IPC.resumeGame),
+  /** Écran de chargement : montre le launcher caché derrière Gamer Room (pour y cliquer sur « Jouer », se connecter…). */
+  showLauncher: (): Promise<void> => ipcRenderer.invoke(IPC.showLauncher),
   onRunningState: (cb: (state: RunningState) => void) => listen(IPC.runningState, cb),
 
   // --- SteamGridDB ---

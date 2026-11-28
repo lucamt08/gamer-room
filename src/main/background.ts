@@ -51,11 +51,24 @@ export function applyBackgroundMode(): void {
   }
 }
 
+/**
+ * Pendant une partie, Gamer Room est caché (il ne prend rien à la carte graphique) : son icône reste près de
+ * l'horloge pour pouvoir y revenir. Après la partie, l'icône disparaît, sauf si l'option « compter en dehors
+ * de l'appli » la garde de toute façon. Voir gameLauncher.ts.
+ */
+export function setGameTray(playing: boolean): void {
+  if (playing && !tray) createTray()
+  if (!playing && tray && !isBackgroundMode()) {
+    tray.destroy()
+    tray = null
+  }
+}
+
 /** Crée l'icône près de l'horloge, avec son menu (clic droit). */
 function createTray(): void {
   const icon = nativeImage.createFromPath(iconPath).resize({ width: 32, height: 32 })
   tray = new Tray(icon)
-  tray.setToolTip('Gamer Room — compte ton temps de jeu')
+  tray.setToolTip(isBackgroundMode() ? 'Gamer Room — compte ton temps de jeu' : 'Gamer Room')
   tray.setContextMenu(
     Menu.buildFromTemplate([
       { label: 'Ouvrir Gamer Room', click: () => showHub() },

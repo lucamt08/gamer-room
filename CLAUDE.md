@@ -70,6 +70,7 @@ src/main/        Processus principal (Node). Un fichier = une responsabilité.
   ipc.ts           Tous les ipcMain.handle
 src/preload/     contextBridge → window.api (fonctions IPC explicites uniquement)
 src/renderer/    Interface React (App.tsx, components/, input/ clavier+manette)
+  components/SplashScreen.tsx Écran de chargement de Gamer Room (démarrage, retour d'une partie)
   components/GameDetails.tsx Panneau de détails (clic sur la boîte du centre, touche I, bouton RB) : jeu à gauche, fiche + succès à droite
   components/LibraryManager.tsx « Gérer » : suppression en masse (groupes, cases à cocher, Maj+clic) ; mode sélection sur l'étagère dans App.tsx
   components/Shelf.tsx  L'étagère : molette, glisser, clics, et la scène 3D dans un <canvas>
@@ -143,11 +144,21 @@ les applis installées proposent la mise à jour.
 - Le plein écran forcé dépend des jeux : jeux en plein écran exclusif, anti-cheat, launchers (Steam/Epic/Ubisoft)
   qui lancent le jeu via un autre processus, jeux qui se redimensionnent eux-mêmes. Une option par jeu permet
   de désactiver le plein écran forcé.
-- Pendant un lancement, un launcher qui passe devant est remis derrière Gamer Room, une fois par fenêtre
-  (`keepHubInFront` dans `gameLauncher.ts`). Le salon de League of Legends est un launcher (pas de plein écran forcé).
+- Pendant un lancement, le hub est « toujours au-dessus » (`setHubShield`, via `wm.setTopmost` : PAS `setAlwaysOnTop`
+  d'Electron, qui faisait apparaître toutes les fenêtres une seconde) : les launchers s'ouvrent derrière l'écran de
+  chargement. Bouton « Afficher le launcher » pour y cliquer sur « Jouer » / se connecter. Sans bouclier, un launcher
+  qui passe devant est remis derrière une fois par fenêtre (`keepHubInFront`). Les fenêtres de Steam appartiennent à
+  `steamwebhelper.exe` (Epic : `EpicWebHelper.exe`), d'où leur place dans `knownLaunchers.ts`.
+  Le salon de League of Legends est un launcher (pas de plein écran forcé).
 - **Jeux Steam avec le launcher de leur éditeur** (The Witcher 3 → REDlauncher, installé hors du dossier du jeu) :
   au 1er lancement, Gamer Room voit le launcher (`isPublisherLauncherExe`) et note `skipLauncher: true` ; ensuite il
   lance directement le vrai .exe (`realExePath`), seulement si Steam est déjà ouvert. Retour à Steam si le jeu refuse.
+- **Anti-triche** (BattlEye `<jeu>_BE.exe`, EasyAntiCheat `EACLauncher.exe` / `start_protected_game.exe`…) :
+  petit programme qui démarre la protection puis le vrai jeu. `isAntiCheatExe` (`knownLaunchers.ts`) : jamais « le jeu »
+  (pas de plein écran, jamais appris comme `realExePath`), sa fenêtre reste derrière l'écran de chargement, et on ne le
+  saute JAMAIS (jeu en ligne refusé sans lui). Ex. ARK prenait la fenêtre « BattlEye Launcher » pour le jeu.
+- **Overlay Steam** : un jeu lancé par Steam avec Steam Input (manette PS) ouvre l'overlay Steam au bouton PS, même avec
+  `SteamController_Enable_Chord` à 0 ; aucun réglage connu ne l'empêche (seulement couper Steam Input ou l'overlay du jeu).
 - **Riot** a désactivé le lancement automatique (`--launch-product` ouvre seulement la page du jeu). `riotLaunch.ts`
   envoie `POST /product-launcher/v1/products/<produit>/patchlines/<version>` à l'interface locale du Riot Client
   (port + mot de passe temporaire dans `%LOCALAPPDATA%\Riot Games\Riot Client\Config\lockfile`). Ne jamais utiliser
@@ -159,9 +170,11 @@ les applis installées proposent la mise à jour.
   ne pas s'y fier. Wikipédia limite à 10 demandes/min sans contact dans le User-Agent (200 avec) : garder l'adresse
   du projet dans `httpJson.ts`.
 - **Bouton Xbox / PS** : appui court en jeu = hub avec « Reprendre le jeu », appui long = menu sur le côté.
-  Pendant la partie, le hub n'est PAS caché : il reste en plein écran juste derrière le jeu (`putHubBehindGame`),
-  pour qu'on ne voie jamais le bureau si le jeu se réduit ou se ferme. Pour lui redonner la main par-dessus un jeu,
-  il faut le cacher puis le réafficher (`showHubFullscreen`) : Windows refuse sinon (barre des tâches, manette inactive).
+  Pendant la partie, le hub est CACHÉ (`hideHubForGame`) : il ne prend rien à la carte graphique, son icône reste
+  près de l'horloge (`setGameTray`). « Quitter le jeu » (`quitGameFromMenu`) affiche d'abord « Retour à Gamer Room… »
+  (phase `closing`) puis ferme le jeu derrière : pas de bureau. Jeu fermé par lui-même : `SplashScreen.tsx` le temps que
+  l'étagère se redessine. Pour redonner la main au hub par-dessus un jeu, il faut le cacher puis le réafficher
+  (`showHubFullscreen`) : Windows refuse sinon (barre des tâches, manette inactive).
   Windows, Steam et la Game Bar réagissent tous à ce bouton : `controllerPriority.ts` coupe leurs réglages.
   Game Bar = `UseNexusForGameBarEnabled` (relu seulement à l'ouverture de session). Steam = `Controller_CheckGuideButton`
   (hors jeu) et `SteamController_Enable_Chord` (overlay en jeu), écrits seulement quand Steam est fermé (il réécrit le fichier).

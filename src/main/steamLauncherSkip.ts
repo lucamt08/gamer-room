@@ -15,12 +15,22 @@ import type { Game } from '@shared/types'
 import { readAppInfo } from './steamAppInfo'
 import { findSteamFolder } from './steamLibrary'
 import { findMainExe } from './pcGames/mainExe'
-import { isKnownLauncherExe } from './knownLaunchers'
+import { isAntiCheatExe, isKnownLauncherExe } from './knownLaunchers'
 import { updateGame } from './library'
 
-/** Ce programme est-il un launcher ? (un launcher connu, ou un nom qui contient « launch », ex. REDprelauncher) */
+/** Nom du .exe que lance Steam ("ShooterGame/Binaries/Win64/ShooterGame_BE.exe" → "ShooterGame_BE.exe"). */
+function exeName(exe: string): string {
+  return basename(exe.replace(/\//g, '\\'))
+}
+
+/**
+ * Ce programme est-il un launcher qu'on peut sauter ? (un launcher connu, ou un nom qui contient « launch »,
+ * ex. REDprelauncher). Jamais un lanceur d'anti-triche (EACLauncher.exe, ShooterGame_BE.exe…) : sans lui,
+ * le jeu tournerait sans sa protection (jeu en ligne refusé), voir isAntiCheatExe.
+ */
 function isLauncherExe(exe: string): boolean {
-  const name = basename(exe.replace(/\//g, '\\'))
+  const name = exeName(exe)
+  if (isAntiCheatExe(name)) return false
   return isKnownLauncherExe(name) || /launch/i.test(name)
 }
 
@@ -32,11 +42,18 @@ function isLauncherExe(exe: string): boolean {
 export function prepareSteamLauncherSkip(game: Game): Game {
   if (game.launchKind !== 'steam' || !game.steamAppId || !game.gameFolder) return game
   if (game.skipLauncher === false) return game // l'utilisateur veut garder le launcher
-  if (game.skipLauncher === true && game.realExePath) return game // déjà prêt
 
   const steamFolder = findSteamFolder()
   if (!steamFolder) return game
   const launchExe = readAppInfo(steamFolder).get(game.steamAppId)?.launchExe
+  // Steam démarre un anti-triche (ex. EACLauncher.exe d'Inazuma Eleven) : on passe TOUJOURS par Steam.
+  // Les anciennes versions de Gamer Room le prenaient pour un launcher à sauter : on corrige.
+  if (launchExe && isAntiCheatExe(exeName(launchExe))) {
+    if (game.skipLauncher !== true) return game
+    console.log(`[launcher] "${game.name}" : Steam lance un anti-triche (${launchExe}), on ne le saute plus`)
+    return updateGame(game.id, { skipLauncher: undefined })
+  }
+  if (game.skipLauncher === true && game.realExePath) return game // déjà prêt
   if (!launchExe || !isLauncherExe(launchExe)) return game // Steam lance directement le jeu : rien à faire
 
   const realExe = game.realExePath ?? findMainExe(game.gameFolder)

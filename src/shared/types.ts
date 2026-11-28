@@ -251,8 +251,9 @@ export interface RunningState {
    *  - 'playing'  : la fenêtre du jeu est là, le hub est caché ;
    *  - 'flawless' : avant le jeu, Gamer Room démarre Flawless Widescreen avec le correctif activé ;
    *  - 'battlenet' : avant un jeu Battle.net, Gamer Room ouvre Battle.net et attend qu'il soit prêt.
+   *  - 'closing'  : « Quitter le jeu » du menu en jeu : écran « Retour à Gamer Room… » pendant que le jeu se ferme.
    */
-  phase?: 'flawless' | 'battlenet' | 'starting' | 'launcher' | 'playing'
+  phase?: 'flawless' | 'battlenet' | 'starting' | 'launcher' | 'playing' | 'closing'
   /** Message court pour l'utilisateur (ex. "Plein écran appliqué"). */
   message?: string
   /** Le jeu à jour, quand le lancement a appris quelque chose (vrai .exe, nouveau nom, jaquette…). */

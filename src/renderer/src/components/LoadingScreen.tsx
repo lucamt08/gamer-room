@@ -11,9 +11,10 @@ interface Props {
 
 /** Texte affiché sous le nom du jeu, selon l'étape du lancement. */
 function phaseText(game: Game | undefined, phase: RunningState['phase']): string {
+  if (phase === 'closing') return 'Retour à Gamer Room…'
   if (phase === 'battlenet') return 'Ouverture de Battle.net…'
   if (phase === 'flawless') return 'Activation du correctif Flawless Widescreen…'
-  if (phase === 'launcher') return 'Le launcher est ouvert en arrière-plan : si besoin, ouvre-le depuis la barre des tâches et clique sur « Jouer »'
+  if (phase === 'launcher') return 'Le launcher est ouvert derrière Gamer Room : si tu dois y cliquer sur « Jouer », clique sur « Afficher le launcher »'
   if (game?.launchKind === 'steam') return 'Steam démarre le jeu…'
   if (game?.launchKind === 'store') return `${storeName(game)} démarre le jeu…`
   if (game?.launchKind === 'launcher' && !shouldSkipLauncher(game)) return 'Ouverture du launcher…'
@@ -38,9 +39,21 @@ export default function LoadingScreen({ game, phase, onCancel }: Props) {
           <div className="loading-bar-fill" />
         </div>
         <p className="loading-text">{phaseText(game, phase)}</p>
-        <button className="btn btn-ghost loading-cancel" onClick={onCancel}>
-          Annuler
-        </button>
+        {/* En quittant le jeu, pas de boutons : le jeu est en train de se fermer */}
+        {phase !== 'closing' && (
+          <div className="loading-actions">
+            {/* Les launchers s'ouvrent derrière l'écran de chargement (voir setHubShield dans gameLauncher.ts) :
+                ce bouton les montre, s'il faut cliquer sur « Jouer » ou se connecter */}
+            {phase !== 'flawless' && (
+              <button className="btn btn-ghost loading-cancel" onClick={() => window.api.showLauncher()}>
+                Afficher le launcher
+              </button>
+            )}
+            <button className="btn btn-ghost loading-cancel" onClick={onCancel}>
+              Annuler
+            </button>
+          </div>
+        )}
       </div>
     </div>
   )

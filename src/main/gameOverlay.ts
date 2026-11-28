@@ -15,7 +15,7 @@ import { join } from 'node:path'
 import { IPC } from '@shared/ipc'
 import type { OverlayAction, OverlayInfo } from '@shared/types'
 import * as wm from './windowManager'
-import { getPlayingGame, killRunningGame, setGamePaused } from './gameLauncher'
+import { getPlayingGame, quitGameFromMenu, setGamePaused } from './gameLauncher'
 
 let overlay: BrowserWindow | null = null
 /** La fenêtre a fini de charger l'interface ? (avant, on ne peut pas lui envoyer de message) */
@@ -193,18 +193,11 @@ export function registerOverlayIpc(): void {
         if (playing?.gameWindow) wm.makeBorderlessFullscreen(playing.gameWindow)
         break
       case 'quit':
-        // Comme fermer la fenêtre du jeu à la main (croix / Alt+F4) : le jeu se ferme proprement.
-        // On lui rend la main, au cas où il demande « Voulez-vous vraiment quitter ? ».
-        // Quand il est fermé, le hub (juste derrière, voir gameLauncher.ts) réapparaît tout seul.
-        // Fenêtre du jeu inconnue : seule solution, la fermeture forcée.
-        if (playing?.gameWindow && wm.windowExists(playing.gameWindow)) {
-          hideOverlay(true)
-          const sent = wm.requestCloseWindow(playing.gameWindow)
-          console.log(`[menu en jeu] Demande de fermeture envoyée au jeu : ${sent ? 'oui' : 'non'}`)
-        } else {
-          hideOverlay(false)
-          killRunningGame() // réaffiche le hub
-        }
+        // L'écran « Retour à Gamer Room… » apparaît, puis le jeu est fermé derrière comme avec sa croix
+        // (voir quitGameFromMenu dans gameLauncher.ts : jamais le bureau, et le jeu revient devant s'il
+        // demande « Voulez-vous vraiment quitter ? »)
+        hideOverlay(false)
+        quitGameFromMenu()
         break
     }
   })

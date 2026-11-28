@@ -768,6 +768,13 @@ input[type='range']:focus-visible {
   animation: loading-fade-in 0.35s ease-out;
 }
 
+/* Écran de chargement de Gamer Room (démarrage, retour d'une partie : SplashScreen.tsx) :
+   opaque tout de suite (pas de fondu), sinon on verrait l'étagère pas encore prête */
+.splash-screen {
+  z-index: 40;
+  animation: none;
+}
+
 /* Fond : la jaquette, très floutée et agrandie */
 .loading-bg {
   position: absolute;
@@ -862,6 +869,13 @@ input[type='range']:focus-visible {
 
 .loading-cancel:hover {
   opacity: 1;
+}
+
+/* « Afficher le launcher » et « Annuler », côte à côte */
+.loading-actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
 }
 
 @keyframes loading-fade-in {

@@ -100,6 +100,7 @@ const ShowWindow = user32.func('bool __stdcall ShowWindow(void *hwnd, int cmd)')
 const SetForegroundWindow = user32.func('bool __stdcall SetForegroundWindow(void *hwnd)')
 const GetForegroundWindow = user32.func('void * __stdcall GetForegroundWindow()')
 const BringWindowToTop = user32.func('bool __stdcall BringWindowToTop(void *hwnd)')
+const LockSetForegroundWindow = user32.func('bool __stdcall LockSetForegroundWindow(uint32 code)')
 const keybd_event = user32.func('void __stdcall keybd_event(uint8 vk, uint8 scan, uint32 flags, uintptr_t extra)')
 const PostMessageW = user32.func('bool __stdcall PostMessageW(void *hwnd, uint32 msg, uintptr_t wParam, intptr_t lParam)')
 
@@ -147,6 +148,9 @@ const WS_EX_STATICEDGE = 0x00020000
 const SWP_NOOWNERZORDER = 0x0200
 const SWP_FRAMECHANGED = 0x0020 // "recalcule la bordure" (obligatoire après un changement de style)
 const SWP_SHOWWINDOW = 0x0040
+const SWP_NOSIZE = 0x0001 // ne pas changer la taille
+const SWP_NOMOVE = 0x0002 // ne pas déplacer
+const SWP_NOACTIVATE = 0x0010 // ne pas donner la main à la fenêtre
 
 const MONITOR_DEFAULTTONEAREST = 2
 const SW_RESTORE = 9
@@ -556,6 +560,31 @@ export function bringToFront(hwnd: Hwnd): boolean {
   keybd_event(VK_MENU, 0, KEYEVENTF_KEYUP, 0)
   BringWindowToTop(hwnd)
   return Boolean(SetForegroundWindow(hwnd))
+}
+
+/**
+ * Empêche les autres programmes de prendre la main (ou les y autorise à nouveau). Seule l'appli qui a la main
+ * peut verrouiller. Sert pendant un lancement : un launcher qui prend la main fait sortir la barre des tâches
+ * (Windows ne la cache que si la fenêtre qui a la main est en plein écran).
+ * Windows déverrouille tout seul si le joueur appuie sur Alt ou clique sur une autre fenêtre.
+ */
+export function lockForeground(locked: boolean): boolean {
+  return Boolean(LockSetForegroundWindow(locked ? 1 : 2)) // 1 = LSFW_LOCK, 2 = LSFW_UNLOCK
+}
+
+/** Valeurs spéciales de SetWindowPos (-1 et -2, en adresse 64 bits). */
+const HWND_TOPMOST: Hwnd = BigInt.asUintN(64, -1n)
+const HWND_NOTOPMOST: Hwnd = BigInt.asUintN(64, -2n)
+
+/**
+ * Met une fenêtre « toujours au-dessus » (ou l'enlève), sans la bouger, la redessiner ni lui donner la main.
+ * Plus discret que setAlwaysOnTop d'Electron, qui fait d'autres réglages en plus sur une fenêtre en plein
+ * écran (toutes les fenêtres du PC apparaissaient une seconde au lancement d'un jeu).
+ */
+export function setTopmost(hwnd: Hwnd, on: boolean): boolean {
+  return Boolean(
+    SetWindowPos(hwnd, on ? HWND_TOPMOST : HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE)
+  )
 }
 
 /**

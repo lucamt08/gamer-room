@@ -21,6 +21,7 @@ import { homedir } from 'node:os'
 import type { LaunchKind } from '@shared/types'
 import { readExeInfo, type ExeInfo } from './exeInfo'
 import { isGenericName, isSameName } from './gameNames'
+import { isAntiCheatExe } from './knownLaunchers'
 
 export interface LaunchDetection {
   kind: LaunchKind
@@ -86,7 +87,8 @@ function findRealExe(launcherPath: string, launcherSize: number, info: ExeInfo):
     (exe) =>
       exe.path.toLowerCase() !== launcherPath.toLowerCase() &&
       exe.size >= Math.max(BIG_EXE, launcherSize * 3) &&
-      !NOT_THE_GAME.test(basename(exe.path))
+      !NOT_THE_GAME.test(basename(exe.path)) &&
+      !isAntiCheatExe(exe.path) // ex. ShooterGame_BE.exe (BattlEye) n'est pas le jeu
   )
   const score = (exe: { path: string }): number => {
     const name = basename(exe.path, '.exe')
