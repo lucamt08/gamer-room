@@ -78,7 +78,7 @@ export interface Game {
   sizeIsEstimate?: boolean
   /** Dernier calcul de la taille du dossier (jeux non-Steam, format ISO). */
   sizeCheckedAt?: string
-  /** D'où vient le jeu quand il a été trouvé par « + Jeux du PC » (voir pcGames.ts). Absent = ajouté à la main ou Steam. */
+  /** D'où vient le jeu quand il a été trouvé par « + Jeux de ce PC » (voir pcGames.ts). Absent = ajouté à la main ou Steam. */
   source?: GameSource
   /**
    * Identifiant du jeu chez son magasin (Epic : AppName, Battle.net : uid, GOG : gameID,
@@ -92,7 +92,7 @@ export type LaunchKind = 'game' | 'launcher' | 'relay' | 'steam' | 'store'
 /** Où un jeu du PC a été trouvé. 'pc' = détection générale (jeu sans launcher). */
 export type GameSource = 'epic' | 'battlenet' | 'gog' | 'riot' | 'pc'
 
-/** Un jeu trouvé sur le PC par « + Jeux du PC » (pas encore forcément dans Gamer Room). */
+/** Un jeu trouvé sur le PC par « + Jeux de ce PC » (pas encore forcément dans Gamer Room). */
 export interface DetectedGame {
   /** Identifiant unique de la proposition, ex. "epic:Sugar" ou "pc:d:\games\rimworld\rimworldwin64.exe". */
   key: string
@@ -182,6 +182,11 @@ export interface Settings {
    * un appui long en jeu ouvre le menu sur le côté (voir guideButton.ts et gameOverlay.ts).
    */
   guideButton: boolean
+  /**
+   * Priorité à Gamer Room sur ce bouton : tant que Gamer Room tourne, la Xbox Game Bar et Steam ne réagissent
+   * plus au bouton (leurs réglages sont remis à la fermeture). Voir controllerPriority.ts.
+   */
+  guideButtonPriority: boolean
 }
 
 /** Ce que le menu en jeu affiche (envoyé par le main à chaque ouverture du menu). */
@@ -189,6 +194,11 @@ export interface OverlayInfo {
   game: Game
   /** Moment où le jeu a été lancé (millisecondes, comme Date.now()). */
   startedAt: number
+  /**
+   * Capture de l'écran du jeu prise juste avant d'ouvrir le menu (image JPEG en data URL), affichée en fond :
+   * certains jeux deviennent noirs ou se réduisent quand ils perdent la main. Absente si la capture a échoué.
+   */
+  background?: string
 }
 
 /** Les choix du menu en jeu. */

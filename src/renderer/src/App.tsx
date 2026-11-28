@@ -11,15 +11,15 @@ import CoverPicker from './components/CoverPicker'
 import SettingsPanel from './components/SettingsPanel'
 import UpdateBanner from './components/UpdateBanner'
 import LoadingScreen from './components/LoadingScreen'
-import SteamImport from './components/SteamImport'
 import PcImport from './components/PcImport'
 import GameDetails from './components/GameDetails'
 import LibraryManager from './components/LibraryManager'
+import FpsCounter from './components/FpsCounter'
 import type { NavAction } from './input/actions'
 import { useKeyboard } from './input/useKeyboard'
 import { useGamepad } from './input/useGamepad'
 import { handleModalNav } from './input/focusNav'
-import { cleanError, countColumns } from './utils'
+import { cleanError } from './utils'
 import { playTick } from './sound'
 
 /**
@@ -67,7 +67,6 @@ type ModalState =
   | { kind: 'edit'; gameId: string }
   | { kind: 'cover'; gameId: string; results?: SgdbGame[] }
   | { kind: 'settings' }
-  | { kind: 'steam' }
   | { kind: 'pc' }
   | { kind: 'manage'; initialChecked?: string[] } // « Gérer la bibliothèque » (suppression en masse)
 
@@ -143,9 +142,22 @@ export default function App() {
   }, [shelfGames, otherCopies, selectId])
 
   // --- Actions principales ---
+  /** Ce jeu est-il celui en cours de partie ? (ou un autre exemplaire du même jeu, voir duplicates.ts) */
+  const isPlaying = (game: Game | undefined): boolean =>
+    !!game &&
+    running.running &&
+    running.phase === 'playing' &&
+    (game.id === running.gameId || !!otherCopies.get(game.id)?.some((c) => c.id === running.gameId))
+
   const launch = useCallback(
     async (game: Game | undefined) => {
-      if (!game || running.running) return
+      if (!game) return
+      // Hub ouvert en pleine partie (bouton Xbox / PS) : « Reprendre le jeu »
+      if (isPlaying(game)) {
+        window.api.resumeGame()
+        return
+      }
+      if (running.running) return
       try {
         // Jeu Steam, Epic ou Riot pas installé : « Jouer » devient « Installer » (le magasin ouvre sa fenêtre d'installation)
         if (game.installed === false) {
@@ -158,7 +170,8 @@ export default function App() {
         showToast(cleanError(e), true)
       }
     },
-    [running.running]
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [running, otherCopies]
   )
 
   /** Ajoute des jeux à partir de chemins de fichiers, puis cherche leurs jaquettes. */
@@ -179,7 +192,7 @@ export default function App() {
   /**
    * Recherche automatique de jaquette après un ajout.
    * `askIfUnsure` : ouvrir la fenêtre Jaquette quand plusieurs jeux correspondent
-   * (désactivé pour l'import Steam de plusieurs jeux d'un coup).
+   * (désactivé quand on importe plusieurs jeux d'un coup).
    */
   const findCover = async (game: Game, askIfUnsure = true): Promise<void> => {
     const result = await window.api.sgdbAutoCover(game.id)
@@ -206,7 +219,7 @@ export default function App() {
     if (path) await addPaths([path])
   }
 
-  /** Jeux ajoutés depuis une fenêtre d'import (Steam ou PC) : on les affiche, puis on cherche leurs jaquettes. */
+  /** Jeux ajoutés depuis la fenêtre « Jeux de ce PC » : on les affiche, puis on cherche leurs jaquettes. */
   const onImported = async (added: Game[]): Promise<void> => {
     setModal(null)
     if (added.length === 0) return
@@ -344,7 +357,7 @@ export default function App() {
     }
 
     // 4. Sinon, on navigue dans l'étagère
-    const columns = countColumns(shelfRef.current)
+    const columns = Math.max(1, shelfGames.length) // l'étagère n'a qu'une rangée
     switch (action) {
       case 'left':
         setSelected((i) => Math.max(0, i - 1))
@@ -379,6 +392,8 @@ export default function App() {
         if (selectedGame) runFooterButton('infos')
         break
       case 'back':
+        // Hub ouvert en pleine partie : B ramène au jeu
+        if (playingNow) window.api.resumeGame()
         break
     }
   }
@@ -388,7 +403,37 @@ export default function App() {
     if (!selectedGame) setDetailsOpen(false)
   }, [selectedGame])
 
-  const inputEnabled = !running.running
+  // Le hub est-il au premier plan ? Pendant une partie, il reste juste derrière le jeu (voir gameLauncher.ts) :
+  // la manette ne doit pas le piloter en douce pendant qu'on joue
+  const isActive = (): boolean => document.visibilityState === 'visible' && document.hasFocus()
+  const [hubVisible, setHubVisible] = useState(isActive)
+  useEffect(() => {
+    const onChange = (): void => setHubVisible(isActive())
+    document.addEventListener('visibilitychange', onChange)
+    window.addEventListener('focus', onChange)
+    window.addEventListener('blur', onChange)
+    return () => {
+      document.removeEventListener('visibilitychange', onChange)
+      window.removeEventListener('focus', onChange)
+      window.removeEventListener('blur', onChange)
+    }
+  }, [])
+
+  // Hub rouvert pendant la partie (bouton Xbox / PS) : on se place sur le jeu en cours, sur « Reprendre le jeu »
+  const playingNow = running.running && running.phase === 'playing'
+  useEffect(() => {
+    if (!playingNow || !hubVisible) return
+    const index = shelfGames.findIndex(
+      (g) => g.id === running.gameId || otherCopies.get(g.id)?.some((c) => c.id === running.gameId)
+    )
+    if (index >= 0) setSelected(index)
+    setDetailsOpen(false)
+    setFooterFocus(FOOTER_BUTTONS.indexOf('play'))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playingNow, hubVisible])
+
+  // Pendant le chargement : pas de navigation. En pleine partie : seulement quand le hub est à l'écran.
+  const inputEnabled = !running.running || (playingNow && hubVisible)
   useKeyboard(onAction, inputEnabled)
   useGamepad(onAction, inputEnabled, { speed: scroll.gamepadSpeed, acceleration: scroll.gamepadAcceleration })
 
@@ -465,6 +510,7 @@ export default function App() {
       onDrop={onDrop}
     >
       <UpdateBanner />
+      <FpsCounter />
 
       <header className="topbar">
         <h1 className="logo">
@@ -475,11 +521,12 @@ export default function App() {
         <button className="btn" onClick={pickAndAdd}>
           + Ajouter
         </button>
-        <button className="btn" onClick={() => setModal({ kind: 'steam' })} title="Ajouter les jeux de ta bibliothèque Steam (installés ou non) et mettre la liste à jour">
-          + Jeux Steam
-        </button>
-        <button className="btn" onClick={() => setModal({ kind: 'pc' })} title="Ajouter les jeux Epic Games, Battle.net, GOG, Riot Games et les jeux sans launcher">
-          + Jeux du PC
+        <button
+          className="btn"
+          onClick={() => setModal({ kind: 'pc' })}
+          title="Ajouter tous les jeux de ce PC, quel que soit le launcher : Steam, Epic Games, Battle.net, GOG, Riot Games et jeux sans launcher"
+        >
+          + Jeux de ce PC
         </button>
         <button className="btn" onClick={() => setModal({ kind: 'manage' })} title="Supprimer plusieurs jeux d'un coup">
           Gérer
@@ -566,12 +613,12 @@ export default function App() {
             <button
               className={`play-btn${footerFocus === 0 ? ' pad-focus' : ''}`}
               onClick={() => runFooterButton('play')}
-              disabled={running.running}
+              disabled={running.running && !isPlaying(selectedGame)}
             >
               <span className="play-btn-icon" aria-hidden="true">
-                {selectedGame.installed === false ? '⬇' : '▶'}
+                {selectedGame.installed === false && !isPlaying(selectedGame) ? '⬇' : '▶'}
               </span>
-              {selectedGame.installed === false ? 'Installer' : 'Jouer'}
+              {isPlaying(selectedGame) ? 'Reprendre le jeu' : selectedGame.installed === false ? 'Installer' : 'Jouer'}
             </button>
             <button className={`btn${footerFocus === 1 ? ' pad-focus' : ''}`} onClick={() => runFooterButton('infos')}>
               ⓘ Infos
@@ -583,6 +630,15 @@ export default function App() {
               Jaquette
             </button>
           </div>
+          {/* En pleine partie : rappel du jeu en cours, et fermeture forcée à la souris */}
+          {playingNow && (
+            <div className="details-help">
+              Jeu en cours · <kbd>A</kbd> reprendre · <kbd>B</kbd> retour au jeu ·{' '}
+              <button className="btn btn-ghost btn-danger" onClick={() => window.api.killGame()}>
+                Forcer la fermeture
+              </button>
+            </div>
+          )}
           <div className="details-help">
             <kbd>Entrée</kbd>/<kbd>A</kbd> jouer · <kbd>↓</kbd> boutons (Infos…) · <kbd>I</kbd>/<kbd>RB</kbd> infos ·{' '}
             <kbd>E</kbd>/<kbd>Y</kbd> modifier · <kbd>C</kbd>/<kbd>X</kbd> jaquette · <kbd>P</kbd>/<kbd>Start</kbd>{' '}
@@ -615,14 +671,6 @@ export default function App() {
         />
       )}
 
-      {running.running && running.phase === 'playing' && (
-        <div className="running-overlay">
-          <p>Jeu en cours…</p>
-          <button className="btn btn-danger" onClick={() => window.api.killGame()}>
-            Forcer la fermeture
-          </button>
-        </div>
-      )}
 
       {dragging && <div className="drop-overlay">Dépose ton .exe ou raccourci ici</div>}
 
@@ -658,7 +706,6 @@ export default function App() {
         />
       )}
       {modal?.kind === 'settings' && <SettingsPanel ref={modalRef} onClose={() => setModal(null)} onSaved={setScroll} />}
-      {modal?.kind === 'steam' && <SteamImport ref={modalRef} onClose={() => setModal(null)} onAdded={onImported} />}
       {modal?.kind === 'pc' && <PcImport ref={modalRef} onClose={() => setModal(null)} onAdded={onImported} />}
       {modal?.kind === 'manage' && (
         <LibraryManager

@@ -34,7 +34,7 @@ const REPEAT_DELAY = 350 // ms avant que la direction se répète quand on la ma
 /** Accélération : à chaque répétition, le délai est multiplié par ce nombre (plus petit = accélère plus vite). */
 const ACCELERATION_FACTOR = 0.85
 /** Accélération : délai minimum entre deux répétitions (ms). */
-const MIN_REPEAT_RATE = 25
+const MIN_REPEAT_RATE = 50
 
 /** Réglages venant des Paramètres (onglet Manette). */
 export interface GamepadOptions {
@@ -44,9 +44,13 @@ export interface GamepadOptions {
   acceleration: boolean
 }
 
-/** Délai (ms) entre deux répétitions selon la vitesse : 1 = 200 ms, 5 = 120 ms (moyen, d'origine), 9 = 40 ms. */
+/**
+ * Délai (ms) entre deux répétitions selon la vitesse : 1 = 400 ms, 5 = 200 ms (moyen), 9 = 100 ms.
+ * Chaque cran de réglage multiplie la vitesse par le même facteur : les écarts se sentent pareil
+ * en bas et en haut. (Avant : 1 = 200 ms, 9 = 40 ms, beaucoup trop rapide depuis l'étagère WebGL.)
+ */
 function repeatRateFor(speed: number): number {
-  return 200 - (Math.min(9, Math.max(1, speed)) - 1) * 20
+  return Math.round(200 * 2 ** ((5 - Math.min(9, Math.max(1, speed))) / 4))
 }
 
 /** Direction actuellement indiquée par le stick gauche, ou null. */
@@ -55,6 +59,19 @@ function stickDirection(pad: Gamepad): NavAction | null {
   if (Math.abs(x) < STICK_DEADZONE && Math.abs(y) < STICK_DEADZONE) return null
   if (Math.abs(x) > Math.abs(y)) return x > 0 ? 'right' : 'left'
   return y > 0 ? 'down' : 'up'
+}
+
+/**
+ * Les manettes à écouter. Une même manette peut apparaître DEUX fois : par exemple une manette PlayStation
+ * lue directement (disposition « non standard » : ses numéros de boutons ne sont pas ceux d'une Xbox,
+ * la croix y est le bouton 1 = « retour ») ET la manette Xbox virtuelle que Steam Input crée pour elle.
+ * Chaque appui arrivait alors deux fois, avec deux sens différents (la croix validait ET fermait le menu).
+ * Règle : si au moins une manette est en disposition standard, on n'écoute que celles-là.
+ */
+function usablePads(): Gamepad[] {
+  const pads = navigator.getGamepads().filter((pad): pad is Gamepad => pad !== null)
+  const standard = pads.filter((pad) => pad.mapping === 'standard')
+  return standard.length > 0 ? standard : pads
 }
 
 export function useGamepad(
@@ -86,8 +103,7 @@ export function useGamepad(
       }
 
       const pressed = new Set<NavAction>()
-      for (const pad of navigator.getGamepads()) {
-        if (!pad) continue
+      for (const pad of usablePads()) {
         pad.buttons.forEach((button, index) => {
           const action = BUTTONS[index]
           if (action && button.pressed) pressed.add(action)

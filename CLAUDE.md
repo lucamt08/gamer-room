@@ -40,7 +40,7 @@ src/main/        Processus principal (Node). Un fichier = une responsabilité.
   httpJson.ts      Téléchargement JSON (User-Agent) + cache des fiches (userData\game-info, 7 jours)
   gameSizes.ts     Taille du dossier des jeux non-Steam (en arrière-plan, une fois par jour)
   knownLaunchers.ts Liste des .exe de launchers connus (jamais « le jeu ») : détection, lancement, temps de jeu
-  pcGames/         « + Jeux du PC » : jeux hors Steam
+  pcGames/         « + Jeux de ce PC » : jeux hors Steam (la fenêtre PcImport.tsx affiche aussi Steam, en premier)
     pcGames.ts       Rassemble les sources, évite les doublons, ajoute les jeux choisis
     epicGames.ts     Jeux Epic installés (.item) et non installés (cache catcache.bin), lien du launcher Epic
     epicInstalls.ts  Suivi installé / non installé des jeux Epic (toutes les 10 s)
@@ -66,11 +66,16 @@ src/main/        Processus principal (Node). Un fichier = une responsabilité.
   shortcuts.ts     Raccourci global de fermeture forcée
   guideButton.ts   Bouton Xbox / PS de la manette (appui court / long), lu même hub caché
   gameOverlay.ts   Menu en jeu : fenêtre transparente sur le côté, par-dessus le jeu (#overlay)
+  controllerPriority.ts Priorité du bouton Xbox / PS : coupe ce bouton chez la Game Bar (registre) et Steam (localconfig.vdf)
   ipc.ts           Tous les ipcMain.handle
 src/preload/     contextBridge → window.api (fonctions IPC explicites uniquement)
 src/renderer/    Interface React (App.tsx, components/, input/ clavier+manette)
   components/GameDetails.tsx Panneau de détails (clic sur la boîte du centre, touche I, bouton RB) : jeu à gauche, fiche + succès à droite
   components/LibraryManager.tsx « Gérer » : suppression en masse (groupes, cases à cocher, Maj+clic) ; mode sélection sur l'étagère dans App.tsx
+  components/Shelf.tsx  L'étagère : molette, glisser, clics, et la scène 3D dans un <canvas>
+  components/FpsCounter.tsx Compteur d'images par seconde de l'interface (touche F3)
+  shelf3d/         Étagère en WebGL (three.js) : ShelfScene.ts (scène, animations, souris), textures.ts
+                   (jaquette + badges, tranches, ombres, dessinées dans des <canvas>), tween.ts (courbes façon CSS)
 src/shared/      types.ts (types communs) et ipc.ts (noms des canaux IPC)
   launch.ts        Règles de lancement communes (launchedByStore, storeName…)
   duplicates.ts    Doublons (même nom = même jeu : une seule boîte affichée, rien supprimé) + origine du jeu
@@ -140,6 +145,9 @@ les applis installées proposent la mise à jour.
   de désactiver le plein écran forcé.
 - Pendant un lancement, un launcher qui passe devant est remis derrière Gamer Room, une fois par fenêtre
   (`keepHubInFront` dans `gameLauncher.ts`). Le salon de League of Legends est un launcher (pas de plein écran forcé).
+- **Jeux Steam avec le launcher de leur éditeur** (The Witcher 3 → REDlauncher, installé hors du dossier du jeu) :
+  au 1er lancement, Gamer Room voit le launcher (`isPublisherLauncherExe`) et note `skipLauncher: true` ; ensuite il
+  lance directement le vrai .exe (`realExePath`), seulement si Steam est déjà ouvert. Retour à Steam si le jeu refuse.
 - **Riot** a désactivé le lancement automatique (`--launch-product` ouvre seulement la page du jeu). `riotLaunch.ts`
   envoie `POST /product-launcher/v1/products/<produit>/patchlines/<version>` à l'interface locale du Riot Client
   (port + mot de passe temporaire dans `%LOCALAPPDATA%\Riot Games\Riot Client\Config\lockfile`). Ne jamais utiliser
@@ -150,5 +158,25 @@ les applis installées proposent la mise à jour.
   identique (`gameKey`). Wikidata range beaucoup de noms en langue `mul` ; son numéro Steam (P1733) est parfois faux,
   ne pas s'y fier. Wikipédia limite à 10 demandes/min sans contact dans le User-Agent (200 avec) : garder l'adresse
   du projet dans `httpJson.ts`.
+- **Bouton Xbox / PS** : appui court en jeu = hub avec « Reprendre le jeu », appui long = menu sur le côté.
+  Pendant la partie, le hub n'est PAS caché : il reste en plein écran juste derrière le jeu (`putHubBehindGame`),
+  pour qu'on ne voie jamais le bureau si le jeu se réduit ou se ferme. Pour lui redonner la main par-dessus un jeu,
+  il faut le cacher puis le réafficher (`showHubFullscreen`) : Windows refuse sinon (barre des tâches, manette inactive).
+  Windows, Steam et la Game Bar réagissent tous à ce bouton : `controllerPriority.ts` coupe leurs réglages.
+  Game Bar = `UseNexusForGameBarEnabled` (relu seulement à l'ouverture de session). Steam = `Controller_CheckGuideButton`
+  (hors jeu) et `SteamController_Enable_Chord` (overlay en jeu), écrits seulement quand Steam est fermé (il réécrit le fichier).
+  Avec Steam Input, Gamer Room ne voit souvent pas la manette PS directement (HID), seulement la manette Xbox virtuelle de Steam.
+  Dans l'interface, une manette peut apparaître deux fois (lue directement en disposition non standard + manette virtuelle
+  de Steam) : `useGamepad.ts` n'écoute que les manettes « standard » s'il y en a. Menu en jeu ouvert = jeu figé
+  (`setGamePaused`, jamais pour Riot), fond = capture de l'écran prise juste avant ; « Quitter » envoie WM_CLOSE.
 - Les raccourcis `.lnk` vers des URL (`steam://…`) ne sont pas supportés pour l'instant.
 - L'appli n'est pas signée → avertissement SmartScreen à l'installation.
+- **Performances de l'étagère** : ne JAMAIS refaire les boîtes en 3D CSS (`preserve-3d`, `box-reflect`…). Chromium
+  recalcule tout avec le processeur à chaque image (1,75 cœur sur un écran 174 Hz, l'appli ramait). L'étagère est
+  en WebGL (`shelf3d/`), comme BoxShelf. Les jaquettes y sont des textures : le protocole `cover://` envoie
+  `Access-Control-Allow-Origin` pour ça (`covers.ts`). `force_high_performance_gpu` (`index.ts`) choisit la carte
+  graphique la plus puissante sur les PC qui en ont deux.
+- **Processus principal = souris et clavier** : tant qu'il est occupé, l'interface ne reçoit plus rien (« ça coupe
+  puis ça reprend »). Dans tout ce qui tourne en boucle (suivis toutes les 5-10 s), jamais de commande bloquante
+  (`execFileSync`, `reg query … /s` sur un gros arbre) : utiliser les versions `…Async` de `pcGames/registry.ts`.
+  Exemple corrigé : le suivi Riot figeait l'appli 2 s toutes les 10 s en relisant toute la liste des programmes.

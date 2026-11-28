@@ -34,8 +34,10 @@ import { fixNameIfFromLauncher, isInside, learnFromGameWindow, samePath } from '
 import { bringHubToFront, getHub } from './hub'
 import { prepareForGame } from './flawless'
 import { BATTLE_NET_RETRY_DELAY, ensureBattleNetReady, isBattleNetLaunch } from './pcGames/battleNetLaunch'
-import { isKnownLauncherExe } from './knownLaunchers'
+import { isKnownLauncherExe, isPublisherLauncherExe } from './knownLaunchers'
 import { isRiotLaunch, requestRiotLaunch } from './pcGames/riotLaunch'
+import { isSteamRunning } from './steamLibrary'
+import { prepareSteamLauncherSkip } from './steamLauncherSkip'
 
 // Réglages du suivi (en millisecondes)
 const SEARCH_TIMEOUT = 30_000 // jeu "normal" : on cherche la fenêtre pendant 30 s max
@@ -97,6 +99,31 @@ export function isGameRunning(): boolean {
 export function getPlayingGame(): { game: Game; gameWindow: wm.Hwnd | null; startedAt: number } | null {
   if (!session || session.phase !== 'playing') return null
   return { game: session.game, gameWindow: session.gameWindow, startedAt: session.startedAt }
+}
+
+/** Pid du jeu mis en pause par le menu en jeu (null = rien en pause). */
+let pausedPid: number | null = null
+
+/**
+ * Met le jeu en pause (figé) ou le relance. Sert au menu en jeu : beaucoup de jeux lisent la manette même
+ * quand ils n'ont pas la main, et Windows ne permet pas de les en empêcher. Figé, le jeu ne bouge plus
+ * (comme une console en pause) et la manette ne pilote que le menu.
+ * Jeux Riot (anticheat Vanguard) : jamais figés, par prudence.
+ */
+export function setGamePaused(paused: boolean): void {
+  if (!paused) {
+    if (pausedPid === null) return
+    if (!wm.setProcessPaused(pausedPid, false)) console.warn(`[launcher] Impossible de relancer le jeu (pid ${pausedPid})`)
+    else console.log('[launcher] Jeu relancé')
+    pausedPid = null
+    return
+  }
+  const s = session
+  if (pausedPid !== null || !s?.gameWindow || s.game.source === 'riot') return
+  const pid = wm.getWindowPid(s.gameWindow)
+  if (!pid || !wm.setProcessPaused(pid, true)) return
+  pausedPid = pid
+  console.log(`[launcher] Jeu mis en pause (pid ${pid})`)
 }
 
 /**
@@ -208,14 +235,18 @@ function startGame(gameToLaunch: Game): Promise<void> {
       return
     }
 
-    // Jeux ajoutés avant la détection des launchers : on la fait maintenant
-    const game = ensureLaunchInfo(gameToLaunch)
+    // Jeux ajoutés avant la détection des launchers : on la fait maintenant.
+    // Jeu Steam qui passe par le launcher de son éditeur : on prépare le lancement direct (steamLauncherSkip.ts)
+    const game = prepareSteamLauncherSkip(ensureLaunchInfo(gameToLaunch))
 
     // 1. Fenêtres déjà présentes
     const windowsBeforeLaunch = new Set(wm.listAllWindowHandles())
 
-    // 2. Démarrage du jeu : directement le vrai .exe si on saute le launcher (Cyberpunk), sinon le .exe ajouté
-    const skip = shouldSkipLauncher(game) && existsSync(game.realExePath!)
+    // 2. Démarrage du jeu : directement le vrai .exe si on saute le launcher (Cyberpunk), sinon le .exe ajouté.
+    //    Jeu Steam : seulement si Steam est déjà ouvert (sinon le jeu tournerait sans Steam : pas de temps de jeu,
+    //    de succès… et beaucoup de jeux Steam refusent de démarrer). Sinon on passe par Steam, comme avant.
+    const skip =
+      shouldSkipLauncher(game) && existsSync(game.realExePath!) && (game.launchKind !== 'steam' || isSteamRunning())
     // L'option « Exécuter en tant qu'administrateur » peut avoir été remise (par un launcher, un outil…) :
     // on la retire juste avant de lancer, sinon Windows refuse le lancement direct.
     if (skip && removeRunAsAdmin(game.realExePath)) {
@@ -376,11 +407,19 @@ function findWindows(s: Session): { game: wm.WindowInfo | null; launcher: wm.Win
     }
   }
 
-  const game = biggestFirst(games)[0] ?? null
+  // Fenêtre du jeu déjà trouvée : on la garde tant qu'elle est là. Sinon, une fenêtre technique de même
+  // taille (ex. « D3DProxyWindow » de Densha Attack) pouvait la remplacer : « Reprendre » mettait alors
+  // devant une fenêtre invisible, et le jeu ne recevait plus la manette.
+  const game = games.find((w) => w.hwnd === s.gameWindow) ?? biggestFirst(games)[0] ?? null
   // Fenêtre de launcher : une fenêtre du processus lancé (ou de ses enfants) qui n'est pas le jeu,
   // ou le launcher de l'éditeur d'un jeu Steam
+  // ou le launcher d'un éditeur apparu depuis le lancement (ex. REDlauncher de The Witcher 3, installé à part,
+  // hors du dossier du jeu)
+  const isPublisherLauncher = (w: wm.WindowInfo): boolean =>
+    launchedByStore(g) && !s.windowsBeforeLaunch.has(w.hwnd) && isPublisherLauncherExe(pathOf(s, w.pid))
   const launchers = windows.filter(
-    (w) => w !== game && ((g.launchKind === 'launcher' && tree.has(w.pid)) || isSteamLauncher(w))
+    (w) =>
+      w !== game && ((g.launchKind === 'launcher' && tree.has(w.pid)) || isSteamLauncher(w) || isPublisherLauncher(w))
   )
   return { game, launcher: biggestFirst(launchers)[0] ?? null }
 }
@@ -408,11 +447,27 @@ function keepHubInFront(s: Session, launcher: wm.WindowInfo | null): void {
   bringHubToFront()
 }
 
-/** Cache le hub une fois l'écran de chargement resté affiché assez longtemps. */
+/**
+ * Pendant la partie, le hub n'est PAS caché : il reste juste derrière le jeu. Ainsi, si le jeu se réduit
+ * (menu en jeu, bouton PS) ou se ferme, c'est Gamer Room qu'on voit, jamais le bureau (comme une console).
+ * Windows ne redessine pas une fenêtre entièrement couverte : le hub ne coûte presque rien pendant la partie.
+ * Si la fenêtre du jeu est inconnue, on cache le hub (sinon il pourrait rester devant le jeu).
+ */
+function putHubBehindGame(s: Session): void {
+  const hub = getHub()
+  if (s.gameWindow && wm.windowExists(s.gameWindow)) {
+    hub?.setAlwaysOnTop(false) // (le bouton PS le met « toujours au-dessus » un court instant, voir hub.ts)
+    wm.bringToFront(s.gameWindow)
+  } else {
+    hub?.hide()
+  }
+}
+
+/** Passe le hub derrière le jeu une fois l'écran de chargement resté affiché assez longtemps. */
 function hideHubSoon(s: Session): void {
   const wait = Math.max(0, MIN_LOADING_TIME - (Date.now() - s.startedAt))
   const timer = setTimeout(() => {
-    if (session === s) getHub()?.hide()
+    if (session === s) putHubBehindGame(s)
   }, wait)
   s.timers.push(timer)
 }
@@ -426,6 +481,13 @@ function onGameWindowFound(s: Session, win: wm.WindowInfo): void {
     s.phase = 'playing'
     hideHubSoon(s)
     sendState(s, { message: `${s.game.name} lancé` })
+
+    // Jeu Steam qui est passé par le launcher de son éditeur (The Witcher 3 → REDlauncher) : on s'en souvient,
+    // les prochaines fois on lancera directement le vrai jeu (voir shouldSkipLauncher). Pas si l'utilisateur a choisi.
+    if (s.game.launchKind === 'steam' && s.launcherWindow && s.game.skipLauncher === undefined) {
+      console.log(`[launcher] "${s.game.name}" ouvre un launcher : la prochaine fois, on lancera directement le jeu`)
+      s.game = updateGame(s.game.id, { skipLauncher: true })
+    }
 
     // Premier lancement : on retient le vrai .exe, et on corrige le nom / la jaquette si besoin
     learnFromGameWindow(s.game.id, pathOf(s, win.pid)).then((updated) => {
@@ -577,17 +639,32 @@ function startProcessWatch(s: Session): void {
   s.timers.push(timer)
 }
 
+/**
+ * « Reprendre le jeu » : le hub a été ouvert pendant la partie (appui court sur le bouton Xbox / PS) ;
+ * on le cache et on remet la fenêtre du jeu au premier plan.
+ */
+export function resumeGame(): void {
+  const s = session
+  if (!s || s.phase !== 'playing') return
+  setGamePaused(false) // le jeu avait été figé pendant que le carrousel était par-dessus
+  // Le jeu (rouvert s'il s'était réduit) repasse devant ; le hub reste juste derrière (voir putHubBehindGame)
+  putHubBehindGame(s)
+  // Jeu en plein écran fenêtré forcé : il a pu reprendre sa taille en se réduisant, on le remet
+  if (s.gameWindow && s.game.forceFullscreen && !wm.isBorderlessFullscreen(s.gameWindow)) {
+    wm.makeBorderlessFullscreen(s.gameWindow)
+  }
+}
+
 /** Termine la session : arrête les minuteurs et réaffiche le hub. */
 function endSession(message?: string): void {
+  setGamePaused(false) // (sécurité : un jeu ne doit jamais rester figé)
   if (session) {
     session.timers.forEach((t) => clearInterval(t))
     session = null
   }
-  const hub = getHub()
-  if (hub) {
-    hub.show()
-    hub.focus()
-  }
+  // Le hub était juste derrière le jeu : on lui redonne la main (astuce de windowManager, Windows
+  // empêchant sinon une appli en arrière-plan de prendre le focus)
+  bringHubToFront()
   notify({ running: false, gameId: null, message })
 }
 
@@ -604,6 +681,7 @@ function endSession(message?: string): void {
  *  - on ne ferme jamais les programmes vitaux de Windows ni Steam (wm.isProtectedProcess).
  */
 export function killRunningGame(): void {
+  setGamePaused(false) // un jeu figé par le menu en jeu est relancé avant d'être fermé
   // Annulé pendant la préparation de Flawless Widescreen : le jeu ne sera pas lancé
   if (preparing) {
     preparing.cancelled = true
