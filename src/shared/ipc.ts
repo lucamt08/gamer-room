@@ -29,6 +29,7 @@ export const IPC = {
   launchGame: 'game:launch',
   killGame: 'game:kill',
   resumeGame: 'game:resume', // « Reprendre le jeu » : cache le hub et remet le jeu devant
+  showLauncher: 'game:show-launcher', // « Afficher le launcher » de l'écran de chargement
   runningState: 'game:state', // main → renderer
 
   // SteamGridDB

@@ -10,16 +10,23 @@
 
 import { basename } from 'node:path'
 
-/** Noms des .exe des launchers connus. */
+/**
+ * Noms des .exe des launchers connus.
+ * ⚠️ Certains launchers dessinent leurs fenêtres dans un programme à part (une page web intégrée) :
+ * la bibliothèque, la connexion et « Lancement… » de Steam appartiennent à steamwebhelper.exe, pas à
+ * steam.exe. Pareil pour Epic (EpicWebHelper.exe) et Ubisoft Connect (UplayWebCore.exe). Sans eux,
+ * ces fenêtres n'étaient pas remises derrière Gamer Room pendant un lancement.
+ */
 const LAUNCHER_EXES =
-  /^(steam|epicgameslauncher|battle\.net|galaxyclient|riotclientservices|riotclientux|riot client|leagueclient(ux|uxrender)?|upc|ubisoftconnect|eadesktop|origin|playnite.*|gog galaxy|redlauncher|redprelauncher)\.exe$/i
+  /^(steam|steamwebhelper|epicgameslauncher|epicwebhelper|battle\.net|galaxyclient|riotclientservices|riotclientux|riot client|leagueclient(ux|uxrender)?|upc|uplaywebcore|ubisoftconnect|eadesktop|origin|playnite.*|gog galaxy|redlauncher|redprelauncher)\.exe$/i
 
 /**
  * Les magasins eux-mêmes (Steam, Epic, Battle.net…). Les autres launchers connus sont ceux des éditeurs
  * (REDlauncher de CD Projekt pour The Witcher 3 / Cyberpunk, Ubisoft Connect, EA…), que le jeu ouvre AVANT
  * de démarrer : ils sont souvent installés ailleurs que dans le dossier du jeu.
  */
-const STORE_CLIENT_EXES = /^(steam|epicgameslauncher|battle\.net|galaxyclient|gog galaxy|riotclientservices|riotclientux|riot client)\.exe$/i
+const STORE_CLIENT_EXES =
+  /^(steam|steamwebhelper|epicgameslauncher|epicwebhelper|battle\.net|galaxyclient|gog galaxy|riotclientservices|riotclientux|riot client)\.exe$/i
 
 /** Ce .exe est-il le launcher d'un éditeur (pas un magasin) ? Ex. REDlauncher.exe. */
 export function isPublisherLauncherExe(exe: string | null | undefined): boolean {

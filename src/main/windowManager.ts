@@ -147,6 +147,9 @@ const WS_EX_STATICEDGE = 0x00020000
 const SWP_NOOWNERZORDER = 0x0200
 const SWP_FRAMECHANGED = 0x0020 // "recalcule la bordure" (obligatoire après un changement de style)
 const SWP_SHOWWINDOW = 0x0040
+const SWP_NOSIZE = 0x0001 // ne pas changer la taille
+const SWP_NOMOVE = 0x0002 // ne pas déplacer
+const SWP_NOACTIVATE = 0x0010 // ne pas donner la main à la fenêtre
 
 const MONITOR_DEFAULTTONEAREST = 2
 const SW_RESTORE = 9
@@ -556,6 +559,21 @@ export function bringToFront(hwnd: Hwnd): boolean {
   keybd_event(VK_MENU, 0, KEYEVENTF_KEYUP, 0)
   BringWindowToTop(hwnd)
   return Boolean(SetForegroundWindow(hwnd))
+}
+
+/** Valeurs spéciales de SetWindowPos (-1 et -2, en adresse 64 bits). */
+const HWND_TOPMOST: Hwnd = BigInt.asUintN(64, -1n)
+const HWND_NOTOPMOST: Hwnd = BigInt.asUintN(64, -2n)
+
+/**
+ * Met une fenêtre « toujours au-dessus » (ou l'enlève), sans la bouger, la redessiner ni lui donner la main.
+ * Plus discret que setAlwaysOnTop d'Electron, qui fait d'autres réglages en plus sur une fenêtre en plein
+ * écran (toutes les fenêtres du PC apparaissaient une seconde au lancement d'un jeu).
+ */
+export function setTopmost(hwnd: Hwnd, on: boolean): boolean {
+  return Boolean(
+    SetWindowPos(hwnd, on ? HWND_TOPMOST : HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE)
+  )
 }
 
 /**

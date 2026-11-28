@@ -15,6 +15,7 @@ import PcImport from './components/PcImport'
 import GameDetails from './components/GameDetails'
 import LibraryManager from './components/LibraryManager'
 import FpsCounter from './components/FpsCounter'
+import SplashScreen from './components/SplashScreen'
 import type { NavAction } from './input/actions'
 import { useKeyboard } from './input/useKeyboard'
 import { useGamepad } from './input/useGamepad'
@@ -57,6 +58,9 @@ function formatGameStats(game: Game, installPercent: number | undefined): string
   return parts.join(' · ')
 }
 
+/** Durée minimale de l'écran de chargement de Gamer Room (démarrage, retour d'une partie), en ms. */
+const SPLASH_TIME = 900
+
 /** Les boutons sous le jeu sélectionné, dans l'ordre (la manette s'y déplace avec gauche / droite). */
 const FOOTER_BUTTONS = ['play', 'infos', 'edit', 'cover'] as const
 type FooterButton = (typeof FOOTER_BUTTONS)[number]
@@ -93,14 +97,35 @@ export default function App() {
   const modalRef = useRef<HTMLDivElement>(null)
   const detailsRef = useRef<HTMLDivElement>(null)
 
+  // Écran de chargement de Gamer Room (SplashScreen.tsx) : au démarrage, et au retour d'une partie
+  // (le hub était caché pendant le jeu : on le couvre le temps que l'étagère se redessine)
+  const [splash, setSplash] = useState<{ text: string; gameId?: string } | null>({ text: 'Chargement de ta bibliothèque…' })
+  const lastRunning = useRef<RunningState>({ running: false, gameId: null })
+  const splashTimer = useRef(0)
+  /** Retire l'écran de chargement après `ms` (laisse à l'étagère 3D le temps de dessiner ses jaquettes). */
+  const hideSplashAfter = (ms: number): void => {
+    clearTimeout(splashTimer.current)
+    splashTimer.current = window.setTimeout(() => setSplash(null), ms)
+  }
+
   // --- Chargement initial + écoute de l'état "jeu en cours" ---
   useEffect(() => {
-    window.api.getGames().then(setGames)
+    window.api.getGames().then((list) => {
+      setGames(list)
+      hideSplashAfter(SPLASH_TIME)
+    })
     window.api.getSettings().then(setScroll)
     // Un jeu corrigé en arrière-plan au démarrage (ex. "Longshot" → son vrai nom et sa jaquette)
     const stopGameUpdates = window.api.onGameUpdated(replaceGame)
     const stopInstallProgress = window.api.onInstallProgress(setInstallProgress)
     const stopRunning = window.api.onRunningState((state) => {
+      // Fin d'une partie : « Retour à Gamer Room… » le temps que le hub (caché pendant le jeu) se redessine
+      const previous = lastRunning.current
+      if (!state.running && previous.running && (previous.phase === 'playing' || previous.phase === 'closing')) {
+        setSplash({ text: 'Retour à Gamer Room…', gameId: previous.gameId ?? undefined })
+        hideSplashAfter(SPLASH_TIME)
+      }
+      lastRunning.current = state
       setRunning(state)
       if (state.message) showToast(state.message)
       // Le lancement a appris quelque chose (vrai nom, jaquette…) : on met le jeu à jour
@@ -670,6 +695,9 @@ export default function App() {
           onCancel={() => window.api.killGame()}
         />
       )}
+
+      {/* Écran de chargement de Gamer Room : démarrage de l'appli, retour d'une partie */}
+      {splash && <SplashScreen text={splash.text} game={games.find((g) => g.id === splash.gameId)} />}
 
 
       {dragging && <div className="drop-overlay">Dépose ton .exe ou raccourci ici</div>}
