@@ -91,6 +91,7 @@ export default withMermaid(
             { text: 'Bibliothèques (onglets)', link: '/fonctionnalites/bibliotheques' },
             { text: 'Mur de jaquettes', link: '/fonctionnalites/mur-de-jaquettes' },
             { text: 'Navigation : clavier, souris, manette', link: '/fonctionnalites/navigation' },
+            { text: 'Recherche et clavier virtuel', link: '/fonctionnalites/recherche-et-clavier-virtuel' },
             { text: 'Panneau de détails', link: '/fonctionnalites/panneau-de-details' },
             { text: 'Gérer la bibliothèque', link: '/fonctionnalites/gerer-la-bibliotheque' },
             { text: 'Paramètres', link: '/fonctionnalites/parametres' },

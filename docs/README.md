@@ -33,6 +33,8 @@ La **recherche** (en haut, ou `Ctrl + K`) trouve une page avec un mot incomplet,
 - [Bibliothèques](./fonctionnalites/bibliotheques.md) : les onglets (Joués récemment, Steam, Installés…).
 - [Mur de jaquettes](./fonctionnalites/mur-de-jaquettes.md) : la vue d'ensemble en grille, de A à Z.
 - [Navigation : clavier, souris, manette](./fonctionnalites/navigation.md) : touches, molette, élan.
+- [Recherche et clavier virtuel](./fonctionnalites/recherche-et-clavier-virtuel.md) : chercher un jeu (même mal
+  écrit), tous les menus à la manette.
 - [Panneau de détails](./fonctionnalites/panneau-de-details.md) : fiche du jeu, succès Steam.
 - [Gérer la bibliothèque](./fonctionnalites/gerer-la-bibliotheque.md) : Modifier, supprimer, doublons.
 - [Paramètres](./fonctionnalites/parametres.md)

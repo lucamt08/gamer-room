@@ -21,6 +21,18 @@ Voir [Bibliothèques](./fonctionnalites/bibliotheques.md). *Code : [libraries.ts
 L'étagère « dézoomée » : toutes les boîtes rangées en grille, avec une colonne de lettres A → Z.
 Voir [Mur de jaquettes](./fonctionnalites/mur-de-jaquettes.md).
 
+### Clavier virtuel
+Un clavier dessiné à l'écran, qu'on utilise à la manette pour écrire (recherche, nom d'un jeu…). Voir
+[Recherche et clavier virtuel](./fonctionnalites/recherche-et-clavier-virtuel.md).
+
+### Navigation spatiale
+À la manette, aller à l'élément le plus proche dans la direction poussée (en regardant où il est à l'écran),
+plutôt qu'à « l'élément suivant » dans le code. *Code : [focusNav.ts](../src/renderer/src/input/focusNav.ts)*
+
+### Distance de Damerau-Levenshtein
+Le nombre de fautes de frappe pour passer d'un mot à un autre : une lettre en trop, en moins, remplacée, ou deux
+lettres inversées. « leage » → « league » = 1. Sert à la recherche tolérante. *Code : [fuzzySearch.ts](../src/shared/fuzzySearch.ts)*
+
 ### Jaquette
 L'image de couverture d'un jeu, téléchargée sur [SteamGridDB](#steamgriddb) et gardée sur le PC.
 *Code : [covers.ts](../src/main/covers.ts)*
