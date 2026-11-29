@@ -75,6 +75,8 @@ src/renderer/    Interface React (App.tsx, components/, input/ clavier+manette)
   components/LibraryManager.tsx « Gérer » : suppression en masse (groupes, cases à cocher, Maj+clic) ; mode sélection sur l'étagère dans App.tsx
   components/Shelf.tsx  L'étagère : molette, glisser, clics, et la scène 3D dans un <canvas>
   components/FpsCounter.tsx Compteur d'images par seconde de l'interface (touche F3)
+  components/GridLetters.tsx Vue d'ensemble (LT dézoome, RT rezoome, touche Z, Ctrl+molette) : colonne des lettres A → Z. Le mur de
+                   jaquettes lui-même est dans ShelfScene.ts (setGridMode : les mêmes boîtes se rangent en grille)
   shelf3d/         Étagère en WebGL (three.js) : ShelfScene.ts (scène, animations, souris), textures.ts
                    (jaquette + badges, tranches, ombres, dessinées dans des <canvas>), tween.ts (courbes façon CSS)
 src/shared/      types.ts (types communs) et ipc.ts (noms des canaux IPC)

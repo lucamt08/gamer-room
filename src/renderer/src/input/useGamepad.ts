@@ -21,6 +21,8 @@ const BUTTONS: Record<number, NavAction> = {
   3: 'edit',
   4: 'prevLibrary', // LB / L1 : bibliothèque précédente
   5: 'nextLibrary', // RB / R1 : bibliothèque suivante
+  6: 'zoomOut', // LT / L2 : dézoomer (mur de jaquettes)
+  7: 'zoomIn', // RT / R2 : rezoomer (retour au carrousel)
   // View / Share : panneau de détails (avant : RB, et View ajoutait un .exe, inutile sans souris)
   8: 'details',
   9: 'settings',
@@ -30,8 +32,17 @@ const BUTTONS: Record<number, NavAction> = {
   15: 'right'
 }
 
-const DIRECTIONS: NavAction[] = ['up', 'down', 'left', 'right']
+/** Actions qui se répètent quand on maintient le bouton (directions, lettres du mur de jaquettes). */
+const DIRECTIONS: NavAction[] = ['up', 'down', 'left', 'right', 'prevLetter', 'nextLetter']
 const STICK_DEADZONE = 0.5 // le stick doit être poussé à plus de 50 %
+/**
+ * Gâchettes LT / RT : elles sont progressives (0 à 1). Chromium les dit « enfoncées » dès 12 % environ :
+ * une gâchette à moitié appuyée tremblait autour de ce seuil, et comptait comme des dizaines d'appuis.
+ * On demande 60 % pour un appui, et on attend qu'elle redescende sous 30 % pour la relâcher.
+ */
+const TRIGGERS = new Set([6, 7])
+const TRIGGER_PRESS = 0.6
+const TRIGGER_RELEASE = 0.3
 const REPEAT_DELAY = 350 // ms avant que la direction se répète quand on la maintient
 /** Accélération : à chaque répétition, le délai est multiplié par ce nombre (plus petit = accélère plus vite). */
 const ACCELERATION_FACTOR = 0.85
@@ -61,6 +72,13 @@ function stickDirection(pad: Gamepad): NavAction | null {
   if (Math.abs(x) < STICK_DEADZONE && Math.abs(y) < STICK_DEADZONE) return null
   if (Math.abs(x) > Math.abs(y)) return x > 0 ? 'right' : 'left'
   return y > 0 ? 'down' : 'up'
+}
+
+/** Stick droit vers le haut / le bas : lettre précédente / suivante (mur de jaquettes), ou null. */
+function rightStickLetter(pad: Gamepad): NavAction | null {
+  const [, , x = 0, y = 0] = pad.axes
+  if (Math.abs(y) < STICK_DEADZONE || Math.abs(y) < Math.abs(x)) return null
+  return y > 0 ? 'nextLetter' : 'prevLetter'
 }
 
 /**
@@ -108,10 +126,17 @@ export function useGamepad(
       for (const pad of usablePads()) {
         pad.buttons.forEach((button, index) => {
           const action = BUTTONS[index]
-          if (action && button.pressed) pressed.add(action)
+          if (!action) return
+          const down = TRIGGERS.has(index)
+            ? button.value >= (previous.has(action) ? TRIGGER_RELEASE : TRIGGER_PRESS)
+            : button.pressed
+          if (down) pressed.add(action)
         })
         const stick = stickDirection(pad)
         if (stick) pressed.add(stick)
+        // (seulement en disposition standard : ailleurs, les axes 2 et 3 peuvent être les gâchettes)
+        const letter = pad.mapping === 'standard' ? rightStickLetter(pad) : null
+        if (letter) pressed.add(letter)
       }
 
       const now = performance.now()

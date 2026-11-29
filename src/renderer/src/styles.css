@@ -178,8 +178,32 @@ kbd {
   width: 100%;
   height: calc(var(--stage-height) + var(--reflect-height));
   /* Les boîtes s'effacent doucement vers les bords de l'écran */
-  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 10%, #000 90%, transparent 100%);
-  mask-image: linear-gradient(90deg, transparent 0%, #000 10%, #000 90%, transparent 100%);
+  /* (--edge : largeur du fondu ; 0 dans le mur de jaquettes, où toutes les colonnes doivent se voir) */
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 var(--edge), #000 calc(100% - var(--edge)), transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0%, #000 var(--edge), #000 calc(100% - var(--edge)), transparent 100%);
+  transition: --edge 0.5s;
+}
+
+/* Largeur du fondu des bords, animable (déclarée comme un vrai pourcentage) */
+@property --edge {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 10%;
+}
+
+/* Mur de jaquettes (vue d'ensemble) : pas de fondu sur les bords, ni halo, ni sol */
+.cf-stage.cf-grid {
+  --edge: 0%;
+}
+
+.cf-light,
+.cf-floor {
+  transition: opacity 0.4s;
+}
+
+.cf-grid .cf-light,
+.cf-grid .cf-floor {
+  opacity: 0;
 }
 
 /* Pendant qu'on fait glisser les jaquettes à la souris (voir input/useDragScroll.ts) */
@@ -1562,4 +1586,65 @@ html.overlay-window body {
 .library-move {
   display: flex;
   gap: 2px;
+}
+
+/* ---------- Mur de jaquettes (vue d'ensemble, voir ShelfScene.setGridMode) ---------- */
+
+/* Bouton « Vue d'ensemble » quand le mur est ouvert */
+.btn.btn-active {
+  background: #fff;
+  color: #000;
+}
+
+/* La colonne des lettres, sur la droite du mur (voir GridLetters.tsx) */
+.grid-letters {
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  animation: grid-letters-in 0.4s ease-out;
+}
+
+@keyframes grid-letters-in {
+  from {
+    opacity: 0;
+    transform: translate(12px, -50%);
+  }
+}
+
+.grid-letter {
+  width: 28px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+
+.grid-letter:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.grid-letter:disabled {
+  color: var(--muted);
+  opacity: 0.35;
+  cursor: default;
+}
+
+.grid-letter-current,
+.grid-letter-current:hover:not(:disabled) {
+  background: var(--accent);
+  color: #fff;
 }

@@ -26,6 +26,11 @@ export interface LibraryDef {
   label: string
   /** Explication (Paramètres, bulle au survol). */
   description: string
+  /**
+   * Bibliothèque rangée dans un ordre qui a un sens (dernière partie, temps de jeu…) : le mur de jaquettes garde
+   * cet ordre. Sinon, il range les jeux de A à Z, avec la colonne des lettres (voir GridLetters.tsx).
+   */
+  keepOrder?: boolean
   /** Les jeux de la bibliothèque, dans l'ordre de l'étagère. */
   build: (games: Game[]) => LibraryContent
 }
@@ -78,18 +83,21 @@ export const LIBRARIES: LibraryDef[] = [
   },
   {
     id: 'recent',
+    keepOrder: true,
     label: 'Joués récemment',
     description: 'Les 20 derniers jeux lancés, du plus récent au plus ancien',
     build: byGame((copies) => lastPlayed(copies) > 0, lastPlayed, 20)
   },
   {
     id: 'added',
+    keepOrder: true,
     label: 'Ajoutés récemment',
     description: 'Jeux ajoutés à Gamer Room ces 30 derniers jours, du plus récent au plus ancien',
     build: byGame((copies, now) => addedAt(copies) >= now - 30 * DAY, addedAt)
   },
   {
     id: 'most-played',
+    keepOrder: true,
     label: 'Les plus joués',
     description: 'Jeux rangés par temps de jeu, du plus joué au moins joué',
     build: byGame((copies) => playtime(copies) >= 60, playtime)
@@ -102,6 +110,7 @@ export const LIBRARIES: LibraryDef[] = [
   },
   {
     id: 'forgotten',
+    keepOrder: true,
     label: 'Oubliés',
     description: 'Jeux déjà joués, mais pas lancés depuis plus de 6 mois',
     build: byGame((copies, now) => {
