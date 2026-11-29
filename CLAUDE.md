@@ -110,6 +110,7 @@ scripts/docs-check.mjs  Pages de docs/ à relire pour une liste de fichiers modi
 .github/workflows/release.yml  Construit et publie l'installateur quand on pousse un tag v*
 .github/workflows/docs-check.yml  Sur chaque PR : commentaire « pages de la doc à vérifier » (ne bloque jamais)
 .github/pull_request_template.md  Modèle de description des PR
+.github/ISSUE_TEMPLATE/bug.md  Modèle d'un ticket de bug sur le site GitHub (voir « Tickets de bugs »)
 .claude/skills/  Commandes du projet : /doc (ouvrir la doc), /explique (visite guidée du code), /verifie-docs
 ```
 
@@ -156,6 +157,23 @@ Pour ajouter une fonction appelable depuis l'interface : canal dans `shared/ipc.
   (même plan que les autres, ligne **Mots-clés** comprise), ajoutée au menu (`docs/.vitepress/config.mts`) et au sommaire
   (`docs/README.md`). Nouveau mot technique → `docs/glossaire.md`.
 - Écrire pour un débutant, en français, avec le **pourquoi**. Vérifier avec `npm run docs:build` (liens cassés).
+
+### Tickets de bugs (GitHub Issues)
+Chaque bug trouvé en testant devient un ticket (issue) sur GitHub, pour le corriger plus tard. Page de la doc :
+`docs/tickets-de-bugs.md`. Modèle sur le site : `.github/ISSUE_TEMPLATE/bug.md`.
+- **Créer** (« crée un ticket : … ») : `gh issue create` avec les étiquettes `bug` + UNE gravité (`bloquant` = plante,
+  jeu qui ne se lance pas, données perdues ; `gênant` = marche mais mal, contournable ; `mineur` = détail) + UNE
+  machine (`chez-luca`, `chez-isaac`, `chez-les-deux` ; la machine = le compte `gh` qui crée le ticket : `lucamt08`
+  → Luca, sinon Isaac, sauf si le joueur dit « chez les deux »). Si la gravité n'est pas dite, la proposer.
+  Corps en français, mots du joueur (pas ceux du code) : **Ce que j'ai fait** (étapes numérotées), **Ce qui s'est
+  passé**, **Ce qui était attendu**, **Fréquence** (à chaque fois / parfois / une seule fois), **Remarque**
+  facultative. Titre = le problème en une phrase. Montrer le ticket avant de l'envoyer, puis donner son lien.
+  Ne pas chercher la cause ni corriger pendant une session « chasse aux bugs » : juste noter.
+- **Lister** (« quels tickets ? ») : ceux de la machine du joueur + `chez-les-deux`, les plus graves d'abord
+  (`gh issue list --label …`). Tableau : numéro, gravité, titre.
+- **Corriger** (« corrige le ticket #12 ») : `gh issue view 12`, branche `corrige-<sujet>`, refaire le bug si
+  possible, expliquer la cause AVANT de corriger. Dans la PR : `Corrige #12` (le ticket se ferme au merge). Bug
+  pas reproductible ou pas sur cette machine → le dire, commenter le ticket (`gh issue comment`) sans le fermer.
 
 ### Ajouter un launcher (modèle : Riot, Battle.net)
 - Ses programmes (fenêtres, téléchargement) dans `STORE_PROGRAMS` (`knownLaunchers.ts`), même nom que `storeName()`.

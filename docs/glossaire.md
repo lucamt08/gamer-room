@@ -193,6 +193,14 @@ La branche « officielle ». Elle est protégée : on ne peut pas y envoyer de m
 ### Pull Request (PR)
 La demande d'ajouter les modifications d'une branche dans `main`. On peut y relire le code et en discuter.
 
+### Issue (ticket)
+Une fiche sur GitHub (onglet **Issues**) qui décrit un bug à corriger, avec des étiquettes. Écrire `Corrige #12`
+dans une PR ferme l'issue n° 12 au merge. Voir [Tickets de bugs](./tickets-de-bugs.md).
+
+### Étiquette (label)
+Un mot coloré collé sur une issue ou une PR, pour trier. Chez nous : la gravité (`bloquant`, `gênant`, `mineur`) et
+la machine (`chez-luca`, `chez-isaac`, `chez-les-deux`).
+
 ### Fusionner (merge)
 Accepter une PR : les modifications de la branche entrent dans `main`.
 
