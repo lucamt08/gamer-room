@@ -305,6 +305,11 @@ export interface CurtainContent {
   game: Game | null
   /** Rideau en fond derrière le jeu : tout est figé, rien ne se dessine (rien sur la carte graphique). */
   still?: boolean
+  /**
+   * Écran noir par-dessus (apparition en fondu). Le jeu passe devant le rideau sur ce noir : une fenêtre de jeu
+   * qui n'a pas encore dessiné sa 1re image laisse voir ce qu'il y a derrière, ce sera du noir (voir main/curtain.ts).
+   */
+  dark?: boolean
   /** Numéro à renvoyer une fois dessiné (voir main/paintAck.ts). */
   paintId?: number
   /** Texte à afficher à la place du texte habituel (ex. « Ouverture de Steam… » sans jeu précis) */

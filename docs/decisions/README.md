@@ -21,6 +21,7 @@ déjà faite.
 | [0006](./0006-panneau-pour-les-fenetres-des-autres-programmes.md) | Un seul panneau pour toutes les fenêtres des autres programmes | 29/11/2026 |
 | [0007](./0007-plein-ecran-dans-un-autre-fil.md) | Le plein écran forcé se fait dans un autre fil | 28/11/2026 |
 | [0008](./0008-lire-les-fichiers-des-launchers.md) | Lire les fichiers des launchers sur le PC plutôt que leurs services en ligne | 26/11/2026 |
+| [0009](./0009-fondu-au-noir-avant-le-jeu.md) | Fondu au noir avant le jeu : le rideau ne devient jamais transparent pendant la partie | 29/11/2026 |
 
 *Les fiches 0001 à 0008 ont été reconstituées le 29/11/2026 à partir du code, de ses commentaires et de l'historique
 Git. Les « alternatives écartées » sont celles qu'on peut déduire du code : relisez-les et corrigez-les si vous vous

@@ -85,6 +85,8 @@ export default function CurtainApp() {
         onCancel={() => (content.mode === 'launcher' ? window.api.closeLauncherPanel() : window.api.killGame())}
       />
       {shownPanel && <LauncherPanel state={shownPanel.state} closing={shownPanel.closing} />}
+      {/* Noir avant que le jeu passe devant (voir CurtainContent.dark) */}
+      {content.dark && <div className="curtain-dark" />}
     </>
   )
 }

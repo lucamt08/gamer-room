@@ -815,6 +815,21 @@ input[type='range']:focus-visible {
   visibility: hidden;
 }
 
+/* Noir du rideau juste avant que le jeu passe devant (CurtainApp.tsx, main/curtain.ts) : il apparaît en
+   fondu (même durée que les fondus du rideau, FADE_MS), au-dessus de tout le reste du rideau. */
+.curtain-dark {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: #000;
+  animation: curtain-dark-in 0.22s ease-in-out;
+}
+@keyframes curtain-dark-in {
+  from {
+    opacity: 0;
+  }
+}
+
 /* Écran de chargement de Gamer Room (démarrage, retour d'une partie : SplashScreen.tsx) :
    opaque tout de suite (pas de fondu), sinon on verrait l'étagère pas encore prête */
 .splash-screen {

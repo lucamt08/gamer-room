@@ -22,7 +22,8 @@ du hub au jeu (et inversement). Derrière lui, il peut se passer n'importe quoi 
 
 ## Ce que voit le joueur
 
-- Au lancement : un fondu vers l'écran de chargement (jaquette du jeu en fond), puis un fondu vers le jeu.
+- Au lancement : un fondu vers l'écran de chargement (jaquette du jeu en fond), puis un fondu au **noir**, et le
+  jeu apparaît sur ce noir.
 - À la fin : « Retour à Gamer Room… », puis un fondu vers l'étagère.
 - Jamais : le bureau, une vieille image de l'étagère, un launcher qui apparaît une seconde.
 
@@ -55,6 +56,18 @@ sequenceDiagram
     Note over H: Le joueur voit l'étagère
 ```
 
+### Exemple : du chargement au jeu (et retour)
+
+Pendant la partie, le rideau ne devient **jamais** transparent
+([décision 0009](../decisions/0009-fondu-au-noir-avant-le-jeu.md)) :
+
+1. le jeu est prêt : l'écran de chargement passe au **noir** en fondu (`dark`, classe `.curtain-dark`) ;
+2. le rideau passe **derrière** le jeu, toujours opaque. Le jeu apparaît sur ce noir ;
+3. dès que le centre de l'écran n'est plus noir (le jeu a dessiné), le rideau remet « Retour à Gamer Room… »
+   derrière lui, sans que ça se voie (`undarkWhenGameDrawn`) ;
+4. le jeu se ferme tout seul : on voit le rideau. Plus rien ne le cache (`wm.isFullyCovered`) : il passe devant
+   **sans fondu**. Fermé par le menu de Gamer Room : le jeu est encore là, le rideau fait son fondu par-dessus.
+
 ### « C'est dessiné » ([paintAck.ts](../../src/main/paintAck.ts))
 
 Une fenêtre qui reçoit un nouvel état met quelques images à se redessiner. Si on lève le rideau trop tôt, on voit
@@ -85,6 +98,12 @@ fenêtre apparaît : tant que le rideau couvre l'écran, ces écrans d'accueil s
 - Le hub est **caché** pendant la partie.
 :::
 
+- **Une fenêtre de jeu toute neuve est souvent vide** (rien de dessiné : Decktamer, jeu Unity, ~2 s) et une fenêtre
+  vide laisse voir ce qu'il y a derrière. Le rideau s'effaçait en fondu par-dessus : on voyait le bureau à travers
+  le jeu (ticket #37). Et à la sortie, le rideau déjà affiché redevenait transparent pour son fondu (~250 ms de
+  bureau). D'où la règle : pendant la partie, le rideau n'est jamais transparent (voir plus haut). Pour vérifier :
+  « filmer » l'écran (petites captures toutes les 20 ms) pendant un lancement montre ce que voit le joueur ;
+  regarder seulement quelles fenêtres sont au-dessus ne suffit pas (une fenêtre vide « couvre » l'écran).
 - **Chromium arrête de dessiner** une fenêtre cachée par une autre (pour économiser). Le hub ne se redessinait donc
   pas sous le rideau. Ce calcul est coupé dans [index.ts](../../src/main/index.ts) (`CalculateNativeWinOcclusion`).
 - Pour mettre le rideau « toujours au-dessus », on passe par Windows directement (`wm.setTopmost`), **pas** par

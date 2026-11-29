@@ -155,6 +155,8 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
 - **Rideau des transitions** (`curtain.ts`, `docs/fonctionnalites/rideau.md`) : TOUTE transition hub ↔ jeu passe par
   lui. Il couvre l'écran en fondu (`coverScreen`) et ne se lève (`liftCurtain`) qu'une fois la suite prête ET
   DESSINÉE (`paintAck.ts`). Pendant la partie : rideau figé juste derrière le jeu (jamais le bureau), hub caché.
+  Le rideau n'y devient JAMAIS transparent : une fenêtre de jeu neuve est souvent vide et laisse voir derrière
+  (fondu au noir puis jeu, `docs/decisions/0009-…`).
   Ne jamais faire apparaître / disparaître le hub ou le jeu d'un coup : Windows remontre la DERNIÈRE image d'une
   fenêtre qui réapparaît (flash). `CalculateNativeWinOcclusion` est coupé (`index.ts`) pour que le hub se redessine
   sous le rideau.
