@@ -105,6 +105,15 @@ const BringWindowToTop = user32.func('bool __stdcall BringWindowToTop(void *hwnd
 const LockSetForegroundWindow = user32.func('bool __stdcall LockSetForegroundWindow(uint32 code)')
 const keybd_event = user32.func('void __stdcall keybd_event(uint8 vk, uint8 scan, uint32 flags, uintptr_t extra)')
 const PostMessageW = user32.func('bool __stdcall PostMessageW(void *hwnd, uint32 msg, uintptr_t wParam, intptr_t lParam)')
+const GetLayeredWindowAttributes = user32.func(
+  'bool __stdcall GetLayeredWindowAttributes(void *hwnd, _Out_ uint32 *key, _Out_ uint8 *alpha, _Out_ uint32 *flags)'
+)
+
+// --- Composition de l'écran (dwmapi.dll : le « compositeur » de Windows, qui assemble l'image des fenêtres) ---
+const dwmapi = koffi.load('dwmapi.dll')
+const DwmGetWindowAttribute = dwmapi.func(
+  'int32 __stdcall DwmGetWindowAttribute(void *hwnd, uint32 attribute, _Out_ uint32 *value, uint32 size)'
+)
 
 // --- Processus (kernel32.dll) ---
 const CreateToolhelp32Snapshot = kernel32.func('void * __stdcall CreateToolhelp32Snapshot(uint32 flags, uint32 pid)')
@@ -141,6 +150,9 @@ const QueryFullProcessImageNameW = kernel32.func(
 const GWL_STYLE = -16 // index pour lire/écrire le "style" d'une fenêtre
 const GWL_EXSTYLE = -20 // index pour le "style étendu"
 const GW_OWNER = 4 // GetWindow : récupérer la fenêtre propriétaire
+const GW_HWNDPREV = 3 // GetWindow : la fenêtre juste AU-DESSUS dans la pile des fenêtres
+const DWMWA_CLOAKED = 14 // DwmGetWindowAttribute : la fenêtre est-elle « masquée » par Windows ?
+const LWA_ALPHA = 0x2 // GetLayeredWindowAttributes : la fenêtre a une transparence générale (0 à 255)
 
 // Styles de fenêtre
 const WS_CAPTION = 0x00c00000 // barre de titre (+ bordure fine)
@@ -155,6 +167,8 @@ const WS_EX_TOOLWINDOW = 0x00000080 // petites fenêtres outils (à ignorer)
 const WS_EX_WINDOWEDGE = 0x00000100
 const WS_EX_CLIENTEDGE = 0x00000200
 const WS_EX_STATICEDGE = 0x00020000
+const WS_EX_TRANSPARENT = 0x00000020 // laisse passer les clics et l'image de ce qu'il y a dessous
+const WS_EX_LAYERED = 0x00080000 // fenêtre qui peut être (en partie) transparente
 
 // SetWindowPos
 const SWP_NOOWNERZORDER = 0x0200
@@ -686,6 +700,49 @@ export function setTopmost(hwnd: Hwnd, on: boolean): boolean {
   return Boolean(
     SetWindowPos(hwnd, on ? HWND_TOPMOST : HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE)
   )
+}
+
+/**
+ * Une autre fenêtre cache-t-elle ENTIÈREMENT celle-ci ? On regarde les fenêtres placées au-dessus d'elle
+ * (de la plus proche à la plus haute) : il en faut une visible, pas réduite, opaque, qui couvre tout son écran.
+ * Sert au rideau (curtain.ts) : rangé derrière le jeu, est-il caché par le jeu, ou est-ce lui que le joueur
+ * voit (le jeu vient de se fermer ou de se cacher) ? Dans ce cas, il ne doit JAMAIS redevenir transparent.
+ * Dans le doute (fenêtre à moitié transparente, overlay…), on répond « non » : le rideau reste visible.
+ */
+export function isFullyCovered(hwnd: Hwnd): boolean {
+  const monitor = getMonitorRectForWindow(hwnd)
+  if (!monitor) return false
+  let above: Hwnd | null = GetWindow(hwnd, GW_HWNDPREV)
+  while (above) {
+    if (isOpaqueAndShown(above)) {
+      const r = getWindowRect(above)
+      if (r.left <= monitor.left && r.top <= monitor.top && r.right >= monitor.right && r.bottom >= monitor.bottom) {
+        return true
+      }
+    }
+    above = GetWindow(above, GW_HWNDPREV)
+  }
+  return false
+}
+
+/** La fenêtre se voit-elle à l'écran, sans transparence ? (visible, pas réduite, pas « masquée », opaque) */
+function isOpaqueAndShown(hwnd: Hwnd): boolean {
+  if (!IsWindowVisible(hwnd) || IsIconic(hwnd)) return false
+  // « Masquée » (cloaked) : Windows la garde mais ne la dessine pas (applis du Store, autres bureaux virtuels…)
+  const cloaked = [0]
+  if (DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, cloaked, 4) === 0 && cloaked[0]) return false
+  const exStyle = getExStyle(hwnd)
+  if (exStyle & WS_EX_TRANSPARENT) return false // laisse passer ce qu'il y a dessous (overlays NVIDIA, Game Bar…)
+  if (exStyle & WS_EX_LAYERED) {
+    // Fenêtre avec transparence : opaque seulement si sa transparence générale est au maximum (255).
+    // Transparence « pixel par pixel » (overlays) : impossible de savoir, on la considère transparente.
+    const key = [0]
+    const alpha = [0]
+    const flags = [0]
+    if (!GetLayeredWindowAttributes(hwnd, key, alpha, flags)) return false
+    if (flags[0] & LWA_ALPHA && alpha[0] < 255) return false
+  }
+  return true
 }
 
 /**

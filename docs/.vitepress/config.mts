@@ -136,6 +136,7 @@ export default withMermaid(
             { text: '0006 · Un seul panneau', link: '/decisions/0006-panneau-pour-les-fenetres-des-autres-programmes' },
             { text: '0007 · Plein écran dans un autre fil', link: '/decisions/0007-plein-ecran-dans-un-autre-fil' },
             { text: '0008 · Lire les fichiers des launchers', link: '/decisions/0008-lire-les-fichiers-des-launchers' },
+            { text: '0009 · Fondu au noir avant le jeu', link: '/decisions/0009-fondu-au-noir-avant-le-jeu' },
             { text: 'Modèle de fiche', link: '/decisions/modele' }
           ]
         },

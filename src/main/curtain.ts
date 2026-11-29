@@ -142,7 +142,16 @@ export function coverScreen(next: CurtainContent, focus = false): Promise<void> 
   return enqueue(async () => {
     const window = getCurtain()
     const hwnd = hwndOf(window)
-    if (state !== 'covering') {
+    if (state === 'backdrop' && window.isVisible() && (content?.dark || !wm.isFullyCovered(hwnd))) {
+      // En fond derrière le jeu, mais plus rien ne le cache (le jeu s'est fermé tout seul, ou a caché sa
+      // fenêtre) : c'est LUI que le joueur voit déjà. Pas de fondu : le rendre transparent, même un instant,
+      // montrerait le bureau. Il passe juste au-dessus de tout, opaque, et change de contenu si besoin.
+      // Encore noir (`dark`) : le jeu n'a peut-être encore rien dessiné, on voit peut-être le rideau à travers
+      // lui (Windows ne peut pas le dire) : même chose, par prudence.
+      wm.setTopmost(hwnd, true)
+      await showContent(window, next)
+      state = 'covering'
+    } else if (state !== 'covering') {
       // Invisible d'abord (opacité 0), au-dessus de tout, avec le bon contenu déjà dessiné… puis le fondu
       window.setOpacity(0)
       fitToScreen(window)
@@ -166,29 +175,87 @@ export function coverScreen(next: CurtainContent, focus = false): Promise<void> 
 }
 
 /**
- * Lève le rideau (fondu). `behind` : fenêtre du jeu, derrière laquelle le rideau reste en fond (figé)
- * pendant la partie. Sans `behind`, il est caché.
+ * Lève le rideau. Sans `behind` : fondu, puis il est caché (on revient au hub).
+ * Avec `behind` (la fenêtre du jeu) : il reste en fond derrière le jeu pendant la partie, et il ne devient
+ * JAMAIS transparent. Un jeu qui vient d'ouvrir sa fenêtre n'y a souvent encore rien dessiné (Unity : ~2 s) :
+ * une fenêtre vide laisse voir ce qu'il y a derrière elle. Un fondu du rideau par-dessus montrait donc le
+ * bureau à travers le jeu. À la place :
+ *  1. le rideau (encore devant) passe au noir, en fondu ;
+ *  2. il passe derrière le jeu, toujours opaque : le jeu apparaît sur ce noir (s'il n'a encore rien dessiné,
+ *     on voit le noir du rideau à travers lui ; les jeux commencent presque tous par du noir) ;
+ *  3. une fois le jeu dessiné, le rideau reprend « Retour à Gamer Room… » derrière lui (voir undarkWhenGameDrawn).
  */
 export function liftCurtain(behind?: wm.Hwnd | null): Promise<void> {
   return enqueue(async () => {
     const window = curtain
     if (!window || window.isDestroyed() || state === 'hidden') return
     const hwnd = hwndOf(window)
+    if (behind && wm.windowExists(behind)) {
+      if (state === 'covering' && content) {
+        await showContent(window, { ...content, dark: true })
+        await delay(FADE_MS) // (le noir apparaît en fondu, voir .curtain-dark)
+      }
+      wm.setTopmost(hwnd, false)
+      wm.placeBehind(hwnd, behind)
+      // Figé derrière le jeu (rien ne se dessine), encore noir
+      await showContent(window, { mode: 'return', game: content?.game ?? null, still: true, dark: true })
+      state = 'backdrop'
+      undarkWhenGameDrawn(window)
+      return
+    }
     if (state === 'covering') await fade(window, 1, 0)
     else window.setOpacity(0)
     wm.setTopmost(hwnd, false)
-    if (behind && wm.windowExists(behind)) {
-      // En fond derrière le jeu : « Retour à Gamer Room… », figé. On le redessine pendant qu'il est invisible,
-      // puis il redevient opaque (le jeu le couvre : rien ne change à l'écran)
-      wm.placeBehind(hwnd, behind)
-      await showContent(window, { mode: 'return', game: content?.game ?? null, still: true })
-      window.setOpacity(1)
-      state = 'backdrop'
-    } else {
-      window.hide()
-      state = 'hidden'
-    }
+    window.hide()
+    state = 'hidden'
   })
+}
+
+/** Attend `ms` millisecondes. */
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+/** Combien de temps on attend au plus que le jeu dessine quelque chose (ensuite, le rideau reste noir). */
+const UNDARK_MAX_WAIT = 120_000
+
+/**
+ * Rideau en fond derrière le jeu, encore noir : dès que le jeu a dessiné une image (le centre de l'écran
+ * n'est plus tout noir), on sait qu'il cache entièrement le rideau. Le rideau remet alors « Retour à Gamer
+ * Room… » (invisible pour le joueur), pour la fin de la partie. Un jeu qui reste noir : le rideau reste
+ * noir, ce n'est pas grave (au retour, coverScreen affiche de toute façon « Retour à Gamer Room… »).
+ */
+function undarkWhenGameDrawn(window: BrowserWindow): void {
+  const started = Date.now()
+  const timer = setInterval(() => {
+    const stillWaiting = !window.isDestroyed() && state === 'backdrop' && content?.dark
+    if (!stillWaiting || Date.now() - started > UNDARK_MAX_WAIT) return clearInterval(timer)
+    if (!wm.isFullyCovered(hwndOf(window)) || !screenCenterHasPicture(window)) return
+    clearInterval(timer)
+    if (content) void enqueue(() => showContent(window, { ...content!, dark: false }))
+  }, 500)
+}
+
+/** Le centre de l'écran du rideau contient-il autre chose que du noir ? (une photo d'un tiers de l'écran) */
+function screenCenterHasPicture(window: BrowserWindow): boolean {
+  const b = window.getBounds()
+  const s = screen.dipToScreenRect(window, b) // (en vrais pixels, si Windows agrandit l'affichage)
+  const rect = {
+    left: s.x + Math.round(s.width / 3),
+    top: s.y + Math.round(s.height / 3),
+    right: s.x + Math.round((s.width * 2) / 3),
+    bottom: s.y + Math.round((s.height * 2) / 3)
+  }
+  const image = wm.captureScreenRect(rect)
+  if (!image) return false
+  // Un pixel sur 16 suffit ; « pas noir » = assez lumineux. Il en faut au moins 1 % (pas un simple curseur)
+  let bright = 0
+  let total = 0
+  for (let i = 0; i < image.pixels.length; i += 64) {
+    total++
+    if (image.pixels[i] + image.pixels[i + 1] + image.pixels[i + 2] > 60) bright++
+  }
+  return bright > total / 100
 }
 
 /** Le rideau couvre-t-il l'écran en ce moment (ou va-t-il le faire) ? */
