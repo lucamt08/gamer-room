@@ -1,7 +1,8 @@
 # Vue d'ensemble
 
 **Mots-clés :** architecture, comment marche l'appli, Electron, processus principal, main, interface, renderer,
-preload, IPC, window.api, dossiers du projet, où est quoi, données, userData, %APPDATA%
+preload, IPC, window.api, dossiers du projet, où est quoi, données, userData, %APPDATA%, Microsoft Store, MSIX,
+copie cachée, jaquettes disparues
 
 **Fichiers :** [src/main/index.ts](../src/main/index.ts) · [src/main/ipc.ts](../src/main/ipc.ts) ·
 [src/preload/index.ts](../src/preload/index.ts) · [src/preload/index.d.ts](../src/preload/index.d.ts) ·
@@ -107,6 +108,19 @@ Pas de base de données : de simples fichiers dans le dossier de l'appli sur cha
 | `settings.json` | Les paramètres, dont la **clé SteamGridDB** (⚠️ jamais dans Git) |
 | `covers/` | Les jaquettes téléchargées |
 | `game-info/` | Les fiches de jeux gardées 7 jours (Steam, Wikipédia) |
+
+::: danger Piège : Claude installé depuis le Microsoft Store
+Pour les applis du Store, Windows **redirige en cachette** ce que leurs programmes écrivent dans `%APPDATA%` vers
+une copie : `%LOCALAPPDATA%\Packages\Claude_…\LocalCache\Roaming\Gamer Room\`. Si Claude lance Gamer Room avec ses
+outils internes (pour un test), l'appli lit et écrit dans **cette copie**, pas dans ton vrai dossier. Résultat le
+29/11 chez Luca (ticket #36) : deux bibliothèques différentes, et les jaquettes téléchargées pendant les sessions de
+Claude « disparues » quand on lançait l'appli soi-même (elles étaient dans la copie).
+
+La règle (dans `CLAUDE.md`) : Gamer Room se lance **toujours** depuis un terminal (`npm.cmd run dev`), le sien ou
+l'onglet **Terminal** de Claude Code (qui tourne hors de cette redirection), jamais par les commandes internes de
+Claude. Piège en plus : les outils de Claude voient la copie à la place du vrai fichier, même pour lire. Pour savoir
+ce que contient vraiment `%APPDATA%\Gamer Room`, il faut lancer la lecture depuis l'onglet Terminal.
+:::
 
 ## La vie d'un jeu dans Gamer Room
 

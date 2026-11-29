@@ -122,7 +122,7 @@ Chaque bug trouvé en testant devient un ticket (issue) sur GitHub, pour le corr
 | Commande | Usage |
 | --- | --- |
 | `npm install` | Installe les dépendances (le `postinstall` télécharge Electron) |
-| `npm run dev` | Lance l'appli en développement |
+| `npm run dev` | Lance l'appli en développement (`npm.cmd run dev` si PowerShell bloque les scripts) |
 | `npm run typecheck` | Vérification TypeScript — à lancer avant chaque commit |
 | `npm run build` | Compile dans `out/` |
 | `npm run dist` | Crée l'installateur local dans `release/` (sans publier) |
@@ -199,4 +199,8 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
 - **Processus principal = souris et clavier** : tant qu'il est occupé, l'interface ne reçoit plus rien. Dans ce qui
   tourne en boucle, jamais de commande bloquante (`execFileSync`, `reg query … /s`) : versions `…Async` de
   `pcGames/registry.ts`.
+- **Lancer l'appli pour un test** : TOUJOURS par l'onglet Terminal (`run_in_terminal`, `npm.cmd run dev`), JAMAIS par
+  Bash / PowerShell / preview. Claude du Microsoft Store redirige %APPDATA% de ses outils vers une copie cachée
+  (`%LOCALAPPDATA%\Packages\Claude_…\LocalCache\Roaming`) : deux bibliothèques différentes. Ses outils LISENT aussi la
+  copie : pour les vraies données, lire depuis l'onglet Terminal (`docs/vue-d-ensemble.md`, « Où sont rangées les données »).
 - Pas encore supporté : les raccourcis `.lnk` vers des URL (`steam://…`). Appli non signée → avertissement SmartScreen.
