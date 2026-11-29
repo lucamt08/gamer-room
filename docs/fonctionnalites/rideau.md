@@ -35,7 +35,7 @@ du hub au jeu (et inversement). Derrière lui, il peut se passer n'importe quoi 
 | --- | --- | --- |
 | **Caché** | Dans le hub | Rien |
 | **Couvre** | Pendant une transition | Au-dessus de tout, opaque : écran de chargement ou « Retour à Gamer Room… » |
-| **Fond** | Pendant la partie | Juste **derrière** le jeu, figé. Si le jeu se ferme ou se réduit, c'est lui qu'on voit, jamais le bureau |
+| **Fond** | Pendant la partie | Juste **derrière** le jeu, noir et figé. Si le jeu se ferme ou se réduit, c'est lui qu'on voit (le noir s'efface en fondu), jamais le bureau |
 
 Les deux fonctions principales : `coverScreen()` (le rideau tombe, en fondu de 220 ms) et `liftCurtain()` (il se
 lève). Les opérations passent **l'une après l'autre** (file d'attente) : un fondu n'en croise jamais un autre.
@@ -63,10 +63,19 @@ Pendant la partie, le rideau ne devient **jamais** transparent
 
 1. le jeu est prêt : l'écran de chargement passe au **noir** en fondu (`dark`, classe `.curtain-dark`) ;
 2. le rideau passe **derrière** le jeu, toujours opaque. Le jeu apparaît sur ce noir ;
-3. dès que le centre de l'écran n'est plus noir (le jeu a dessiné), le rideau remet « Retour à Gamer Room… »
-   derrière lui, sans que ça se voie (`undarkWhenGameDrawn`) ;
-4. le jeu se ferme tout seul : on voit le rideau. Plus rien ne le cache (`wm.isFullyCovered`) : il passe devant
-   **sans fondu**. Fermé par le menu de Gamer Room : le jeu est encore là, le rideau fait son fondu par-dessus.
+3. le rideau reste **noir et figé** derrière le jeu pendant toute la partie (il ne dessine rien). Dès que le
+   centre de l'écran n'est plus noir, on note que le jeu a dessiné (`watchGameDrawn`) : à partir de là, le rideau
+   pourra faire son fondu **par-dessus** le jeu (« Quitter » du menu de Gamer Room, bouton Xbox / PS) ;
+4. le jeu se ferme tout seul (croix, Alt+F4, menu du jeu) : sa fenêtre disparaît d'un coup, et on voit le noir du
+   rideau. Chaque seconde, `syncBackdrop` regarde si plus rien ne cache le rideau (`wm.isFullyCovered`) : si oui,
+   le noir s'efface **en fondu** (classe `.curtain-dark-out`) sur « Retour à Gamer Room… », animé tout de suite.
+   C'est un fondu **dans** le rideau : la fenêtre, elle, reste opaque. Elle reste aussi derrière : si le jeu
+   rouvre une fenêtre, celle-ci passe devant (et le rideau redevient noir et figé).
+
+**Pourquoi ne pas attendre la fin de la partie ?** Gamer Room considère la partie finie quand **tous** les
+programmes du jeu sont fermés. Un jeu met souvent quelques secondes à se fermer après sa fenêtre (il sauvegarde…).
+Avant `syncBackdrop`, le rideau restait figé (animation en pause, pas de texte) pendant ces secondes, puis
+l'animation partait d'un coup.
 
 ### « C'est dessiné » ([paintAck.ts](../../src/main/paintAck.ts))
 

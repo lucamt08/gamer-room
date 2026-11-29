@@ -22,6 +22,9 @@ import { usePaintAck } from '../usePaintAck'
 import LoadingScreen from './LoadingScreen'
 import LauncherPanel, { useLauncherPanel } from './LauncherPanel'
 
+/** Durée du fondu de sortie du noir (comme FADE_MS de main/curtain.ts et .curtain-dark-out). */
+const DARK_FADE_MS = 220
+
 /** Texte à la place des étapes du lancement (reprise du jeu, ouverture du launcher pour une installation). */
 function curtainText(content: CurtainContent, game: Game | undefined): string | undefined {
   if (content.text) return content.text
@@ -54,6 +57,19 @@ export default function CurtainApp() {
 
   // Le processus principal attend que ce contenu soit à l'écran avant de faire le fondu
   usePaintAck(content?.paintId)
+
+  // Le noir vient de s'enlever : on le garde le temps de son fondu de sortie (.curtain-dark-out)
+  const dark = !!content?.dark
+  const [darkLeaving, setDarkLeaving] = useState(false)
+  const wasDark = useRef(false)
+  useEffect(() => {
+    const leaving = wasDark.current && !dark
+    wasDark.current = dark
+    setDarkLeaving(leaving)
+    if (!leaving) return
+    const timer = setTimeout(() => setDarkLeaving(false), DARK_FADE_MS)
+    return () => clearTimeout(timer)
+  }, [dark])
 
   // Écran de chargement « en direct » : il suit les étapes du lancement
   const live = content?.mode === 'launch' && running.running
@@ -99,6 +115,8 @@ export default function CurtainApp() {
       {shownPanel && <LauncherPanel state={shownPanel.state} closing={shownPanel.closing} />}
       {/* Noir avant que le jeu passe devant (voir CurtainContent.dark) */}
       {content.dark && <div className="curtain-dark" />}
+      {/* …et qui s'efface en fondu quand le jeu disparaît (voir syncBackdrop dans main/curtain.ts) */}
+      {!content.dark && darkLeaving && <div className="curtain-dark curtain-dark-out" />}
     </>
   )
 }
