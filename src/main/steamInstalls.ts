@@ -17,7 +17,7 @@ import { readAppInfo } from './steamAppInfo'
 import { estimateDownloadPercents } from './steamDownloadEstimate'
 import { epicInstallUrl, epicUrlFromArgs } from './pcGames/epicGames'
 import { openRiotInstall } from './pcGames/riotGames'
-import { battleNetInstallUrl } from './pcGames/battleNetGames'
+import { openBattleNetInstall } from './pcGames/battleNetGames'
 
 const CHECK_INTERVAL = 5_000 // on relit les fichiers de Steam toutes les 5 s
 
@@ -47,20 +47,19 @@ export function getInstallProgress(): InstallProgress {
  *  - Steam : steam://install/<numéro du jeu> ;
  *  - Epic Games : le lien du launcher Epic avec action=install (voir pcGames/epicGames.ts) ;
  *  - Riot Games : le Riot Client s'ouvre sur la page du jeu, avec son bouton « Installer » (voir pcGames/riotGames.ts) ;
- *  - Battle.net : le lien battlenet://<code> ouvre Battle.net sur la page du jeu (voir pcGames/battleNetGames.ts).
+ *  - Battle.net : Battle.net.exe --exec="launch <code>" ouvre Battle.net sur la page du jeu (voir pcGames/battleNetGames.ts).
  */
 export async function installGame(gameId: string): Promise<void> {
   const game = getGame(gameId)
   const epicUrl = game?.source === 'epic' ? epicUrlFromArgs(game.args) : null
-  const battleNetUrl = game?.source === 'battlenet' && game.storeId ? battleNetInstallUrl(game.storeId) : null
   if (game?.steamAppId) {
     await shell.openExternal(`steam://install/${game.steamAppId}`)
   } else if (epicUrl) {
     await shell.openExternal(epicInstallUrl(epicUrl))
   } else if (game?.source === 'riot' && game.storeId) {
     openRiotInstall(game.storeId)
-  } else if (battleNetUrl) {
-    await shell.openExternal(battleNetUrl)
+  } else if (game?.source === 'battlenet' && openBattleNetInstall(game)) {
+    // (Battle.net s'ouvre sur la page du jeu, voir pcGames/battleNetGames.ts)
   } else {
     throw new Error("Ce jeu ne peut pas être installé depuis Gamer Room.")
   }

@@ -168,6 +168,9 @@ const HWND_BOTTOM: Hwnd = 1n // SetWindowPos : tout en bas de la pile des fenêt
 
 const MONITOR_DEFAULTTONEAREST = 2
 const SW_RESTORE = 9
+const SW_SHOWNOACTIVATE = 4 // remontre la fenêtre en taille normale (pas agrandie), sans lui donner la main
+const SW_SHOWMINNOACTIVE = 7 // réduit la fenêtre (barre des tâches), sans donner la main à une autre
+const WS_EX_TOPMOST_STYLE = 0x00000008 // fenêtre « toujours au-dessus »
 const TH32CS_SNAPPROCESS = 0x2
 const PROCESS_QUERY_LIMITED_INFORMATION = 0x1000 // droit minimal pour lire le chemin d'un processus
 const VK_MENU = 0x12 // touche Alt
@@ -821,6 +824,44 @@ export function moveWindowOnTop(hwnd: Hwnd, left: number, top: number): void {
   SetWindowPos(hwnd, null /* HWND_TOP */, left, top, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE)
 }
 
+/** La fenêtre est-elle agrandie (maximisée) ? */
+export function isMaximized(hwnd: Hwnd): boolean {
+  return Boolean(IsZoomed(hwnd))
+}
+
+/** Remet une fenêtre agrandie (maximisée) en taille normale, sans lui donner la main. */
+export function restoreWithoutFocus(hwnd: Hwnd): void {
+  ShowWindow(hwnd, SW_SHOWNOACTIVATE)
+}
+
+/** La fenêtre est-elle réduite (dans la barre des tâches) ? */
+export function isMinimized(hwnd: Hwnd): boolean {
+  return Boolean(IsIconic(hwnd))
+}
+
+/** Réduit une fenêtre (comme le bouton « _ »), sans donner la main à une autre fenêtre. */
+export function minimizeWithoutFocus(hwnd: Hwnd): void {
+  ShowWindow(hwnd, SW_SHOWMINNOACTIVE)
+}
+
+/**
+ * La fenêtre ressemble-t-elle à un écran d'accueil (« splash ») de launcher ? « Toujours au-dessus », sans
+ * barre de titre ni bordure redimensionnable. Ex. le Riot Client : petite fenêtre 1300×600 « toujours
+ * au-dessus » pendant 2-3 s, puis sa vraie fenêtre (avec barre de titre) la remplace.
+ * ⚠️ Gamer Room met lui-même « toujours au-dessus » la fenêtre de son panneau : à exclure par l'appelant.
+ */
+export function isSplashWindow(info: WindowInfo): boolean {
+  return (
+    (info.exStyle & WS_EX_TOPMOST_STYLE) !== 0 &&
+    (info.style & WS_CAPTION) !== WS_CAPTION &&
+    (info.style & WS_THICKFRAME) === 0
+  )
+}
+
+/** Change la taille d'une fenêtre (pixels réels) sans la déplacer, sans la passer devant ni lui donner la main. */
+export function resizeWindow(hwnd: Hwnd, width: number, height: number): void {
+  SetWindowPos(hwnd, null, 0, 0, width, height, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER)
+}
 
 /** Redonne à une fenêtre cette place et cette taille exactes (pixels réels), sans la passer devant ni lui donner la main. */
 export function setWindowRect(hwnd: Hwnd, rect: Rect): void {
@@ -955,6 +996,29 @@ export function watchWindowsGone(listener: (hwnd: Hwnd) => void): void {
   SetWinEventHook(EVENT_OBJECT_HIDE, EVENT_OBJECT_HIDE, null, onGone, 0, 0, flags)
 }
 
+
+/**
+ * Prévient `listener` dès qu'une fenêtre (d'un autre programme) apparaît. Sert à splashGuard.ts : l'écran
+ * d'accueil « toujours au-dessus » d'un launcher (Riot) passait devant le rideau le temps d'une
+ * vérification ; là, il est remis derrière tout de suite. Même règle : travail juste après (setImmediate).
+ * À appeler une seule fois.
+ */
+export function watchWindowsShown(listener: (hwnd: Hwnd) => void): void {
+  const shown = new Set<bigint>()
+  const onShown = koffi.register((_hook: unknown, _event: number, hwnd: Hwnd | null, idObject: number) => {
+    if (hwnd === null || idObject !== OBJID_WINDOW) return
+    if (shown.size === 0) {
+      setImmediate(() => {
+        const list = [...shown]
+        shown.clear()
+        for (const h of list) listener(h)
+      })
+    }
+    shown.add(BigInt(hwnd))
+  }, koffi.pointer(WinEventProc))
+  keptCallbacks.push(onShown)
+  SetWinEventHook(EVENT_OBJECT_SHOW, EVENT_OBJECT_SHOW, null, onShown, 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS)
+}
 
 // ----------------------------------------------------------------------------
 //  10. Manettes : bouton Guide (Xbox) et bouton PS (PlayStation)

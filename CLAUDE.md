@@ -63,6 +63,7 @@ src/main/        Processus principal (Node). Un fichier = une responsabilité.
   paintAck.ts      « C'est dessiné » : une interface confirme qu'un nouvel état est à l'écran (usePaintAck.ts)
   rendererWatch.ts Interface d'une fenêtre arrêtée (plantage) : notée dans les logs et rechargée
   launcherEmbed.ts Panneau « fenêtre dans Gamer Room » : TOUTE fenêtre d'un autre programme montrée au joueur (installation, téléchargements Steam, « Afficher le launcher », question pendant un lancement)
+  splashGuard.ts   Écran d'accueil « toujours au-dessus » d'un launcher (Riot) : remis derrière le rideau dès qu'il apparaît
   taskbar.ts       Barre des tâches cachée pendant qu'on utilise Gamer Room (touche Windows pour la revoir), remontrée en partant
   launchDialogs.ts Boîtes de dialogue d'un lancement (question, erreur) : passent devant l'écran de chargement
   launchActivity.ts Filet de sécurité : « plus aucun signe de vie depuis 6 s » = une fenêtre attend le joueur
@@ -111,10 +112,18 @@ Pour ajouter une fonction appelable depuis l'interface : canal dans `shared/ipc.
   « à l'ancienne » par-dessus Gamer Room. Elles passent TOUJOURS par le panneau de `launcherEmbed.ts` (même rendu
   partout : cadre au milieu du hub ou de l'écran de chargement, rideau pendant la mise en place, barre des tâches
   cachée). Jamais de `SetParent` sur la fenêtre d'un autre programme (Steam fermait alors Gamer Room).
+  Installer : Steam ouvre une petite fenêtre à part ; Epic, Battle.net, Riot montrent leur GRANDE fenêtre (déjà ouverte
+  ou pas). Panneau fermé (Échap) = fenêtre fermée : le launcher reste près de l'horloge, le téléchargement continue.
+  Epic ignore la fermeture tant que sa boîte « Installer » est ouverte : réduite après 1,5 s. Les écrans d'accueil
+  (« toujours au-dessus », sans barre de titre, ex. Riot) ne sont jamais montrés ni devant le rideau (`splashGuard.ts`).
+  Une fenêtre trop grande ou agrandie est rétrécie pour tenir dans le panneau.
+  Mise à jour avant un lancement : Epic / Battle.net (`Agent.exe`) / Riot ne disent pas où ils en sont ; leur programme
+  de téléchargement qui écrit beaucoup sur le disque = « met le jeu à jour » (`StoreDownloadWatch`, `launchActivity.ts`).
 - **Toujours une solution générale** : l'appli tourne sur d'autres PC (dossiers différents). Ne jamais coder un chemin
   en dur : lire où sont les choses dans les fichiers / le registre du launcher, comme les modules de `pcGames/`.
 
 ### Ajouter un launcher (modèle : Riot, Battle.net)
+- Ses programmes (fenêtres, téléchargement) dans `STORE_PROGRAMS` (`knownLaunchers.ts`), même nom que `storeName()`.
 - `pcGames/<launcher>Games.ts` renvoie des `DetectedGame` (installés, et `installed: false` pour les non installés) ;
   `<launcher>Installs.ts` suit installé / non installé toutes les 10 s (démarré dans `index.ts`).
 - Branchement : `GameSource` (`shared/types.ts`), `findAll()` / `isAlreadyAdded()` / `addPcGames()` dans `pcGames.ts`,

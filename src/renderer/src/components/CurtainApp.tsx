@@ -78,6 +78,7 @@ export default function CurtainApp() {
         phase={phase}
         waiting={live ? running.waiting : undefined}
         downloadPercent={live && game ? installProgress[game.id] : undefined}
+        storeUpdating={live && !!running.storeUpdating}
         text={curtainText(content, game)}
         still={content.still}
         onTop

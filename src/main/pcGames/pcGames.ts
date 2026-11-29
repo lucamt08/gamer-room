@@ -161,7 +161,7 @@ export function addPcGames(keys: string[]): Game[] {
           })
         )
       } else if ('uid' in found && found.installed === false && found.launcher) {
-        // Battle.net pas installé : « Installer » ouvre Battle.net sur la page du jeu (battlenet://…)
+        // Battle.net pas installé : « Installer » ouvre Battle.net sur la page du jeu (--exec="launch …")
         added.push(
           insertGame({
             name: found.name,

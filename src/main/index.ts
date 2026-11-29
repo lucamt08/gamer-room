@@ -22,6 +22,7 @@ import { startGameSizes } from './gameSizes'
 import { startGuideButton } from './guideButton'
 import { applyControllerPriority } from './controllerPriority'
 import { startTaskbarControl } from './taskbar'
+import { startSplashGuard } from './splashGuard'
 import { noteInstallProgress } from './launcherEmbed'
 import { hideOverlay, isOverlayOpen, registerOverlayIpc, toggleOverlay } from './gameOverlay'
 import { getPlayingGame, initGameLauncher, isGameRunning, openHubDuringGame, setGamePaused } from './gameLauncher'
@@ -90,6 +91,7 @@ app.whenReady().then(() => {
   applyBackgroundMode()
   // Barre des tâches cachée pendant qu'on utilise Gamer Room (touche Windows pour la revoir)
   startTaskbarControl()
+  startSplashGuard()
 
   // Bouton Guide (Xbox) / PS (PlayStation) de la manette. Priorité à Gamer Room : la Game Bar et Steam
   // ne réagissent plus à ce bouton tant que l'appli tourne (voir controllerPriority.ts)
