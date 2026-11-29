@@ -39,6 +39,7 @@ node scripts/docs-check.mjs src/main/curtain.ts
 | `/doc` | Ouvre ce site dans le navigateur intégré (`/doc rideau` : directement une page) |
 | `/explique <sujet>` | Visite guidée du **vrai code** pour débutant, avec schéma et questions. Propose ensuite de ranger l'explication dans la doc |
 | `/verifie-docs` | Contrôle complet de la doc par rapport au code |
+| `/tickets` | Ouvre les tickets de bugs GitHub dans le navigateur intégré (voir [Tickets de bugs](./tickets-de-bugs.md)) |
 
 ## Ajouter quelque chose
 
