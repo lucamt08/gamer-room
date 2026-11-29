@@ -1,0 +1,55 @@
+# Paramètres
+
+**Mots-clés :** réglages, options, settings, settings.json, clé API SteamGridDB, raccourci de fermeture forcée,
+Ctrl+Alt+F4, démarrer en plein écran, son, volume, molette, manette, onglets
+
+**Fichiers :**
+[settings.ts](../../src/main/settings.ts) ·
+[SettingsPanel.tsx](../../src/renderer/src/components/SettingsPanel.tsx) ·
+[SettingSlider.tsx](../../src/renderer/src/components/SettingSlider.tsx) ·
+[FlawlessSettings.tsx](../../src/renderer/src/components/FlawlessSettings.tsx) ·
+[shortcuts.ts](../../src/main/shortcuts.ts) ·
+[scroll.ts](../../src/shared/scroll.ts) ·
+[types.ts](../../src/shared/types.ts)
+
+## En une phrase
+
+Les paramètres sont rangés dans `settings.json`, sur le PC de chacun. L'écran « Paramètres » (touche `P`, bouton
+Start / Options) les montre en trois onglets, avec un seul bouton « Enregistrer ».
+
+## Ce que voit le joueur
+
+| Onglet | Réglages |
+| --- | --- |
+| **Général** | Clé API SteamGridDB · raccourci pour forcer la fermeture du jeu · démarrer le hub en plein écran · « clic » du défilement et son volume · compter le temps de jeu hors de Gamer Room · Flawless Widescreen |
+| **Clavier / Souris** | Vitesse et accélération de la molette · glisser à la souris et sa sensibilité |
+| **Manette** | Vitesse et accélération quand on maintient une direction · bouton Xbox / PS · priorité de ce bouton sur la Game Bar et Steam |
+
+## Comment ça marche
+
+- [settings.ts](../../src/main/settings.ts) lit `settings.json` une fois, le garde en mémoire, et le réécrit à
+  chaque « Enregistrer ».
+- Les **valeurs par défaut** sont dans `DEFAULT_SETTINGS` : un paramètre ajouté dans une nouvelle version prend
+  automatiquement sa valeur par défaut chez tout le monde.
+- Pour **ajouter un paramètre** : son champ dans le type `Settings` ([types.ts](../../src/shared/types.ts)), sa valeur
+  par défaut dans `DEFAULT_SETTINGS`, puis sa case ou son curseur dans [SettingsPanel.tsx](../../src/renderer/src/components/SettingsPanel.tsx).
+
+### Le raccourci de fermeture forcée ([shortcuts.ts](../../src/main/shortcuts.ts))
+
+`Ctrl+Alt+F4` par défaut. C'est un raccourci **global** : il marche même quand le jeu a la main. Il ferme le jeu en
+cours de force (utile quand un jeu est figé). Si Windows refuse le raccourci (déjà pris par une autre appli, format
+invalide), l'écran le dit.
+
+## Pièges et choses à savoir
+
+::: danger Ne jamais commiter settings.json
+Il contient la **clé API SteamGridDB** personnelle. Il vit dans `%APPDATA%\Gamer Room\`, hors du projet, et le
+`.gitignore` l'exclut aussi par sécurité.
+:::
+
+- Les réglages du bouton Xbox / PS changent aussi des réglages **de Windows et de Steam** : voir
+  [Bouton Xbox / PS et menu en jeu](./bouton-xbox-ps-et-menu-en-jeu.md).
+
+## Pour aller plus loin
+
+- [Navigation](./navigation.md) · [Temps de jeu](./temps-de-jeu.md) · [Flawless Widescreen](./flawless-widescreen.md)
