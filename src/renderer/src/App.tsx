@@ -11,11 +11,13 @@ import CoverPicker from './components/CoverPicker'
 import SettingsPanel from './components/SettingsPanel'
 import UpdateBanner from './components/UpdateBanner'
 import LoadingScreen from './components/LoadingScreen'
+import { usePaintAck } from './usePaintAck'
 import PcImport from './components/PcImport'
 import GameDetails from './components/GameDetails'
 import LibraryManager from './components/LibraryManager'
 import FpsCounter from './components/FpsCounter'
 import SplashScreen from './components/SplashScreen'
+import LauncherPanel, { useLauncherPanel } from './components/LauncherPanel'
 import type { NavAction } from './input/actions'
 import { useKeyboard } from './input/useKeyboard'
 import { useGamepad } from './input/useGamepad'
@@ -58,6 +60,15 @@ function formatGameStats(game: Game, installPercent: number | undefined): string
   return parts.join(' · ')
 }
 
+/**
+ * Texte du gros bouton : « Jouer », « Installer », ou « Installation… 42 % » pendant un téléchargement
+ * Steam (un clic ouvre alors la page des téléchargements de Steam).
+ */
+function playButtonLabel(game: Game, installPercent: number | undefined): string {
+  if (game.installed !== false) return 'Jouer'
+  return installPercent !== undefined ? `Installation… ${installPercent} %` : 'Installer'
+}
+
 /** Durée minimale de l'écran de chargement de Gamer Room (démarrage, retour d'une partie), en ms. */
 const SPLASH_TIME = 900
 
@@ -85,6 +96,10 @@ export default function App() {
   const [installProgress, setInstallProgress] = useState<InstallProgress>({})
   // Réglages de défilement (molette, glisser, manette), mis à jour quand on enregistre les Paramètres
   const [scroll, setScroll] = useState<ScrollSettings>(DEFAULT_SCROLL_SETTINGS)
+  // Panneau où s'affiche la vraie fenêtre du launcher (connexion, installation) : voir LauncherPanel.tsx
+  // (pendant son fondu de fermeture, il ne bloque déjà plus la navigation)
+  const shownPanel = useLauncherPanel()
+  const launcherPanel = shownPanel && !shownPanel.closing ? shownPanel.state : null
 
   // Panneau de détails ouvert (clic sur la boîte du centre, touche I, bouton RB) : voir GameDetails.tsx
   const [detailsOpen, setDetailsOpen] = useState(false)
@@ -118,6 +133,8 @@ export default function App() {
     // Un jeu corrigé en arrière-plan au démarrage (ex. "Longshot" → son vrai nom et sa jaquette)
     const stopGameUpdates = window.api.onGameUpdated(replaceGame)
     const stopInstallProgress = window.api.onInstallProgress(setInstallProgress)
+    // Téléchargements déjà en cours à l'ouverture (l'avancement n'est envoyé que quand il change)
+    window.api.getInstallProgress().then(setInstallProgress)
     const stopRunning = window.api.onRunningState((state) => {
       // Fin d'une partie : « Retour à Gamer Room… » le temps que le hub (caché pendant le jeu) se redessine
       const previous = lastRunning.current
@@ -184,10 +201,12 @@ export default function App() {
       }
       if (running.running) return
       try {
-        // Jeu Steam, Epic ou Riot pas installé : « Jouer » devient « Installer » (le magasin ouvre sa fenêtre d'installation)
+        // Jeu Steam, Epic ou Riot pas installé : « Jouer » devient « Installer » (le magasin ouvre sa fenêtre
+        // d'installation, affichée dans un panneau de Gamer Room : voir LauncherPanel.tsx)
         if (game.installed === false) {
-          await window.api.installGame(game.id)
-          showToast(`${storeName(game)} ouvre l'installation de ${game.name}`)
+          // Téléchargement déjà en cours (« Installation… 42 % ») : la page des téléchargements de Steam
+          if (installProgress[game.id] !== undefined) await window.api.openDownloads()
+          else await window.api.installGame(game.id)
           return
         }
         await window.api.launchGame(game.id)
@@ -196,7 +215,7 @@ export default function App() {
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [running, otherCopies]
+    [running, otherCopies, installProgress]
   )
 
   /** Ajoute des jeux à partir de chemins de fichiers, puis cherche leurs jaquettes. */
@@ -292,7 +311,21 @@ export default function App() {
   }
 
   // --- Navigation (clavier + manette) ---
+  /** Un jeu se lance (l'écran de chargement est sur le rideau, voir CurtainApp.tsx : le hub est caché). */
+  const loadingNow = running.running && running.phase !== 'playing'
+  // Le processus principal attend que le hub ait dessiné son nouvel état avant de lever le rideau
+  usePaintAck(running.paintId)
   const onAction = (action: NavAction): void => {
+    // 0. Un jeu se lance : l'écran de chargement est sur le rideau, c'est lui qui écoute les boutons
+    //    (CurtainApp.tsx). Le hub ne fait rien : sinon le A qui lance le jeu déclenchait aussi « Afficher le
+    //    launcher », et les launchers n'étaient plus cachés pendant ce lancement.
+    if (loadingNow) return
+    // 0 bis. Panneau du launcher ouvert : seul « retour » (Échap / B) compte, il referme le panneau
+    if (launcherPanel) {
+      if (action === 'back') window.api.closeLauncherPanel()
+      return
+    }
+
     // 1. Une modale est ouverte : la navigation se fait dedans
     if (modal) {
       if (action === 'back') setModal(null)
@@ -457,8 +490,9 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playingNow, hubVisible])
 
-  // Pendant le chargement : pas de navigation. En pleine partie : seulement quand le hub est à l'écran.
-  const inputEnabled = !running.running || (playingNow && hubVisible)
+  // Pendant le chargement : seulement le bouton A (« Afficher le launcher », voir onAction).
+  // En pleine partie : seulement quand le hub est à l'écran.
+  const inputEnabled = !running.running || loadingNow || (playingNow && hubVisible)
   useKeyboard(onAction, inputEnabled)
   useGamepad(onAction, inputEnabled, { speed: scroll.gamepadSpeed, acceleration: scroll.gamepadAcceleration })
 
@@ -643,7 +677,9 @@ export default function App() {
               <span className="play-btn-icon" aria-hidden="true">
                 {selectedGame.installed === false && !isPlaying(selectedGame) ? '⬇' : '▶'}
               </span>
-              {isPlaying(selectedGame) ? 'Reprendre le jeu' : selectedGame.installed === false ? 'Installer' : 'Jouer'}
+              {isPlaying(selectedGame)
+                ? 'Reprendre le jeu'
+                : playButtonLabel(selectedGame, installProgress[selectedGame.id])}
             </button>
             <button className={`btn${footerFocus === 1 ? ' pad-focus' : ''}`} onClick={() => runFooterButton('infos')}>
               ⓘ Infos
@@ -679,6 +715,7 @@ export default function App() {
           game={selectedGame}
           otherCopies={otherCopies.get(selectedGame.id) ?? []}
           stats={formatGameStats(selectedGame, installProgress[selectedGame.id])}
+          playLabel={playButtonLabel(selectedGame, installProgress[selectedGame.id])}
           running={running.running}
           onClose={() => setDetailsOpen(false)}
           onPlay={() => launch(selectedGame)}
@@ -687,18 +724,24 @@ export default function App() {
         />
       )}
 
-      {/* Écran de chargement : entre le clic sur Jouer et l'ouverture du jeu */}
-      {running.running && running.phase !== 'playing' && (
-        <LoadingScreen
-          game={games.find((g) => g.id === running.gameId) ?? running.game}
-          phase={running.phase}
-          onCancel={() => window.api.killGame()}
-        />
-      )}
+      {/* Écran de chargement de Gamer Room : démarrage de l'appli, retour d'une partie (même écran que
+          « Retour à Gamer Room… » du rideau : le rideau se lève sur une image identique, on ne voit rien) */}
+      {splash &&
+        (splash.gameId ? (
+          <LoadingScreen
+            game={games.find((g) => g.id === splash.gameId)}
+            phase="closing"
+            waiting={undefined}
+            downloadPercent={undefined}
+            onTop
+            onCancel={() => {}}
+          />
+        ) : (
+          <SplashScreen text={splash.text} />
+        ))}
 
-      {/* Écran de chargement de Gamer Room : démarrage de l'appli, retour d'une partie */}
-      {splash && <SplashScreen text={splash.text} game={games.find((g) => g.id === splash.gameId)} />}
 
+      {shownPanel && <LauncherPanel state={shownPanel.state} closing={shownPanel.closing} />}
 
       {dragging && <div className="drop-overlay">Dépose ton .exe ou raccourci ici</div>}
 

@@ -15,6 +15,7 @@ import { join } from 'node:path'
 import { IPC } from '@shared/ipc'
 import type { OverlayAction, OverlayInfo } from '@shared/types'
 import * as wm from './windowManager'
+import { watchRenderer } from './rendererWatch'
 import { getPlayingGame, quitGameFromMenu, setGamePaused } from './gameLauncher'
 
 let overlay: BrowserWindow | null = null
@@ -86,6 +87,7 @@ function createOverlay(): BrowserWindow {
     overlay = null
     ready = false
   })
+  watchRenderer(window, 'menu en jeu')
 
   if (!app.isPackaged && process.env['ELECTRON_RENDERER_URL']) {
     window.loadURL(`${process.env['ELECTRON_RENDERER_URL']}#overlay`)
@@ -190,7 +192,7 @@ export function registerOverlayIpc(): void {
       case 'fullscreen':
         // Le jeu a remis sa bordure ou changé de taille : on réapplique le plein écran sans bordure
         hideOverlay(false)
-        if (playing?.gameWindow) wm.makeBorderlessFullscreen(playing.gameWindow)
+        if (playing?.gameWindow) void wm.makeBorderlessFullscreen(playing.gameWindow)
         break
       case 'quit':
         // L'écran « Retour à Gamer Room… » apparaît, puis le jeu est fermé derrière comme avec sa croix

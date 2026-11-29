@@ -10,7 +10,8 @@ import { getSettings } from './settings'
 import { registerKillShortcut } from './shortcuts'
 import { initUpdater } from './updater'
 import { fixLauncherNamesAtStartup } from './launchLearning'
-import { createHub, getHub, sendToHub, showHub, showHubFullscreen } from './hub'
+import { createHub, onHubClosed, sendToHub, showHub, showHubFullscreen } from './hub'
+import { createCurtain, sendToCurtain } from './curtain'
 import { applyBackgroundMode, isBackgroundMode, startedHidden } from './background'
 import { savePlaytimeNow, startPlaytimeTracker } from './playtimeTracker'
 import { startSteamInstallWatcher } from './steamInstalls'
@@ -20,8 +21,11 @@ import { startBattleNetInstallWatcher } from './pcGames/battleNetInstalls'
 import { startGameSizes } from './gameSizes'
 import { startGuideButton } from './guideButton'
 import { applyControllerPriority } from './controllerPriority'
+import { startTaskbarControl } from './taskbar'
+import { startSplashGuard } from './splashGuard'
+import { noteInstallProgress } from './launcherEmbed'
 import { hideOverlay, isOverlayOpen, registerOverlayIpc, toggleOverlay } from './gameOverlay'
-import { getPlayingGame, initGameLauncher, isGameRunning, setGamePaused } from './gameLauncher'
+import { getPlayingGame, initGameLauncher, isGameRunning, openHubDuringGame, setGamePaused } from './gameLauncher'
 
 // Une seule instance du hub à la fois : si on le relance, on remet l'existant au premier plan.
 if (!app.requestSingleInstanceLock()) {
@@ -35,6 +39,12 @@ registerCoverSchemeAsPrivileged()
 // la plus faible aux applis normales, et l'étagère 3D rame. On demande la carte la plus puissante.
 app.commandLine.appendSwitch('force_high_performance_gpu')
 
+// Chromium arrête de dessiner une fenêtre qu'il croit cachée par une autre (« occlusion »). Or le hub doit se
+// redessiner SOUS le rideau des transitions avant que celui-ci se lève (voir curtain.ts) : sinon on verrait
+// son ancienne image. On coupe donc ce calcul. (Rien sur la carte graphique pour autant : le hub est caché
+// pendant la partie, et l'étagère 3D s'arrête quand il n'a pas la main.)
+app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion')
+
 // Gamer Room relancée (raccourci, menu Démarrer…) alors qu'elle tourne déjà : on ouvre le hub
 app.on('second-instance', () => showHub())
 
@@ -43,8 +53,11 @@ app.whenReady().then(() => {
 
   registerIpcHandlers()
   registerOverlayIpc()
+  // Rideau des transitions (hub ↔ jeu) : créé tout de suite, caché, pour être prêt au premier lancement
+  createCurtain()
   initGameLauncher((state) => {
     sendToHub(IPC.runningState, state)
+    sendToCurtain(IPC.runningState, state)
     if (!state.running) hideOverlay(false) // jeu fermé : on ferme aussi le menu en jeu
   })
   initUpdater((status) => sendToHub(IPC.updateStatus, status))
@@ -65,13 +78,20 @@ app.whenReady().then(() => {
   // Jeux Steam : installé ou non, taille, téléchargements en cours. Autres jeux : taille de leur dossier.
   startSteamInstallWatcher(
     (game) => sendToHub(IPC.gameUpdated, game),
-    (progress) => sendToHub(IPC.steamInstallProgress, progress)
+    (progress) => {
+      sendToHub(IPC.steamInstallProgress, progress)
+      sendToCurtain(IPC.steamInstallProgress, progress) // (% de la mise à jour sur l'écran de chargement)
+      noteInstallProgress(progress) // (téléchargement lancé : le panneau du launcher se ferme, voir launcherEmbed.ts)
+    }
   )
   startEpicInstallWatcher((game) => sendToHub(IPC.gameUpdated, game))
   startRiotInstallWatcher((game) => sendToHub(IPC.gameUpdated, game))
   startBattleNetInstallWatcher((game) => sendToHub(IPC.gameUpdated, game))
   startGameSizes((game) => sendToHub(IPC.gameUpdated, game))
   applyBackgroundMode()
+  // Barre des tâches cachée pendant qu'on utilise Gamer Room (touche Windows pour la revoir)
+  startTaskbarControl()
+  startSplashGuard()
 
   // Bouton Guide (Xbox) / PS (PlayStation) de la manette. Priorité à Gamer Room : la Game Bar et Steam
   // ne réagissent plus à ce bouton tant que l'appli tourne (voir controllerPriority.ts)
@@ -86,13 +106,9 @@ app.whenReady().then(() => {
       if (isOverlayOpen()) {
         hideOverlay()
       } else if (getPlayingGame()) {
-        showHubFullscreen()
-        // Le jeu est figé tant que le carrousel est par-dessus : sinon certains jeux (ex. Densha Attack)
-        // reçoivent aussi les boutons de la manette (un A pour « Reprendre » choisissait « Quitter » dans le jeu).
-        // Il repart avec « Reprendre le jeu » (voir resumeGame).
-        setTimeout(() => {
-          if (getPlayingGame() && getHub()?.isFocused()) setGamePaused(true)
-        }, 300)
+        // Le rideau couvre le jeu, le hub apparaît derrière, le rideau se lève (le jeu est figé, voir
+        // openHubDuringGame). Il repart avec « Reprendre le jeu » (voir resumeGame).
+        openHubDuringGame()
       } else if (!isGameRunning()) {
         showHubFullscreen()
       }
@@ -110,9 +126,24 @@ app.whenReady().then(() => {
   }
 })
 
-// Croix du hub : on quitte, sauf en mode arrière-plan (Gamer Room continue de compter le temps de jeu)
-app.on('window-all-closed', () => {
+// Croix du hub : on quitte, sauf en mode arrière-plan (Gamer Room continue de compter le temps de jeu).
+// (Pas « window-all-closed » : le rideau et le menu en jeu restent ouverts, cachés, il n'arriverait jamais.)
+onHubClosed(() => {
+  console.log(`[main] Fenêtre du hub fermée${isBackgroundMode() ? ' (Gamer Room reste près de l\'horloge)' : ' : Gamer Room se ferme'}`)
   if (!isBackgroundMode()) app.quit()
+})
+
+// Journal : pourquoi Gamer Room s'arrête (fermeture demandée, morceau de Chromium arrêté, erreur…)
+app.on('before-quit', () => console.log('[main] Fermeture de Gamer Room demandée'))
+app.on('render-process-gone', (_event, _contents, details) =>
+  console.error(`[main] Interface arrêtée : ${details.reason} (code ${details.exitCode})`)
+)
+app.on('child-process-gone', (_event, details) =>
+  console.error(`[main] Processus ${details.type} arrêté : ${details.reason} (code ${details.exitCode})`)
+)
+process.on('exit', (code) => console.log(`[main] Gamer Room s'arrête (code ${code})`))
+app.on('window-all-closed', () => {
+  // (rien : géré par onHubClosed ; sans cet écouteur, Electron quitterait tout seul)
 })
 
 // Avant de quitter : on enregistre le temps de jeu compté depuis la dernière minute

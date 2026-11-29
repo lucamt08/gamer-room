@@ -9,7 +9,7 @@
 //      HKCU\Software\Valve\Steam\ActiveProcess → ActiveUser (0 si personne n'est connecté).
 // Steam met ce fichier à jour lui-même, que le jeu soit lancé depuis Steam ou depuis Gamer Room.
 
-import { execFileSync } from 'node:child_process'
+import { execFile, execFileSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { findSteamFolder } from './steamLibrary'
@@ -30,19 +30,36 @@ let configFileCheckedAt = 0
 /** Dernière lecture du fichier (pour ne le relire que s'il a changé). */
 let lastRead: { file: string; modifiedAt: number; data: Map<number, SteamPlaytime> } | null = null
 
+const ACTIVE_PROCESS_KEY = 'HKCU\\Software\\Valve\\Steam\\ActiveProcess'
+
+/** Lit le numéro du compte dans la réponse de « reg query … /v ActiveUser » (null = personne). */
+function parseActiveUser(output: string): string | null {
+  const match = /ActiveUser\s+REG_DWORD\s+0x([0-9a-f]+)/i.exec(output)
+  const id = match ? parseInt(match[1], 16) : 0
+  return id > 0 ? String(id) : null
+}
+
 /** Numéro du compte Steam connecté (registre Windows), ou null. */
 export function activeAccountId(): string | null {
   try {
-    const output = execFileSync('reg', ['query', 'HKCU\\Software\\Valve\\Steam\\ActiveProcess', '/v', 'ActiveUser'], {
-      encoding: 'utf8',
-      windowsHide: true
-    })
-    const match = /ActiveUser\s+REG_DWORD\s+0x([0-9a-f]+)/i.exec(output)
-    const id = match ? parseInt(match[1], 16) : 0
-    return id > 0 ? String(id) : null
+    return parseActiveUser(
+      execFileSync('reg', ['query', ACTIVE_PROCESS_KEY, '/v', 'ActiveUser'], { encoding: 'utf8', windowsHide: true })
+    )
   } catch {
     return null
   }
+}
+
+/**
+ * Même chose sans bloquer Gamer Room (pour les vérifications faites pendant un lancement).
+ * Attention : quand Steam est fermé, ActiveUser vaut aussi 0. À n'utiliser que si Steam est ouvert.
+ */
+export function activeAccountIdAsync(): Promise<string | null> {
+  return new Promise((resolve) => {
+    execFile('reg', ['query', ACTIVE_PROCESS_KEY, '/v', 'ActiveUser'], { encoding: 'utf8', windowsHide: true }, (error, output) =>
+      resolve(error ? null : parseActiveUser(output))
+    )
+  })
 }
 
 /**

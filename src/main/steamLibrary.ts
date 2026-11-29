@@ -7,7 +7,7 @@
 // Les fichiers .vdf/.acf sont du texte au format "clé" "valeur", on lit juste ce qu'il faut.
 
 import { execFileSync } from 'node:child_process'
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, normalize } from 'node:path'
 import type { SteamGameEntry } from '@shared/types'
 import { libraryAppIds, readAppInfo } from './steamAppInfo'
@@ -96,11 +96,18 @@ export interface SteamManifest {
   installDir: string
   /** Entièrement installé (StateFlags contient 4) ? */
   installed: boolean
+  /** Une mise à jour est à faire (StateFlags contient 2) : Steam la télécharge avant de lancer le jeu. */
+  updateRequired: boolean
   /** Place sur le disque, en octets. */
   sizeOnDisk: number
   /** Téléchargement : octets à télécharger / déjà téléchargés (0 si rien en cours). */
   bytesToDownload: number
   bytesDownloaded: number
+  /** Octets à écrire sur le disque (décompressés) / déjà écrits : Steam ne met ce fichier à jour que rarement. */
+  bytesToStage: number
+  bytesStaged: number
+  /** Dernière fois que Steam a réécrit ce fichier (ms) */
+  modifiedAt: number
 }
 
 /** Les fichiers appmanifest de toutes les bibliothèques Steam (numéro du jeu → infos). */
@@ -116,7 +123,8 @@ export function readManifests(steamFolder: string): Map<number, SteamManifest> {
     }
     for (const file of files) {
       try {
-        const text = readFileSync(join(steamapps, file), 'utf8')
+        const path = join(steamapps, file)
+        const text = readFileSync(path, 'utf8')
         const appId = Number(readValue(text, 'appid'))
         const name = readValue(text, 'name')
         const installDir = readValue(text, 'installdir')
@@ -127,9 +135,13 @@ export function readManifests(steamFolder: string): Map<number, SteamManifest> {
           installDir: join(steamapps, 'common', installDir),
           // StateFlags 4 = "entièrement installé" (sinon : téléchargement en cours, en attente…)
           installed: (Number(readValue(text, 'StateFlags')) & 4) === 4,
+          updateRequired: (Number(readValue(text, 'StateFlags')) & 2) === 2,
           sizeOnDisk: Number(readValue(text, 'SizeOnDisk')) || 0,
           bytesToDownload: Number(readValue(text, 'BytesToDownload')) || 0,
-          bytesDownloaded: Number(readValue(text, 'BytesDownloaded')) || 0
+          bytesDownloaded: Number(readValue(text, 'BytesDownloaded')) || 0,
+          bytesToStage: Number(readValue(text, 'BytesToStage')) || 0,
+          bytesStaged: Number(readValue(text, 'BytesStaged')) || 0,
+          modifiedAt: statSync(path).mtimeMs
         })
       } catch {
         // fichier illisible : on passe au suivant
