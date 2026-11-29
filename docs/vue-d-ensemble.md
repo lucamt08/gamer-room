@@ -80,7 +80,7 @@ Le même code React affiche plusieurs fenêtres différentes :
 
 | Dossier / fichier | Contenu |
 | --- | --- |
-| `src/main/` | Le processus principal. **Un fichier = une responsabilité** (la liste complète est dans `CLAUDE.md`) |
+| `src/main/` | Le processus principal. **Un fichier = une responsabilité** (chaque fichier commence par un commentaire qui dit son rôle) |
 | `src/main/pcGames/` | Les launchers autres que Steam : trouver leurs jeux, les lancer, suivre leurs installations |
 | `src/main/windowManager.ts` | **Tout** le code qui parle à Windows (fenêtres, processus, manettes, barre des tâches) |
 | `src/preload/` | Le pont : `index.ts` (les fonctions de `window.api`) et `index.d.ts` (leurs types, pour l'interface) |
@@ -156,4 +156,4 @@ on n'utilise donc **jamais** de commande qui bloque (voir `CLAUDE.md`, « Proces
 ## Pour aller plus loin
 
 - [Glossaire](./glossaire.md) pour les mots techniques.
-- [CLAUDE.md](../CLAUDE.md) : la liste complète des fichiers et les « points fragiles » (écrit pour Claude, plus dense).
+- [CLAUDE.md](../CLAUDE.md) : les règles du projet et les « points fragiles », en court (écrit pour Claude ; le pourquoi est dans ces pages).
