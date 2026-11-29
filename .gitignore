@@ -6,6 +6,9 @@ out/
 dist/
 release/
 *.tsbuildinfo
+# Site de la documentation (npm run docs / docs:build)
+docs/.vitepress/cache/
+docs/.vitepress/dist/
 
 # --- Fichiers de configuration locaux et SECRETS : ne jamais commiter ---
 .env

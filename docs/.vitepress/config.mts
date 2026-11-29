@@ -1,0 +1,197 @@
+// Configuration du site de la documentation (VitePress).
+//
+// Les pages sont les fichiers .md du dossier docs/ : on peut les lire telles quelles sur GitHub,
+// ou sous forme de site avec « npm run docs » (menu à gauche, recherche, schémas).
+// Doc de VitePress : https://vitepress.dev
+
+import { defineConfig } from 'vitepress'
+import { withMermaid } from 'vitepress-plugin-mermaid'
+
+/** Adresse du code sur GitHub : les liens vers src/… du site y mènent (voir linksToGitHub). */
+const GITHUB_CODE = 'https://github.com/lucamt08/gamer-room/blob/main/'
+
+/**
+ * Dans les pages, les liens vers le code sont relatifs (ex. ../../src/main/hub.ts) : ils marchent sur GitHub
+ * et dans VS Code. Sur le site, ce fichier n'existe pas : on envoie le lien vers le fichier sur GitHub.
+ */
+function linksToGitHub(md: { renderer: { rules: Record<string, any> } }): void {
+  const original = md.renderer.rules.link_open
+  md.renderer.rules.link_open = (tokens: any[], idx: number, options: unknown, env: unknown, self: any) => {
+    const token = tokens[idx]
+    const href: string = token.attrGet('href') ?? ''
+    // Fichiers du projet hors de docs/ : le code (src/…), les réglages GitHub et Claude, et quelques fichiers de la racine
+    const code = /^(?:\.\.\/)+((?:src|scripts|\.github|\.claude)\/.*|CLAUDE\.md|package\.json|electron-builder\.yml)$/.exec(href)
+    if (code) {
+      token.attrSet('href', GITHUB_CODE + code[1])
+      token.attrSet('target', '_blank')
+    }
+    return original ? original(tokens, idx, options, env, self) : self.renderToken(tokens, idx, options)
+  }
+}
+
+export default withMermaid(
+  defineConfig({
+    lang: 'fr-FR',
+    title: 'Gamer Room',
+    description: 'Comment fonctionne Gamer Room, expliqué simplement',
+
+    // Sur GitHub, le sommaire s'appelle README.md (affiché tout seul sous la liste des fichiers).
+    // Sur le site, c'est la page d'accueil.
+    rewrites: { 'README.md': 'index.md', 'decisions/README.md': 'decisions/index.md' },
+
+    // Les liens vers le code (src/…) sont transformés en liens GitHub : ce ne sont pas des liens cassés
+    // (et l'adresse du site lui-même, http://localhost:5199, citée dans le sommaire)
+    ignoreDeadLinks: [
+      /(?:^|\/)src\//,
+      /(?:^|\/)scripts\//,
+      /\.github\//,
+      /\.claude\//,
+      /CLAUDE(\.md)?$/,
+      /package(\.json)?$/,
+      /electron-builder(\.yml)?$/,
+      /^https?:\/\/localhost/
+    ],
+
+    markdown: { config: linksToGitHub },
+
+    // Port fixe, différent de celui de « npm run dev » (5173) : on peut lancer l'appli et la doc en même temps
+    // fastdom (utilisé par les schémas) est un vieux module : Vite doit le convertir pour le navigateur,
+    // sinon la page reste blanche en mode « npm run docs »
+    vite: { server: { port: 5199, strictPort: true }, optimizeDeps: { include: ['mermaid', 'fastdom'] } },
+
+    themeConfig: {
+      nav: [
+        { text: 'Sommaire', link: '/' },
+        { text: 'Glossaire', link: '/glossaire' },
+        { text: 'Décisions', link: '/decisions/' }
+      ],
+
+      // Menu de gauche : ajouter ici chaque nouvelle page (et dans le sommaire, docs/README.md)
+      sidebar: [
+        {
+          text: 'Pour commencer',
+          items: [
+            { text: 'Sommaire', link: '/' },
+            { text: "Vue d'ensemble", link: '/vue-d-ensemble' },
+            { text: 'Glossaire', link: '/glossaire' }
+          ]
+        },
+        {
+          text: 'Ajouter des jeux',
+          items: [
+            { text: 'Détection des jeux du PC', link: '/fonctionnalites/detection-des-jeux-du-pc' },
+            { text: 'Ajouter un jeu à la main', link: '/fonctionnalites/ajouter-un-jeu-a-la-main' },
+            { text: 'Jaquettes (SteamGridDB)', link: '/fonctionnalites/jaquettes' }
+          ]
+        },
+        {
+          text: 'Le hub',
+          items: [
+            { text: "L'étagère 3D", link: '/fonctionnalites/etagere-3d' },
+            { text: 'Navigation : clavier, souris, manette', link: '/fonctionnalites/navigation' },
+            { text: 'Panneau de détails', link: '/fonctionnalites/panneau-de-details' },
+            { text: 'Gérer la bibliothèque', link: '/fonctionnalites/gerer-la-bibliotheque' },
+            { text: 'Paramètres', link: '/fonctionnalites/parametres' },
+            { text: 'Le hub et la barre des tâches', link: '/fonctionnalites/hub-et-barre-des-taches' }
+          ]
+        },
+        {
+          text: 'Jouer',
+          items: [
+            { text: "Lancement d'un jeu", link: '/fonctionnalites/lancement-d-un-jeu' },
+            { text: 'Quand le lancement attend le joueur', link: '/fonctionnalites/lancement-bloque' },
+            { text: 'Plein écran sans bordure', link: '/fonctionnalites/plein-ecran-sans-bordure' },
+            { text: 'Le rideau des transitions', link: '/fonctionnalites/rideau' },
+            { text: 'Panneau des fenêtres', link: '/fonctionnalites/panneau-des-fenetres' },
+            { text: 'Bouton Xbox / PS et menu en jeu', link: '/fonctionnalites/bouton-xbox-ps-et-menu-en-jeu' },
+            { text: 'Flawless Widescreen', link: '/fonctionnalites/flawless-widescreen' }
+          ]
+        },
+        {
+          text: 'Installations et temps de jeu',
+          items: [
+            { text: 'Installer et suivre les téléchargements', link: '/fonctionnalites/installations' },
+            { text: 'Temps de jeu (et arrière-plan)', link: '/fonctionnalites/temps-de-jeu' }
+          ]
+        },
+        {
+          text: 'Coulisses',
+          items: [
+            { text: 'Filets de sécurité', link: '/fonctionnalites/filets-de-securite' },
+            { text: 'Mises à jour et publication', link: '/fonctionnalites/mises-a-jour-et-publication' }
+          ]
+        },
+        {
+          text: 'Les décisions (pourquoi ?)',
+          collapsed: true,
+          items: [
+            { text: 'Toutes les décisions', link: '/decisions/' },
+            { text: '0001 · Étagère en WebGL', link: '/decisions/0001-etagere-en-webgl' },
+            { text: '0002 · Jamais de SetParent', link: '/decisions/0002-jamais-de-setparent' },
+            { text: '0003 · Le rideau', link: '/decisions/0003-rideau-des-transitions' },
+            { text: '0004 · Fichiers JSON', link: '/decisions/0004-fichiers-json-pas-de-base-de-donnees' },
+            { text: '0005 · Riot par le lockfile', link: '/decisions/0005-riot-par-le-lockfile' },
+            { text: '0006 · Un seul panneau', link: '/decisions/0006-panneau-pour-les-fenetres-des-autres-programmes' },
+            { text: '0007 · Plein écran dans un autre fil', link: '/decisions/0007-plein-ecran-dans-un-autre-fil' },
+            { text: '0008 · Lire les fichiers des launchers', link: '/decisions/0008-lire-les-fichiers-des-launchers' },
+            { text: 'Modèle de fiche', link: '/decisions/modele' }
+          ]
+        },
+        {
+          text: 'Contribuer',
+          items: [{ text: 'Tenir la doc à jour', link: '/tenir-la-doc-a-jour' }]
+        }
+      ],
+
+      // Recherche (en haut, ou Ctrl+K). Elle doit trouver une page avec un mot incomplet (« flaw »),
+      // une faute de frappe (« widscreen », « detecion ») ou sans les accents (« ecran » = « écran »).
+      // Chaque page a aussi une ligne « Mots-clés » (synonymes, mots du joueur) qui est cherchée comme le reste.
+      // ⚠️ Les fonctions ci-dessous sont recopiées telles quelles dans le site : elles ne doivent rien utiliser
+      // d'autre que leur paramètre.
+      search: {
+        provider: 'local',
+        options: {
+          miniSearch: {
+            options: {
+              // Mot cherché et mots des pages ramenés à la même forme : minuscules, sans accents
+              processTerm: (term: string) =>
+                term
+                  .normalize('NFD')
+                  .replace(/[̀-ͯ]/g, '')
+                  .toLowerCase()
+            },
+            searchOptions: {
+              // Début de mot accepté : « lanc » trouve « lancement »
+              prefix: true,
+              // Fautes de frappe acceptées : 1 lettre fausse dès 4 lettres, 2 dès 8 lettres
+              fuzzy: (term: string) => (term.length < 4 ? false : term.length < 8 ? 1 : 2),
+              // Un mot du titre de la page compte bien plus qu'un mot du texte
+              boost: { title: 6, titles: 2, text: 1 }
+            }
+          },
+          translations: {
+            button: { buttonText: 'Rechercher', buttonAriaLabel: 'Rechercher' },
+            modal: {
+              noResultsText: 'Aucun résultat pour',
+              resetButtonTitle: 'Effacer',
+              displayDetails: 'Afficher les détails',
+              backButtonTitle: 'Retour',
+              footer: { selectText: 'choisir', navigateText: 'se déplacer', closeText: 'fermer' }
+            }
+          }
+        }
+      },
+
+      // Textes de l'interface du site, en français
+      outline: { level: [2, 3], label: 'Sur cette page' },
+      docFooter: { prev: 'Page précédente', next: 'Page suivante' },
+      darkModeSwitchLabel: 'Thème',
+      lightModeSwitchTitle: 'Passer en thème clair',
+      darkModeSwitchTitle: 'Passer en thème sombre',
+      sidebarMenuLabel: 'Menu',
+      returnToTopLabel: 'Revenir en haut',
+      langMenuLabel: 'Langue',
+      notFound: { title: 'PAGE INTROUVABLE', quote: "Cette page n'existe pas (encore).", linkText: 'Retour au sommaire' }
+    }
+  })
+)
