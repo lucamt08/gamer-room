@@ -73,6 +73,13 @@ interface PanelRequest {
    * Sinon on attend une fenêtre suivante (installation : le CLUF après « Installer »).
    */
   closeWhenGone: boolean
+  /**
+   * Panneau fermé (Échap, B, « Fermer », ou tout seul quand le téléchargement démarre) : les fenêtres que le
+   * programme a ouvertes PENDANT le panneau sont fermées (comme un clic sur leur croix). Sinon, chaque
+   * « Installer » laissait des fenêtres de Steam en arrière-plan, qui s'accumulaient. Jamais celles qui
+   * étaient déjà là avant, jamais avec « Ouvrir à part », jamais pendant un lancement (le jeu a besoin du launcher).
+   */
+  closeWindowsOnDismiss: boolean
   /** Temps laissé pour la première fenêtre, puis pour la suivante quand une fenêtre se ferme (ms) */
   waitFirst: number
   waitNext: number
@@ -87,6 +94,8 @@ interface PanelSession extends PanelRequest {
   before: Set<bigint>
   /** Quand chaque fenêtre est apparue (la plus récente est montrée) */
   firstSeen: Map<bigint, number>
+  /** Les fenêtres apparues PENDANT le panneau (fermées avec lui, voir closeWindowsOnDismiss) */
+  appeared: Set<bigint>
   /** Emplacement réservé, en pixels réels de l'écran (null tant que l'interface ne l'a pas envoyé) */
   slot: wm.Rect | null
   /** La fenêtre montrée */
@@ -134,6 +143,7 @@ export async function openInstallPanel(game: Game): Promise<void> {
     canClose: true,
     canDetach: true,
     closeWhenGone: false,
+    closeWindowsOnDismiss: true,
     waitFirst: 45_000,
     waitNext: 6_000
   })
@@ -156,6 +166,7 @@ export async function openStorePagePanel(title: string, openLink: () => Promise<
     canClose: true,
     canDetach: true,
     closeWhenGone: true,
+    closeWindowsOnDismiss: true,
     waitFirst: 30_000,
     waitNext: 3_000
   })
@@ -194,6 +205,7 @@ export function showWindowOnLoadingScreen(
     canDetach: false,
     // Question : répondue = fermée. Launcher : il peut enchaîner sur une autre fenêtre (connexion → bibliothèque)
     closeWhenGone: options.question,
+    closeWindowsOnDismiss: false,
     waitFirst: 5_000,
     waitNext: options.question ? 300 : 3_000
   })
@@ -257,6 +269,7 @@ function openPanel(request: PanelRequest): boolean {
     waitLimit: request.waitFirst,
     before: new Set(),
     firstSeen: new Map(),
+    appeared: new Set(),
     slot: null,
     current: null,
     expected: null,
@@ -300,6 +313,14 @@ export function closeLauncherPanel(behind = true, refocusHost = behind, liftCove
   if (s.covered && liftCover) void liftCurtain()
   if (!s.hostWindow.isDestroyed()) s.hostWindow.removeListener('close', s.onHostClose)
   if (s.current) releaseWindow(s, s.current.hwnd, behind)
+  // Les fenêtres ouvertes pour l'occasion sont fermées (pas avec « Ouvrir à part » : `behind` = false)
+  if (behind && s.closeWindowsOnDismiss) {
+    for (const h of s.appeared) {
+      if (!wm.isWindowShown(h)) continue
+      console.log(`[launcher-panel] Fenêtre ouverte pendant le panneau fermée : "${wm.getWindowInfo(h).title}"`)
+      wm.requestCloseWindow(h)
+    }
+  }
   console.log('[launcher-panel] Panneau fermé')
   if (refocusHost) {
     if (s.host === 'hub' && getHub()) bringHubToFront()
@@ -432,6 +453,7 @@ function rememberAppearances(s: PanelSession, windows: wm.WindowInfo[]): void {
     const h = BigInt(w.hwnd)
     if (s.firstSeen.has(h) || s.before.has(h)) continue
     s.firstSeen.set(h, Date.now())
+    s.appeared.add(h)
     console.log(`[launcher-panel] Nouvelle fenêtre : "${w.title}"`)
   }
   // Une fenêtre « d'avant » qui a été cachée n'est plus « d'avant » : si elle revient, c'est pour nous
