@@ -7,6 +7,7 @@ Ctrl+Alt+F4, démarrer en plein écran, son, volume, molette, manette, onglets
 [settings.ts](../../src/main/settings.ts) ·
 [SettingsPanel.tsx](../../src/renderer/src/components/SettingsPanel.tsx) ·
 [SettingSlider.tsx](../../src/renderer/src/components/SettingSlider.tsx) ·
+[LibrarySettings.tsx](../../src/renderer/src/components/LibrarySettings.tsx) ·
 [FlawlessSettings.tsx](../../src/renderer/src/components/FlawlessSettings.tsx) ·
 [shortcuts.ts](../../src/main/shortcuts.ts) ·
 [scroll.ts](../../src/shared/scroll.ts) ·
@@ -15,7 +16,7 @@ Ctrl+Alt+F4, démarrer en plein écran, son, volume, molette, manette, onglets
 ## En une phrase
 
 Les paramètres sont rangés dans `settings.json`, sur le PC de chacun. L'écran « Paramètres » (touche `P`, bouton
-Start / Options) les montre en trois onglets, avec un seul bouton « Enregistrer ».
+Start / Options) les montre en quatre onglets, avec un seul bouton « Enregistrer ».
 
 ## Ce que voit le joueur
 
@@ -24,6 +25,7 @@ Start / Options) les montre en trois onglets, avec un seul bouton « Enregistrer
 | **Général** | Clé API SteamGridDB · raccourci pour forcer la fermeture du jeu · démarrer le hub en plein écran · « clic » du défilement et son volume · compter le temps de jeu hors de Gamer Room · Flawless Widescreen |
 | **Clavier / Souris** | Vitesse et accélération de la molette · glisser à la souris et sa sensibilité |
 | **Manette** | Vitesse et accélération quand on maintient une direction · bouton Xbox / PS · priorité de ce bouton sur la Game Bar et Steam |
+| **Bibliothèques** | Les onglets à afficher au-dessus de l'étagère, et leur ordre (voir [Bibliothèques](./bibliotheques.md)) |
 
 ## Comment ça marche
 

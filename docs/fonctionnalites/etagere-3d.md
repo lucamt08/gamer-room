@@ -25,6 +25,8 @@ le jeu choisi au centre, de face et agrandi, les autres tournés de chaque côt�
 - Des **badges** sur les boîtes (ex. « Nouveau » pendant 24 h après l'ajout, « Non installé »).
 - Un petit **« clic »** à chaque jeu qui passe au centre, comme un menu de console.
 - **F3** affiche le nombre d'images par seconde (FPS) de l'interface, pour voir si ça rame.
+- Les mêmes boîtes peuvent se ranger en grille : voir [Mur de jaquettes](./mur-de-jaquettes.md). Au-dessus de
+  l'étagère, les onglets des [bibliothèques](./bibliotheques.md) choisissent quels jeux elle montre.
 
 ## Comment ça marche
 

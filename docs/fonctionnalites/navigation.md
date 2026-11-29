@@ -1,7 +1,8 @@
 # Navigation : clavier, souris, manette
 
 **Mots-clés :** touches, raccourcis clavier, boutons de la manette, Xbox, PlayStation, DualSense, molette,
-défilement, scroll, glisser, drag, élan, inertie, vitesse, accélération, flèches, Gamepad API, manette en double
+défilement, scroll, glisser, drag, élan, inertie, vitesse, accélération, flèches, Gamepad API, manette en double,
+LB, RB, LT, RT, gâchettes, Tab, stick droit
 
 **Fichiers :**
 [actions.ts](../../src/renderer/src/input/actions.ts) ·
@@ -28,11 +29,17 @@ le reste de l'interface ne réagit qu'à ces actions, sans savoir d'où elles vi
 | Retour / fermer | `Échap` | B | Rond |
 | Jaquette | `C` | X | Carré |
 | Modifier | `E` | Y | Triangle |
-| Détails du jeu | `I` | RB | R1 |
-| Ajouter un jeu | `A` | Select | Share |
+| Détails du jeu | `I` | View | Share |
+| Bibliothèque précédente / suivante | `Maj+Tab` / `Tab` (ou `Page↑` / `Page↓`) | LB / RB | L1 / R1 |
+| Mur de jaquettes (dézoomer / rezoomer) | `Z` (ou `Ctrl` + molette) | LT / RT | L2 / R2 |
+| Lettre précédente / suivante (mur) | Taper la lettre | Stick droit haut / bas | Stick droit haut / bas |
+| Ajouter un jeu | `A` | — | — |
 | Paramètres | `P` | Start | Options |
 | Compteur FPS | `F3` | — | — |
 | Plein écran du hub | `F11` | — | — |
+
+Les bibliothèques et le mur de jaquettes ont leur page : [Bibliothèques](./bibliotheques.md),
+[Mur de jaquettes](./mur-de-jaquettes.md).
 
 Le bouton **Xbox / PS** a un rôle à part (ouvrir le hub, menu en jeu) : voir
 [Bouton Xbox / PS et menu en jeu](./bouton-xbox-ps-et-menu-en-jeu.md).

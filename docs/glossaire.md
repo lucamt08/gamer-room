@@ -13,6 +13,14 @@ qu'on joue. *Code : [hub.ts](../src/main/hub.ts)*
 L'endroit où sont rangées les boîtes de jeux, dessiné en 3D avec [WebGL](#webgl).
 *Code : [shelf3d/](../src/renderer/src/shelf3d/ShelfScene.ts)*
 
+### Bibliothèque
+Un onglet au-dessus de l'étagère qui ne montre qu'une partie des jeux (« Joués récemment », « Steam »…).
+Voir [Bibliothèques](./fonctionnalites/bibliotheques.md). *Code : [libraries.ts](../src/shared/libraries.ts)*
+
+### Mur de jaquettes (vue d'ensemble)
+L'étagère « dézoomée » : toutes les boîtes rangées en grille, avec une colonne de lettres A → Z.
+Voir [Mur de jaquettes](./fonctionnalites/mur-de-jaquettes.md).
+
 ### Jaquette
 L'image de couverture d'un jeu, téléchargée sur [SteamGridDB](#steamgriddb) et gardée sur le PC.
 *Code : [covers.ts](../src/main/covers.ts)*
