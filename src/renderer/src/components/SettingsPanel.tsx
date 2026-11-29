@@ -1,14 +1,16 @@
-// Écran "Paramètres", en trois onglets :
+// Écran "Paramètres", en quatre onglets :
 //  - Général         : clé SteamGridDB, raccourci de fermeture, plein écran, son du défilement, temps de jeu,
 //                      Flawless Widescreen ;
 //  - Clavier / Souris : vitesse et accélération de la molette, glisser à la souris ;
-//  - Manette         : vitesse et accélération quand on maintient une direction.
+//  - Manette         : vitesse et accélération quand on maintient une direction ;
+//  - Bibliothèques   : les onglets au-dessus de l'étagère (« Joués récemment », « Steam »…), voir LibrarySettings.tsx.
 // Un seul bouton "Enregistrer" pour tous les onglets.
 import { forwardRef, useEffect, useState } from 'react'
 import type { Settings } from '@shared/types'
 import Modal from './Modal'
 import SettingSlider from './SettingSlider'
 import FlawlessSettings from './FlawlessSettings'
+import LibrarySettings from './LibrarySettings'
 import { WHEEL_LEVELS } from '../input/useWheelScroll'
 import { playTick } from '../sound'
 
@@ -17,12 +19,13 @@ interface Props {
   onSaved: (settings: Settings) => void
 }
 
-type Tab = 'general' | 'mouse' | 'gamepad'
+type Tab = 'general' | 'mouse' | 'gamepad' | 'libraries'
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'general', label: 'Général' },
   { id: 'mouse', label: 'Clavier / Souris' },
-  { id: 'gamepad', label: 'Manette' }
+  { id: 'gamepad', label: 'Manette' },
+  { id: 'libraries', label: 'Bibliothèques' }
 ]
 
 const SettingsPanel = forwardRef<HTMLDivElement, Props>(function SettingsPanel({ onClose, onSaved }, ref) {
@@ -236,6 +239,10 @@ const SettingsPanel = forwardRef<HTMLDivElement, Props>(function SettingsPanel({
               PC. Steam : effet dès que Steam a été fermé une fois. Décoche la case pour tout remettre comme avant.
             </p>
           </>
+        )}
+
+        {tab === 'libraries' && (
+          <LibrarySettings enabled={settings.libraries} onChange={(libraries) => update({ libraries })} />
         )}
 
         {message && <p className={message.error ? 'error' : 'success'}>{message.text}</p>}

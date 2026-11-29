@@ -1475,3 +1475,91 @@ html.overlay-window body {
 .fps-counter.bad {
   color: var(--danger);
 }
+
+/* ---------- Bibliothèques (onglets au-dessus de l'étagère, voir shared/libraries.ts) ---------- */
+
+/* Les onglets : « Tous les jeux · Joués récemment · Steam… » centrés sous la barre du haut */
+.library-tabs {
+  position: relative;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 32px 4px;
+  flex-wrap: wrap;
+}
+
+.library-tab {
+  padding: 6px 14px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  cursor: pointer;
+  transition:
+    background 0.2s,
+    color 0.2s;
+}
+
+.library-tab:hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.library-tab-active,
+.library-tab-active:hover {
+  background: #fff;
+  color: #000;
+}
+
+.library-tab-count {
+  margin-left: 6px;
+  font-weight: 400;
+  opacity: 0.6;
+}
+
+/* Rappel des boutons de la manette de chaque côté des onglets */
+.library-tabs kbd {
+  opacity: 0.7;
+}
+
+/* Paramètres → Bibliothèques : une ligne par bibliothèque, case à cocher + flèches ↑ ↓ */
+.library-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.library-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.library-row label.checkbox {
+  flex: 1;
+}
+
+.library-row-off {
+  opacity: 0.6;
+}
+
+.library-desc {
+  display: block;
+}
+
+.library-move {
+  display: flex;
+  gap: 2px;
+}

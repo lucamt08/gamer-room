@@ -1,4 +1,4 @@
-// Panneau de détails d'un jeu, ouvert par un clic sur sa boîte (ou la touche I / le bouton RB de la manette).
+// Panneau de détails d'un jeu, ouvert par un clic sur sa boîte (ou la touche I / le bouton View de la manette).
 //
 // Le jeu glisse sur la GAUCHE de l'écran (jaquette + boutons Jouer, Modifier, Jaquette),
 // et sur la DROITE on voit ses infos :

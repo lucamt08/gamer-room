@@ -120,6 +120,17 @@ export class ShelfScene {
   private camera = new PerspectiveCamera()
   private shelf = new Group()
   private items: Item[] = []
+  /**
+   * Boîtes « rangées de côté » : les jeux d'une autre bibliothèque (voir shared/libraries.ts), retirés de l'étagère
+   * mais gardés prêts. Fabriquer une boîte coûte cher (dessins, jaquette, envoi à la carte graphique) : en refaire
+   * des centaines à chaque changement de bibliothèque figeait l'appli. Préparées à l'avance par `prepare`.
+   */
+  private parked = new Map<string, Item>()
+  /** Jeux dont il faut préparer la boîte à l'avance, quand l'appli n'a rien à faire (voir `prepare`). */
+  private toPrepare: Game[] = []
+  private preparing = false
+  /** La scène a été jetée (dispose) : plus rien à préparer. */
+  private disposed = false
   private selected = 0
   /** Position actuelle de l'étagère (numéro de jeu, avec virgule pendant le mouvement) et sa vitesse. */
   private position = 0
@@ -385,7 +396,7 @@ export class ShelfScene {
     this.overlay.material.uniforms.uSize.value.set(w, h)
     this.overlay.position.z = d + 0.4
 
-    for (const item of this.items) {
+    for (const item of [...this.items, ...this.parked.values()]) {
       item.mesh.geometry = this.boxGeometry
       item.shadow.geometry = this.shadowGeometry
       item.glow.geometry = this.shadowGeometry
@@ -409,13 +420,24 @@ export class ShelfScene {
   // Jeux et sélection
   // ---------------------------------------------------------------------------
 
-  setGames(games: Game[]): void {
+  /**
+   * Les jeux de l'étagère, dans l'ordre. `instant` : l'étagère se place tout de suite sur le jeu sélectionné,
+   * sans défiler (changement de bibliothèque : on ne fait pas défiler des dizaines de boîtes).
+   */
+  setGames(games: Game[], instant = false): void {
     this.wake(2000) // (apparition des boîtes au lancement : jusqu'à 0,9 s + 45 ms par place)
     const now = performance.now()
     const old = new Map(this.items.map((item) => [item.game.id, item]))
     const next: Item[] = []
     games.forEach((game, index) => {
       let item = old.get(game.id)
+      const parked = item ? undefined : this.parked.get(game.id)
+      if (parked) {
+        // Boîte déjà prête (autre bibliothèque) : on la remet sur l'étagère
+        this.parked.delete(game.id)
+        this.shelf.add(parked.root)
+        item = parked
+      }
       if (item) {
         old.delete(game.id)
         const signature = this.signatureOf(game)
@@ -432,8 +454,14 @@ export class ShelfScene {
       }
       next.push(item)
     })
-    for (const item of old.values()) this.disposeItem(item) // jeux retirés
+    // Jeux qui ne sont plus sur l'étagère : rangés de côté (ils sont peut-être dans une autre bibliothèque).
+    // Les jeux vraiment supprimés de Gamer Room sont jetés par `prepare`.
+    for (const item of old.values()) this.park(item)
     this.items = next
+    if (instant) {
+      this.position = this.glide = this.selected
+      this.velocity = 0
+    }
     if (this.firstGames) {
       // Premier affichage : l'étagère est directement à la bonne place (sans défiler depuis le début)
       this.position = this.glide = this.selected
@@ -444,6 +472,48 @@ export class ShelfScene {
     }
     this.firstGames = false
     this.onSelectionChanged(now)
+  }
+
+  /** Retire une boîte de l'étagère sans la jeter (voir `parked`). */
+  private park(item: Item): void {
+    item.root.removeFromParent()
+    if (this.overlay.parent === item.box) this.overlay.removeFromParent()
+    item.selectedAt = -1
+    this.parked.set(item.game.id, item)
+  }
+
+  /**
+   * Tous les jeux qui peuvent apparaître sur l'étagère (toutes bibliothèques confondues) :
+   *  - les boîtes des jeux supprimés de Gamer Room sont jetées ;
+   *  - celles qui manquent sont fabriquées à l'avance, quelques-unes à la fois quand l'appli n'a rien à faire,
+   *    pour que changer de bibliothèque soit immédiat.
+   */
+  prepare(games: Game[]): void {
+    const ids = new Set(games.map((g) => g.id))
+    for (const [id, item] of this.parked) {
+      if (ids.has(id)) continue
+      this.disposeItem(item)
+      this.parked.delete(id)
+    }
+    this.toPrepare = games
+    if (this.preparing) return
+    this.preparing = true
+    const step = (deadline: IdleDeadline): void => {
+      if (this.disposed) return
+      const onShelf = new Set(this.items.map((item) => item.game.id))
+      // Plusieurs boîtes par passage, tant qu'il reste du temps libre avant la prochaine image
+      while (this.toPrepare.length > 0 && (deadline.timeRemaining() > 4 || deadline.didTimeout)) {
+        const game = this.toPrepare.shift()!
+        if (onShelf.has(game.id) || this.parked.has(game.id)) continue
+        const item = this.createItem(game, 0, performance.now())
+        this.park(item)
+        if (deadline.didTimeout) break
+      }
+      if (this.toPrepare.length > 0 && !this.disposed) requestIdleCallback(step, { timeout: 1000 })
+      else this.preparing = false
+    }
+    // On laisse d'abord l'étagère s'afficher (et l'apparition en cascade se jouer)
+    setTimeout(() => requestIdleCallback(step, { timeout: 1000 }), 2500)
   }
 
   setSelected(index: number): void {
@@ -928,11 +998,14 @@ export class ShelfScene {
   }
 
   dispose(): void {
+    this.disposed = true
     cancelAnimationFrame(this.frame)
     this.running = false
     this.active = false
-    for (const item of this.items) this.disposeItem(item)
+    for (const item of [...this.items, ...this.parked.values()]) this.disposeItem(item)
     this.items = []
+    this.parked.clear()
+    this.toPrepare = []
     this.boxGeometry.dispose()
     this.frontGeometry.dispose()
     this.shadowGeometry.dispose()

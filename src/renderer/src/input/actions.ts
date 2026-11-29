@@ -13,4 +13,6 @@ export type NavAction =
   | 'cover' // touche C / bouton X (carré)
   | 'settings' // touche P / bouton Start (Options)
   | 'add' // touche A / bouton Select (Share)
-  | 'details' // touche I / bouton RB (R1) : panneau de détails du jeu (succès, fiche Steam…)
+  | 'details' // touche I / bouton View (Share) : panneau de détails du jeu (succès, fiche Steam…)
+  | 'prevLibrary' // Maj+Tab / bouton LB (L1) : bibliothèque précédente (voir shared/libraries.ts)
+  | 'nextLibrary' // Tab / bouton RB (R1) : bibliothèque suivante

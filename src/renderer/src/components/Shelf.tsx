@@ -22,6 +22,10 @@ import { ShelfScene } from '../shelf3d/ShelfScene'
 
 interface Props {
   games: Game[]
+  /** La bibliothèque affichée (voir shared/libraries.ts) : quand elle change, l'étagère saute au jeu choisi. */
+  libraryId: string
+  /** Tous les jeux, toutes bibliothèques confondues : leurs boîtes sont préparées à l'avance. */
+  allGames: Game[]
   selectedIndex: number
   onSelect: (index: number) => void
   /** Clic sur la boîte du centre : ouvre le panneau de détails de ce jeu (voir GameDetails.tsx). */
@@ -38,7 +42,7 @@ interface Props {
 }
 
 const Shelf = forwardRef<HTMLDivElement, Props>(function Shelf(
-  { games, selectedIndex, onSelect, onOpen, scroll, checkedIds, onToggle },
+  { games, libraryId, allGames, selectedIndex, onSelect, onOpen, scroll, checkedIds, onToggle },
   ref
 ) {
   // Jeu visé par la molette / le glisser. On le garde à part car plusieurs mouvements
@@ -102,9 +106,20 @@ const Shelf = forwardRef<HTMLDivElement, Props>(function Shelf(
     scene.current?.setSelected(selectedIndex)
   }, [selectedIndex, empty])
 
+  // Changement de bibliothèque : l'étagère se place directement sur le jeu choisi (sans défiler)
+  const shownLibrary = useRef(libraryId)
   useEffect(() => {
-    scene.current?.setGames(games)
-  }, [games, empty])
+    const libraryChanged = shownLibrary.current !== libraryId
+    shownLibrary.current = libraryId
+    if (libraryChanged) momentum.stop()
+    scene.current?.setGames(games, libraryChanged)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [games, libraryId, empty])
+
+  // Boîtes des autres bibliothèques préparées à l'avance (changement de bibliothèque immédiat)
+  useEffect(() => {
+    scene.current?.prepare(allGames)
+  }, [allGames, empty])
 
   // Mode sélection : cases à cocher dessinées sur les jaquettes (voir ShelfScene.setChecked)
   useEffect(() => {

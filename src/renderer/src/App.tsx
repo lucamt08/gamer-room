@@ -1,10 +1,11 @@
 // Composant principal : l'étagère + les fenêtres modales + la navigation.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { Game, InstallProgress, RunningState, SgdbGame } from '@shared/types'
+import type { Game, InstallProgress, RunningState, SgdbGame, Settings } from '@shared/types'
 import { formatPlaytime, formatSize, playtimeFromSteam, totalPlaytimeSeconds } from '@shared/playtime'
 import { DEFAULT_SCROLL_SETTINGS, type ScrollSettings } from '@shared/scroll'
 import { storeName } from '@shared/launch'
 import { gameOrigin, groupDuplicates, originLabel } from '@shared/duplicates'
+import { DEFAULT_LIBRARIES, visibleLibraries } from '@shared/libraries'
 import Shelf from './components/Shelf'
 import GameEditor from './components/GameEditor'
 import CoverPicker from './components/CoverPicker'
@@ -85,8 +86,12 @@ export default function App() {
   const [installProgress, setInstallProgress] = useState<InstallProgress>({})
   // Réglages de défilement (molette, glisser, manette), mis à jour quand on enregistre les Paramètres
   const [scroll, setScroll] = useState<ScrollSettings>(DEFAULT_SCROLL_SETTINGS)
+  // Bibliothèques cochées dans les Paramètres (onglets au-dessus de l'étagère), et celle affichée.
+  // La bibliothèque affichée est retenue d'une fois sur l'autre (localStorage de l'interface).
+  const [libraryIds, setLibraryIds] = useState<string[]>(DEFAULT_LIBRARIES)
+  const [libraryId, setLibraryId] = useState<string>(() => localStorage.getItem('library') ?? 'all')
 
-  // Panneau de détails ouvert (clic sur la boîte du centre, touche I, bouton RB) : voir GameDetails.tsx
+  // Panneau de détails ouvert (clic sur la boîte du centre, touche I, bouton View) : voir GameDetails.tsx
   const [detailsOpen, setDetailsOpen] = useState(false)
   // Bouton choisi au clavier / à la manette sous le jeu (index dans FOOTER_BUTTONS), ou null = on est sur l'étagère
   const [footerFocus, setFooterFocus] = useState<number | null>(null)
@@ -114,7 +119,7 @@ export default function App() {
       setGames(list)
       hideSplashAfter(SPLASH_TIME)
     })
-    window.api.getSettings().then(setScroll)
+    window.api.getSettings().then(applySettings)
     // Un jeu corrigé en arrière-plan au démarrage (ex. "Longshot" → son vrai nom et sa jaquette)
     const stopGameUpdates = window.api.onGameUpdated(replaceGame)
     const stopInstallProgress = window.api.onInstallProgress(setInstallProgress)
@@ -149,22 +154,88 @@ export default function App() {
 
   const showToast = (text: string, error = false): void => setToast({ text, error })
 
+  /** Paramètres lus au démarrage ou enregistrés : défilement et bibliothèques. */
+  function applySettings(settings: Settings): void {
+    setScroll(settings)
+    setLibraryIds(settings.libraries)
+  }
+
   /** Remplace un jeu dans la liste (après modification). */
   const replaceGame = (game: Game): void => setGames((list) => list.map((g) => (g.id === game.id ? game : g)))
 
-  // L'étagère : un seul exemplaire par jeu (ex. Rocket League sur Steam ET Epic → une boîte), voir shared/duplicates.ts
-  const { visible: shelfGames, otherCopies } = useMemo(() => groupDuplicates(games), [games])
+  // Les autres exemplaires de chaque jeu (ex. Rocket League sur Steam ET Epic), voir shared/duplicates.ts :
+  // id d'un exemplaire → tous les autres. Pour TOUS les exemplaires (dans « Epic Games », c'est l'exemplaire
+  // Epic qui est affiché : « Aussi : Steam » doit quand même apparaître).
+  const otherCopies = useMemo(() => {
+    const map = new Map<string, Game[]>()
+    const { visible, otherCopies: hidden } = groupDuplicates(games)
+    for (const best of visible) {
+      const group = [best, ...(hidden.get(best.id) ?? [])]
+      if (group.length < 2) continue
+      for (const copy of group) map.set(copy.id, group.filter((g) => g !== copy))
+    }
+    return map
+  }, [games])
+
+  // Les bibliothèques à afficher en onglets (voir shared/libraries.ts) et celle choisie
+  const libraries = useMemo(() => visibleLibraries(libraryIds, games), [libraryIds, games])
+  const libraryIndex = Math.max(
+    0,
+    libraries.findIndex((l) => l.def.id === libraryId)
+  )
+  const library = libraries[libraryIndex]
+  // L'étagère : les jeux de la bibliothèque choisie, un seul exemplaire par jeu
+  const shelfGames = library.content.visible
   const selectedGame: Game | undefined = shelfGames[selected]
+
+  /** Ce jeu de l'étagère est-il `gameId`, ou un autre exemplaire du même jeu ? */
+  const isSameGame = (game: Game, gameId: string): boolean =>
+    game.id === gameId || !!otherCopies.get(game.id)?.some((c) => c.id === gameId)
+
+  /**
+   * Affiche la bibliothèque n° `index` (dans les onglets). On reste sur le même jeu s'il y est,
+   * sinon on se place sur le premier.
+   */
+  const showLibrary = (index: number): void => {
+    const next = libraries[index]
+    if (!next || index === libraryIndex) return
+    const position = selectedGame ? next.content.visible.findIndex((g) => isSameGame(g, selectedGame.id)) : -1
+    setLibraryId(next.def.id)
+    localStorage.setItem('library', next.def.id)
+    setSelected(Math.max(0, position))
+  }
+
+  /**
+   * Sélectionne un jeu sur l'étagère : dans la bibliothèque affichée s'il y est, sinon dans la première
+   * bibliothèque qui le contient (ex. un jeu qu'on vient d'ajouter, absent de « Joués récemment »).
+   */
+  const goToGame = (gameId: string): void => {
+    const inCurrent = shelfGames.findIndex((g) => isSameGame(g, gameId))
+    if (inCurrent >= 0) {
+      setSelected(inCurrent)
+      return
+    }
+    for (const other of libraries) {
+      const position = other.content.visible.findIndex((g) => isSameGame(g, gameId))
+      if (position < 0) continue
+      setLibraryId(other.def.id)
+      localStorage.setItem('library', other.def.id)
+      setSelected(position)
+      return
+    }
+  }
 
   // Jeu à sélectionner dès qu'il apparaît sur l'étagère (après un ajout)
   const [selectId, setSelectId] = useState<string | null>(null)
   useEffect(() => {
     if (!selectId) return
     // Le jeu ajouté peut être caché derrière un autre exemplaire : on sélectionne alors celui affiché
-    const index = shelfGames.findIndex((g) => g.id === selectId || otherCopies.get(g.id)?.some((c) => c.id === selectId))
-    if (index >= 0) setSelected(index)
-    setSelectId(null)
-  }, [shelfGames, otherCopies, selectId])
+    if (games.some((g) => g.id === selectId)) {
+      goToGame(selectId)
+      setSelectId(null)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [games, selectId])
 
   // --- Actions principales ---
   /** Ce jeu est-il celui en cours de partie ? (ou un autre exemplaire du même jeu, voir duplicates.ts) */
@@ -292,11 +363,21 @@ export default function App() {
   }
 
   // --- Navigation (clavier + manette) ---
-  const onAction = (action: NavAction): void => {
+  // Renvoie false quand l'action n'est pas utilisée (la touche garde alors son effet normal, voir useKeyboard.ts)
+  const onAction = (action: NavAction): boolean | void => {
     // 1. Une modale est ouverte : la navigation se fait dedans
     if (modal) {
+      if (action === 'prevLibrary' || action === 'nextLibrary') return false // Tab : champ suivant
       if (action === 'back') setModal(null)
       else handleModalNav(modalRef.current, action)
+      return
+    }
+
+    // LB / RB (Tab / Maj+Tab) : bibliothèque précédente / suivante, partout (étagère, boutons, détails, sélection).
+    // On fait le tour : après la dernière, on revient à la première.
+    if (action === 'prevLibrary' || action === 'nextLibrary') {
+      const step = action === 'nextLibrary' ? 1 : -1
+      showLibrary((libraryIndex + step + libraries.length) % libraries.length)
       return
     }
 
@@ -448,10 +529,7 @@ export default function App() {
   const playingNow = running.running && running.phase === 'playing'
   useEffect(() => {
     if (!playingNow || !hubVisible) return
-    const index = shelfGames.findIndex(
-      (g) => g.id === running.gameId || otherCopies.get(g.id)?.some((c) => c.id === running.gameId)
-    )
-    if (index >= 0) setSelected(index)
+    if (running.gameId) goToGame(running.gameId)
     setDetailsOpen(false)
     setFooterFocus(FOOTER_BUTTONS.indexOf('play'))
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -476,9 +554,14 @@ export default function App() {
 
   // Petit "clic" à chaque jaquette passée (molette, glisser, clavier, manette, clic)
   const previousSelected = useRef(selected)
+  const previousLibrary = useRef(library.def.id)
   useEffect(() => {
     const passed = Math.abs(selected - previousSelected.current)
     previousSelected.current = selected
+    // Changement de bibliothèque : l'étagère saute au jeu choisi, on ne fait pas « clic-clic-clic »
+    const libraryChanged = previousLibrary.current !== library.def.id
+    previousLibrary.current = library.def.id
+    if (libraryChanged) return
     if (passed === 0 || !scroll.scrollSound) return
     const volume = scroll.scrollSoundVolume / 10
     // Plusieurs jaquettes d'un coup : un clic pour chacune, en rafale (4 au maximum)
@@ -487,7 +570,7 @@ export default function App() {
       timers.push(window.setTimeout(() => playTick(volume), i * 35))
     }
     return () => timers.forEach((t) => clearTimeout(t))
-  }, [selected, scroll.scrollSound, scroll.scrollSoundVolume])
+  }, [selected, library.def.id, scroll.scrollSound, scroll.scrollSoundVolume])
 
   // Si la liste rétrécit (suppression), on garde une sélection valide
   useEffect(() => {
@@ -564,10 +647,33 @@ export default function App() {
         </button>
       </header>
 
+      {/* Les bibliothèques (Paramètres → Bibliothèques) : LB / RB à la manette, Tab / Maj+Tab, ou un clic */}
+      {libraries.length > 1 && (
+        <nav className="library-tabs" aria-label="Bibliothèques">
+          <kbd>LB</kbd>
+          {libraries.map(({ def, content }, index) => (
+            <button
+              key={def.id}
+              type="button"
+              tabIndex={-1}
+              className={`library-tab${index === libraryIndex ? ' library-tab-active' : ''}`}
+              onClick={() => showLibrary(index)}
+              title={def.description}
+            >
+              {def.label}
+              <span className="library-tab-count">{content.visible.length}</span>
+            </button>
+          ))}
+          <kbd>RB</kbd>
+        </nav>
+      )}
+
       <main className="shelf-scroll">
         <Shelf
           ref={shelfRef}
           games={shelfGames}
+          libraryId={library.def.id}
+          allGames={games}
           selectedIndex={selected}
           onSelect={setSelected}
           onOpen={(index) => {
@@ -665,7 +771,8 @@ export default function App() {
             </div>
           )}
           <div className="details-help">
-            <kbd>Entrée</kbd>/<kbd>A</kbd> jouer · <kbd>↓</kbd> boutons (Infos…) · <kbd>I</kbd>/<kbd>RB</kbd> infos ·{' '}
+            <kbd>Entrée</kbd>/<kbd>A</kbd> jouer · <kbd>↓</kbd> boutons (Infos…) · <kbd>I</kbd>/<kbd>View</kbd> infos ·{' '}
+            <kbd>Tab</kbd>/<kbd>LB</kbd> <kbd>RB</kbd> bibliothèques ·{' '}
             <kbd>E</kbd>/<kbd>Y</kbd> modifier · <kbd>C</kbd>/<kbd>X</kbd> jaquette · <kbd>P</kbd>/<kbd>Start</kbd>{' '}
             paramètres · <kbd>F11</kbd> plein écran
           </div>
@@ -733,7 +840,7 @@ export default function App() {
           }}
         />
       )}
-      {modal?.kind === 'settings' && <SettingsPanel ref={modalRef} onClose={() => setModal(null)} onSaved={setScroll} />}
+      {modal?.kind === 'settings' && <SettingsPanel ref={modalRef} onClose={() => setModal(null)} onSaved={applySettings} />}
       {modal?.kind === 'pc' && <PcImport ref={modalRef} onClose={() => setModal(null)} onAdded={onImported} />}
       {modal?.kind === 'manage' && (
         <LibraryManager

@@ -7,7 +7,7 @@
 //
 // Disposition "standard" (identique Xbox / PlayStation dans Chromium) :
 //   boutons 0 = A / Croix, 1 = B / Rond, 2 = X / Carré, 3 = Y / Triangle,
-//           8 = Select / Share, 9 = Start / Options,
+//           4 = LB / L1, 5 = RB / R1, 8 = Select (View) / Share, 9 = Start / Options,
 //           12 = haut, 13 = bas, 14 = gauche, 15 = droite (croix directionnelle)
 //   axes    0 = stick gauche horizontal, 1 = stick gauche vertical
 
@@ -19,8 +19,10 @@ const BUTTONS: Record<number, NavAction> = {
   1: 'back',
   2: 'cover',
   3: 'edit',
-  5: 'details', // RB / R1
-  8: 'add',
+  4: 'prevLibrary', // LB / L1 : bibliothèque précédente
+  5: 'nextLibrary', // RB / R1 : bibliothèque suivante
+  // View / Share : panneau de détails (avant : RB, et View ajoutait un .exe, inutile sans souris)
+  8: 'details',
   9: 'settings',
   12: 'up',
   13: 'down',
