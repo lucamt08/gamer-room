@@ -35,6 +35,8 @@ le reste de l'interface ne réagit qu'à ces actions, sans savoir d'où elles vi
 | Lettre précédente / suivante (mur) | Taper la lettre | Stick droit haut / bas | Stick droit haut / bas |
 | Ajouter un jeu | `A` | — | — |
 | Paramètres | `P` | Start | Options |
+| Barre du haut (Rechercher, + Jeux de ce PC…) | `↑` depuis l'étagère | Haut | Haut |
+| Rechercher un jeu | `Ctrl+F` | Clic du stick gauche (L3) | L3 |
 | Compteur FPS | `F3` | — | — |
 | Plein écran du hub | `F11` | — | — |
 
@@ -59,9 +61,11 @@ flowchart LR
 - **La manette** : Chromium ne prévient pas quand on appuie sur un bouton. [useGamepad.ts](../../src/renderer/src/input/useGamepad.ts)
   interroge donc les manettes environ 60 fois par seconde et repère les changements. Une direction maintenue se
   répète après 350 ms, de plus en plus vite si l'accélération est activée.
-- **Dans une fenêtre** (Modifier, Paramètres…) : [focusNav.ts](../../src/renderer/src/input/focusNav.ts) passe d'un
-  bouton à l'autre (haut/bas) et « clique » sur celui qui a le focus. Sur un curseur, gauche/droite changent sa valeur.
-  On peut donc tout faire à la manette, sans souris.
+- **Dans une fenêtre** (Modifier, Paramètres…) : [focusNav.ts](../../src/renderer/src/input/focusNav.ts) va à
+  l'élément le plus proche dans la direction poussée (navigation spatiale) et « clique » sur celui qui a le focus.
+  Sur un curseur ou une liste déroulante, gauche/droite changent sa valeur ; sur un champ de texte, A ouvre le
+  clavier virtuel ; LB / RB changent d'onglet. On peut donc tout faire à la manette, sans souris : voir
+  [Recherche et clavier virtuel](./recherche-et-clavier-virtuel.md).
 - **La molette** : chaque cran compte, toujours de la même façon. La vitesse (5 niveaux, de « 1 jeu / 3 crans » à
   « 3 jeux / cran ») et l'accélération se règlent dans les Paramètres.
 - **Le glisser** : on clique, on maintient et on déplace la souris. Moins de 8 pixels = un simple clic.

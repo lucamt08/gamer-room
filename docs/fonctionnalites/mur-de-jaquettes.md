@@ -67,7 +67,8 @@ Il n'y a **pas** de deuxième scène : ce sont exactement les mêmes boîtes 3D 
   ne font plus Modifier, Jaquette, Paramètres, Ajouter, Détails tant que le mur est ouvert (dans une bibliothèque sans
   colonne des lettres, elles ne font rien). Hors du mur, une lettre sans rôle garde son effet normal.
 - Le nombre de colonnes dépend de la taille de l'écran : haut / bas dans la grille sautent d'une rangée entière
-  (`gridColumns`).
+  (`gridColumns`). « Haut » sur la première rangée monte dans la barre du haut (voir
+  [Recherche et clavier virtuel](./recherche-et-clavier-virtuel.md)).
 
 ## Pour aller plus loin
 

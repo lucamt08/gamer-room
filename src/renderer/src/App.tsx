@@ -20,6 +20,10 @@ import FpsCounter from './components/FpsCounter'
 import GridLetters, { gridLetter, LETTERS } from './components/GridLetters'
 import SplashScreen from './components/SplashScreen'
 import LauncherPanel, { useLauncherPanel } from './components/LauncherPanel'
+import TopBar, { TOP_BUTTONS, type TopButton } from './components/TopBar'
+import SearchPanel from './components/SearchPanel'
+import VirtualKeyboard, { virtualKeyboardAction } from './components/VirtualKeyboard'
+import { closeVirtualKeyboard, keyboardTarget } from './input/virtualKeyboard'
 import type { NavAction } from './input/actions'
 import { useKeyboard } from './input/useKeyboard'
 import { useGamepad } from './input/useGamepad'
@@ -74,8 +78,11 @@ function playButtonLabel(game: Game, installPercent: number | undefined): string
 /** Durée minimale de l'écran de chargement de Gamer Room (démarrage, retour d'une partie), en ms. */
 const SPLASH_TIME = 900
 
-/** Les boutons sous le jeu sélectionné, dans l'ordre (la manette s'y déplace avec gauche / droite). */
-const FOOTER_BUTTONS = ['play', 'infos', 'edit', 'cover'] as const
+/**
+ * Les boutons sous le jeu sélectionné, dans l'ordre (la manette s'y déplace avec gauche / droite).
+ * « kill » (Forcer la fermeture) n'existe que pendant une partie (hub ouvert avec le bouton Xbox / PS).
+ */
+const FOOTER_BUTTONS = ['play', 'infos', 'edit', 'cover', 'kill'] as const
 type FooterButton = (typeof FOOTER_BUTTONS)[number]
 
 /** Quelle fenêtre modale est ouverte (au plus une à la fois). */
@@ -86,6 +93,7 @@ type ModalState =
   | { kind: 'settings' }
   | { kind: 'pc' }
   | { kind: 'manage'; initialChecked?: string[] } // « Gérer la bibliothèque » (suppression en masse)
+  | { kind: 'search'; withKeyboard: boolean } // « Rechercher un jeu » (clavier virtuel tout de suite à la manette)
 
 export default function App() {
   const [games, setGames] = useState<Game[]>([])
@@ -111,6 +119,8 @@ export default function App() {
   const [detailsOpen, setDetailsOpen] = useState(false)
   // Bouton choisi au clavier / à la manette sous le jeu (index dans FOOTER_BUTTONS), ou null = on est sur l'étagère
   const [footerFocus, setFooterFocus] = useState<number | null>(null)
+  // Bouton choisi à la manette / au clavier dans la barre du haut (index dans TOP_BUTTONS), ou null
+  const [topFocus, setTopFocus] = useState<number | null>(null)
   // Mode sélection sur l'étagère (suppression en masse) : null = mode normal, sinon les jeux cochés
   const [shelfChecked, setShelfChecked] = useState<Set<string> | null>(null)
   // Mur de jaquettes (vue d'ensemble : LT, touche Z, Ctrl + molette) et son nombre de colonnes (voir ShelfScene)
@@ -236,8 +246,8 @@ export default function App() {
     setDetailsOpen(false)
   }
 
-  /** Mur : déplacement avec les flèches (haut / bas = une rangée). */
-  const moveInGrid = (action: 'left' | 'right' | 'up' | 'down'): void => {
+  /** Mur : déplacement avec les flèches (haut / bas = une rangée). Renvoie false s'il n'y a rien dans ce sens. */
+  const moveInGrid = (action: 'left' | 'right' | 'up' | 'down'): boolean => {
     const slot = gridSlotOf[selected] ?? 0
     const last = shelfGames.length - 1
     const columns = Math.max(1, gridColumns)
@@ -250,8 +260,9 @@ export default function App() {
       // Dernière rangée incomplète : « bas » va sur le dernier jeu
       if (next > last && Math.floor(slot / columns) < Math.floor(last / columns)) next = last
     }
-    if (next < 0 || next > last) return
+    if (next < 0 || next > last) return false
     setSelected(gridOrder[next])
+    return true
   }
 
   /** Mur : va au premier jeu qui commence par cette lettre. */
@@ -289,11 +300,11 @@ export default function App() {
    * Sélectionne un jeu sur l'étagère : dans la bibliothèque affichée s'il y est, sinon dans la première
    * bibliothèque qui le contient (ex. un jeu qu'on vient d'ajouter, absent de « Joués récemment »).
    */
-  const goToGame = (gameId: string): void => {
+  const goToGame = (gameId: string): boolean => {
     const inCurrent = shelfGames.findIndex((g) => isSameGame(g, gameId))
     if (inCurrent >= 0) {
       setSelected(inCurrent)
-      return
+      return true
     }
     for (const other of libraries) {
       const position = other.content.visible.findIndex((g) => isSameGame(g, gameId))
@@ -301,8 +312,9 @@ export default function App() {
       setLibraryId(other.def.id)
       localStorage.setItem('library', other.def.id)
       setSelected(position)
-      return
+      return true
     }
+    return false
   }
 
   // Jeu à sélectionner dès qu'il apparaît sur l'étagère (après un ajout)
@@ -423,7 +435,51 @@ export default function App() {
       case 'cover':
         setModal({ kind: 'cover', gameId: selectedGame.id })
         break
+      case 'kill':
+        if (playingNow) window.api.killGame()
+        break
     }
+  }
+
+  // --- Barre du haut et recherche ---
+  /** Ouvre « Rechercher un jeu ». `withKeyboard` : ouverte à la manette, le clavier virtuel s'affiche tout de suite. */
+  const openSearch = (withKeyboard: boolean): void => setModal({ kind: 'search', withKeyboard })
+
+  /** Un bouton de la barre du haut : clic à la souris, ou A / Entrée quand il est choisi. `viaPad` : à la manette. */
+  const runTopButton = (button: TopButton, viaPad = false): void => {
+    switch (button) {
+      case 'search':
+        openSearch(viaPad)
+        break
+      case 'add':
+        pickAndAdd()
+        break
+      case 'pc':
+        setModal({ kind: 'pc' })
+        break
+      case 'grid':
+        setGrid(!gridMode)
+        break
+      case 'manage':
+        setModal({ kind: 'manage' })
+        break
+      case 'settings':
+        setModal({ kind: 'settings' })
+        break
+      case 'fullscreen':
+        window.api.toggleFullscreen()
+        break
+    }
+  }
+
+  /** Résultat de recherche choisi : on ferme la fenêtre et l'étagère va sur ce jeu (carrousel). */
+  const pickFromSearch = (game: Game): void => {
+    setModal(null)
+    setTopFocus(null)
+    setFooterFocus(null)
+    setDetailsOpen(false)
+    setGridMode(false)
+    if (!goToGame(game.id)) showToast(`« ${game.name} » n'est dans aucune des bibliothèques affichées.`)
   }
 
   // --- Suppression en masse : mode sélection sur l'étagère ---
@@ -460,15 +516,25 @@ export default function App() {
       if (action === 'back') window.api.closeLauncherPanel()
       return
     }
+    // 0 ter. Clavier virtuel ouvert (champ de texte rempli à la manette) : c'est lui qui écoute
+    if (keyboardTarget()) return virtualKeyboardAction(action, key)
     // Lettre tapée au clavier : utile seulement dans le mur de jaquettes (sinon la touche garde son effet)
     if (action === 'letter' && (modal || !gridMode)) return false
 
 
     // 1. Une modale est ouverte : la navigation se fait dedans
     if (modal) {
-      if (action === 'prevLibrary' || action === 'nextLibrary') return false // Tab : champ suivant
+      // Tab : champ suivant (effet normal). LB / RB, Page préc. / suiv. : onglet précédent / suivant (Paramètres)
+      if ((action === 'prevLibrary' || action === 'nextLibrary') && key === 'Tab') return false
+      if (action === 'search') return
       if (action === 'back') setModal(null)
       else handleModalNav(modalRef.current, action)
+      return
+    }
+
+    // Ctrl+F / L3 : Rechercher un jeu (key absente = manette : clavier virtuel tout de suite)
+    if (action === 'search') {
+      if (!shelfChecked) openSearch(key === undefined)
       return
     }
 
@@ -487,6 +553,29 @@ export default function App() {
       return
     }
 
+    // Barre du haut (Rechercher · + Ajouter · + Jeux de ce PC…), atteinte avec « haut » depuis l'étagère
+    if (topFocus !== null) {
+      switch (action) {
+        case 'left':
+          setTopFocus(Math.max(0, topFocus - 1))
+          return
+        case 'right':
+          setTopFocus(Math.min(TOP_BUTTONS.length - 1, topFocus + 1))
+          return
+        case 'down':
+        case 'back':
+          setTopFocus(null) // retour à l'étagère
+          return
+        case 'up':
+          return
+        case 'confirm':
+          runTopButton(TOP_BUTTONS[topFocus], key === undefined)
+          return
+      }
+      // Les autres boutons (Start, View, Y…) : on quitte la barre et ils font la même chose que sur l'étagère
+      setTopFocus(null)
+    }
+
     // Mur de jaquettes : flèches dans la grille, une lettre tapée (ou le stick droit) pour aller à cette lettre,
     // A / B / LT pour revenir au carrousel sur le jeu choisi
     if (gridMode) {
@@ -497,9 +586,12 @@ export default function App() {
       switch (action) {
         case 'left':
         case 'right':
-        case 'up':
         case 'down':
           moveInGrid(action)
+          break
+        case 'up':
+          // Première rangée : on monte dans la barre du haut
+          if (!moveInGrid('up')) setTopFocus(TOP_BUTTONS.indexOf('search'))
           break
         case 'nextLetter':
         case 'prevLetter':
@@ -587,7 +679,8 @@ export default function App() {
           setFooterFocus(Math.max(0, footerFocus - 1))
           return
         case 'right':
-          setFooterFocus(Math.min(FOOTER_BUTTONS.length - 1, footerFocus + 1))
+          // « Forcer la fermeture » (dernier bouton) seulement pendant une partie
+          setFooterFocus(Math.min(FOOTER_BUTTONS.length - (playingNow ? 1 : 2), footerFocus + 1))
           return
         case 'up':
         case 'back':
@@ -612,7 +705,8 @@ export default function App() {
         setSelected((i) => Math.min(last, i + 1))
         break
       case 'up':
-        setSelected((i) => (i - columns >= 0 ? i - columns : i))
+        // L'étagère n'a qu'une rangée : on monte dans la barre du haut, sur « Rechercher »
+        setTopFocus(TOP_BUTTONS.indexOf('search'))
         break
       case 'down':
         // Pas de rangée en dessous (l'étagère n'en a qu'une) : on descend sur les boutons, sur « Infos »
@@ -643,6 +737,11 @@ export default function App() {
         break
     }
   }
+
+  // Fenêtre fermée (ou remplacée) : le clavier virtuel qui la remplissait se ferme aussi
+  useEffect(() => {
+    closeVirtualKeyboard()
+  }, [modal?.kind])
 
   // Plus de jeu sélectionné (bibliothèque vide) : on referme le panneau de détails
   useEffect(() => {
@@ -763,39 +862,7 @@ export default function App() {
       <UpdateBanner />
       <FpsCounter />
 
-      <header className="topbar">
-        <h1 className="logo">
-          GAMER<span>ROOM</span>
-        </h1>
-        <span className="count">{shelfGames.length} jeu{shelfGames.length > 1 ? 'x' : ''}</span>
-        <span className="spacer" />
-        <button className="btn" onClick={pickAndAdd}>
-          + Ajouter
-        </button>
-        <button
-          className="btn"
-          onClick={() => setModal({ kind: 'pc' })}
-          title="Ajouter tous les jeux de ce PC, quel que soit le launcher : Steam, Epic Games, Battle.net, GOG, Riot Games et jeux sans launcher"
-        >
-          + Jeux de ce PC
-        </button>
-        <button
-          className={`btn${gridMode ? ' btn-active' : ''}`}
-          onClick={() => setGrid(!gridMode)}
-          title="Voir beaucoup de jeux d'un coup (LT / RT à la manette, touche Z, Ctrl + molette)"
-        >
-          ▦ Vue d'ensemble
-        </button>
-        <button className="btn" onClick={() => setModal({ kind: 'manage' })} title="Supprimer plusieurs jeux d'un coup">
-          Gérer
-        </button>
-        <button className="btn" onClick={() => setModal({ kind: 'settings' })}>
-          Paramètres
-        </button>
-        <button className="btn btn-ghost" onClick={() => window.api.toggleFullscreen()} title="Plein écran (F11)">
-          ⛶
-        </button>
-      </header>
+      <TopBar count={shelfGames.length} focus={topFocus} gridMode={gridMode} onRun={runTopButton} />
 
       {/* Les bibliothèques (Paramètres → Bibliothèques) : LB / RB à la manette, Tab / Maj+Tab, ou un clic */}
       {libraries.length > 1 && (
@@ -929,7 +996,10 @@ export default function App() {
           {playingNow && (
             <div className="details-help">
               Jeu en cours · <kbd>A</kbd> reprendre · <kbd>B</kbd> retour au jeu ·{' '}
-              <button className="btn btn-ghost btn-danger" onClick={() => window.api.killGame()}>
+              <button
+                className={`btn btn-ghost btn-danger${footerFocus === FOOTER_BUTTONS.indexOf('kill') ? ' pad-focus' : ''}`}
+                onClick={() => runFooterButton('kill')}
+              >
                 Forcer la fermeture
               </button>
             </div>
@@ -942,7 +1012,8 @@ export default function App() {
             </div>
           ) : (
           <div className="details-help">
-            <kbd>Entrée</kbd>/<kbd>A</kbd> jouer · <kbd>↓</kbd> boutons (Infos…) · <kbd>I</kbd>/<kbd>View</kbd> infos ·{' '}
+            <kbd>Entrée</kbd>/<kbd>A</kbd> jouer · <kbd>↓</kbd> boutons (Infos…) · <kbd>↑</kbd> menu du haut ·{' '}
+            <kbd>Ctrl+F</kbd>/<kbd>L3</kbd> rechercher · <kbd>I</kbd>/<kbd>View</kbd> infos ·{' '}
             <kbd>Tab</kbd>/<kbd>LB</kbd> <kbd>RB</kbd> bibliothèques ·{' '}
             <kbd>E</kbd>/<kbd>Y</kbd> modifier · <kbd>C</kbd>/<kbd>X</kbd> jaquette · <kbd>P</kbd>/<kbd>Start</kbd>{' '}
             paramètres · <kbd>Z</kbd>/<kbd>LT</kbd> vue d'ensemble · <kbd>F11</kbd> plein écran
@@ -1021,6 +1092,20 @@ export default function App() {
       )}
       {modal?.kind === 'settings' && <SettingsPanel ref={modalRef} onClose={() => setModal(null)} onSaved={applySettings} />}
       {modal?.kind === 'pc' && <PcImport ref={modalRef} onClose={() => setModal(null)} onAdded={onImported} />}
+      {modal?.kind === 'search' && (
+        <SearchPanel
+          ref={modalRef}
+          games={games}
+          withKeyboard={modal.withKeyboard}
+          running={running.running}
+          onClose={() => setModal(null)}
+          onPick={pickFromSearch}
+          onPlay={(game) => {
+            pickFromSearch(game)
+            launch(game)
+          }}
+        />
+      )}
       {modal?.kind === 'manage' && (
         <LibraryManager
           ref={modalRef}
@@ -1043,6 +1128,9 @@ export default function App() {
           }}
         />
       )}
+
+      {/* Clavier virtuel de la manette (au-dessus de tout, quand on remplit un champ de texte à la manette) */}
+      <VirtualKeyboard />
     </div>
   )
 }

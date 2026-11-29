@@ -22,3 +22,4 @@ export type NavAction =
   | 'prevLetter' // stick droit vers le haut : lettre précédente (mur de jaquettes)
   | 'nextLetter' // stick droit vers le bas : lettre suivante (mur de jaquettes)
   | 'letter' // une lettre ou un chiffre tapé au clavier (mur de jaquettes : aller à cette lettre)
+  | 'search' // Ctrl+F / clic du stick gauche (L3) : fenêtre « Rechercher un jeu » (SearchPanel.tsx)
