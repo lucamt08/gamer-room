@@ -1,0 +1,78 @@
+# Navigation : clavier, souris, manette
+
+**Mots-clés :** touches, raccourcis clavier, boutons de la manette, Xbox, PlayStation, DualSense, molette,
+défilement, scroll, glisser, drag, élan, inertie, vitesse, accélération, flèches, Gamepad API, manette en double
+
+**Fichiers :**
+[actions.ts](../../src/renderer/src/input/actions.ts) ·
+[useKeyboard.ts](../../src/renderer/src/input/useKeyboard.ts) ·
+[useGamepad.ts](../../src/renderer/src/input/useGamepad.ts) ·
+[focusNav.ts](../../src/renderer/src/input/focusNav.ts) ·
+[useWheelScroll.ts](../../src/renderer/src/input/useWheelScroll.ts) ·
+[useDragScroll.ts](../../src/renderer/src/input/useDragScroll.ts) ·
+[useMomentum.ts](../../src/renderer/src/input/useMomentum.ts) ·
+[scroll.ts](../../src/shared/scroll.ts) ·
+[App.tsx](../../src/renderer/src/App.tsx)
+
+## En une phrase
+
+Le clavier et la manette sont traduits en une même liste d'**actions** (« gauche », « confirmer », « retour »…) :
+le reste de l'interface ne réagit qu'à ces actions, sans savoir d'où elles viennent.
+
+## Les commandes
+
+| Action | Clavier | Manette Xbox | Manette PlayStation |
+| --- | --- | --- | --- |
+| Se déplacer | Flèches | Croix directionnelle / stick gauche | Croix directionnelle / stick gauche |
+| Confirmer (Jouer) | `Entrée` | A | Croix |
+| Retour / fermer | `Échap` | B | Rond |
+| Jaquette | `C` | X | Carré |
+| Modifier | `E` | Y | Triangle |
+| Détails du jeu | `I` | RB | R1 |
+| Ajouter un jeu | `A` | Select | Share |
+| Paramètres | `P` | Start | Options |
+| Compteur FPS | `F3` | — | — |
+| Plein écran du hub | `F11` | — | — |
+
+Le bouton **Xbox / PS** a un rôle à part (ouvrir le hub, menu en jeu) : voir
+[Bouton Xbox / PS et menu en jeu](./bouton-xbox-ps-et-menu-en-jeu.md).
+
+## Comment ça marche
+
+```mermaid
+flowchart LR
+    K["Clavier<br/>useKeyboard.ts"] --> A["Action<br/>(ex. « left »)"]
+    G["Manette<br/>useGamepad.ts"] --> A
+    A --> APP["App.tsx<br/>décide quoi faire"]
+    APP --> S["Étagère"]
+    APP --> M["Fenêtre ouverte<br/>(focusNav.ts)"]
+    W["Molette / glisser<br/>useWheelScroll, useDragScroll"] --> MO["Élan<br/>useMomentum.ts"] --> S
+```
+
+- **La manette** : Chromium ne prévient pas quand on appuie sur un bouton. [useGamepad.ts](../../src/renderer/src/input/useGamepad.ts)
+  interroge donc les manettes environ 60 fois par seconde et repère les changements. Une direction maintenue se
+  répète après 350 ms, de plus en plus vite si l'accélération est activée.
+- **Dans une fenêtre** (Modifier, Paramètres…) : [focusNav.ts](../../src/renderer/src/input/focusNav.ts) passe d'un
+  bouton à l'autre (haut/bas) et « clique » sur celui qui a le focus. Sur un curseur, gauche/droite changent sa valeur.
+  On peut donc tout faire à la manette, sans souris.
+- **La molette** : chaque cran compte, toujours de la même façon. La vitesse (5 niveaux, de « 1 jeu / 3 crans » à
+  « 3 jeux / cran ») et l'accélération se règlent dans les Paramètres.
+- **Le glisser** : on clique, on maintient et on déplace la souris. Moins de 8 pixels = un simple clic.
+- **L'élan** ([useMomentum.ts](../../src/renderer/src/input/useMomentum.ts)) : un glisser rapide puis lâché fait
+  continuer l'étagère en ralentissant, puis elle s'arrête **pile sur un jeu**. Un glisser lent et précis ne glisse pas.
+
+Les réglages de défilement (molette, glisser, manette, son) et leurs valeurs par défaut sont dans
+[scroll.ts](../../src/shared/scroll.ts).
+
+## Pièges et choses à savoir
+
+- **Une manette qui compte double** : une manette PlayStation peut apparaître deux fois (lue directement + la
+  manette Xbox « virtuelle » créée par Steam Input). `useGamepad.ts` n'écoute que les manettes de disposition
+  « standard » quand il y en a.
+- **Pas d'« Annuler » à la manette sur l'écran de chargement** : un appui par erreur sur B fermerait le jeu en plein
+  démarrage (le bouton reste cliquable à la souris).
+- Pendant qu'on écrit dans une zone de texte, les touches du clavier ne déclenchent pas d'action.
+
+## Pour aller plus loin
+
+- [L'étagère 3D](./etagere-3d.md) · [Paramètres](./parametres.md)

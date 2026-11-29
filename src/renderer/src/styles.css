@@ -789,7 +789,24 @@ input[type='range']:focus-visible {
   justify-content: center;
   overflow: hidden;
   background: var(--bg);
+}
+
+/* Fondu d'entrée : seulement quand l'écran apparaît au clic sur « Jouer » (classe posée une fois pour toutes,
+   voir LoadingScreen.tsx). Ailleurs il doit être opaque tout de suite : sinon on verrait l'étagère à travers. */
+.loading-intro {
   animation: loading-fade-in 0.35s ease-out;
+}
+
+/* Rideau figé pendant la partie (en fond juste derrière le jeu, voir main/curtain.ts) :
+   les animations sont mises en PAUSE là où elles en sont (pas retirées : rien ne saute à l'écran), donc plus
+   rien ne se dessine. Texte et boutons invisibles mais à leur place : la mise en page ne bouge pas. */
+.loading-still,
+.loading-still * {
+  animation-play-state: paused !important;
+}
+.loading-still .loading-text,
+.loading-still .loading-actions {
+  visibility: hidden;
 }
 
 /* Écran de chargement de Gamer Room (démarrage, retour d'une partie : SplashScreen.tsx) :
@@ -900,6 +917,44 @@ input[type='range']:focus-visible {
   display: flex;
   justify-content: center;
   gap: 10px;
+}
+
+/* Mise à jour Steam : la barre montre le vrai avancement (pas d'aller-retour) */
+.loading-bar-progress {
+  animation: none;
+  transition: width 0.6s ease-out;
+}
+
+/* Le lancement attend le joueur : « Afficher le launcher » est mis en avant et « respire » doucement */
+.loading-attention {
+  opacity: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  animation: loading-attention 1.8s ease-in-out infinite;
+}
+
+@keyframes loading-attention {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(255, 255, 255, 0);
+  }
+  50% {
+    box-shadow: 0 0 18px 2px var(--accent);
+  }
+}
+
+/* Petit rond « A » : le bouton A de la manette (ou Entrée) fait la même chose */
+.loading-key {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.9);
+  color: #111;
+  font-size: 12px;
+  font-weight: 700;
 }
 
 @keyframes loading-fade-in {
@@ -1647,4 +1702,89 @@ html.overlay-window body {
 .grid-letter-current:hover:not(:disabled) {
   background: var(--accent);
   color: #fff;
+}
+
+/* ---------- Panneau « fenêtre dans Gamer Room » (LauncherPanel.tsx) ---------- */
+/* La vraie fenêtre de l'autre programme est posée par Windows sur le cadre .launcher-slot.
+   Au-dessus de l'écran de chargement (40) : sur le rideau, le panneau s'affiche par-dessus lui */
+
+.launcher-panel {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  display: flex;
+  flex-direction: column;
+  background: radial-gradient(ellipse at center, rgba(40, 70, 130, 0.35), transparent 70%), var(--bg);
+  animation: loading-fade-in 0.25s ease-out;
+}
+
+/* Fermeture : fondu (LauncherPanel.tsx, CLOSE_FADE_MS), et jamais de cadre vide pendant ce temps */
+.launcher-panel.closing {
+  animation: launcher-panel-out 0.22s ease-in forwards;
+  pointer-events: none;
+}
+
+.launcher-panel.closing .launcher-slot {
+  background: transparent;
+  outline-color: transparent;
+}
+
+@keyframes launcher-panel-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+.launcher-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 18px 28px;
+}
+
+.launcher-panel-header h2 {
+  margin: 0 0 4px;
+  font-size: 20px;
+}
+
+.launcher-panel-header .hint {
+  margin: 0;
+}
+
+.launcher-panel-actions {
+  display: flex;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.launcher-panel-stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-bottom: 24px;
+}
+
+.launcher-slot {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.35);
+  border-radius: 6px;
+  outline: 1px solid rgba(160, 200, 255, 0.35);
+  outline-offset: 6px;
+  box-shadow: 0 0 60px rgba(80, 140, 255, 0.25);
+}
+
+.launcher-slot-waiting {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
 }

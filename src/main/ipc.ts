@@ -1,14 +1,16 @@
 // Branche chaque fonction appelable depuis l'interface sur le code du main.
 // L'interface n'a accès QU'À ces fonctions (voir preload/index.ts).
 
-import { app, BrowserWindow, dialog, ipcMain, type IpcMainInvokeEvent } from 'electron'
-import type { GameInfo, GamePatch, Settings } from '@shared/types'
+import { app, BrowserWindow, dialog, ipcMain, shell, type IpcMainInvokeEvent } from 'electron'
+import type { GameInfo, GamePatch, PanelSlot, Settings } from '@shared/types'
+import { closeLauncherPanel, openInstallPanel, openStorePagePanel, setLauncherPanelSlot } from './launcherEmbed'
 import { getGameInfo } from './gameInfo'
 import { IPC } from '@shared/ipc'
 import * as library from './library'
 import * as sgdb from './steamgriddb'
 import { launchGame, killRunningGame, resumeGame, showLauncher } from './gameLauncher'
-import { installGame } from './steamInstalls'
+import { onPainted } from './paintAck'
+import { getInstallProgress, installGame } from './steamInstalls'
 import { addPcGames, listPcGames } from './pcGames/pcGames'
 import { updateGameSizes } from './gameSizes'
 import { getSettings, saveSettings } from './settings'
@@ -121,8 +123,32 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(IPC.killGame, () => killRunningGame())
   ipcMain.handle(IPC.resumeGame, () => resumeGame())
   ipcMain.handle(IPC.showLauncher, () => showLauncher())
+  ipcMain.handle(IPC.painted, (_event, id: number) => onPainted(id))
   // Jeu Steam, Epic ou Riot pas installé : ouvre la fenêtre d'installation du magasin
-  ipcMain.handle(IPC.installGame, (_event, id: string) => installGame(id))
+  // Puis la vraie fenêtre du launcher s'affiche dans un panneau de Gamer Room (voir launcherEmbed.ts)
+  // Le rideau couvre l'écran pendant que le launcher se met en place (on ne voit rien bouger derrière)
+  ipcMain.handle(IPC.installGame, async (_event, id: string) => {
+    const game = library.getGame(id)
+    // Le panneau d'abord : il surveille les fenêtres du launcher (et lève le rideau quoi qu'il arrive)
+    if (game) await openInstallPanel(game)
+    try {
+      await installGame(id)
+    } catch (error) {
+      closeLauncherPanel()
+      throw error
+    }
+  })
+  ipcMain.handle(IPC.getInstallProgress, () => getInstallProgress())
+  // Bouton « Installation… 42 % » : la page des téléchargements de Steam (seul magasin dont on suit
+  // l'avancement), dans le panneau comme toute fenêtre d'un autre programme
+  ipcMain.handle(IPC.openDownloads, () =>
+    openStorePagePanel('Steam · Téléchargements', () => shell.openExternal('steam://open/downloads'))
+  )
+  ipcMain.handle(IPC.launcherPanelSlot, (_event, slot: PanelSlot) => {
+    const ok = [slot?.x, slot?.y, slot?.width, slot?.height].every((n) => typeof n === 'number' && Number.isFinite(n))
+    if (ok && slot.width > 0 && slot.height > 0) setLauncherPanelSlot(slot)
+  })
+  ipcMain.handle(IPC.launcherPanelClose, (_event, detach: boolean) => closeLauncherPanel(detach !== true))
 
   // Panneau de détails : fiche du jeu (page Steam ou Wikipédia, en cache) + succès Steam (voir gameInfo.ts)
   ipcMain.handle(IPC.gameInfo, async (_event, id: string): Promise<GameInfo> => {

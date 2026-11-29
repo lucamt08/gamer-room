@@ -77,6 +77,7 @@ const EnumWindowsProc = koffi.proto('bool __stdcall EnumWindowsProc(void *hwnd, 
 
 // --- Fenêtres (user32.dll) ---
 const EnumWindows = user32.func('bool __stdcall EnumWindows(EnumWindowsProc *cb, intptr_t lParam)')
+const EnumChildWindows = user32.func('bool __stdcall EnumChildWindows(void *parent, EnumWindowsProc *cb, intptr_t lParam)')
 const GetWindowThreadProcessId = user32.func(
   'uint32 __stdcall GetWindowThreadProcessId(void *hwnd, _Out_ uint32 *pid)'
 )
@@ -91,6 +92,7 @@ const SetWindowLongPtrW = user32.func(
 )
 const GetWindowRect = user32.func('bool __stdcall GetWindowRect(void *hwnd, _Out_ RECT *rect)')
 const GetWindowTextW = user32.func('int __stdcall GetWindowTextW(void *hwnd, _Out_ uint8_t *buf, int max)')
+const GetClassNameW = user32.func('int __stdcall GetClassNameW(void *hwnd, _Out_ uint8_t *buf, int max)')
 const MonitorFromWindow = user32.func('void * __stdcall MonitorFromWindow(void *hwnd, uint32 flags)')
 const GetMonitorInfoW = user32.func('bool __stdcall GetMonitorInfoW(void *hmon, _Inout_ MONITORINFO *info)')
 const SetWindowPos = user32.func(
@@ -118,6 +120,16 @@ const GetProcessTimes = kernel32.func(
 const ntdll = koffi.load('ntdll.dll')
 const NtSuspendProcess = ntdll.func('int32 __stdcall NtSuspendProcess(void *process)')
 const NtResumeProcess = ntdll.func('int32 __stdcall NtResumeProcess(void *process)')
+// Compteurs d'entrées / sorties d'un processus (octets lus, écrits…)
+const IO_COUNTERS = koffi.struct('IO_COUNTERS', {
+  ReadOperationCount: 'uint64',
+  WriteOperationCount: 'uint64',
+  OtherOperationCount: 'uint64',
+  ReadTransferCount: 'uint64',
+  WriteTransferCount: 'uint64',
+  OtherTransferCount: 'uint64'
+})
+const GetProcessIoCounters = kernel32.func('bool __stdcall GetProcessIoCounters(void *process, _Out_ IO_COUNTERS *counters)')
 const QueryFullProcessImageNameW = kernel32.func(
   'bool __stdcall QueryFullProcessImageNameW(void *process, uint32 flags, _Out_ uint8_t *buf, _Inout_ uint32 *size)'
 )
@@ -151,9 +163,14 @@ const SWP_SHOWWINDOW = 0x0040
 const SWP_NOSIZE = 0x0001 // ne pas changer la taille
 const SWP_NOMOVE = 0x0002 // ne pas déplacer
 const SWP_NOACTIVATE = 0x0010 // ne pas donner la main à la fenêtre
+const SWP_NOZORDER = 0x0004 // ne pas changer sa place dans la pile des fenêtres
+const HWND_BOTTOM: Hwnd = 1n // SetWindowPos : tout en bas de la pile des fenêtres
 
 const MONITOR_DEFAULTTONEAREST = 2
 const SW_RESTORE = 9
+const SW_SHOWNOACTIVATE = 4 // remontre la fenêtre en taille normale (pas agrandie), sans lui donner la main
+const SW_SHOWMINNOACTIVE = 7 // réduit la fenêtre (barre des tâches), sans donner la main à une autre
+const WS_EX_TOPMOST_STYLE = 0x00000008 // fenêtre « toujours au-dessus »
 const TH32CS_SNAPPROCESS = 0x2
 const PROCESS_QUERY_LIMITED_INFORMATION = 0x1000 // droit minimal pour lire le chemin d'un processus
 const VK_MENU = 0x12 // touche Alt
@@ -400,15 +417,15 @@ export function listAllWindowHandles(): Hwnd[] {
 /**
  * Liste les fenêtres qui ressemblent à de "vraies" fenêtres d'application :
  *  - visibles,
- *  - sans fenêtre propriétaire (pas une boîte de dialogue d'une autre fenêtre),
+ *  - sans fenêtre propriétaire (pas une boîte de dialogue d'une autre fenêtre), sauf si `includeOwned`,
  *  - pas une "tool window" (petites fenêtres flottantes),
  *  - d'une taille minimale (on ignore les fenêtres minuscules / cachées hors écran).
  */
-export function listAppWindows(): WindowInfo[] {
+export function listAppWindows(includeOwned = false): WindowInfo[] {
   const windows: WindowInfo[] = []
   for (const hwnd of listAllWindowHandles()) {
     if (!IsWindowVisible(hwnd)) continue
-    if (GetWindow(hwnd, GW_OWNER)) continue
+    if (!includeOwned && GetWindow(hwnd, GW_OWNER)) continue
     const exStyle = getExStyle(hwnd)
     if (exStyle & WS_EX_TOOLWINDOW) continue
     const info = getWindowInfo(hwnd)
@@ -418,6 +435,61 @@ export function listAppWindows(): WindowInfo[] {
     windows.push(info)
   }
   return windows
+}
+
+/**
+ * Que contient une boîte de dialogue ? On regarde le type (« classe ») de ses éléments, sans rien demander au
+ * programme (ça ne bloque jamais, même si le jeu ne répond pas) :
+ *  - 'progress' : une barre d'avancement (« Compilation des shaders… », « Chargement… ») : elle n'attend rien
+ *    du joueur, elle se fermera toute seule ;
+ *  - 'question' : un bouton, une zone de texte, une liste, une case… : elle attend une réponse ;
+ *  - 'unknown'  : aucun élément Windows reconnu (fenêtre dessinée par le jeu lui-même).
+ */
+export function getDialogKind(hwnd: Hwnd): 'progress' | 'question' | 'unknown' {
+  const classes = new Set<string>()
+  EnumChildWindows(
+    hwnd,
+    (child: Hwnd) => {
+      if (IsWindowVisible(child)) classes.add(getWindowClass(child).toLowerCase())
+      return true // true = continuer l'énumération
+    },
+    0
+  )
+  if (classes.has('msctls_progress32')) return 'progress'
+  const interactive = ['button', 'edit', 'combobox', 'listbox', 'syslistview32', 'systreeview32', 'richedit20w', 'richedit50w']
+  return interactive.some((name) => classes.has(name)) ? 'question' : 'unknown'
+}
+
+/** Nom de « classe » d'une fenêtre (son type pour Windows). Ex. « #32770 » = boîte de dialogue standard. */
+function getWindowClass(hwnd: Hwnd): string {
+  const buffer = Buffer.alloc(512)
+  const length = GetClassNameW(hwnd, buffer, 256)
+  return buffer.toString('utf16le', 0, length * 2)
+}
+
+/**
+ * Liste les boîtes de dialogue visibles : les fenêtres qui posent une question ou affichent un message
+ * (« Mettre à jour ? », « Choisir DirectX 11 / 12 », « Erreur : fichier manquant »…).
+ * On les reconnaît ainsi :
+ *  - ce sont des boîtes de dialogue standard de Windows (classe « #32770 », ex. les messages d'erreur) ;
+ *  - ou elles ont une fenêtre propriétaire (elles « appartiennent » à la fenêtre d'un programme) ET une
+ *    barre de titre (un écran de démarrage, lui, n'a pas de barre de titre : il ne doit pas passer devant).
+ * listAppWindows les ignore exprès (ce ne sont pas des fenêtres de jeu) : d'où cette liste à part.
+ */
+export function listDialogWindows(): WindowInfo[] {
+  const dialogs: WindowInfo[] = []
+  for (const hwnd of listAllWindowHandles()) {
+    if (!IsWindowVisible(hwnd) || IsIconic(hwnd)) continue
+    if (getExStyle(hwnd) & WS_EX_TOOLWINDOW) continue // bulles, petites barres d'outils…
+    const isStandardDialog = getWindowClass(hwnd) === '#32770'
+    if (!isStandardDialog && !(GetWindow(hwnd, GW_OWNER) && hasCaption(getStyle(hwnd)))) continue
+    const info = getWindowInfo(hwnd)
+    const width = info.rect.right - info.rect.left
+    const height = info.rect.bottom - info.rect.top
+    if (width < 150 || height < 80) continue // trop petite : pas une vraie question (menus, infobulles…)
+    dialogs.push(info)
+  }
+  return dialogs
 }
 
 /** Rectangle complet du moniteur sur lequel se trouve (majoritairement) la fenêtre. */
@@ -456,6 +528,35 @@ export function looksLikeMainWindow(win: WindowInfo): boolean {
 /** Vrai si la fenêtre existe encore. */
 export function windowExists(hwnd: Hwnd): boolean {
   return Boolean(IsWindow(hwnd))
+}
+
+/**
+ * Nombre total d'octets ÉCRITS par un processus depuis son démarrage (compteur de Windows, celui du
+ * Gestionnaire des tâches). Sert à suivre un téléchargement Steam en direct (voir steamDownloadEstimate.ts).
+ * null si on ne peut pas le lire.
+ */
+export function getProcessWriteBytes(pid: number): number | null {
+  const handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid)
+  if (!handle) return null
+  try {
+    const counters: Record<string, unknown> = {}
+    if (!GetProcessIoCounters(handle, counters)) return null
+    return Number(counters.WriteTransferCount)
+  } finally {
+    CloseHandle(handle)
+  }
+}
+
+/** Le pid d'un programme en cours d'exécution d'après le nom de son .exe (ex. « steam.exe »), ou null. */
+export function findProcessByName(exeName: string): number | null {
+  const wanted = exeName.toLowerCase()
+  for (const p of snapshotProcesses().values()) if (p.exeName.toLowerCase() === wanted) return p.pid
+  return null
+}
+
+/** La fenêtre existe-t-elle ET est-elle affichée ? (Certains launchers cachent une fenêtre au lieu de la fermer.) */
+export function isWindowShown(hwnd: Hwnd): boolean {
+  return Boolean(IsWindow(hwnd)) && Boolean(IsWindowVisible(hwnd))
 }
 
 /** La fenêtre actuellement au premier plan (celle qui a le focus), ou null. */
@@ -588,6 +689,15 @@ export function setTopmost(hwnd: Hwnd, on: boolean): boolean {
 }
 
 /**
+ * Place une de NOS fenêtres juste derrière une autre (ex. le hub derrière le jeu), sans lui donner la main.
+ * Toujours accepté par Windows (on ne bouge que notre fenêtre), contrairement à « mettre le jeu devant » :
+ * si le jeu a déjà la main, SetForegroundWindow ne le remonte pas, et il restait caché sous le hub.
+ */
+export function placeBehind(hwnd: Hwnd, reference: Hwnd): boolean {
+  return Boolean(SetWindowPos(hwnd, reference, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE))
+}
+
+/**
  * Demande à une fenêtre de se fermer, comme un clic sur sa croix (ou Alt+F4) : le programme reçoit
  * WM_CLOSE et se ferme proprement (sauvegarde, éventuelle question « Quitter ? »).
  * Contrairement à « forcer la fermeture », rien n'est tué : le jeu peut refuser ou demander confirmation.
@@ -623,29 +733,66 @@ export function setProcessPaused(pid: number, paused: boolean): boolean {
  *  3. on la place à la taille exacte du moniteur (SWP_FRAMECHANGED force
  *     Windows à redessiner le cadre avec les nouveaux styles) ;
  *  4. on la met au premier plan.
+ *
+ * SANS BLOQUER Gamer Room : changer le style ou la taille de la fenêtre d'un autre programme oblige Windows
+ * à lui envoyer des messages et à ATTENDRE sa réponse. Un jeu occupé à charger (Resident Evil Requiem et
+ * son moteur RE Engine, au démarrage) ne répond pas pendant plusieurs secondes : Gamer Room restait figé
+ * (hub pas caché, on voyait l'étagère, manette plus lue). Ces étapes se font donc dans un autre fil
+ * (`.async` de koffi), et la promesse se résout quand le jeu a répondu.
+ * Un seul passage à la fois par fenêtre : un 2e appel pendant que le 1er attend reçoit la même promesse.
  */
-export function makeBorderlessFullscreen(hwnd: Hwnd): boolean {
+export function makeBorderlessFullscreen(hwnd: Hwnd): Promise<boolean> {
+  const pending = fullscreenInProgress.get(hwnd)
+  if (pending) return pending
+  const run = applyBorderlessFullscreen(hwnd)
+    .catch((error: unknown) => {
+      console.warn('[fenêtres] Plein écran sans bordure impossible', error)
+      return false
+    })
+    .finally(() => fullscreenInProgress.delete(hwnd))
+  fullscreenInProgress.set(hwnd, run)
+  return run
+}
+
+/** Fenêtres dont la mise en plein écran attend encore la réponse du jeu (voir makeBorderlessFullscreen). */
+const fullscreenInProgress = new Map<Hwnd, Promise<boolean>>()
+
+/** Le plein écran fait vraiment attendre la réponse du jeu (voir makeBorderlessFullscreen) ? */
+export function isFullscreenInProgress(hwnd: Hwnd): boolean {
+  return fullscreenInProgress.has(hwnd)
+}
+
+/** Appelle une fonction Windows dans un autre fil : Gamer Room continue de tourner pendant qu'elle attend. */
+function callInBackground<T>(fn: typeof SetWindowPos, ...args: unknown[]): Promise<T> {
+  return new Promise((resolve, reject) => {
+    fn.async(...args, (error: unknown, result: T) => (error ? reject(error) : resolve(result)))
+  })
+}
+
+async function applyBorderlessFullscreen(hwnd: Hwnd): Promise<boolean> {
   if (!windowExists(hwnd)) return false
 
   // 1. Restaurer si minimisée/maximisée
   if (IsIconic(hwnd) || IsZoomed(hwnd)) {
-    ShowWindow(hwnd, SW_RESTORE)
+    await callInBackground(ShowWindow, hwnd, SW_RESTORE)
   }
 
-  // 2. Retirer bordure et barre de titre
+  // 2. Retirer bordure et barre de titre (lire le style ne demande rien au jeu : pas besoin d'attendre)
   const style = getStyle(hwnd)
   const newStyle = (style & ~(WS_CAPTION | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU)) >>> 0
-  SetWindowLongPtrW(hwnd, GWL_STYLE, newStyle)
+  await callInBackground(SetWindowLongPtrW, hwnd, GWL_STYLE, newStyle)
 
   const exStyle = getExStyle(hwnd)
   const newExStyle =
     (exStyle & ~(WS_EX_DLGMODALFRAME | WS_EX_CLIENTEDGE | WS_EX_STATICEDGE | WS_EX_WINDOWEDGE)) >>> 0
-  SetWindowLongPtrW(hwnd, GWL_EXSTYLE, newExStyle)
+  await callInBackground(SetWindowLongPtrW, hwnd, GWL_EXSTYLE, newExStyle)
 
   // 3. Taille complète du moniteur (barre des tâches comprise)
+  if (!windowExists(hwnd)) return false // le jeu a fermé cette fenêtre pendant qu'on attendait
   const monitor = getMonitorRectForWindow(hwnd)
   if (!monitor) return false
-  const ok = SetWindowPos(
+  const ok = await callInBackground<boolean>(
+    SetWindowPos,
     hwnd,
     null, // HWND_TOP
     monitor.left,
@@ -658,6 +805,219 @@ export function makeBorderlessFullscreen(hwnd: Hwnd): boolean {
   // 4. Premier plan
   bringToFront(hwnd)
   return Boolean(ok)
+}
+
+// ----------------------------------------------------------------------------
+//  9 bis. Fenêtre d'un launcher posée au-dessus du hub (voir launcherEmbed.ts)
+// ----------------------------------------------------------------------------
+//
+//  Pour l'installation d'un jeu (ou la connexion), Gamer Room montre la VRAIE fenêtre du launcher au milieu
+//  de son panneau. La fenêtre reste une fenêtre normale du launcher : Gamer Room ne change ni son style ni
+//  son « parent », il la DÉPLACE seulement, juste au-dessus du hub.
+//
+//  ⚠️ Ne jamais en faire une fenêtre enfant du hub (SetParent) : essayé, Steam ferme ses petites fenêtres
+//  (« Installer ») en fermant leur fenêtre racine… qui était devenue Gamer Room (le hub se fermait), et les
+//  fenêtres de Steam étaient détruites avec le hub.
+
+/** Déplace la fenêtre (coin haut gauche en `left`, `top`, pixels réels) et la met juste au-dessus des autres, sans lui donner la main. */
+export function moveWindowOnTop(hwnd: Hwnd, left: number, top: number): void {
+  SetWindowPos(hwnd, null /* HWND_TOP */, left, top, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE)
+}
+
+/** La fenêtre est-elle agrandie (maximisée) ? */
+export function isMaximized(hwnd: Hwnd): boolean {
+  return Boolean(IsZoomed(hwnd))
+}
+
+/** Remet une fenêtre agrandie (maximisée) en taille normale, sans lui donner la main. */
+export function restoreWithoutFocus(hwnd: Hwnd): void {
+  ShowWindow(hwnd, SW_SHOWNOACTIVATE)
+}
+
+/** La fenêtre est-elle réduite (dans la barre des tâches) ? */
+export function isMinimized(hwnd: Hwnd): boolean {
+  return Boolean(IsIconic(hwnd))
+}
+
+/** Réduit une fenêtre (comme le bouton « _ »), sans donner la main à une autre fenêtre. */
+export function minimizeWithoutFocus(hwnd: Hwnd): void {
+  ShowWindow(hwnd, SW_SHOWMINNOACTIVE)
+}
+
+/**
+ * La fenêtre ressemble-t-elle à un écran d'accueil (« splash ») de launcher ? « Toujours au-dessus », sans
+ * barre de titre ni bordure redimensionnable. Ex. le Riot Client : petite fenêtre 1300×600 « toujours
+ * au-dessus » pendant 2-3 s, puis sa vraie fenêtre (avec barre de titre) la remplace.
+ * ⚠️ Gamer Room met lui-même « toujours au-dessus » la fenêtre de son panneau : à exclure par l'appelant.
+ */
+export function isSplashWindow(info: WindowInfo): boolean {
+  return (
+    (info.exStyle & WS_EX_TOPMOST_STYLE) !== 0 &&
+    (info.style & WS_CAPTION) !== WS_CAPTION &&
+    (info.style & WS_THICKFRAME) === 0
+  )
+}
+
+/** Change la taille d'une fenêtre (pixels réels) sans la déplacer, sans la passer devant ni lui donner la main. */
+export function resizeWindow(hwnd: Hwnd, width: number, height: number): void {
+  SetWindowPos(hwnd, null, 0, 0, width, height, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER)
+}
+
+/** Redonne à une fenêtre cette place et cette taille exactes (pixels réels), sans la passer devant ni lui donner la main. */
+export function setWindowRect(hwnd: Hwnd, rect: Rect): void {
+  SetWindowPos(
+    hwnd,
+    null,
+    rect.left,
+    rect.top,
+    rect.right - rect.left,
+    rect.bottom - rect.top,
+    SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER
+  )
+}
+
+/** Position actuelle d'une fenêtre (coordonnées écran, pixels réels). */
+export function getWindowScreenRect(hwnd: Hwnd): Rect {
+  return getWindowRect(hwnd)
+}
+
+/** Range une fenêtre tout en bas de la pile (derrière Gamer Room), sans la fermer. */
+export function sendToBack(hwnd: Hwnd): void {
+  SetWindowPos(hwnd, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE)
+}
+
+// ----------------------------------------------------------------------------
+//  9 ter. Barre des tâches de Windows (voir taskbar.ts)
+// ----------------------------------------------------------------------------
+//
+//  La barre des tâches est une fenêtre comme les autres, appartenant à l'Explorateur Windows :
+//  « Shell_TrayWnd » sur l'écran principal, « Shell_SecondaryTrayWnd » sur chaque autre écran.
+//  On peut la cacher / la remontrer avec ShowWindow. ⚠️ Elle reste cachée tant qu'on ne la remontre pas
+//  (même si Gamer Room plante) : taskbar.ts la remontre au démarrage et à la fermeture de l'appli.
+
+const SW_HIDE = 0
+const SW_SHOWNA = 8 // afficher sans lui donner la main
+
+/** Les fenêtres de la barre des tâches (une par écran). */
+function taskbarWindows(): Hwnd[] {
+  return listAllWindowHandles().filter((h) => isTaskbarWindow(h))
+}
+
+/** Cache (false) ou remontre (true) la barre des tâches sur tous les écrans. Ne touche à rien si elle y est déjà. */
+export function setTaskbarVisible(visible: boolean): void {
+  for (const h of taskbarWindows()) {
+    if (Boolean(IsWindowVisible(h)) !== visible) ShowWindow(h, visible ? SW_SHOWNA : SW_HIDE)
+  }
+}
+
+/** La fenêtre est-elle (un morceau de) la barre des tâches ? */
+export function isTaskbarWindow(hwnd: Hwnd): boolean {
+  const cls = getWindowClass(hwnd)
+  return cls === 'Shell_TrayWnd' || cls === 'Shell_SecondaryTrayWnd'
+}
+
+// Alerte de Windows (SetWinEventHook) : Windows nous PRÉVIENT au moment même où une fenêtre passe au
+// premier plan ou apparaît, au lieu qu'on aille regarder toutes les x ms. Sans ça, la barre des tâches
+// remontrée par Windows (quand un launcher prend la main) restait visible jusqu'à la vérification suivante.
+// Le message arrive dans le fil principal d'Electron (« hors contexte » : rien n'est injecté dans les autres
+// programmes), qui le traite entre deux autres tâches.
+const WinEventProc = koffi.proto(
+  'void __stdcall WinEventProc(void *hook, uint32 event, void *hwnd, int32 idObject, int32 idChild, uint32 thread, uint32 time)'
+)
+const SetWinEventHook = user32.func(
+  'void * __stdcall SetWinEventHook(uint32 eventMin, uint32 eventMax, void *hmod, WinEventProc *cb, uint32 pid, uint32 thread, uint32 flags)'
+)
+const EVENT_SYSTEM_FOREGROUND = 0x0003 // une fenêtre passe au premier plan
+const EVENT_OBJECT_SHOW = 0x8002 // une fenêtre (ou un élément) apparaît
+const OBJID_WINDOW = 0 // l'événement concerne la fenêtre elle-même (pas un bouton à l'intérieur)
+const WINEVENT_OUTOFCONTEXT = 0x0000
+const WINEVENT_SKIPOWNPROCESS = 0x0002 // pas les fenêtres de Gamer Room
+
+/** Gardés ici pour toujours : si JavaScript les jetait, Windows appellerait une fonction qui n'existe plus. */
+const keptCallbacks: unknown[] = []
+
+/**
+ * Prévient `listener` dès qu'une fenêtre passe au premier plan (`foreground`) ou dès que la barre des tâches
+ * réapparaît (`taskbar-shown`). À appeler une seule fois.
+ */
+export function watchForegroundAndTaskbar(listener: (event: 'foreground' | 'taskbar-shown') => void): void {
+  // ⚠️ Windows peut nous prévenir AU MILIEU d'un de nos propres appels (ex. SetForegroundWindow du hub : le
+  // changement de premier plan arrive pendant l'appel). Faire d'autres appels Windows à ce moment-là, en
+  // cascade, faisait s'arrêter Gamer Room net. On note seulement l'événement, et le travail se fait juste
+  // après (setImmediate), une fois l'appel en cours terminé. Plusieurs événements d'affilée = un seul travail.
+  let pending: 'foreground' | 'taskbar-shown' | null = null
+  const later = (event: 'foreground' | 'taskbar-shown'): void => {
+    if (pending) return
+    pending = event
+    setImmediate(() => {
+      const e = pending
+      pending = null
+      if (e) listener(e)
+    })
+  }
+  const onForeground = koffi.register((_hook: unknown, _event: number, hwnd: Hwnd | null) => {
+    if (hwnd !== null) later('foreground')
+  }, koffi.pointer(WinEventProc))
+  // Des fenêtres apparaissent sans arrêt sur le PC : on filtre vite (fenêtre elle-même + classe de la barre)
+  const onShow = koffi.register((_hook: unknown, _event: number, hwnd: Hwnd | null, idObject: number) => {
+    if (hwnd !== null && idObject === OBJID_WINDOW && isTaskbarWindow(hwnd)) later('taskbar-shown')
+  }, koffi.pointer(WinEventProc))
+  keptCallbacks.push(onForeground, onShow)
+  // (Premier plan : aussi les fenêtres de Gamer Room, pour savoir tout de suite qu'on y est revenu)
+  SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, null, onForeground, 0, 0, WINEVENT_OUTOFCONTEXT)
+  SetWinEventHook(EVENT_OBJECT_SHOW, EVENT_OBJECT_SHOW, null, onShow, 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS)
+}
+
+const EVENT_OBJECT_DESTROY = 0x8001 // une fenêtre est détruite (fermée)
+const EVENT_OBJECT_HIDE = 0x8003 // une fenêtre est cachée
+
+/**
+ * Prévient `listener` dès qu'une fenêtre (d'un autre programme) se ferme ou se cache. Sert au panneau
+ * (launcherEmbed.ts) : la croix de Steam → le panneau se ferme aussitôt, au lieu de laisser un cadre vide.
+ * Comme pour watchForegroundAndTaskbar : le travail se fait juste après (setImmediate), jamais en cascade.
+ * À appeler une seule fois.
+ */
+export function watchWindowsGone(listener: (hwnd: Hwnd) => void): void {
+  const gone = new Set<bigint>()
+  const onGone = koffi.register((_hook: unknown, _event: number, hwnd: Hwnd | null, idObject: number) => {
+    if (hwnd === null || idObject !== OBJID_WINDOW) return
+    if (gone.size === 0) {
+      setImmediate(() => {
+        const list = [...gone]
+        gone.clear()
+        for (const h of list) listener(h)
+      })
+    }
+    gone.add(BigInt(hwnd))
+  }, koffi.pointer(WinEventProc))
+  keptCallbacks.push(onGone)
+  const flags = WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS
+  SetWinEventHook(EVENT_OBJECT_DESTROY, EVENT_OBJECT_DESTROY, null, onGone, 0, 0, flags)
+  SetWinEventHook(EVENT_OBJECT_HIDE, EVENT_OBJECT_HIDE, null, onGone, 0, 0, flags)
+}
+
+
+/**
+ * Prévient `listener` dès qu'une fenêtre (d'un autre programme) apparaît. Sert à splashGuard.ts : l'écran
+ * d'accueil « toujours au-dessus » d'un launcher (Riot) passait devant le rideau le temps d'une
+ * vérification ; là, il est remis derrière tout de suite. Même règle : travail juste après (setImmediate).
+ * À appeler une seule fois.
+ */
+export function watchWindowsShown(listener: (hwnd: Hwnd) => void): void {
+  const shown = new Set<bigint>()
+  const onShown = koffi.register((_hook: unknown, _event: number, hwnd: Hwnd | null, idObject: number) => {
+    if (hwnd === null || idObject !== OBJID_WINDOW) return
+    if (shown.size === 0) {
+      setImmediate(() => {
+        const list = [...shown]
+        shown.clear()
+        for (const h of list) listener(h)
+      })
+    }
+    shown.add(BigInt(hwnd))
+  }, koffi.pointer(WinEventProc))
+  keptCallbacks.push(onShown)
+  SetWinEventHook(EVENT_OBJECT_SHOW, EVENT_OBJECT_SHOW, null, onShown, 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS)
 }
 
 // ----------------------------------------------------------------------------

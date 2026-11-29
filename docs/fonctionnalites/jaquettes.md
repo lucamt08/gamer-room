@@ -1,0 +1,83 @@
+# Jaquettes (SteamGridDB)
+
+**Mots-clés :** image, cover, couverture, boîte, SteamGridDB, clé API, recherche de jaquette, nom officiel,
+faute de frappe, abréviation, cover://, cache des images
+
+**Fichiers :**
+[steamgriddb.ts](../../src/main/steamgriddb.ts) ·
+[gameNames.ts](../../src/main/gameNames.ts) ·
+[covers.ts](../../src/main/covers.ts) ·
+[CoverPicker.tsx](../../src/renderer/src/components/CoverPicker.tsx) ·
+[settings.ts](../../src/main/settings.ts)
+
+## En une phrase
+
+Gamer Room cherche le jeu sur **SteamGridDB** (un site communautaire de jaquettes), télécharge l'image une seule
+fois dans le dossier de l'appli, et l'affiche sur la boîte. Si le nom est bizarre, il essaie tout seul d'autres
+orthographes.
+
+## Ce que voit le joueur
+
+- **Automatiquement** : après l'ajout d'un jeu, la jaquette arrive toute seule, et le jeu est renommé avec son nom
+  officiel (« HorizonForbiddenWest_x64 » devient « Horizon Forbidden West »).
+- **À la main** : bouton « Jaquette » (touche `C`, bouton X / Carré). Étape 1 : choisir le bon jeu dans les
+  résultats. Étape 2 : choisir l'image parmi celles proposées.
+- **Sans clé SteamGridDB** : les boîtes restent d'une couleur unie (calculée à partir du nom du jeu).
+
+## Comment ça marche
+
+### La clé API
+
+Chaque utilisateur a **sa propre clé** SteamGridDB (gratuite : steamgriddb.com → Préférences → API), collée dans
+les Paramètres. Elle est rangée dans `settings.json` sur le PC, **jamais** dans le code ni dans Git.
+
+### La recherche automatique (`autoCover`)
+
+```mermaid
+flowchart TD
+    A["Jeu ajouté"] --> B{"Jeu Steam ?"}
+    B -- oui --> C["On demande directement<br/>par son numéro Steam (exact)"]
+    B -- non --> D["Recherche par le nom"]
+    D --> E{"Trouvé ?"}
+    E -- non --> F["Autres orthographes<br/>(gameNames.ts)"]
+    F --> G["Autres noms possibles :<br/>carte d'identité du .exe,<br/>nom du dossier"]
+    E -- "oui, sûr" --> H["1re jaquette appliquée<br/>+ nom officiel"]
+    G -- "sûr" --> H
+    E -- "plusieurs possibles" --> I["L'interface demande<br/>au joueur de choisir"]
+    G -- "rien" --> J["Boîte de couleur unie"]
+```
+
+### Retrouver le bon nom ([gameNames.ts](../../src/main/gameNames.ts))
+
+Les noms de fichiers ne ressemblent souvent pas au nom du jeu. Ce fichier propose jusqu'à 8 orthographes
+« nettoyées » à essayer l'une après l'autre :
+
+- enlever les mots techniques : `x64`, `win64`, `shipping`, `dx12`, `launcher`… ;
+- enlever les mots d'édition : *GOTY*, *Deluxe*, *Remastered*, *Definitive*… ;
+- remplacer les abréviations : `RE` → Resident Evil, `GTA` → Grand Theft Auto, `TLOU` → The Last of Us… ;
+- séparer les mots collés : `HorizonForbiddenWest` → « Horizon Forbidden West » ;
+- essayer le chiffre romain : « Grand Theft Auto 5 » → « Grand Theft Auto V ».
+
+Ensuite, les résultats sont triés du plus ressemblant au moins ressemblant. Si un nom est vraiment générique
+(« launcher », « game », « start »), il n'est jamais utilisé seul.
+
+### Le cache des images ([covers.ts](../../src/main/covers.ts))
+
+- L'image est téléchargée **une seule fois** dans `%APPDATA%\Gamer Room\covers\`.
+- L'interface l'affiche avec une adresse spéciale : `cover://img/<fichier>`.
+
+::: tip Pourquoi une adresse spéciale ?
+Pour la sécurité, l'interface n'a pas le droit de lire les fichiers du disque (`file://`). Le protocole
+`cover://` ne donne accès **qu'au** dossier des jaquettes. Il envoie aussi une autorisation spéciale
+(`Access-Control-Allow-Origin`) dont l'étagère 3D a besoin pour transformer l'image en texture.
+:::
+
+## Pièges et choses à savoir
+
+- **Clé refusée (erreur 401)** : la clé est fausse ou a été changée sur le site.
+- Un jeu qui porte le nom de son **launcher** (« Longshot ») est recherché avec les noms du vrai jeu d'abord.
+- Le nom officiel n'est appliqué que si le résultat est **sûr**. Sinon, c'est le joueur qui choisit.
+
+## Pour aller plus loin
+
+- [Ajouter un jeu à la main](./ajouter-un-jeu-a-la-main.md) · [L'étagère 3D](./etagere-3d.md)

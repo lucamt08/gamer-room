@@ -1,0 +1,48 @@
+# GitHub Action : rappel de documentation sur chaque Pull Request.
+#
+# Elle regarde les fichiers de src/ modifiés par la PR, retrouve les pages de docs/ qui les expliquent
+# (scripts/docs-check.mjs) et laisse UN commentaire sur la PR (mis à jour à chaque nouveau push).
+# Ce n'est qu'un rappel : elle ne bloque jamais la fusion.
+
+name: Rappel documentation
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+# Lire le code, écrire un commentaire sur la PR
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  docs-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le code (avec l'historique, pour comparer avec la branche de base)
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Installer Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+
+      - name: Chercher les pages à relire
+        run: |
+          git diff --name-only "origin/${{ github.base_ref }}...HEAD" > changed.txt
+          node scripts/docs-check.mjs $(cat changed.txt) > message.md
+          cat message.md
+
+      - name: Écrire (ou mettre à jour) le commentaire sur la PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          if [ ! -s message.md ]; then
+            echo "Pas de code modifié : pas de commentaire."
+            exit 0
+          fi
+          # Un seul commentaire par PR : on modifie le dernier commentaire de l'action s'il existe, sinon on en crée un
+          gh pr comment "$PR" --body-file message.md --edit-last --create-if-none

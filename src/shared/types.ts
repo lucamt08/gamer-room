@@ -134,6 +134,35 @@ export interface SteamGameEntry {
 /** Avancement des téléchargements Steam en cours : id du jeu (Gamer Room) → pourcentage (0 à 100). */
 export type InstallProgress = Record<string, number>
 
+/**
+ * Panneau « fenêtre dans Gamer Room » : la vraie fenêtre d'un autre programme (launcher, question pendant un
+ * lancement…) est montrée au milieu d'un panneau du hub ou de l'écran de chargement (voir main/launcherEmbed.ts).
+ */
+export interface LauncherPanelState {
+  open: boolean
+  /** Titre du panneau, ex. « Steam · Shadow of War », « Steam · Téléchargements » */
+  title: string
+  /** Nom du programme (Steam, Epic Games…), pour « C'est la vraie fenêtre de … » et « Ouverture de … » */
+  store: string
+  /** Bouton « Fermer » (Échap / B) proposé ? (Pas pour une question qui bloque un lancement : il faut y répondre) */
+  canClose: boolean
+  /** Bouton « Ouvrir à part » proposé ? */
+  canDetach: boolean
+  /** 'waiting' : on attend que la fenêtre du launcher s'ouvre ; 'embedded' : elle est dans le panneau */
+  phase: 'waiting' | 'embedded'
+  /** Taille d'origine de la fenêtre du launcher, en pixels réels (0 tant qu'on attend) */
+  width: number
+  height: number
+}
+
+/** Emplacement de la fenêtre du launcher dans l'interface (pixels CSS, depuis le coin haut gauche de la page). */
+export interface PanelSlot {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
 /** Les champs qu'on peut modifier depuis l'écran "Modifier". */
 export type GamePatch = Partial<Pick<Game, 'name' | 'args' | 'forceFullscreen' | 'skipLauncher' | 'playtimeSeconds' | 'fwsModule'>>
 
@@ -247,6 +276,25 @@ export type AutoCoverResult =
   | { status: 'no-key' }
   | { status: 'error'; message: string }
 
+/**
+ * Ce qu'affiche le rideau des transitions (voir main/curtain.ts et renderer CurtainApp.tsx) :
+ *  - 'launch' : l'écran de chargement du jeu, en direct (étapes, « Afficher le launcher », % de mise à jour) ;
+ *  - 'return' : « Retour à Gamer Room… » (on quitte le jeu, ou on rouvre le hub pendant la partie) ;
+ *  - 'resume' : « Reprise du jeu… » (on retourne au jeu depuis le hub) ;
+ *  - 'launcher' : « Ouverture de Steam… » (bouton Installer : le launcher ouvre ses fenêtres derrière, voir
+ *    main/launcherEmbed.ts).
+ */
+export interface CurtainContent {
+  mode: 'launch' | 'return' | 'resume' | 'launcher'
+  game: Game | null
+  /** Rideau en fond derrière le jeu : tout est figé, rien ne se dessine (rien sur la carte graphique). */
+  still?: boolean
+  /** Numéro à renvoyer une fois dessiné (voir main/paintAck.ts). */
+  paintId?: number
+  /** Texte à afficher à la place du texte habituel (ex. « Ouverture de Steam… » sans jeu précis) */
+  text?: string
+}
+
 /** État du jeu en cours, envoyé à l'interface. */
 export interface RunningState {
   running: boolean
@@ -261,6 +309,20 @@ export interface RunningState {
    *  - 'closing'  : « Quitter le jeu » du menu en jeu : écran « Retour à Gamer Room… » pendant que le jeu se ferme.
    */
   phase?: 'flawless' | 'battlenet' | 'starting' | 'launcher' | 'playing' | 'closing'
+  /**
+   * Le lancement semble attendre le joueur (voir launchActivity.ts) :
+   *  - 'launcher'    : plus rien ne bouge depuis quelques secondes, une fenêtre attend sûrement une réponse
+   *                    (connexion, mise à jour, question…) : « Afficher le launcher » est mis en avant ;
+   *  - 'steam-login' : Steam est ouvert mais personne n'y est connecté : sa fenêtre est affichée.
+   */
+  waiting?: 'launcher' | 'steam-login'
+  /**
+   * Jeu Epic / Battle.net / Riot : le magasin télécharge en ce moment, sûrement une mise à jour du jeu
+   * (Steam, lui, donne un pourcentage : voir InstallProgress). Voir StoreDownloadWatch (main/launchActivity.ts).
+   */
+  storeUpdating?: boolean
+  /** Numéro à renvoyer une fois cet état dessiné à l'écran (voir main/paintAck.ts). */
+  paintId?: number
   /** Message court pour l'utilisateur (ex. "Plein écran appliqué"). */
   message?: string
   /** Le jeu à jour, quand le lancement a appris quelque chose (vrai .exe, nouveau nom, jaquette…). */

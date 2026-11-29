@@ -16,6 +16,11 @@ export const IPC = {
   steamListGames: 'steam:list',
   steamAddGames: 'steam:add',
   installGame: 'game:install', // Steam ou Epic : ouvre l'installation dans le magasin
+  openDownloads: 'game:open-downloads', // Téléchargement en cours : ouvre la page des téléchargements de Steam
+  // Panneau « launcher dans Gamer Room » (la vraie fenêtre du launcher affichée dans le hub)
+  launcherPanelState: 'launcher-panel:state', // main → renderer
+  launcherPanelSlot: 'launcher-panel:slot', // emplacement réservé à la fenêtre
+  launcherPanelClose: 'launcher-panel:close', // fermer le panneau (fenêtre rangée derrière ou ouverte à part)
 
   // Jeux du PC hors Steam (Epic, Battle.net, GOG, jeux sans launcher)
   pcListGames: 'pc:list',
@@ -23,6 +28,7 @@ export const IPC = {
   pcAddFolder: 'pc:add-folder',
 
   steamInstallProgress: 'steam:install-progress', // main → renderer (téléchargements en cours)
+  getInstallProgress: 'steam:get-install-progress', // renderer → main : où en sont les téléchargements (à l'ouverture)
   gameInfo: 'game:info', // fiche du jeu (Steam ou Wikipédia) + succès Steam (panneau de détails)
 
   // Lancement
@@ -30,6 +36,8 @@ export const IPC = {
   killGame: 'game:kill',
   resumeGame: 'game:resume', // « Reprendre le jeu » : cache le hub et remet le jeu devant
   showLauncher: 'game:show-launcher', // « Afficher le launcher » de l'écran de chargement
+  curtainContent: 'curtain:content', // main → rideau : ce qu'il doit afficher (voir main/curtain.ts)
+  painted: 'window:painted', // interface → main : l'état numéro X est dessiné à l'écran (voir main/paintAck.ts)
   runningState: 'game:state', // main → renderer
 
   // SteamGridDB

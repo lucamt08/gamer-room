@@ -54,6 +54,51 @@ export function isPublisherLauncherExe(exe: string | null | undefined): boolean 
   return isKnownLauncherExe(exe) && !STORE_CLIENT_EXES.test(basename(exe!)) && !isAntiCheatExe(exe)
 }
 
+/** Ce .exe est-il Steam lui-même (steam.exe, ou steamwebhelper.exe qui dessine ses fenêtres) ? */
+export function isSteamClientExe(exe: string | null | undefined): boolean {
+  return !!exe && /^(steam|steamwebhelper)\.exe$/i.test(basename(exe))
+}
+
+/**
+ * Les programmes de chaque magasin : ceux qui dessinent ses fenêtres, et ceux qui téléchargent ses jeux.
+ *  - Steam : steam.exe télécharge, steamwebhelper.exe dessine ;
+ *  - Epic : EpicGamesLauncher.exe télécharge, EpicWebHelper.exe dessine ;
+ *  - Battle.net : Battle.net.exe dessine, Agent.exe (rangé dans …\Battle.net\Agent\) télécharge ;
+ *  - Riot : « Riot Client.exe » / RiotClientUx.exe dessinent, RiotClientServices.exe télécharge.
+ * `downloader` regarde le chemin COMPLET (« Agent.exe » tout court pourrait être n'importe quel programme).
+ */
+const STORE_PROGRAMS = [
+  { store: 'Steam', windows: /^(steam|steamwebhelper)\.exe$/i, downloader: /(^|[\\/])steam\.exe$/i },
+  {
+    store: 'Epic Games',
+    windows: /^(epicgameslauncher|epicwebhelper)\.exe$/i,
+    downloader: /(^|[\\/])epicgameslauncher\.exe$/i
+  },
+  { store: 'Battle.net', windows: /^battle\.net\.exe$/i, downloader: /battle\.net[\\/]agent[\\/](.+[\\/])?agent\.exe$/i },
+  {
+    store: 'Riot Client',
+    windows: /^(riot client|riotclientux|riotclientservices)\.exe$/i,
+    downloader: /(^|[\\/])riotclientservices\.exe$/i
+  }
+] as const
+
+/** Le magasin dont ce .exe dessine les fenêtres (même nom que storeName(), shared/launch.ts), ou null. */
+export function storeOfWindowExe(exe: string | null | undefined): string | null {
+  if (!exe) return null
+  const name = basename(exe)
+  return STORE_PROGRAMS.find((p) => p.windows.test(name))?.store ?? null
+}
+
+/** Ce .exe dessine-t-il les fenêtres de ce magasin (nom donné par storeName(), shared/launch.ts) ? */
+export function isWindowExeOfStore(store: string, exe: string | null | undefined): boolean {
+  return !!exe && storeOfWindowExe(exe) === store
+}
+
+/** Ce programme (chemin complet) télécharge-t-il les jeux de ce magasin ? */
+export function isDownloaderOfStore(store: string, exePath: string | null | undefined): boolean {
+  return !!exePath && !!STORE_PROGRAMS.find((p) => p.store === store)?.downloader.test(exePath)
+}
+
 /** Ce .exe (nom ou chemin complet) est-il un launcher connu (magasin, éditeur ou anti-triche) ? */
 export function isKnownLauncherExe(exe: string | null | undefined): boolean {
   return !!exe && (LAUNCHER_EXES.test(basename(exe)) || isAntiCheatExe(exe))
