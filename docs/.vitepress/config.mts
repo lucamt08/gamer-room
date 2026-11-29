@@ -141,7 +141,10 @@ export default withMermaid(
         },
         {
           text: 'Contribuer',
-          items: [{ text: 'Tenir la doc à jour', link: '/tenir-la-doc-a-jour' }]
+          items: [
+            { text: 'Tenir la doc à jour', link: '/tenir-la-doc-a-jour' },
+            { text: 'Tickets de bugs', link: '/tickets-de-bugs' }
+          ]
         }
       ],
 

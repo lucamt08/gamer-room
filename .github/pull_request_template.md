@@ -4,7 +4,8 @@
 
 ## Pourquoi
 
-<!-- Le problème de départ (un jeu, un launcher, un bug…). -->
+<!-- Le problème de départ (un jeu, un launcher, un bug…).
+     Si cette PR corrige un ticket, écrire « Corrige #12 » : le ticket se fermera tout seul au merge. -->
 
 ## Comment ça marche
 

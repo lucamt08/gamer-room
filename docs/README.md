@@ -18,6 +18,7 @@ La **recherche** (en haut, ou `Ctrl + K`) trouve une page avec un mot incomplet,
 | Comprendre une fonctionnalité précise | Une page de la liste ci-dessous |
 | Savoir **pourquoi** c'est fait comme ça | [Les décisions](./decisions/README.md) |
 | Savoir comment garder la doc à jour | [Tenir la doc à jour](./tenir-la-doc-a-jour.md) |
+| Noter un bug ou en corriger un | [Tickets de bugs](./tickets-de-bugs.md) |
 
 ## Les fonctionnalités expliquées
 
