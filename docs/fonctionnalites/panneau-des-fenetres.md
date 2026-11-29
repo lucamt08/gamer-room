@@ -9,7 +9,13 @@ CLUF, page des téléchargements Steam, Ouvrir à part, Échap pour fermer, SetP
 [launchDialogs.ts](../../src/main/launchDialogs.ts) ·
 [windowManager.ts](../../src/main/windowManager.ts) ·
 [App.tsx](../../src/renderer/src/App.tsx) ·
-[CurtainApp.tsx](../../src/renderer/src/components/CurtainApp.tsx)
+[CurtainApp.tsx](../../src/renderer/src/components/CurtainApp.tsx) ·
+[panelGamepad.ts](../../src/main/panelGamepad.ts) ·
+[padCursor.ts](../../src/main/padCursor.ts) ·
+[highlight.ts](../../src/main/highlight.ts) ·
+[snapTargets.ts](../../src/main/snapTargets.ts) ·
+[windowButtons.ts](../../src/main/windowButtons.ts) ·
+[cursorMover.ts](../../src/main/cursorMover.ts)
 
 ## En une phrase
 
@@ -69,7 +75,33 @@ Les fenêtres ouvertes pendant le panneau sont fermées avec lui (comme un clic 
 près de l'horloge **sans se quitter** : un téléchargement continue. Sinon, chaque « Installer » laissait des fenêtres
 en arrière-plan qui s'accumulaient.
 
+### La manette dans le panneau
+
+Les fenêtres des autres programmes ne savent pas lire une manette. Pire : la fenêtre « Installer » de Steam
+**ignore aussi le clavier** (ni Tab, ni les flèches, ni Échap) et **ne laisse pas lire ses boutons**
+(l'accessibilité y est coupée). Seule la souris marche. [panelGamepad.ts](../../src/main/panelGamepad.ts) propose
+donc trois façons de faire, en même temps :
+
+| Façon | Comment |
+| --- | --- |
+| **Souris** | Stick gauche = curseur (déplacé ≈ 250 fois/s par un fil à part, `cursorWorker.ts`), A = clic, X = clic droit, stick droit = molette |
+| **Gros boutons** | Les boîtes de Windows et les fenêtres « lisibles » (UI Automation) : leurs boutons sont lus ([windowButtons.ts](../../src/main/windowButtons.ts)) et recopiés en gros sous la fenêtre. La croix choisit, A appuie |
+| **Croix qui s'accroche** | Fenêtre illisible (Steam) : Gamer Room prend une **photo** de la fenêtre et y repère ce qui ressemble à un bouton ([snapTargets.ts](../../src/main/snapTargets.ts)). La croix saute d'un élément à l'autre |
+
+Pendant ce temps, le curseur de Windows est **invisible** ([padCursor.ts](../../src/main/padCursor.ts)) : un cadre
+lumineux entoure l'élément visé ([highlight.ts](../../src/main/highlight.ts)).
+
 ## Pièges et choses à savoir
+
+- **Le curseur de Windows est remplacé pour TOUT le PC** (`SetSystemCursor`), pas seulement dans Gamer Room. Il faut
+  toujours le remettre (`restoreSystemCursors`) : à la vraie souris, à la fermeture du panneau, de l'appli, et au
+  démarrage (au cas où l'appli aurait planté avec le curseur invisible).
+- **Un curseur tout transparent doit avoir un masque à 1** : sinon Windows dessine un carré noir à la place.
+- **Le cadre lumineux est exclu des photos** (`setContentProtection`) : sinon `snapTargets.ts` le prenait pour un
+  bouton de la fenêtre.
+- **Pendant le panneau, le hub est lui aussi « toujours au-dessus »** (juste sous la fenêtre montrée). Avant, fermer
+  la petite fenêtre de Steam par **sa propre croix** donnait la main à la grande fenêtre de Steam, qui passait devant
+  Gamer Room une fraction de seconde. Un clic sur la croix (coin en haut à droite) est traité comme Échap.
 
 ::: danger Jamais de SetParent
 On aurait pu faire de la fenêtre de Steam une « fenêtre enfant » de Gamer Room (`SetParent`). Essayé : Steam ferme

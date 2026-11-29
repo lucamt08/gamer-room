@@ -181,6 +181,9 @@ leur dossier est calculée en arrière-plan et les jaquettes sont cherchées che
   `CATALOG`, écrite à la main.
 - **GOG** : la détection existe, mais n'a pas encore été testée sur un vrai PC avec des jeux GOG.
 - **Microsoft Store / Xbox** : ces jeux sont ignorés (leurs dossiers sont protégés par Windows).
+- **Ouvrir un lien de launcher** (`com.epicgames.launcher://…`) : avec `rundll32.exe url.dll,FileProtocolHandler`
+  ou `shell.openExternal`, **jamais avec `explorer.exe`**. Lancé par un programme, explorer ignore le lien et ouvre
+  le dossier Documents à la place.
 
 ## Pour aller plus loin
 
