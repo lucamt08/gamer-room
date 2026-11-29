@@ -19,7 +19,7 @@ retire l'option « administrateur » qui bloquerait le lancement, puis cherche l
 ## Ce que voit le joueur
 
 - Il **glisse** un `.exe` ou un raccourci sur la fenêtre de Gamer Room, ou il clique sur « + Ajouter » en haut
-  (touche `A`, bouton Select / Share de la manette) et choisit le fichier.
+  (ou touche `A` au clavier) et choisit le fichier. Pas de bouton de manette : choisir un fichier demande une souris.
 - La boîte apparaît sur l'étagère, d'abord avec une couleur unie, puis avec sa jaquette quelques secondes plus tard.
 
 ## Comment ça marche

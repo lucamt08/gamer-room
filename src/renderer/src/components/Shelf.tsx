@@ -22,6 +22,10 @@ import { ShelfScene } from '../shelf3d/ShelfScene'
 
 interface Props {
   games: Game[]
+  /** La bibliothèque affichée (voir shared/libraries.ts) : quand elle change, l'étagère saute au jeu choisi. */
+  libraryId: string
+  /** Tous les jeux, toutes bibliothèques confondues : leurs boîtes sont préparées à l'avance. */
+  allGames: Game[]
   selectedIndex: number
   onSelect: (index: number) => void
   /** Clic sur la boîte du centre : ouvre le panneau de détails de ce jeu (voir GameDetails.tsx). */
@@ -35,10 +39,35 @@ interface Props {
   checkedIds?: Set<string>
   /** Mode sélection : clic sur une boîte. */
   onToggle?: (index: number) => void
+  /** Mur de jaquettes affiché (vue d'ensemble, voir ShelfScene.setGridMode) ? */
+  grid: boolean
+  /** Ordre des jeux dans le mur : gridOrder[case] = numéro du jeu (ex. A → Z). */
+  gridOrder: number[]
+  /** Mur : clic sur une boîte (on revient au carrousel sur ce jeu). */
+  onGridPick: (index: number) => void
+  /** Ctrl + molette : true = passer au mur (dézoomer), false = revenir au carrousel. */
+  onZoom: (out: boolean) => void
+  /** Nombre de colonnes du mur, à chaque changement de taille de la fenêtre. */
+  onGridColumns: (columns: number) => void
 }
 
 const Shelf = forwardRef<HTMLDivElement, Props>(function Shelf(
-  { games, selectedIndex, onSelect, onOpen, scroll, checkedIds, onToggle },
+  {
+    games,
+    libraryId,
+    allGames,
+    selectedIndex,
+    onSelect,
+    onOpen,
+    scroll,
+    checkedIds,
+    onToggle,
+    grid,
+    gridOrder,
+    onGridPick,
+    onZoom,
+    onGridColumns
+  },
   ref
 ) {
   // Jeu visé par la molette / le glisser. On le garde à part car plusieurs mouvements
@@ -52,6 +81,9 @@ const Shelf = forwardRef<HTMLDivElement, Props>(function Shelf(
   const probe = useRef<HTMLDivElement>(null)
   const scene = useRef<ShelfScene | null>(null)
   const empty = games.length === 0
+  // (gardé dans une ref : la fonction de redimensionnement ci-dessous est créée une seule fois)
+  const columnsChanged = useRef(onGridColumns)
+  columnsChanged.current = onGridColumns
 
   // Création de la scène 3D, et mise à la bonne taille quand la fenêtre change
   useEffect(() => {
@@ -66,6 +98,7 @@ const Shelf = forwardRef<HTMLDivElement, Props>(function Shelf(
       const height = stageHeight + boxHeight * 0.6
       canvas.current!.style.height = `${height}px`
       shelf.setSize(stage.current!.clientWidth, height, stageHeight, boxWidth)
+      columnsChanged.current(shelf.gridColumns)
     }
     resize()
     const observer = new ResizeObserver(resize)
@@ -102,9 +135,30 @@ const Shelf = forwardRef<HTMLDivElement, Props>(function Shelf(
     scene.current?.setSelected(selectedIndex)
   }, [selectedIndex, empty])
 
+  // Mur de jaquettes : ordre des cases (avant les jeux : la scène en a besoin pour se placer), puis le mode
   useEffect(() => {
-    scene.current?.setGames(games)
-  }, [games, empty])
+    scene.current?.setGridOrder(gridOrder)
+  }, [gridOrder, empty])
+  useEffect(() => {
+    if (grid) momentum.stop()
+    scene.current?.setGridMode(grid)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [grid, empty])
+
+  // Changement de bibliothèque : l'étagère se place directement sur le jeu choisi (sans défiler)
+  const shownLibrary = useRef(libraryId)
+  useEffect(() => {
+    const libraryChanged = shownLibrary.current !== libraryId
+    shownLibrary.current = libraryId
+    if (libraryChanged) momentum.stop()
+    scene.current?.setGames(games, libraryChanged)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [games, libraryId, empty])
+
+  // Boîtes des autres bibliothèques préparées à l'avance (changement de bibliothèque immédiat)
+  useEffect(() => {
+    scene.current?.prepare(allGames)
+  }, [allGames, empty])
 
   // Mode sélection : cases à cocher dessinées sur les jaquettes (voir ShelfScene.setChecked)
   useEffect(() => {
@@ -146,7 +200,26 @@ const Shelf = forwardRef<HTMLDivElement, Props>(function Shelf(
    * tournée vite ne fait passer que peu de jeux, mais c'est bien un « coup de molette ».
    * (Quand on tourne très vite, Chromium regroupe plusieurs crans en un seul événement : d'où ce comptage.)
    */
+  // Mur de jaquettes : la molette avance d'une rangée par cran (dans l'ordre du mur)
+  const gridWheel = useRef(0)
+  const onGridWheel = (event: WheelEvent<HTMLDivElement>): void => {
+    gridWheel.current += event.deltaY * (event.deltaMode === 1 ? 40 : event.deltaMode === 2 ? 800 : 1)
+    const rows = Math.trunc(gridWheel.current / 100)
+    if (rows === 0) return
+    gridWheel.current -= rows * 100
+    const columns = scene.current?.gridColumns ?? 1
+    const slot = gridOrder.indexOf(selectedIndex)
+    const next = Math.min(games.length - 1, Math.max(0, slot + rows * columns))
+    if (next !== slot && gridOrder[next] !== undefined) onSelect(gridOrder[next])
+  }
+
   const onWheel = (event: WheelEvent<HTMLDivElement>): void => {
+    // Ctrl + molette : dézoomer (mur de jaquettes) / zoomer (carrousel), comme dans un navigateur
+    if (event.ctrlKey) {
+      if (event.deltaY !== 0) onZoom(event.deltaY > 0)
+      return
+    }
+    if (grid) return onGridWheel(event)
     wheelScroll(event)
     const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY
     const notches = (delta * (event.deltaMode === 1 ? 40 : event.deltaMode === 2 ? 800 : 1)) / 100
@@ -179,7 +252,7 @@ const Shelf = forwardRef<HTMLDivElement, Props>(function Shelf(
     }, 130)
   }
   const drag = useDragScroll({
-    enabled: scroll.dragScroll,
+    enabled: scroll.dragScroll && !grid, // (pas de glisser dans le mur de jaquettes)
     sensitivity: scroll.dragSensitivity,
     moveBy,
     // L'étagère suit le curseur entre deux crans (sinon elle avance par à-coups)
@@ -216,7 +289,7 @@ const Shelf = forwardRef<HTMLDivElement, Props>(function Shelf(
         if (typeof ref === 'function') ref(element)
         else if (ref) ref.current = element
       }}
-      className="cf-stage"
+      className={`cf-stage${grid ? ' cf-grid' : ''}`}
       onWheel={onWheel}
       {...drag}
       onPointerMove={(event) => {
@@ -251,6 +324,8 @@ const Shelf = forwardRef<HTMLDivElement, Props>(function Shelf(
           // (un clic qui termine un glisser est annulé avant d'arriver ici, voir useDragScroll.ts)
           const index = scene.current?.hitTest(event.clientX, event.clientY) ?? -1
           if (index < 0) return
+          // Mur de jaquettes : on revient au carrousel sur le jeu cliqué
+          if (grid) return onGridPick(index)
           // Mode sélection : on coche / décoche la boîte (et on la met au centre).
           // Sinon : clic sur le jeu du centre = ses détails, clic sur un jeu de côté = on le met au centre.
           if (checkedIds && onToggle) onToggle(index)

@@ -19,7 +19,7 @@ description (venant de Steam, ou de Wikipédia s'il n'est pas sur Steam) et, pou
 
 ## Ce que voit le joueur
 
-- Ouverture : clic sur la boîte du centre, touche `I`, ou bouton RB / R1.
+- Ouverture : clic sur la boîte du centre, touche `I`, ou bouton View / Share de la manette.
 - **À gauche** : la jaquette et les boutons Jouer, Modifier, Jaquette.
 - **À droite** :
   - pour tous les jeux : d'où il vient (Steam, Epic…), temps de jeu, dernière partie, taille ;

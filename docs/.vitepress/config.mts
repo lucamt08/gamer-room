@@ -88,6 +88,8 @@ export default withMermaid(
           text: 'Le hub',
           items: [
             { text: "L'étagère 3D", link: '/fonctionnalites/etagere-3d' },
+            { text: 'Bibliothèques (onglets)', link: '/fonctionnalites/bibliotheques' },
+            { text: 'Mur de jaquettes', link: '/fonctionnalites/mur-de-jaquettes' },
             { text: 'Navigation : clavier, souris, manette', link: '/fonctionnalites/navigation' },
             { text: 'Panneau de détails', link: '/fonctionnalites/panneau-de-details' },
             { text: 'Gérer la bibliothèque', link: '/fonctionnalites/gerer-la-bibliotheque' },

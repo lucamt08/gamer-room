@@ -82,16 +82,20 @@ src/renderer/    Interface React (App.tsx, components/, input/ clavier+manette)
   components/SplashScreen.tsx Écran de chargement de Gamer Room (démarrage, retour d'une partie)
   components/CurtainApp.tsx Interface du rideau des transitions (#curtain) : écran de chargement, « Retour à Gamer Room… »
   usePaintAck.ts   Confirme au processus principal qu'un état est dessiné (voir main/paintAck.ts)
-  components/GameDetails.tsx Panneau de détails (clic sur la boîte du centre, touche I, bouton RB) : jeu à gauche, fiche + succès à droite
+  components/GameDetails.tsx Panneau de détails (clic sur la boîte du centre, touche I, bouton View) : jeu à gauche, fiche + succès à droite
   components/LibraryManager.tsx « Gérer » : suppression en masse (groupes, cases à cocher, Maj+clic) ; mode sélection sur l'étagère dans App.tsx
   components/Shelf.tsx  L'étagère : molette, glisser, clics, et la scène 3D dans un <canvas>
   components/FpsCounter.tsx Compteur d'images par seconde de l'interface (touche F3)
+  components/GridLetters.tsx Vue d'ensemble (LT dézoome, RT rezoome, touche Z, Ctrl+molette) : colonne des lettres A → Z. Le mur de
+                   jaquettes lui-même est dans ShelfScene.ts (setGridMode : les mêmes boîtes se rangent en grille)
   shelf3d/         Étagère en WebGL (three.js) : ShelfScene.ts (scène, animations, souris), textures.ts
                    (jaquette + badges, tranches, ombres, dessinées dans des <canvas>), tween.ts (courbes façon CSS)
 src/shared/      types.ts (types communs) et ipc.ts (noms des canaux IPC)
   launch.ts        Règles de lancement communes (launchedByStore, storeName…)
   duplicates.ts    Doublons (même nom = même jeu : une seule boîte affichée, rien supprimé) + origine du jeu
   libraryGroups.ts Groupes de la suppression en masse (non installés, ajoutés récemment, sans jaquette, doublons, origine)
+  libraries.ts     Bibliothèques = onglets au-dessus de l'étagère (Joués récemment, Steam…), cochées dans Paramètres
+                   (LibrarySettings.tsx), LB / RB ou Tab pour changer. Le bouton View ouvre le panneau de détails.
 docs/            Documentation pour les humains (Markdown, site VitePress), voir « Documentation » plus bas
   fonctionnalites/ Une page par fonctionnalité ; decisions/ les fiches « pourquoi » (ADR) ; glossaire.md
 build/           Icône de l'appli

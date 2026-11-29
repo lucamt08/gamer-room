@@ -13,7 +13,20 @@ const KEYS: Record<string, NavAction> = {
   c: 'cover',
   p: 'settings',
   a: 'add',
-  i: 'details'
+  i: 'details',
+  PageUp: 'prevLibrary',
+  PageDown: 'nextLibrary',
+  z: 'zoom'
+}
+
+/**
+ * L'action d'une touche. Tab = bibliothèque suivante, Maj+Tab = précédente.
+ * Une autre lettre ou un chiffre = 'letter' (dans le mur de jaquettes : aller aux jeux qui commencent par elle).
+ */
+function actionFor(event: KeyboardEvent): NavAction | undefined {
+  if (event.key === 'Tab') return event.shiftKey ? 'prevLibrary' : 'nextLibrary'
+  const key = event.key.length === 1 ? event.key.toLowerCase() : event.key
+  return KEYS[key] ?? (/^[a-z0-9]$/.test(key) ? 'letter' : undefined)
 }
 
 /** Vrai si l'utilisateur est en train d'écrire dans un champ texte. */
@@ -21,7 +34,14 @@ function isTyping(target: EventTarget | null): boolean {
   return target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement
 }
 
-export function useKeyboard(onAction: (action: NavAction) => void, enabled: boolean): void {
+/**
+ * `onAction` peut renvoyer `false` : « je n'en fais rien », la touche garde alors son effet normal
+ * (ex. Tab dans une fenêtre Paramètres passe au champ suivant au lieu de changer de bibliothèque).
+ */
+export function useKeyboard(
+  onAction: (action: NavAction, key: string) => boolean | void,
+  enabled: boolean
+): void {
   // On garde la dernière version de la fonction sans réabonner l'écouteur
   const handler = useRef(onAction)
   handler.current = onAction
@@ -30,7 +50,7 @@ export function useKeyboard(onAction: (action: NavAction) => void, enabled: bool
     if (!enabled) return
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.ctrlKey || event.altKey || event.metaKey) return
-      const action = KEYS[event.key.length === 1 ? event.key.toLowerCase() : event.key]
+      const action = actionFor(event)
       if (!action) return
 
       // Dans un champ texte, on laisse les touches normales fonctionner
@@ -39,8 +59,7 @@ export function useKeyboard(onAction: (action: NavAction) => void, enabled: bool
         if (!['back', 'up', 'down'].includes(action)) return
         // Les cases à cocher sont des <input> mais n'ont pas de texte : Entrée = cocher, on laisse faire
       }
-      event.preventDefault()
-      handler.current(action)
+      if (handler.current(action, event.key) !== false) event.preventDefault()
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
