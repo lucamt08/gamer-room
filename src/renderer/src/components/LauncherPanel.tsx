@@ -143,7 +143,8 @@ function PadFooter({ pad }: { pad: PanelPadState | null }) {
       {pad.connected && (
         <p className="launcher-pad-help">
           <span className={pad.mode === 'mouse' ? 'active' : ''}>
-            <kbd>Stick&nbsp;G</kbd> Curseur · <kbd>A</kbd> Cliquer
+            {/* A ne clique qu'après avoir visé (voir main/panelGamepad.ts) */}
+            <kbd>Stick&nbsp;G</kbd> {pad.aimed ? 'Curseur' : 'Viser d’abord'} · <kbd>A</kbd> Cliquer
           </span>
           <span className={choosing ? 'active' : ''}>
             <kbd>✚</kbd> {pad.buttons.length > 0 ? 'Choisir un bouton' : 'Aller aux boutons'}

@@ -2,7 +2,7 @@
 
 **Mots-clés :** bloqué sur l'écran de chargement, rien ne se passe, connexion, se connecter, mise à jour avant
 de jouer, question, boîte de dialogue, DirectX 11 ou 12, Afficher le launcher, Steam pas connecté, signe de vie,
-6 secondes, pourcentage de mise à jour
+6 secondes, pourcentage de mise à jour, fenêtre immobile, launcher montré tout seul, annuler avec B
 
 **Fichiers :**
 [gameLauncher.ts](../../src/main/gameLauncher.ts) (`watchForBlockers`) ·
@@ -11,7 +11,8 @@ de jouer, question, boîte de dialogue, DirectX 11 ou 12, Afficher le launcher, 
 [steamPlaytime.ts](../../src/main/steamPlaytime.ts) ·
 [steamInstalls.ts](../../src/main/steamInstalls.ts) ·
 [windowManager.ts](../../src/main/windowManager.ts) ·
-[LoadingScreen.tsx](../../src/renderer/src/components/LoadingScreen.tsx)
+[LoadingScreen.tsx](../../src/renderer/src/components/LoadingScreen.tsx) ·
+[CurtainApp.tsx](../../src/renderer/src/components/CurtainApp.tsx)
 
 ## En une phrase
 
@@ -26,7 +27,7 @@ clignotent pas devant. Mais Gamer Room **ne sait pas lire** le contenu des fenê
 change, Steam et Epic sont des pages web). Impossible de reconnaître « ceci est une fenêtre de connexion ».
 On regarde donc seulement des **signes**.
 
-## Les trois parades
+## Les quatre parades
 
 ### 1. Une boîte de dialogue qui pose une question passe devant ([launchDialogs.ts](../../src/main/launchDialogs.ts))
 
@@ -55,7 +56,20 @@ cassait l'écran de chargement. Maintenant elle reste derrière.
   téléchargement qui **écrit beaucoup sur le disque** (plus de 1 Mo/s pendant 6 s) veut dire « met le jeu à jour »
   (`StoreDownloadWatch`, [launchActivity.ts](../../src/main/launchActivity.ts)).
 
-### 3. Le filet de sécurité : 6 secondes sans signe de vie
+### 3. Une fenêtre du lancement, immobile, alors que le jeu n'arrive pas (`showWaitingWindowSoon`)
+
+La **règle générale**, sans rien de propre à un jeu : une fenêtre d'un programme du lancement, apparue depuis le
+lancement, qui reste **affichée et immobile pendant 2 s** alors que le jeu n'est pas là, attend sûrement le joueur.
+Elle est montrée **toute seule** dans le panneau, une fois par lancement.
+
+Ça couvre le launcher d'un éditeur où cliquer sur « Jouer » (Larian, CD Projekt…), un installateur que Steam lance au
+premier démarrage (.NET, Visual C++), une fenêtre de connexion ou de configuration.
+
+Jamais montrées ainsi : le jeu, un anti-triche (il avance tout seul), un écran d'accueil, les fenêtres des magasins
+(Steam, Epic… : ils ont leurs propres règles, plus haut). Et pas pour les jeux lancés par **Epic, Battle.net ou Riot** :
+leur launcher est souvent le salon du jeu (League of Legends), où l'on attend une partie.
+
+### 4. Le filet de sécurité : 6 secondes sans signe de vie
 
 [launchActivity.ts](../../src/main/launchActivity.ts) compte les **signes de vie** du lancement : un nouveau
 programme, une nouvelle fenêtre, un téléchargement qui avance, le jeu qui charge…
@@ -73,7 +87,9 @@ flowchart TD
     D -- oui --> E["Steam affiché"]
     D -- non --> F{"Mise à jour<br/>en cours ?"}
     F -- oui --> G["On attend<br/>(% pour Steam)"]
-    F -- non --> H{"6 s sans<br/>signe de vie ?"}
+    F -- non --> W{"Fenêtre du lancement<br/>immobile depuis 2 s ?"}
+    W -- oui --> X["Montrée toute seule<br/>(dans le panneau)"]
+    W -- non --> H{"6 s sans<br/>signe de vie ?"}
     H -- oui --> I["« Afficher le launcher »<br/>mis en avant"]
     H -- non --> A
 ```
@@ -85,6 +101,11 @@ flowchart TD
 - Une fenêtre **dessinée par le jeu lui-même** (rien de reconnaissable pour Windows) reste derrière : c'est le filet
   de sécurité qui la rattrape.
 - Steam qui **vient de démarrer** met un moment à se connecter tout seul : on ne vérifie la connexion qu'après 20 s.
+- Le programme d'une fenêtre de launcher repérée n'est **pas** « le jeu qui charge », même rangé dans le dossier du
+  jeu : sinon il comptait comme signe de vie et le filet de sécurité ne se déclenchait jamais (launcher Larian).
+- **B (ou Échap) annule** le lancement, mais seulement tant qu'un launcher attend le joueur (le jeu n'a pas démarré :
+  rien à perdre). Une fois le jeu en train de charger, B ne fait rien (un appui par erreur le fermerait). Annuler
+  ferme aussi les fenêtres ouvertes pendant ce lancement (le launcher), jamais Steam, Epic…
 
 ## Pour aller plus loin
 

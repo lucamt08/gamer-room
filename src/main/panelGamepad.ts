@@ -44,8 +44,6 @@ const CURSOR_STEP_MIN = 24
 const BUTTONS_REFRESH = 2_500
 /** Juste après un clic ou un appui, on les relit plus vite */
 const BUTTONS_REFRESH_AFTER_ACTION = 700
-/** La manette a servi il y a moins de ça : une nouvelle fenêtre dans le panneau → la souris va au milieu */
-const RECENT_USE_MS = 120_000
 
 interface Target {
   hwnd: wm.Hwnd
@@ -58,8 +56,6 @@ let mode: PanelPadState['mode'] = 'mouse'
 let lastTick = Date.now()
 /** Morceaux de crans de molette pas encore envoyés */
 let carry = { wheel: 0, hwheel: 0 }
-/** Quand la manette a servi pour la dernière fois (0 = jamais) */
-let usedAt = 0
 /** Croix maintenue : prochaine répétition, par direction */
 const nextRepeat = new Map<'up' | 'down' | 'left' | 'right', number>()
 /** Bouton de souris enfoncé par A (relâché quand on relâche A) */
@@ -156,8 +152,13 @@ function start(next: Target): void {
   selected = 0
   buttonsDueAt = 0 // (lus tout de suite)
   carry = { wheel: 0, hwheel: 0 }
-  // Le joueur joue à la manette : la souris l'attend au milieu de la nouvelle fenêtre
-  if (usedAt && Date.now() - usedAt < RECENT_USE_MS) centerCursor(next.hwnd)
+  // Les boutons DÉJÀ enfoncés ne comptent pas comme un nouvel appui : le A qui a ouvert le panneau (« Afficher le
+  // launcher ») est souvent encore enfoncé quand la fenêtre arrive. Il cliquait alors au milieu de la fenêtre,
+  // où le curseur venait d'être mis (ex. lien vers le site du jeu au milieu du launcher Larian).
+  previous = readMergedPad()
+  // Nouvelle fenêtre : pas de visée. Le curseur n'est plus mis tout seul au milieu (A y cliquait sans que le
+  // joueur ait visé, voir handleButtons) : il apparaît au milieu au premier mouvement du stick (handleMouse).
+  hideCursor()
 }
 
 /** Plus de fenêtre à piloter (panneau fermé, joueur parti ailleurs). */
@@ -273,7 +274,15 @@ function handleButtons(pad: wm.PadState, now: number): void {
     noteUse()
     if (mode === 'buttons' && buttons.length > 0) {
       void pressPanelButton(selected)
+    } else if (!cursorShownAt) {
+      // A NE CLIQUE QUE SI LE JOUEUR A VISÉ (stick bougé dans cette fenêtre, curseur affiché). Sinon le clic
+      // tombait là où était la souris, sur ce qui s'y trouvait : ex. au milieu du launcher Larian, l'image du jeu
+      // = lien vers son site web, ouvert dans le navigateur. L'aide sous la fenêtre dit de viser d'abord.
+      console.log('[manette-panneau] A ignoré : le joueur n\'a pas encore visé (stick gauche)')
     } else {
+      // (Noté : un clic de la manette peut ouvrir quelque chose, ex. un lien de la fenêtre vers un site web)
+      const cursor = wm.getCursorPos()
+      console.log(`[manette-panneau] A : clic à (${cursor.x}, ${cursor.y})`)
       wm.mouseButton('left', true)
       leftHeld = true
     }
@@ -499,7 +508,6 @@ async function refreshButtons(hwnd: wm.Hwnd): Promise<void> {
 
 /** La manette vient de servir (et, si on le sait, de quelle façon : la souris ou la croix). */
 function noteUse(newMode?: PanelPadState['mode']): void {
-  usedAt = Date.now()
   if (newMode) mode = newMode
 }
 
@@ -516,6 +524,7 @@ function sendState(): void {
   const state: PanelPadState = {
     connected: isPadConnected(),
     mode,
+    aimed: cursorShownAt !== null,
     buttons: buttons.map((b) => b.name),
     selected,
     canClose: t.canClose

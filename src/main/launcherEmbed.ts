@@ -31,7 +31,7 @@ import { storeName } from '@shared/launch'
 import * as wm from './windowManager'
 import { isKnownLauncherExe, isSteamClientExe, isWindowExeOfStore } from './knownLaunchers'
 import { bringHubToFront, getHub, sendToHub } from './hub'
-import { bringCurtainToFront, coverScreen, getCurtainWindow, liftCurtain, sendToCurtain } from './curtain'
+import { bringCurtainToFront, coverScreen, getCurtainWindow, liftCurtain, sendToCurtain, setCurtainTopmost } from './curtain'
 
 const TICK = 300 // on regarde les fenêtres toutes les 300 ms
 /**
@@ -135,6 +135,11 @@ interface PanelSession extends PanelRequest {
   installStarted: boolean
   /** Hub : la fenêtre montrée est « toujours au-dessus » en ce moment (voir keepCurrentAboveHost) */
   topmost: bigint | null
+  /** Écran de chargement : fenêtres derrière lesquelles le rideau a déjà été rangé (voir keepCurrentAboveCurtain) */
+  retopped: Set<bigint>
+  /** Écran de chargement : le rideau a-t-il été rangé sous la fenêtre ? Était-il « toujours au-dessus » avant ? */
+  curtainLowered: boolean
+  curtainWasTopmost: boolean
   /** Hub : le hub lui-même est « toujours au-dessus » en ce moment (voir keepHubAboveProgram) */
   hubTopmost: boolean
   /** Les processus du programme montré (ses fenêtres à la dernière vérification) */
@@ -345,6 +350,9 @@ function openPanel(request: PanelRequest): boolean {
     coveredSince: now,
     installStarted: false,
     topmost: null,
+    retopped: new Set(),
+    curtainLowered: false,
+    curtainWasTopmost: false,
     hubTopmost: false,
     programPids: new Set(),
     crossClickAt: 0,
@@ -389,6 +397,9 @@ export function closeLauncherPanel(behind = true, refocusHost = behind, liftCove
   if (s.hubTopmost && !s.hostWindow.isDestroyed()) wm.setTopmost(hostHwnd(s), false)
   s.hubTopmost = false
   if (s.current) releaseWindow(s, s.current.hwnd, behind)
+  // Écran de chargement : le rideau avait été rangé sous la fenêtre (voir keepCurrentAboveCurtain), il redevient
+  // « toujours au-dessus » comme avant (bouclier du lancement : les launchers restent derrière lui)
+  if (s.host === 'curtain' && s.curtainLowered && s.curtainWasTopmost) setCurtainTopmost(true)
   // Les fenêtres ouvertes pour l'occasion sont fermées (pas avec « Ouvrir à part » : `behind` = false)
   if (behind && s.closeWindowsOnDismiss) {
     for (const h of new Set([...s.appeared, ...s.shown])) {
@@ -515,6 +526,7 @@ function tick(s: PanelSession): void {
     }
     keepHubAboveProgram(s)
     keepCurrentAboveHost(s)
+    keepCurrentAboveCurtain(s)
     updateEscapeShortcut(s)
 
     // 5. Tout est en place et ne bouge plus : le rideau se lève (fondu), on découvre le panneau prêt
@@ -725,6 +737,42 @@ function keepCurrentAboveHost(s: PanelSession): void {
   if (s.topmost !== null && wm.windowExists(s.topmost)) wm.setTopmost(s.topmost, false)
   if (wanted !== null) wm.setTopmost(wanted, true)
   s.topmost = wanted
+}
+
+/**
+ * Écran de chargement : la fenêtre montrée doit être DEVANT le rideau (sinon cadre vide).
+ * Ancienne méthode : mettre la fenêtre « toujours au-dessus », par-dessus le rideau qui l'est aussi. Mais
+ * certains programmes retirent eux-mêmes ce réglage à leur fenêtre, en boucle pendant leur chargement (ex. le
+ * launcher Larian de Divinity: Original Sin 2, pendant ~6 s) : une course perdue d'avance, cadre vide.
+ * Méthode actuelle, comme le hub quand le joueur va dans un autre programme : c'est le RIDEAU (notre fenêtre)
+ * qui se range juste derrière la fenêtre montrée. Windows accepte toujours qu'on déplace nos propres fenêtres,
+ * et ce que l'autre programme fait de son côté ne change plus rien. Le rideau n'est plus « toujours au-dessus »
+ * pendant ce temps (il le redevient à la fermeture du panneau, voir closeLauncherPanel). Les autres programmes
+ * ne peuvent toujours pas passer devant : le bouclier du lancement les empêche de prendre la main.
+ * Vérifié à chaque instant : si le rideau est repassé devant (il reprend la main sous le bouclier…), on le
+ * range de nouveau derrière.
+ */
+function keepCurrentAboveCurtain(s: PanelSession): void {
+  if (s.host !== 'curtain' || !s.current || !wm.windowExists(s.current.hwnd)) return
+  const curtain = hostHwnd(s)
+  if (!s.curtainLowered) {
+    s.curtainLowered = true
+    s.curtainWasTopmost = wm.isTopmost(curtain)
+  }
+  // Windows donne les fenêtres de la plus haute à la plus basse : la fenêtre montrée doit être listée AVANT le rideau
+  const order = wm.listAllWindowHandles().map((h) => BigInt(h))
+  const currentIndex = order.indexOf(BigInt(s.current.hwnd))
+  const curtainIndex = order.indexOf(BigInt(curtain))
+  if (currentIndex >= 0 && curtainIndex >= 0 && currentIndex < curtainIndex) return
+  // (Certains programmes repassent sans arrêt derrière : on ne le note qu'une fois par fenêtre)
+  if (!s.retopped.has(BigInt(s.current.hwnd))) {
+    s.retopped.add(BigInt(s.current.hwnd))
+    console.log(`[launcher-panel] Rideau rangé juste derrière "${s.current.title}"`)
+  }
+  // (Rangé derrière une fenêtre « toujours au-dessus », le rideau le redevient aussi : sans importance, il est
+  // juste derrière elle. Derrière une fenêtre normale, il redevient normal.)
+  if (!wm.isTopmost(s.current.hwnd)) wm.setTopmost(curtain, false)
+  wm.placeBehind(curtain, s.current.hwnd)
 }
 
 /**

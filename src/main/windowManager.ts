@@ -702,6 +702,11 @@ export function setTopmost(hwnd: Hwnd, on: boolean): boolean {
   )
 }
 
+/** La fenêtre est-elle « toujours au-dessus » en ce moment ? */
+export function isTopmost(hwnd: Hwnd): boolean {
+  return (getWindowInfo(hwnd).exStyle & WS_EX_TOPMOST_STYLE) !== 0
+}
+
 /**
  * Une autre fenêtre cache-t-elle ENTIÈREMENT celle-ci ? On regarde les fenêtres placées au-dessus d'elle
  * (de la plus proche à la plus haute) : il en faut une visible, pas réduite, opaque, qui couvre tout son écran.

@@ -165,6 +165,8 @@ export interface PanelPadState {
   /** Une manette est branchée (sinon l'aide n'est pas affichée) */
   connected: boolean
   mode: 'mouse' | 'buttons'
+  /** Le joueur vise avec le stick (curseur affiché) : A clique. Sinon A ne clique pas (voir panelGamepad.ts) */
+  aimed: boolean
   buttons: string[]
   selected: number
   /** B ferme le panneau (sinon B = Échap dans la fenêtre : il faut répondre à la question) */

@@ -75,6 +75,9 @@ exposition dans `preload/index.ts` → utilisation via `window.api.xxx()`.
   pas lire ses boutons, d'où le curseur au stick et la croix qui s'accroche (`snapTargets.ts`). Le curseur de Windows
   est remplacé pour tout le PC (`SetSystemCursor`) : **toujours le remettre** (`restoreSystemCursors`). Curseur
   transparent = masque à 1 (sinon carré noir). Le cadre (`highlight.ts`) est exclu des photos (`setContentProtection`).
+  A ne clique qu'après avoir visé au stick (jamais de curseur posé tout seul au milieu) ; un bouton déjà enfoncé à
+  l'arrivée d'une fenêtre ne compte pas. Sur l'écran de chargement, c'est le RIDEAU qui se range sous la fenêtre
+  montrée (`keepCurrentAboveCurtain`), jamais la fenêtre forcée au-dessus (`docs/decisions/0011-…`).
 
 ### Documentation (`docs/`)
 - **À la fin d'une tâche, avant le commit** (une seule fois, pas après chaque petite modification) : mettre à jour
@@ -170,11 +173,17 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   (`launchDialogs.ts`) seulement si elle pose une question (`wm.getDialogKind` : ouverte depuis 1 s, bouton / zone de
   texte / liste, pas de barre d'avancement). Steam sans compte connecté (`ActiveUser` = 0) → Steam affiché. Mise à jour
   Steam → % sur l'écran de chargement ; Epic / Battle.net (`Agent.exe`) / Riot : leur programme de téléchargement qui
-  écrit beaucoup = « met à jour » (`StoreDownloadWatch`, `launchActivity.ts`). Sinon, 6 s sans signe de vie →
-  « Afficher le launcher » mis en avant. Gamer Room ne lit pas le contenu des fenêtres : seulement ces signes.
-- **Launcher de l'éditeur** (jeu Steam, ex. REDlauncher) : vu au 1er lancement (`isPublisherLauncherExe`) →
-  `skipLauncher: true` ; ensuite lancement direct du vrai .exe (`realExePath`), seulement si Steam est déjà ouvert.
-  Retour à Steam si le jeu refuse.
+  écrit beaucoup = « met à jour » (`StoreDownloadWatch`, `launchActivity.ts`). Une fenêtre d'un programme du
+  lancement (pas le jeu, ni anti-triche, ni magasin, ni écran d'accueil) immobile 2 s sans jeu → montrée toute seule
+  (`showWaitingWindowSoon`, pas pour `launchKind: 'store'`). Sinon, 6 s sans signe de vie → « Afficher le launcher »
+  mis en avant. Gamer Room ne lit pas le contenu des fenêtres : seulement ces signes. B annule tant qu'un launcher
+  attend ; annuler ferme les fenêtres ouvertes pendant le lancement (`closeLaunchWindows`), jamais Steam, Epic…
+- **Launcher de l'éditeur** (jeu Steam, ex. REDlauncher, `SupportTool.exe` « LariLauncher » de Larian) : reconnu à
+  son nom ou au titre de sa fenêtre ; vu au 1er lancement → `skipLauncher: true` + vrai .exe appris (`realExePath`) ;
+  ensuite lancement direct, seulement si Steam est déjà ouvert. Retour à Steam si le jeu refuse. Le vrai jeu n'est
+  DEVINÉ avant que s'il n'y a aucun doute (`findSureMainExe`, `docs/decisions/0010-…`). Installateurs (.NET, Visual
+  C++… `isInstallerExe`) : jamais le jeu. Certains launchers lisent la manette eux-mêmes (Larian : A ouvre le site du
+  jeu) : Windows la donne à tous, impossible à empêcher.
 - **Anti-triche** (BattlEye, EasyAntiCheat…, `isAntiCheatExe`, `docs/fonctionnalites/lancement-d-un-jeu.md`) : jamais « le jeu » (pas de plein écran, jamais appris
   comme `realExePath`), sa fenêtre reste derrière l'écran de chargement, et on ne le saute JAMAIS.
 - **Bouton Xbox / PS** (`docs/fonctionnalites/bouton-xbox-ps-et-menu-en-jeu.md`) : appui court = hub avec « Reprendre »
