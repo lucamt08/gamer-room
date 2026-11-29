@@ -595,7 +595,10 @@ export class ShelfScene {
       this.disposeItem(item)
       this.parked.delete(id)
     }
-    this.toPrepare = games
+    // ⚠️ Une COPIE de la liste : on la vide au fur et à mesure (shift). Avant, c'était la liste des jeux de
+    // l'interface elle-même (App.tsx) qui se vidait en douce : « Modifier » et « Jaquette » ne trouvaient
+    // plus le jeu, et la manette restait bloquée sur une fenêtre invisible.
+    this.toPrepare = [...games]
     if (this.preparing) return
     this.preparing = true
     const step = (deadline: IdleDeadline): void => {
