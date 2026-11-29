@@ -6,7 +6,7 @@
 // (voir main/launcherEmbed.ts). On lui envoie donc la position et la taille de ce cadre dès qu'elles changent.
 // Gamer Room ne voit pas ce qui est tapé dans la fenêtre (mot de passe…) : c'est celle de l'autre programme.
 import { useEffect, useRef, useState } from 'react'
-import type { LauncherPanelState } from '@shared/types'
+import type { LauncherPanelState, PanelPadState } from '@shared/types'
 
 /** Durée du fondu de fermeture (ms), comme .launcher-panel.closing dans styles.css */
 const CLOSE_FADE_MS = 220
@@ -42,6 +42,9 @@ interface Props {
 
 export default function LauncherPanel({ state, closing = false }: Props) {
   const slotRef = useRef<HTMLDivElement>(null)
+  // La manette dans le panneau (aide + boutons de la fenêtre), envoyée par main/panelGamepad.ts
+  const [pad, setPad] = useState<PanelPadState | null>(null)
+  useEffect(() => window.api.onLauncherPanelPad(setPad), [])
 
   // Taille du cadre : celle de la fenêtre (pixels réels → pixels CSS), sans dépasser l'écran
   const ratio = window.devicePixelRatio || 1
@@ -94,7 +97,7 @@ export default function LauncherPanel({ state, closing = false }: Props) {
         <div
           ref={slotRef}
           className="launcher-slot"
-          style={{ width: `min(${width}px, 94vw)`, height: `min(${height}px, calc(100vh - 150px))` }}
+          style={{ width: `min(${width}px, 94vw)`, height: `min(${height}px, calc(100vh - 210px))` }}
         >
           {/* Visible seulement tant que la fenêtre n'est pas posée par-dessus */}
           {state.phase === 'waiting' && !closing && (
@@ -107,6 +110,52 @@ export default function LauncherPanel({ state, closing = false }: Props) {
           )}
         </div>
       </div>
+
+      <PadFooter pad={closing ? null : pad} />
     </div>
+  )
+}
+
+/**
+ * Sous la fenêtre : les boutons lus dans la fenêtre (gros, façon console : la croix en choisit un, A appuie,
+ * ou un clic) et l'aide de la manette (voir main/panelGamepad.ts). Rien sans manette branchée (sauf les
+ * boutons, qui marchent aussi à la souris).
+ */
+function PadFooter({ pad }: { pad: PanelPadState | null }) {
+  if (!pad) return <footer className="launcher-pad" />
+  const choosing = pad.connected && pad.mode === 'buttons'
+  return (
+    <footer className="launcher-pad">
+      {pad.buttons.length > 0 && (
+        <div className="launcher-pad-buttons">
+          {pad.buttons.map((name, index) => (
+            <button
+              key={`${index}-${name}`}
+              className={`launcher-pad-button${choosing && index === pad.selected ? ' selected' : ''}`}
+              onClick={() => window.api.pressLauncherPanelButton(index)}
+            >
+              {name}
+              {choosing && index === pad.selected && <kbd>A</kbd>}
+            </button>
+          ))}
+        </div>
+      )}
+      {pad.connected && (
+        <p className="launcher-pad-help">
+          <span className={pad.mode === 'mouse' ? 'active' : ''}>
+            <kbd>Stick&nbsp;G</kbd> Curseur · <kbd>A</kbd> Cliquer
+          </span>
+          <span className={choosing ? 'active' : ''}>
+            <kbd>✚</kbd> {pad.buttons.length > 0 ? 'Choisir un bouton' : 'Aller aux boutons'}
+          </span>
+          <span>
+            <kbd>X</kbd> Clic droit · <kbd>Stick&nbsp;D</kbd> Défiler
+          </span>
+          <span>
+            <kbd>B</kbd> {pad.canClose ? 'Fermer' : 'Annuler'}
+          </span>
+        </p>
+      )}
+    </footer>
   )
 }

@@ -1,0 +1,535 @@
+// La manette dans les fenêtres des autres programmes (Steam, Epic, une question pendant un lancement…),
+// quand elles sont montrées dans le panneau de Gamer Room (launcherEmbed.ts). Ces fenêtres ne savent pas
+// lire une manette : Gamer Room fait trois choses à la fois, le joueur prend ce qui lui va le mieux.
+//
+//  1. SOURIS : stick gauche = le curseur bouge (doucement si on pousse un peu, vite si on pousse fort),
+//     A = clic (on peut maintenir pour glisser), X = clic droit, stick droit = molette. Pendant ce temps, le
+//     curseur de Windows est invisible (padCursor.ts) : un cadre lumineux entoure l'élément visé, ou devient
+//     un petit point entre deux éléments (highlight.ts, updatePointerHighlight).
+//  2. BOUTONS DE LA FENÊTRE : Gamer Room lit les boutons (« Oui », « Installer »…, voir windowButtons.ts) et
+//     les affiche en gros sous la fenêtre. La croix en choisit un, A appuie dessus.
+//  3. Pas de boutons lisibles (la fenêtre « Installer » de Steam ne se laisse pas lire, et ignore le clavier :
+//     ni Tab ni les flèches) : la croix fait sauter le curseur par petits pas, pour viser précisément.
+// A clique ou appuie sur le gros bouton choisi selon le dernier utilisé (stick ou croix) : l'aide le dit.
+//
+// B ferme le panneau (comme Échap) ; quand on ne peut pas le fermer (question qui bloque un lancement),
+// B = Échap dans la fenêtre (en général « Annuler »).
+//
+// Seulement pendant que le panneau montre une fenêtre et que le joueur est dans Gamer Room : jamais en jeu,
+// jamais quand il est allé dans un autre programme. Le code Windows est dans windowManager.ts (section 11).
+
+import type { PanelPadState } from '@shared/types'
+import * as wm from './windowManager'
+import { isPadConnected, readMergedPad, readSonyLeftStick, startGamepads } from './gamepads'
+import { cursorMovedRecently, setCursorMoverTarget, setSonyStick, startCursorMover } from './cursorMover'
+import { closeLauncherPanel, getPanelTarget, sendPanelPadState } from './launcherEmbed'
+import { listWindowButtons, pressWindowButton, type WindowButton } from './windowButtons'
+import { hidePadCursor, showPadCursor } from './padCursor'
+import { hideHighlight, showHighlight, showPointDot } from './highlight'
+import { findSnapTargets, pickInDirection, type SnapRect } from './snapTargets'
+import { screen } from 'electron'
+
+const TICK = 16 // ms (boutons, croix, molette ; le curseur, lui, a son propre fil plus rapide : cursorWorker.ts)
+/** Le stick doit être poussé au moins de ça pour compter (une manette au repos ne revient jamais pile à 0) */
+const STICK_DEADZONE = 0.18
+/** Molette : crans par seconde, stick droit poussé à fond */
+const WHEEL_NOTCHES_PER_SECOND = 14
+/** Croix maintenue : premier délai avant de répéter, puis délai entre deux répétitions (ms) */
+const REPEAT_DELAY = 380
+const REPEAT_RATE = 110
+/** Croix sans gros boutons : un pas du curseur = cette part de la fenêtre (au moins CURSOR_STEP_MIN pixels) */
+const CURSOR_STEP_FRACTION = 1 / 12
+const CURSOR_STEP_MIN = 24
+/** Les boutons de la fenêtre sont relus régulièrement (ils changent : page suivante, bouton activé…) */
+const BUTTONS_REFRESH = 2_500
+/** Juste après un clic ou un appui, on les relit plus vite */
+const BUTTONS_REFRESH_AFTER_ACTION = 700
+/** La manette a servi il y a moins de ça : une nouvelle fenêtre dans le panneau → la souris va au milieu */
+const RECENT_USE_MS = 120_000
+
+interface Target {
+  hwnd: wm.Hwnd
+  canClose: boolean
+}
+
+let target: Target | null = null
+let previous = wm.emptyPadState()
+let mode: PanelPadState['mode'] = 'mouse'
+let lastTick = Date.now()
+/** Morceaux de crans de molette pas encore envoyés */
+let carry = { wheel: 0, hwheel: 0 }
+/** Quand la manette a servi pour la dernière fois (0 = jamais) */
+let usedAt = 0
+/** Croix maintenue : prochaine répétition, par direction */
+const nextRepeat = new Map<'up' | 'down' | 'left' | 'right', number>()
+/** Bouton de souris enfoncé par A (relâché quand on relâche A) */
+let leftHeld = false
+
+let buttons: WindowButton[] = []
+let selected = 0
+let buttonsDueAt = 0
+let buttonsLoading = false
+/** Dernier état envoyé à l'interface (pour n'envoyer que les changements) */
+let lastSent = ''
+
+let started = false
+
+/** Démarre la surveillance (une seule fois, au démarrage de l'appli). */
+export function startPanelGamepad(): void {
+  if (started) return
+  started = true
+  startGamepads()
+  startCursorMover()
+  setInterval(() => {
+    try {
+      tick()
+    } catch (error) {
+      console.error('[manette-panneau] Erreur', error)
+    }
+  }, TICK)
+}
+
+/** Appuie sur un bouton de la fenêtre (numéro dans la liste affichée) : manette (Y) ou clic dans l'interface. */
+export async function pressPanelButton(index: number): Promise<void> {
+  const t = target
+  const button = buttons[index]
+  if (!t || !button) return
+  selected = index
+  console.log(`[manette-panneau] Bouton « ${button.name} » de la fenêtre`)
+  // (Une boîte de dialogue Windows doit avoir la main, sinon elle ignore parfois le clic)
+  focusTarget(t)
+  const result = await pressWindowButton(t.hwnd, button.key)
+  if (result === 'pressed') hideCursor() // (le joueur a appuyé sur un gros bouton : plus de curseur à suivre)
+  if (result === 'needEnter') {
+    // Le bouton a la main au clavier, mais ne sait pas être « appuyé » directement : on tape Entrée
+    focusTarget(t)
+    wm.tapKey(wm.VK.enter)
+  } else if (result === 'failed') {
+    console.log('[manette-panneau] Bouton introuvable : liste relue')
+  }
+  buttonsDueAt = Date.now() + BUTTONS_REFRESH_AFTER_ACTION
+  sendState()
+}
+
+function tick(): void {
+  const now = Date.now()
+  const dt = Math.min(0.1, (now - lastTick) / 1000) // (secondes depuis la dernière fois, jamais un grand saut)
+  lastTick = now
+
+  const next = getPanelTarget()
+  if (!next || !wm.windowExists(next.hwnd)) {
+    if (target) stop()
+    return
+  }
+  if (!target || BigInt(target.hwnd) !== BigInt(next.hwnd)) start(next)
+  target = next
+
+  // La vraie souris a bougé (le curseur n'est plus là où on l'a mis) : on rend son curseur à Windows.
+  // (Pas juste après un déplacement fait par le fil du curseur : c'est lui qui l'a bougé)
+  if (cursorShownAt) {
+    const cursor = wm.getCursorPos()
+    if (cursorMovedRecently(150)) cursorShownAt = cursor
+    else if (cursor.x !== cursorShownAt.x || cursor.y !== cursorShownAt.y) hideCursor()
+  }
+
+  const pad = readMergedPad()
+  handleMouse(pad)
+  handleWheel(pad, dt)
+  handleButtons(pad, now)
+  handleDirections(pad, now)
+  previous = pad
+
+  // Curseur piloté à la manette : le cadre lumineux le suit (sauf quand on choisit parmi les gros boutons)
+  if (cursorShownAt && mode === 'mouse') updatePointerHighlight(next)
+  else clearHighlight()
+
+  if (now >= buttonsDueAt) void refreshButtons(next.hwnd)
+  sendState()
+}
+
+/** Une nouvelle fenêtre dans le panneau. */
+function start(next: Target): void {
+  console.log('[manette-panneau] Fenêtre pilotable à la manette')
+  releaseHeld()
+  target = next
+  buttons = []
+  selected = 0
+  buttonsDueAt = 0 // (lus tout de suite)
+  carry = { wheel: 0, hwheel: 0 }
+  // Le joueur joue à la manette : la souris l'attend au milieu de la nouvelle fenêtre
+  if (usedAt && Date.now() - usedAt < RECENT_USE_MS) centerCursor(next.hwnd)
+}
+
+/** Plus de fenêtre à piloter (panneau fermé, joueur parti ailleurs). */
+function stop(): void {
+  setCursorMoverTarget(null)
+  releaseHeld()
+  hideCursor()
+  target = null
+  buttons = []
+  previous = wm.emptyPadState()
+  nextRepeat.clear()
+  lastSent = ''
+  sendPanelPadState(null)
+}
+
+// ---------------------------------------------------------------------------------------------------------
+//  1. Souris
+// ---------------------------------------------------------------------------------------------------------
+
+/** Force du stick après la zone morte, de 0 à 1. */
+function strength(x: number, y: number, deadzone = STICK_DEADZONE): number {
+  const magnitude = Math.min(1, Math.hypot(x, y))
+  return magnitude <= deadzone ? 0 : (magnitude - deadzone) / (1 - deadzone)
+}
+
+/**
+ * Stick gauche : le curseur est bougé par son propre fil (cursorWorker.ts, ≈ 250 fois par seconde, fluide).
+ * Ici : on lui dit dans quelle fenêtre, on met le curseur au milieu s'il est ailleurs, et on affiche le
+ * curseur façon console.
+ */
+function handleMouse(pad: wm.PadState): void {
+  const t = target
+  if (!t) return
+  setCursorMoverTarget(wm.getWindowScreenRect(t.hwnd))
+  const stick = readSonyLeftStick()
+  setSonyStick(stick.x, stick.y)
+  if (strength(pad.lx, pad.ly) === 0) return
+  const rect = wm.getWindowScreenRect(t.hwnd)
+  const cursor = wm.getCursorPos()
+  // La souris est ailleurs (sur le fond du hub…) : elle saute d'abord au milieu de la fenêtre. Le curseur
+  // est invisible : c'est le cadre lumineux qui montre où l'on vise (updatePointerHighlight)
+  if (!inside(rect, cursor.x, cursor.y)) centerCursor(t.hwnd)
+  else showPadCursor('invisible')
+  cursorShownAt = wm.getCursorPos()
+  noteUse('mouse')
+}
+
+function handleWheel(pad: wm.PadState, dt: number): void {
+  const vertical = strength(0, pad.ry, 0.25)
+  const horizontal = strength(pad.rx, 0, 0.25)
+  if (!vertical && !horizontal) {
+    carry.wheel = 0
+    carry.hwheel = 0
+    return
+  }
+  // 120 = un cran de molette ; on envoie par petits bouts (défilement doux dans les pages web)
+  carry.wheel += Math.sign(pad.ry) * vertical ** 1.5 * WHEEL_NOTCHES_PER_SECOND * 120 * dt
+  carry.hwheel += Math.sign(pad.rx) * horizontal ** 1.5 * WHEEL_NOTCHES_PER_SECOND * 120 * dt
+  for (const [key, horizontalWheel] of [['wheel', false], ['hwheel', true]] as const) {
+    if (Math.abs(carry[key]) < 30) continue
+    const amount = Math.trunc(carry[key])
+    carry[key] -= amount
+    wm.mouseWheel(amount, horizontalWheel)
+  }
+  noteUse()
+}
+
+/** Où on a mis le curseur la dernière fois, avec le curseur façon console affiché (null = curseur normal) */
+let cursorShownAt: { x: number; y: number } | null = null
+
+/**
+ * Déplace le curseur pour la manette. Il devient invisible (padCursor.ts) : c'est le cadre lumineux qui
+ * montre où l'on est (voir updatePointerHighlight).
+ */
+function moveCursor(x: number, y: number): void {
+  wm.setCursorPos(x, y)
+  showPadCursor('invisible')
+  cursorShownAt = wm.getCursorPos() // (Windows peut arrondir ou bloquer au bord de l'écran)
+}
+
+/** Remet le curseur normal de Windows (et cache le cadre lumineux). */
+function hideCursor(): void {
+  clearHighlight()
+  if (!cursorShownAt) return
+  cursorShownAt = null
+  hidePadCursor()
+}
+
+function centerCursor(hwnd: wm.Hwnd): void {
+  const rect = wm.getWindowScreenRect(hwnd)
+  moveCursor((rect.left + rect.right) / 2, (rect.top + rect.bottom) / 2)
+}
+
+// ---------------------------------------------------------------------------------------------------------
+//  Boutons de la manette
+// ---------------------------------------------------------------------------------------------------------
+
+function pressed(pad: wm.PadState, button: wm.PadButton): boolean {
+  return pad[button] && !previous[button]
+}
+
+function released(pad: wm.PadState, button: wm.PadButton): boolean {
+  return !pad[button] && previous[button]
+}
+
+function handleButtons(pad: wm.PadState, now: number): void {
+  const t = target
+  if (!t) return
+
+  // A : clic (mode souris, maintenu = glisser) ou appui sur le gros bouton choisi (mode boutons)
+  if (pressed(pad, 'a')) {
+    snapDirtyAt = Date.now() + AFTER_CLICK_MS // (la fenêtre va sans doute changer : nouvelle photo, le cadre suit)
+    noteUse()
+    if (mode === 'buttons' && buttons.length > 0) {
+      void pressPanelButton(selected)
+    } else {
+      wm.mouseButton('left', true)
+      leftHeld = true
+    }
+    buttonsDueAt = now + BUTTONS_REFRESH_AFTER_ACTION
+  }
+  if (released(pad, 'a') && leftHeld) {
+    wm.mouseButton('left', false)
+    leftHeld = false
+  }
+
+  // X : clic droit
+  if (pressed(pad, 'x')) {
+    noteUse()
+    wm.mouseButton('right', true)
+    wm.mouseButton('right', false)
+  }
+
+  // B : fermer le panneau, ou Échap dans la fenêtre (question à laquelle il faut répondre)
+  if (pressed(pad, 'b')) {
+    noteUse()
+    if (t.canClose) {
+      console.log('[manette-panneau] B : panneau fermé')
+      releaseHeld()
+      closeLauncherPanel()
+      return
+    }
+    focusTarget(t)
+    wm.tapKey(wm.VK.escape)
+  }
+
+}
+
+// ---------------------------------------------------------------------------------------------------------
+//  2. Croix directionnelle
+// ---------------------------------------------------------------------------------------------------------
+
+/**
+ * Gros boutons sous la fenêtre : droite / bas = suivant, gauche / haut = précédent.
+ * Sinon : le curseur saute à l'élément le plus proche dans la direction (snapCursor), ou d'un pas s'il n'en voit aucun.
+ */
+function handleDirections(pad: wm.PadState, now: number): void {
+  const t = target
+  if (!t) return
+  for (const direction of ['up', 'down', 'left', 'right'] as const) {
+    if (!pad[direction]) {
+      nextRepeat.delete(direction)
+      continue
+    }
+    const first = !previous[direction]
+    const due = nextRepeat.get(direction)
+    if (!first && (due === undefined || now < due)) continue
+    nextRepeat.set(direction, now + (first ? REPEAT_DELAY : REPEAT_RATE))
+    if (buttons.length > 0) {
+      const forward = direction === 'down' || direction === 'right'
+      // (premier appui après la souris : on montre d'abord le bouton choisi, sans avancer)
+      if (mode === 'buttons') selected = (selected + (forward ? 1 : -1) + buttons.length) % buttons.length
+      noteUse('buttons')
+    } else {
+      if (!snapCursor(t, direction)) stepCursor(t, direction)
+      noteUse('mouse')
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------
+//  Le cadre lumineux (à la manette, le curseur est invisible : c'est lui qui montre où l'on est)
+// ---------------------------------------------------------------------------------------------------------
+//
+// Les éléments de la fenêtre sont repérés sur une photo (snapTargets.ts). Le cadre :
+//  - entoure l'élément sous le curseur (il « s'aimante » dessus quand le stick y arrive) ;
+//  - entre deux éléments, devient un petit point lumineux, là où vise le stick ;
+//  - à la croix, saute d'élément en élément (snapCursor).
+
+/** Les éléments repérés dans la fenêtre, et quand (une photo coûte ≈ 25 ms : on la garde un moment) */
+let snapCache: { hwnd: bigint; at: number; rect: wm.Rect; targets: SnapRect[] } | null = null
+/** Après un clic, la fenêtre change (case cochée, page suivante…) : nouvelle photo à ce moment-là (0 = non) */
+let snapDirtyAt = 0
+/** Délai avant de reprendre une photo après un clic (le temps que la fenêtre se redessine) */
+const AFTER_CLICK_MS = 450
+/** Pendant que le stick bouge, une nouvelle photo au plus toutes les MOVING_REFRESH_MS */
+const MOVING_REFRESH_MS = 700
+/** Ce que le cadre montre : un élément, le point lumineux, ou rien */
+let shownTarget: SnapRect | 'dot' | null = null
+let lastDot: { x: number; y: number } | null = null
+
+/** Les éléments de la fenêtre (photo gardée au plus `maxAge` ms, voir snapCache). */
+function snapTargetsFor(t: Target, rect: wm.Rect, maxAge: number): SnapRect[] {
+  const now = Date.now()
+  const sameWindow =
+    snapCache && snapCache.hwnd === BigInt(t.hwnd) && snapCache.rect.left === rect.left && snapCache.rect.top === rect.top &&
+    snapCache.rect.right === rect.right && snapCache.rect.bottom === rect.bottom
+  const dirty = snapDirtyAt !== 0 && now >= snapDirtyAt
+  if (sameWindow && !dirty && now - snapCache!.at < maxAge) return snapCache!.targets
+  // (Juste après un clic, on attend que la fenêtre ait changé avant de reprendre une photo)
+  if (sameWindow && snapDirtyAt !== 0 && now < snapDirtyAt) return snapCache!.targets
+  snapDirtyAt = 0
+  const image = wm.captureScreenRect(rect)
+  const scale = screen.getDisplayNearestPoint(screen.screenToDipPoint({ x: rect.left, y: rect.top })).scaleFactor || 1
+  const targets = image
+    ? findSnapTargets(image, scale).map((r) => ({
+        left: r.left + rect.left,
+        top: r.top + rect.top,
+        right: r.right + rect.left,
+        bottom: r.bottom + rect.top
+      }))
+    : []
+  snapCache = { hwnd: BigInt(t.hwnd), at: now, rect, targets }
+  return targets
+}
+
+/**
+ * Le curseur est piloté à la manette (invisible) : le cadre entoure l'élément sous lui, ou devient un point
+ * lumineux entre deux éléments. Appelé à chaque vérification.
+ */
+function updatePointerHighlight(t: Target): void {
+  const rect = wm.getWindowScreenRect(t.hwnd)
+  const moving = cursorMovedRecently(200)
+  const targets = snapTargetsFor(t, rect, moving ? MOVING_REFRESH_MS : Infinity)
+  const cursor = wm.getCursorPos()
+  const under = targets.find((r) => contains(r, cursor))
+  if (under) showElement(under, rect)
+  else showDot(cursor, rect)
+}
+
+function showElement(element: SnapRect, rect: wm.Rect): void {
+  if (shownTarget && shownTarget !== 'dot' && sameRect(shownTarget, element)) return
+  shownTarget = element
+  void showHighlight(element, rect)
+}
+
+function showDot(point: { x: number; y: number }, rect: wm.Rect): void {
+  if (shownTarget === 'dot' && lastDot && lastDot.x === point.x && lastDot.y === point.y) return
+  shownTarget = 'dot'
+  lastDot = point
+  void showPointDot(point, rect)
+}
+
+function clearHighlight(): void {
+  if (!shownTarget) return
+  shownTarget = null
+  lastDot = null
+  hideHighlight()
+}
+
+/**
+ * La croix « s'accroche » aux éléments de la fenêtre : le curseur (invisible) saute au plus proche dans la
+ * direction, le cadre l'entoure. Renvoie false si on n'a repéré aucun élément (la croix fait alors de petits
+ * pas). S'il n'y a rien dans cette direction, rien ne bouge.
+ */
+function snapCursor(t: Target, direction: 'up' | 'down' | 'left' | 'right'): boolean {
+  const rect = wm.getWindowScreenRect(t.hwnd)
+  const targets = snapTargetsFor(t, rect, 1_500)
+  if (targets.length === 0) return false
+  // Curseur hors de la fenêtre : on part de son milieu
+  let from = wm.getCursorPos()
+  if (!inside(rect, from.x, from.y)) from = { x: (rect.left + rect.right) / 2, y: (rect.top + rect.bottom) / 2 }
+  // L'élément suivant dans cette direction ; s'il n'y en a pas et qu'aucun élément n'est encadré, on encadre
+  // au moins celui où est le curseur (premier appui sur la croix)
+  const onElement = shownTarget !== null && shownTarget !== 'dot'
+  const next = pickInDirection(targets, from, direction) ?? (onElement ? null : targets.find((r) => contains(r, from)) ?? null)
+  if (next) {
+    moveCursor((next.left + next.right) / 2, (next.top + next.bottom) / 2)
+    showElement(next, rect)
+  }
+  return true
+}
+
+function contains(r: SnapRect, p: { x: number; y: number }): boolean {
+  return p.x >= r.left && p.x < r.right && p.y >= r.top && p.y < r.bottom
+}
+
+function sameRect(a: SnapRect, b: SnapRect): boolean {
+  return a.left === b.left && a.top === b.top && a.right === b.right && a.bottom === b.bottom
+}
+
+/** Fait sauter le curseur d'un pas (voir CURSOR_STEP_FRACTION), sans sortir de la fenêtre. */
+function stepCursor(t: Target, direction: 'up' | 'down' | 'left' | 'right'): void {
+  const rect = wm.getWindowScreenRect(t.hwnd)
+  const cursor = wm.getCursorPos()
+  if (!inside(rect, cursor.x, cursor.y)) return centerCursor(t.hwnd)
+  const step = Math.max(CURSOR_STEP_MIN, Math.round(Math.min(rect.right - rect.left, rect.bottom - rect.top) * CURSOR_STEP_FRACTION))
+  const dx = direction === 'left' ? -step : direction === 'right' ? step : 0
+  const dy = direction === 'up' ? -step : direction === 'down' ? step : 0
+  moveCursor(clamp(cursor.x + dx, rect.left + 2, rect.right - 3), clamp(cursor.y + dy, rect.top + 2, rect.bottom - 3))
+}
+
+/** Les touches vont à la fenêtre qui a la main : on la donne à celle du panneau si besoin. */
+function focusTarget(t: Target): void {
+  const foreground = wm.getForegroundWindow()
+  if (foreground !== null && BigInt(foreground) === BigInt(t.hwnd)) return
+  wm.bringToFront(t.hwnd)
+}
+
+// ---------------------------------------------------------------------------------------------------------
+//  3. Boutons de la fenêtre (UI Automation)
+// ---------------------------------------------------------------------------------------------------------
+
+async function refreshButtons(hwnd: wm.Hwnd): Promise<void> {
+  if (buttonsLoading) return
+  buttonsLoading = true
+  buttonsDueAt = Date.now() + BUTTONS_REFRESH
+  try {
+    const list = await listWindowButtons(hwnd)
+    if (!target || BigInt(target.hwnd) !== BigInt(hwnd)) return // (la fenêtre a changé entre-temps)
+    // On garde le même bouton choisi s'il est toujours là
+    const selectedName = buttons[selected]?.name
+    const names = list.map((b) => b.name).join(', ')
+    if (names !== buttons.map((b) => b.name).join(', ')) {
+      console.log(`[manette-panneau] Boutons de la fenêtre : ${names || '(aucun lisible)'}`)
+    }
+    buttons = list
+    const index = selectedName ? list.findIndex((b) => b.name === selectedName) : -1
+    selected = index >= 0 ? index : 0
+  } finally {
+    buttonsLoading = false
+    buttonsDueAt = Date.now() + BUTTONS_REFRESH
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------
+//  Outils
+// ---------------------------------------------------------------------------------------------------------
+
+/** La manette vient de servir (et, si on le sait, de quelle façon : la souris ou la croix). */
+function noteUse(newMode?: PanelPadState['mode']): void {
+  usedAt = Date.now()
+  if (newMode) mode = newMode
+}
+
+/** Relâche le clic maintenu (jamais un bouton de souris laissé enfoncé). */
+function releaseHeld(): void {
+  if (!leftHeld) return
+  wm.mouseButton('left', false)
+  leftHeld = false
+}
+
+function sendState(): void {
+  const t = target
+  if (!t) return
+  const state: PanelPadState = {
+    connected: isPadConnected(),
+    mode,
+    buttons: buttons.map((b) => b.name),
+    selected,
+    canClose: t.canClose
+  }
+  const text = JSON.stringify(state)
+  if (text === lastSent) return
+  lastSent = text
+  sendPanelPadState(state)
+}
+
+function inside(rect: wm.Rect, x: number, y: number): boolean {
+  return x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value))
+}

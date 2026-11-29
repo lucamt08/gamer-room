@@ -155,6 +155,22 @@ export interface LauncherPanelState {
   height: number
 }
 
+/**
+ * La manette dans le panneau (voir main/panelGamepad.ts) : ce que le bas du panneau affiche.
+ *  - `mode` : 'mouse' (le curseur, A clique) ou 'buttons' (la croix choisit un des gros boutons sous la
+ *    fenêtre, A appuie dessus) : le dernier utilisé ;
+ *  - `buttons` : les boutons lus dans la fenêtre (« Oui », « Installer »…), `selected` celui choisi.
+ */
+export interface PanelPadState {
+  /** Une manette est branchée (sinon l'aide n'est pas affichée) */
+  connected: boolean
+  mode: 'mouse' | 'buttons'
+  buttons: string[]
+  selected: number
+  /** B ferme le panneau (sinon B = Échap dans la fenêtre : il faut répondre à la question) */
+  canClose: boolean
+}
+
 /** Emplacement de la fenêtre du launcher dans l'interface (pixels CSS, depuis le coin haut gauche de la page). */
 export interface PanelSlot {
   x: number

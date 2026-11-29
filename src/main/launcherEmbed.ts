@@ -25,7 +25,7 @@
 // seulement sa place.
 
 import { globalShortcut, screen, type BrowserWindow } from 'electron'
-import type { Game, LauncherPanelState, PanelSlot } from '@shared/types'
+import type { Game, LauncherPanelState, PanelPadState, PanelSlot } from '@shared/types'
 import { IPC } from '@shared/ipc'
 import { storeName } from '@shared/launch'
 import * as wm from './windowManager'
@@ -43,10 +43,10 @@ const SETTLE_MS = 800
 const MAX_COVERED_MS = 15_000
 /**
  * Place maximale de la fenêtre dans le panneau, comme le cadre de LauncherPanel.tsx (.launcher-slot) :
- * 94 % de la largeur, la hauteur moins 150 px (pixels CSS) pour le titre et les boutons.
+ * 94 % de la largeur, la hauteur moins 210 px (pixels CSS) pour le titre, les boutons et l'aide de la manette.
  */
 const SLOT_MAX_WIDTH = 0.94
-const SLOT_HEADER_CSS = 150
+const SLOT_HEADER_CSS = 210
 /**
  * Panneau fermé : une fenêtre qui ne s'est pas fermée après ce temps est réduite. Epic ignore toute demande
  * de fermeture tant que sa boîte « Installer » est ouverte (même Échap) : il fallait cliquer sur « Annuler ».
@@ -135,6 +135,15 @@ interface PanelSession extends PanelRequest {
   installStarted: boolean
   /** Hub : la fenêtre montrée est « toujours au-dessus » en ce moment (voir keepCurrentAboveHost) */
   topmost: bigint | null
+  /** Hub : le hub lui-même est « toujours au-dessus » en ce moment (voir keepHubAboveProgram) */
+  hubTopmost: boolean
+  /** Les processus du programme montré (ses fenêtres à la dernière vérification) */
+  programPids: Set<number>
+  /** Quand le joueur a cliqué dans le coin de la croix de la fenêtre montrée (0 = jamais), voir watchCrossClicks */
+  crossClickAt: number
+  /** Le bouton de la souris était enfoncé à la vérification précédente */
+  mouseWasDown: boolean
+  clickTimer: NodeJS.Timeout
   timer: NodeJS.Timeout
   onHostClose: () => void
 }
@@ -181,7 +190,9 @@ export async function openInstallPanel(game: Game): Promise<void> {
     closeWhenGone: false,
     closeWindowsOnDismiss: true,
     waitFirst: 45_000,
-    waitNext: 6_000,
+    // Fenêtre fermée (« Installer » cliqué, ou croix / Annuler) : on attend la suivante (le CLUF) sous le
+    // rideau. Court : après la croix, rien ne vient. Une fenêtre en retard rouvre le panneau (watchLateWindow).
+    waitNext: 2_000,
     minCoveredMs: steam ? 0 : 2_500
   })
 }
@@ -253,6 +264,24 @@ export function isPanelWindow(hwnd: wm.Hwnd | null): boolean {
   return !!hwnd && !!session?.current && BigInt(session.current.hwnd) === BigInt(hwnd)
 }
 
+/**
+ * La fenêtre que la manette peut piloter (voir panelGamepad.ts) : celle montrée dans le panneau, une fois le
+ * rideau levé, et seulement quand le joueur est dans Gamer Room (jamais s'il est allé dans un autre programme).
+ */
+export function getPanelTarget(): { hwnd: wm.Hwnd; canClose: boolean } | null {
+  const s = session
+  if (!s || !s.current || s.covered || !inGamerRoom(s)) return null
+  return { hwnd: s.current.hwnd, canClose: s.canClose }
+}
+
+/** Envoie l'état de la manette du panneau à l'interface qui l'affiche (hub ou rideau). null = rien à afficher. */
+export function sendPanelPadState(state: PanelPadState | null): void {
+  const s = session
+  if (!s) return
+  if (s.host === 'hub') sendToHub(IPC.launcherPanelPad, state)
+  else sendToCurtain(IPC.launcherPanelPad, state)
+}
+
 /** Un panneau est-il ouvert sur cet hôte ? */
 export function isPanelOpen(host?: 'hub' | 'curtain'): boolean {
   return !!session && (!host || session.host === host)
@@ -316,6 +345,11 @@ function openPanel(request: PanelRequest): boolean {
     coveredSince: now,
     installStarted: false,
     topmost: null,
+    hubTopmost: false,
+    programPids: new Set(),
+    crossClickAt: 0,
+    mouseWasDown: false,
+    clickTimer: setInterval(() => watchCrossClicks(s), CLICK_TICK),
     timer: setInterval(() => tick(s), TICK),
     // L'interface qui accueille le panneau se ferme : le panneau aussi (la fenêtre de l'autre programme ne craint rien)
     onHostClose: () => closeLauncherPanel(true, false)
@@ -347,9 +381,13 @@ export function closeLauncherPanel(behind = true, refocusHost = behind, liftCove
   if (!s) return
   session = null
   clearInterval(s.timer)
+  clearInterval(s.clickTimer)
   updateEscapeShortcut(null)
   if (s.covered && liftCover) void liftCurtain()
   if (!s.hostWindow.isDestroyed()) s.hostWindow.removeListener('close', s.onHostClose)
+  // Le hub n'est plus « toujours au-dessus » (il reste devant les fenêtres normales : rien ne passe devant lui)
+  if (s.hubTopmost && !s.hostWindow.isDestroyed()) wm.setTopmost(hostHwnd(s), false)
+  s.hubTopmost = false
   if (s.current) releaseWindow(s, s.current.hwnd, behind)
   // Les fenêtres ouvertes pour l'occasion sont fermées (pas avec « Ouvrir à part » : `behind` = false)
   if (behind && s.closeWindowsOnDismiss) {
@@ -402,12 +440,17 @@ function tick(s: PanelSession): void {
     // Les écrans d'accueil des launchers (Riot) ne sont jamais montrés : on attend leur vraie fenêtre
     // (sinon : panneau sur l'accueil, rideau levé, puis tout à refaire quand la vraie fenêtre la remplace)
     const windows = s.candidates().filter((w) => !isLauncherSplash(s, w))
+    for (const w of windows) s.programPids.add(w.pid)
     rememberAppearances(s, windows)
 
     // 1. La fenêtre montrée s'est fermée ou CACHÉE (Steam cache « Installer » après le clic)
     if (s.current && !wm.isWindowShown(s.current.hwnd)) {
       console.log(`[launcher-panel] Fenêtre "${s.current.title}" fermée (ou cachée)`)
-      if (s.closeWhenGone) {
+      // Fermée par SA croix (clic dans son coin en haut à droite juste avant) : le joueur annule. Même
+      // fermeture que B / Échap, tout de suite, sans écran de chargement (rien d'autre ne viendra).
+      const closedByCross = Date.now() - s.crossClickAt < CROSS_CLICK_MS
+      if (s.closeWhenGone || closedByCross) {
+        if (closedByCross) console.log('[launcher-panel] Fermée par sa croix : panneau fermé')
         s.current = null // (déjà fermée : rien à rendre)
         return closeLauncherPanel(true)
       }
@@ -470,6 +513,7 @@ function tick(s: PanelSession): void {
         s.lastChange = Date.now()
       }
     }
+    keepHubAboveProgram(s)
     keepCurrentAboveHost(s)
     updateEscapeShortcut(s)
 
@@ -489,10 +533,104 @@ function tick(s: PanelSession): void {
     if (!s.current && Date.now() - s.waitingSince > s.waitLimit) {
       console.log('[launcher-panel] Plus de fenêtre à montrer : panneau fermé')
       closeLauncherPanel(true)
+      if (s.installGameId && !s.installStarted && s.lastShownAt) watchLateWindow(s)
     }
   } catch (error) {
     console.error('[launcher-panel] Erreur', error)
   }
+}
+
+/** On regarde le bouton de la souris toutes les CLICK_TICK ms (un clic dure bien plus longtemps) */
+const CLICK_TICK = 16
+/** La fenêtre se ferme moins de CROSS_CLICK_MS après un clic sur sa croix : c'est ce clic qui l'a fermée */
+const CROSS_CLICK_MS = 1_500
+/**
+ * Le « coin de la croix » : en haut à droite de la fenêtre, CROSS_ZONE_WIDTH × CROSS_ZONE_HEIGHT pixels à
+ * 100 % d'échelle (agrandi selon l'échelle de Windows). Croix de Steam, d'Epic, ou barre de titre Windows.
+ */
+const CROSS_ZONE_WIDTH = 64
+const CROSS_ZONE_HEIGHT = 48
+
+/**
+ * Note les clics (vraie souris, ou A de la manette) dans le coin de la croix de la fenêtre montrée : si
+ * elle se ferme juste après, c'est que le joueur l'a fermée exprès (voir tick, étape 1).
+ */
+function watchCrossClicks(s: PanelSession): void {
+  if (session !== s) return
+  try {
+    const down = wm.isLeftMouseDown()
+    if (down && !s.mouseWasDown && s.current && wm.isWindowShown(s.current.hwnd)) {
+      const cursor = wm.getCursorPos()
+      const rect = wm.getWindowScreenRect(s.current.hwnd)
+      const scale = screen.getDisplayNearestPoint(screen.screenToDipPoint(cursor)).scaleFactor || 1
+      const inCorner =
+        cursor.x < rect.right &&
+        cursor.x >= rect.right - CROSS_ZONE_WIDTH * scale &&
+        cursor.y >= rect.top &&
+        cursor.y < rect.top + CROSS_ZONE_HEIGHT * scale
+      if (inCorner) s.crossClickAt = Date.now()
+    }
+    s.mouseWasDown = down
+  } catch (error) {
+    console.error('[launcher-panel] Erreur en regardant les clics', error)
+  }
+}
+
+/** Combien de temps une fenêtre « en retard » peut encore rouvrir le panneau d'installation */
+const LATE_WINDOW_MS = 15_000
+
+/**
+ * Installation : le panneau s'est fermé faute de fenêtre suivante (croix, « Annuler »… ou un CLUF qui met du
+ * temps à venir). Pendant LATE_WINDOW_MS, une NOUVELLE fenêtre du programme rouvre le panneau, sous le
+ * rideau, comme la première fois. Arrêté par un autre panneau ou par le début du téléchargement.
+ */
+function watchLateWindow(old: PanelSession): void {
+  const known = new Set(old.candidates().map((w) => BigInt(w.hwnd)))
+  const until = Date.now() + LATE_WINDOW_MS
+  const timer = setInterval(() => {
+    try {
+      if (session || Date.now() > until) return clearInterval(timer)
+      // (Seulement une petite fenêtre, comme le CLUF : jamais la grande fenêtre du launcher qui se rouvre)
+      const late = old
+        .candidates()
+        .find((w) => !known.has(BigInt(w.hwnd)) && !wm.isSplashWindow(w) && isSmallWindow(w))
+      if (!late) return
+      clearInterval(timer)
+      console.log(`[launcher-panel] Fenêtre en retard : "${late.title}", panneau rouvert`)
+      const request: PanelRequest = {
+        host: old.host,
+        title: old.title,
+        store: old.store,
+        candidates: old.candidates,
+        onlyNewWindows: old.onlyNewWindows,
+        prefer: old.prefer,
+        initial: late.hwnd,
+        covered: true,
+        installGameId: old.installGameId,
+        game: old.game,
+        canClose: old.canClose,
+        canDetach: old.canDetach,
+        closeWhenGone: old.closeWhenGone,
+        closeWindowsOnDismiss: old.closeWindowsOnDismiss,
+        waitFirst: old.waitNext,
+        waitNext: old.waitNext
+      }
+      void coverScreen({ mode: 'launcher', game: old.game ?? null }).then(() => {
+        if (!session) openPanel(request)
+      })
+    } catch (error) {
+      clearInterval(timer)
+      console.error('[launcher-panel] Erreur en guettant une fenêtre en retard', error)
+    }
+  }, TICK)
+}
+
+/** La fenêtre prend-elle moins de la moitié de son écran ? */
+function isSmallWindow(w: wm.WindowInfo): boolean {
+  const monitor = wm.getMonitorRectForWindow(w.hwnd)
+  if (!monitor) return false
+  const area = (r: wm.Rect): number => (r.right - r.left) * (r.bottom - r.top)
+  return area(w.rect) < area(monitor) / 2
 }
 
 /**
@@ -562,8 +700,14 @@ function keepOtherWindowsBehind(s: PanelSession, windows: wm.WindowInfo[]): void
     s.lastChange = Date.now()
   }
   // Elle avait pris la main (barre des tâches visible) : Gamer Room la reprend
+  // (Ou une autre fenêtre du programme a pris la main en restant cachée derrière le hub « toujours
+  // au-dessus », voir keepHubAboveProgram : le clavier et la manette iraient dans une fenêtre invisible)
   const foreground = wm.getForegroundWindow()
-  if (pushed && foreground !== null && BigInt(foreground) !== host && BigInt(foreground) !== current) bringHubToFront()
+  const otherWindowHasFocus =
+    foreground !== null && windows.some((w) => BigInt(w.hwnd) === BigInt(foreground) && BigInt(w.hwnd) !== current)
+  if ((pushed || otherWindowHasFocus) && foreground !== null && BigInt(foreground) !== host && BigInt(foreground) !== current) {
+    bringHubToFront()
+  }
 }
 
 /**
@@ -581,6 +725,37 @@ function keepCurrentAboveHost(s: PanelSession): void {
   if (s.topmost !== null && wm.windowExists(s.topmost)) wm.setTopmost(s.topmost, false)
   if (wanted !== null) wm.setTopmost(wanted, true)
   s.topmost = wanted
+}
+
+/**
+ * Hub : pendant le panneau, le hub est lui aussi « toujours au-dessus » (la fenêtre montrée reste au-dessus
+ * de lui). Pourquoi : quand on ferme la fenêtre de Steam par SA croix, Windows donne la main à sa grande
+ * fenêtre, qui passait devant Gamer Room le temps qu'on la remette derrière (petit flash). Une fenêtre normale
+ * ne peut pas passer devant une fenêtre « toujours au-dessus » : elle prend la main, mais reste cachée derrière.
+ *  - Pas quand le joueur est allé dans un autre programme (le hub se range juste derrière lui) ;
+ *  - le rideau, lui, passe toujours devant (il est remis « toujours au-dessus » après) ;
+ *  - à la fermeture du panneau, le hub redevient normal en restant devant les fenêtres normales.
+ */
+function keepHubAboveProgram(s: PanelSession): void {
+  if (s.host !== 'hub') return
+  const foreground = wm.getForegroundWindow()
+  const pid = foreground !== null ? wm.getWindowPid(foreground) : 0
+  // (Pas de fenêtre au premier plan, ex. juste après une fermeture : on ne change rien)
+  if (foreground === null) return
+  const wanted = pid === process.pid || s.programPids.has(pid)
+  if (wanted === s.hubTopmost) return
+  // Le rideau couvre l'écran : le hub ne doit surtout pas passer devant lui (on attend qu'il se lève)
+  if (wanted && s.covered) return
+  const hub = hostHwnd(s)
+  if (wanted) {
+    wm.setTopmost(hub, true)
+    // (Le hub vient de passer tout en haut : la fenêtre montrée repasse au-dessus de lui)
+    if (s.topmost !== null && wm.windowExists(s.topmost)) wm.setTopmost(s.topmost, true)
+  } else {
+    // Autre programme : le hub se range juste derrière lui (et perd « toujours au-dessus »)
+    wm.placeBehind(hub, foreground)
+  }
+  s.hubTopmost = wanted
 }
 
 /** Le joueur est-il dans Gamer Room (son interface, ou la fenêtre montrée dans le panneau) ? */

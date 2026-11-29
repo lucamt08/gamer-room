@@ -13,6 +13,7 @@
 
 import { useEffect, useRef } from 'react'
 import type { NavAction } from './actions'
+import { hidePointerForGamepad } from './pointerVisibility'
 
 const BUTTONS: Record<number, NavAction> = {
   0: 'confirm',
@@ -111,6 +112,9 @@ export function useGamepad(
         const stick = stickDirection(pad)
         if (stick) pressed.add(stick)
       }
+
+      // On joue à la manette : la flèche de la souris disparaît (elle revient si on bouge la souris)
+      if (pressed.size > 0) hidePointerForGamepad()
 
       const now = performance.now()
       for (const action of pressed) {
