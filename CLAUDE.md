@@ -74,6 +74,13 @@ src/main/        Processus principal (Node). Un fichier = une responsabilité.
   updater.ts       electron-updater
   shortcuts.ts     Raccourci global de fermeture forcée
   guideButton.ts   Bouton Xbox / PS de la manette (appui court / long), lu même hub caché
+  gamepads.ts      Manettes lues par le main (Xbox XInput + PlayStation HID), fusionnées en un seul état
+  panelGamepad.ts  La manette dans les fenêtres du panneau (Steam, Epic, questions) : stick = curseur, croix, A/B/X, molette
+  cursorWorker.ts  Fil à part qui bouge le curseur au stick (≈ 250 fois/s) ; cursorMover.ts le pilote, cursorShared.ts = mémoire commune
+  padCursor.ts     Curseur de Windows remplacé (invisible) pendant la manette ; remis au démarrage, à la fermeture, à la vraie souris
+  highlight.ts     Cadre lumineux (fenêtre transparente) autour de l'élément visé, ou petit point entre deux éléments
+  snapTargets.ts   Repère les éléments cliquables sur une PHOTO de la fenêtre (Steam ne laisse pas lire ses boutons)
+  windowButtons.ts Boutons lisibles d'une fenêtre : boîtes Windows (Win32, BM_CLICK) ou UI Automation (PowerShell caché)
   gameOverlay.ts   Menu en jeu : fenêtre transparente sur le côté, par-dessus le jeu (#overlay)
   controllerPriority.ts Priorité du bouton Xbox / PS : coupe ce bouton chez la Game Bar (registre) et Steam (localconfig.vdf)
   ipc.ts           Tous les ipcMain.handle
@@ -127,6 +134,14 @@ Pour ajouter une fonction appelable depuis l'interface : canal dans `shared/ipc.
   Epic ignore la fermeture tant que sa boîte « Installer » est ouverte : réduite après 1,5 s. Les écrans d'accueil
   (« toujours au-dessus », sans barre de titre, ex. Riot) ne sont jamais montrés ni devant le rideau (`splashGuard.ts`).
   Une fenêtre trop grande ou agrandie est rétrécie pour tenir dans le panneau.
+  Pendant le panneau, le hub est lui aussi « toujours au-dessus » (sous la fenêtre montrée) : fermer Steam par SA croix
+  donnait la main à sa grande fenêtre, qui flashait devant. Croix cliquée (coin en haut à droite) = fermeture comme Échap.
+- **Manette dans le panneau** (`panelGamepad.ts`) : la fenêtre « Installer » de Steam ignore le clavier (Tab, flèches,
+  Échap) et ne laisse pas lire ses boutons (accessibilité coupée) : seule la souris marche. D'où le curseur au stick et
+  la croix qui « s'accroche » aux éléments repérés sur une photo (`snapTargets.ts`). Les boîtes Windows et les fenêtres
+  lisibles (UI Automation) ont leurs boutons recopiés en gros sous la fenêtre. Le curseur de Windows est remplacé
+  (`SetSystemCursor`, global) : toujours le remettre (`restoreSystemCursors`). Un curseur tout transparent doit avoir un
+  masque à 1 (sinon carré noir). Le cadre (`highlight.ts`) est exclu des photos (`setContentProtection`).
   Mise à jour avant un lancement : Epic / Battle.net (`Agent.exe`) / Riot ne disent pas où ils en sont ; leur programme
   de téléchargement qui écrit beaucoup sur le disque = « met le jeu à jour » (`StoreDownloadWatch`, `launchActivity.ts`).
 - **Toujours une solution générale** : l'appli tourne sur d'autres PC (dossiers différents). Ne jamais coder un chemin

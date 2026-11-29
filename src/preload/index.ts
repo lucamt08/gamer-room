@@ -21,6 +21,7 @@ import type {
   GameInfo,
   InstallProgress,
   LauncherPanelState,
+  PanelPadState,
   PanelSlot,
   DetectedGame,
   UpdateStatus
@@ -64,6 +65,10 @@ const api = {
   setLauncherPanelSlot: (slot: PanelSlot): Promise<void> => ipcRenderer.invoke(IPC.launcherPanelSlot, slot),
   /** Ferme le panneau : la fenêtre du launcher est rangée derrière, ou ouverte à part (`detach`). */
   closeLauncherPanel: (detach = false): Promise<void> => ipcRenderer.invoke(IPC.launcherPanelClose, detach),
+  /** La manette dans le panneau : aide affichée en bas, boutons lus dans la fenêtre (voir main/panelGamepad.ts). */
+  onLauncherPanelPad: (cb: (state: PanelPadState | null) => void) => listen(IPC.launcherPanelPad, cb),
+  /** Appuie sur un bouton de la fenêtre du panneau (son numéro dans PanelPadState.buttons). */
+  pressLauncherPanelButton: (index: number): Promise<void> => ipcRenderer.invoke(IPC.launcherPanelPress, index),
   /** Panneau de détails : fiche du jeu (page Steam ou Wikipédia) et succès Steam. */
   gameInfo: (id: string): Promise<GameInfo> => ipcRenderer.invoke(IPC.gameInfo, id),
   /** Avancement des téléchargements Steam en cours (id du jeu → pourcentage). */

@@ -4,6 +4,7 @@
 import { app, BrowserWindow, dialog, ipcMain, shell, type IpcMainInvokeEvent } from 'electron'
 import type { GameInfo, GamePatch, PanelSlot, Settings } from '@shared/types'
 import { closeLauncherPanel, openInstallPanel, openStorePagePanel, setLauncherPanelSlot } from './launcherEmbed'
+import { pressPanelButton } from './panelGamepad'
 import { getGameInfo } from './gameInfo'
 import { IPC } from '@shared/ipc'
 import * as library from './library'
@@ -149,6 +150,9 @@ export function registerIpcHandlers(): void {
     if (ok && slot.width > 0 && slot.height > 0) setLauncherPanelSlot(slot)
   })
   ipcMain.handle(IPC.launcherPanelClose, (_event, detach: boolean) => closeLauncherPanel(detach !== true))
+  ipcMain.handle(IPC.launcherPanelPress, (_event, index: number) => {
+    if (Number.isInteger(index)) void pressPanelButton(index)
+  })
 
   // Panneau de détails : fiche du jeu (page Steam ou Wikipédia, en cache) + succès Steam (voir gameInfo.ts)
   ipcMain.handle(IPC.gameInfo, async (_event, id: string): Promise<GameInfo> => {

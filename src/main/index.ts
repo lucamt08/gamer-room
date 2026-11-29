@@ -20,6 +20,8 @@ import { startRiotInstallWatcher } from './pcGames/riotInstalls'
 import { startBattleNetInstallWatcher } from './pcGames/battleNetInstalls'
 import { startGameSizes } from './gameSizes'
 import { startGuideButton } from './guideButton'
+import { startPanelGamepad } from './panelGamepad'
+import { restoreCursorsAtStartup } from './padCursor'
 import { applyControllerPriority } from './controllerPriority'
 import { startTaskbarControl } from './taskbar'
 import { startSplashGuard } from './splashGuard'
@@ -96,6 +98,9 @@ app.whenReady().then(() => {
   // Bouton Guide (Xbox) / PS (PlayStation) de la manette. Priorité à Gamer Room : la Game Bar et Steam
   // ne réagissent plus à ce bouton tant que l'appli tourne (voir controllerPriority.ts)
   applyControllerPriority()
+  // La manette dans les fenêtres des autres programmes montrées dans le panneau (souris, croix, boutons)
+  restoreCursorsAtStartup() // (curseur façon console laissé par une session qui aurait planté)
+  startPanelGamepad()
   startGuideButton({
     // Appui court : menu en jeu ouvert, on le ferme ; sinon on ouvre Gamer Room en plein écran.
     // En pleine partie, le hub affiche alors « Reprendre le jeu » à la place de « Jouer » (voir App.tsx).

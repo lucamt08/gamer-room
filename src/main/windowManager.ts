@@ -1102,20 +1102,76 @@ const DUALSENSE_IDS = [0x0ce6, 0x0df2]
 const XINPUT_RETRY_DELAY = 2000
 const xinputEmptyUntil = [0, 0, 0, 0]
 
-/** Le bouton Guide d'une manette Xbox (XInput, 4 emplacements) est-il enfoncé ? */
-export function isXboxGuidePressed(): boolean {
+/**
+ * L'état complet d'une manette, pareil pour Xbox et PlayStation. Les sticks vont de -1 à 1
+ * (x : vers la droite, y : vers le HAUT). Noms des boutons façon Xbox : sur PlayStation, a = Croix,
+ * b = Rond, x = Carré, y = Triangle, lb / rb = L1 / R1, start = Options, guide = bouton PS.
+ */
+export interface PadState {
+  a: boolean
+  b: boolean
+  x: boolean
+  y: boolean
+  lb: boolean
+  rb: boolean
+  start: boolean
+  guide: boolean
+  up: boolean
+  down: boolean
+  left: boolean
+  right: boolean
+  lx: number
+  ly: number
+  rx: number
+  ry: number
+}
+
+/** Une manette au repos (rien d'enfoncé). */
+export function emptyPadState(): PadState {
+  return {
+    a: false, b: false, x: false, y: false, lb: false, rb: false, start: false, guide: false,
+    up: false, down: false, left: false, right: false, lx: 0, ly: 0, rx: 0, ry: 0
+  }
+}
+
+/** Boutons (oui / non) de PadState. */
+export type PadButton = Exclude<keyof PadState, 'lx' | 'ly' | 'rx' | 'ry'>
+
+/** Bits des boutons dans XINPUT_GAMEPAD.wButtons. */
+const XINPUT_BITS: [PadButton, number][] = [
+  ['up', 0x0001], ['down', 0x0002], ['left', 0x0004], ['right', 0x0008], ['start', 0x0010],
+  ['lb', 0x0100], ['rb', 0x0200], ['guide', XINPUT_GAMEPAD_GUIDE],
+  ['a', 0x1000], ['b', 0x2000], ['x', 0x4000], ['y', 0x8000]
+]
+
+/** Les manettes Xbox branchées (XInput, 4 emplacements) et leur état. */
+export function readXboxPads(): PadState[] {
   const now = Date.now()
-  let pressed = false
+  const pads: PadState[] = []
   for (let slot = 0; slot < 4; slot++) {
     if (now < xinputEmptyUntil[slot]) continue
-    const state: { Gamepad?: { wButtons: number } } = {}
-    if (XInputGetStateEx(slot, state) !== ERROR_SUCCESS) {
+    const state: {
+      Gamepad?: { wButtons: number; sThumbLX: number; sThumbLY: number; sThumbRX: number; sThumbRY: number }
+    } = {}
+    if (XInputGetStateEx(slot, state) !== ERROR_SUCCESS || !state.Gamepad) {
       xinputEmptyUntil[slot] = now + XINPUT_RETRY_DELAY
       continue
     }
-    if ((state.Gamepad?.wButtons ?? 0) & XINPUT_GAMEPAD_GUIDE) pressed = true
+    const g = state.Gamepad
+    const pad = emptyPadState()
+    for (const [name, bit] of XINPUT_BITS) pad[name] = (g.wButtons & bit) !== 0
+    pad.lx = g.sThumbLX / 32767
+    pad.ly = g.sThumbLY / 32767
+    pad.rx = g.sThumbRX / 32767
+    pad.ry = g.sThumbRY / 32767
+    pads.push(pad)
   }
-  return pressed
+  return pads
+}
+
+/** Le bouton Guide d'une manette Xbox (XInput, 4 emplacements) est-il enfoncé ? */
+export function isXboxGuidePressed(): boolean {
+  return readXboxPads().some((pad) => pad.guide)
 }
 
 /** Une manette PlayStation ouverte en lecture. */
@@ -1185,35 +1241,367 @@ export function closeSonyPad(pad: SonyPad): void {
 
 /**
  * Lit UN rapport de la manette, sans bloquer l'appli (la lecture se fait dans un autre fil).
- * `callback(pressed)` : le bouton PS est-il enfoncé ? `pressed` vaut null si la manette a été débranchée.
+ * `callback(state)` : l'état de la manette (null si elle a été débranchée). Un rapport qu'on ne sait pas
+ * lire (autre type de paquet) donne null dans `state` mais pas de débranchement : voir `unknown`.
  */
-export function readSonyPsButton(pad: SonyPad, callback: (pressed: boolean | null) => void): void {
+export function readSonyReport(pad: SonyPad, callback: (state: PadState | 'unknown' | null) => void): void {
   const read = [0]
   ReadFile.async(pad.handle, pad.buffer, pad.buffer.length, read, null, (error: unknown, ok: boolean) => {
     if (error || !ok || read[0] === 0) return callback(null)
-    callback(psButtonFromReport(pad, pad.buffer))
+    callback(padStateFromReport(pad, pad.buffer) ?? 'unknown')
   })
 }
 
 /**
- * Où se trouve le bouton PS dans le rapport (bit 0 d'un octet qui dépend du modèle et du branchement) :
- *  - DualSense USB (rapport 0x01) : octet 10 ; Bluetooth complet (0x31) : octet 11 ; Bluetooth simple (0x01) : octet 7 ;
- *  - DualShock 4 USB ou Bluetooth simple (0x01) : octet 7 ; Bluetooth complet (0x11) : octet 9.
+ * Lecture d'un rapport PlayStation. Deux dispositions, qui commencent à l'octet `base` :
+ *  - « courte » (DualShock 4, et DualSense en Bluetooth simple) : sticks (4 octets), puis croix + Carré/Croix/
+ *    Rond/Triangle, puis L1/R1/…/Options, puis le bouton PS ;
+ *  - « longue » (DualSense USB et Bluetooth complet) : sticks, gâchettes (2 octets), un compteur, puis les
+ *    mêmes trois octets de boutons.
+ * D'où le bouton PS : DualSense USB (0x01) octet 10, Bluetooth complet (0x31) octet 11, Bluetooth simple
+ * (0x01) octet 7 ; DualShock 4 USB ou Bluetooth simple (0x01) octet 7, Bluetooth complet (0x11) octet 9.
+ * null : type de rapport inconnu.
  */
-function psButtonFromReport(pad: SonyPad, report: Buffer): boolean {
+function padStateFromReport(pad: SonyPad, report: Buffer): PadState | null {
   const id = report[0]
-  let index = -1
+  let layout: { base: number; buttons: number } | null = null
   if (pad.kind === 'dualsense') {
-    if (id === 0x31) index = 11
-    else if (id === 0x01) index = pad.bluetooth ? 7 : 10
+    if (id === 0x31) layout = { base: 2, buttons: 9 }
+    else if (id === 0x01) layout = pad.bluetooth ? { base: 1, buttons: 5 } : { base: 1, buttons: 8 }
   } else {
-    if (id === 0x11) index = 9
-    else if (id === 0x01) index = 7
+    if (id === 0x11) layout = { base: 3, buttons: 7 }
+    else if (id === 0x01) layout = { base: 1, buttons: 5 }
   }
-  return index >= 0 && (report[index] & 0x01) !== 0
+  if (!layout) return null
+  const state = emptyPadState()
+  const stick = (byte: number): number => (byte - 128) / 127
+  state.lx = stick(report[layout.base])
+  state.ly = -stick(report[layout.base + 1]) // (vers le bas = positif dans le rapport)
+  state.rx = stick(report[layout.base + 2])
+  state.ry = -stick(report[layout.base + 3])
+  const face = report[layout.buttons]
+  // Croix directionnelle : un « chapeau » de 0 (haut) à 7 (haut-gauche), dans le sens des aiguilles ; 8 = rien
+  const hat = face & 0x0f
+  state.up = hat === 7 || hat === 0 || hat === 1
+  state.right = hat >= 1 && hat <= 3
+  state.down = hat >= 3 && hat <= 5
+  state.left = hat >= 5 && hat <= 7
+  state.x = (face & 0x10) !== 0 // Carré
+  state.a = (face & 0x20) !== 0 // Croix
+  state.b = (face & 0x40) !== 0 // Rond
+  state.y = (face & 0x80) !== 0 // Triangle
+  const shoulders = report[layout.buttons + 1]
+  state.lb = (shoulders & 0x01) !== 0
+  state.rb = (shoulders & 0x02) !== 0
+  state.start = (shoulders & 0x20) !== 0 // Options
+  state.guide = (report[layout.buttons + 2] & 0x01) !== 0
+  return state
+}
+
+// ----------------------------------------------------------------------------
+//  11. Manette → souris et clavier (fenêtres des autres programmes, voir panelGamepad.ts)
+// ----------------------------------------------------------------------------
+//
+//  Gamer Room ne peut pas « parler » à la fenêtre de Steam ou d'une question : il fait comme si le joueur
+//  bougeait une vraie souris ou tapait sur un vrai clavier (SendInput). Windows envoie alors ces gestes à la
+//  fenêtre sous la souris (clics) ou à celle qui a la main (touches).
+//  ⚠️ Windows refuse ces gestes vers un programme lancé en administrateur (Gamer Room ne l'est pas).
+
+const POINT = koffi.struct('POINT', { x: 'int32', y: 'int32' })
+const MOUSEINPUT = koffi.struct('MOUSEINPUT', {
+  dx: 'int32',
+  dy: 'int32',
+  mouseData: 'int32',
+  dwFlags: 'uint32',
+  time: 'uint32',
+  dwExtraInfo: 'uintptr_t'
+})
+const KEYBDINPUT = koffi.struct('KEYBDINPUT', {
+  wVk: 'uint16',
+  wScan: 'uint16',
+  dwFlags: 'uint32',
+  time: 'uint32',
+  dwExtraInfo: 'uintptr_t'
+})
+// La structure INPUT de Windows contient une « union » (souris OU clavier) : on en fait deux versions de la
+// même taille (40 octets en 64 bits), une pour la souris, une pour le clavier (complétée par 8 octets vides).
+const INPUT_MOUSE = koffi.struct('INPUT_MOUSE', { type: 'uint32', mi: MOUSEINPUT })
+const INPUT_KEYBOARD = koffi.struct('INPUT_KEYBOARD', { type: 'uint32', ki: KEYBDINPUT, pad: koffi.array('uint8', 8) })
+const INPUT_SIZE = koffi.sizeof(INPUT_MOUSE)
+void POINT // (utilisé par son nom dans la signature de GetCursorPos)
+
+const GetCursorPos = user32.func('bool __stdcall GetCursorPos(_Out_ POINT *point)')
+const SetCursorPos = user32.func('bool __stdcall SetCursorPos(int x, int y)')
+const SendMouseInput = user32.func('__stdcall', 'SendInput', 'uint32', ['uint32', koffi.pointer(INPUT_MOUSE), 'int32'])
+const SendKeyboardInput = user32.func('__stdcall', 'SendInput', 'uint32', ['uint32', koffi.pointer(INPUT_KEYBOARD), 'int32'])
+
+const INPUT_MOUSE_TYPE = 0
+const INPUT_KEYBOARD_TYPE = 1
+const MOUSEEVENTF_LEFTDOWN = 0x0002
+const MOUSEEVENTF_LEFTUP = 0x0004
+const MOUSEEVENTF_RIGHTDOWN = 0x0008
+const MOUSEEVENTF_RIGHTUP = 0x0010
+const MOUSEEVENTF_WHEEL = 0x0800
+const MOUSEEVENTF_HWHEEL = 0x1000
+const KEYEVENTF_EXTENDEDKEY = 0x1
+
+/** Touches du clavier qu'on sait imiter (codes « VK » de Windows). */
+export const VK = {
+  tab: 0x09,
+  enter: 0x0d,
+  shift: 0x10,
+  escape: 0x1b,
+  left: 0x25,
+  up: 0x26,
+  right: 0x27,
+  down: 0x28
+} as const
+
+/** Où est la souris (pixels réels de l'écran) ? */
+export function getCursorPos(): { x: number; y: number } {
+  const point = { x: 0, y: 0 }
+  GetCursorPos(point)
+  return point
+}
+
+/** Met la souris à cet endroit (pixels réels de l'écran). */
+export function setCursorPos(x: number, y: number): void {
+  SetCursorPos(Math.round(x), Math.round(y))
+}
+
+function sendMouse(flags: number, data = 0): void {
+  const input = { type: INPUT_MOUSE_TYPE, mi: { dx: 0, dy: 0, mouseData: data, dwFlags: flags, time: 0, dwExtraInfo: 0 } }
+  SendMouseInput(1, input, INPUT_SIZE)
+}
+
+/** Enfonce (down = true) ou relâche un bouton de la souris, là où elle est. */
+export function mouseButton(button: 'left' | 'right', down: boolean): void {
+  if (button === 'left') sendMouse(down ? MOUSEEVENTF_LEFTDOWN : MOUSEEVENTF_LEFTUP)
+  else sendMouse(down ? MOUSEEVENTF_RIGHTDOWN : MOUSEEVENTF_RIGHTUP)
+}
+
+/**
+ * Molette : `amount` en unités de Windows (120 = un cran ; positif = vers le haut, ou vers la droite pour
+ * la molette horizontale).
+ */
+export function mouseWheel(amount: number, horizontal = false): void {
+  sendMouse(horizontal ? MOUSEEVENTF_HWHEEL : MOUSEEVENTF_WHEEL, Math.round(amount))
+}
+
+/** Enfonce (down = true) ou relâche une touche du clavier. */
+export function keyboardKey(vk: number, down: boolean): void {
+  // Les flèches sont des touches « étendues » (sinon Windows les prend pour le pavé numérique)
+  const extended = vk >= VK.left && vk <= VK.down ? KEYEVENTF_EXTENDEDKEY : 0
+  const flags = (down ? 0 : KEYEVENTF_KEYUP) | extended
+  const input = {
+    type: INPUT_KEYBOARD_TYPE,
+    ki: { wVk: vk, wScan: 0, dwFlags: flags, time: 0, dwExtraInfo: 0 },
+    pad: [0, 0, 0, 0, 0, 0, 0, 0]
+  }
+  SendKeyboardInput(1, input, INPUT_SIZE)
+}
+
+// Boutons des boîtes de dialogue classiques de Windows (« Oui / Non », « OK », « Annuler »…) : ce sont de
+// petites fenêtres « Button » dans la boîte. On lit leur texte sans rien demander au programme (ça ne
+// bloque jamais), et on les « clique » avec le message BM_CLICK (posté : on n'attend pas la réponse).
+// Les fenêtres « web » (Steam, Epic…) n'en ont pas : voir windowButtons.ts (UI Automation).
+
+const IsWindowEnabled = user32.func('bool __stdcall IsWindowEnabled(void *hwnd)')
+const BM_CLICK = 0x00f5
+const BS_TYPEMASK = 0x0f
+const BS_GROUPBOX = 0x07 // un cadre avec un titre, pas un bouton
+
+/** Les boutons Windows visibles et actifs d'une fenêtre (texte sans le « & » des raccourcis clavier). */
+export function listWin32Buttons(hwnd: Hwnd): { hwnd: Hwnd; name: string }[] {
+  const buttons: { hwnd: Hwnd; name: string }[] = []
+  EnumChildWindows(
+    hwnd,
+    (child: Hwnd) => {
+      if (getWindowClass(child).toLowerCase() !== 'button') return true
+      if (!IsWindowVisible(child) || !IsWindowEnabled(child)) return true
+      if ((getStyle(child) & BS_TYPEMASK) === BS_GROUPBOX) return true
+      const name = getWindowTitle(child).replace(/&(.)/g, '$1').replace(/\s+/g, ' ').trim()
+      if (name) buttons.push({ hwnd: child, name })
+      return true
+    },
+    0
+  )
+  return buttons
+}
+
+/** « Clique » un bouton Windows (voir listWin32Buttons). Sa boîte doit avoir la main (sinon Windows l'ignore parfois). */
+export function clickWin32Button(button: Hwnd): boolean {
+  return Boolean(PostMessageW(button, BM_CLICK, 0, 0))
+}
+
+/** Appuie puis relâche une touche, éventuellement avec Maj enfoncée (ex. Maj+Tab). */
+export function tapKey(vk: number, withShift = false): void {
+  if (withShift) keyboardKey(VK.shift, true)
+  keyboardKey(vk, true)
+  keyboardKey(vk, false)
+  if (withShift) keyboardKey(VK.shift, false)
 }
 
 /** Le HWND d'une fenêtre Electron (BrowserWindow.getNativeWindowHandle() renvoie 8 octets). */
 export function hwndFromBuffer(buffer: Buffer): Hwnd {
   return buffer.readBigUInt64LE(0)
+}
+
+// ----------------------------------------------------------------------------
+//  12. Curseur de la souris façon console (voir padCursor.ts)
+// ----------------------------------------------------------------------------
+//
+//  Pendant qu'on pilote une fenêtre à la manette, le curseur de Windows est remplacé par le nôtre
+//  (SetSystemCursor) : c'est le seul moyen de le changer aussi au-dessus des fenêtres des AUTRES programmes.
+//  ⚠️ Le changement vaut pour tout Windows jusqu'à ce qu'on remette les curseurs du joueur
+//  (restoreSystemCursors, qui relit ses réglages) : à faire quand on a fini, et au démarrage de Gamer Room
+//  (au cas où l'appli aurait planté avec notre curseur affiché).
+
+const gdi32 = koffi.load('gdi32.dll')
+const ICONINFO = koffi.struct('ICONINFO', {
+  fIcon: 'bool',
+  xHotspot: 'uint32',
+  yHotspot: 'uint32',
+  hbmMask: 'void *',
+  hbmColor: 'void *'
+})
+const CreateBitmap = gdi32.func('void * __stdcall CreateBitmap(int width, int height, uint32 planes, uint32 bits, const uint8_t *pixels)')
+const DeleteObject = gdi32.func('bool __stdcall DeleteObject(void *object)')
+const CreateIconIndirect = user32.func('void * __stdcall CreateIconIndirect(ICONINFO *info)')
+const CopyIcon = user32.func('void * __stdcall CopyIcon(void *icon)')
+const DestroyIcon = user32.func('bool __stdcall DestroyIcon(void *icon)')
+const SetSystemCursor = user32.func('bool __stdcall SetSystemCursor(void *cursor, uint32 id)')
+const SystemParametersInfoW = user32.func('bool __stdcall SystemParametersInfoW(uint32 action, uint32 param, void *pv, uint32 flags)')
+void ICONINFO // (utilisé par son nom dans la signature de CreateIconIndirect)
+
+const SPI_SETCURSORS = 0x0057
+/** Les curseurs de Windows qu'on remplace : flèche, main (lien / bouton), barre de texte */
+export const SYSTEM_CURSOR = { arrow: 32512, hand: 32649, text: 32513 } as const
+
+/** Un curseur fait maison. */
+export type CursorHandle = unknown
+
+/**
+ * Crée un curseur à partir d'une image carrée de `size` pixels (4 octets par pixel : bleu, vert, rouge,
+ * transparence ; lignes de haut en bas). Le « point qui clique » est en (`hotX`, `hotY`).
+ * ⚠️ Une image SANS aucun pixel partiellement visible est prise par Windows pour une image sans
+ * transparence : un curseur tout transparent s'affichait en carré noir. Pour un curseur invisible, on donne
+ * donc un masque tout à 1 (« garder ce qu'il y a dessous ») : voir `invisible`.
+ */
+export function createCursor(pixels: Buffer, size: number, hotX: number, hotY: number, invisible = false): CursorHandle | null {
+  const color = CreateBitmap(size, size, 1, 32, pixels)
+  // Masque noir et blanc (1 bit par pixel, lignes arrondies à 2 octets) : à 0, seule l'image en couleur
+  // compte ; à 1 (curseur invisible), on voit ce qu'il y a sous le curseur
+  const mask = CreateBitmap(size, size, 1, 1, Buffer.alloc(Math.ceil(size / 16) * 2 * size, invisible ? 0xff : 0))
+  const cursor = color && mask ? CreateIconIndirect({ fIcon: false, xHotspot: hotX, yHotspot: hotY, hbmMask: mask, hbmColor: color }) : null
+  if (color) DeleteObject(color)
+  if (mask) DeleteObject(mask)
+  return cursor || null
+}
+
+/** Remplace un curseur de Windows par une COPIE du nôtre (Windows détruit le curseur qu'on lui donne). */
+export function setSystemCursor(cursor: CursorHandle, id: number): boolean {
+  const copy = CopyIcon(cursor)
+  if (!copy) return false
+  if (SetSystemCursor(copy, id)) return true
+  DestroyIcon(copy)
+  return false
+}
+
+/** Remet les curseurs choisis par le joueur dans Windows. */
+export function restoreSystemCursors(): void {
+  SystemParametersInfoW(SPI_SETCURSORS, 0, null, 0)
+}
+
+// ----------------------------------------------------------------------------
+//  13. Minuterie précise (voir cursorWorker.ts)
+// ----------------------------------------------------------------------------
+//
+//  Par défaut, Windows ne réveille un programme qu'environ toutes les 15,6 ms : trop peu pour un curseur
+//  fluide sur un écran rapide. timeBeginPeriod(1) demande des réveils à la milliseconde (pour Gamer Room
+//  seulement, depuis Windows 10 2004) ; à rendre avec timeEndPeriod dès qu'on n'en a plus besoin
+//  (ça consomme un peu plus de batterie).
+
+const winmm = koffi.load('winmm.dll')
+const timeBeginPeriod = winmm.func('uint32 __stdcall timeBeginPeriod(uint32 ms)')
+const timeEndPeriod = winmm.func('uint32 __stdcall timeEndPeriod(uint32 ms)')
+
+/** Active (true) ou rend (false) la minuterie précise à 1 ms. Toujours appeler les deux par paires. */
+export function setFineTimer(on: boolean): void {
+  if (on) timeBeginPeriod(1)
+  else timeEndPeriod(1)
+}
+
+// ----------------------------------------------------------------------------
+//  14. Bouton gauche de la souris (voir launcherEmbed.ts : clic sur la croix d'une fenêtre du panneau)
+// ----------------------------------------------------------------------------
+
+const GetAsyncKeyState = user32.func('int16 __stdcall GetAsyncKeyState(int key)')
+const VK_LBUTTON = 0x01
+
+/** Le bouton gauche de la souris est-il enfoncé en ce moment ? (vraie souris ou clic de la manette) */
+export function isLeftMouseDown(): boolean {
+  return (GetAsyncKeyState(VK_LBUTTON) & 0x8000) !== 0
+}
+
+// ----------------------------------------------------------------------------
+//  15. Photo d'une zone de l'écran (voir snapTargets.ts : la croix « s'accroche » aux boutons)
+// ----------------------------------------------------------------------------
+//
+//  On copie les pixels de l'écran (BitBlt), là où est la fenêtre du panneau : elle est tout devant, donc ce
+//  qu'on voit, c'est elle. Le curseur n'est pas sur la photo. Rien n'est enregistré : l'image sert juste à
+//  repérer où sont les boutons, puis elle est jetée.
+
+const BITMAPINFOHEADER = koffi.struct('BITMAPINFOHEADER', {
+  biSize: 'uint32',
+  biWidth: 'int32',
+  biHeight: 'int32',
+  biPlanes: 'uint16',
+  biBitCount: 'uint16',
+  biCompression: 'uint32',
+  biSizeImage: 'uint32',
+  biXPelsPerMeter: 'int32',
+  biYPelsPerMeter: 'int32',
+  biClrUsed: 'uint32',
+  biClrImportant: 'uint32'
+})
+void BITMAPINFOHEADER // (utilisé par son nom dans la signature de GetDIBits)
+const GetDC = user32.func('void * __stdcall GetDC(void *hwnd)')
+const ReleaseDC = user32.func('int __stdcall ReleaseDC(void *hwnd, void *dc)')
+const CreateCompatibleDC = gdi32.func('void * __stdcall CreateCompatibleDC(void *dc)')
+const DeleteDC = gdi32.func('bool __stdcall DeleteDC(void *dc)')
+const CreateCompatibleBitmap = gdi32.func('void * __stdcall CreateCompatibleBitmap(void *dc, int w, int h)')
+const SelectObject = gdi32.func('void * __stdcall SelectObject(void *dc, void *object)')
+const BitBlt = gdi32.func('bool __stdcall BitBlt(void *dst, int x, int y, int w, int h, void *src, int sx, int sy, uint32 rop)')
+const GetDIBits = gdi32.func(
+  'int __stdcall GetDIBits(void *dc, void *bitmap, uint32 start, uint32 lines, _Out_ uint8_t *bits, BITMAPINFOHEADER *info, uint32 usage)'
+)
+const SRCCOPY = 0x00cc0020
+
+/** Les pixels d'une zone de l'écran (pixels réels) : 4 octets par pixel (bleu, vert, rouge, -), lignes de haut en bas. */
+export function captureScreenRect(rect: Rect): { width: number; height: number; pixels: Buffer } | null {
+  const width = rect.right - rect.left
+  const height = rect.bottom - rect.top
+  if (width <= 0 || height <= 0) return null
+  const screenDc = GetDC(null)
+  if (!screenDc) return null
+  const memoryDc = CreateCompatibleDC(screenDc)
+  const bitmap = CreateCompatibleBitmap(screenDc, width, height)
+  try {
+    if (!memoryDc || !bitmap) return null
+    const old = SelectObject(memoryDc, bitmap)
+    const copied = BitBlt(memoryDc, 0, 0, width, height, screenDc, rect.left, rect.top, SRCCOPY)
+    SelectObject(memoryDc, old)
+    if (!copied) return null
+    const pixels = Buffer.alloc(width * height * 4)
+    // biHeight négatif = lignes de haut en bas ; 32 bits, sans compression
+    const info = { biSize: 40, biWidth: width, biHeight: -height, biPlanes: 1, biBitCount: 32, biCompression: 0,
+      biSizeImage: 0, biXPelsPerMeter: 0, biYPelsPerMeter: 0, biClrUsed: 0, biClrImportant: 0 }
+    const lines = GetDIBits(memoryDc, bitmap, 0, height, pixels, info, 0)
+    return lines === height ? { width, height, pixels } : null
+  } finally {
+    if (bitmap) DeleteObject(bitmap)
+    if (memoryDc) DeleteDC(memoryDc)
+    ReleaseDC(null, screenDc)
+  }
 }
