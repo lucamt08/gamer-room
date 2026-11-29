@@ -16,6 +16,7 @@ import PcImport from './components/PcImport'
 import GameDetails from './components/GameDetails'
 import LibraryManager from './components/LibraryManager'
 import FpsCounter from './components/FpsCounter'
+import GridLetters, { gridLetter, LETTERS } from './components/GridLetters'
 import SplashScreen from './components/SplashScreen'
 import type { NavAction } from './input/actions'
 import { useKeyboard } from './input/useKeyboard'
@@ -97,6 +98,9 @@ export default function App() {
   const [footerFocus, setFooterFocus] = useState<number | null>(null)
   // Mode sélection sur l'étagère (suppression en masse) : null = mode normal, sinon les jeux cochés
   const [shelfChecked, setShelfChecked] = useState<Set<string> | null>(null)
+  // Mur de jaquettes (vue d'ensemble : LT, touche Z, Ctrl + molette) et son nombre de colonnes (voir ShelfScene)
+  const [gridMode, setGridMode] = useState(false)
+  const [gridColumns, setGridColumns] = useState(1)
 
   const shelfRef = useRef<HTMLDivElement>(null)
   const modalRef = useRef<HTMLDivElement>(null)
@@ -187,6 +191,65 @@ export default function App() {
   // L'étagère : les jeux de la bibliothèque choisie, un seul exemplaire par jeu
   const shelfGames = library.content.visible
   const selectedGame: Game | undefined = shelfGames[selected]
+
+  // --- Mur de jaquettes : ordre des cases (A → Z, sauf bibliothèques rangées autrement) et lettres ---
+  /** gridOrder[case] = numéro du jeu sur l'étagère. */
+  const gridOrder = useMemo(() => {
+    const order = shelfGames.map((_, index) => index)
+    if (library.def.keepOrder) return order
+    const collator = new Intl.Collator('fr', { sensitivity: 'base', numeric: true })
+    return order.sort((a, b) => collator.compare(shelfGames[a].name, shelfGames[b].name))
+  }, [shelfGames, library.def.keepOrder])
+  /** La case de chaque jeu (l'inverse de gridOrder). */
+  const gridSlotOf = useMemo(() => {
+    const slots: number[] = []
+    gridOrder.forEach((index, slot) => (slots[index] = slot))
+    return slots
+  }, [gridOrder])
+  /** La lettre de chaque jeu (# A B C…), et celles qui ont au moins un jeu. */
+  const letterOf = useMemo(() => shelfGames.map((g) => gridLetter(g.name)), [shelfGames])
+  const availableLetters = useMemo(() => new Set(letterOf), [letterOf])
+  const showLetters = !library.def.keepOrder
+
+  /** Ouvre (true) ou ferme (false) le mur de jaquettes. Pas en mode sélection (suppression en masse). */
+  const setGrid = (on: boolean): void => {
+    if (on && shelfChecked) return
+    setGridMode(on)
+    setFooterFocus(null)
+    setDetailsOpen(false)
+  }
+
+  /** Mur : déplacement avec les flèches (haut / bas = une rangée). */
+  const moveInGrid = (action: 'left' | 'right' | 'up' | 'down'): void => {
+    const slot = gridSlotOf[selected] ?? 0
+    const last = shelfGames.length - 1
+    const columns = Math.max(1, gridColumns)
+    let next = slot
+    if (action === 'left') next = slot - 1
+    if (action === 'right') next = slot + 1
+    if (action === 'up') next = slot - columns
+    if (action === 'down') {
+      next = slot + columns
+      // Dernière rangée incomplète : « bas » va sur le dernier jeu
+      if (next > last && Math.floor(slot / columns) < Math.floor(last / columns)) next = last
+    }
+    if (next < 0 || next > last) return
+    setSelected(gridOrder[next])
+  }
+
+  /** Mur : va au premier jeu qui commence par cette lettre. */
+  const jumpToLetter = (letter: string): void => {
+    const slot = gridOrder.findIndex((index) => letterOf[index] === letter)
+    if (slot >= 0) setSelected(gridOrder[slot])
+  }
+
+  /** Mur : lettre suivante (+1) ou précédente (-1) parmi celles qui ont des jeux (on fait le tour). */
+  const stepLetter = (step: 1 | -1): void => {
+    const present = LETTERS.filter((letter) => availableLetters.has(letter))
+    if (present.length === 0) return
+    const current = present.indexOf(letterOf[selected] ?? present[0])
+    jumpToLetter(present[(current + step + present.length) % present.length])
+  }
 
   /** Ce jeu de l'étagère est-il `gameId`, ou un autre exemplaire du même jeu ? */
   const isSameGame = (game: Game, gameId: string): boolean =>
@@ -364,7 +427,9 @@ export default function App() {
 
   // --- Navigation (clavier + manette) ---
   // Renvoie false quand l'action n'est pas utilisée (la touche garde alors son effet normal, voir useKeyboard.ts)
-  const onAction = (action: NavAction): boolean | void => {
+  const onAction = (action: NavAction, key?: string): boolean | void => {
+    // Lettre tapée au clavier : utile seulement dans le mur de jaquettes (sinon la touche garde son effet)
+    if (action === 'letter' && (modal || !gridMode)) return false
     // 1. Une modale est ouverte : la navigation se fait dedans
     if (modal) {
       if (action === 'prevLibrary' || action === 'nextLibrary') return false // Tab : champ suivant
@@ -380,6 +445,47 @@ export default function App() {
       showLibrary((libraryIndex + step + libraries.length) % libraries.length)
       return
     }
+
+    // LT / touche Z : mur de jaquettes ↔ carrousel
+    // (LT dézoome, RT rezoome ; la touche Z passe de l'un à l'autre)
+    if (action === 'zoom' || action === 'zoomOut' || action === 'zoomIn') {
+      setGrid(action === 'zoom' ? !gridMode : action === 'zoomOut')
+      return
+    }
+
+    // Mur de jaquettes : flèches dans la grille, une lettre tapée (ou le stick droit) pour aller à cette lettre,
+    // A / B / LT pour revenir au carrousel sur le jeu choisi
+    if (gridMode) {
+      if (key && /^[a-z0-9]$/i.test(key)) {
+        if (showLetters) jumpToLetter(/[0-9]/.test(key) ? '#' : key.toUpperCase())
+        return
+      }
+      switch (action) {
+        case 'left':
+        case 'right':
+        case 'up':
+        case 'down':
+          moveInGrid(action)
+          break
+        case 'nextLetter':
+        case 'prevLetter':
+          if (showLetters) stepLetter(action === 'nextLetter' ? 1 : -1)
+          break
+        case 'confirm':
+        case 'back':
+          setGrid(false)
+          break
+        case 'details':
+          setGrid(false)
+          if (selectedGame) setDetailsOpen(true)
+          break
+        case 'settings':
+          setModal({ kind: 'settings' })
+          break
+      }
+      return
+    }
+    if (action === 'nextLetter' || action === 'prevLetter') return
 
     const last = shelfGames.length - 1
 
@@ -531,6 +637,7 @@ export default function App() {
     if (!playingNow || !hubVisible) return
     if (running.gameId) goToGame(running.gameId)
     setDetailsOpen(false)
+    setGridMode(false)
     setFooterFocus(FOOTER_BUTTONS.indexOf('play'))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playingNow, hubVisible])
@@ -566,11 +673,12 @@ export default function App() {
     const volume = scroll.scrollSoundVolume / 10
     // Plusieurs jaquettes d'un coup : un clic pour chacune, en rafale (4 au maximum)
     const timers: number[] = []
-    for (let i = 0; i < Math.min(passed, 4); i++) {
+    // (dans le mur de jaquettes, une rangée ou une lettre fait sauter plein de jeux d'un coup : un seul clic)
+    for (let i = 0; i < Math.min(passed, gridMode ? 1 : 4); i++) {
       timers.push(window.setTimeout(() => playTick(volume), i * 35))
     }
     return () => timers.forEach((t) => clearTimeout(t))
-  }, [selected, library.def.id, scroll.scrollSound, scroll.scrollSoundVolume])
+  }, [selected, library.def.id, gridMode, scroll.scrollSound, scroll.scrollSoundVolume])
 
   // Si la liste rétrécit (suppression), on garde une sélection valide
   useEffect(() => {
@@ -636,6 +744,13 @@ export default function App() {
         >
           + Jeux de ce PC
         </button>
+        <button
+          className={`btn${gridMode ? ' btn-active' : ''}`}
+          onClick={() => setGrid(!gridMode)}
+          title="Voir beaucoup de jeux d'un coup (LT / RT à la manette, touche Z, Ctrl + molette)"
+        >
+          ▦ Vue d'ensemble
+        </button>
         <button className="btn" onClick={() => setModal({ kind: 'manage' })} title="Supprimer plusieurs jeux d'un coup">
           Gérer
         </button>
@@ -684,7 +799,19 @@ export default function App() {
           scroll={scroll}
           checkedIds={shelfChecked ?? undefined}
           onToggle={(index) => toggleShelfCheck(shelfGames[index])}
+          grid={gridMode}
+          gridOrder={gridOrder}
+          onGridPick={(index) => {
+            setSelected(index)
+            setGrid(false)
+          }}
+          onZoom={setGrid}
+          onGridColumns={setGridColumns}
         />
+        {/* Mur de jaquettes : la colonne des lettres (pas pour les bibliothèques rangées par date, temps de jeu…) */}
+        {gridMode && showLetters && shelfGames.length > 0 && (
+          <GridLetters available={availableLetters} current={letterOf[selected] ?? ''} onPick={jumpToLetter} />
+        )}
       </main>
 
       {/* Mode sélection : barre en bas à la place des boutons du jeu */}
@@ -770,12 +897,20 @@ export default function App() {
               </button>
             </div>
           )}
+          {gridMode ? (
+            <div className="details-help">
+              Vue d'ensemble · <kbd>←↑↓→</kbd> choisir · <kbd>Entrée</kbd>/<kbd>A</kbd> ou <kbd>Z</kbd>/<kbd>RT</kbd>{' '}
+              revenir au carrousel
+              {showLetters && <> · tape une lettre ou stick droit pour aller à une lettre</>}
+            </div>
+          ) : (
           <div className="details-help">
             <kbd>Entrée</kbd>/<kbd>A</kbd> jouer · <kbd>↓</kbd> boutons (Infos…) · <kbd>I</kbd>/<kbd>View</kbd> infos ·{' '}
             <kbd>Tab</kbd>/<kbd>LB</kbd> <kbd>RB</kbd> bibliothèques ·{' '}
             <kbd>E</kbd>/<kbd>Y</kbd> modifier · <kbd>C</kbd>/<kbd>X</kbd> jaquette · <kbd>P</kbd>/<kbd>Start</kbd>{' '}
-            paramètres · <kbd>F11</kbd> plein écran
+            paramètres · <kbd>Z</kbd>/<kbd>LT</kbd> vue d'ensemble · <kbd>F11</kbd> plein écran
           </div>
+          )}
         </footer>
       )}
 
@@ -859,6 +994,7 @@ export default function App() {
             setModal(null)
             setDetailsOpen(false)
             setFooterFocus(null)
+            setGridMode(false)
             setShelfChecked(new Set())
           }}
         />

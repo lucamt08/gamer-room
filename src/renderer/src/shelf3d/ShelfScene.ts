@@ -63,6 +63,22 @@ const SHADOW_MARGIN = 150
 const DEG = Math.PI / 180
 
 /**
+ * MUR DE JAQUETTES (« vue d'ensemble », LT à la manette) : les mêmes boîtes quittent le carrousel et se rangent
+ * en grille, de face, plus petites, pour voir beaucoup de jeux d'un coup. Le passage de l'un à l'autre est animé
+ * (`zoom` : 0 = carrousel, 1 = mur). Dans le mur, l'ordre peut être différent (A → Z, voir `setGridOrder`).
+ */
+/** Taille d'une boîte dans le mur (par rapport au carrousel). */
+const GRID_SCALE = 0.5
+/** Écart entre deux boîtes du mur (en largeurs de boîte du carrousel). */
+const GRID_GAP = 0.14
+/** Agrandissement de la boîte choisie dans le mur. */
+const GRID_FOCUS_SCALE = 1.14
+/** Place laissée à droite du mur pour la colonne des lettres (px, voir GridLetters.tsx). */
+const GRID_RAIL_SPACE = 64
+/** Durée du passage carrousel ↔ mur (ms). */
+const ZOOM_MS = 520
+
+/**
  * Défilement, en deux étages :
  *  1. un « guide » avance en ligne droite vers le jeu sélectionné, À LA VITESSE où arrivent les crans
  *     (flèche maintenue, manette, molette : on mesure leur rythme). Le réglage « Vitesse de défilement »
@@ -108,6 +124,8 @@ interface Item {
   /** Survol à la souris (0 = non, 1 = oui) : la boîte se soulève et s'éclaircit. */
   hover: Tween
   ambientOpacity: Tween
+  /** Mur de jaquettes : 1 = c'est la boîte choisie (un peu plus grande, avec son halo). */
+  focus: Tween
   /** Moment où la boîte est arrivée au centre (pour le pop, le flottement et l'éclat). */
   selectedAt: number
   /** Début de l'animation d'apparition (au lancement de l'appli). */
@@ -161,6 +179,15 @@ export class ShelfScene {
   /** Mode sélection (suppression en masse, voir App.tsx) : jeux cochés. null = mode normal (pas de cases). */
   private checked: Set<string> | null = null
   private reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+  // Mur de jaquettes (voir GRID_SCALE plus haut)
+  /** 0 = carrousel, 1 = mur, entre les deux pendant le passage. */
+  private zoom = new Tween(0, ZOOM_MS, SMOOTH)
+  private gridOn = false
+  /** Place de chaque jeu dans le mur : slotOf[numéro du jeu] = numéro de sa case (0 = en haut à gauche). */
+  private slotOf: number[] = []
+  /** Rangée affichée en haut du mur (avec virgule pendant le défilement). */
+  private gridScroll = 0
 
   // Tailles (px), recalculées quand la fenêtre change
   private width = 1
@@ -248,15 +275,16 @@ export class ShelfScene {
         blendDst: SrcAlphaFactor,
         blendSrcAlpha: ZeroFactor,
         blendDstAlpha: SrcAlphaFactor,
-        uniforms: { uFloor: { value: 0 }, uLength: { value: 1 } },
+        uniforms: { uFloor: { value: 0 }, uLength: { value: 1 }, uStrength: { value: 1 } },
         vertexShader: /* glsl */ `
           void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }`,
         fragmentShader: /* glsl */ `
           uniform float uFloor;  // hauteur du sol, en pixels depuis le bas du canvas
           uniform float uLength; // hauteur sur laquelle le reflet disparaît
+          uniform float uStrength; // 1 = reflet normal, 0 = plus de reflet (passage au mur de jaquettes)
           void main() {
             float below = uFloor - gl_FragCoord.y;
-            float a = below < 0.0 ? 0.0 : 0.38 * clamp(1.0 - below / uLength, 0.0, 1.0);
+            float a = below < 0.0 ? 0.0 : 0.38 * uStrength * clamp(1.0 - below / uLength, 0.0, 1.0);
             gl_FragColor = vec4(0.0, 0.0, 0.0, a);
           }`
       })
@@ -305,6 +333,8 @@ export class ShelfScene {
     return (
       now < this.wakeUntil ||
       this.dragging ||
+      this.zoom.moving() ||
+      (this.gridOn && Math.abs(this.gridScroll - this.gridLayout().targetScroll) > 0.001) ||
       this.velocity !== 0 ||
       this.position !== this.goal ||
       this.glide !== this.goal
@@ -461,6 +491,7 @@ export class ShelfScene {
     if (instant) {
       this.position = this.glide = this.selected
       this.velocity = 0
+      this.gridScroll = this.gridLayout().targetScroll
     }
     if (this.firstGames) {
       // Premier affichage : l'étagère est directement à la bonne place (sans défiler depuis le début)
@@ -472,6 +503,75 @@ export class ShelfScene {
     }
     this.firstGames = false
     this.onSelectionChanged(now)
+  }
+
+  // ---------------------------------------------------------------------------
+  // Mur de jaquettes
+  // ---------------------------------------------------------------------------
+
+  /** Passe au mur de jaquettes (true) ou revient au carrousel (false), avec l'animation. */
+  setGridMode(on: boolean): void {
+    if (on === this.gridOn) return
+    this.wake(ZOOM_MS + 400)
+    const now = performance.now()
+    this.gridOn = on
+    this.zoom.set(on ? 1 : 0, now)
+    // Le mur s'ouvre directement sur la rangée du jeu choisi
+    if (on) this.gridScroll = this.gridLayout().targetScroll
+    this.setHovered(-1, now)
+    this.stopTilt(now)
+  }
+
+  /**
+   * Ordre des jeux dans le mur : order[case] = numéro du jeu (ex. A → Z alors que le carrousel est dans l'ordre
+   * d'ajout). Sans ordre donné, le mur suit l'ordre du carrousel.
+   */
+  setGridOrder(order: number[]): void {
+    this.slotOf = []
+    order.forEach((index, slot) => (this.slotOf[index] = slot))
+    this.wake()
+  }
+
+  /** Nombre de colonnes du mur (pour haut / bas à la manette, voir App.tsx). */
+  get gridColumns(): number {
+    return this.gridLayout().cols
+  }
+
+  private slotOfIndex(index: number): number {
+    return this.slotOf[index] ?? index
+  }
+
+  /**
+   * Plan du mur pour la taille actuelle : nombre de colonnes, taille des cases, position de la 1re case,
+   * et la rangée à afficher en haut pour que le jeu choisi soit au milieu de l'écran.
+   * Repère de l'étagère : y = 0 au sol, le haut du canvas est à y = stageH (voir setSize).
+   */
+  private gridLayout(): {
+    cols: number
+    cellW: number
+    cellH: number
+    firstX: number
+    topY: number
+    visibleRows: number
+    targetScroll: number
+  } {
+    const boxW = this.boxW * GRID_SCALE
+    const boxH = this.boxH * GRID_SCALE
+    const gap = this.boxW * GRID_GAP
+    const cellW = boxW + gap
+    const cellH = boxH + gap
+    const usable = this.width - 2 * gap - GRID_RAIL_SPACE
+    const cols = Math.max(1, Math.floor((usable + gap) / cellW))
+    const gridW = cols * cellW - gap
+    // x = 0 au milieu du canvas : le mur est centré dans la place laissée par la colonne des lettres
+    const firstX = -this.width / 2 + (this.width - GRID_RAIL_SPACE - gridW) / 2 + boxW / 2
+    const topY = this.stageH - gap * 0.8
+    const visibleRows = (this.height - gap) / cellH
+    const rows = Math.ceil(this.items.length / cols)
+    const selectedRow = Math.floor(this.slotOfIndex(this.selected) / cols)
+    const maxScroll = Math.max(0, rows - visibleRows + 0.15)
+    const targetScroll = Math.max(0, Math.min(maxScroll, selectedRow - (visibleRows - 1) / 2))
+    return { cols, cellW, cellH, firstX, topY, visibleRows, targetScroll }
   }
 
   /** Retire une boîte de l'étagère sans la jeter (voir `parked`). */
@@ -550,6 +650,7 @@ export class ShelfScene {
     this.items.forEach((item, index) => {
       const selected = index === this.selected
       item.ambientOpacity.set(selected ? 0.6 : 0, now)
+      item.focus.set(selected ? 1 : 0, now)
       if (selected && item.selectedAt < 0) {
         item.selectedAt = now
         if (!item.ambient) this.createAmbient(item)
@@ -602,6 +703,11 @@ export class ShelfScene {
     const now = performance.now()
     this.hoverEnabled = !dragging
     const hit = dragging ? -1 : this.hitTest(clientX, clientY)
+    // (dans le mur, on peut survoler la boîte choisie aussi ; pas d'inclinaison)
+    if (this.gridOn) {
+      this.setHovered(hit, now)
+      return hit
+    }
     this.setHovered(hit !== this.selected ? hit : -1, now)
 
     // Inclinaison : position de la souris dans le rectangle de la boîte du centre (0..1)
@@ -738,6 +844,7 @@ export class ShelfScene {
       ambient: null,
       hover: new Tween(0, 400, SMOOTH),
       ambientOpacity: new Tween(0, 800),
+      focus: new Tween(index === this.selected ? 1 : 0, 220, SMOOTH),
       selectedAt: -1,
       // Apparition en cascade au lancement de l'appli (pas pour un jeu ajouté ensuite)
       enterAt: this.firstGames && !this.reducedMotion ? now + dist * 45 : -Infinity
@@ -905,27 +1012,55 @@ export class ShelfScene {
 
     const h = this.boxH
     const w = this.boxW
+    // Mur de jaquettes : z = 0 carrousel, 1 mur. Chaque valeur est un mélange des deux (`mix`).
+    const z = this.zoom.value(now)
+    const carousel = 1 - z
+    const mix = (a: number, b: number): number => a + (b - a) * z
+    const grid = this.gridLayout()
+    if (this.gridOn || z > 0) {
+      // Le mur défile doucement vers la rangée du jeu choisi
+      const k = 1 - Math.exp(-Math.min(dt, 0.1) * 14)
+      this.gridScroll += (grid.targetScroll - this.gridScroll) * k
+      if (Math.abs(grid.targetScroll - this.gridScroll) < 0.001) this.gridScroll = grid.targetScroll
+    }
     this.items.forEach((item, index) => {
       // Écart (avec virgule) entre cette boîte et la position de l'étagère : 0 = au centre
       const offset = index - this.position
       const dist = Math.abs(offset)
-      item.root.visible = dist <= MAX_VISIBLE_DISTANCE + 1
+      // Case dans le mur
+      const slot = this.slotOfIndex(index)
+      const row = Math.floor(slot / grid.cols)
+      const col = slot % grid.cols
+      const rowOnScreen = row - this.gridScroll
+      const inCarousel = dist <= MAX_VISIBLE_DISTANCE + 1
+      const inGrid = rowOnScreen > -1.2 && rowOnScreen < grid.visibleRows + 0.2
+      item.root.visible = z <= 0.001 ? inCarousel : z >= 0.999 ? inGrid : inCarousel || inGrid
       if (!item.root.visible) return
       const selected = item.selectedAt >= 0
       // Entre le centre et la 1re place de côté (|écart| < 1), on passe en douceur de l'un à l'autre
       const side = Math.max(-1, Math.min(1, offset))
       const centered = Math.max(0, 1 - dist) // 1 = pile au centre, 0 = sur le côté
       const hover = item.hover.value(now)
+      const focus = item.focus.value(now)
 
+      // Taille dans le mur (la boîte choisie est un peu plus grande, la boîte survolée aussi)
+      const gridScale = GRID_SCALE * (1 + (GRID_FOCUS_SCALE - 1) * focus + 0.05 * hover)
       // Place dans le carrousel (mêmes formules que l'ancien CSS, mais avec un écart continu)
       const x = dist <= 1 ? offset * w * 1.3 : Math.sign(offset) * (w * 1.3 + (dist - 1) * w * 0.34)
-      item.root.position.set(x, h / 2, Math.min(dist, 1) * -170 - dist * 4)
-      item.root.rotation.y = side * -40 * DEG
+      // Place dans le mur : centre de la case, de face (la boîte « pousse » depuis le bas de sa case)
+      const gridX = grid.firstX + col * grid.cellW
+      const gridBottom = grid.topY - rowOnScreen * grid.cellH - this.boxH * GRID_SCALE
+      item.root.position.set(
+        mix(x, gridX),
+        mix(h / 2, gridBottom + h / 2 - (this.boxH * (gridScale - GRID_SCALE)) / 2),
+        mix(Math.min(dist, 1) * -170 - dist * 4, 30 * focus)
+      )
+      item.root.rotation.y = mix(side * -40 * DEG, 0)
 
       // Agrandissement depuis le sol (+ légère pression au clic sur la boîte du centre)
       const pressed = selected ? this.pressed.value(now) : 1
       item.wrap.position.y = -h / 2
-      item.wrap.scale.setScalar((1 + (FOCUS_SCALE - 1) * centered) * pressed)
+      item.wrap.scale.setScalar(mix(1 + (FOCUS_SCALE - 1) * centered, gridScale) * pressed)
       // Apparition au lancement : la boîte monte de 60 px en se redressant
       const enter = item.enterAt === -Infinity ? 1 : SMOOTH(Math.max(0, (now - item.enterAt) / 900))
       if (enter >= 1) item.enterAt = -Infinity
@@ -943,25 +1078,28 @@ export class ShelfScene {
           floatY = f < 0.5 ? 6 * EASE_IN_OUT(f / 0.5) : 6 * (1 - EASE_IN_OUT((f - 0.5) / 0.5))
         }
       }
-      item.float.position.y = floatY
+      // (dans le mur : ni flottement, ni pop, ni inclinaison)
+      item.float.position.y = mix(floatY, 0)
       item.snap.position.y = h / 2
-      item.snap.scale.setScalar(snapScale)
+      item.snap.scale.setScalar(mix(snapScale, 1))
 
       // Inclinaison qui suit la souris (boîte du centre)
-      item.box.rotation.x = selected ? -this.tiltX.value(now) : 0
+      item.box.rotation.x = selected ? -this.tiltX.value(now) * carousel : 0
       // (légère rotation de la boîte du centre pour laisser voir la tranche)
-      item.box.rotation.y = 7 * DEG * centered + (selected ? this.tiltY.value(now) : 0)
+      item.box.rotation.y = (7 * DEG * centered + (selected ? this.tiltY.value(now) : 0)) * carousel
 
-      // Voile sombre : plus une boîte est loin du centre, plus elle est sombre (sauf survolée)
+      // Voile sombre : plus une boîte est loin du centre, plus elle est sombre (sauf survolée).
+      // Dans le mur : toutes un peu voilées, sauf la boîte choisie et celle sous la souris.
       const shade = dist < 1 ? 0.155 * dist : Math.min(dist * 0.035 + 0.12, 0.6)
-      const light = 1 - (shade + (0.02 - shade) * hover * (1 - centered))
-      item.frontMaterial.color.setScalar(Math.pow(light, 2.2)) // voile noir comme en CSS (couleurs « linéaires »)
-      const glow = centered
+      const carouselLight = 1 - (shade + (0.02 - shade) * hover * (1 - centered))
+      const gridLight = 1 - 0.28 * (1 - Math.max(focus, hover))
+      item.frontMaterial.color.setScalar(Math.pow(mix(carouselLight, gridLight), 2.2)) // couleurs « linéaires »
+      const glow = mix(centered, focus)
       ;(item.glow.material as MeshBasicMaterial).opacity = glow
       ;(item.shadow.material as MeshBasicMaterial).opacity = 1 - glow
       item.glow.visible = glow > 0.001
       if (item.ambient) {
-        const opacity = item.ambientOpacity.value(now)
+        const opacity = item.ambientOpacity.value(now) * carousel // (pas de lueur dans le mur)
         ;(item.ambient.material as MeshBasicMaterial).opacity = opacity
         item.ambient.visible = opacity > 0.001
       }
@@ -977,19 +1115,23 @@ export class ShelfScene {
         const f = (since % 4500) / 4500
         if (f < 0.35) {
           uniforms.uSheen.value = -0.7 + 1.4 * EASE_IN_OUT(f / 0.35)
-          uniforms.uSheenAlpha.value = 1
+          uniforms.uSheenAlpha.value = carousel
         }
       }
     }
     uniforms.uGlare.value.copy(this.glare)
-    uniforms.uGlareAlpha.value = this.glareOpacity.value(now)
+    uniforms.uGlareAlpha.value = this.glareOpacity.value(now) * carousel
 
-    // 1. Le reflet : l'étagère à l'envers, 2 px sous le sol, puis effacée vers le bas
+    // 1. Le reflet : l'étagère à l'envers, 2 px sous le sol, puis effacée vers le bas.
+    //    Il disparaît en douceur quand on passe au mur (et n'est plus dessiné du tout dans le mur).
     this.renderer.clear()
-    this.shelf.position.y = this.floorY - 2
-    this.shelf.scale.y = -1
-    this.renderer.render(this.scene, this.camera)
-    this.renderer.render(this.fadeScene, this.fadeCamera)
+    this.fade.material.uniforms.uStrength.value = carousel
+    if (z < 0.999) {
+      this.shelf.position.y = this.floorY - 2
+      this.shelf.scale.y = -1
+      this.renderer.render(this.scene, this.camera)
+      this.renderer.render(this.fadeScene, this.fadeCamera)
+    }
     // 2. L'étagère elle-même, par-dessus
     this.renderer.clearDepth()
     this.shelf.position.y = this.floorY
