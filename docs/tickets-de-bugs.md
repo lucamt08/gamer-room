@@ -1,10 +1,11 @@
 # Tickets de bugs
 
 **Mots-clés :** bug, ticket, issue, signaler un problème, gravité, bloquant, gênant, mineur, chez-luca,
-chez-isaac, chez-les-deux, étiquette, label, chasse aux bugs, corriger, Corrige #
+chez-isaac, chez-les-deux, étiquette, label, chasse aux bugs, corriger, Corrige #, /tickets
 
 **Fichiers :**
 [bug.md](../.github/ISSUE_TEMPLATE/bug.md) ·
+[SKILL.md de /tickets](../.claude/skills/tickets/SKILL.md) ·
 [pull_request_template.md](../.github/pull_request_template.md) ·
 [CLAUDE.md](../CLAUDE.md)
 
@@ -81,7 +82,14 @@ on ajoute la gravité et la machine dans **Labels**, à droite.
 
 > quels tickets je peux corriger ?
 
-Claude liste les tickets de ta machine et ceux `chez-les-deux`, les plus graves d'abord. Ensuite :
+Claude liste les tickets de ta machine et ceux `chez-les-deux`, les plus graves d'abord.
+
+Pour les voir **sur le site GitHub**, dans la fenêtre à droite de Claude Code : tape **`/tickets`**. Variantes :
+`/tickets 12` (un ticket précis), `/tickets bloquant` (une seule gravité), `/tickets tous`, `/tickets nouveau`
+(formulaire pour en écrire un). Claude lit le nom du dépôt et ta machine à chaque fois : la commande marche aussi
+chez Isaac.
+
+Ensuite :
 
 > corrige le ticket #12
 

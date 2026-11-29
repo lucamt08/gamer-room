@@ -46,7 +46,7 @@ src/shared/        Types et règles communs au main et à l'interface (types.ts,
 docs/              Doc pour les humains (VitePress) : fonctionnalites/, decisions/ (le « pourquoi »), glossaire.md
 scripts/docs-check.mjs  Pages de docs/ à relire pour des fichiers modifiés
 .github/           workflows/ (release.yml : publication ; docs-check.yml : rappel doc sur les PR), modèles de PR et de ticket
-.claude/skills/    Commandes du projet : /doc, /explique, /verifie-docs
+.claude/skills/    Commandes du projet : /doc, /explique, /verifie-docs, /tickets
 ```
 
 Ajouter une fonction appelable depuis l'interface : canal dans `shared/ipc.ts` → handler dans `main/ipc.ts` →
