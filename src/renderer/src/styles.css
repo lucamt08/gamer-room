@@ -829,6 +829,16 @@ input[type='range']:focus-visible {
     opacity: 0;
   }
 }
+/* …et sa sortie en fondu, quand le jeu disparaît (ou que le rideau repasse devant) : le rideau ne devient
+   jamais transparent, c'est le noir DANS le rideau qui s'efface sur « Retour à Gamer Room… » */
+.curtain-dark-out {
+  animation: curtain-dark-out 0.22s ease-in-out forwards;
+}
+@keyframes curtain-dark-out {
+  to {
+    opacity: 0;
+  }
+}
 
 /* Écran de chargement de Gamer Room (démarrage, retour d'une partie : SplashScreen.tsx) :
    opaque tout de suite (pas de fondu), sinon on verrait l'étagère pas encore prête */

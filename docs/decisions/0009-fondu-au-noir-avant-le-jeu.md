@@ -21,9 +21,15 @@ Pendant la partie, le rideau ne devient **jamais** transparent :
 
 1. au lancement, l'écran de chargement passe au **noir** en fondu (le rideau reste opaque), puis le rideau passe
    derrière le jeu. Le jeu apparaît sur ce noir ; s'il n'a encore rien dessiné, on voit le noir à travers lui ;
-2. dès que le jeu a dessiné une image (le centre de l'écran n'est plus noir), le rideau remet « Retour à Gamer
-   Room… » derrière lui ;
-3. à la sortie, si plus rien ne cache le rideau (`wm.isFullyCovered`), il passe devant sans fondu.
+2. le rideau reste **noir** derrière le jeu pendant toute la partie. Dès que le jeu a dessiné une image (le centre
+   de l'écran n'est plus noir), le rideau peut faire son fondu par-dessus lui (« Quitter », bouton Xbox / PS) ;
+3. si plus rien ne cache le rideau (le jeu s'est fermé tout seul, `wm.isFullyCovered`), le **noir** s'efface en
+   fondu dans le rideau, qui reste opaque, sur « Retour à Gamer Room… » animé (`syncBackdrop`, vérifié chaque
+   seconde, sans attendre que les programmes du jeu soient fermés).
+
+_Mise à jour du 29/11/2026_ : avant, le rideau remettait « Retour à Gamer Room… » derrière le jeu dès sa première
+image, et figé. Quand le jeu se fermait tout seul, on voyait cet écran figé d'un coup (pas de fondu), et son
+animation ne repartait que quelques secondes plus tard, à la fin de la partie.
 
 ## Alternatives écartées
 
@@ -40,12 +46,12 @@ Pendant la partie, le rideau ne devient **jamais** transparent :
 - ✅ Plus de bureau au lancement ni à la sortie, quel que soit le jeu ou le PC.
 - ⚠️ Le passage écran de chargement → jeu se fait par un court noir (0,22 s) au lieu d'un fondu direct sur le jeu.
   Presque tous les jeux commencent par du noir : ça ne se remarque pas.
-- ⚠️ Un jeu qui reste noir au centre longtemps : le rideau reste noir derrière lui (sans gravité : à la sortie,
-  « Retour à Gamer Room… » s'affiche quand même).
+- ⚠️ Un jeu qui reste noir au centre longtemps : « Quitter » montre le rideau sans fondu (par prudence).
+- ✅ Sortie « toute seule » : jeu → noir → fondu vers « Retour à Gamer Room… », comme le lancement à l'envers.
 
 ## Liens
 
-- Fichiers concernés : `src/main/curtain.ts` (`liftCurtain`, `undarkWhenGameDrawn`, `coverScreen`),
+- Fichiers concernés : `src/main/curtain.ts` (`liftCurtain`, `watchGameDrawn`, `syncBackdrop`, `coverScreen`),
   `src/main/windowManager.ts` (`isFullyCovered`), `src/renderer/src/components/CurtainApp.tsx` (`.curtain-dark`)
 - Page de la doc : [Le rideau des transitions](../fonctionnalites/rideau.md)
 - Décision d'origine : [0003 · Le rideau](./0003-rideau-des-transitions.md)

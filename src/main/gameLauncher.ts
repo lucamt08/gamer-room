@@ -40,7 +40,7 @@ import { ensureLaunchInfo, updateGame } from './library'
 import { removeRunAsAdmin } from './compatFlags'
 import { fixNameIfFromLauncher, forgetAntiCheatExe, isInside, learnFromGameWindow, samePath } from './launchLearning'
 import { bringHubToFront, getHub, showHubFullscreen } from './hub'
-import { bringCurtainToFront, coverScreen, liftCurtain, onBackdropFocused, setCurtainTopmost } from './curtain'
+import { bringCurtainToFront, coverScreen, liftCurtain, onBackdropFocused, setCurtainTopmost, syncBackdrop } from './curtain'
 import { newPaintRequest } from './paintAck'
 import {
   closeLauncherPanel,
@@ -1248,6 +1248,10 @@ function startProcessWatch(s: Session): void {
     }
 
     deadChecks = alive ? 0 : deadChecks + 1
+
+    // Le rideau derrière le jeu : remis en marche dès que la fenêtre du jeu a disparu, sans attendre que ses
+    // programmes soient fermés (sinon il restait figé quelques secondes, voir syncBackdrop)
+    if (s.gameRevealed) syncBackdrop()
 
     // « Quitter le jeu » demandé mais le jeu semble encore là : on note pourquoi, toutes les 5 s (pour les logs)
     if (s.phase === 'closing' && alive && ++closingChecks % 5 === 0) {
