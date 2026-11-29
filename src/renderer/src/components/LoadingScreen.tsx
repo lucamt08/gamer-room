@@ -17,6 +17,8 @@ interface Props {
   waiting: RunningState['waiting']
   /** Steam met le jeu à jour avant de le lancer : avancement en % (undefined = pas de mise à jour). */
   downloadPercent: number | undefined
+  /** Epic / Battle.net / Riot télécharge (sûrement une mise à jour du jeu), voir RunningState.storeUpdating */
+  storeUpdating?: boolean
   /**
    * Cache figé pendant la partie (hub juste derrière le jeu) : rien ne bouge (rien sur la carte graphique),
    * texte et boutons invisibles mais à leur place (la mise en page ne bouge pas d'un pixel).
@@ -30,11 +32,22 @@ interface Props {
 }
 
 /** Texte affiché sous le nom du jeu, selon l'étape du lancement. */
-function phaseText(game: Game | undefined, phase: RunningState['phase'], waiting: RunningState['waiting'], downloadPercent: number | undefined): string {
+function phaseText(
+  game: Game | undefined,
+  phase: RunningState['phase'],
+  waiting: RunningState['waiting'],
+  downloadPercent: number | undefined,
+  storeUpdating: boolean
+): string {
   if (phase === 'closing') return 'Retour à Gamer Room…'
   if (waiting === 'steam-login') return 'Connecte-toi à Steam : le jeu démarrera ensuite'
   if (downloadPercent !== undefined) return `Steam met le jeu à jour… ${downloadPercent} %`
-  if (waiting === 'launcher') return 'Le launcher attend peut-être quelque chose de toi (connexion, mise à jour, « Jouer »…)'
+  if (storeUpdating && game) return `${storeName(game)} met sûrement le jeu à jour…`
+  if (waiting === 'launcher') {
+    // Jeu Epic / Battle.net / Riot : on sait de quel launcher il s'agit
+    const who = game?.launchKind === 'store' ? storeName(game) : 'Le launcher'
+    return `${who} attend peut-être quelque chose de toi (connexion, mise à jour, « Jouer »…)`
+  }
   if (phase === 'battlenet') return 'Ouverture de Battle.net…'
   if (phase === 'flawless') return 'Activation du correctif Flawless Widescreen…'
   if (phase === 'launcher') return 'Le launcher est ouvert derrière Gamer Room : si tu dois y cliquer sur « Jouer », clique sur « Afficher le launcher »'
@@ -44,7 +57,17 @@ function phaseText(game: Game | undefined, phase: RunningState['phase'], waiting
   return 'Lancement du jeu…'
 }
 
-export default function LoadingScreen({ game, phase, waiting, downloadPercent, still, onTop, text, onCancel }: Props) {
+export default function LoadingScreen({
+  game,
+  phase,
+  waiting,
+  downloadPercent,
+  storeUpdating = false,
+  still,
+  onTop,
+  text,
+  onCancel
+}: Props) {
   const coverUrl = game?.coverFile ? `cover://img/${encodeURIComponent(game.coverFile)}` : null
   // Fondu d'entrée seulement si l'écran apparaît au clic sur « Jouer » (décidé une fois, à l'apparition :
   // une animation qui redémarre plus tard rendrait l'écran transparent et laisserait voir l'étagère)
@@ -74,7 +97,7 @@ export default function LoadingScreen({ game, phase, waiting, downloadPercent, s
             <div className="loading-bar-fill" />
           )}
         </div>
-        <p className="loading-text">{text ?? phaseText(game, phase, waiting, downloadPercent)}</p>
+        <p className="loading-text">{text ?? phaseText(game, phase, waiting, downloadPercent, storeUpdating)}</p>
         {/* En quittant le jeu, pas de boutons : le jeu est en train de se fermer */}
         {phase !== 'closing' && !text && (
           <div className="loading-actions">

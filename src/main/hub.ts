@@ -5,7 +5,7 @@
 // La fenêtre est recréée quand on rouvre le hub. C'est pourquoi les autres modules ne gardent jamais
 // la fenêtre de côté : ils la demandent à getHub() au moment où ils en ont besoin.
 
-import { app, BrowserWindow, shell } from 'electron'
+import { app, BrowserWindow, screen, shell } from 'electron'
 import { join } from 'node:path'
 import { getSettings } from './settings'
 import * as wm from './windowManager'
@@ -76,6 +76,10 @@ export function createHub(fullscreen = false): BrowserWindow {
     window.loadFile(join(__dirname, '../renderer/index.html'))
   }
 
+  // Chromium raccourcit parfois le hub d'1 pixel (voir keepHubFullSize) : on lui redonne la taille de l'écran
+  // (Juste après, pas pendant : changer la taille d'une fenêtre pendant qu'elle change de taille = cascade)
+  window.on('resize', () => setImmediate(keepHubFullSize))
+
   window.on('closed', () => {
     if (hub === window) hub = null
     closedListeners.forEach((listener) => listener())
@@ -110,6 +114,29 @@ export function bringHubToFront(): void {
   wm.bringToFront(wm.hwndFromBuffer(window.getNativeWindowHandle()))
   window.focus()
 }
+
+/**
+ * Le hub en plein écran doit couvrir l'écran ENTIER, tout le temps. Or Chromium (le moteur d'Electron) le
+ * raccourcit d'1 pixel en bas dès qu'une autre fenêtre a la main (ex. Steam dans le panneau, launcherEmbed.ts)
+ * quand la barre des tâches est en « masquage automatique » : il laisse ce pixel pour qu'on puisse la faire
+ * ressortir à la souris. Ça faisait une petite bande en bas de l'écran. On lui redonne aussitôt la taille de
+ * l'écran (appelé à chaque changement de premier plan, voir taskbar.ts, et quand il change de taille).
+ */
+export function keepHubFullSize(): void {
+  const window = getHub()
+  if (!window || !window.isVisible() || !window.isFullScreen() || window.isMinimized()) return
+  const hwnd = wm.hwndFromBuffer(window.getNativeWindowHandle())
+  const display = screen.getDisplayMatching(window.getBounds())
+  const full = screen.dipToScreenRect(null, display.bounds)
+  const target = { left: full.x, top: full.y, right: full.x + full.width, bottom: full.y + full.height }
+  const now = wm.getWindowScreenRect(hwnd)
+  if (now.left === target.left && now.top === target.top && now.right === target.right && now.bottom === target.bottom) return
+  // (Pas plus d'une fois toutes les 0,25 s : si Chromium insistait, on ne se renverrait pas la balle sans fin)
+  if (Date.now() - lastFullSizeFix < 250) return
+  lastFullSizeFix = Date.now()
+  wm.setWindowRect(hwnd, target)
+}
+let lastFullSizeFix = 0
 
 /**
  * Bouton Guide / PS de la manette : ouvre le hub en plein écran, devant tout le reste

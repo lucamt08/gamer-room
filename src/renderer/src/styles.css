@@ -1530,3 +1530,88 @@ html.overlay-window body {
 .fps-counter.bad {
   color: var(--danger);
 }
+
+/* ---------- Panneau « fenêtre dans Gamer Room » (LauncherPanel.tsx) ---------- */
+/* La vraie fenêtre de l'autre programme est posée par Windows sur le cadre .launcher-slot.
+   Au-dessus de l'écran de chargement (40) : sur le rideau, le panneau s'affiche par-dessus lui */
+
+.launcher-panel {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  display: flex;
+  flex-direction: column;
+  background: radial-gradient(ellipse at center, rgba(40, 70, 130, 0.35), transparent 70%), var(--bg);
+  animation: loading-fade-in 0.25s ease-out;
+}
+
+/* Fermeture : fondu (LauncherPanel.tsx, CLOSE_FADE_MS), et jamais de cadre vide pendant ce temps */
+.launcher-panel.closing {
+  animation: launcher-panel-out 0.22s ease-in forwards;
+  pointer-events: none;
+}
+
+.launcher-panel.closing .launcher-slot {
+  background: transparent;
+  outline-color: transparent;
+}
+
+@keyframes launcher-panel-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+.launcher-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 18px 28px;
+}
+
+.launcher-panel-header h2 {
+  margin: 0 0 4px;
+  font-size: 20px;
+}
+
+.launcher-panel-header .hint {
+  margin: 0;
+}
+
+.launcher-panel-actions {
+  display: flex;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.launcher-panel-stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-bottom: 24px;
+}
+
+.launcher-slot {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.35);
+  border-radius: 6px;
+  outline: 1px solid rgba(160, 200, 255, 0.35);
+  outline-offset: 6px;
+  box-shadow: 0 0 60px rgba(80, 140, 255, 0.25);
+}
+
+.launcher-slot-waiting {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}

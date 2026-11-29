@@ -17,6 +17,8 @@ interface Props {
   otherCopies: Game[]
   /** Ligne « 12 h de jeu · Joué hier · 48 Go », préparée par App.tsx. */
   stats: string
+  /** Texte du bouton : « Jouer », « Installer » ou « Installation… 42 % » (préparé par App.tsx) */
+  playLabel: string
   running: boolean
   onClose: () => void
   onPlay: () => void
@@ -89,7 +91,7 @@ function AchievementRow({ achievement }: { achievement: SteamAchievement }) {
 }
 
 const GameDetails = forwardRef<HTMLDivElement, Props>(function GameDetails(
-  { game, otherCopies, stats, running, onClose, onPlay, onEdit, onCover },
+  { game, otherCopies, stats, playLabel, running, onClose, onPlay, onEdit, onCover },
   ref
 ) {
   const [info, setInfo] = useState<GameInfo | null>(null)
@@ -147,7 +149,7 @@ const GameDetails = forwardRef<HTMLDivElement, Props>(function GameDetails(
           <span className="play-btn-icon" aria-hidden="true">
             {game.installed === false ? '⬇' : '▶'}
           </span>
-          {game.installed === false ? 'Installer' : 'Jouer'}
+          {playLabel}
         </button>
         <div className="gd-left-actions">
           <button className="btn" onClick={onEdit}>

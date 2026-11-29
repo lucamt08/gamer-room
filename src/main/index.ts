@@ -21,6 +21,9 @@ import { startBattleNetInstallWatcher } from './pcGames/battleNetInstalls'
 import { startGameSizes } from './gameSizes'
 import { startGuideButton } from './guideButton'
 import { applyControllerPriority } from './controllerPriority'
+import { startTaskbarControl } from './taskbar'
+import { startSplashGuard } from './splashGuard'
+import { noteInstallProgress } from './launcherEmbed'
 import { hideOverlay, isOverlayOpen, registerOverlayIpc, toggleOverlay } from './gameOverlay'
 import { getPlayingGame, initGameLauncher, isGameRunning, openHubDuringGame, setGamePaused } from './gameLauncher'
 
@@ -78,6 +81,7 @@ app.whenReady().then(() => {
     (progress) => {
       sendToHub(IPC.steamInstallProgress, progress)
       sendToCurtain(IPC.steamInstallProgress, progress) // (% de la mise à jour sur l'écran de chargement)
+      noteInstallProgress(progress) // (téléchargement lancé : le panneau du launcher se ferme, voir launcherEmbed.ts)
     }
   )
   startEpicInstallWatcher((game) => sendToHub(IPC.gameUpdated, game))
@@ -85,6 +89,9 @@ app.whenReady().then(() => {
   startBattleNetInstallWatcher((game) => sendToHub(IPC.gameUpdated, game))
   startGameSizes((game) => sendToHub(IPC.gameUpdated, game))
   applyBackgroundMode()
+  // Barre des tâches cachée pendant qu'on utilise Gamer Room (touche Windows pour la revoir)
+  startTaskbarControl()
+  startSplashGuard()
 
   // Bouton Guide (Xbox) / PS (PlayStation) de la manette. Priorité à Gamer Room : la Game Bar et Steam
   // ne réagissent plus à ce bouton tant que l'appli tourne (voir controllerPriority.ts)
@@ -122,8 +129,19 @@ app.whenReady().then(() => {
 // Croix du hub : on quitte, sauf en mode arrière-plan (Gamer Room continue de compter le temps de jeu).
 // (Pas « window-all-closed » : le rideau et le menu en jeu restent ouverts, cachés, il n'arriverait jamais.)
 onHubClosed(() => {
+  console.log(`[main] Fenêtre du hub fermée${isBackgroundMode() ? ' (Gamer Room reste près de l\'horloge)' : ' : Gamer Room se ferme'}`)
   if (!isBackgroundMode()) app.quit()
 })
+
+// Journal : pourquoi Gamer Room s'arrête (fermeture demandée, morceau de Chromium arrêté, erreur…)
+app.on('before-quit', () => console.log('[main] Fermeture de Gamer Room demandée'))
+app.on('render-process-gone', (_event, _contents, details) =>
+  console.error(`[main] Interface arrêtée : ${details.reason} (code ${details.exitCode})`)
+)
+app.on('child-process-gone', (_event, details) =>
+  console.error(`[main] Processus ${details.type} arrêté : ${details.reason} (code ${details.exitCode})`)
+)
+process.on('exit', (code) => console.log(`[main] Gamer Room s'arrête (code ${code})`))
 app.on('window-all-closed', () => {
   // (rien : géré par onHubClosed ; sans cet écouteur, Electron quitterait tout seul)
 })

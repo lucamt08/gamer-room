@@ -20,6 +20,8 @@ import type {
   SteamGameEntry,
   GameInfo,
   InstallProgress,
+  LauncherPanelState,
+  PanelSlot,
   DetectedGame,
   UpdateStatus
 } from '@shared/types'
@@ -54,10 +56,20 @@ const api = {
   pcAddFolder: (): Promise<{ games: DetectedGame[]; alreadyAdded: number }> => ipcRenderer.invoke(IPC.pcAddFolder),
   /** Ouvre la fenêtre d'installation du magasin (Steam ou Epic) pour un jeu pas installé. */
   installGame: (id: string): Promise<void> => ipcRenderer.invoke(IPC.installGame, id),
+  /** Téléchargement en cours : ouvre la page des téléchargements de Steam. */
+  openDownloads: (): Promise<void> => ipcRenderer.invoke(IPC.openDownloads),
+  /** Panneau où s'affiche la vraie fenêtre du launcher (connexion, installation). */
+  onLauncherPanel: (cb: (state: LauncherPanelState) => void) => listen(IPC.launcherPanelState, cb),
+  /** Emplacement réservé à la fenêtre du launcher dans la page (pixels CSS). */
+  setLauncherPanelSlot: (slot: PanelSlot): Promise<void> => ipcRenderer.invoke(IPC.launcherPanelSlot, slot),
+  /** Ferme le panneau : la fenêtre du launcher est rangée derrière, ou ouverte à part (`detach`). */
+  closeLauncherPanel: (detach = false): Promise<void> => ipcRenderer.invoke(IPC.launcherPanelClose, detach),
   /** Panneau de détails : fiche du jeu (page Steam ou Wikipédia) et succès Steam. */
   gameInfo: (id: string): Promise<GameInfo> => ipcRenderer.invoke(IPC.gameInfo, id),
   /** Avancement des téléchargements Steam en cours (id du jeu → pourcentage). */
   onInstallProgress: (cb: (progress: InstallProgress) => void) => listen(IPC.steamInstallProgress, cb),
+  /** Avancement actuel (à demander à l'ouverture : les messages envoyés avant ont été manqués). */
+  getInstallProgress: (): Promise<InstallProgress> => ipcRenderer.invoke(IPC.getInstallProgress),
   /** Chemin complet d'un fichier glissé-déposé dans la fenêtre. */
   getPathForFile: (file: File): string => webUtils.getPathForFile(file),
 

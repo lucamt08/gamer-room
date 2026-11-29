@@ -7,8 +7,9 @@
 // Sans réponse, le jeu ne démarre jamais et on reste bloqué sur l'écran de chargement.
 //
 // Ici : quand une boîte de dialogue d'un programme du lancement apparaît et qu'elle POSE UNE QUESTION, elle
-// passe DEVANT l'écran de chargement (elle devient « toujours au-dessus », elle aussi). L'écran de chargement
-// reste derrière : on ne voit que la question, pas tout le launcher.
+// est montrée dans le panneau de Gamer Room, au milieu de l'écran de chargement (même rendu que la fenêtre
+// d'installation de Steam, voir launcherEmbed.ts), « toujours au-dessus ». On ne voit que la question, pas
+// tout le launcher. Le panneau se ferme tout seul quand on y a répondu.
 //
 // Pas les fenêtres qui n'attendent rien (« Compilation des shaders… » de The Witcher 3, une barre de
 // chargement…) : elles passaient devant une fraction de seconde et cassaient l'écran de chargement. Une
@@ -20,6 +21,7 @@
 // le filet de sécurité le voit (6 s sans signe de vie → « Afficher le launcher » mis en avant).
 
 import * as wm from './windowManager'
+import { showWindowOnLoadingScreen } from './launcherEmbed'
 
 /** Boîtes de dialogue qu'on a fait passer devant pendant ce lancement. */
 const shown = new Set<wm.Hwnd>()
@@ -67,9 +69,15 @@ export function showNewDialogs(
       continue
     }
     shown.add(dialog.hwnd)
-    const onTop = wm.setTopmost(dialog.hwnd, true)
-    wm.bringToFront(dialog.hwnd)
-    console.log(`[launcher] Boîte de dialogue qui attend le joueur : "${dialog.title}" (pid ${dialog.pid}) → devant`)
+    // Comme toute fenêtre d'un autre programme : dans le panneau de Gamer Room, au milieu de l'écran de
+    // chargement (voir launcherEmbed.ts). Elle y reste « toujours au-dessus » jusqu'à ce qu'on y réponde.
+    const onTop = showWindowOnLoadingScreen(dialog.hwnd, {
+      question: true,
+      store: dialog.title || 'Le jeu',
+      belongs: (pid) => belongsToLaunch(pid)
+    })
+    if (onTop) wm.bringToFront(dialog.hwnd)
+    console.log(`[launcher] Boîte de dialogue qui attend le joueur : "${dialog.title}" (pid ${dialog.pid}) → panneau`)
     return { dialog, onTop }
   }
   return null
