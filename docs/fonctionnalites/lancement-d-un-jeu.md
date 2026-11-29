@@ -2,7 +2,7 @@
 
 **Mots-clés :** Jouer, lancer, démarrer, écran de chargement, launcher, Steam, Epic, Battle.net, Riot, Valorant,
 trouver la fenêtre du jeu, vrai .exe, sauter le launcher, REDlauncher, anti-triche, BattlEye, EasyAntiCheat,
-fin de partie, retour au hub, fermeture forcée, bouclier
+fin de partie, retour au hub, fermeture forcée, bouclier, installateur, .NET, Larian, LariLauncher, deviner le jeu
 
 **Fichiers :**
 [gameLauncher.ts](../../src/main/gameLauncher.ts) ·
@@ -99,8 +99,22 @@ Gamer Room peut lancer **directement** le vrai jeu :
   son dossier ([steamLauncherSkip.ts](../../src/main/steamLauncherSkip.ts)). **Seulement si Steam est déjà ouvert**
   (sinon : pas de temps de jeu, pas de succès, et beaucoup de jeux Steam refusent de démarrer).
 
+**On ne devine le vrai jeu que si on en est sûr** (`findSureMainExe`, [mainExe.ts](../../src/main/pcGames/mainExe.ts)) :
+un seul `.exe` possible, aucun autre du même nom dans le dossier. Sinon, premier lancement **par le launcher** (montré
+dans le [panneau](./panneau-des-fenetres.md)), et Gamer Room **apprend** le vrai jeu en voyant sa fenêtre : les fois
+suivantes, il le lance directement.
+
+::: tip Pourquoi ne pas deviner ?
+Divinity: Original Sin 2 range dans son dossier l'installateur de .NET (`DotNetCore\…runtime….exe`) **et** deux
+éditions du jeu (`Classic\EoCApp.exe`, `DefEd\bin\EoCApp.exe`). La devinette lançait l'installateur de .NET à la place
+du jeu. Passer une fois par le launcher ne peut pas se tromper. Voir [la décision](../decisions/0010-apprendre-le-vrai-jeu-plutot-que-deviner.md).
+:::
+
 Si le jeu refuse de démarrer sans son launcher, Gamer Room repasse par le launcher et s'en souvient. Le joueur peut
 aussi forcer son choix dans « Modifier ».
+
+Un launcher est reconnu à son nom (liste de [knownLaunchers.ts](../../src/main/knownLaunchers.ts), ou « launch » dans
+le nom du `.exe`), ou au **titre de sa fenêtre** (« LariLauncher », dessinée par `SupportTool.exe` chez Larian).
 
 ### Les launchers qui ne lancent pas le jeu tout seuls
 
@@ -126,7 +140,18 @@ fenêtre reste derrière l'écran de chargement, et on ne les saute **jamais** :
 Exemple : ARK prenait la fenêtre « BattlEye Launcher » pour le jeu.
 :::
 
+::: warning Installateurs
+Beaucoup de jeux rangent des installateurs dans leur dossier (.NET, Visual C++, DirectX…). Ils ne sont **jamais** le
+jeu (`isInstallerExe`, [knownLaunchers.ts](../../src/main/knownLaunchers.ts)) : ni devinés, ni appris comme vrai
+`.exe`, ni pris pour sa fenêtre. Un installateur retenu par erreur par une ancienne version est oublié tout seul.
+:::
+
 - **Le salon de League of Legends** est un launcher, pas le jeu : pas de plein écran forcé dessus.
+- **Certains launchers lisent la manette eux-mêmes** (ex. le launcher Larian) : Windows donne la manette à tous les
+  programmes en même temps, Gamer Room ne peut pas l'empêcher. A y agit aussi (chez Larian : ouvre le site du jeu).
+  Ça n'arrive qu'au premier lancement, ensuite le launcher est sauté.
+- **Annuler** un lancement ferme aussi les fenêtres ouvertes pendant ce lancement (le launcher d'un éditeur, lancé
+  par Steam : pas un « enfant » de Gamer Room). Jamais Steam, Epic… ni ce qui tournait avant.
 - Les fenêtres de **Steam** appartiennent à `steamwebhelper.exe`, celles d'**Epic** à `EpicWebHelper.exe` : c'est
   pour ça qu'ils sont dans la liste des launchers connus ([knownLaunchers.ts](../../src/main/knownLaunchers.ts)).
 - Pendant le lancement, un launcher qui passe devant est remis derrière **une fois par fenêtre** : si le joueur va

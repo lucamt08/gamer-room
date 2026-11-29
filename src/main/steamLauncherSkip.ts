@@ -3,7 +3,7 @@
 //
 // Comment on le sait avant le premier lancement : Steam note dans son cache (appinfo.vdf, voir steamAppInfo.ts)
 // le programme qu'il lance pour chaque jeu. Si c'est un launcher (ex. "redprelauncher.exe"), on cherche le vrai
-// jeu dans son dossier (findMainExe, qui ignore les launchers) et on le note comme « vrai .exe » du jeu.
+// jeu dans son dossier (findSureMainExe, qui ignore launchers et installateurs, et ne répond que s'il est sûr) et on le note comme « vrai .exe » du jeu.
 // Le lancement direct lui-même est fait par gameLauncher.ts (seulement si Steam est ouvert, avec retour à Steam
 // si le jeu refuse de démarrer sans son launcher).
 //
@@ -14,7 +14,7 @@ import { existsSync } from 'node:fs'
 import type { Game } from '@shared/types'
 import { readAppInfo } from './steamAppInfo'
 import { findSteamFolder } from './steamLibrary'
-import { findMainExe } from './pcGames/mainExe'
+import { findSureMainExe } from './pcGames/mainExe'
 import { isAntiCheatExe, isKnownLauncherExe } from './knownLaunchers'
 import { updateGame } from './library'
 
@@ -56,7 +56,9 @@ export function prepareSteamLauncherSkip(game: Game): Game {
   if (game.skipLauncher === true && game.realExePath) return game // déjà prêt
   if (!launchExe || !isLauncherExe(launchExe)) return game // Steam lance directement le jeu : rien à faire
 
-  const realExe = game.realExePath ?? findMainExe(game.gameFolder)
+  // Seulement si on est SÛR du vrai jeu (voir findSureMainExe). Sinon : premier lancement par le launcher
+  // (montré dans le panneau), et Gamer Room apprend le vrai jeu en voyant sa fenêtre.
+  const realExe = game.realExePath ?? findSureMainExe(game.gameFolder)
   if (!realExe || !existsSync(realExe)) return game
   console.log(`[launcher] "${game.name}" : Steam ouvre un launcher (${launchExe}), on lancera directement ${realExe}`)
   return updateGame(game.id, { realExePath: realExe, skipLauncher: true })

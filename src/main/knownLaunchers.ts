@@ -16,9 +16,12 @@ import { basename } from 'node:path'
  * la bibliothèque, la connexion et « Lancement… » de Steam appartiennent à steamwebhelper.exe, pas à
  * steam.exe. Pareil pour Epic (EpicWebHelper.exe) et Ubisoft Connect (UplayWebCore.exe). Sans eux,
  * ces fenêtres n'étaient pas remises derrière Gamer Room pendant un lancement.
+ * Launcher de Larian (fenêtre « LariLauncher ») : SupportTool.exe pour Divinity: Original Sin 2,
+ * LariLauncher.exe pour Baldur's Gate 3. Son nom ne contient pas « launch » : sans lui, Gamer Room le
+ * prenait pour le jeu en train de charger, et attendait sans fin derrière l'écran de chargement.
  */
 const LAUNCHER_EXES =
-  /^(steam|steamwebhelper|epicgameslauncher|epicwebhelper|battle\.net|galaxyclient|riotclientservices|riotclientux|riot client|leagueclient(ux|uxrender)?|upc|uplaywebcore|ubisoftconnect|eadesktop|origin|playnite.*|gog galaxy|redlauncher|redprelauncher)\.exe$/i
+  /^(steam|steamwebhelper|epicgameslauncher|epicwebhelper|battle\.net|galaxyclient|riotclientservices|riotclientux|riot client|leagueclient(ux|uxrender)?|upc|uplaywebcore|ubisoftconnect|eadesktop|origin|playnite.*|gog galaxy|redlauncher|redprelauncher|supporttool|larilauncher)\.exe$/i
 
 /**
  * Les magasins eux-mêmes (Steam, Epic, Battle.net…). Les autres launchers connus sont ceux des éditeurs
@@ -40,6 +43,21 @@ const STORE_CLIENT_EXES =
  */
 const ANTI_CHEAT_EXES =
   /^(.+_be|beservice(_x64)?|belauncher|.*battleye.*|eaclauncher|start_protected_game|easyanticheat.*|.+_eac(_eos)?|eaanticheat\..*|gameguard|gamemon(64)?)\.exe$/i
+
+/**
+ * Les INSTALLATEURS : programmes d'installation, désinstalleurs et « redistribuables » (.NET, Visual C++,
+ * DirectX…) que beaucoup de jeux rangent dans leur propre dossier (ex. Divinity: Original Sin 2 :
+ * DotNetCore\windowsdesktop-runtime-3.1.8-win-x64.exe). Ils ne sont JAMAIS le jeu : ni devinés, ni appris
+ * comme vrai .exe, ni pris pour la fenêtre du jeu. Gamer Room avait lancé l'installateur de .NET à la place
+ * de Divinity.
+ */
+const INSTALLER_EXES =
+  /setup|unins|install|redist|dotnet|ndp\d|runtime|prereq|ue4prereq|dxweb|vc_?redist|msiexec/i
+
+/** Ce .exe (nom ou chemin complet) est-il un installateur / redistribuable (jamais le jeu) ? */
+export function isInstallerExe(exe: string | null | undefined): boolean {
+  return !!exe && INSTALLER_EXES.test(basename(exe))
+}
 
 /** Ce .exe (nom ou chemin complet) est-il le lanceur d'un anti-triche ? */
 export function isAntiCheatExe(exe: string | null | undefined): boolean {

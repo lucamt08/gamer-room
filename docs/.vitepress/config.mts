@@ -137,6 +137,8 @@ export default withMermaid(
             { text: '0007 · Plein écran dans un autre fil', link: '/decisions/0007-plein-ecran-dans-un-autre-fil' },
             { text: '0008 · Lire les fichiers des launchers', link: '/decisions/0008-lire-les-fichiers-des-launchers' },
             { text: '0009 · Fondu au noir avant le jeu', link: '/decisions/0009-fondu-au-noir-avant-le-jeu' },
+            { text: '0010 · Apprendre le vrai jeu', link: '/decisions/0010-apprendre-le-vrai-jeu-plutot-que-deviner' },
+            { text: '0011 · Rideau sous la fenêtre du panneau', link: '/decisions/0011-rideau-range-sous-la-fenetre-du-panneau' },
             { text: 'Modèle de fiche', link: '/decisions/modele' }
           ]
         },

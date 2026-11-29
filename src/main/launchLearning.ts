@@ -10,7 +10,7 @@ import { getGame, getGames, updateGame } from './library'
 import { readExeInfo } from './exeInfo'
 import { removeRunAsAdmin } from './compatFlags'
 import { autoCover, nameComesFromLauncher } from './steamgriddb'
-import { isAntiCheatExe } from './knownLaunchers'
+import { isAntiCheatExe, isInstallerExe } from './knownLaunchers'
 
 /** Deux chemins Windows désignent-ils le même fichier ? (Windows ne fait pas la différence majuscules/minuscules) */
 export function samePath(a: string | null | undefined, b: string | null | undefined): boolean {
@@ -29,8 +29,10 @@ export function isInside(path: string, folder: string): boolean {
  * au prochain lancement. Renvoie le jeu (corrigé si besoin).
  */
 export function forgetAntiCheatExe(game: Game): Game {
-  if (!isAntiCheatExe(game.realExePath)) return game
-  console.log(`[launcher] "${game.name}" : ${game.realExePath} est un anti-triche, pas le jeu : on l'oublie`)
+  if (!isAntiCheatExe(game.realExePath) && !isInstallerExe(game.realExePath)) return game
+  // Pareil pour un installateur (ex. l'installateur de .NET rangé dans le dossier de Divinity: Original Sin 2,
+  // deviné par erreur comme vrai jeu par une ancienne version) : voir isInstallerExe
+  console.log(`[launcher] "${game.name}" : ${game.realExePath} est un anti-triche ou un installateur, pas le jeu : on l'oublie`)
   return updateGame(game.id, { realExePath: null, ...(game.launchKind === 'steam' ? { skipLauncher: undefined } : {}) })
 }
 
@@ -65,7 +67,8 @@ export async function fixLauncherNamesAtStartup(onUpdated: (game: Game) => void)
 export async function learnFromGameWindow(gameId: string, windowExePath: string | null): Promise<Game | null> {
   const game = getGame(gameId)
   if (!game || !windowExePath) return null
-  if (isAntiCheatExe(windowExePath)) return null // un anti-triche n'est jamais le vrai jeu (voir knownLaunchers.ts)
+  // Un anti-triche ou un installateur n'est jamais le vrai jeu (voir knownLaunchers.ts)
+  if (isAntiCheatExe(windowExePath) || isInstallerExe(windowExePath)) return null
   if (samePath(windowExePath, game.exePath) || samePath(windowExePath, game.realExePath)) return null
 
   console.log(`[launcher] Vrai .exe du jeu appris : ${windowExePath}`)

@@ -1,7 +1,8 @@
 # Panneau des fenêtres des autres programmes
 
 **Mots-clés :** fenêtre dans Gamer Room, launcherEmbed, panneau, Afficher le launcher, fenêtre d'installation,
-CLUF, page des téléchargements Steam, Ouvrir à part, Échap pour fermer, SetParent, Steam ferme Gamer Room
+CLUF, page des téléchargements Steam, Ouvrir à part, Échap pour fermer, SetParent, Steam ferme Gamer Room,
+cadre vide, viser d'abord, A clique tout seul, programme qui lit la manette
 
 **Fichiers :**
 [launcherEmbed.ts](../../src/main/launcherEmbed.ts) ·
@@ -84,12 +85,20 @@ donc trois façons de faire, en même temps :
 
 | Façon | Comment |
 | --- | --- |
-| **Souris** | Stick gauche = curseur (déplacé ≈ 250 fois/s par un fil à part, `cursorWorker.ts`), A = clic, X = clic droit, stick droit = molette |
+| **Souris** | Stick gauche = curseur (déplacé ≈ 250 fois/s par un fil à part, `cursorWorker.ts`), A = clic **après avoir visé**, X = clic droit, stick droit = molette |
 | **Gros boutons** | Les boîtes de Windows et les fenêtres « lisibles » (UI Automation) : leurs boutons sont lus ([windowButtons.ts](../../src/main/windowButtons.ts)) et recopiés en gros sous la fenêtre. La croix choisit, A appuie |
 | **Croix qui s'accroche** | Fenêtre illisible (Steam) : Gamer Room prend une **photo** de la fenêtre et y repère ce qui ressemble à un bouton ([snapTargets.ts](../../src/main/snapTargets.ts)). La croix saute d'un élément à l'autre |
 
 Pendant ce temps, le curseur de Windows est **invisible** ([padCursor.ts](../../src/main/padCursor.ts)) : un cadre
 lumineux entoure l'élément visé ([highlight.ts](../../src/main/highlight.ts)).
+
+::: warning A ne clique que si le joueur a visé
+Quand une fenêtre arrive dans le panneau, il n'y a **pas** de visée : le curseur n'est plus mis tout seul au milieu.
+Il apparaît au premier mouvement du stick gauche ; A clique alors là où l'on vise. Sans visée, A ne clique rien
+(l'aide affiche « Viser d'abord »). Avant, A cliquait au milieu de la fenêtre, sur ce qui s'y trouvait (un lien…).
+Et un bouton **déjà enfoncé** quand la fenêtre arrive (le A qui a ouvert « Afficher le launcher ») ne compte pas.
+Chaque clic de la manette est noté dans le journal (`[manette-panneau] A : clic à (x, y)`).
+:::
 
 ## Pièges et choses à savoir
 
@@ -102,6 +111,13 @@ lumineux entoure l'élément visé ([highlight.ts](../../src/main/highlight.ts))
 - **Pendant le panneau, le hub est lui aussi « toujours au-dessus »** (juste sous la fenêtre montrée). Avant, fermer
   la petite fenêtre de Steam par **sa propre croix** donnait la main à la grande fenêtre de Steam, qui passait devant
   Gamer Room une fraction de seconde. Un clic sur la croix (coin en haut à droite) est traité comme Échap.
+- **Sur l'écran de chargement, c'est le rideau qui se range sous la fenêtre** (`keepCurrentAboveCurtain`), au lieu
+  de mettre la fenêtre « toujours au-dessus » par-dessus lui : certains programmes se retirent eux-mêmes ce réglage
+  pendant leur chargement (launcher Larian : cadre vide). Voir [la décision](../decisions/0011-rideau-range-sous-la-fenetre-du-panneau.md).
+- **Les fenêtres du jeu** ne sont jamais prises dans le panneau d'un lancement : la première fenêtre du jeu, apparue
+  juste après « Jouer », y était aspirée et rétrécie.
+- **Certains programmes lisent la manette eux-mêmes** (launcher Larian) : Windows la donne à tous en même temps.
+  A y agit donc aussi, en plus de Gamer Room (chez Larian : ouvre le site du jeu). Gamer Room ne peut pas l'empêcher.
 
 ::: danger Jamais de SetParent
 On aurait pu faire de la fenêtre de Steam une « fenêtre enfant » de Gamer Room (`SetParent`). Essayé : Steam ferme

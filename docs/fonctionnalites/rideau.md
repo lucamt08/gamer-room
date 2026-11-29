@@ -83,6 +83,11 @@ Pendant un lancement, le rideau est en plus **« toujours au-dessus »** et emp�
 la main : les launchers s'ouvrent **derrière** l'écran de chargement. Voir
 [Lancement d'un jeu](./lancement-d-un-jeu.md) et [Quand le lancement attend le joueur](./lancement-bloque.md).
 
+Exception : quand le [panneau](./panneau-des-fenetres.md) montre une fenêtre sur l'écran de chargement (un launcher
+où cliquer « Jouer »…), le rideau **n'est plus « toujours au-dessus »** et se range juste derrière elle ; il le
+redevient à la fermeture du panneau. Voir [la décision](../decisions/0011-rideau-range-sous-la-fenetre-du-panneau.md).
+**B** n'y annule le lancement que tant qu'un launcher attend le joueur ([CurtainApp.tsx](../../src/renderer/src/components/CurtainApp.tsx)).
+
 ### Les écrans d'accueil des launchers ([splashGuard.ts](../../src/main/splashGuard.ts))
 
 Certains launchers ouvrent d'abord un petit écran « toujours au-dessus », sans barre de titre (ex. le logo du Riot

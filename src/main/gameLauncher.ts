@@ -55,6 +55,7 @@ import { BATTLE_NET_RETRY_DELAY, ensureBattleNetReady, isBattleNetLaunch } from 
 import {
   isAntiCheatExe,
   isDownloaderOfStore,
+  isInstallerExe,
   isKnownLauncherExe,
   isPublisherLauncherExe,
   isSteamClientExe,
@@ -95,6 +96,12 @@ interface Session {
   gameWindow: wm.Hwnd | null
   /** La dernière fenêtre de launcher mise au premier plan. */
   launcherWindow: wm.Hwnd | null
+  /**
+   * Fenêtre du lancement qui attend peut-être le joueur (voir showWaitingWindowSoon) : sa position et depuis
+   * quand elle ne bouge plus. Et a-t-elle déjà été montrée (toute seule, ou par « Afficher le launcher ») ?
+   */
+  waitingCandidate: { key: string; since: number } | null
+  launcherAutoShown: boolean
   /** A-t-on vu un VRAI launcher (pas un anti-triche) pendant ce lancement ? Sert à décider de le sauter. */
   skippableLauncherSeen: boolean
   /** « Quitter le jeu » a déjà été demandé et le jeu est resté ouvert (voir quitGameFromMenu). */
@@ -376,6 +383,8 @@ function startGame(gameToLaunch: Game): Promise<void> {
         gamePids: new Set(),
         gameWindow: null,
         launcherWindow: null,
+        waitingCandidate: null,
+        launcherAutoShown: false,
         skippableLauncherSeen: false,
         quitRefused: false,
         launcherSeenAt: 0,
@@ -481,21 +490,25 @@ function findWindows(s: Session): { game: wm.WindowInfo | null; launcher: wm.Win
 
   // Jeu Steam, Epic, Battle.net ou Riot : dans le dossier du jeu, ces programmes sont des launchers, pas le jeu :
   //  - un launcher connu (voir knownLaunchers.ts), ex. le salon de League of Legends (LeagueClientUx.exe) ;
-  //  - un programme dont le nom contient "launcher" (ex. le REDlauncher de The Witcher 3)… sauf s'il couvre l'écran.
+  //  - un programme dont le nom contient "launcher" (ex. le REDlauncher de The Witcher 3)… sauf s'il couvre l'écran ;
+  //  - une fenêtre dont le TITRE contient "launcher" (ex. « LariLauncher », dessinée par un programme au nom
+  //    quelconque) : un jeu ne s'appelle pas « … Launcher ».
   const inSteamFolder = (w: wm.WindowInfo): boolean => {
     const path = pathOf(s, w.pid)
     return launchedByStore(g) && !!path && !!g.gameFolder && isInside(path, g.gameFolder)
   }
   const isSteamLauncher = (w: wm.WindowInfo): boolean => {
     const path = pathOf(s, w.pid) ?? ''
-    return inSteamFolder(w) && (isKnownLauncherExe(path) || (/launch/i.test(path) && !coversScreen(w)))
+    return inSteamFolder(w) && (isKnownLauncherExe(path) || (/launch/i.test(`${path} ${w.title}`) && !coversScreen(w)))
   }
 
   // Un lanceur d'anti-triche (fenêtre « BattlEye Launcher » d'ARK, EasyAntiCheat…) n'est JAMAIS le jeu, quel que
   // soit le jeu ou le magasin : il s'ouvre juste avant le vrai jeu. On le traite comme un launcher (il reste
   // derrière l'écran de chargement) et on attend la fenêtre du vrai jeu. Voir isAntiCheatExe (knownLaunchers.ts).
   const isAntiCheat = (w: wm.WindowInfo): boolean => isAntiCheatExe(pathOf(s, w.pid))
-  const candidates = windows.filter((w) => !isAntiCheat(w))
+  // Un installateur (.NET, Visual C++… que Steam installe au premier lancement, souvent rangé dans le dossier
+  // du jeu) n'est jamais le jeu non plus. S'il attend le joueur, le filet de sécurité le montre (watchForBlockers).
+  const candidates = windows.filter((w) => !isAntiCheat(w) && !isInstallerExe(pathOf(s, w.pid)))
 
   // 1. Fenêtres du vrai jeu, reconnues par le chemin de leur .exe
   const isRealGame = (w: wm.WindowInfo): boolean =>
@@ -605,6 +618,8 @@ function retakeForegroundUnderShield(): void {
 export function showLauncher(): void {
   // Le joueur va voir le launcher : le message « le launcher attend peut-être quelque chose » ne sert plus
   if (session?.waiting === 'launcher') setWaiting(session, undefined)
+  // Le joueur l'a ouvert lui-même : Gamer Room ne le rouvrira pas tout seul après (voir showWaitingWindowSoon)
+  if (session) session.launcherAutoShown = true
   revealLauncher()
 }
 
@@ -616,16 +631,21 @@ export function showLauncher(): void {
  * Si Windows refuse (launcher lancé en administrateur) : comme avant, le bouclier est retiré et le launcher
  * passe devant (et n'est plus remis derrière pendant ce lancement).
  */
-function revealLauncher(prefer?: (path: string | null) => boolean): void {
+function revealLauncher(prefer?: (path: string | null) => boolean, window?: wm.Hwnd): void {
   const s = session
-  const target = launcherTarget(s, prefer)
+  // `window` : une fenêtre précise à montrer (voir showWaitingWindowSoon), sinon la meilleure (launcherTarget)
+  const target = window && wm.windowExists(window) ? window : launcherTarget(s, prefer)
   if (!target) {
     console.log('[launcher] Afficher le launcher : aucun launcher trouvé')
     return
   }
   const store = storeLabelOfWindow(target)
+  // Les fenêtres du launcher (et de ce qu'il ouvre ensuite : connexion…), jamais celles du JEU : sa première
+  // fenêtre, apparue juste après « Jouer », était prise dans le panneau et rétrécie (Divinity: Original Sin 2)
+  // (Le programme de la fenêtre demandée compte toujours, même rangé dans le dossier du jeu)
+  const targetPid = wm.getWindowPid(target)
   const belongs = (pid: number, path: string | null): boolean =>
-    s ? belongsToLaunch(s, pid) : isKnownLauncherExe(path)
+    pid === targetPid || (s ? belongsToLaunch(s, pid) && !isGameProcess(s, pid) : isKnownLauncherExe(path))
   if (showWindowOnLoadingScreen(target, { question: false, store, belongs })) {
     console.log(`[launcher] Afficher le launcher : ${store} dans le panneau de l'écran de chargement`)
     return
@@ -689,7 +709,10 @@ function belongsToLaunch(s: Session, pid: number): boolean {
  */
 function isGameProcess(s: Session, pid: number): boolean {
   const path = pathOf(s, pid)
-  if (!path || isKnownLauncherExe(path)) return false
+  if (!path || isKnownLauncherExe(path) || isInstallerExe(path)) return false
+  // Le programme de la fenêtre de launcher repérée (voir findWindows) n'est pas le jeu, même rangé dans son
+  // dossier : sinon il comptait comme « le jeu charge » et le filet de sécurité ne se déclenchait jamais
+  if (s.launcherWindow && wm.windowExists(s.launcherWindow) && wm.getWindowPid(s.launcherWindow) === pid) return false
   const g = s.game
   if (samePath(path, g.realExePath)) return true
   if (launchedByStore(g)) return !!g.gameFolder && isInside(path, g.gameFolder)
@@ -761,6 +784,62 @@ function watchForBlockers(s: Session, processes: Map<number, wm.ProcessInfo>): v
   if (s.waiting || launchersShownByUser || isPanelOpen('curtain') || !launcherTarget(s)) return
   console.log('[launcher] Plus aucun signe de vie depuis 6 s : le launcher attend sûrement le joueur')
   setWaiting(s, 'launcher')
+}
+
+/**
+ * Combien de temps une fenêtre du lancement doit rester affichée, sans bouger, avant qu'on la montre au joueur.
+ * Assez long pour qu'une fenêtre qui avance toute seule (écran « Préparation… » qui lance le jeu) ait disparu,
+ * assez court pour que le joueur n'attende pas devant un écran de chargement figé.
+ */
+const WAITING_WINDOW_DELAY = 2_000
+
+/**
+ * RÈGLE GÉNÉRALE : pendant un lancement, une fenêtre d'un programme du lancement qui reste affichée et immobile
+ * alors que le jeu n'apparaît pas attend sûrement le joueur. On la montre dans le panneau de l'écran de
+ * chargement (voir revealLauncher), une seule fois par lancement, sans que le joueur ait à le demander.
+ * Gamer Room ne sait pas LIRE les fenêtres : il se fie seulement à ces signes. Ça couvre, sans rien de propre à
+ * un jeu : le launcher d'un éditeur où cliquer sur « Jouer » (Larian, CD Projekt…), un installateur que Steam
+ * lance au premier démarrage (.NET, Visual C++), une fenêtre de connexion, un outil de configuration…
+ * Ce qui n'est jamais montré ainsi (voir waitingWindow) : le jeu, un anti-triche (il avance tout seul), un écran
+ * d'accueil, les fenêtres des magasins (Steam, Epic… : ils ont leurs propres règles, ex. checkSteamLogin).
+ * Pas pour les jeux lancés par Epic / Battle.net / Riot (`launchKind: 'store'`) : leur launcher est souvent le
+ * salon du jeu (League of Legends), où l'on attend une partie derrière l'écran de chargement.
+ * Un launcher sauté ensuite (voir onGameWindowFound) : ça n'arrive qu'au PREMIER lancement.
+ */
+function showWaitingWindowSoon(s: Session): void {
+  if (s.game.launchKind === 'store' || s.launcherAutoShown || s.gameWindow) return
+  if (launchersShownByUser || isPanelOpen('curtain')) return
+  const w = waitingWindow(s)
+  if (!w) {
+    s.waitingCandidate = null
+    return
+  }
+  // La même fenêtre, au même endroit, à la même taille, depuis WAITING_WINDOW_DELAY
+  const key = `${w.hwnd}:${w.rect.left},${w.rect.top},${w.rect.right},${w.rect.bottom}`
+  if (s.waitingCandidate?.key !== key) {
+    s.waitingCandidate = { key, since: Date.now() }
+    return
+  }
+  if (Date.now() - s.waitingCandidate.since < WAITING_WINDOW_DELAY) return
+  s.launcherAutoShown = true
+  console.log(`[launcher] "${w.title}" attend sûrement le joueur (affichée, immobile, pas de jeu) : on la montre`)
+  if (s.waiting === 'launcher') setWaiting(s, undefined)
+  revealLauncher(undefined, w.hwnd)
+}
+
+/**
+ * La fenêtre du lancement qui attend peut-être le joueur, ou null : apparue depuis le lancement, d'un programme
+ * du lancement, pas du jeu, pas d'un anti-triche, pas d'un magasin, pas un écran d'accueil, pas minuscule.
+ * La fenêtre de launcher repérée par findWindows passe en premier, sinon la plus grande.
+ */
+function waitingWindow(s: Session): wm.WindowInfo | null {
+  const list = wm.listAppWindows().filter((w) => {
+    if (w.pid === process.pid || s.windowsBeforeLaunch.has(w.hwnd) || !belongsToLaunch(s, w.pid)) return false
+    const path = pathOf(s, w.pid)
+    if (isGameProcess(s, w.pid) || isAntiCheatExe(path) || storeOfWindowExe(path) || wm.isSplashWindow(w)) return false
+    return w.rect.right - w.rect.left >= 300 && w.rect.bottom - w.rect.top >= 200
+  })
+  return list.find((w) => w.hwnd === s.launcherWindow) ?? list.sort((a, b) => area(b) - area(a))[0] ?? null
 }
 
 /** Steam est ouvert mais personne n'y est connecté : le jeu ne démarrera pas. On affiche Steam. */
@@ -1057,6 +1136,7 @@ function startWindowSearch(s: Session): void {
           sendState(s)
         }
       }
+      if (!found.game) showWaitingWindowSoon(s)
 
       // Une boîte de dialogue attend le joueur : elle passe devant l'écran de chargement
       if (!found.game) showBlockingDialogs(s)
@@ -1273,7 +1353,27 @@ export function killRunningGame(): void {
       if (error) console.warn(`[launcher] taskkill ${pid} :`, error.message)
     })
   }
+  closeLaunchWindows(s)
   endSession('Jeu fermé de force')
+}
+
+/**
+ * Lancement annulé (ou jeu fermé de force) : les fenêtres ouvertes PENDANT ce lancement par ses programmes
+ * (launcher d'un éditeur, installateur…) sont fermées poliment, comme un clic sur leur croix. Sinon elles
+ * restaient ouvertes derrière Gamer Room (ex. le launcher Larian, lancé par Steam : pas un « enfant » de Gamer
+ * Room, il n'était pas fermé avec le jeu).
+ * Jamais : les fenêtres d'avant le lancement, celles des magasins (Steam, Epic… restent ouverts), Gamer Room.
+ */
+function closeLaunchWindows(s: Session): void {
+  for (const w of wm.listAppWindows()) {
+    if (w.pid === process.pid || s.windowsBeforeLaunch.has(w.hwnd) || !belongsToLaunch(s, w.pid)) continue
+    const path = pathOf(s, w.pid)
+    if (storeOfWindowExe(path) || isSteamClientExe(path)) continue
+    const start = wm.getProcessStartTime(w.pid)
+    if (start !== null && start < launchTime(s)) continue // (programme qui tournait déjà avant le jeu)
+    console.log(`[launcher] Fenêtre "${w.title}" fermée avec le lancement`)
+    wm.requestCloseWindow(w.hwnd)
+  }
 }
 
 /**

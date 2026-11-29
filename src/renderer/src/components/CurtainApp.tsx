@@ -3,13 +3,15 @@
 // (« Retour à Gamer Room… »). Pendant la partie, il reste figé derrière le jeu.
 //
 // Pendant le chargement, c'est lui qui a la main : A (ou Entrée) = « Afficher le launcher », comme avant
-// sur l'écran de chargement du hub. Pas d'« Annuler » à la manette : un appui par erreur sur B fermerait
-// le jeu en plein démarrage (le bouton reste cliquable à la souris).
+// sur l'écran de chargement du hub. B (ou Échap) = « Annuler », SEULEMENT tant que le jeu n'a pas démarré :
+// un launcher attend le joueur (phase 'launcher', ou « le launcher attend sûrement quelque chose »). Il n'y a
+// alors rien à perdre. Une fois le jeu en train de charger, B ne fait rien : un appui par erreur fermerait le
+// jeu en plein démarrage (le bouton « Annuler » reste cliquable à la souris).
 //
 // Une fenêtre d'un autre programme à montrer pendant le lancement (le launcher, une question qui bloque le
 // lancement) s'affiche dans le même panneau que dans le hub (LauncherPanel.tsx, voir main/launcherEmbed.ts).
 // B / Échap le referme (s'il peut l'être : une question, il faut y répondre).
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { CurtainContent, Game, InstallProgress, RunningState } from '@shared/types'
 import { storeName } from '@shared/launch'
 import { DEFAULT_SCROLL_SETTINGS } from '@shared/scroll'
@@ -34,6 +36,9 @@ export default function CurtainApp() {
   const [installProgress, setInstallProgress] = useState<InstallProgress>({})
   const shownPanel = useLauncherPanel()
   const panel = shownPanel && !shownPanel.closing ? shownPanel.state : null
+  // Dernière fois qu'un panneau était affiché (voir onAction : B juste après sa fermeture)
+  const panelSeenAt = useRef(0)
+  if (shownPanel) panelSeenAt.current = Date.now()
 
   useEffect(() => {
     const stopContent = window.api.onCurtainContent(setContent)
@@ -63,6 +68,13 @@ export default function CurtainApp() {
       return
     }
     if (action === 'confirm' && phase !== 'closing' && phase !== 'flawless') window.api.showLauncher()
+    // (Voir en haut du fichier : seulement quand un launcher attend le joueur, le jeu n'a pas démarré)
+    // Pas dans la seconde qui suit la fermeture du panneau : le B qui l'a fermé (lu aussi par le processus
+    // principal, voir panelGamepad.ts) ne doit pas annuler le lancement en plus
+    const justClosedPanel = Date.now() - panelSeenAt.current < 1_000
+    if (action === 'back' && !justClosedPanel && (phase === 'launcher' || running.waiting === 'launcher')) {
+      window.api.killGame()
+    }
   }
   useKeyboard(onAction, live)
   useGamepad(onAction, live, {
