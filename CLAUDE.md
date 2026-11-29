@@ -89,18 +89,28 @@ src/renderer/    Interface React (App.tsx, components/, input/ clavier+manette)
   components/SplashScreen.tsx Écran de chargement de Gamer Room (démarrage, retour d'une partie)
   components/CurtainApp.tsx Interface du rideau des transitions (#curtain) : écran de chargement, « Retour à Gamer Room… »
   usePaintAck.ts   Confirme au processus principal qu'un état est dessiné (voir main/paintAck.ts)
-  components/GameDetails.tsx Panneau de détails (clic sur la boîte du centre, touche I, bouton RB) : jeu à gauche, fiche + succès à droite
+  components/GameDetails.tsx Panneau de détails (clic sur la boîte du centre, touche I, bouton View) : jeu à gauche, fiche + succès à droite
   components/LibraryManager.tsx « Gérer » : suppression en masse (groupes, cases à cocher, Maj+clic) ; mode sélection sur l'étagère dans App.tsx
   components/Shelf.tsx  L'étagère : molette, glisser, clics, et la scène 3D dans un <canvas>
   components/FpsCounter.tsx Compteur d'images par seconde de l'interface (touche F3)
+  components/GridLetters.tsx Vue d'ensemble (LT dézoome, RT rezoome, touche Z, Ctrl+molette) : colonne des lettres A → Z. Le mur de
+                   jaquettes lui-même est dans ShelfScene.ts (setGridMode : les mêmes boîtes se rangent en grille)
   shelf3d/         Étagère en WebGL (three.js) : ShelfScene.ts (scène, animations, souris), textures.ts
                    (jaquette + badges, tranches, ombres, dessinées dans des <canvas>), tween.ts (courbes façon CSS)
 src/shared/      types.ts (types communs) et ipc.ts (noms des canaux IPC)
   launch.ts        Règles de lancement communes (launchedByStore, storeName…)
   duplicates.ts    Doublons (même nom = même jeu : une seule boîte affichée, rien supprimé) + origine du jeu
   libraryGroups.ts Groupes de la suppression en masse (non installés, ajoutés récemment, sans jaquette, doublons, origine)
+  libraries.ts     Bibliothèques = onglets au-dessus de l'étagère (Joués récemment, Steam…), cochées dans Paramètres
+                   (LibrarySettings.tsx), LB / RB ou Tab pour changer. Le bouton View ouvre le panneau de détails.
+docs/            Documentation pour les humains (Markdown, site VitePress), voir « Documentation » plus bas
+  fonctionnalites/ Une page par fonctionnalité ; decisions/ les fiches « pourquoi » (ADR) ; glossaire.md
 build/           Icône de l'appli
+scripts/docs-check.mjs  Pages de docs/ à relire pour une liste de fichiers modifiés (utilisé par docs-check.yml)
 .github/workflows/release.yml  Construit et publie l'installateur quand on pousse un tag v*
+.github/workflows/docs-check.yml  Sur chaque PR : commentaire « pages de la doc à vérifier » (ne bloque jamais)
+.github/pull_request_template.md  Modèle de description des PR
+.claude/skills/  Commandes du projet : /doc (ouvrir la doc), /explique (visite guidée du code), /verifie-docs
 ```
 
 Pour ajouter une fonction appelable depuis l'interface : canal dans `shared/ipc.ts` → handler dans
@@ -137,6 +147,16 @@ Pour ajouter une fonction appelable depuis l'interface : canal dans `shared/ipc.
 - **Toujours une solution générale** : l'appli tourne sur d'autres PC (dossiers différents). Ne jamais coder un chemin
   en dur : lire où sont les choses dans les fichiers / le registre du launcher, comme les modules de `pcGames/`.
 
+### Documentation (`docs/`)
+- **À la fin d'une tâche, avant le commit** (une seule fois, pas après chaque petite modification) : mettre à jour
+  les pages de `docs/` dont la liste **Fichiers** contient un fichier modifié (`node scripts/docs-check.mjs <fichiers>`
+  les donne). Rien à faire pour une correction qui ne change pas le fonctionnement.
+- Un vrai choix fait (une option écartée pour une raison) → nouvelle fiche dans `docs/decisions/` (copier `modele.md`).
+- Nouveau fichier dans `src/` → l'ajouter à la liste **Fichiers** d'une page. Nouvelle fonctionnalité → nouvelle page
+  (même plan que les autres, ligne **Mots-clés** comprise), ajoutée au menu (`docs/.vitepress/config.mts`) et au sommaire
+  (`docs/README.md`). Nouveau mot technique → `docs/glossaire.md`.
+- Écrire pour un débutant, en français, avec le **pourquoi**. Vérifier avec `npm run docs:build` (liens cassés).
+
 ### Ajouter un launcher (modèle : Riot, Battle.net)
 - Ses programmes (fenêtres, téléchargement) dans `STORE_PROGRAMS` (`knownLaunchers.ts`), même nom que `storeName()`.
 - `pcGames/<launcher>Games.ts` renvoie des `DetectedGame` (installés, et `installed: false` pour les non installés) ;
@@ -158,6 +178,8 @@ Pour ajouter une fonction appelable depuis l'interface : canal dans `shared/ipc.
 | `npm run typecheck` | Vérification TypeScript — à lancer avant chaque commit |
 | `npm run build` | Compile dans `out/` |
 | `npm run dist` | Crée l'installateur local dans `release/` (sans publier) |
+| `npm run docs` | Ouvre le site de la documentation (`docs/`, VitePress) sur http://localhost:5199 ; `/doc` dans Claude Code |
+| `npm run docs:build` | Construit le site de la doc et signale les liens cassés |
 
 La publication est faite par `.github/workflows/release.yml` : `npm run dist`, puis `gh release create`
 avec l'installateur, le `.blockmap` et `latest.yml`. Ne pas utiliser `electron-builder --publish always`

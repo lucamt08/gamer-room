@@ -1,0 +1,74 @@
+# Documentation de Gamer Room
+
+Bienvenue ! Ici, on explique **comment fonctionne Gamer Room**, avec des mots simples.
+Le but : que Luca et Isaac comprennent le projet et puissent décider en connaissance de cause,
+même quand le code a été écrit avec l'aide de l'IA.
+
+::: tip Chercher
+La **recherche** (en haut, ou `Ctrl + K`) trouve une page avec un mot incomplet, une faute de frappe ou sans accents :
+« flawles », « lancemnt », « ecran » marchent.
+:::
+
+## Par où commencer ?
+
+| Tu veux… | Lis… |
+| --- | --- |
+| Comprendre l'appli dans les grandes lignes | [Vue d'ensemble](./vue-d-ensemble.md) |
+| Comprendre un mot (hub, rideau, IPC…) | [Glossaire](./glossaire.md) |
+| Comprendre une fonctionnalité précise | Une page de la liste ci-dessous |
+| Savoir **pourquoi** c'est fait comme ça | [Les décisions](./decisions/README.md) |
+| Savoir comment garder la doc à jour | [Tenir la doc à jour](./tenir-la-doc-a-jour.md) |
+
+## Les fonctionnalités expliquées
+
+### Ajouter des jeux
+- [Détection des jeux du PC](./fonctionnalites/detection-des-jeux-du-pc.md) : « + Jeux de ce PC » (Steam, Epic,
+  Battle.net, GOG, Riot, jeux sans launcher).
+- [Ajouter un jeu à la main](./fonctionnalites/ajouter-un-jeu-a-la-main.md) : glisser un `.exe`, jeu ou launcher ?
+- [Jaquettes (SteamGridDB)](./fonctionnalites/jaquettes.md) : trouver l'image et le vrai nom du jeu.
+
+### Le hub
+- [L'étagère 3D](./fonctionnalites/etagere-3d.md) : les boîtes en WebGL.
+- [Bibliothèques](./fonctionnalites/bibliotheques.md) : les onglets (Joués récemment, Steam, Installés…).
+- [Mur de jaquettes](./fonctionnalites/mur-de-jaquettes.md) : la vue d'ensemble en grille, de A à Z.
+- [Navigation : clavier, souris, manette](./fonctionnalites/navigation.md) : touches, molette, élan.
+- [Panneau de détails](./fonctionnalites/panneau-de-details.md) : fiche du jeu, succès Steam.
+- [Gérer la bibliothèque](./fonctionnalites/gerer-la-bibliotheque.md) : Modifier, supprimer, doublons.
+- [Paramètres](./fonctionnalites/parametres.md)
+- [Le hub et la barre des tâches](./fonctionnalites/hub-et-barre-des-taches.md)
+
+### Jouer
+- [Lancement d'un jeu](./fonctionnalites/lancement-d-un-jeu.md) : du clic sur « Jouer » au jeu en plein écran.
+- [Quand le lancement attend le joueur](./fonctionnalites/lancement-bloque.md) : connexion, question, mise à jour.
+- [Plein écran sans bordure](./fonctionnalites/plein-ecran-sans-bordure.md) : la fonction clé.
+- [Le rideau des transitions](./fonctionnalites/rideau.md) : jamais de flash ni de bureau.
+- [Panneau des fenêtres](./fonctionnalites/panneau-des-fenetres.md) : Steam, Epic… dans Gamer Room.
+- [Bouton Xbox / PS et menu en jeu](./fonctionnalites/bouton-xbox-ps-et-menu-en-jeu.md)
+- [Flawless Widescreen](./fonctionnalites/flawless-widescreen.md) : correctifs ultrawide activés tout seuls.
+
+### Installations et temps de jeu
+- [Installer un jeu et suivre les téléchargements](./fonctionnalites/installations.md)
+- [Temps de jeu (et mode arrière-plan)](./fonctionnalites/temps-de-jeu.md)
+
+### Coulisses
+- [Filets de sécurité](./fonctionnalites/filets-de-securite.md) : plantages, sécurité d'Electron.
+- [Mises à jour et publication d'une version](./fonctionnalites/mises-a-jour-et-publication.md)
+
+## Comment lire cette doc ?
+
+- **Dans Claude Code** : tape `/doc` (ou `/doc rideau` pour une page précise). Le site s'ouvre dans le navigateur
+  intégré, à côté de la conversation.
+- **Une question précise** : tape `/explique <sujet>` dans Claude Code. Claude lit le vrai code et t'explique.
+- **Sur ton PC, en site** : `npm run docs`, puis ouvre <http://localhost:5199>.
+- **Sur GitHub** : ouvre le dossier `docs`. Les pages et les schémas s'affichent tout seuls.
+- **Dans VS Code** : ouvre une page `.md`, puis `Ctrl + Maj + V` pour l'aperçu.
+
+## Comment est rangée une page de fonctionnalité ?
+
+1. **Mots-clés** : d'autres mots pour la trouver avec la recherche.
+2. **Fichiers** : les fichiers du code que la page explique.
+3. **En une phrase** : l'idée générale.
+4. **Ce que voit le joueur** : la fonctionnalité vue de l'extérieur.
+5. **Comment ça marche** : le chemin dans le code, étape par étape, avec un schéma.
+6. **Pièges et choses à savoir** : ce qui peut surprendre ou casser.
+7. **Pour aller plus loin** : les pages liées.

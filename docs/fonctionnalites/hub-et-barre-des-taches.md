@@ -1,0 +1,56 @@
+# Le hub et la barre des tâches
+
+**Mots-clés :** fenêtre principale, plein écran du hub, F11, barre des tâches cachée, touche Windows, menu
+Démarrer, 1 pixel en bas, bande, masquage automatique, façon console, une seule instance
+
+**Fichiers :**
+[hub.ts](../../src/main/hub.ts) ·
+[taskbar.ts](../../src/main/taskbar.ts) ·
+[windowManager.ts](../../src/main/windowManager.ts) ·
+[index.ts](../../src/main/index.ts) ·
+[background.ts](../../src/main/background.ts)
+
+## En une phrase
+
+Le hub couvre **tout** l'écran, tout le temps, et la barre des tâches de Windows est cachée pendant qu'on utilise
+Gamer Room, comme sur une console. Seule la touche Windows la fait revenir.
+
+## Ce que voit le joueur
+
+- Le hub en plein écran (ou en fenêtre, au choix : `F11` ou le bouton ⛶).
+- Pas de barre des tâches en bas pendant qu'on utilise Gamer Room (hub ou partie en cours).
+- **Touche Windows** : la barre des tâches revient (menu Démarrer, recherche, notifications). Elle reste visible
+  jusqu'à ce que Gamer Room reprenne la main (clic dessus, bouton de la manette…).
+- Gamer Room fermée, ou seulement près de l'horloge : la barre des tâches est normale.
+
+## Comment ça marche
+
+### La fenêtre du hub ([hub.ts](../../src/main/hub.ts))
+
+- Le hub peut être **fermé puis recréé** (mode arrière-plan, voir [Temps de jeu](./temps-de-jeu.md)). Les autres
+  fichiers ne gardent donc jamais la fenêtre de côté : ils la demandent à `getHub()` au moment où ils en ont besoin.
+- **Une seule instance** : relancer Gamer Room alors qu'elle tourne déjà rouvre simplement le hub existant.
+- Il est créé **directement en plein écran**, sinon on voyait une seconde la fenêtre normale avec sa barre en haut.
+
+### La barre des tâches ([taskbar.ts](../../src/main/taskbar.ts))
+
+- Windows prévient Gamer Room quand la fenêtre au premier plan change ; une vérification toutes les 0,5 s sert de
+  filet de sécurité.
+- La touche Windows est reconnue aux programmes qu'elle ouvre (menu Démarrer, recherche, centre de notifications).
+- Le code qui cache et remontre la barre est dans [windowManager.ts](../../src/main/windowManager.ts) (`setTaskbarVisible`).
+
+## Pièges et choses à savoir
+
+::: warning Si Gamer Room plante
+Une barre des tâches cachée **le reste** si Gamer Room plante (c'est Windows qui la garde ainsi). On la remontre donc
+au démarrage de l'appli et à sa fermeture, même sur une erreur. En dernier recours : redémarrer le PC.
+:::
+
+- **La petite bande d'1 pixel** : avec une barre des tâches en masquage automatique, Chromium raccourcit le hub d'1
+  pixel en bas dès qu'une autre fenêtre a la main. `keepHubFullSize` le remet à la bonne taille.
+- **Redonner la main au hub par-dessus un jeu** : Windows refuse si le hub est déjà affiché derrière. Il faut le
+  cacher puis le réafficher (`showHubFullscreen`) ; sous le rideau, rien ne se voit.
+
+## Pour aller plus loin
+
+- [Le rideau des transitions](./rideau.md) · [Filets de sécurité](./filets-de-securite.md)

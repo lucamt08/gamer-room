@@ -1,0 +1,92 @@
+# Bouton Xbox / PS et menu en jeu
+
+**Mots-clés :** bouton Guide, bouton PS, bouton maison, home, appui court, appui long, menu en jeu, overlay,
+Reprendre le jeu, Quitter le jeu, Remettre en plein écran, pause, jeu figé, Xbox Game Bar, overlay Steam,
+Steam Input, DualSense, XInput, HID, priorité de la manette
+
+**Fichiers :**
+[guideButton.ts](../../src/main/guideButton.ts) ·
+[gameOverlay.ts](../../src/main/gameOverlay.ts) ·
+[GameOverlay.tsx](../../src/renderer/src/components/GameOverlay.tsx) ·
+[controllerPriority.ts](../../src/main/controllerPriority.ts) ·
+[gameLauncher.ts](../../src/main/gameLauncher.ts) ·
+[windowManager.ts](../../src/main/windowManager.ts) ·
+[hub.ts](../../src/main/hub.ts)
+
+## En une phrase
+
+Le bouton « maison » de la manette (logo Xbox ou PS) est surveillé en permanence, même quand le hub est caché :
+**appui court** = ouvrir Gamer Room, **appui long** en jeu = un menu sur le côté de l'écran, par-dessus le jeu.
+
+## Ce que voit le joueur
+
+| Situation | Appui court | Appui long (0,6 s) |
+| --- | --- | --- |
+| Gamer Room fermée (icône près de l'horloge) ou derrière | Le hub s'ouvre en plein écran | — |
+| En jeu | Le hub apparaît, avec **« Reprendre le jeu »** | Le **menu en jeu** sur le côté droit |
+
+Le menu en jeu : **Reprendre le jeu**, **Remettre en plein écran**, **Quitter le jeu**. Le jeu est assombri à gauche
+et **figé** pendant que le menu est ouvert.
+
+## Comment ça marche
+
+### Lire le bouton ([guideButton.ts](../../src/main/guideButton.ts))
+
+- **Manette Xbox** : lue toutes les 50 ms par XInput (la fonction de Windows pour les manettes Xbox).
+- **Manette PlayStation** : lue directement (HID), et Gamer Room cherche les nouvelles manettes toutes les 3 s.
+- La lecture elle-même est dans [windowManager.ts](../../src/main/windowManager.ts) (section 10).
+
+Ce n'est **pas** la même lecture que la navigation dans le hub (Gamepad API de Chromium) : celle-ci ne marche que
+quand le hub est affiché et a la main.
+
+### Appui court en jeu (`openHubDuringGame`)
+
+Même principe que les autres transitions (voir [le rideau](./rideau.md)) : le rideau couvre le jeu, le hub apparaît
+dessous et se dessine, le rideau se lève. Le jeu est ensuite **figé** (sinon certains jeux recevaient aussi les
+boutons de la manette). « Reprendre le jeu » (`resumeGame`) fait l'inverse.
+
+### Le menu en jeu ([gameOverlay.ts](../../src/main/gameOverlay.ts))
+
+- C'est une **2e fenêtre** Electron, transparente, sans bordure, « toujours au-dessus », qui couvre l'écran du jeu.
+- Elle charge la même interface que le hub, avec `#overlay` à la fin de l'adresse ([GameOverlay.tsx](../../src/renderer/src/components/GameOverlay.tsx)).
+- Créée une seule fois puis gardée cachée : la réafficher est instantané.
+- Le fond est une **capture de l'écran** prise juste avant ; le jeu est figé (`setGamePaused`), **jamais pour les jeux
+  Riot**.
+
+### « Quitter le jeu » (`quitGameFromMenu`)
+
+1. Le rideau « Retour à Gamer Room… » couvre d'abord l'écran ;
+2. **puis** on demande au jeu de se fermer, comme un clic sur sa croix (`WM_CLOSE`) ;
+3. la fin de partie ramène le hub sous le rideau, qui se lève.
+
+Si le jeu est encore là après 6 s, il demande sûrement « Voulez-vous vraiment quitter ? » : on le remet devant. Si le
+joueur redemande « Quitter », c'est que le jeu ignore la demande : on le ferme de force.
+
+### La priorité du bouton ([controllerPriority.ts](../../src/main/controllerPriority.ts))
+
+Windows ne laisse pas une appli « réserver » un bouton. Gamer Room, Steam et la Xbox Game Bar réagissent tous au
+même bouton : trois menus qui s'ouvrent en même temps. Avec l'option « Priorité à Gamer Room », on **coupe ce bouton
+chez les autres** :
+
+| Chez qui | Réglage changé | Quand ça agit |
+| --- | --- | --- |
+| Xbox Game Bar | Registre : `UseNexusForGameBarEnabled` = 0 | Au **prochain démarrage** du PC (Windows ne le relit qu'à l'ouverture de session) |
+| Steam (hors jeu) | `Controller_CheckGuideButton` = 0 dans `localconfig.vdf` | Dès que Steam a été fermé une fois |
+| Steam (en jeu) | `SteamController_Enable_Chord` = 0 | Pareil |
+
+Les valeurs d'origine sont notées dans `controller-priority.json` : décocher l'option remet tout comme avant, même
+après un plantage.
+
+## Pièges et choses à savoir
+
+- **Steam réécrit son fichier** de réglages : on ne peut le modifier que quand Steam est **fermé**. Gamer Room vérifie
+  toutes les 15 s et écrit dès que Steam est fermé.
+- **Overlay Steam** : un jeu lancé par Steam avec Steam Input (manette PS) ouvre l'overlay Steam au bouton PS, même
+  avec `SteamController_Enable_Chord` à 0. Aucun réglage connu ne l'empêche (seulement couper Steam Input ou
+  l'overlay pour ce jeu).
+- Avec Steam Input, Gamer Room ne voit souvent pas la manette PS directement, seulement la manette Xbox virtuelle de Steam.
+- **Plein écran exclusif** : le jeu passe au-dessus de tout, le menu ne peut pas s'afficher par-dessus.
+
+## Pour aller plus loin
+
+- [Navigation](./navigation.md) · [Plein écran sans bordure](./plein-ecran-sans-bordure.md)

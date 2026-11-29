@@ -1,0 +1,209 @@
+# Glossaire
+
+Les mots de Gamer Room et du développement qu'on croise dans le code, expliqués simplement.
+Un mot manque ? Ajoute-le ici (ou demande à Claude de le faire).
+
+## Les mots de Gamer Room
+
+### Hub
+La fenêtre principale de Gamer Room, avec l'étagère de jeux. Elle couvre tout l'écran et se cache pendant
+qu'on joue. *Code : [hub.ts](../src/main/hub.ts)*
+
+### Étagère
+L'endroit où sont rangées les boîtes de jeux, dessiné en 3D avec [WebGL](#webgl).
+*Code : [shelf3d/](../src/renderer/src/shelf3d/ShelfScene.ts)*
+
+### Bibliothèque
+Un onglet au-dessus de l'étagère qui ne montre qu'une partie des jeux (« Joués récemment », « Steam »…).
+Voir [Bibliothèques](./fonctionnalites/bibliotheques.md). *Code : [libraries.ts](../src/shared/libraries.ts)*
+
+### Mur de jaquettes (vue d'ensemble)
+L'étagère « dézoomée » : toutes les boîtes rangées en grille, avec une colonne de lettres A → Z.
+Voir [Mur de jaquettes](./fonctionnalites/mur-de-jaquettes.md).
+
+### Jaquette
+L'image de couverture d'un jeu, téléchargée sur [SteamGridDB](#steamgriddb) et gardée sur le PC.
+*Code : [covers.ts](../src/main/covers.ts)*
+
+### Rideau
+Une fenêtre plein écran, au-dessus de tout, qui couvre l'écran pendant les passages du hub au jeu et du jeu au hub.
+Elle cache tout ce qui se passe derrière (launchers qui s'ouvrent, fenêtres qui clignotent) et affiche l'écran de
+chargement. *Code : [curtain.ts](../src/main/curtain.ts)*
+
+### Bouclier
+Le rideau en mode « toujours au-dessus » pendant un lancement : les launchers s'ouvrent derrière lui au lieu de
+passer devant.
+
+### Panneau des fenêtres
+Le cadre au milieu de Gamer Room qui montre la fenêtre d'un autre programme (Steam, Epic, une question
+« Voulez-vous… ? ») sans quitter Gamer Room. *Code : [launcherEmbed.ts](../src/main/launcherEmbed.ts)*
+
+### Menu en jeu
+Le menu qui s'ouvre sur le côté, par-dessus le jeu, avec un appui long sur le bouton Xbox / PS.
+*Code : [gameOverlay.ts](../src/main/gameOverlay.ts)*
+
+### Plein écran sans bordure (borderless)
+La fonction clé de Gamer Room : la fenêtre du jeu est étirée sur tout l'écran, sans barre de titre ni bord.
+Avantage par rapport au plein écran exclusif (juste en dessous) : on peut passer d'une fenêtre à l'autre
+sans écran noir. *Code : [windowManager.ts](../src/main/windowManager.ts)*
+
+### Plein écran exclusif
+Le mode où le jeu prend le contrôle total de l'écran. Plus difficile à gérer pour Gamer Room.
+
+### Doublon
+Le même jeu présent deux fois (ex. Rocket League sur Steam **et** sur Epic). Gamer Room garde les deux, mais
+n'affiche qu'une boîte. Deux jeux sont « le même » si leur nom est identique, sans tenir compte des majuscules,
+accents et symboles. *Code : [duplicates.ts](../src/shared/duplicates.ts)*
+
+### Source
+D'où vient un jeu : Steam, Epic, Battle.net, GOG, Riot, ou `pc` (trouvé par la détection générale des .exe).
+
+## Les jeux et les launchers
+
+### Launcher
+Un programme qui sert à acheter, installer et lancer des jeux : Steam, Epic Games, Battle.net, Riot Client,
+GOG Galaxy… On dit aussi « magasin » (*store*). *Liste : [knownLaunchers.ts](../src/main/knownLaunchers.ts)*
+
+### Lancement par le magasin
+Dans le code : `launchKind: 'store'`. Certains jeux ne se lancent pas en double-cliquant leur .exe : il faut passer par leur launcher (connexion au
+compte, anti-triche, mises à jour). Gamer Room demande alors au launcher de lancer le jeu, puis reconnaît le jeu
+quand une fenêtre apparaît dans son dossier.
+
+### Jeu non installé
+Un jeu que tu possèdes mais qui n'est pas sur le disque. Il a une boîte avec un bouton « Installer », qui ouvre
+le launcher sur la page du jeu.
+
+### Anti-triche
+Petit programme qui démarre avant certains jeux en ligne (BattlEye, EasyAntiCheat, Vanguard…) pour empêcher la
+triche. Gamer Room ne le prend jamais pour le jeu et ne le saute jamais.
+
+### Écran d'accueil (splash)
+La petite image qu'un programme affiche pendant qu'il démarre (ex. le logo du Riot Client).
+
+## Electron et le code de l'appli
+
+### Electron
+L'outil qui permet de faire une appli de bureau avec les technologies du web : en gros, un navigateur Chrome
+(pour l'interface) + Node.js (pour accéder au PC), emballés ensemble. Discord et VS Code sont faits avec.
+
+### Processus principal (main)
+La partie « cerveau » de l'appli, qui tourne avec Node.js et a accès au PC. Tout le dossier `src/main/`.
+Voir [Vue d'ensemble](./vue-d-ensemble.md).
+
+### Interface (renderer)
+La partie qu'on voit, une page web faite en React. Elle n'a pas accès au PC. Tout le dossier `src/renderer/`.
+
+### Preload
+Le « pont » entre l'interface et le processus principal : la liste précise des demandes que l'interface a le droit
+de faire (`window.api.xxx()`). *Code : [preload/index.ts](../src/preload/index.ts)*
+
+### IPC
+« Communication entre processus » : la façon dont l'interface envoie une demande au processus principal et reçoit
+la réponse. Chaque demande a un nom de canal. *Code : [shared/ipc.ts](../src/shared/ipc.ts), [main/ipc.ts](../src/main/ipc.ts)*
+
+### Node.js
+Le moteur qui fait tourner du JavaScript en dehors d'un navigateur, avec accès aux fichiers et aux programmes du PC.
+
+### TypeScript
+Du JavaScript avec des **types** : on précise ce que contient chaque variable (un texte, un nombre, un jeu…).
+L'ordinateur vérifie qu'on ne se trompe pas avant même de lancer l'appli (`npm run typecheck`).
+
+### React
+La bibliothèque qui construit l'interface en petits morceaux réutilisables, les **composants**
+(ex. `PcImport.tsx` = la fenêtre « Jeux de ce PC »).
+
+### Composant
+Un morceau d'interface React, dans un fichier `.tsx` (ex. un bouton, un menu, une fenêtre).
+
+### JSON
+Un format de fichier texte pour ranger des données, lisible par un humain : `{ "nom": "Hades II" }`.
+
+### userData / %APPDATA%
+Le dossier où chaque appli Windows range ses données : pour nous `%APPDATA%\Gamer Room\`
+(`library.json`, `settings.json`, jaquettes).
+
+### WebGL
+La technique qui permet de dessiner de la 3D dans une page web avec la carte graphique. L'étagère l'utilise via
+la bibliothèque **three.js**.
+
+### SteamGridDB
+Un site communautaire de jaquettes de jeux. Gamer Room utilise son API, avec une clé personnelle (jamais dans Git).
+
+### API
+Une « porte d'entrée » qu'un programme ou un site ouvre aux autres programmes pour leur répondre
+(ex. l'API de SteamGridDB répond « voici les jaquettes de ce jeu »).
+
+## Windows
+
+### API Win32
+Les fonctions que Windows met à disposition des programmes : trouver une fenêtre, la déplacer, enlever ses
+bordures… Tout notre code Win32 est dans [windowManager.ts](../src/main/windowManager.ts).
+
+### HWND
+Le « numéro d'identité » d'une fenêtre dans Windows. Avec lui, on peut dire à Windows « mets cette fenêtre en
+plein écran ».
+
+### DLL
+Un fichier de code partagé par plusieurs programmes. Les fonctions de Windows sont dans des DLL
+(`user32.dll` pour les fenêtres, `kernel32.dll` pour les processus).
+
+### koffi (FFI)
+La bibliothèque qui permet à notre code JavaScript d'appeler les fonctions des DLL de Windows. **FFI** =
+« appeler du code écrit dans un autre langage ».
+
+### Processus
+Un programme en train de tourner. Un jeu peut en lancer plusieurs (launcher, anti-triche, puis le vrai jeu).
+
+### .exe
+Un fichier programme Windows, qu'on lance en double-cliquant.
+
+### .lnk (raccourci)
+Un raccourci Windows (sur le bureau, dans le menu Démarrer) qui pointe vers un .exe.
+
+### Registre Windows
+Une grande base de réglages de Windows, rangée comme des dossiers (« clés »). Beaucoup de launchers y notent
+leurs jeux. On le lit avec la commande `reg query`. *Code : [registry.ts](../src/main/pcGames/registry.ts)*
+
+## Formats de fichiers des launchers
+
+### VDF / ACF
+Les formats de fichiers de Steam. Certains sont du texte (`"clé" "valeur"`), d'autres sont **binaires** (des
+octets, illisibles à l'œil) et lus octet par octet. *Code : [steamVdf.ts](../src/main/steamVdf.ts)*
+
+### Protobuf
+Un format binaire inventé par Google, utilisé par Battle.net pour sa liste de jeux (`product.db`).
+
+### Binaire
+Un fichier qui n'est pas du texte lisible : il faut connaître son format exact pour le lire.
+
+## Git, GitHub et la publication
+
+### Dépôt (repository)
+Le dossier du projet avec tout son historique, sur le PC et sur GitHub.
+
+### Commit
+Une sauvegarde du projet à un moment donné, avec un message qui dit ce qui a changé.
+
+### Branche
+Une copie de travail du projet. On travaille sur une branche pour ne pas toucher à `main` tant que ce n'est pas prêt.
+
+### main
+La branche « officielle ». Elle est protégée : on ne peut pas y envoyer de modifications directement.
+
+### Pull Request (PR)
+La demande d'ajouter les modifications d'une branche dans `main`. On peut y relire le code et en discuter.
+
+### Fusionner (merge)
+Accepter une PR : les modifications de la branche entrent dans `main`.
+
+### Tag
+Une étiquette posée sur un commit précis, ex. `v0.2.0`. Chez nous, pousser un tag déclenche la publication
+d'une version.
+
+### GitHub Action
+Un programme que GitHub lance tout seul à certains moments (ex. quand on pousse un tag). Chez nous, il fabrique
+l'installateur. *Code : [release.yml](../.github/workflows/release.yml)*
+
+### Release
+Une version publiée sur GitHub, avec l'installateur à télécharger. Les Gamer Room installés s'en servent pour se
+mettre à jour.

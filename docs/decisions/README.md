@@ -1,0 +1,35 @@
+# Les décisions du projet
+
+**Mots-clés :** ADR, Architecture Decision Record, pourquoi, choix, historique, alternatives, journal des décisions
+
+Le code dit **comment** l'appli marche. Ces fiches disent **pourquoi** elle marche comme ça : le problème de départ,
+ce qui a été choisi, ce qui a été écarté, et ce que ça implique. Dans le métier, on les appelle des **ADR**
+(*Architecture Decision Records*).
+
+Avant de changer quelque chose d'important, lis la fiche concernée : elle t'évitera peut-être de refaire une erreur
+déjà faite.
+
+## Les décisions
+
+| N° | Décision | Date |
+| --- | --- | --- |
+| [0001](./0001-etagere-en-webgl.md) | L'étagère est dessinée en WebGL, pas en 3D CSS | 27/11/2026 |
+| [0002](./0002-jamais-de-setparent.md) | Jamais de `SetParent` sur la fenêtre d'un autre programme | 29/11/2026 |
+| [0003](./0003-rideau-des-transitions.md) | Toutes les transitions hub ↔ jeu passent par un rideau | 28/11/2026 |
+| [0004](./0004-fichiers-json-pas-de-base-de-donnees.md) | Des fichiers JSON, pas de base de données | 26/11/2026 |
+| [0005](./0005-riot-par-le-lockfile.md) | Lancer les jeux Riot par l'interface locale du Riot Client | 27/11/2026 |
+| [0006](./0006-panneau-pour-les-fenetres-des-autres-programmes.md) | Un seul panneau pour toutes les fenêtres des autres programmes | 29/11/2026 |
+| [0007](./0007-plein-ecran-dans-un-autre-fil.md) | Le plein écran forcé se fait dans un autre fil | 28/11/2026 |
+| [0008](./0008-lire-les-fichiers-des-launchers.md) | Lire les fichiers des launchers sur le PC plutôt que leurs services en ligne | 26/11/2026 |
+
+*Les fiches 0001 à 0008 ont été reconstituées le 29/11/2026 à partir du code, de ses commentaires et de l'historique
+Git. Les « alternatives écartées » sont celles qu'on peut déduire du code : relisez-les et corrigez-les si vous vous
+souvenez d'autres raisons.*
+
+## Écrire une nouvelle fiche
+
+1. Copie le [modèle](./modele.md) dans un nouveau fichier `NNNN-titre-court.md` (numéro suivant).
+2. Remplis-le : court, simple, avec le **pourquoi**.
+3. Ajoute la ligne dans le tableau ci-dessus et dans le menu du site (`docs/.vitepress/config.mts`).
+4. Une décision n'est jamais effacée : si on change d'avis, on écrit une **nouvelle** fiche, et l'ancienne passe en
+   « Remplacée par NNNN ».

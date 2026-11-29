@@ -184,8 +184,32 @@ kbd {
   width: 100%;
   height: calc(var(--stage-height) + var(--reflect-height));
   /* Les boîtes s'effacent doucement vers les bords de l'écran */
-  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 10%, #000 90%, transparent 100%);
-  mask-image: linear-gradient(90deg, transparent 0%, #000 10%, #000 90%, transparent 100%);
+  /* (--edge : largeur du fondu ; 0 dans le mur de jaquettes, où toutes les colonnes doivent se voir) */
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 var(--edge), #000 calc(100% - var(--edge)), transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0%, #000 var(--edge), #000 calc(100% - var(--edge)), transparent 100%);
+  transition: --edge 0.5s;
+}
+
+/* Largeur du fondu des bords, animable (déclarée comme un vrai pourcentage) */
+@property --edge {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 10%;
+}
+
+/* Mur de jaquettes (vue d'ensemble) : pas de fondu sur les bords, ni halo, ni sol */
+.cf-stage.cf-grid {
+  --edge: 0%;
+}
+
+.cf-light,
+.cf-floor {
+  transition: opacity 0.4s;
+}
+
+.cf-grid .cf-light,
+.cf-grid .cf-floor {
+  opacity: 0;
 }
 
 /* Pendant qu'on fait glisser les jaquettes à la souris (voir input/useDragScroll.ts) */
@@ -1535,6 +1559,155 @@ html.overlay-window body {
 
 .fps-counter.bad {
   color: var(--danger);
+}
+
+/* ---------- Bibliothèques (onglets au-dessus de l'étagère, voir shared/libraries.ts) ---------- */
+
+/* Les onglets : « Tous les jeux · Joués récemment · Steam… » centrés sous la barre du haut */
+.library-tabs {
+  position: relative;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 32px 4px;
+  flex-wrap: wrap;
+}
+
+.library-tab {
+  padding: 6px 14px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  cursor: pointer;
+  transition:
+    background 0.2s,
+    color 0.2s;
+}
+
+.library-tab:hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.library-tab-active,
+.library-tab-active:hover {
+  background: #fff;
+  color: #000;
+}
+
+.library-tab-count {
+  margin-left: 6px;
+  font-weight: 400;
+  opacity: 0.6;
+}
+
+/* Rappel des boutons de la manette de chaque côté des onglets */
+.library-tabs kbd {
+  opacity: 0.7;
+}
+
+/* Paramètres → Bibliothèques : une ligne par bibliothèque, case à cocher + flèches ↑ ↓ */
+.library-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.library-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.library-row label.checkbox {
+  flex: 1;
+}
+
+.library-row-off {
+  opacity: 0.6;
+}
+
+.library-desc {
+  display: block;
+}
+
+.library-move {
+  display: flex;
+  gap: 2px;
+}
+
+/* ---------- Mur de jaquettes (vue d'ensemble, voir ShelfScene.setGridMode) ---------- */
+
+/* Bouton « Vue d'ensemble » quand le mur est ouvert */
+.btn.btn-active {
+  background: #fff;
+  color: #000;
+}
+
+/* La colonne des lettres, sur la droite du mur (voir GridLetters.tsx) */
+.grid-letters {
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  animation: grid-letters-in 0.4s ease-out;
+}
+
+@keyframes grid-letters-in {
+  from {
+    opacity: 0;
+    transform: translate(12px, -50%);
+  }
+}
+
+.grid-letter {
+  width: 28px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+
+.grid-letter:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.grid-letter:disabled {
+  color: var(--muted);
+  opacity: 0.35;
+  cursor: default;
+}
+
+.grid-letter-current,
+.grid-letter-current:hover:not(:disabled) {
+  background: var(--accent);
+  color: #fff;
 }
 
 /* ---------- Panneau « fenêtre dans Gamer Room » (LauncherPanel.tsx) ---------- */

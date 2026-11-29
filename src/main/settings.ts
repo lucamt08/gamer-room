@@ -4,6 +4,7 @@
 
 import type { Settings } from '@shared/types'
 import { DEFAULT_SCROLL_SETTINGS } from '@shared/scroll'
+import { DEFAULT_LIBRARIES } from '@shared/libraries'
 import { readJson, writeJson } from './jsonStore'
 
 const FILE = 'settings.json'
@@ -17,6 +18,7 @@ export const DEFAULT_SETTINGS: Settings = {
   gameFolders: [], // dossiers de jeux choisis à la main (en plus des dossiers habituels comme D:\Games)
   guideButton: true, // bouton Guide / PS : ouvrir Gamer Room, appui long en jeu = menu sur le côté
   guideButtonPriority: true, // ce bouton n'ouvre plus la Xbox Game Bar ni Steam tant que Gamer Room tourne
+  libraries: DEFAULT_LIBRARIES, // onglets au-dessus de l'étagère (voir shared/libraries.ts)
   ...DEFAULT_SCROLL_SETTINGS // molette, glisser, manette (voir shared/scroll.ts)
 }
 

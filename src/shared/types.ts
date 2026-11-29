@@ -232,6 +232,13 @@ export interface Settings {
    * plus au bouton (leurs réglages sont remis à la fermeture). Voir controllerPriority.ts.
    */
   guideButtonPriority: boolean
+
+  // --- Bibliothèques ---
+  /**
+   * Bibliothèques affichées en onglets au-dessus de l'étagère (« Tous les jeux », « Joués récemment », « Steam »…),
+   * dans l'ordre choisi. Ce sont des identifiants de shared/libraries.ts.
+   */
+  libraries: string[]
 }
 
 /** Ce que le menu en jeu affiche (envoyé par le main à chaque ouverture du menu). */
