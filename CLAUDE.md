@@ -33,6 +33,7 @@ src/main/        Processus principal (Node). Un fichier = une responsabilité.
   steamVdf.ts      Lecteur du format VDF binaire de Valve (appinfo.vdf, fichiers de succès)
   steamAppInfo.ts  Lit le cache de Steam (appinfo.vdf binaire + librarycache) : toute la bibliothèque, même non installée
   steamInstalls.ts Bouton « Installer » (Steam, Epic, Battle.net, Riot) + suivi installé / non installé / téléchargement Steam
+  steamDownloadEstimate.ts % EN DIRECT d'un téléchargement Steam (fichier .acf rarement réécrit + octets écrits par steam.exe)
   steamAchievements.ts Succès Steam lus sur le PC (appcache\stats\UserGameStats*.bin), sans Internet
   gameInfo.ts      Fiche du panneau de détails : page Steam → page Steam trouvée par le nom → Wikipédia
   steamStore.ts    Page Steam d'un jeu (appdetails), rareté des succès, recherche Steam par nom
@@ -61,6 +62,8 @@ src/main/        Processus principal (Node). Un fichier = une responsabilité.
   curtain.ts       Le RIDEAU des transitions hub ↔ jeu (fenêtre « #curtain », CurtainApp.tsx), voir « Points fragiles »
   paintAck.ts      « C'est dessiné » : une interface confirme qu'un nouvel état est à l'écran (usePaintAck.ts)
   rendererWatch.ts Interface d'une fenêtre arrêtée (plantage) : notée dans les logs et rechargée
+  launcherEmbed.ts Panneau « fenêtre dans Gamer Room » : TOUTE fenêtre d'un autre programme montrée au joueur (installation, téléchargements Steam, « Afficher le launcher », question pendant un lancement)
+  taskbar.ts       Barre des tâches cachée pendant qu'on utilise Gamer Room (touche Windows pour la revoir), remontrée en partant
   launchDialogs.ts Boîtes de dialogue d'un lancement (question, erreur) : passent devant l'écran de chargement
   launchActivity.ts Filet de sécurité : « plus aucun signe de vie depuis 6 s » = une fenêtre attend le joueur
   library.ts       CRUD des jeux (library.json), résolution des .lnk
@@ -102,6 +105,12 @@ Pour ajouter une fonction appelable depuis l'interface : canal dans `shared/ipc.
 - Sécurité Electron : `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`. Ne jamais exposer
   `ipcRenderer` ou Node directement à l'interface.
 - Tout nouveau code Win32 va dans `windowManager.ts`.
+- Le hub couvre TOUT l'écran, tout le temps : avec une barre des tâches en masquage automatique, Chromium le
+  raccourcit d'1 pixel en bas dès qu'une autre fenêtre a la main (petite bande) ; `keepHubFullSize` (`hub.ts`) le remet.
+- **Fenêtres des autres programmes** (launcher, page Steam, question qui bloque un lancement…) : jamais ouvertes
+  « à l'ancienne » par-dessus Gamer Room. Elles passent TOUJOURS par le panneau de `launcherEmbed.ts` (même rendu
+  partout : cadre au milieu du hub ou de l'écran de chargement, rideau pendant la mise en place, barre des tâches
+  cachée). Jamais de `SetParent` sur la fenêtre d'un autre programme (Steam fermait alors Gamer Room).
 - **Toujours une solution générale** : l'appli tourne sur d'autres PC (dossiers différents). Ne jamais coder un chemin
   en dur : lire où sont les choses dans les fichiers / le registre du launcher, comme les modules de `pcGames/`.
 

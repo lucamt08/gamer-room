@@ -216,6 +216,11 @@ export function sendToCurtain(channel: string, payload: unknown): void {
   if (curtain && !curtain.isDestroyed()) curtain.webContents.send(channel, payload)
 }
 
+/** La fenêtre du rideau, si elle est affichée (le panneau « fenêtre dans Gamer Room » s'y pose, voir launcherEmbed.ts). */
+export function getCurtainWindow(): BrowserWindow | null {
+  return curtain && !curtain.isDestroyed() && curtain.isVisible() ? curtain : null
+}
+
 /** La fenêtre du rideau (pour reconnaître qu'une fenêtre au premier plan est la nôtre). */
 export function curtainHwnd(): wm.Hwnd | null {
   return curtain && !curtain.isDestroyed() ? hwndOf(curtain) : null

@@ -42,6 +42,13 @@ import { fixNameIfFromLauncher, forgetAntiCheatExe, isInside, learnFromGameWindo
 import { bringHubToFront, getHub, showHubFullscreen } from './hub'
 import { bringCurtainToFront, coverScreen, liftCurtain, onBackdropFocused, setCurtainTopmost } from './curtain'
 import { newPaintRequest } from './paintAck'
+import {
+  closeLauncherPanel,
+  closeLauncherPanelOn,
+  isPanelOpen,
+  isPanelWindow,
+  showWindowOnLoadingScreen
+} from './launcherEmbed'
 import { setGameTray } from './background'
 import { prepareForGame } from './flawless'
 import { BATTLE_NET_RETRY_DELAY, ensureBattleNetReady, isBattleNetLaunch } from './pcGames/battleNetLaunch'
@@ -210,6 +217,9 @@ export async function launchGame(gameToLaunch: Game): Promise<void> {
   // Il reste devant tout pendant le lancement : aucun launcher ne doit apparaître (voir setShield)
   notify({ running: true, gameId: gameToLaunch.id, phase: 'starting', game: gameToLaunch })
   await coverScreen({ mode: 'launch', game: gameToLaunch }, true)
+  // Panneau du launcher ouvert (installation d'un autre jeu) : sa fenêtre est « collée » dans le hub, elle
+  // disparaîtrait avec lui. On la rend au launcher, rangée derrière (sous le rideau, rien ne se voit).
+  closeLauncherPanel(true, false, false)
   getHub()?.hide()
   setShield(true)
   // Pendant la préparation (Flawless Widescreen, ouverture de Battle.net…), les launchers restent derrière
@@ -532,8 +542,11 @@ function findWindows(s: Session): { game: wm.WindowInfo | null; launcher: wm.Win
 function setShield(on: boolean): void {
   hubShielded = on
   // Plus de bouclier : les boîtes de dialogue mises devant n'ont plus besoin d'être « toujours au-dessus »
-  // (sinon elles resteraient par-dessus le jeu)
-  if (!on) releaseDialogs()
+  // (sinon elles resteraient par-dessus le jeu), et plus de panneau sur l'écran de chargement
+  if (!on) {
+    releaseDialogs()
+    closeLauncherPanelOn('curtain')
+  }
   const ok = setCurtainTopmost(on)
   // Les launchers ne peuvent plus prendre la main pendant le lancement : sinon la barre des tâches sortait
   // (Windows ne la cache que si la fenêtre qui a la main est en plein écran). Voir wm.lockForeground.
@@ -552,6 +565,7 @@ function releaseShield(): void {
   if (!hubShielded) return
   hubShielded = false
   releaseDialogs()
+  closeLauncherPanelOn('curtain')
   wm.lockForeground(false)
 }
 
@@ -575,15 +589,39 @@ export function showLauncher(): void {
 }
 
 /**
- * Retire le bouclier et met une fenêtre de launcher devant. Ensuite, les launchers ne sont plus remis derrière
- * pendant ce lancement. `prefer` : type de launcher à montrer en priorité (ex. Steam, pour s'y connecter).
+ * Montre une fenêtre de launcher au joueur. `prefer` : type de launcher à montrer en priorité (ex. Steam,
+ * pour s'y connecter).
+ * Comme toute fenêtre d'un autre programme : dans le panneau de Gamer Room, au milieu de l'écran de
+ * chargement (voir launcherEmbed.ts). Le bouclier reste en place ; « Fermer » ramène à l'écran de chargement.
+ * Si Windows refuse (launcher lancé en administrateur) : comme avant, le bouclier est retiré et le launcher
+ * passe devant (et n'est plus remis derrière pendant ce lancement).
  */
 function revealLauncher(prefer?: (path: string | null) => boolean): void {
+  const s = session
+  const target = launcherTarget(s, prefer)
+  if (!target) {
+    console.log('[launcher] Afficher le launcher : aucun launcher trouvé')
+    return
+  }
+  const store = storeLabelOfWindow(target)
+  const belongs = (pid: number, path: string | null): boolean =>
+    s ? belongsToLaunch(s, pid) : isKnownLauncherExe(path)
+  if (showWindowOnLoadingScreen(target, { question: false, store, belongs })) {
+    console.log(`[launcher] Afficher le launcher : ${store} dans le panneau de l'écran de chargement`)
+    return
+  }
+  console.log('[launcher] Afficher le launcher : panneau refusé par Windows, le launcher passe devant')
   setShield(false)
   launchersShownByUser = true // on ne les remet plus derrière pendant ce lancement
-  const target = launcherTarget(session, prefer)
-  console.log(`[launcher] Afficher le launcher : ${target ? 'le launcher passe devant' : 'aucun launcher trouvé'}`)
-  if (target) wm.bringToFront(target)
+  wm.bringToFront(target)
+}
+
+/** Nom à afficher pour le programme d'une fenêtre : « Steam », sinon le titre de sa fenêtre. */
+function storeLabelOfWindow(hwnd: wm.Hwnd): string {
+  const pid = wm.getWindowPid(hwnd)
+  const path = session ? pathOf(session, pid) : wm.getProcessPath(pid)
+  if (isSteamClientExe(path)) return 'Steam'
+  return wm.getWindowInfo(hwnd).title || 'Le launcher'
 }
 
 /**
@@ -677,7 +715,7 @@ function watchForBlockers(s: Session, processes: Map<number, wm.ProcessInfo>): v
     void checkSteamLogin(s)
   }
 
-  if (s.waiting || launchersShownByUser || !launcherTarget(s)) return
+  if (s.waiting || launchersShownByUser || isPanelOpen('curtain') || !launcherTarget(s)) return
   console.log('[launcher] Plus aucun signe de vie depuis 6 s : le launcher attend sûrement le joueur')
   setWaiting(s, 'launcher')
 }
@@ -728,6 +766,7 @@ function pushLauncherBehindHub(
   // (Bouclier actif : les launchers sont cachés, le joueur ne peut pas y être allé exprès → pas de « une seule fois »)
   if (!foreground || (!hubShielded && pushedBack.has(foreground))) return
   if (isShownDialog(foreground)) return // une question mise devant exprès (voir launchDialogs.ts) : le joueur y répond
+  if (isPanelWindow(foreground)) return // la fenêtre du panneau (voir launcherEmbed.ts) : le joueur l'utilise
   const pid = wm.getWindowPid(foreground)
   if (pid === process.pid) return // c'est déjà Gamer Room
   const path = pathOfPid(pid)
