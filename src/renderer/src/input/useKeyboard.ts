@@ -49,6 +49,11 @@ export function useKeyboard(
   useEffect(() => {
     if (!enabled) return
     const onKeyDown = (event: KeyboardEvent): void => {
+      // Ctrl+F : Rechercher un jeu (même depuis un champ de texte)
+      if (event.ctrlKey && !event.altKey && event.key.toLowerCase() === 'f') {
+        if (handler.current('search', event.key) !== false) event.preventDefault()
+        return
+      }
       if (event.ctrlKey || event.altKey || event.metaKey) return
       const action = actionFor(event)
       if (!action) return

@@ -1,0 +1,69 @@
+// Barre du haut du hub : logo, nombre de jeux, et les boutons (Rechercher, + Ajouter, + Jeux de ce PC,
+// Vue d'ensemble, Gérer, Paramètres, plein écran).
+// À la manette / aux flèches : « haut » depuis l'étagère (ou la 1re rangée du mur de jaquettes) monte ici,
+// gauche / droite choisissent un bouton, A le valide, bas / B redescendent (voir App.tsx, onAction).
+
+/** Les boutons de la barre, dans l'ordre (la manette s'y déplace avec gauche / droite). */
+export const TOP_BUTTONS = ['search', 'add', 'pc', 'grid', 'manage', 'settings', 'fullscreen'] as const
+export type TopButton = (typeof TOP_BUTTONS)[number]
+
+interface Props {
+  /** Nombre de jeux de la bibliothèque affichée. */
+  count: number
+  /** Bouton choisi à la manette / au clavier (index dans TOP_BUTTONS), ou null. */
+  focus: number | null
+  /** Le mur de jaquettes est-il ouvert ? (bouton « Vue d'ensemble » allumé) */
+  gridMode: boolean
+  onRun: (button: TopButton) => void
+}
+
+export default function TopBar({ count, focus, gridMode, onRun }: Props) {
+  /** Classe d'un bouton : « pad-focus » quand il est choisi à la manette. */
+  const cls = (button: TopButton, base: string): string =>
+    focus !== null && TOP_BUTTONS[focus] === button ? `${base} pad-focus` : base
+
+  return (
+    <header className="topbar">
+      <h1 className="logo">
+        GAMER<span>ROOM</span>
+      </h1>
+      <span className="count">
+        {count} jeu{count > 1 ? 'x' : ''}
+      </span>
+      <button
+        className={cls('search', 'btn topbar-search')}
+        onClick={() => onRun('search')}
+        title="Chercher un jeu par son nom, même mal orthographié (Ctrl+F, clic du stick gauche à la manette)"
+      >
+        <span aria-hidden="true">⌕</span> Rechercher
+      </button>
+      <span className="spacer" />
+      <button className={cls('add', 'btn')} onClick={() => onRun('add')}>
+        + Ajouter
+      </button>
+      <button
+        className={cls('pc', 'btn')}
+        onClick={() => onRun('pc')}
+        title="Ajouter tous les jeux de ce PC, quel que soit le launcher : Steam, Epic Games, Battle.net, GOG, Riot Games et jeux sans launcher"
+      >
+        + Jeux de ce PC
+      </button>
+      <button
+        className={cls('grid', `btn${gridMode ? ' btn-active' : ''}`)}
+        onClick={() => onRun('grid')}
+        title="Voir beaucoup de jeux d'un coup (LT / RT à la manette, touche Z, Ctrl + molette)"
+      >
+        ▦ Vue d'ensemble
+      </button>
+      <button className={cls('manage', 'btn')} onClick={() => onRun('manage')} title="Supprimer plusieurs jeux d'un coup">
+        Gérer
+      </button>
+      <button className={cls('settings', 'btn')} onClick={() => onRun('settings')}>
+        Paramètres
+      </button>
+      <button className={cls('fullscreen', 'btn btn-ghost')} onClick={() => onRun('fullscreen')} title="Plein écran (F11)">
+        ⛶
+      </button>
+    </header>
+  )
+}
