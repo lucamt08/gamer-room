@@ -34,7 +34,7 @@ import { spawn, execFile, type ChildProcess } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { dirname } from 'node:path'
 import type { Game, RunningState } from '@shared/types'
-import { launchedByStore, shouldSkipLauncher } from '@shared/launch'
+import { launchedByStore, shouldSkipLauncher, storeName } from '@shared/launch'
 import * as wm from './windowManager'
 import { ensureLaunchInfo, updateGame } from './library'
 import { removeRunAsAdmin } from './compatFlags'
@@ -52,9 +52,16 @@ import {
 import { setGameTray } from './background'
 import { prepareForGame } from './flawless'
 import { BATTLE_NET_RETRY_DELAY, ensureBattleNetReady, isBattleNetLaunch } from './pcGames/battleNetLaunch'
-import { isAntiCheatExe, isKnownLauncherExe, isPublisherLauncherExe, isSteamClientExe } from './knownLaunchers'
+import {
+  isAntiCheatExe,
+  isDownloaderOfStore,
+  isKnownLauncherExe,
+  isPublisherLauncherExe,
+  isSteamClientExe,
+  storeOfWindowExe
+} from './knownLaunchers'
 import { isShownDialog, releaseDialogs, resetDialogs, showNewDialogs } from './launchDialogs'
-import { LaunchActivity } from './launchActivity'
+import { LaunchActivity, StoreDownloadWatch } from './launchActivity'
 import { getSteamDownloadPercent } from './steamInstalls'
 import { activeAccountIdAsync } from './steamPlaytime'
 import { isRiotLaunch, requestRiotLaunch } from './pcGames/riotLaunch'
@@ -107,6 +114,11 @@ interface Session {
   /** Le lancement semble attendre le joueur (voir RunningState.waiting), et depuis quand. */
   waiting: RunningState['waiting']
   waitingSince: number
+  /**
+   * Jeu Epic / Battle.net / Riot : le magasin télécharge-t-il (mise à jour du jeu avant le lancement) ?
+   * null pour les autres (Steam donne son pourcentage, voir getSteamDownloadPercent).
+   */
+  storeDownload: StoreDownloadWatch | null
   /** Jeu Steam : Steam était-il déjà ouvert au lancement ? Et dernière vérification du compte connecté. */
   steamWasRunning: boolean
   steamLoginCheckedAt: number
@@ -199,7 +211,14 @@ function isSlowStart(game: Game): boolean {
 
 /** Prévient l'interface de l'état du lancement. */
 function sendState(s: Session, extra: Partial<RunningState> = {}): void {
-  notify({ running: true, gameId: s.game.id, phase: s.phase, waiting: s.waiting, ...extra })
+  notify({
+    running: true,
+    gameId: s.game.id,
+    phase: s.phase,
+    waiting: s.waiting,
+    storeUpdating: s.storeDownload?.downloading || undefined,
+    ...extra
+  })
 }
 
 /**
@@ -367,6 +386,7 @@ function startGame(gameToLaunch: Game): Promise<void> {
         activity: new LaunchActivity(),
         waiting: undefined,
         waitingSince: 0,
+        storeDownload: newStoreDownloadWatch(game),
         steamWasRunning,
         steamLoginCheckedAt: 0,
         searchDone: false,
@@ -616,12 +636,16 @@ function revealLauncher(prefer?: (path: string | null) => boolean): void {
   wm.bringToFront(target)
 }
 
-/** Nom à afficher pour le programme d'une fenêtre : « Steam », sinon le titre de sa fenêtre. */
+/** Nom à afficher pour le programme d'une fenêtre : le magasin (« Steam », « Battle.net »…), sinon le titre de sa fenêtre. */
 function storeLabelOfWindow(hwnd: wm.Hwnd): string {
   const pid = wm.getWindowPid(hwnd)
   const path = session ? pathOf(session, pid) : wm.getProcessPath(pid)
-  if (isSteamClientExe(path)) return 'Steam'
-  return wm.getWindowInfo(hwnd).title || 'Le launcher'
+  return storeOfWindowExe(path) ?? (wm.getWindowInfo(hwnd).title || 'Le launcher')
+}
+
+/** Jeu lancé par Epic, Battle.net ou Riot : on surveille si le magasin télécharge (voir StoreDownloadWatch). */
+function newStoreDownloadWatch(game: Game): StoreDownloadWatch | null {
+  return game.launchKind === 'store' ? new StoreDownloadWatch() : null
 }
 
 /**
@@ -702,6 +726,25 @@ function watchForBlockers(s: Session, processes: Map<number, wm.ProcessInfo>): v
   if (getSteamDownloadPercent(s.game.id) !== undefined) {
     s.activity.touch()
     s.launcherSeenAt = Date.now()
+  }
+
+  // Epic, Battle.net, Riot téléchargent (mise à jour du jeu) : le lancement avance aussi, même longtemps
+  if (s.storeDownload) {
+    const was = s.storeDownload.downloading
+    const store = storeName(s.game)
+    const now = s.storeDownload.check(
+      processes.keys(),
+      (pid) => isDownloaderOfStore(store, pathOf(s, pid)),
+      (pid) => wm.getProcessWriteBytes(pid)
+    )
+    if (now) {
+      s.activity.touch()
+      s.launcherSeenAt = Date.now()
+    }
+    if (now !== was) {
+      console.log(`[launcher] ${store} ${now ? 'télécharge (sûrement une mise à jour du jeu)' : 'ne télécharge plus'}`)
+      sendState(s)
+    }
   }
 
   // Ça bouge de nouveau (le joueur a répondu, s'est connecté…) : plus de message

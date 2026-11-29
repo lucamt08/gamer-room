@@ -34,3 +34,51 @@ export class LaunchActivity {
     return Date.now() - this.lastActivityAt >= STUCK_DELAY
   }
 }
+
+/**
+ * Le magasin (Epic, Battle.net, Riot) télécharge-t-il en ce moment ? Pendant un lancement, c'est sûrement
+ * une mise à jour du jeu (ex. Overwatch : Battle.net le met à jour avant de le lancer). Steam, lui, dit où
+ * il en est (pourcentage, voir steamInstalls.ts) ; les autres non : on regarde combien leur programme de
+ * téléchargement écrit sur le disque (comme un gestionnaire des tâches), sans rien lire de ce qu'il écrit.
+ * Un launcher qui démarre écrit aussi un peu (caches) : il faut écrire beaucoup, et longtemps.
+ */
+const DOWNLOAD_RATE = 1_000_000 // octets écrits par seconde au-dessus desquels « ça télécharge »
+const DOWNLOAD_SAMPLE_MS = 3_000 // on mesure sur 3 s…
+const DOWNLOAD_SAMPLES = 2 // …et il faut 2 mesures de suite au-dessus (6 s) pour y croire
+
+export class StoreDownloadWatch {
+  private since = 0
+  private bytesAtStart = new Map<number, number>()
+  private fastSamples = 0
+  /** Le dernier avis : le magasin télécharge-t-il ? */
+  downloading = false
+
+  /**
+   * `isDownloader` : ce programme (pid) est-il celui qui télécharge pour ce magasin ?
+   * `writtenBytes` : octets écrits sur le disque par un programme depuis son démarrage (null si illisible).
+   * À appeler régulièrement (toutes les secondes) ; renvoie le dernier avis.
+   */
+  check(pids: Iterable<number>, isDownloader: (pid: number) => boolean, writtenBytes: (pid: number) => number | null): boolean {
+    const now = Date.now()
+    if (this.since && now - this.since < DOWNLOAD_SAMPLE_MS) return this.downloading
+    const current = new Map<number, number>()
+    for (const pid of pids) {
+      if (!isDownloader(pid)) continue
+      const bytes = writtenBytes(pid)
+      if (bytes !== null) current.set(pid, bytes)
+    }
+    if (this.since) {
+      let written = 0
+      for (const [pid, bytes] of current) {
+        const before = this.bytesAtStart.get(pid)
+        if (before !== undefined && bytes > before) written += bytes - before
+      }
+      const fast = (written * 1000) / (now - this.since) >= DOWNLOAD_RATE
+      this.fastSamples = fast ? this.fastSamples + 1 : 0
+      this.downloading = this.fastSamples >= DOWNLOAD_SAMPLES
+    }
+    this.since = now
+    this.bytesAtStart = current
+    return this.downloading
+  }
+}

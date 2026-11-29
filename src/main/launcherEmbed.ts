@@ -29,7 +29,7 @@ import type { Game, LauncherPanelState, PanelSlot } from '@shared/types'
 import { IPC } from '@shared/ipc'
 import { storeName } from '@shared/launch'
 import * as wm from './windowManager'
-import { isKnownLauncherExe, isSteamClientExe } from './knownLaunchers'
+import { isKnownLauncherExe, isSteamClientExe, isWindowExeOfStore } from './knownLaunchers'
 import { bringHubToFront, getHub, sendToHub } from './hub'
 import { bringCurtainToFront, coverScreen, getCurtainWindow, liftCurtain, sendToCurtain } from './curtain'
 
@@ -41,6 +41,17 @@ const TICK = 300 // on regarde les fenêtres toutes les 300 ms
 const SETTLE_MS = 800
 /** Filet de sécurité : le rideau ne couvre jamais l'écran plus longtemps que ça (on voit alors le panneau). */
 const MAX_COVERED_MS = 15_000
+/**
+ * Place maximale de la fenêtre dans le panneau, comme le cadre de LauncherPanel.tsx (.launcher-slot) :
+ * 94 % de la largeur, la hauteur moins 150 px (pixels CSS) pour le titre et les boutons.
+ */
+const SLOT_MAX_WIDTH = 0.94
+const SLOT_HEADER_CSS = 150
+/**
+ * Panneau fermé : une fenêtre qui ne s'est pas fermée après ce temps est réduite. Epic ignore toute demande
+ * de fermeture tant que sa boîte « Installer » est ouverte (même Échap) : il fallait cliquer sur « Annuler ».
+ */
+const CLOSE_CHECK_MS = 1_500
 
 /** Ce qu'on demande au panneau. */
 interface PanelRequest {
@@ -75,14 +86,22 @@ interface PanelRequest {
   closeWhenGone: boolean
   /**
    * Panneau fermé (Échap, B, « Fermer », ou tout seul quand le téléchargement démarre) : les fenêtres que le
-   * programme a ouvertes PENDANT le panneau sont fermées (comme un clic sur leur croix). Sinon, chaque
-   * « Installer » laissait des fenêtres de Steam en arrière-plan, qui s'accumulaient. Jamais celles qui
-   * étaient déjà là avant, jamais avec « Ouvrir à part », jamais pendant un lancement (le jeu a besoin du launcher).
+   * programme a ouvertes PENDANT le panneau, et celle(s) montrée(s) dans le panneau, sont fermées (comme un
+   * clic sur leur croix). Sinon, chaque « Installer » laissait des fenêtres en arrière-plan, qui
+   * s'accumulaient. Steam, Epic, Battle.net, Riot se rangent alors près de l'horloge, SANS se quitter : un
+   * téléchargement continue (vérifié avec Battle.net : Battle.net.exe et Agent.exe restent ouverts).
+   * Jamais les autres fenêtres d'avant, jamais avec « Ouvrir à part », jamais pendant un lancement (le jeu a
+   * besoin du launcher).
    */
   closeWindowsOnDismiss: boolean
   /** Temps laissé pour la première fenêtre, puis pour la suivante quand une fenêtre se ferme (ms) */
   waitFirst: number
   waitNext: number
+  /**
+   * Le rideau couvre l'écran AU MOINS ce temps (ms). Epic, Battle.net, Riot : leur fenêtre est souvent déjà
+   * ouverte, et c'est elle qui va sur la page du jeu après le lien : sans ça, on la verrait changer de page.
+   */
+  minCoveredMs?: number
 }
 
 interface PanelSession extends PanelRequest {
@@ -96,6 +115,11 @@ interface PanelSession extends PanelRequest {
   firstSeen: Map<bigint, number>
   /** Les fenêtres apparues PENDANT le panneau (fermées avec lui, voir closeWindowsOnDismiss) */
   appeared: Set<bigint>
+  /**
+   * Les fenêtres montrées dans le panneau (fermées avec lui aussi). Epic, Battle.net, Riot : leur grande
+   * fenêtre était souvent déjà ouverte (pas dans `appeared`), mais c'est bien elle qu'on a fait venir.
+   */
+  shown: Set<bigint>
   /** Emplacement réservé, en pixels réels de l'écran (null tant que l'interface ne l'a pas envoyé) */
   slot: wm.Rect | null
   /** La fenêtre montrée */
@@ -126,17 +150,29 @@ const exeOf = new Map<number, string | null>()
 /**
  * Bouton « Installer » (avant d'ouvrir le lien d'installation) : le rideau couvre l'écran (« Ouverture de
  * Steam… »), puis le panneau guette la fenêtre d'installation du magasin.
+ *  - Steam ouvre une PETITE fenêtre « Installer » à part (puis le CLUF) : on ne montre que les nouvelles
+ *    fenêtres, la plus petite d'abord ; le panneau se ferme tout seul quand le téléchargement démarre.
+ *  - Epic, Battle.net, Riot n'ont pas de fenêtre à part : c'est leur fenêtre principale (déjà ouverte, ou
+ *    qui s'ouvre) qui va sur la page du jeu, avec son bouton « Installer ». On montre donc LEUR grande
+ *    fenêtre, même si elle était déjà là, et seulement celles de CE magasin (jamais Steam ouvert à côté).
+ *    Gamer Room ne voit pas leur téléchargement : le joueur ferme le panneau (Échap / B) une fois
+ *    l'installation lancée ; leur fenêtre se ferme alors (ils restent près de l'horloge et le téléchargement
+ *    continue, voir closeWindowsOnDismiss).
  */
 export async function openInstallPanel(game: Game): Promise<void> {
-  console.log(`[launcher-panel] Installer "${game.name}"`)
+  const store = storeName(game)
+  const steam = store === 'Steam'
+  console.log(`[launcher-panel] Installer "${game.name}" (${store})`)
   await coverScreen({ mode: 'launcher', game })
   openPanel({
     host: 'hub',
-    title: `${storeName(game)} · ${game.name}`,
-    store: storeName(game),
-    candidates: () => windowsOf(isKnownLauncherExe),
-    onlyNewWindows: true,
-    prefer: 'small',
+    title: `${store} · ${game.name}`,
+    store,
+    candidates: steam
+      ? () => windowsOf(isKnownLauncherExe)
+      : () => windowsOf((path) => isWindowExeOfStore(store, path)),
+    onlyNewWindows: steam,
+    prefer: steam ? 'small' : 'large',
     covered: true,
     installGameId: game.id,
     game,
@@ -145,7 +181,8 @@ export async function openInstallPanel(game: Game): Promise<void> {
     closeWhenGone: false,
     closeWindowsOnDismiss: true,
     waitFirst: 45_000,
-    waitNext: 6_000
+    waitNext: 6_000,
+    minCoveredMs: steam ? 0 : 2_500
   })
 }
 
@@ -270,6 +307,7 @@ function openPanel(request: PanelRequest): boolean {
     before: new Set(),
     firstSeen: new Map(),
     appeared: new Set(),
+    shown: new Set(),
     slot: null,
     current: null,
     expected: null,
@@ -315,10 +353,11 @@ export function closeLauncherPanel(behind = true, refocusHost = behind, liftCove
   if (s.current) releaseWindow(s, s.current.hwnd, behind)
   // Les fenêtres ouvertes pour l'occasion sont fermées (pas avec « Ouvrir à part » : `behind` = false)
   if (behind && s.closeWindowsOnDismiss) {
-    for (const h of s.appeared) {
+    for (const h of new Set([...s.appeared, ...s.shown])) {
       if (!wm.isWindowShown(h)) continue
-      console.log(`[launcher-panel] Fenêtre ouverte pendant le panneau fermée : "${wm.getWindowInfo(h).title}"`)
+      console.log(`[launcher-panel] Fenêtre du panneau fermée : "${wm.getWindowInfo(h).title}"`)
       wm.requestCloseWindow(h)
+      setTimeout(() => minimizeIfStillOpen(h), CLOSE_CHECK_MS)
     }
   }
   console.log('[launcher-panel] Panneau fermé')
@@ -360,7 +399,9 @@ function tick(s: PanelSession): void {
   if (session !== s) return
   try {
     if (s.hostWindow.isDestroyed() || !s.hostWindow.isVisible()) return closeLauncherPanel(true, false)
-    const windows = s.candidates()
+    // Les écrans d'accueil des launchers (Riot) ne sont jamais montrés : on attend leur vraie fenêtre
+    // (sinon : panneau sur l'accueil, rideau levé, puis tout à refaire quand la vraie fenêtre la remplace)
+    const windows = s.candidates().filter((w) => !isLauncherSplash(s, w))
     rememberAppearances(s, windows)
 
     // 1. La fenêtre montrée s'est fermée ou CACHÉE (Steam cache « Installer » après le clic)
@@ -398,6 +439,8 @@ function tick(s: PanelSession): void {
       if (s.current) releaseWindow(s, s.current.hwnd, true)
       if (s.host === 'curtain') wm.setTopmost(next.hwnd, true) // (au-dessus de l'écran de chargement)
       console.log(`[launcher-panel] Fenêtre "${next.title}" montrée dans Gamer Room`)
+      fitInPanel(s, next.hwnd)
+      s.shown.add(BigInt(next.hwnd))
       s.current = next
       s.expected = null
       s.lastChange = Date.now()
@@ -413,7 +456,16 @@ function tick(s: PanelSession): void {
     // 4. La fenêtre montrée reste à sa place (certains programmes se recentrent tout seuls) et au-dessus
     if (s.current && s.expected) {
       const now = wm.getWindowScreenRect(s.current.hwnd)
-      if (now.left !== s.expected.left || now.top !== s.expected.top) {
+      // Elle a changé de taille (Epic / Battle.net qui se ré-agrandissent tout seuls…) : elle doit toujours
+      // tenir dans le panneau, et le panneau prend sa nouvelle taille
+      const resized =
+        now.right - now.left !== s.expected.right - s.expected.left ||
+        now.bottom - now.top !== s.expected.bottom - s.expected.top
+      if (resized) {
+        fitInPanel(s, s.current.hwnd)
+        sendState(s)
+      }
+      if (resized || now.left !== s.expected.left || now.top !== s.expected.top) {
         place(s)
         s.lastChange = Date.now()
       }
@@ -422,7 +474,8 @@ function tick(s: PanelSession): void {
     updateEscapeShortcut(s)
 
     // 5. Tout est en place et ne bouge plus : le rideau se lève (fondu), on découvre le panneau prêt
-    if (s.covered && s.current && Date.now() - s.lastChange >= SETTLE_MS) {
+    const coveredLongEnough = Date.now() - s.coveredSince >= (s.minCoveredMs ?? 0)
+    if (s.covered && s.current && coveredLongEnough && Date.now() - s.lastChange >= SETTLE_MS) {
       s.covered = false
       console.log('[launcher-panel] Fenêtre prête : le rideau se lève')
       void liftCurtain()
@@ -554,6 +607,45 @@ function updateEscapeShortcut(s: PanelSession | null): void {
   }
 }
 
+/**
+ * La fenêtre doit tenir dans le panneau. Steam ouvre de petites fenêtres, mais Epic, Battle.net, le Riot
+ * Client sont grands, souvent agrandis (maximisés) : ils débordaient du panneau, voire couvraient tout
+ * l'écran. Une fenêtre agrandie est remise en taille normale, puis rétrécie si elle est encore trop grande.
+ * (Un programme peut refuser d'être plus petit que sa taille minimum : elle dépasse alors un peu.)
+ */
+function fitInPanel(s: PanelSession, hwnd: wm.Hwnd): void {
+  const max = maxWindowSize(s)
+  if (!max) return
+  if (wm.isMaximized(hwnd)) {
+    console.log('[launcher-panel] Fenêtre agrandie : remise en taille normale')
+    wm.restoreWithoutFocus(hwnd)
+  }
+  const r = wm.getWindowScreenRect(hwnd)
+  const width = r.right - r.left
+  const height = r.bottom - r.top
+  if (width <= max.width && height <= max.height) return
+  console.log(`[launcher-panel] Fenêtre trop grande (${width}×${height}) : réduite pour tenir dans le panneau`)
+  wm.resizeWindow(hwnd, Math.min(width, max.width), Math.min(height, max.height))
+}
+
+/** La plus grande taille possible pour la fenêtre (pixels réels de l'écran), voir SLOT_MAX_WIDTH. */
+function maxWindowSize(s: PanelSession): { width: number; height: number } | null {
+  if (s.hostWindow.isDestroyed()) return null
+  try {
+    const zoom = s.hostWindow.webContents.getZoomFactor()
+    const content = s.hostWindow.getContentBounds()
+    const r = screen.dipToScreenRect(s.hostWindow, {
+      x: content.x,
+      y: content.y,
+      width: Math.round(content.width * SLOT_MAX_WIDTH),
+      height: Math.round(content.height - SLOT_HEADER_CSS * zoom)
+    })
+    return r.width > 0 && r.height > 0 ? { width: r.width, height: r.height } : null
+  } catch {
+    return null
+  }
+}
+
 /** Pose la fenêtre au milieu de l'emplacement réservé et retient où elle est à l'écran. */
 function place(s: PanelSession): void {
   if (!s.current || !s.slot) return
@@ -573,6 +665,31 @@ function releaseWindow(s: PanelSession, hwnd: wm.Hwnd, behind: boolean): void {
   wm.setTopmost(hwnd, false) // (plus « toujours au-dessus » : ni sur le rideau, ni sur le hub)
   if (behind) wm.sendToBack(hwnd)
   else wm.bringToFront(hwnd)
+}
+
+/**
+ * La fenêtre ne s'est pas fermée (Epic avec sa boîte « Installer » ouverte) : réduite, derrière Gamer Room
+ * (rien ne se voit). Le launcher reste ouvert ; on la retrouve en le rouvrant. Pas si elle est de nouveau
+ * dans un panneau (« Installer » recliqué entre-temps).
+ */
+function minimizeIfStillOpen(hwnd: bigint): void {
+  try {
+    if (!wm.isWindowShown(hwnd) || wm.isMinimized(hwnd) || isPanelWindow(hwnd)) return
+    console.log(`[launcher-panel] "${wm.getWindowInfo(hwnd).title}" refuse de se fermer : fenêtre réduite`)
+    wm.minimizeWithoutFocus(hwnd)
+  } catch (error) {
+    console.error('[launcher-panel] Erreur en réduisant une fenêtre', error)
+  }
+}
+
+/**
+ * Écran d'accueil d'un launcher (voir wm.isSplashWindow) ? Jamais celles que Gamer Room a mises lui-même
+ * « toujours au-dessus » : la fenêtre du panneau, celle qu'on a demandé de montrer, celles déjà montrées.
+ */
+function isLauncherSplash(s: PanelSession, w: wm.WindowInfo): boolean {
+  const h = BigInt(w.hwnd)
+  if (s.shown.has(h) || h === s.topmost || (s.initial && h === BigInt(s.initial))) return false
+  return wm.isSplashWindow(w)
 }
 
 /** Les fenêtres affichées des programmes dont le .exe correspond (jamais celles de Gamer Room). */

@@ -309,6 +309,11 @@ export interface RunningState {
    *  - 'steam-login' : Steam est ouvert mais personne n'y est connecté : sa fenêtre est affichée.
    */
   waiting?: 'launcher' | 'steam-login'
+  /**
+   * Jeu Epic / Battle.net / Riot : le magasin télécharge en ce moment, sûrement une mise à jour du jeu
+   * (Steam, lui, donne un pourcentage : voir InstallProgress). Voir StoreDownloadWatch (main/launchActivity.ts).
+   */
+  storeUpdating?: boolean
   /** Numéro à renvoyer une fois cet état dessiné à l'écran (voir main/paintAck.ts). */
   paintId?: number
   /** Message court pour l'utilisateur (ex. "Plein écran appliqué"). */

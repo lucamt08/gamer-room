@@ -11,12 +11,15 @@
 // Le code de lancement n'est pas toujours le code produit (Hearthstone : "hsb" → "WTCG") :
 // on utilise la liste ci-dessous, et pour un jeu inconnu de cette liste, on lance son .exe directement.
 //
-// Installation : le lien battlenet://<code de lancement> (ex. battlenet://Pro) ouvre Battle.net sur la page
-// du jeu, avec son bouton « Installer ». Le suivi installé / non installé est dans battleNetInstalls.ts.
+// Installation : la MÊME commande (Battle.net.exe --exec="launch <code>") ouvre Battle.net sur la page du
+// jeu pas installé, avec son bouton « Installer » (que Battle.net soit fermé, ouvert ou réduit près de
+// l'horloge). ⚠️ Pas le lien battlenet://<code> : Battle.net déjà ouvert près de l'horloge l'ignorait
+// (rien ne s'ouvrait). Le suivi installé / non installé est dans battleNetInstalls.ts.
 
+import { spawn } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
-import { basename, join, normalize } from 'node:path'
-import type { DetectedGame } from '@shared/types'
+import { basename, dirname, join, normalize } from 'node:path'
+import type { DetectedGame, Game } from '@shared/types'
 import { findMainExe } from './mainExe'
 import { readExeInfo } from '../exeInfo'
 import { fallbackNames } from '../gameNames'
@@ -86,13 +89,24 @@ function launchCommand(battleNetExe: string, launchCode: string): { exe: string;
 }
 
 /**
- * Lien qui ouvre Battle.net sur la page d'un jeu (avec son bouton « Installer »), ex. battlenet://Pro.
- * `uid` = identifiant du jeu (storeId dans Gamer Room). null si on ne connaît pas son code.
+ * Bouton « Installer » : ouvre Battle.net sur la page du jeu (avec son bouton « Installer »), par
+ * Battle.net.exe --exec="launch <code>" (voir en haut du fichier). Renvoie false si on ne sait pas faire
+ * (code du jeu inconnu, ou le jeu n'est pas lancé par Battle.net.exe).
  */
-export function battleNetInstallUrl(uid: string): string | null {
-  const code = CATALOG.find((c) => c.uid === uid)?.code
+export function openBattleNetInstall(game: Game): boolean {
+  const code = CATALOG.find((c) => c.uid === game.storeId)?.code
   const launchCode = code ? LAUNCH_CODES[code] : undefined
-  return launchCode ? `battlenet://${launchCode}` : null
+  if (!launchCode || basename(game.exePath).toLowerCase() !== 'battle.net.exe' || !existsSync(game.exePath)) return false
+  console.log(`[battle.net] Ouverture de la page de "${game.name}" (--exec="launch ${launchCode}")`)
+  // (spawn passe l'argument tel quel, espaces compris : pas de guillemets à ajouter)
+  const child = spawn(game.exePath, [`--exec=launch ${launchCode}`], {
+    cwd: dirname(game.exePath),
+    detached: true,
+    stdio: 'ignore'
+  })
+  child.once('error', (error) => console.warn('[battle.net] Ouverture de Battle.net impossible', error.message))
+  child.unref()
+  return true
 }
 
 // ----------------------------------------------------------------------------
