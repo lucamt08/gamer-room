@@ -21,6 +21,8 @@ import { checkForUpdates, downloadUpdate, installUpdate } from './updater'
 import { applyBackgroundMode } from './background'
 import { applyControllerPriority } from './controllerPriority'
 import * as fws from './flawless'
+import { fillMissingCovers } from './coverCatchUp'
+import { sendToHub } from './hub'
 import { isAlreadyInLibrary } from '@shared/duplicates'
 
 /** La fenêtre qui a fait la demande (le hub). */
@@ -178,7 +180,11 @@ export function registerIpcHandlers(): void {
         throw new Error(`Raccourci "${patch.killShortcut}" invalide ou déjà utilisé par une autre appli.`)
       }
     }
+    const keyChanged =
+      patch.steamGridDbApiKey !== undefined && patch.steamGridDbApiKey.trim() !== getSettings().steamGridDbApiKey.trim()
     const saved = saveSettings(patch)
+    // Nouvelle clé SteamGridDB : on cherche tout de suite les jaquettes des jeux ajoutés sans clé (ticket #52)
+    if (keyChanged) fillMissingCovers((game) => sendToHub(IPC.gameUpdated, game))
     // Option « compter en dehors de l'appli » changée : démarrage avec Windows + icône près de l'horloge
     if (patch.trackOutsideApp !== undefined) applyBackgroundMode()
     // Bouton Xbox / PS : on (re)donne la priorité à Gamer Room, ou on remet les réglages de Windows / Steam
