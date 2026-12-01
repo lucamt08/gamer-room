@@ -5,6 +5,7 @@ faute de frappe, abréviation, cover://, cache des images
 
 **Fichiers :**
 [steamgriddb.ts](../../src/main/steamgriddb.ts) ·
+[coverCatchUp.ts](../../src/main/coverCatchUp.ts) ·
 [gameNames.ts](../../src/main/gameNames.ts) ·
 [covers.ts](../../src/main/covers.ts) ·
 [CoverPicker.tsx](../../src/renderer/src/components/CoverPicker.tsx) ·
@@ -23,6 +24,8 @@ orthographes.
 - **À la main** : bouton « Jaquette » (touche `C`, bouton X / Carré). Étape 1 : choisir le bon jeu dans les
   résultats. Étape 2 : choisir l'image parmi celles proposées.
 - **Sans clé SteamGridDB** : les boîtes restent d'une couleur unie (calculée à partir du nom du jeu).
+- **Clé ajoutée après les jeux** : dès qu'on enregistre la clé, les jaquettes des jeux qui n'en ont pas arrivent
+  toutes seules, sans rien relancer. Que la clé soit mise avant ou après l'ajout des jeux, le résultat est le même.
 
 ## Comment ça marche
 
@@ -46,6 +49,20 @@ flowchart TD
     E -- "plusieurs possibles" --> I["L'interface demande<br/>au joueur de choisir"]
     G -- "rien" --> J["Boîte de couleur unie"]
 ```
+
+### Le rattrapage des jaquettes manquantes ([coverCatchUp.ts](../../src/main/coverCatchUp.ts))
+
+La recherche automatique a lieu au moment où le jeu est ajouté. Sur un nouveau PC, on importe souvent ses jeux
+**avant** d'avoir mis la clé : leur recherche répond « pas de clé », et avant, rien ne la relançait (ticket #52).
+Maintenant, `fillMissingCovers` repasse sur tous les jeux **sans jaquette**, un par un, en arrière-plan :
+
+- quand on **enregistre une nouvelle clé** dans les Paramètres ([ipc.ts](../../src/main/ipc.ts)) ;
+- au **démarrage** s'il y a une clé ([index.ts](../../src/main/index.ts)), juste après la correction des noms de
+  launchers : ça rattrape aussi une recherche ratée (pas d'internet…).
+
+Chaque jaquette trouvée est envoyée tout de suite à l'interface (`gameUpdated`). Si plusieurs jeux SteamGridDB
+correspondent, on ne demande rien (sinon une fenêtre par jeu !) : la boîte reste unie, et le joueur choisit avec
+le bouton « Jaquette ». Si la clé est refusée (401), on s'arrête : inutile d'essayer les autres jeux.
 
 ### Retrouver le bon nom ([gameNames.ts](../../src/main/gameNames.ts))
 

@@ -10,6 +10,8 @@ import { getSettings } from './settings'
 import { registerKillShortcut } from './shortcuts'
 import { initUpdater } from './updater'
 import { fixLauncherNamesAtStartup } from './launchLearning'
+import { fillMissingCovers } from './coverCatchUp'
+import type { Game } from '@shared/types'
 import { createHub, onHubClosed, sendToHub, showHub, showHubFullscreen } from './hub'
 import { createCurtain, sendToCurtain } from './curtain'
 import { applyBackgroundMode, isBackgroundMode, startedHidden } from './background'
@@ -64,9 +66,11 @@ app.whenReady().then(() => {
   })
   initUpdater((status) => sendToHub(IPC.updateStatus, status))
 
-  // Jeux qui portent encore le nom de leur launcher : on cherche leur vrai nom une fois l'interface prête
+  // Jeux qui portent encore le nom de leur launcher : on cherche leur vrai nom une fois l'interface prête.
+  // Ensuite (pas en même temps : même recherche), les jaquettes encore manquantes (coverCatchUp.ts).
   const fixNames = (): void => {
-    fixLauncherNamesAtStartup((game) => sendToHub(IPC.gameUpdated, game))
+    const onUpdated = (game: Game): void => sendToHub(IPC.gameUpdated, game)
+    fixLauncherNamesAtStartup(onUpdated).finally(() => fillMissingCovers(onUpdated))
   }
   // Lancée par Windows au démarrage du PC : on reste discrète, près de l'horloge, sans ouvrir le hub
   if (startedHidden()) {
