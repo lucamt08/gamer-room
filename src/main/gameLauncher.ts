@@ -40,7 +40,17 @@ import { ensureLaunchInfo, updateGame } from './library'
 import { removeRunAsAdmin } from './compatFlags'
 import { fixNameIfFromLauncher, forgetAntiCheatExe, isInside, learnFromGameWindow, samePath } from './launchLearning'
 import { bringHubToFront, getHub, showHubFullscreen } from './hub'
-import { bringCurtainToFront, coverScreen, liftCurtain, onBackdropFocused, setCurtainTopmost, syncBackdrop } from './curtain'
+import {
+  bringCurtainToFront,
+  coverScreen,
+  getCurtainWindow,
+  liftCurtain,
+  onBackdropFocused,
+  setCurtainTopmost,
+  syncBackdrop
+} from './curtain'
+import { isPlayLabel, readWindow } from './windowReader'
+import { clickBehind } from './hiddenClick'
 import { newPaintRequest } from './paintAck'
 import {
   closeLauncherPanel,
@@ -102,6 +112,8 @@ interface Session {
    */
   waitingCandidate: { key: string; since: number } | null
   launcherAutoShown: boolean
+  /** A-t-on déjà essayé d'appuyer tout seul sur « Jouer » dans le launcher (voir tryAutoPlay) ? */
+  autoPlayTried: boolean
   /** A-t-on vu un VRAI launcher (pas un anti-triche) pendant ce lancement ? Sert à décider de le sauter. */
   skippableLauncherSeen: boolean
   /** « Quitter le jeu » a déjà été demandé et le jeu est resté ouvert (voir quitGameFromMenu). */
@@ -385,6 +397,7 @@ function startGame(gameToLaunch: Game): Promise<void> {
         launcherWindow: null,
         waitingCandidate: null,
         launcherAutoShown: false,
+        autoPlayTried: false,
         skippableLauncherSeen: false,
         quitRefused: false,
         launcherSeenAt: 0,
@@ -631,7 +644,7 @@ export function showLauncher(): void {
  * Si Windows refuse (launcher lancé en administrateur) : comme avant, le bouclier est retiré et le launcher
  * passe devant (et n'est plus remis derrière pendant ce lancement).
  */
-function revealLauncher(prefer?: (path: string | null) => boolean, window?: wm.Hwnd): void {
+function revealLauncher(prefer?: (path: string | null) => boolean, window?: wm.Hwnd, translate = false): void {
   const s = session
   // `window` : une fenêtre précise à montrer (voir showWaitingWindowSoon), sinon la meilleure (launcherTarget)
   const target = window && wm.windowExists(window) ? window : launcherTarget(s, prefer)
@@ -646,7 +659,9 @@ function revealLauncher(prefer?: (path: string | null) => boolean, window?: wm.H
   const targetPid = wm.getWindowPid(target)
   const belongs = (pid: number, path: string | null): boolean =>
     pid === targetPid || (s ? belongsToLaunch(s, pid) && !isGameProcess(s, pid) : isKnownLauncherExe(path))
-  if (showWindowOnLoadingScreen(target, { question: false, store, belongs })) {
+  // `translate` : la fenêtre est d'abord « traduite » en boutons de Gamer Room (pas quand le joueur a demandé à
+  // VOIR le launcher, ni pour se connecter à Steam : il faut la vraie fenêtre)
+  if (showWindowOnLoadingScreen(target, { question: false, store, belongs, translate })) {
     console.log(`[launcher] Afficher le launcher : ${store} dans le panneau de l'écran de chargement`)
     return
   }
@@ -795,9 +810,9 @@ const WAITING_WINDOW_DELAY = 2_000
 
 /**
  * RÈGLE GÉNÉRALE : pendant un lancement, une fenêtre d'un programme du lancement qui reste affichée et immobile
- * alors que le jeu n'apparaît pas attend sûrement le joueur. On la montre dans le panneau de l'écran de
- * chargement (voir revealLauncher), une seule fois par lancement, sans que le joueur ait à le demander.
- * Gamer Room ne sait pas LIRE les fenêtres : il se fie seulement à ces signes. Ça couvre, sans rien de propre à
+ * alors que le jeu n'apparaît pas attend sûrement le joueur. Une seule fois par lancement, sans que le joueur ait
+ * à le demander : « Jouer » appuyé tout seul, sinon la fenêtre traduite en boutons, sinon montrée dans le panneau
+ * (voir handleWaitingWindow). On la repère seulement à ces signes ; ensuite on la lit. Ça couvre, sans rien de propre à
  * un jeu : le launcher d'un éditeur où cliquer sur « Jouer » (Larian, CD Projekt…), un installateur que Steam
  * lance au premier démarrage (.NET, Visual C++), une fenêtre de connexion, un outil de configuration…
  * Ce qui n'est jamais montré ainsi (voir waitingWindow) : le jeu, un anti-triche (il avance tout seul), un écran
@@ -822,9 +837,80 @@ function showWaitingWindowSoon(s: Session): void {
   }
   if (Date.now() - s.waitingCandidate.since < WAITING_WINDOW_DELAY) return
   s.launcherAutoShown = true
-  console.log(`[launcher] "${w.title}" attend sûrement le joueur (affichée, immobile, pas de jeu) : on la montre`)
+  console.log(`[launcher] "${w.title}" attend sûrement le joueur (affichée, immobile, pas de jeu)`)
   if (s.waiting === 'launcher') setWaiting(s, undefined)
-  revealLauncher(undefined, w.hwnd)
+  void handleWaitingWindow(s, w.hwnd)
+}
+
+/** Après « Jouer » appuyé tout seul, le temps laissé au jeu pour démarrer avant de montrer le launcher (ms) */
+const AUTO_PLAY_WAIT = 12_000
+
+/**
+ * Une fenêtre du lancement attend le joueur. Dans l'ordre (voir docs/decisions/0012-…) :
+ *  1. c'est un launcher qui attend juste « Jouer » : Gamer Room appuie dessus TOUT SEUL, derrière l'écran de
+ *     chargement (tryAutoPlay). Le joueur a déjà choisi de jouer en lançant le jeu : rien à lui demander ;
+ *  2. sinon (mise à jour, téléchargement, question…), ou si le jeu ne démarre toujours pas après : la fenêtre
+ *     est « traduite » en boutons de Gamer Room sur l'écran de chargement (launcherEmbed.ts, `translate`) ;
+ *  3. et si elle ne peut pas être traduite (connexion, rien de lisible) : la vraie fenêtre dans le panneau.
+ */
+async function handleWaitingWindow(s: Session, hwnd: wm.Hwnd): Promise<void> {
+  if (!s.autoPlayTried) {
+    s.autoPlayTried = true
+    if (await tryAutoPlay(s, hwnd)) {
+      s.activity.touch()
+      s.timers.push(
+        setTimeout(() => {
+          if (session !== s || s.gameWindow || !wm.isWindowShown(hwnd) || gameLoading(s)) return
+          console.log('[launcher] « Jouer » appuyé, mais le jeu ne démarre pas : on montre le launcher')
+          revealLauncher(undefined, hwnd, true)
+        }, AUTO_PLAY_WAIT)
+      )
+      return
+    }
+  }
+  if (session !== s || s.gameWindow || !wm.isWindowShown(hwnd)) return
+  revealLauncher(undefined, hwnd, true)
+}
+
+/**
+ * Étape 1 : la fenêtre (cachée derrière l'écran de chargement) est lue (windowReader.ts). S'il y a UN SEUL
+ * bouton « Jouer » / « Play » / « Lancer », et rien à taper, Gamer Room clique dessus à travers le rideau
+ * (hiddenClick.ts). Deux boutons « Jouer », ou une connexion : on ne devine pas, le joueur choisit.
+ */
+async function tryAutoPlay(s: Session, hwnd: wm.Hwnd): Promise<boolean> {
+  try {
+    // (Une fenêtre peut être encore vide, pas finie de dessiner : on réessaie un peu)
+    let reading = await readWindow(hwnd)
+    for (let attempt = 0; !reading && attempt < 4 && session === s && !s.gameWindow; attempt++) {
+      await new Promise((resolve) => setTimeout(resolve, 500))
+      reading = await readWindow(hwnd)
+    }
+    if (session !== s || s.gameWindow || !reading) return false
+    console.log(`[launcher] Fenêtre lue : boutons ${reading.buttons.map((b) => `« ${b.label} »`).join(', ') || '(aucun)'}`)
+    if (reading.needsTyping || reading.playButtons !== 1) return false
+    const play = reading.buttons.find((b) => isPlayLabel(b.label))
+    if (!play) return false
+    const rect = wm.getWindowScreenRect(hwnd)
+    const x = rect.left + (play.rect.left + play.rect.right) / 2
+    const y = rect.top + (play.rect.top + play.rect.bottom) / 2
+    const clicked = await clickBehind(getCurtainWindow(), hwnd, x, y, () => {
+      if (hubShielded) retakeForegroundUnderShield()
+      else bringCurtainToFront()
+    })
+    console.log(`[launcher] « ${play.label} » ${clicked ? 'appuyé tout seul, derrière l\'écran de chargement' : 'pas appuyé (clic impossible)'}`)
+    return clicked
+  } catch (error) {
+    console.error('[launcher] Erreur en appuyant sur « Jouer »', error)
+    return false
+  }
+}
+
+/** Un programme du JEU tourne-t-il (le jeu charge, même sans fenêtre pour l'instant) ? */
+function gameLoading(s: Session): boolean {
+  for (const pid of wm.snapshotProcesses().keys()) {
+    if (!s.processesBefore.has(pid) && belongsToLaunch(s, pid) && isGameProcess(s, pid)) return true
+  }
+  return false
 }
 
 /**

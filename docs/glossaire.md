@@ -176,6 +176,15 @@ Un raccourci Windows (sur le bureau, dans le menu Démarrer) qui pointe vers un 
 Une grande base de réglages de Windows, rangée comme des dossiers (« clés »). Beaucoup de launchers y notent
 leurs jeux. On le lit avec la commande `reg query`. *Code : [registry.ts](../src/main/pcGames/registry.ts)*
 
+### OCR
+« Lecture du texte dans une image » (*Optical Character Recognition*). Windows 10 / 11 en a une intégrée, sans
+Internet. Gamer Room s'en sert pour lire ce qui est écrit dans la fenêtre d'un launcher (« Jouer », « Installer »…)
+et la traduire en boutons. *Code : [windowOcr.ts](../src/main/windowOcr.ts), [windowReader.ts](../src/main/windowReader.ts)*
+
+### UI Automation (accessibilité)
+L'outil de Windows qui permet aux lecteurs d'écran de lire et d'appuyer les boutons des fenêtres. Il ne marche pas
+partout (les pages web de Steam s'y cachent). *Code : [windowButtons.ts](../src/main/windowButtons.ts)*
+
 ## Formats de fichiers des launchers
 
 ### VDF / ACF

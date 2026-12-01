@@ -20,7 +20,7 @@ import { useGamepad } from '../input/useGamepad'
 import { useKeyboard } from '../input/useKeyboard'
 import { usePaintAck } from '../usePaintAck'
 import LoadingScreen from './LoadingScreen'
-import LauncherPanel, { useLauncherPanel } from './LauncherPanel'
+import LauncherPanel, { launcherPanelAction, useLauncherPanel } from './LauncherPanel'
 
 /** Durée du fondu de sortie du noir (comme FADE_MS de main/curtain.ts et .curtain-dark-out). */
 const DARK_FADE_MS = 220
@@ -78,8 +78,10 @@ export default function CurtainApp() {
   const game = (live && running.game?.id === content?.game?.id ? running.game : null) ?? content?.game ?? undefined
 
   const onAction = (action: NavAction): void => {
-    // Panneau ouvert : seul « retour » compte (s'il peut être fermé)
+    // Panneau ouvert : la fenêtre traduite d'abord (la croix choisit un bouton, A valide), puis « retour »
+    // (s'il peut être fermé)
     if (panel) {
+      if (launcherPanelAction(action)) return
       if (action === 'back' && panel.canClose) window.api.closeLauncherPanel()
       return
     }

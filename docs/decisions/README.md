@@ -24,6 +24,7 @@ déjà faite.
 | [0009](./0009-fondu-au-noir-avant-le-jeu.md) | Fondu au noir avant le jeu : le rideau ne devient jamais transparent pendant la partie | 29/11/2026 |
 | [0010](./0010-apprendre-le-vrai-jeu-plutot-que-deviner.md) | Apprendre le vrai jeu plutôt que le deviner (ou cliquer « Jouer » à la place du joueur) | 29/11/2026 |
 | [0011](./0011-rideau-range-sous-la-fenetre-du-panneau.md) | Sur l'écran de chargement, le rideau se range sous la fenêtre montrée | 29/11/2026 |
+| [0012](./0012-lire-les-fenetres-et-cliquer-a-la-place-du-joueur.md) | Lire les fenêtres des launchers et appuyer sur leurs boutons à la place du joueur | 30/11/2026 |
 
 *Les fiches 0001 à 0008 ont été reconstituées le 29/11/2026 à partir du code, de ses commentaires et de l'historique
 Git. Les « alternatives écartées » sont celles qu'on peut déduire du code : relisez-les et corrigez-les si vous vous

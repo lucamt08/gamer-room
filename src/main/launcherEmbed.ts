@@ -21,17 +21,27 @@
 //     et ne se lève (fondu) qu'une fois la fenêtre posée et immobile : on ne voit rien bouger.
 //  5. La fenêtre se ferme : on attend un peu une suivante, sinon le panneau se ferme.
 //
-// Sécurité : Gamer Room ne lit rien de ce qui est tapé dans la fenêtre (mot de passe…) ; elle change
-// seulement sa place.
+// Fenêtre « TRADUITE » (`translate`, voir docs/decisions/0012-…) : avant de montrer la vraie fenêtre, Gamer Room
+// essaie de la LIRE (windowReader.ts) en la laissant cachée derrière lui. S'il y trouve des boutons
+// (« Installer », « Mettre à jour », « Oui »…), le panneau affiche ces boutons et le texte de la fenêtre dans le
+// style de Gamer Room ; le bouton choisi est appuyé dans la fenêtre cachée (hiddenClick.ts). Si elle ne se lit
+// pas (connexion, rien de lisible, trop de boutons) ou si le joueur demande « Afficher la fenêtre » : la vraie
+// fenêtre dans le panneau, comme avant (showRealWindow).
+//
+// Sécurité : Gamer Room ne lit rien de ce qui est tapé dans la fenêtre (mot de passe…) ; une fenêtre de connexion
+// n'est jamais traduite.
 
 import { globalShortcut, screen, type BrowserWindow } from 'electron'
-import type { Game, LauncherPanelState, PanelPadState, PanelSlot } from '@shared/types'
+import type { Game, LauncherPanelState, PanelPadState, PanelSlot, TranslatedItem } from '@shared/types'
 import { IPC } from '@shared/ipc'
 import { storeName } from '@shared/launch'
 import * as wm from './windowManager'
 import { isKnownLauncherExe, isSteamClientExe, isWindowExeOfStore } from './knownLaunchers'
 import { bringHubToFront, getHub, sendToHub } from './hub'
 import { bringCurtainToFront, coverScreen, getCurtainWindow, liftCurtain, sendToCurtain, setCurtainTopmost } from './curtain'
+import { MAX_TRANSLATED_BUTTONS, isCancelLabel, isInstallLabel, readWindow, type WindowReading } from './windowReader'
+import { pressWindowButton } from './windowButtons'
+import { clickBehind } from './hiddenClick'
 
 const TICK = 300 // on regarde les fenêtres toutes les 300 ms
 /**
@@ -102,9 +112,32 @@ interface PanelRequest {
    * ouverte, et c'est elle qui va sur la page du jeu après le lien : sans ça, on la verrait changer de page.
    */
   minCoveredMs?: number
+  /** Essayer d'abord de « traduire » la fenêtre en boutons de Gamer Room (voir en haut du fichier) */
+  translate?: boolean
 }
 
 interface PanelSession extends PanelRequest {
+  /** 'translated' : la fenêtre reste cachée, le panneau montre ses boutons ; 'embedded' : la vraie fenêtre */
+  view: 'translated' | 'embedded'
+  /** Ce qu'on a lu dans la fenêtre (null : pas encore lu, ou relecture après un appui) */
+  reading: WindowReading | null
+  readBusy: boolean
+  /** Prochaine lecture (la fenêtre change : page suivante, bouton activé…) */
+  nextReadAt: number
+  /** Lectures ratées d'affilée (une seule est pardonnée : la fenêtre était peut-être en train de changer) */
+  readFailures: number
+  /** Un bouton est en train d'être appuyé */
+  pressing: boolean
+  /** Dernier appui : quand, et ce qu'on lisait juste avant (pour reconnaître une photo pas encore à jour) */
+  pressedAt: number
+  beforePress: string
+  /** L'élément appuyé, en attendant la lecture qui montre son effet (null = aucun) */
+  pendingIndex: number | null
+  /** Le joueur a demandé « Afficher la fenêtre » : plus de traduction dans ce panneau */
+  realRequested: boolean
+  /** Fenêtres qu'on a essayé de rétrécir, et celles qui ont refusé (voir fitInPanel) */
+  fitTries: Map<bigint, number>
+  fitRefused: Set<bigint>
   host: 'hub' | 'curtain'
   hostWindow: BrowserWindow
   waitingSince: number
@@ -178,7 +211,12 @@ export async function openInstallPanel(game: Game): Promise<void> {
   const steam = store === 'Steam'
   console.log(`[launcher-panel] Installer "${game.name}" (${store})`)
   await coverScreen({ mode: 'launcher', game })
+  // Epic, Battle.net, Riot : leur fenêtre a pu être RÉDUITE à la fermeture d'un panneau précédent (voir
+  // minimizeIfStillOpen). Le lien la met sur la page du jeu… en restant réduite, et une fenêtre réduite n'a pas de
+  // taille : Gamer Room ne la voyait pas et attendait sans fin. On la rouvre d'abord (sous le rideau, rien ne se voit).
+  if (!steam) restoreMinimizedWindows((path) => isWindowExeOfStore(store, path))
   openPanel({
+    translate: true,
     host: 'hub',
     title: `${store} · ${game.name}`,
     store,
@@ -238,12 +276,25 @@ export async function openStorePagePanel(title: string, openLink: () => Promise<
  */
 export function showWindowOnLoadingScreen(
   target: wm.Hwnd,
-  options: { question: boolean; store: string; belongs: (pid: number, path: string | null) => boolean }
+  options: {
+    question: boolean
+    store: string
+    belongs: (pid: number, path: string | null) => boolean
+    /** Essayer d'abord de traduire la fenêtre en boutons (la vraie fenêtre reste cachée) */
+    translate?: boolean
+  }
 ): boolean {
+  // (Ce réglage sert aussi de test : Windows le refuse pour un programme lancé en administrateur)
   if (!wm.setTopmost(target, true)) return false
+  // Traduite : elle reste cachée sous l'écran de chargement (jamais « toujours au-dessus » de lui)
+  if (options.translate) wm.setTopmost(target, false)
   const info = wm.getWindowInfo(target)
-  console.log(`[launcher-panel] Fenêtre "${info.title}" montrée sur l'écran de chargement${options.question ? ' (question)' : ''}`)
+  console.log(
+    `[launcher-panel] Fenêtre "${info.title}" ${options.translate ? 'à traduire' : 'montrée'} sur l'écran de chargement` +
+      (options.question ? ' (question)' : '')
+  )
   return openPanel({
+    translate: options.translate,
     host: 'curtain',
     title: options.question ? `${options.store} attend ta réponse` : options.store,
     store: options.store,
@@ -275,7 +326,8 @@ export function isPanelWindow(hwnd: wm.Hwnd | null): boolean {
  */
 export function getPanelTarget(): { hwnd: wm.Hwnd; canClose: boolean } | null {
   const s = session
-  if (!s || !s.current || s.covered || !inGamerRoom(s)) return null
+  // (Fenêtre traduite : elle est cachée, c'est l'interface de Gamer Room qui écoute la manette)
+  if (!s || !s.current || s.covered || s.view !== 'embedded' || !inGamerRoom(s)) return null
   return { hwnd: s.current.hwnd, canClose: s.canClose }
 }
 
@@ -335,6 +387,18 @@ function openPanel(request: PanelRequest): boolean {
   const now = Date.now()
   const s: PanelSession = {
     ...request,
+    view: request.translate ? 'translated' : 'embedded',
+    reading: null,
+    readBusy: false,
+    nextReadAt: 0,
+    readFailures: 0,
+    pressing: false,
+    pressedAt: 0,
+    beforePress: '',
+    pendingIndex: null,
+    realRequested: false,
+    fitTries: new Map(),
+    fitRefused: new Set(),
     hostWindow,
     waitingSince: now,
     waitLimit: request.waitFirst,
@@ -488,19 +552,40 @@ function tick(s: PanelSession): void {
     }
 
     // 2. Une fenêtre plus récente à montrer ? (ex. le CLUF après « Installer »)
+    //    (Fenêtre traduite : pas besoin de l'emplacement du panneau, elle reste cachée)
     const next = pickWindow(s, windows)
-    if (next && s.slot && BigInt(next.hwnd) !== (s.current ? BigInt(s.current.hwnd) : null)) {
+    //    Chaque nouvelle fenêtre est traduite ou montrée telle quelle selon ce qu'elle est : la fenêtre de fichiers
+    //    de Windows (« Parcourir ») est toujours montrée telle quelle, pour parcourir ses dossiers ; quand elle se
+    //    ferme, la fenêtre d'avant (la boîte d'installation) est de nouveau traduite.
+    const nextView = next ? viewFor(s, next.hwnd) : s.view
+    const canShow = s.slot !== null || nextView === 'translated'
+    if (next && canShow && BigInt(next.hwnd) !== (s.current ? BigInt(s.current.hwnd) : null)) {
       if (s.current) releaseWindow(s, s.current.hwnd, true)
-      if (s.host === 'curtain') wm.setTopmost(next.hwnd, true) // (au-dessus de l'écran de chargement)
-      console.log(`[launcher-panel] Fenêtre "${next.title}" montrée dans Gamer Room`)
+      if (nextView !== s.view) {
+        s.view = nextView
+        // (De retour à une fenêtre traduite sur l'écran de chargement : le rideau, rangé sous la vraie fenêtre,
+        // redevient « toujours au-dessus » comme avant)
+        if (nextView === 'translated' && s.host === 'curtain' && s.curtainLowered) {
+          if (s.curtainWasTopmost) setCurtainTopmost(true)
+          s.curtainLowered = false
+        }
+      }
+      if (s.host === 'curtain' && s.view === 'embedded') wm.setTopmost(next.hwnd, true) // (au-dessus de l'écran de chargement)
+      console.log(`[launcher-panel] Fenêtre "${next.title}" ${s.view === 'embedded' ? 'montrée dans Gamer Room' : 'à traduire'}`)
       fitInPanel(s, next.hwnd)
       s.shown.add(BigInt(next.hwnd))
       s.current = next
       s.expected = null
       s.lastChange = Date.now()
       s.lastShownAt = Date.now()
+      s.reading = null
+      s.readFailures = 0
+      s.nextReadAt = 0
+      s.pendingIndex = null
+      s.pressedAt = 0
       sendState(s) // (le panneau prend la taille de la fenêtre, puis renvoie son emplacement)
-      place(s)
+      if (s.view === 'embedded') place(s)
+      else placeHidden(s)
     }
 
     // 3. Hub : les AUTRES fenêtres du programme restent derrière Gamer Room (sur le rideau, elles sont déjà
@@ -516,22 +601,38 @@ function tick(s: PanelSession): void {
         now.right - now.left !== s.expected.right - s.expected.left ||
         now.bottom - now.top !== s.expected.bottom - s.expected.top
       if (resized) {
-        fitInPanel(s, s.current.hwnd)
+        if (s.view === 'embedded') fitInPanel(s, s.current.hwnd)
         sendState(s)
       }
       if (resized || now.left !== s.expected.left || now.top !== s.expected.top) {
-        place(s)
+        if (s.view === 'embedded') place(s)
+        else placeHidden(s)
         s.lastChange = Date.now()
       }
     }
     keepHubAboveProgram(s)
     keepCurrentAboveHost(s)
     keepCurrentAboveCurtain(s)
+    keepTranslatedHidden(s)
     updateEscapeShortcut(s)
 
+    // 4 bis. Fenêtre traduite : on la (re)lit une fois immobile, puis régulièrement (elle change)
+    if (
+      s.view === 'translated' &&
+      s.current &&
+      !s.readBusy &&
+      !s.pressing &&
+      Date.now() >= s.nextReadAt &&
+      Date.now() - s.lastChange >= SETTLE_MS
+    ) {
+      void readCurrent(s)
+    }
+
     // 5. Tout est en place et ne bouge plus : le rideau se lève (fondu), on découvre le panneau prêt
+    //    (fenêtre traduite : une fois lue)
     const coveredLongEnough = Date.now() - s.coveredSince >= (s.minCoveredMs ?? 0)
-    if (s.covered && s.current && coveredLongEnough && Date.now() - s.lastChange >= SETTLE_MS) {
+    const ready = s.view === 'embedded' || s.reading !== null
+    if (s.covered && s.current && ready && coveredLongEnough && Date.now() - s.lastChange >= SETTLE_MS) {
       s.covered = false
       console.log('[launcher-panel] Fenêtre prête : le rideau se lève')
       void liftCurtain()
@@ -610,6 +711,7 @@ function watchLateWindow(old: PanelSession): void {
       clearInterval(timer)
       console.log(`[launcher-panel] Fenêtre en retard : "${late.title}", panneau rouvert`)
       const request: PanelRequest = {
+        translate: old.translate,
         host: old.host,
         title: old.title,
         store: old.store,
@@ -678,7 +780,10 @@ function pickWindow(s: PanelSession, windows: wm.WindowInfo[]): wm.WindowInfo | 
     const h = BigInt(w.hwnd)
     const seen = s.firstSeen.get(h)
     if (seen === undefined) continue // (fenêtre « d'avant », ignorée)
-    if (s.lastShownAt && seen <= s.lastShownAt && h !== current) continue
+    // (Plus rien de montré, ex. la fenêtre de fichiers vient de se fermer : une fenêtre déjà montrée et toujours
+    // là, comme la boîte d'installation qui l'avait ouverte, peut revenir)
+    const comesBack = current === null && s.shown.has(h)
+    if (s.lastShownAt && seen <= s.lastShownAt && h !== current && !comesBack) continue
     const better =
       !best ||
       seen > best.seen ||
@@ -731,7 +836,7 @@ function keepOtherWindowsBehind(s: PanelSession, windows: wm.WindowInfo[]): void
  */
 function keepCurrentAboveHost(s: PanelSession): void {
   if (s.host !== 'hub') return
-  const current = s.current ? BigInt(s.current.hwnd) : null
+  const current = s.current && s.view === 'embedded' ? BigInt(s.current.hwnd) : null
   const wanted = current !== null && !s.covered && inGamerRoom(s) ? current : null
   if (wanted === s.topmost) return
   if (s.topmost !== null && wm.windowExists(s.topmost)) wm.setTopmost(s.topmost, false)
@@ -753,7 +858,7 @@ function keepCurrentAboveHost(s: PanelSession): void {
  * range de nouveau derrière.
  */
 function keepCurrentAboveCurtain(s: PanelSession): void {
-  if (s.host !== 'curtain' || !s.current || !wm.windowExists(s.current.hwnd)) return
+  if (s.host !== 'curtain' || s.view !== 'embedded' || !s.current || !wm.windowExists(s.current.hwnd)) return
   const curtain = hostHwnd(s)
   if (!s.curtainLowered) {
     s.curtainLowered = true
@@ -835,10 +940,15 @@ function updateEscapeShortcut(s: PanelSession | null): void {
  * Client sont grands, souvent agrandis (maximisés) : ils débordaient du panneau, voire couvraient tout
  * l'écran. Une fenêtre agrandie est remise en taille normale, puis rétrécie si elle est encore trop grande.
  * (Un programme peut refuser d'être plus petit que sa taille minimum : elle dépasse alors un peu.)
+ * Une fenêtre qui refuse (elle reprend sa taille tout de suite, ex. la connexion de Battle.net) n'est essayée que
+ * MAX_FIT_TRIES fois : sinon on recommençait toutes les 300 ms, la fenêtre « bougeait » sans arrêt et n'était
+ * jamais lue. (Plusieurs essais : Epic se ré-agrandit parfois tout seul, il faut pouvoir le rétrécir de nouveau.)
  */
+const MAX_FIT_TRIES = 3
+
 function fitInPanel(s: PanelSession, hwnd: wm.Hwnd): void {
   const max = maxWindowSize(s)
-  if (!max) return
+  if (!max || s.fitRefused.has(BigInt(hwnd))) return
   if (wm.isMaximized(hwnd)) {
     console.log('[launcher-panel] Fenêtre agrandie : remise en taille normale')
     wm.restoreWithoutFocus(hwnd)
@@ -847,6 +957,13 @@ function fitInPanel(s: PanelSession, hwnd: wm.Hwnd): void {
   const width = r.right - r.left
   const height = r.bottom - r.top
   if (width <= max.width && height <= max.height) return
+  const tries = s.fitTries.get(BigInt(hwnd)) ?? 0
+  if (tries >= MAX_FIT_TRIES) {
+    console.log(`[launcher-panel] La fenêtre refuse d'être plus petite (${width}×${height}) : laissée à sa taille`)
+    s.fitRefused.add(BigInt(hwnd))
+    return
+  }
+  s.fitTries.set(BigInt(hwnd), tries + 1)
   console.log(`[launcher-panel] Fenêtre trop grande (${width}×${height}) : réduite pour tenir dans le panneau`)
   wm.resizeWindow(hwnd, Math.min(width, max.width), Math.min(height, max.height))
 }
@@ -879,6 +996,235 @@ function place(s: PanelSession): void {
   const top = Math.round((s.slot.top + s.slot.bottom - height) / 2)
   wm.moveWindowOnTop(s.current.hwnd, left, top)
   s.expected = wm.getWindowScreenRect(s.current.hwnd)
+}
+
+// ---------------------------------------------------------------------------------------------------------
+//  Fenêtre « traduite » en boutons de Gamer Room (voir en haut du fichier)
+// ---------------------------------------------------------------------------------------------------------
+
+/** Relecture d'une fenêtre traduite (elle change : page suivante, bouton activé…) */
+const READ_REFRESH = 2_500
+/** Après un appui, la fenêtre change : on la relit vite (une fois immobile, voir SETTLE_MS) */
+const READ_AFTER_PRESS = 600
+/** Une fenêtre qui vient d'apparaître peut être encore vide : on attend jusqu'à ce temps qu'elle soit dessinée */
+const FIRST_READ_PATIENCE = 8_000
+/** Après un appui, on attend au plus ce temps que la photo montre un changement (voir readCurrent) */
+const PRESS_REDRAW_WAIT = 2_500
+/** « Annuler » pendant une installation : le panneau se ferme après ce temps (le clic doit d'abord arriver) */
+const CANCEL_CLOSE_DELAY = 400
+/** « Installer » chez Epic, Battle.net, Riot : le panneau se ferme après ce temps (le launcher lance le téléchargement) */
+const INSTALL_CLOSE_DELAY = 1_500
+
+/**
+ * Fenêtre traduite : elle reste CACHÉE derrière Gamer Room, mais sur l'écran (sinon on ne pourrait pas cliquer
+ * dedans) : au milieu de l'écran de Gamer Room, sans changer sa place dans la pile des fenêtres.
+ */
+function placeHidden(s: PanelSession): void {
+  if (!s.current || s.hostWindow.isDestroyed()) return
+  try {
+    const host = screen.dipToScreenRect(s.hostWindow, s.hostWindow.getContentBounds())
+    const rect = wm.getWindowScreenRect(s.current.hwnd)
+    const width = rect.right - rect.left
+    const height = rect.bottom - rect.top
+    const left = Math.round(host.x + (host.width - width) / 2)
+    const top = Math.round(host.y + (host.height - height) / 2)
+    if (rect.left !== left || rect.top !== top) {
+      wm.setWindowRect(s.current.hwnd, { left, top, right: left + width, bottom: top + height })
+    }
+    s.expected = wm.getWindowScreenRect(s.current.hwnd)
+  } catch (error) {
+    console.error('[launcher-panel] Erreur en rangeant la fenêtre traduite', error)
+  }
+}
+
+/**
+ * Fenêtre traduite : jamais devant Gamer Room. Si elle redevient « toujours au-dessus » ou prend la main (Steam
+ * remet sa fenêtre devant), elle repasse derrière et Gamer Room reprend la main (sinon la manette et le clavier
+ * iraient dans une fenêtre que le joueur ne voit pas).
+ */
+function keepTranslatedHidden(s: PanelSession): void {
+  if (s.view !== 'translated' || !s.current || s.pressing || !wm.windowExists(s.current.hwnd)) return
+  if (wm.isTopmost(s.current.hwnd)) wm.setTopmost(s.current.hwnd, false)
+  const foreground = wm.getForegroundWindow()
+  if (foreground !== null && BigInt(foreground) === BigInt(s.current.hwnd)) refocusHost(s)
+}
+
+/** Redonne la main à l'interface de Gamer Room qui accueille le panneau. */
+function refocusHost(s: PanelSession): void {
+  if (s.host === 'hub') bringHubToFront()
+  else bringCurtainToFront()
+}
+
+/** Pourquoi une lecture ne peut pas être traduite (null = elle peut l'être). */
+function untranslatable(reading: WindowReading | null): string | null {
+  if (!reading) return 'fenêtre illisible'
+  if (reading.needsTyping) return 'il faut se connecter'
+  if (reading.buttons.length === 0) return 'aucun bouton lu'
+  if (reading.buttons.length > MAX_TRANSLATED_BUTTONS) return `trop de boutons (${reading.buttons.length})`
+  return null
+}
+
+/** Lit la fenêtre traduite ; si elle ne se traduit pas, la vraie fenêtre est montrée (showRealWindow). */
+async function readCurrent(s: PanelSession): Promise<void> {
+  const hwnd = s.current?.hwnd
+  if (!hwnd) return
+  s.readBusy = true
+  try {
+    const reading = await readWindow(hwnd)
+    if (session !== s || s.view !== 'translated' || !s.current || BigInt(s.current.hwnd) !== BigInt(hwnd)) return
+    const why = untranslatable(reading)
+    // Fenêtre qui vient d'apparaître, encore vide ou en train de charger sa page : le programme ne l'a pas finie
+    // (Steam met ≈ 1-2 s à la dessiner, Epic charge la page du jeu). On réessaie un moment avant d'abandonner (le
+    // rideau du hub reste en place pendant ce temps).
+    const notReadyYet = why === 'fenêtre illisible' || why === 'aucun bouton lu'
+    if (notReadyYet && !s.reading && Date.now() - s.lastShownAt < FIRST_READ_PATIENCE) {
+      s.nextReadAt = Date.now() + 400
+      return
+    }
+    if (why) {
+      // Déjà traduite, et une lecture rate : la fenêtre était peut-être en train de changer, on réessaie une fois
+      if (s.reading && why !== 'il faut se connecter' && ++s.readFailures < 2) {
+        s.nextReadAt = Date.now() + READ_AFTER_PRESS
+        return
+      }
+      // (Pour comprendre après coup ce qui a été lu)
+      if (reading) {
+        const read = translatedItems(reading).map((i) => (i.kind === 'text' ? i.text : `[${i.label}]`))
+        console.log(`[launcher-panel] Lu : ${read.slice(0, 8).join(' | ') || '(rien)'}`)
+      }
+      showRealWindow(why)
+      return
+    }
+    s.readFailures = 0
+    // Juste après un appui, une photo identique à celle d'avant n'est sans doute pas encore à jour (le programme
+    // n'a pas fini de se redessiner) : on réessaie un peu avant de l'afficher (« Lecture… » en attendant)
+    if (s.pressedAt && Date.now() - s.pressedAt < PRESS_REDRAW_WAIT && JSON.stringify(translatedItems(reading!)) === s.beforePress) {
+      s.nextReadAt = Date.now() + 400
+      return
+    }
+    s.pressedAt = 0
+    const wasPending = s.pendingIndex !== null
+    s.pendingIndex = null
+    // (Ce que le joueur voit : textes, boutons, et lequel est en couleur, ex. le disque choisi)
+    const shown = (r: WindowReading): string => JSON.stringify(translatedItems(r))
+    const before = s.reading ? shown(s.reading) : ''
+    s.reading = reading
+    if (wasPending) sendState(s) // (l'élément appuyé ne clignote plus, même si rien n'a changé)
+    if (shown(reading!) !== before) {
+      const kinds = { action: 'bouton', choice: 'choix', checkbox: 'case' }
+      console.log(
+        `[launcher-panel] Fenêtre traduite : ${reading!.buttons
+          .map((b) => `${kinds[b.kind]} « ${b.label} »${b.on ? ' (activé)' : ''}`)
+          .join(', ')}`
+      )
+      sendState(s)
+    }
+    s.nextReadAt = Date.now() + READ_REFRESH
+  } catch (error) {
+    console.error('[launcher-panel] Erreur en lisant la fenêtre', error)
+    if (session === s) showRealWindow('erreur de lecture')
+  } finally {
+    s.readBusy = false
+  }
+}
+
+/**
+ * Une fenêtre qui arrive dans le panneau : traduite, ou montrée telle quelle ? Telle quelle si le panneau ne traduit
+ * pas, si le joueur a demandé « Afficher la fenêtre », ou pour la fenêtre de fichiers de Windows.
+ */
+function viewFor(s: PanelSession, hwnd: wm.Hwnd): PanelSession['view'] {
+  if (!s.translate || s.realRequested) return 'embedded'
+  if (wm.isFileDialog(hwnd)) return 'embedded'
+  return 'translated'
+}
+
+/**
+ * Montre la VRAIE fenêtre dans le panneau, comme avant (la traduction a raté, ou le joueur l'a demandé avec
+ * « Afficher la fenêtre »). Valable jusqu'à la fermeture du panneau.
+ */
+export function showRealWindow(reason: string, byPlayer = false): void {
+  const s = session
+  if (!s || s.view === 'embedded') return
+  console.log(`[launcher-panel] Pas de traduction (${reason}) : la vraie fenêtre est montrée`)
+  if (byPlayer) s.realRequested = true // (le joueur veut les vraies fenêtres : plus de traduction dans ce panneau)
+  s.view = 'embedded'
+  s.reading = null
+  s.pendingIndex = null
+  if (s.current && wm.windowExists(s.current.hwnd)) {
+    if (s.host === 'curtain') {
+      wm.setTopmost(s.current.hwnd, true) // (au-dessus de l'écran de chargement)
+      // Une question doit avoir la main pour qu'on y réponde au clavier
+      if (!s.canClose) wm.bringToFront(s.current.hwnd)
+    }
+    fitInPanel(s, s.current.hwnd)
+    s.expected = null
+    s.lastChange = Date.now()
+  }
+  sendState(s) // (l'interface affiche le cadre, puis renvoie son emplacement : la fenêtre y est posée)
+  if (s.slot) place(s)
+}
+
+/**
+ * Le joueur choisit un bouton de la fenêtre traduite (son numéro dans la liste affichée). Bouton d'une boîte de
+ * dialogue Windows : appuyé directement. Sinon : un vrai clic, à travers Gamer Room (hiddenClick.ts). Si le clic
+ * est impossible, la vraie fenêtre est montrée (le joueur clique lui-même).
+ */
+export async function chooseTranslatedButton(index: number): Promise<void> {
+  const s = session
+  const button = s?.reading?.buttons[index]
+  if (!s || !button || !s.current || s.view !== 'translated' || s.pressing) return
+  const hwnd = s.current.hwnd
+  s.pressing = true
+  s.pendingIndex = index
+  s.beforePress = JSON.stringify(translatedItems(s.reading!))
+  sendState(s)
+  console.log(`[launcher-panel] Bouton traduit « ${button.label} » choisi`)
+  let ok = false
+  try {
+    if (button.key) {
+      // (Une boîte de dialogue doit avoir la main, sinon elle ignore parfois l'appui ; cachée, rien ne se voit)
+      wm.bringToFront(hwnd)
+      ok = (await pressWindowButton(hwnd, button.key)) === 'pressed'
+      refocusHost(s)
+    } else {
+      const rect = wm.getWindowScreenRect(hwnd)
+      const x = rect.left + (button.rect.left + button.rect.right) / 2
+      const y = rect.top + (button.rect.top + button.rect.bottom) / 2
+      ok = await clickBehind(s.hostWindow, hwnd, x, y, () => refocusHost(s))
+    }
+  } catch (error) {
+    console.error('[launcher-panel] Erreur en appuyant sur le bouton', error)
+  } finally {
+    s.pressing = false
+  }
+  if (session !== s) return
+  if (!ok) return showRealWindow('appui impossible')
+  // Installation : « Annuler » = le joueur ne veut plus installer. Le panneau se ferme et ses fenêtres aussi (comme
+  // Échap). Sinon Epic revenait sur sa bibliothèque, qui était traduite n'importe comment. (Petite attente : le
+  // programme doit d'abord recevoir le clic.)
+  if (s.installGameId && isCancelLabel(button.label)) {
+    console.log('[launcher-panel] « Annuler » pendant une installation : panneau et fenêtres fermés')
+    setTimeout(() => {
+      if (session === s) closeLauncherPanel()
+    }, CANCEL_CLOSE_DELAY)
+    return
+  }
+  // Epic, Battle.net, Riot : « Installer » lance le téléchargement, puis le launcher revient sur sa bibliothèque.
+  // Gamer Room ne voit pas leur téléchargement (Steam, lui, ferme le panneau quand le sien démarre) : on ferme le
+  // panneau un peu après, comme le joueur l'aurait fait.
+  if (s.installGameId && s.store !== 'Steam' && isInstallLabel(button.label)) {
+    console.log(`[launcher-panel] « ${button.label} » chez ${s.store} : installation lancée, panneau fermé`)
+    setTimeout(() => {
+      if (session === s) closeLauncherPanel()
+    }, INSTALL_CLOSE_DELAY)
+    return
+  }
+  // La fenêtre va changer (case cochée, page suivante, fermeture…) : la carte reste affichée, l'élément appuyé
+  // clignote (`pendingIndex`) jusqu'à la nouvelle lecture
+  s.pressedAt = Date.now()
+  s.lastChange = Date.now()
+  s.nextReadAt = Date.now() + READ_AFTER_PRESS
+  sendState(s)
 }
 
 /** La fenêtre quitte le panneau : plus « toujours au-dessus » (rideau), rangée derrière ou laissée devant. */
@@ -915,6 +1261,17 @@ function isLauncherSplash(s: PanelSession, w: wm.WindowInfo): boolean {
   return wm.isSplashWindow(w)
 }
 
+/** Rouvre (sans leur donner la main) les fenêtres réduites des programmes dont le .exe correspond. */
+function restoreMinimizedWindows(matches: (path: string | null) => boolean): void {
+  for (const hwnd of wm.listAllWindowHandles()) {
+    if (!wm.isWindowShown(hwnd) || !wm.isMinimized(hwnd)) continue
+    const pid = wm.getWindowPid(hwnd)
+    if (pid === process.pid || !matches(pathOf(pid))) continue
+    console.log(`[launcher-panel] Fenêtre réduite "${wm.getWindowInfo(hwnd).title}" rouverte`)
+    wm.restoreWithoutFocus(hwnd)
+  }
+}
+
 /** Les fenêtres affichées des programmes dont le .exe correspond (jamais celles de Gamer Room). */
 function windowsOf(matches: (path: string | null) => boolean): wm.WindowInfo[] {
   return wm.listAppWindows(true).filter((w) => w.pid !== process.pid && matches(pathOf(w.pid)))
@@ -939,15 +1296,28 @@ function send(s: PanelSession, state: LauncherPanelState): void {
 
 function sendState(s: PanelSession): void {
   const rect = s.current ? wm.getWindowScreenRect(s.current.hwnd) : null
+  const translated = s.view === 'translated' && s.reading !== null
   send(s, {
     open: true,
     title: s.title,
     store: s.store,
     canClose: s.canClose,
-    canDetach: s.canDetach,
-    phase: s.current ? 'embedded' : 'waiting',
+    // (« Ouvrir à part » : seulement pour la vraie fenêtre)
+    canDetach: s.canDetach && s.view === 'embedded',
+    phase: !s.current ? 'waiting' : s.view === 'embedded' ? 'embedded' : translated ? 'translated' : 'reading',
+    items: translated ? translatedItems(s.reading!) : undefined,
+    pending: translated ? (s.pendingIndex ?? undefined) : undefined,
     width: rect ? rect.right - rect.left : 0,
     height: rect ? rect.bottom - rect.top : 0
+  })
+}
+
+/** Ce que l'interface affiche d'une fenêtre traduite (textes et éléments cliquables, dans l'ordre de la fenêtre). */
+function translatedItems(reading: WindowReading): TranslatedItem[] {
+  return reading.items.map((item) => {
+    if (item.kind === 'text') return { kind: 'text', text: item.text }
+    const b = reading.buttons[item.index]
+    return { kind: b.kind, label: b.label, on: b.on, index: item.index }
   })
 }
 

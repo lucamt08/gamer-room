@@ -2,10 +2,14 @@
 
 **Mots-clés :** fenêtre dans Gamer Room, launcherEmbed, panneau, Afficher le launcher, fenêtre d'installation,
 CLUF, page des téléchargements Steam, Ouvrir à part, Échap pour fermer, SetParent, Steam ferme Gamer Room,
-cadre vide, viser d'abord, A clique tout seul, programme qui lit la manette
+cadre vide, viser d'abord, A clique tout seul, programme qui lit la manette, fenêtre traduite, OCR, lire le texte,
+Afficher la fenêtre, clic caché, Jouer tout seul
 
 **Fichiers :**
 [launcherEmbed.ts](../../src/main/launcherEmbed.ts) ·
+[windowReader.ts](../../src/main/windowReader.ts) ·
+[windowOcr.ts](../../src/main/windowOcr.ts) ·
+[hiddenClick.ts](../../src/main/hiddenClick.ts) ·
 [LauncherPanel.tsx](../../src/renderer/src/components/LauncherPanel.tsx) ·
 [launchDialogs.ts](../../src/main/launchDialogs.ts) ·
 [windowManager.ts](../../src/main/windowManager.ts) ·
@@ -41,6 +45,45 @@ plusieurs cas :
 | Steam sans compte connecté, question qui bloque le lancement | Écran de chargement | `showWindowOnLoadingScreen` |
 
 **Échap / B** ferme le panneau (sauf une question à laquelle il faut répondre).
+
+### D'abord : la fenêtre « traduite » en boutons de Gamer Room
+
+Pour l'installation, une question pendant un lancement, ou un launcher qui attend le joueur, Gamer Room essaie
+d'abord de **lire** la fenêtre au lieu de la montrer ([la décision](../decisions/0012-lire-les-fenetres-et-cliquer-a-la-place-du-joueur.md)) :
+
+1. La fenêtre reste **cachée** derrière Gamer Room. Gamer Room la **photographie** (`wm.captureWindow`, même cachée)
+   et **lit ce qui y est écrit** avec l'OCR de Windows ([windowOcr.ts](../../src/main/windowOcr.ts)).
+2. [windowReader.ts](../../src/main/windowReader.ts) y trouve, dans l'ordre de la fenêtre :
+   - les **actions** (« Installer », « Annuler », « Parcourir »… : un rectangle de couleur avec un mot d'action, ou ce
+     mot écrit tout seul). Celle en couleur est mise en avant et choisie d'office ;
+   - les **choix** (les autres rectangles avec un texte court, ex. les disques de Steam ; celui en couleur = le choix actuel) ;
+   - les **cases à cocher** (un petit carré juste à gauche d'une ligne ; cochée = une marque à l'intérieur) ;
+   - les **textes**, regroupés en phrases (la question, la taille du téléchargement…).
+3. Le panneau affiche une carte dans le style de Gamer Room. La croix choisit, A valide : Gamer Room fait un **vrai
+   clic** dans la fenêtre cachée, à travers lui ([hiddenClick.ts](../../src/main/hiddenClick.ts)), puis la relit.
+   Pendant ce temps, l'élément appuyé clignote.
+
+Les cas particuliers, réglés par des règles générales (rien de propre à un launcher) :
+
+| Ce que montre la fenêtre | Ce que fait Gamer Room |
+| --- | --- |
+| Une **boîte posée par-dessus** une page assombrie (Epic) | Seulement le contenu de la boîte (`focusedBox`) |
+| Une **page entière** : pas de boîte, pas d'« Annuler », beaucoup de choses écrites (Battle.net, Riot) | Seulement le bouton principal (en couleur, ou « Jouer » / « Installer ») : jamais les menus ni les pseudos des amis |
+| Un bouton d'**achat** (« Acheter », « Buy », « Obtenir »…) | Jamais proposé |
+| La fenêtre de **fichiers** de Windows (« Parcourir ») | Montrée telle quelle (`wm.isFileDialog`) ; à sa fermeture, la boîte d'avant est de nouveau traduite |
+| « **Annuler** » pendant une installation | Le panneau et ses fenêtres se ferment (comme Échap) |
+| « **Installer** » chez Epic, Battle.net, Riot | Le panneau se ferme 1,5 s après (Gamer Room ne voit pas leur téléchargement) |
+
+La vraie fenêtre est montrée à la place, comme avant, si : elle demande de **se connecter** (Gamer Room ne lit ni ne
+tape jamais un mot de passe), rien n'est lisible, il y a plus de 10 boutons, le clic est impossible, ou le joueur
+choisit **« Afficher la fenêtre »** (plus de traduction dans ce panneau ensuite). Pas de traduction non plus pour
+« Afficher le launcher » (le joueur veut le voir), Steam sans compte connecté, ni la page des téléchargements.
+
+::: tip Mode test pour comprendre une lecture ratée
+Lancer l'appli avec la variable d'environnement `GAMER_ROOM_DEBUG_OCR` = un dossier : chaque lecture y est
+enregistrée (la photo en `.bmp`, le texte lu et le résultat en `.json`). C'est comme ça qu'on a compris les cases de
+Steam presque invisibles et la photo pas encore à jour. Jamais dans l'appli installée.
+:::
 
 ## Comment ça marche
 
@@ -130,7 +173,25 @@ La fenêtre reste donc une fenêtre normale de l'autre programme : Gamer Room ne
   après 1,5 s.
 - Les **écrans d'accueil** des launchers (« toujours au-dessus », sans barre de titre) ne sont jamais montrés
   dans le panneau.
-- **Sécurité** : Gamer Room ne lit rien de ce qui est tapé dans la fenêtre (mot de passe…). Il change seulement sa place.
+- **Sécurité** : Gamer Room ne lit rien de ce qui est tapé dans la fenêtre (mot de passe…). Il change sa place, et
+  lit seulement le texte affiché d'une fenêtre à traduire (jamais une fenêtre de connexion).
+- **Clic caché : on vérifie avant de cliquer.** Juste avant le clic, Gamer Room demande à Windows quelle fenêtre le
+  recevrait (`wm.windowAtPoint`). Si ce n'est pas la bonne, pas de clic : la vraie fenêtre est montrée. Jamais de clic
+  à l'aveugle.
+- **Fenêtre traduite = jamais devant Gamer Room** (`keepTranslatedHidden`) : si elle prend la main, Gamer Room la
+  reprend, sinon la manette irait dans une fenêtre invisible.
+- **Steam, Epic (faits avec Chrome) ne se redessinent pas quand leur fenêtre est complètement cachée** : la photo
+  montrait encore la case cochée après le clic. Après un clic, Gamer Room laisse passer la souris 0,45 s de plus (la
+  fenêtre compte alors comme visible) ; et si la photo est identique à celle d'avant, il réessaie pendant 2,5 s.
+- **Une fenêtre qui vient d'apparaître peut être vide** (Steam met 1 à 2 s à la dessiner, Epic charge sa page) :
+  Gamer Room la relit pendant 8 s avant d'abandonner.
+- **Le texte est lu sur la photo agrandie** (jusqu'à ×3 : le lecteur de Windows accepte 10 000 pixels) : sinon
+  « Installer » en blanc sur bleu était lu « staller », ou pas du tout.
+- **Les cases à cocher décochées de Steam sont presque invisibles** (≈ 12 de différence de couleur avec le fond) et
+  plus de 2 fois plus hautes que les lettres : la recherche tient compte des deux. Après un clic, Steam laisse un
+  petit point dans la case : il ne compte pas comme une coche (au moins 15 % du milieu marqué).
+- **Une fenêtre qui refuse d'être rétrécie** (connexion de Battle.net) n'est essayée que 3 fois : avant, on
+  recommençait sans fin, la fenêtre « bougeait » toujours et n'était jamais lue.
 
 ## Pour aller plus loin
 

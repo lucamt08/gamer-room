@@ -1,7 +1,8 @@
 # 0010. Apprendre le vrai jeu plutôt que le deviner (ou cliquer « Jouer » à la place du joueur)
 
 - **Date :** 29/11/2026
-- **Statut :** Acceptée
+- **Statut :** Acceptée ; « cliquer Jouer à la place du joueur » est revu par la
+  [0012](./0012-lire-les-fenetres-et-cliquer-a-la-place-du-joueur.md) (en lisant ce qui est écrit, pas à un endroit fixe)
 - **Qui :** Isaac (avec Claude), ticket #44
 
 ## Contexte

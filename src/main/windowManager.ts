@@ -1491,6 +1491,25 @@ export function listWin32Buttons(hwnd: Hwnd): { hwnd: Hwnd; name: string }[] {
   return buttons
 }
 
+/**
+ * Est-ce la fenêtre « Ouvrir / Enregistrer / Sélectionner un dossier » de Windows (l'Explorateur de fichiers dans
+ * une boîte) ? On la reconnaît à ses éléments internes : la liste des fichiers (SHELLDLL_DefView, DirectUIHWND…).
+ * Elle n'est jamais « traduite » (voir launcherEmbed.ts) : le joueur doit pouvoir y parcourir ses dossiers.
+ */
+export function isFileDialog(hwnd: Hwnd): boolean {
+  const fileParts = new Set(['shelldll_defview', 'duiviewwndclassname', 'directuihwnd', 'breadcrumb parent', 'namespacetreecontrol'])
+  let found = false
+  EnumChildWindows(
+    hwnd,
+    (child: Hwnd) => {
+      if (fileParts.has(getWindowClass(child).toLowerCase())) found = true
+      return !found
+    },
+    0
+  )
+  return found
+}
+
 /** « Clique » un bouton Windows (voir listWin32Buttons). Sa boîte doit avoir la main (sinon Windows l'ignore parfois). */
 export function clickWin32Button(button: Hwnd): boolean {
   return Boolean(PostMessageW(button, BM_CLICK, 0, 0))
@@ -1666,4 +1685,62 @@ export function captureScreenRect(rect: Rect): { width: number; height: number; 
     if (memoryDc) DeleteDC(memoryDc)
     ReleaseDC(null, screenDc)
   }
+}
+
+// ----------------------------------------------------------------------------
+//  16. Photo d'une fenêtre CACHÉE et clic « à travers » Gamer Room (voir windowReader.ts, hiddenClick.ts)
+// ----------------------------------------------------------------------------
+//
+//  PrintWindow demande à Windows l'image d'UNE fenêtre, même si d'autres fenêtres sont par-dessus (le rideau,
+//  le hub) : on lit ainsi une fenêtre de launcher que le joueur ne voit pas. PW_RENDERFULLCONTENT : aussi pour
+//  les fenêtres dessinées par la carte graphique (pages web de Steam, Epic…). La photo commence au coin de
+//  GetWindowRect (comme getWindowScreenRect). Rien n'est enregistré ici.
+
+const PrintWindow = user32.func('bool __stdcall PrintWindow(void *hwnd, void *dc, uint32 flags)')
+const WindowFromPoint = user32.func('void * __stdcall WindowFromPoint(POINT point)')
+const GetAncestor = user32.func('void * __stdcall GetAncestor(void *hwnd, uint32 flags)')
+const PW_RENDERFULLCONTENT = 2
+const GA_ROOT = 2
+
+/** Les pixels d'une fenêtre, même cachée derrière d'autres (même format que captureScreenRect). */
+export function captureWindow(hwnd: Hwnd): { width: number; height: number; pixels: Buffer } | null {
+  const rect = getWindowRect(hwnd)
+  const width = rect.right - rect.left
+  const height = rect.bottom - rect.top
+  if (width <= 0 || height <= 0 || width > 8000 || height > 8000) return null
+  const screenDc = GetDC(null)
+  if (!screenDc) return null
+  const memoryDc = CreateCompatibleDC(screenDc)
+  const bitmap = CreateCompatibleBitmap(screenDc, width, height)
+  try {
+    if (!memoryDc || !bitmap) return null
+    const old = SelectObject(memoryDc, bitmap)
+    const printed = PrintWindow(hwnd, memoryDc, PW_RENDERFULLCONTENT)
+    SelectObject(memoryDc, old)
+    if (!printed) return null
+    const pixels = Buffer.alloc(width * height * 4)
+    const info = { biSize: 40, biWidth: width, biHeight: -height, biPlanes: 1, biBitCount: 32, biCompression: 0,
+      biSizeImage: 0, biXPelsPerMeter: 0, biYPelsPerMeter: 0, biClrUsed: 0, biClrImportant: 0 }
+    const lines = GetDIBits(memoryDc, bitmap, 0, height, pixels, info, 0)
+    return lines === height ? { width, height, pixels } : null
+  } finally {
+    if (bitmap) DeleteObject(bitmap)
+    if (memoryDc) DeleteDC(memoryDc)
+    ReleaseDC(null, screenDc)
+  }
+}
+
+/**
+ * La fenêtre principale qui recevrait un clic à cet endroit de l'écran (pixels réels), ou null.
+ * Les fenêtres qui laissent passer la souris (Gamer Room avec setIgnoreMouseEvents) sont sautées par Windows.
+ */
+export function windowAtPoint(x: number, y: number): Hwnd | null {
+  const hit = WindowFromPoint({ x: Math.round(x), y: Math.round(y) })
+  if (!hit) return null
+  return (GetAncestor(hit, GA_ROOT) as Hwnd | null) ?? (hit as Hwnd)
+}
+
+/** Monte une fenêtre en haut des fenêtres normales (jamais au-dessus d'une « toujours au-dessus »), sans lui donner la main. */
+export function raiseWithoutFocus(hwnd: Hwnd): void {
+  SetWindowPos(hwnd, null /* HWND_TOP */, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE)
 }

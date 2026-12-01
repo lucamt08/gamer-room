@@ -19,7 +19,7 @@ import LibraryManager from './components/LibraryManager'
 import FpsCounter from './components/FpsCounter'
 import GridLetters, { gridLetter, LETTERS } from './components/GridLetters'
 import SplashScreen from './components/SplashScreen'
-import LauncherPanel, { useLauncherPanel } from './components/LauncherPanel'
+import LauncherPanel, { launcherPanelAction, useLauncherPanel } from './components/LauncherPanel'
 import TopBar, { TOP_BUTTONS, type TopButton } from './components/TopBar'
 import SearchPanel from './components/SearchPanel'
 import VirtualKeyboard, { virtualKeyboardAction } from './components/VirtualKeyboard'
@@ -512,8 +512,10 @@ export default function App() {
     //    launcher », et les launchers n'étaient plus cachés pendant ce lancement.
     if (loadingNow) return
     // 0 bis. Panneau du launcher ouvert : seul « retour » (Échap / B) compte, il referme le panneau
+    //      (fenêtre traduite : la croix choisit un de ses boutons, A valide, voir LauncherPanel.tsx)
     if (launcherPanel) {
-      if (action === 'back') window.api.closeLauncherPanel()
+      if (launcherPanelAction(action)) return
+      if (action === 'back' && launcherPanel.canClose) window.api.closeLauncherPanel()
       return
     }
     // 0 ter. Clavier virtuel ouvert (champ de texte rempli à la manette) : c'est lui qui écoute

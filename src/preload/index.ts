@@ -69,6 +69,10 @@ const api = {
   onLauncherPanelPad: (cb: (state: PanelPadState | null) => void) => listen(IPC.launcherPanelPad, cb),
   /** Appuie sur un bouton de la fenêtre du panneau (son numéro dans PanelPadState.buttons). */
   pressLauncherPanelButton: (index: number): Promise<void> => ipcRenderer.invoke(IPC.launcherPanelPress, index),
+  /** Fenêtre traduite en boutons de Gamer Room : appuie sur l'un d'eux (son numéro dans LauncherPanelState.buttons). */
+  chooseLauncherPanelButton: (index: number): Promise<void> => ipcRenderer.invoke(IPC.launcherPanelChoose, index),
+  /** Fenêtre traduite : montrer la vraie fenêtre dans le panneau à la place. */
+  showLauncherPanelWindow: (): Promise<void> => ipcRenderer.invoke(IPC.launcherPanelShowWindow),
   /** Panneau de détails : fiche du jeu (page Steam ou Wikipédia) et succès Steam. */
   gameInfo: (id: string): Promise<GameInfo> => ipcRenderer.invoke(IPC.gameInfo, id),
   /** Avancement des téléchargements Steam en cours (id du jeu → pourcentage). */

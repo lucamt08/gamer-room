@@ -23,6 +23,8 @@ export const IPC = {
   launcherPanelClose: 'launcher-panel:close', // fermer le panneau (fenêtre rangée derrière ou ouverte à part)
   launcherPanelPad: 'launcher-panel:pad', // main → renderer : la manette dans le panneau (aide, boutons de la fenêtre)
   launcherPanelPress: 'launcher-panel:press', // appuyer sur un bouton de la fenêtre (son numéro dans la liste)
+  launcherPanelChoose: 'launcher-panel:choose', // fenêtre traduite : le joueur choisit un bouton (son numéro)
+  launcherPanelShowWindow: 'launcher-panel:show-window', // fenêtre traduite : « Afficher la fenêtre » (la vraie)
 
   // Jeux du PC hors Steam (Epic, Battle.net, GOG, jeux sans launcher)
   pcListGames: 'pc:list',

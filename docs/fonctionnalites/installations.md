@@ -35,9 +35,14 @@ désinstallé.
 | Magasin | Ce qu'ouvre Gamer Room |
 | --- | --- |
 | Steam | Le lien `steam://install/<numéro>` : Steam ouvre sa petite fenêtre « Installer » (choix du disque…) |
-| Epic Games | Le lien du launcher Epic avec `action=install` |
+| Epic Games | Le lien court `com.epicgames.launcher://apps/<AppName>?action=install` : Epic ouvre sa boîte « Choisir l'emplacement de l'installation ». ⚠️ Le lien long (avec les trois numéros) ouvre seulement la page du jeu dans la boutique |
 | Battle.net | `Battle.net.exe --exec="launch <code>"` : Battle.net s'ouvre sur la page du jeu |
 | Riot Games | Le Riot Client s'ouvre sur la page du jeu |
+
+La fenêtre d'installation est ensuite **traduite** en boutons de Gamer Room si possible (voir le
+[panneau des fenêtres](./panneau-des-fenetres.md)). Si la fenêtre d'Epic, Battle.net ou Riot avait été **réduite**
+à la fermeture d'un panneau précédent, elle est d'abord rouverte sous le rideau : sinon Gamer Room ne la voyait pas
+(une fenêtre réduite n'a pas de taille) et attendait sans fin.
 
 ### Les suivis en arrière-plan
 

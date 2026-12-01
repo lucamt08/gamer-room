@@ -140,6 +140,7 @@ export default withMermaid(
             { text: '0009 · Fondu au noir avant le jeu', link: '/decisions/0009-fondu-au-noir-avant-le-jeu' },
             { text: '0010 · Apprendre le vrai jeu', link: '/decisions/0010-apprendre-le-vrai-jeu-plutot-que-deviner' },
             { text: '0011 · Rideau sous la fenêtre du panneau', link: '/decisions/0011-rideau-range-sous-la-fenetre-du-panneau' },
+            { text: '0012 · Lire les fenêtres, cliquer pour le joueur', link: '/decisions/0012-lire-les-fenetres-et-cliquer-a-la-place-du-joueur' },
             { text: 'Modèle de fiche', link: '/decisions/modele' }
           ]
         },

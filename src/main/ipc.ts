@@ -3,7 +3,14 @@
 
 import { app, BrowserWindow, dialog, ipcMain, shell, type IpcMainInvokeEvent } from 'electron'
 import type { GameInfo, GamePatch, PanelSlot, Settings } from '@shared/types'
-import { closeLauncherPanel, openInstallPanel, openStorePagePanel, setLauncherPanelSlot } from './launcherEmbed'
+import {
+  chooseTranslatedButton,
+  closeLauncherPanel,
+  openInstallPanel,
+  openStorePagePanel,
+  setLauncherPanelSlot,
+  showRealWindow
+} from './launcherEmbed'
 import { pressPanelButton } from './panelGamepad'
 import { getGameInfo } from './gameInfo'
 import { IPC } from '@shared/ipc'
@@ -153,6 +160,11 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(IPC.launcherPanelPress, (_event, index: number) => {
     if (Number.isInteger(index)) void pressPanelButton(index)
   })
+  // Fenêtre « traduite » en boutons de Gamer Room (voir windowReader.ts) : le joueur en choisit un
+  ipcMain.handle(IPC.launcherPanelChoose, (_event, index: number) => {
+    if (Number.isInteger(index)) void chooseTranslatedButton(index)
+  })
+  ipcMain.handle(IPC.launcherPanelShowWindow, () => showRealWindow('demandé par le joueur', true))
 
   // Panneau de détails : fiche du jeu (page Steam ou Wikipédia, en cache) + succès Steam (voir gameInfo.ts)
   ipcMain.handle(IPC.gameInfo, async (_event, id: string): Promise<GameInfo> => {

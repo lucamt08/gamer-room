@@ -87,9 +87,18 @@ export function epicUrlFromArgs(args: string): string | null {
   return /com\.epicgames\.launcher:\/\/[^\s"]+/.exec(args)?.[0] ?? null
 }
 
-/** Lien d'installation à partir du lien de lancement enregistré dans le jeu. */
+/**
+ * Lien d'installation à partir du lien de lancement enregistré dans le jeu : seulement le nom interne du jeu
+ * (AppName, la dernière partie : « Wombat » pour World War Z).
+ * ⚠️ Le lien long (`apps/<namespace>%3A<item>%3A<AppName>?action=install`) ouvre seulement la page du jeu dans la
+ * BOUTIQUE (avec « Acheter ») ; le lien court ouvre directement la boîte « Choisir l'emplacement de l'installation »
+ * (essayé le 01/12/2026).
+ */
 export function epicInstallUrl(launchUrl: string): string {
-  return launchUrl.replace('action=launch&silent=true', 'action=install')
+  const id = /com\.epicgames\.launcher:\/\/apps\/([^?\s"]+)/.exec(launchUrl)?.[1]
+  const appName = id?.split(/%3A|:/i).pop()
+  if (!appName) return launchUrl.replace('action=launch&silent=true', 'action=install')
+  return `com.epicgames.launcher://apps/${appName}?action=install`
 }
 
 /** Programme et arguments qui ouvrent un lien Epic (au lieu d'explorer.exe, qui ouvre Documents). */

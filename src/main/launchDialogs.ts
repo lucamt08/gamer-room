@@ -7,9 +7,9 @@
 // Sans réponse, le jeu ne démarre jamais et on reste bloqué sur l'écran de chargement.
 //
 // Ici : quand une boîte de dialogue d'un programme du lancement apparaît et qu'elle POSE UNE QUESTION, elle
-// est montrée dans le panneau de Gamer Room, au milieu de l'écran de chargement (même rendu que la fenêtre
-// d'installation de Steam, voir launcherEmbed.ts), « toujours au-dessus ». On ne voit que la question, pas
-// tout le launcher. Le panneau se ferme tout seul quand on y a répondu.
+// passe dans le panneau de Gamer Room, au milieu de l'écran de chargement (même rendu que la fenêtre
+// d'installation de Steam, voir launcherEmbed.ts) : traduite en boutons de Gamer Room si possible, sinon la vraie
+// fenêtre. On ne voit que la question, pas tout le launcher. Le panneau se ferme tout seul quand on y a répondu.
 //
 // Pas les fenêtres qui n'attendent rien (« Compilation des shaders… » de The Witcher 3, une barre de
 // chargement…) : elles passaient devant une fraction de seconde et cassaient l'écran de chargement. Une
@@ -70,13 +70,15 @@ export function showNewDialogs(
     }
     shown.add(dialog.hwnd)
     // Comme toute fenêtre d'un autre programme : dans le panneau de Gamer Room, au milieu de l'écran de
-    // chargement (voir launcherEmbed.ts). Elle y reste « toujours au-dessus » jusqu'à ce qu'on y réponde.
+    // chargement (voir launcherEmbed.ts). D'abord « traduite » en boutons de Gamer Room (la question reste
+    // cachée) ; si elle ne se lit pas, la vraie fenêtre est montrée, « toujours au-dessus », jusqu'à ce qu'on y
+    // réponde (launcherEmbed.ts lui donne alors la main).
     const onTop = showWindowOnLoadingScreen(dialog.hwnd, {
       question: true,
       store: dialog.title || 'Le jeu',
-      belongs: (pid) => belongsToLaunch(pid)
+      belongs: (pid) => belongsToLaunch(pid),
+      translate: true
     })
-    if (onTop) wm.bringToFront(dialog.hwnd)
     console.log(`[launcher] Boîte de dialogue qui attend le joueur : "${dialog.title}" (pid ${dialog.pid}) → panneau`)
     return { dialog, onTop }
   }

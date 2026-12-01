@@ -99,8 +99,9 @@ let child: ChildProcessWithoutNullStreams | null = null
 let nextId = 1
 const waiting = new Map<number, { resolve: (reply: Reply | null) => void; timer: NodeJS.Timeout }>()
 
-/** Préfixe des boutons Windows classiques (voir listWindowButtons) */
-const WIN32_PREFIX = 'w32:'
+/** Préfixe des boutons Windows classiques (voir listWindowButtons ; aussi utilisé par windowReader.ts) */
+export const WIN32_BUTTON_PREFIX = 'w32:'
+const WIN32_PREFIX = WIN32_BUTTON_PREFIX
 
 /** Les boutons de la fenêtre (liste vide si on ne peut pas la lire). */
 export async function listWindowButtons(hwnd: Hwnd): Promise<WindowButton[]> {

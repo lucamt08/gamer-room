@@ -78,6 +78,15 @@ exposition dans `preload/index.ts` → utilisation via `window.api.xxx()`.
   A ne clique qu'après avoir visé au stick (jamais de curseur posé tout seul au milieu) ; un bouton déjà enfoncé à
   l'arrivée d'une fenêtre ne compte pas. Sur l'écran de chargement, c'est le RIDEAU qui se range sous la fenêtre
   montrée (`keepCurrentAboveCurtain`), jamais la fenêtre forcée au-dessus (`docs/decisions/0011-…`).
+- **Fenêtre traduite** (`windowReader.ts`, `docs/decisions/0012-…`) : avant de montrer une fenêtre (installation,
+  question, launcher qui attend), Gamer Room la LIT cachée (photo `captureWindow` + OCR de Windows). Un seul « Jouer »
+  pendant un lancement → cliqué tout seul ; sinon ses boutons en gros dans le panneau ; sinon la vraie fenêtre.
+  Clic = vraie souris à travers Gamer Room (`hiddenClick.ts`), seulement si `windowAtPoint` confirme la bonne
+  fenêtre. JAMAIS pour une connexion (mot de passe) : vraie fenêtre. Jamais de bouton d'achat. Toujours des règles
+  générales (boîte par-dessus → son contenu ; page entière sans « Annuler » → bouton principal seul ; fenêtre de
+  fichiers → telle quelle), jamais un cas par launcher. Steam / Epic cachés ne se redessinent pas : laisser passer la
+  souris un instant après le clic. Photo lue agrandie (×3). Mode test : `GAMER_ROOM_DEBUG_OCR=<dossier>`.
+  Installer Epic : lien COURT `apps/<AppName>?action=install` (le long ouvre la boutique).
 
 ### Documentation (`docs/`)
 - **À la fin d'une tâche, avant le commit** (une seule fois, pas après chaque petite modification) : mettre à jour
@@ -177,7 +186,7 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   écrit beaucoup = « met à jour » (`StoreDownloadWatch`, `launchActivity.ts`). Une fenêtre d'un programme du
   lancement (pas le jeu, ni anti-triche, ni magasin, ni écran d'accueil) immobile 2 s sans jeu → montrée toute seule
   (`showWaitingWindowSoon`, pas pour `launchKind: 'store'`). Sinon, 6 s sans signe de vie → « Afficher le launcher »
-  mis en avant. Gamer Room ne lit pas le contenu des fenêtres : seulement ces signes. B annule tant qu'un launcher
+  mis en avant. Ces signes disent QU'une fenêtre attend ; ensuite elle est lue (« Fenêtre traduite »). B annule tant qu'un launcher
   attend ; annuler ferme les fenêtres ouvertes pendant le lancement (`closeLaunchWindows`), jamais Steam, Epic…
 - **Launcher de l'éditeur** (jeu Steam, ex. REDlauncher, `SupportTool.exe` « LariLauncher » de Larian) : reconnu à
   son nom ou au titre de sa fenêtre ; vu au 1er lancement → `skipLauncher: true` + vrai .exe appris (`realExePath`) ;

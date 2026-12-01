@@ -2,10 +2,13 @@
 
 **Mots-clés :** bloqué sur l'écran de chargement, rien ne se passe, connexion, se connecter, mise à jour avant
 de jouer, question, boîte de dialogue, DirectX 11 ou 12, Afficher le launcher, Steam pas connecté, signe de vie,
-6 secondes, pourcentage de mise à jour, fenêtre immobile, launcher montré tout seul, annuler avec B
+6 secondes, pourcentage de mise à jour, fenêtre immobile, launcher montré tout seul, annuler avec B, Jouer appuyé
+tout seul, fenêtre traduite, OCR
 
 **Fichiers :**
-[gameLauncher.ts](../../src/main/gameLauncher.ts) (`watchForBlockers`) ·
+[gameLauncher.ts](../../src/main/gameLauncher.ts) (`watchForBlockers`, `handleWaitingWindow`) ·
+[windowReader.ts](../../src/main/windowReader.ts) ·
+[hiddenClick.ts](../../src/main/hiddenClick.ts) ·
 [launchDialogs.ts](../../src/main/launchDialogs.ts) ·
 [launchActivity.ts](../../src/main/launchActivity.ts) ·
 [steamPlaytime.ts](../../src/main/steamPlaytime.ts) ·
@@ -23,9 +26,9 @@ parades pour la montrer.
 ## Le problème
 
 L'écran de chargement est « toujours au-dessus » (le **bouclier**) : c'est voulu, pour que les launchers ne
-clignotent pas devant. Mais Gamer Room **ne sait pas lire** le contenu des fenêtres des autres programmes (la langue
-change, Steam et Epic sont des pages web). Impossible de reconnaître « ceci est une fenêtre de connexion ».
-On regarde donc seulement des **signes**.
+clignotent pas devant. Pour savoir **qu'une** fenêtre attend le joueur, Gamer Room regarde des **signes** (plus bas).
+Une fois la fenêtre repérée, il la **lit** (photo + texte, voir
+[la décision](../decisions/0012-lire-les-fenetres-et-cliquer-a-la-place-du-joueur.md)) pour savoir quoi en faire.
 
 ## Les quatre parades
 
@@ -60,7 +63,16 @@ cassait l'écran de chargement. Maintenant elle reste derrière.
 
 La **règle générale**, sans rien de propre à un jeu : une fenêtre d'un programme du lancement, apparue depuis le
 lancement, qui reste **affichée et immobile pendant 2 s** alors que le jeu n'est pas là, attend sûrement le joueur.
-Elle est montrée **toute seule** dans le panneau, une fois par lancement.
+Une fois par lancement, Gamer Room la **lit** sans la montrer (`handleWaitingWindow`), et dans cet ordre :
+
+1. **Un seul bouton « Jouer »** (« Play », « Lancer »…) et rien à taper : Gamer Room **clique dessus tout seul**,
+   derrière l'écran de chargement (`tryAutoPlay`). Le joueur ne voit rien. Si le jeu ne démarre toujours pas
+   12 s après, on passe à l'étape 2.
+2. Sinon : la fenêtre est **traduite** en boutons de Gamer Room sur l'écran de chargement (voir le
+   [panneau des fenêtres](./panneau-des-fenetres.md)).
+3. Sinon (connexion, rien de lisible…) : la **vraie fenêtre** dans le panneau, comme avant.
+
+Les boîtes de dialogue de la parade 1 passent aussi par la traduction d'abord.
 
 Ça couvre le launcher d'un éditeur où cliquer sur « Jouer » (Larian, CD Projekt…), un installateur que Steam lance au
 premier démarrage (.NET, Visual C++), une fenêtre de connexion ou de configuration.
@@ -88,7 +100,7 @@ flowchart TD
     D -- non --> F{"Mise à jour<br/>en cours ?"}
     F -- oui --> G["On attend<br/>(% pour Steam)"]
     F -- non --> W{"Fenêtre du lancement<br/>immobile depuis 2 s ?"}
-    W -- oui --> X["Montrée toute seule<br/>(dans le panneau)"]
+    W -- oui --> X["Lue : « Jouer » appuyé tout seul,<br/>sinon traduite, sinon montrée"]
     W -- non --> H{"6 s sans<br/>signe de vie ?"}
     H -- oui --> I["« Afficher le launcher »<br/>mis en avant"]
     H -- non --> A

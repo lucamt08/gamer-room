@@ -1879,6 +1879,218 @@ html.overlay-window body {
   gap: 12px;
 }
 
+/* Fenêtre « traduite » en boutons de Gamer Room (LauncherPanel.tsx, TranslatedWindow) : la vraie fenêtre reste
+   cachée ; une carte reprend ce qui y est écrit, dans son ordre, façon console :
+   titre, textes, cases à cocher, choix (disque…), puis les actions (« Installer » en avant) */
+.translated-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 16px;
+  width: min(640px, 90vw);
+  max-height: calc(100vh - 160px);
+  overflow: hidden;
+  padding: 30px 34px 22px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, rgba(30, 40, 62, 0.92), rgba(16, 21, 33, 0.96));
+  border: 1px solid rgba(160, 200, 255, 0.16);
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.55), 0 0 70px rgba(80, 140, 255, 0.14);
+  animation: loading-fade-in 0.2s ease-out;
+}
+
+.translated-card > .loading-bar,
+.translated-card > .hint {
+  align-self: center;
+}
+
+.translated-title {
+  margin: 0 0 2px;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.translated-text {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.translated-group {
+  display: flex;
+  gap: 10px;
+}
+
+/* Le choix à la manette / au clavier : un contour lumineux, comme partout dans Gamer Room */
+.translated-group button.selected,
+.translated-show.selected {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  box-shadow: 0 0 22px rgba(111, 168, 255, 0.4);
+}
+
+.translated-group button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font: inherit;
+  color: var(--text);
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, transform 0.15s, box-shadow 0.15s;
+}
+
+.translated-group kbd {
+  margin-left: auto;
+}
+
+/* L'élément appuyé, en attendant que la vraie fenêtre montre son effet (case cochée…) */
+.translated-group button.pending {
+  animation: translated-pending 0.7s ease-in-out infinite alternate;
+}
+
+@keyframes translated-pending {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.45;
+  }
+}
+
+/* Cases à cocher : côte à côte, une case carrée devant le texte */
+.translated-checkboxs {
+  flex-wrap: wrap;
+}
+
+.translated-checkbox {
+  flex: 1 1 240px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: rgba(255, 255, 255, 0.04);
+  text-align: left;
+  font-size: 15px;
+}
+
+.translated-checkbox:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.translated-box {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  border: 2px solid rgba(160, 200, 255, 0.45);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.translated-checkbox.on .translated-box {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #08101f;
+}
+
+/* Choix dans une liste (le disque d'installation…) : une ligne chacun, un rond devant */
+.translated-choices {
+  flex-direction: column;
+}
+
+.translated-choice {
+  padding: 13px 16px;
+  border-radius: 10px;
+  border: 1px solid rgba(160, 200, 255, 0.14);
+  background: rgba(255, 255, 255, 0.04);
+  font-size: 16px;
+  text-align: left;
+}
+
+.translated-choice:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.translated-choice.on {
+  border-color: rgba(111, 168, 255, 0.7);
+  background: rgba(80, 140, 255, 0.16);
+}
+
+.translated-radio {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid rgba(160, 200, 255, 0.45);
+}
+
+.translated-choice.on .translated-radio {
+  border-color: var(--accent);
+  background: radial-gradient(circle, var(--accent) 45%, transparent 50%);
+}
+
+/* Les actions : une rangée, l'action principale (en couleur dans la vraie fenêtre) remplie */
+.translated-actions {
+  justify-content: flex-end;
+  margin-top: 6px;
+}
+
+.translated-action {
+  justify-content: center;
+  min-width: 130px;
+  padding: 12px 26px;
+  border-radius: 999px;
+  border: 1px solid rgba(160, 200, 255, 0.25);
+  background: rgba(255, 255, 255, 0.06);
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.translated-action:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.translated-action.on {
+  border-color: transparent;
+  background: linear-gradient(135deg, #7fb4ff, #4f84f0);
+  color: #fff;
+}
+
+.translated-action.selected {
+  transform: scale(1.05);
+}
+
+.translated-action kbd {
+  margin-left: 4px;
+}
+
+.translated-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 4px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.translated-show {
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.translated-show:hover {
+  color: var(--text);
+}
+
 /* ==========================================================================
    Menus à la manette : barre du haut, fenêtres, recherche, clavier virtuel
    ========================================================================== */

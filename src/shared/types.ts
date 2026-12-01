@@ -148,12 +148,32 @@ export interface LauncherPanelState {
   canClose: boolean
   /** Bouton « Ouvrir à part » proposé ? */
   canDetach: boolean
-  /** 'waiting' : on attend que la fenêtre du launcher s'ouvre ; 'embedded' : elle est dans le panneau */
-  phase: 'waiting' | 'embedded'
+  /**
+   * 'waiting' : on attend que la fenêtre du launcher s'ouvre ; 'embedded' : elle est dans le panneau ;
+   * 'reading' : elle est cachée et Gamer Room la lit ; 'translated' : elle est « traduite » en boutons de Gamer
+   * Room (`texts`, `buttons`), la vraie fenêtre reste cachée (voir main/windowReader.ts)
+   */
+  phase: 'waiting' | 'embedded' | 'reading' | 'translated'
+  /** Fenêtre traduite : ce qu'elle montre, dans son ordre (de haut en bas) */
+  items?: TranslatedItem[]
+  /** Fenêtre traduite : l'élément appuyé (son `index`), en attendant que la fenêtre montre son effet */
+  pending?: number
   /** Taille d'origine de la fenêtre du launcher, en pixels réels (0 tant qu'on attend) */
   width: number
   height: number
 }
+
+/**
+ * Un morceau d'une fenêtre « traduite » (voir main/windowReader.ts) :
+ *  - 'text' : ce qui y est écrit (la question, la taille du téléchargement…) ;
+ *  - 'action' : un bouton (« Installer », « Annuler »…), `on` = bouton principal (en couleur) ;
+ *  - 'choice' : un choix dans une liste (le disque d'installation…), `on` = le choix actuel ;
+ *  - 'checkbox' : une case à cocher, `on` = cochée.
+ * `index` : le numéro à donner à window.api.chooseLauncherPanelButton pour appuyer dessus.
+ */
+export type TranslatedItem =
+  | { kind: 'text'; text: string }
+  | { kind: 'action' | 'choice' | 'checkbox'; label: string; on: boolean; index: number }
 
 /**
  * La manette dans le panneau (voir main/panelGamepad.ts) : ce que le bas du panneau affiche.
