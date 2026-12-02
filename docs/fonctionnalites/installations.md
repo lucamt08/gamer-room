@@ -39,6 +39,28 @@ désinstallé.
 | Battle.net | `Battle.net.exe --exec="launch <code>"` : Battle.net s'ouvre sur la page du jeu |
 | Riot Games | Le Riot Client s'ouvre sur la page du jeu |
 
+Certains jeux d'un magasin passent par le **launcher de leur éditeur** pour s'installer. Ex. For Honor acheté sur
+Epic : Epic ouvre **Ubisoft Connect** (et son installateur s'il n'est pas sur le PC). Ces fenêtres vont aussi dans
+le panneau ([launcherEmbed.ts](../../src/main/launcherEmbed.ts), `installWindowsOf`), par une règle générale, sans
+liste de jeux : une fenêtre d'un launcher d'éditeur connu (Ubisoft Connect, EA app… voir
+[knownLaunchers.ts](../../src/main/knownLaunchers.ts)), même déjà ouverte avant le clic, ou d'un programme **démarré
+par le magasin** depuis le clic. (Les fenêtres d'Ubisoft déjà ouvertes étaient d'abord ignorées : elles restaient
+par-dessus le panneau.)
+À la fermeture du panneau, un installateur n'est jamais fermé (ça annulerait son installation) : il continue derrière.
+
+Le joueur ne doit voir que **la bonne fenêtre**, pas tout ce qui défile avant (page d'Epic, écran de chargement
+d'Ubisoft Connect, sa fenêtre principale…). Donc, sous le rideau :
+- la fenêtre d'**Epic** n'est montrée qu'avec sa boîte « Installer » (repérée sur une photo, comme pour son
+  « Annuler ») : sans elle, Epic est en train de charger, ou de passer la main à l'éditeur ;
+- le **launcher de l'éditeur** n'est montré que sur sa fenêtre qui porte le **nom du jeu** (« Installation de
+  For Honor en cours »), choisie en priorité même si une autre arrive au même instant. Avant elle, Ubisoft Connect
+  montre un écran de chargement puis sa fenêtre principale ; l'écran de chargement a la même taille et le même
+  style que la bonne fenêtre, seul le titre les distingue (et le nom du jeu marche dans toutes les langues) ;
+- quand un autre programme prend le relais alors que le rideau était levé, il redescend pendant le changement ;
+- les autres cas (Steam, Battle.net, Riot, jeux Epic normaux) n'attendent pas plus longtemps ;
+- filet de sécurité : le rideau se lève quand même au bout de 15 s (30 s pour le launcher d'un éditeur, qui
+  peut mettre une dizaine de secondes à démarrer).
+
 ### Les suivis en arrière-plan
 
 Démarrés au lancement de l'appli ([index.ts](../../src/main/index.ts)) :

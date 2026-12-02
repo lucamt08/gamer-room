@@ -71,7 +71,10 @@ exposition dans `preload/index.ts` → utilisation via `window.api.xxx()`.
   sur la fenêtre d'un autre programme (Steam fermait Gamer Room). Détails : `docs/fonctionnalites/panneau-des-fenetres.md`.
   - Installer : Steam ouvre une petite fenêtre à part ; Epic, Battle.net, Riot montrent leur GRANDE fenêtre.
   - Panneau fermé (Échap, ou clic sur la croix de la fenêtre) = fenêtres fermées ; le launcher reste près de
-    l'horloge, le téléchargement continue. Epic ignore la fermeture avec sa boîte « Installer » : réduite après 1,5 s.
+    l'horloge, le téléchargement continue. Epic ignore la fermeture (et Échap) avec sa boîte « Installer » :
+    Gamer Room clique sur son « Annuler », repéré sur une photo (`epicCancelButton.ts` ; souris posée PUIS clic),
+    boîtes empilées comprises ; sinon réduite après 1,5 s. Une fenêtre réduite est rouverte au « Installer »
+    suivant (réduite, elle est invisible pour le panneau : chargement infini).
   - Écrans d'accueil (« toujours au-dessus », sans barre de titre, ex. Riot) : jamais montrés ni devant le rideau
     (`splashGuard.ts`). Fenêtre trop grande ou agrandie : rétrécie pour tenir. Hub « toujours au-dessus » pendant le panneau.
 - **Manette dans le panneau** (`panelGamepad.ts`) : la fenêtre « Installer » de Steam ignore le clavier et ne laisse
@@ -120,6 +123,10 @@ Chaque bug trouvé en testant devient un ticket (issue) sur GitHub, pour le corr
   `installGame()` (`steamInstalls.ts`).
 - Jeu lancé par son launcher : `launchKind: 'store'`, `exePath`/`args` = commande du launcher, `gameFolder` = dossier
   du jeu (le jeu est reconnu à son dossier). Ajouter le .exe du launcher dans `knownLaunchers.ts`.
+- Installation qui passe par le launcher de l'éditeur (For Honor sur Epic → Ubisoft Connect) : rien à faire par jeu,
+  `installWindowsOf` (`launcherEmbed.ts`) prend les fenêtres des launchers d'éditeurs (même déjà
+  ouvertes) et des programmes démarrés par le magasin ; seule celle qui porte le nom du jeu est montrée
+  (`isWorthShowing`). Un installateur n'est jamais fermé avec le panneau. Lien Epic toujours unique (`epicInstallUrl`).
 - Ouvrir un lien de programme (`xxx://`) avec `rundll32.exe url.dll,FileProtocolHandler` ou `shell.openExternal`,
   jamais avec explorer.exe (il ouvre Documents).
 

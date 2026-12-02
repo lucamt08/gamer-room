@@ -95,6 +95,10 @@ const api = {
   onLavaApply: (cb: (state: LavaState) => void) => listen(IPC.lavaApply, cb),
   /** L'état numéro `id` est dessiné à l'écran (voir main/paintAck.ts). */
   painted: (id: number): Promise<void> => ipcRenderer.invoke(IPC.painted, id),
+  /** Mode manette (souris cachée) : partagé entre le hub et le rideau (voir main/padMode.ts). */
+  setPadMode: (on: boolean): void => ipcRenderer.send(IPC.padMode, on),
+  getPadMode: (): Promise<boolean> => ipcRenderer.invoke(IPC.getPadMode),
+  onPadMode: (cb: (on: boolean) => void) => listen(IPC.padMode, cb),
   onRunningState: (cb: (state: RunningState) => void) => listen(IPC.runningState, cb),
 
   // --- SteamGridDB ---

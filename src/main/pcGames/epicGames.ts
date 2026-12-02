@@ -87,9 +87,15 @@ export function epicUrlFromArgs(args: string): string | null {
   return /com\.epicgames\.launcher:\/\/[^\s"]+/.exec(args)?.[0] ?? null
 }
 
-/** Lien d'installation à partir du lien de lancement enregistré dans le jeu. */
+/**
+ * Lien d'installation à partir du lien de lancement enregistré dans le jeu.
+ * Chaque lien est UNIQUE (`&gr=<heure>`, qu'Epic ignore) : Epic refuse un lien identique à un lien qu'il
+ * « traite encore » (son journal : « is already being processed … and it is not restartable »). Et il traite
+ * longtemps : boîte « Installer » fermée sans réponse, ou jeu confié à Ubisoft Connect (For Honor) qui n'a
+ * pas répondu. Le 2e « Installer » ne faisait alors RIEN (chargement infini, ou page d'Epic sans la boîte).
+ */
 export function epicInstallUrl(launchUrl: string): string {
-  return launchUrl.replace('action=launch&silent=true', 'action=install')
+  return `${launchUrl.replace('action=launch&silent=true', 'action=install')}&gr=${Date.now()}`
 }
 
 /** Programme et arguments qui ouvrent un lien Epic (au lieu d'explorer.exe, qui ouvre Documents). */

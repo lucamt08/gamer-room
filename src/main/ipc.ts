@@ -11,6 +11,7 @@ import * as library from './library'
 import * as sgdb from './steamgriddb'
 import { launchGame, killRunningGame, resumeGame, showLauncher } from './gameLauncher'
 import { onPainted } from './paintAck'
+import { getPadMode, setPadMode } from './padMode'
 import { getInstallProgress, installGame } from './steamInstalls'
 import { addPcGames, listPcGames } from './pcGames/pcGames'
 import { updateGameSizes } from './gameSizes'
@@ -127,6 +128,8 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(IPC.resumeGame, () => resumeGame())
   ipcMain.handle(IPC.showLauncher, () => showLauncher())
   ipcMain.handle(IPC.painted, (_event, id: number) => onPainted(id))
+  ipcMain.on(IPC.padMode, (_event, on: boolean) => setPadMode(on === true))
+  ipcMain.handle(IPC.getPadMode, () => getPadMode())
   // Jeu Steam, Epic ou Riot pas installé : ouvre la fenêtre d'installation du magasin
   // Puis la vraie fenêtre du launcher s'affiche dans un panneau de Gamer Room (voir launcherEmbed.ts)
   // Le rideau couvre l'écran pendant que le launcher se met en place (on ne voit rien bouger derrière)

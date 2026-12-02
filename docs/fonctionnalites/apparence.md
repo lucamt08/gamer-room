@@ -169,5 +169,6 @@ l'animation pour se fermer.
 ## Pour aller plus loin
 
 - La décision : [0013 · La lave en vraie 3D](../decisions/0013-lave-en-vraie-3d.md).
+- Revoir l'ancienne apparence (avant la refonte) : étiquette Git `ancienne-da`, voir [0014 · Nouvelle direction artistique par défaut](../decisions/0014-nouvelle-direction-artistique-par-defaut.md).
 - [L'étagère 3D](./etagere-3d.md) : son halo prend la couleur de la palette, et elle n'a plus de sol.
 - [Paramètres](./parametres.md) : l'onglet Apparence.

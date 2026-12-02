@@ -11,9 +11,12 @@ import CurtainApp from './components/CurtainApp'
 import '@fontsource-variable/outfit' // police de l'interface, rangée dans l'appli (marche sans Internet)
 import './theme/theme' // pose tout de suite les couleurs de la dernière palette choisie
 import { watchMorphTriggers } from './components/morph'
+import { initPointerVisibility } from './input/pointerVisibility'
 import './styles.css'
 
 watchMorphTriggers()
+// Souris cachée à la manette, dans toutes les fenêtres à la fois (voir input/pointerVisibility.ts)
+initPointerVisibility()
 
 const isOverlay = window.location.hash === '#overlay'
 // Le menu en jeu a un fond transparent : on voit le jeu derrière
