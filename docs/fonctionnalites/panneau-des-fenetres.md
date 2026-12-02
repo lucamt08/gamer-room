@@ -2,7 +2,8 @@
 
 **Mots-clés :** fenêtre dans Gamer Room, launcherEmbed, panneau, Afficher le launcher, fenêtre d'installation,
 CLUF, page des téléchargements Steam, Ouvrir à part, Échap pour fermer, SetParent, Steam ferme Gamer Room,
-cadre vide, viser d'abord, A clique tout seul, programme qui lit la manette
+cadre vide, viser d'abord, A clique tout seul, programme qui lit la manette, Epic Annuler, chargement infini,
+fenêtre réduite
 
 **Fichiers :**
 [launcherEmbed.ts](../../src/main/launcherEmbed.ts) ·
@@ -15,6 +16,7 @@ cadre vide, viser d'abord, A clique tout seul, programme qui lit la manette
 [padCursor.ts](../../src/main/padCursor.ts) ·
 [highlight.ts](../../src/main/highlight.ts) ·
 [snapTargets.ts](../../src/main/snapTargets.ts) ·
+[epicCancelButton.ts](../../src/main/epicCancelButton.ts) ·
 [windowButtons.ts](../../src/main/windowButtons.ts) ·
 [cursorMover.ts](../../src/main/cursorMover.ts)
 
@@ -126,8 +128,28 @@ La fenêtre reste donc une fenêtre normale de l'autre programme : Gamer Room ne
 (voir [la décision](../decisions/0002-jamais-de-setparent.md)).
 :::
 
-- **Epic ignore la fermeture** tant que sa boîte « Installer » est ouverte (même Échap) : la fenêtre est réduite
-  après 1,5 s.
+- **Epic ignore la fermeture** tant que sa boîte « Choisir l'emplacement de l'installation » est ouverte : la croix
+  et même Échap ne font rien, seul un clic sur **« Annuler »** la ferme. Et Gamer Room ne peut pas *lire* ce bouton
+  (Epic ne montre rien à l'outil d'accessibilité de Windows). Donc, à la fermeture du panneau, Gamer Room
+  **photographie** la fenêtre d'Epic et y cherche, par les couleurs, le bouton juste à droite du bouton bleu
+  « Installer », sur le fond blanc de la boîte ([epicCancelButton.ts](../../src/main/epicCancelButton.ts)). Puis
+  il clique dessus comme une vraie main : la souris arrive sur le bouton, puis clic (un clic « téléporté » était
+  ignoré). Pourquoi pas la couleur d'« Annuler » ? Il est gris, mais bleu foncé quand Epic le surligne.
+  Epic **empile** ses boîtes : chaque « Installer » laissé sans réponse en ajoutait une. Gamer Room annule donc
+  jusqu'à 10 boîtes, une par une, puis ferme la fenêtre. Si ça rate quand même, la fenêtre est réduite après
+  1,5 s.
+  - Tout ça se fait **en cachette** : la fenêtre d'Epic devient invisible, et la souris aussi, mais **seulement
+    le temps de chaque clic**. Entre deux clics, la souris revient où le joueur l'avait, et ses clics passent
+    *à travers* la fenêtre invisible d'Epic. Avant, la souris restait invisible du début à la fin (plusieurs
+    secondes avec des boîtes empilées) et la fenêtre invisible attrapait les clics : Gamer Room semblait bloqué.
+  - Recliquer sur « Installer » pendant ce rangement : le nouveau panneau **attend qu'il soit fini**, sous le
+    rideau. Avant, le rangement continuait en même temps : il cliquait sur « Annuler » de la NOUVELLE boîte (page
+    d'Epic sans l'installation), puis rangeait et fermait la fenêtre que le nouveau panneau montrait
+    (chargement infini).
+- **Fenêtre réduite = introuvable.** Une fenêtre réduite ne compte plus dans la liste des fenêtres, et le lien
+  d'installation d'Epic ne la rouvre pas toujours : le panneau l'attendait sans fin (chargement infini au 2e
+  « Installer »). Maintenant, « Installer » rouvre d'abord les fenêtres réduites du launcher (sous le rideau), et
+  une fenêtre n'est jamais réduite pendant qu'un panneau s'ouvre.
 - Les **écrans d'accueil** des launchers (« toujours au-dessus », sans barre de titre) ne sont jamais montrés
   dans le panneau.
 - **Sécurité** : Gamer Room ne lit rien de ce qui est tapé dans la fenêtre (mot de passe…). Il change seulement sa place.

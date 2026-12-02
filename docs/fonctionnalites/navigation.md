@@ -2,12 +2,14 @@
 
 **Mots-clés :** touches, raccourcis clavier, boutons de la manette, Xbox, PlayStation, DualSense, molette,
 défilement, scroll, glisser, drag, élan, inertie, vitesse, accélération, flèches, Gamepad API, manette en double,
-LB, RB, LT, RT, gâchettes, Tab, stick droit
+LB, RB, LT, RT, gâchettes, Tab, stick droit, curseur caché, souris invisible
 
 **Fichiers :**
 [actions.ts](../../src/renderer/src/input/actions.ts) ·
 [useKeyboard.ts](../../src/renderer/src/input/useKeyboard.ts) ·
 [useGamepad.ts](../../src/renderer/src/input/useGamepad.ts) ·
+[pointerVisibility.ts](../../src/renderer/src/input/pointerVisibility.ts) ·
+[padMode.ts](../../src/main/padMode.ts) ·
 [focusNav.ts](../../src/renderer/src/input/focusNav.ts) ·
 [useWheelScroll.ts](../../src/renderer/src/input/useWheelScroll.ts) ·
 [useDragScroll.ts](../../src/renderer/src/input/useDragScroll.ts) ·
@@ -68,6 +70,11 @@ flowchart LR
   [Recherche et clavier virtuel](./recherche-et-clavier-virtuel.md).
 - **La molette** : chaque cran compte, toujours de la même façon. La vitesse (5 niveaux, de « 1 jeu / 3 crans » à
   « 3 jeux / cran ») et l'accélération se règlent dans les Paramètres.
+- **La souris disparaît à la manette** ([pointerVisibility.ts](../../src/renderer/src/input/pointerVisibility.ts)) et
+  revient dès qu'on bouge la vraie souris. Ce « mode manette » est **partagé** entre toutes les fenêtres de Gamer
+  Room ([padMode.ts](../../src/main/padMode.ts)) : le hub, le rideau (écran de chargement, « Retour à Gamer
+  Room… »), le menu en jeu. Avant, chaque fenêtre avait le sien : à la manette dans le hub, la souris réapparaissait
+  sur le rideau pendant les chargements.
 - **Le glisser** : on clique, on maintient et on déplace la souris. Moins de 8 pixels = un simple clic.
 - **L'élan** ([useMomentum.ts](../../src/renderer/src/input/useMomentum.ts)) : un glisser rapide puis lâché fait
   continuer l'étagère en ralentissant, puis elle s'arrête **pile sur un jeu**. Un glisser lent et précis ne glisse pas.
