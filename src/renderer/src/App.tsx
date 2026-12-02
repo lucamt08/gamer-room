@@ -11,7 +11,6 @@ import GameEditor from './components/GameEditor'
 import CoverPicker from './components/CoverPicker'
 import SettingsPanel from './components/SettingsPanel'
 import UpdateBanner from './components/UpdateBanner'
-import LoadingScreen from './components/LoadingScreen'
 import { usePaintAck } from './usePaintAck'
 import PcImport from './components/PcImport'
 import GameDetails from './components/GameDetails'
@@ -160,12 +159,8 @@ export default function App() {
     // Téléchargements déjà en cours à l'ouverture (l'avancement n'est envoyé que quand il change)
     window.api.getInstallProgress().then(setInstallProgress)
     const stopRunning = window.api.onRunningState((state) => {
-      // Fin d'une partie : « Retour à Gamer Room… » le temps que le hub (caché pendant le jeu) se redessine
-      const previous = lastRunning.current
-      if (!state.running && previous.running && (previous.phase === 'playing' || previous.phase === 'closing')) {
-        setSplash({ text: 'Retour à Gamer Room…', gameId: previous.gameId ?? undefined })
-        hideSplashAfter(SPLASH_TIME)
-      }
+      // (Fin d'une partie : plus d'écran « Retour à Gamer Room… » dans le hub. Le rideau attend que le hub soit
+      // dessiné avant de se lever, voir paintAck.ts, et la lave du hub, qui descend, doit se voir.)
       lastRunning.current = state
       setRunning(state)
       if (state.message) showToast(state.message)
@@ -344,12 +339,22 @@ export default function App() {
     running.phase === 'playing' &&
     (game.id === running.gameId || !!otherCopies.get(game.id)?.some((c) => c.id === running.gameId))
 
+  /**
+   * « Reprendre le jeu » : la lave s'embrase et l'interface s'estompe (comme au lancement) pendant que le
+   * processus principal attend un instant, puis le rideau prend la suite (gameLauncher.ts, resumeGame).
+   */
+  const [resuming, setResuming] = useState(false)
+  const resumeFromHub = (): void => {
+    setResuming(true)
+    window.api.resumeGame()
+  }
+
   const launch = useCallback(
     async (game: Game | undefined) => {
       if (!game) return
       // Hub ouvert en pleine partie (bouton Xbox / PS) : « Reprendre le jeu »
       if (isPlaying(game)) {
-        window.api.resumeGame()
+        resumeFromHub()
         return
       }
       if (running.running) return
@@ -512,6 +517,9 @@ export default function App() {
   const loadingNow = running.running && running.phase !== 'playing'
   // Le processus principal attend que le hub ait dessiné son nouvel état avant de lever le rideau
   usePaintAck(running.paintId)
+  // Animation de lancement : l'interface s'estompe pour laisser voir la lave qui s'embrase (styles.css, « launching »)
+  const igniting = loadingNow || resuming
+
   // Renvoie false quand l'action n'est pas utilisée (la touche garde alors son effet normal, voir useKeyboard.ts)
   const onAction = (action: NavAction, key?: string): boolean | void => {
     // 0. Un jeu se lance : l'écran de chargement est sur le rideau, c'est lui qui écoute les boutons
@@ -740,7 +748,7 @@ export default function App() {
         break
       case 'back':
         // Hub ouvert en pleine partie : B ramène au jeu
-        if (playingNow) window.api.resumeGame()
+        if (playingNow) resumeFromHub()
         break
     }
   }
@@ -784,6 +792,34 @@ export default function App() {
     setFooterFocus(FOOTER_BUTTONS.indexOf('play'))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playingNow, hubVisible])
+
+  // « Reprendre » terminé (le hub est caché derrière le jeu) : on remet la lave au calme
+  useEffect(() => {
+    if (!playingNow || !hubVisible) setResuming(false)
+  }, [playingNow, hubVisible])
+
+  // Les cartes restent PARTIES (et l'interface effacée) depuis le clic sur Jouer / Reprendre, pendant tout le
+  // chargement et toute la partie, jusqu'à ce que le hub redevienne visible (menu PS, fin de partie) : elles
+  // reviennent alors en glissant, en miroir du lancement, pendant que la lave redescend
+  const [cardsOut, setCardsOut] = useState(false)
+  useEffect(() => {
+    if (igniting) setCardsOut(true)
+    else if (hubVisible) setCardsOut(false)
+    else if (playingNow) setCardsOut(true)
+  }, [igniting, hubVisible, playingNow])
+  // Interface effacée tant que les cartes sont parties ; elle revient en fondu (classe « launch-return », styles.css)
+  const cardsWereOut = useRef(false)
+  useEffect(() => {
+    const root = document.documentElement
+    root.classList.toggle('launching', cardsOut)
+    let timer = 0
+    if (cardsWereOut.current && !cardsOut) {
+      root.classList.add('launch-return')
+      timer = window.setTimeout(() => root.classList.remove('launch-return'), 1100)
+    }
+    cardsWereOut.current = cardsOut
+    return () => clearTimeout(timer)
+  }, [cardsOut])
 
   // Pendant le chargement : seulement le bouton A (« Afficher le launcher », voir onAction).
   // En pleine partie : seulement quand le hub est à l'écran.
@@ -874,7 +910,7 @@ export default function App() {
         active={hubVisible && !splash}
         motion={lavaMotion}
         game={selectedGame}
-        launching={loadingNow}
+        launching={igniting}
       />
       <UpdateBanner />
       <FpsCounter />
@@ -925,6 +961,7 @@ export default function App() {
             setGrid(false)
           }}
           onZoom={setGrid}
+          launching={cardsOut}
           onGridColumns={setGridColumns}
         />
         {/* Mur de jaquettes : la colonne des lettres (pas pour les bibliothèques rangées par date, temps de jeu…) */}
@@ -1057,19 +1094,7 @@ export default function App() {
 
       {/* Écran de chargement de Gamer Room : démarrage de l'appli, retour d'une partie (même écran que
           « Retour à Gamer Room… » du rideau : le rideau se lève sur une image identique, on ne voit rien) */}
-      {splash &&
-        (splash.gameId ? (
-          <LoadingScreen
-            game={games.find((g) => g.id === splash.gameId)}
-            phase="closing"
-            waiting={undefined}
-            downloadPercent={undefined}
-            onTop
-            onCancel={() => {}}
-          />
-        ) : (
-          <SplashScreen text={splash.text} />
-        ))}
+      {splash && <SplashScreen text={splash.text} />}
 
 
       {shownPanel && <LauncherPanel state={shownPanel.state} closing={shownPanel.closing} />}

@@ -130,6 +130,31 @@ kbd {
     filter 0.6s var(--ease-soft);
 }
 
+/* Lancement d'un jeu : l'interface s'efface doucement (en rapetissant un peu) : on ne voit plus que la lave qui
+   s'embrase, avant que l'écran de chargement ne prenne le relais (gameLauncher.ts, IGNITION_MS) */
+/* Retour au hub (menu PS, fin de partie) : l'interface revient en fondu, en miroir du lancement */
+@keyframes launch-return-in {
+  from {
+    opacity: 0;
+    filter: blur(14px);
+    transform: scale(0.97);
+  }
+}
+html.launch-return .app > :not(.lava-background):not(.shelf-scroll) {
+  animation: launch-return-in 0.8s var(--ease-soft) 0.15s backwards;
+}
+
+html.launching .app > :not(.lava-background):not(.shelf-scroll) {
+  transition:
+    opacity 0.7s var(--ease-soft),
+    filter 0.7s var(--ease-soft),
+    transform 0.9s var(--ease-soft);
+  opacity: 0;
+  filter: blur(14px);
+  transform: scale(0.97);
+  pointer-events: none;
+}
+
 .topbar {
   position: relative;
   z-index: 5;
@@ -671,18 +696,50 @@ kbd {
 input[type='text'],
 input[type='password'],
 input[type='number'],
+input[type='search'],
 input:not([type]),
+textarea,
 select {
-  background: rgba(0, 0, 0, 0.18);
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  /* Champ de verre arrondi et glossy : fond sombre translucide, reflet net en haut, creux en bas */
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0, rgba(255, 255, 255, 0.03) 48%, rgba(255, 255, 255, 0) 49%),
+    rgba(0, 0, 0, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.18);
   color: var(--text);
+  color-scheme: dark; /* flèches, listes déroulantes et barres de défilement natives en sombre */
   border-radius: 999px;
-  padding: 10px 16px;
+  padding: 10px 18px;
   font: inherit;
-  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.25);
+  appearance: none;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    inset 0 -2px 6px rgba(0, 0, 0, 0.22),
+    0 4px 14px rgba(0, 0, 0, 0.18);
   transition:
     border-color 0.3s,
     box-shadow 0.3s;
+}
+textarea {
+  border-radius: var(--radius-card);
+}
+input::placeholder,
+textarea::placeholder {
+  color: var(--muted);
+}
+/* La croix blanche et carrée des champs de recherche : remplacée par une petite croix ronde de verre */
+input[type='search']::-webkit-search-cancel-button {
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  cursor: pointer;
+  background:
+    linear-gradient(45deg, transparent 44%, rgba(255, 255, 255, 0.85) 44% 56%, transparent 56%) center / 10px 10px no-repeat,
+    linear-gradient(-45deg, transparent 44%, rgba(255, 255, 255, 0.85) 44% 56%, transparent 56%) center / 10px 10px no-repeat,
+    rgba(255, 255, 255, 0.16);
+}
+input[type='number']::-webkit-inner-spin-button {
+  opacity: 0.5;
 }
 
 select option {
@@ -690,12 +747,36 @@ select option {
 }
 
 input:focus,
+textarea:focus,
+select:focus,
 input[type='checkbox']:focus-visible {
   outline: none;
   border-color: rgba(var(--accent-rgb), 0.7);
   box-shadow:
-    inset 0 1px 3px rgba(0, 0, 0, 0.25),
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    inset 0 -2px 6px rgba(0, 0, 0, 0.22),
     0 0 0 3px rgba(var(--accent-rgb), 0.22);
+}
+
+/* Barres de défilement : fines, arrondies, en verre (au lieu des barres blanches carrées de Windows) */
+::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  border: 3px solid transparent;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.4), rgba(255, 255, 255, 0.18)) padding-box;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0.3)) padding-box;
+}
+::-webkit-scrollbar-corner {
+  background: transparent;
 }
 
 input[type='checkbox'] {
@@ -955,6 +1036,16 @@ input[type='range']:focus-visible {
 
 /* Fondu d'entrée : seulement quand l'écran apparaît au clic sur « Jouer » (classe posée une fois pour toutes,
    voir LoadingScreen.tsx). Ailleurs il doit être opaque tout de suite : sinon on verrait l'étagère à travers. */
+/* Rideau : la lave (CurtainApp.tsx) est derrière, l'écran de chargement n'a pas de fond */
+.curtain-lava {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+}
+.loading-screen.loading-lava {
+  background: none;
+}
+
 .loading-intro {
   animation: loading-fade-in 0.35s ease-out;
 }
@@ -965,6 +1056,9 @@ input[type='range']:focus-visible {
 .loading-still,
 .loading-still * {
   animation-play-state: paused !important;
+}
+.loading-still .loading-info {
+  animation: none;
 }
 .loading-still .loading-text,
 .loading-still .loading-actions {
@@ -1024,6 +1118,26 @@ input[type='range']:focus-visible {
   padding: 24px;
 }
 
+/* Titre, barre et texte : sous la jaquette, sans la faire bouger (elle reste pile au centre de l'écran, en hauteur).
+   Ils arrivent après la lave, avec la même cascade que la fiche d'un jeu (gd-rise) */
+/* La jaquette est un peu à gauche du centre (launchLayout.ts) : on voit la lave bouger à côté d'elle */
+.loading-content:has(.loading-cover) {
+  left: -14vw;
+}
+
+.loading-info {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  width: 480px;
+  margin-left: -240px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  animation: gd-rise 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.3s backwards;
+}
+
 .loading-cover {
   position: relative;
   width: 220px;
@@ -1041,6 +1155,17 @@ input[type='range']:focus-visible {
   font-weight: 700;
   color: var(--muted);
   animation: loading-float 3s ease-in-out infinite;
+}
+
+/* La carte du hub (image déjà arrondie, avec son cadre en verre) : ni fond, ni coins, ni reflet en plus */
+.loading-cover-card {
+  overflow: visible;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.loading-cover-card img {
+  filter: drop-shadow(0 24px 40px rgba(0, 0, 0, 0.5));
 }
 
 .loading-cover img {
@@ -1405,8 +1530,10 @@ html.overlay-window body {
   gap: 4vw;
   padding: 72px 5vw 40px;
   /* Verre presque opaque : la lave se devine encore derrière la fiche */
-  background: rgba(var(--glass-rgb), 0.62);
-  backdrop-filter: blur(40px) saturate(1.3);
+  /* Très léger voile : la lave teintée par la jaquette se voit, les infos sont dans un panneau de verre à droite */
+  background: rgba(var(--glass-rgb), 0.28);
+  backdrop-filter: blur(28px) saturate(1.4);
+  animation: gd-fade 0.28s ease-out;
 }
 
 /* Image de fond de la page Steam (ou jaquette floutée), très assombrie */
@@ -1438,7 +1565,6 @@ html.overlay-window body {
   align-items: center;
   gap: 18px;
   align-self: center;
-  animation: gd-slide-left 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .gd-cover {
@@ -1454,6 +1580,19 @@ html.overlay-window body {
   font-weight: 700;
   color: var(--muted);
 }
+/* Reflet de verre sur la jaquette : une lueur en diagonale et un liseré brillant en haut */
+.gd-cover {
+  position: relative;
+}
+.gd-cover::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(120deg, rgba(255, 255, 255, 0.28) 0%, rgba(255, 255, 255, 0.06) 28%, rgba(255, 255, 255, 0) 45%);
+  box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.5), inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+}
 .gd-cover img {
   width: 100%;
   height: 100%;
@@ -1468,8 +1607,27 @@ html.overlay-window body {
 /* À droite : les infos, qu'on peut faire défiler */
 .gd-right {
   overflow-y: auto;
-  padding-right: 12px;
-  animation: gd-slide-right 0.45s ease-out;
+  padding: 30px 32px 34px;
+  min-height: 0;
+  /* Un grand panneau de verre, comme une fenêtre d'Apple */
+  border-radius: var(--radius-window);
+  /* Effet glossy : reflet net en haut (bande brillante qui s'arrête en ligne douce), lueur en diagonale, verre dessous */
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.2) 0, rgba(255, 255, 255, 0.05) 90px, rgba(255, 255, 255, 0) 91px),
+    linear-gradient(115deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.03) 32%, rgba(255, 255, 255, 0) 60%),
+    rgba(var(--glass-rgb), 0.38);
+  backdrop-filter: blur(var(--glass-blur)) saturate(1.6);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow:
+    var(--glass-edge),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.55),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.1),
+    inset 0 0 40px rgba(255, 255, 255, 0.04),
+    0 30px 80px rgba(0, 0, 0, 0.35);
+  scrollbar-width: none;
+}
+.gd-right::-webkit-scrollbar {
+  display: none;
 }
 
 .gd-title {
@@ -1497,8 +1655,13 @@ html.overlay-window body {
 .gd-facts {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  gap: 12px 24px;
-  margin: 0 0 22px;
+  gap: 14px 24px;
+  margin: 0 0 24px;
+  padding: 18px 22px;
+  border-radius: var(--radius-card);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.03));
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 8px 24px rgba(0, 0, 0, 0.18);
 }
 .gd-facts dt {
   font-size: 12px;
@@ -1510,25 +1673,80 @@ html.overlay-window body {
   margin: 2px 0 0;
 }
 
+/* Captures d'écran : un défilement qui s'aimante sur chaque image, sans barre, avec des flèches de verre */
+.gd-shots-wrap {
+  position: relative;
+  margin: 0 -32px 26px;
+}
 .gd-shots {
   display: flex;
-  gap: 10px;
+  gap: 12px;
   overflow-x: auto;
-  margin-bottom: 26px;
-  padding-bottom: 6px;
+  padding: 4px 32px;
+  scroll-snap-type: x proximity;
+  scroll-padding: 0 32px;
+  scrollbar-width: none;
+  /* les bords se fondent dans le verre */
+  mask-image: linear-gradient(to right, transparent, black 32px, black calc(100% - 32px), transparent);
+}
+.gd-shots::-webkit-scrollbar {
+  display: none;
 }
 .gd-shots img {
-  height: 120px;
-  border-radius: 6px;
+  height: clamp(130px, 22vh, 200px);
+  border-radius: 14px;
   flex-shrink: 0;
+  scroll-snap-align: start;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 8px 24px rgba(0, 0, 0, 0.35);
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.gd-shots img:hover {
+  transform: scale(1.03);
+}
+.gd-shots-arrow {
+  position: absolute;
+  top: 50%;
+  width: 36px;
+  height: 36px;
+  margin-top: -18px;
+  padding: 0 0 3px;
+  border-radius: 50%;
+  font-size: 22px;
+  line-height: 1;
+  color: var(--text, #fff);
+  cursor: pointer;
+  background: rgba(var(--glass-rgb), 0.55);
+  backdrop-filter: blur(16px) saturate(1.4);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  opacity: 0;
+  transition: opacity 0.2s, transform 0.2s;
+}
+.gd-shots-arrow.prev {
+  left: 14px;
+}
+.gd-shots-arrow.next {
+  right: 14px;
+}
+.gd-shots-wrap:hover .gd-shots-arrow {
+  opacity: 1;
+}
+.gd-shots-arrow:hover {
+  transform: scale(1.1);
 }
 
 .gd-section h3 {
   display: flex;
-  align-items: baseline;
-  gap: 12px;
-  margin: 0 0 10px;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 14px;
   font-size: 20px;
+  font-weight: 600;
+}
+.gd-trophy {
+  width: 24px;
+  height: 24px;
+  color: var(--accent);
 }
 .gd-ach-count {
   font-size: 15px;
@@ -1536,12 +1754,11 @@ html.overlay-window body {
 }
 
 .gd-progress {
-  height: 8px;
+  height: 6px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.12);
   overflow: hidden;
-  margin-bottom: 14px;
-  max-width: 520px;
+  margin-bottom: 16px;
 }
 .gd-progress > div {
   height: 100%;
@@ -1554,27 +1771,34 @@ html.overlay-window body {
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 0;
+  border-radius: var(--radius-card);
+  overflow: hidden;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.03));
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 8px 24px rgba(0, 0, 0, 0.18);
 }
 
+/* Une ligne par succès, séparées par un trait fin (comme une liste des Réglages d'Apple) */
 .gd-ach {
   display: flex;
   align-items: center;
   gap: 14px;
-  padding: 8px 12px;
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.03);
-  opacity: 0.6;
+  padding: 10px 16px;
+  opacity: 0.55;
+}
+.gd-ach + .gd-ach {
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
 }
 .gd-ach.unlocked {
-  background: rgba(var(--accent-rgb), 0.08);
+  background: rgba(var(--accent-rgb), 0.07);
   opacity: 1;
 }
 
 .gd-ach-icon {
   width: 48px;
   height: 48px;
-  border-radius: 6px;
+  border-radius: 12px;
   flex-shrink: 0;
   background: var(--panel);
 }
@@ -1598,8 +1822,8 @@ html.overlay-window body {
   font-weight: 700;
   padding: 1px 7px;
   border-radius: 999px;
-  background: rgba(255, 196, 0, 0.18);
-  color: #ffd45c;
+  background: rgba(var(--accent-rgb), 0.22);
+  color: var(--accent);
 }
 
 .gd-ach-side {
@@ -1612,13 +1836,27 @@ html.overlay-window body {
   from { opacity: 0; }
   to { opacity: 1; }
 }
-@keyframes gd-slide-left {
-  from { transform: translateX(40vw) scale(0.9); }
-  to { transform: none; }
+/* Apparition en cascade : chaque élément de la fiche arrive après le précédent, avec un flou qui se précise.
+   (la jaquette, elle, voyage depuis l'étagère : coverFlight.ts) */
+@keyframes gd-rise {
+  from { opacity: 0; transform: translateY(18px); filter: blur(8px); }
+  to { opacity: 1; transform: none; filter: none; }
 }
-@keyframes gd-slide-right {
-  from { opacity: 0; transform: translateX(40px); }
-  to { opacity: 1; transform: none; }
+.gd-left > :not(.gd-cover),
+.gd-right > * {
+  animation: gd-rise 0.6s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation-delay: 0.22s;
+}
+.gd-left > :nth-child(2) { animation-delay: 0.3s; }
+.gd-left > :nth-child(3) { animation-delay: 0.38s; }
+.gd-right > :nth-child(2) { animation-delay: 0.3s; }
+.gd-right > :nth-child(3) { animation-delay: 0.38s; }
+.gd-right > :nth-child(4) { animation-delay: 0.46s; }
+.gd-right > :nth-child(5) { animation-delay: 0.54s; }
+.gd-right > :nth-child(n + 6) { animation-delay: 0.62s; }
+.gd-cover { animation: gd-fade 0.2s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .gd-left > :not(.gd-cover), .gd-right > *, .gd-cover, .gd-overlay { animation: none; }
 }
 
 /* « Source : page Steam / Wikipédia » sous la description */

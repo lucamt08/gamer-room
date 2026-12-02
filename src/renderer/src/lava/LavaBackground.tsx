@@ -1,11 +1,13 @@
 // Le fond de Gamer Room : une lampe à lave en 3D (voir LavaRenderer.ts et lavaShader.ts), tout derrière l'interface.
 // Elle réagit doucement à ce que fait le joueur :
 //  - le jeu choisi → les gouttes prennent une légère teinte de sa jaquette ;
-//  - on lance un jeu → la lave s'illumine et accélère pendant le fondu au noir.
-import { useEffect, useRef } from 'react'
+//  - on lance un jeu → la lave prend les couleurs de sa jaquette, s'illumine, accélère et grossit jusqu'à tout
+//    envahir, pendant le fondu au noir.
+import { useEffect, useRef, useState } from 'react'
 import type { Game } from '@shared/types'
 import { LavaRenderer, type LavaMotion } from './LavaRenderer'
 import { coverColor } from './coverColor'
+import { registerLava } from './lavaSync'
 import { currentPalette, onPaletteChange } from '../theme/theme'
 
 interface Props {
@@ -16,11 +18,23 @@ interface Props {
   game: Game | undefined
   /** Un jeu est en train de se lancer. */
   launching: boolean
+  /** Pas de glissement : la lave apparaît directement « embrasée » (le rideau, qui prend la suite du hub). */
+  instant?: boolean
+  /** Dessine une image minuscule dès la création : la carte graphique prépare le shader à l'avance (rideau caché). */
+  warm?: boolean
 }
 
-export default function LavaBackground({ active, motion, game, launching }: Props) {
+/** Après avoir reçu la lave embrasée de l'autre fenêtre, le hub la garde ainsi un instant, puis elle se calme (ms). */
+const BURST_MS = 1500
+
+export default function LavaBackground({ active, motion, game, launching: launchingProp, instant = false, warm = false }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const rendererRef = useRef<LavaRenderer | null>(null)
+  // Lave reçue de l'autre fenêtre (main/lavaSync.ts) : mêmes gouttes, même énergie, couleurs de la jaquette tout de
+  // suite ; puis, si c'est le hub, elle redescend en douceur vers la palette du thème
+  const [burst, setBurst] = useState(false)
+  const snapNext = useRef(false)
+  const launching = launchingProp || burst
 
   // Création, palette et taille
   useEffect(() => {
@@ -29,6 +43,7 @@ export default function LavaBackground({ active, motion, game, launching }: Prop
     const palette = currentPalette()
     renderer.setPalette(palette.background, palette.lava, palette.lampGlow)
     const stopPalette = onPaletteChange((p) => renderer.setPalette(p.background, p.lava, p.lampGlow))
+    if (warm) renderer.warmup()
     const onResize = (): void => renderer.resize(window.innerWidth, window.innerHeight)
     onResize()
     window.addEventListener('resize', onResize)
@@ -40,9 +55,31 @@ export default function LavaBackground({ active, motion, game, launching }: Prop
     }
   }, [])
 
+  useEffect(() => {
+    let timer = 0
+    const stop = registerLava(
+      () => rendererRef.current?.getState() ?? { time: 0, energy: 0 },
+      (state) => {
+        snapNext.current = true
+        rendererRef.current?.applyState(state)
+        // Couleur de la jaquette donnée par le hub : le rideau l'a tout de suite (sans attendre de lire l'image)
+        if (state.color && instant) rendererRef.current?.setLaunchColor(state.color, true)
+        if (state.energy > 0.5) {
+          setBurst(true)
+          clearTimeout(timer)
+          timer = window.setTimeout(() => setBurst(false), BURST_MS)
+        }
+      }
+    )
+    return () => {
+      stop()
+      clearTimeout(timer)
+    }
+  }, [])
+
   useEffect(() => rendererRef.current?.setActive(active), [active])
   useEffect(() => rendererRef.current?.setMotion(motion), [motion])
-  useEffect(() => rendererRef.current?.setEnergy(launching ? 1 : 0), [launching])
+  useEffect(() => rendererRef.current?.setEnergy(launching ? 1 : 0, instant), [launching, instant])
 
   // Teinte du jeu choisi (attend un peu : en défilant vite, on ne recalcule pas chaque jaquette)
   const coverFile = game?.coverFile
@@ -60,6 +97,23 @@ export default function LavaBackground({ active, motion, game, launching }: Prop
       clearTimeout(timer)
     }
   }, [coverFile])
+
+  // Lancement : la lave prend les couleurs de la jaquette du jeu lancé, puis revient à la palette du thème
+  useEffect(() => {
+    if (!launching || !coverFile) {
+      rendererRef.current?.setLaunchColor(null)
+      return
+    }
+    let cancelled = false
+    coverColor(coverFile).then((rgb) => {
+      if (cancelled) return
+      rendererRef.current?.setLaunchColor(rgb, instant || snapNext.current)
+      snapNext.current = false
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [launching, coverFile, instant])
 
   return <canvas ref={canvasRef} className="lava-background" aria-hidden="true" />
 }

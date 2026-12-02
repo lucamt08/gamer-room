@@ -32,6 +32,7 @@ import {
 } from 'three'
 import type { Game } from '@shared/types'
 import { cubicBezier, EASE_IN_OUT, EASE_OUT, Tween } from './tween'
+import { LAUNCH_COVER_WIDTH, LAUNCH_OFFSET } from '../launchLayout'
 import {
   CARD_RADIUS,
   coverUrl,
@@ -177,6 +178,9 @@ export class ShelfScene {
   // Mur de jaquettes (voir GRID_SCALE plus haut)
   /** 0 = carrousel, 1 = mur, entre les deux pendant le passage. */
   private zoom = new Tween(0, ZOOM_MS, SMOOTH)
+  /** Lancement d'un jeu : 0 = étagère normale, 1 = les autres cartes sont parties, celle du jeu est sur la gauche (setLaunching). */
+  private launch = new Tween(0, 1000, SMOOTH)
+  private launchMove = { dx: 0, dy: 0, scale: 1 }
   private gridOn = false
   /** Place de chaque jeu dans le mur : slotOf[numéro du jeu] = numéro de sa case (0 = en haut à gauche). */
   private slotOf: number[] = []
@@ -305,6 +309,7 @@ export class ShelfScene {
       now < this.wakeUntil ||
       this.dragging ||
       this.zoom.moving() ||
+      this.launch.moving() ||
       (this.gridOn && Math.abs(this.gridScroll - this.gridLayout().targetScroll) > 0.001) ||
       this.velocity !== 0 ||
       this.position !== this.goal ||
@@ -502,6 +507,34 @@ export class ShelfScene {
   // ---------------------------------------------------------------------------
   // Mur de jaquettes
   // ---------------------------------------------------------------------------
+
+  /** La carte du jeu du centre, comme elle est dessinée (image PNG), pour que le rideau l'affiche à l'identique. */
+  selectedCard(): { gameId: string; image: string } | null {
+    const item = this.items[this.selected]
+    if (!item) return null
+    return { gameId: item.game.id, image: item.frontCanvas.toDataURL('image/png') }
+  }
+
+  /**
+   * Lancement d'un jeu (true) : les autres cartes glissent hors de l'écran, de chaque côté, et celle du jeu va à sa
+   * place de l'écran de chargement (un peu à gauche du centre, voir launchLayout.ts). false : tout revient.
+   */
+  setLaunching(on: boolean): void {
+    const now = performance.now()
+    if (on) {
+      const rect = this.selectedRect()
+      if (!rect || this.gridOn) return
+      // (l'écran du hub = l'écran : la boîte est mesurée en pixels d'écran, 1 unité 3D = 1 pixel)
+      this.launchMove = {
+        dx: window.innerWidth * (0.5 - LAUNCH_OFFSET) - (rect.left + rect.width / 2),
+        // (la carte flotte : on ajoute la hauteur de son flottement, qui est ramené à 0 pendant le lancement)
+        dy: -(window.innerHeight / 2 - (rect.top + rect.height / 2)) + (this.items[this.selected]?.float.position.y ?? 0),
+        scale: LAUNCH_COVER_WIDTH / rect.width
+      }
+    }
+    this.wake(1200)
+    this.launch.set(on ? 1 : 0, now)
+  }
 
   /** Passe au mur de jaquettes (true) ou revient au carrousel (false), avec l'animation. */
   setGridMode(on: boolean): void {
@@ -755,7 +788,7 @@ export class ShelfScene {
   }
 
   /** Rectangle à l'écran de la boîte du centre (sans son inclinaison), comme `getBoundingClientRect`. */
-  private selectedRect(): { left: number; right: number; top: number; bottom: number; width: number; height: number } | null {
+  selectedRect(): { left: number; right: number; top: number; bottom: number; width: number; height: number } | null {
     const item = this.items[this.selected]
     if (!item) return null
     item.snap.updateWorldMatrix(true, false)
@@ -998,6 +1031,10 @@ export class ShelfScene {
     // Mur de jaquettes : z = 0 carrousel, 1 mur. Chaque valeur est un mélange des deux (`mix`).
     const z = this.zoom.value(now)
     const carousel = 1 - z
+    // Lancement d'un jeu : la carte du jeu ne flotte plus, ne pivote plus, pas de reflet : elle est posée
+    // comme sur l'écran de chargement du rideau (voir launchLayout.ts)
+    const launching = this.launch.value(now)
+    const calm = 1 - launching
     const mix = (a: number, b: number): number => a + (b - a) * z
     const grid = this.gridLayout()
     if (this.gridOn || z > 0) {
@@ -1050,25 +1087,39 @@ export class ShelfScene {
       item.wrap.position.y += -60 * (1 - enter)
       item.wrap.rotation.x = 12 * DEG * (1 - enter)
 
+      // Lancement d'un jeu : les autres cartes sortent de l'écran (les plus proches d'abord), celle du jeu se pose
+      // sur sa place de l'écran de chargement
+      const launchL = this.launch.value(now)
+      if (launchL > 0 && z < 0.001) {
+        if (index === this.selected) {
+          item.root.position.x += launchL * this.launchMove.dx
+          item.root.position.y += launchL * this.launchMove.dy
+        } else {
+          const leave = SMOOTH(Math.min(1, Math.max(0, launchL * 1.5 - dist * 0.04)))
+          item.root.position.x += (offset < 0 ? -1 : 1) * leave * (this.width * 0.8 + w * 2)
+        }
+      }
+
       // Flottement de la boîte du centre (monte de 6 px et redescend, toutes les 5 s), ou survol
-      let floatY = 12 * hover
+      let floatY = 12 * hover * calm
       let snapScale = 1
       if (selected && !this.reducedMotion) {
         const since = now - item.selectedAt
         if (since < 400) snapScale = 0.93 + 0.07 * SNAP(since / 400)
         else {
           const f = ((since - 400) % 5000) / 5000
-          floatY = f < 0.5 ? 6 * EASE_IN_OUT(f / 0.5) : 6 * (1 - EASE_IN_OUT((f - 0.5) / 0.5))
+          floatY = (f < 0.5 ? 6 * EASE_IN_OUT(f / 0.5) : 6 * (1 - EASE_IN_OUT((f - 0.5) / 0.5))) * calm
         }
       }
       // (dans le mur : ni flottement, ni pop, ni inclinaison)
       item.float.position.y = mix(floatY, 0)
       item.snap.position.y = h / 2
       item.snap.scale.setScalar(mix(snapScale, 1))
+      if (launchL > 0 && index === this.selected) item.snap.scale.multiplyScalar(1 + (this.launchMove.scale - 1) * launchL)
 
       // Inclinaison qui suit la souris (boîte du centre)
-      item.box.rotation.x = selected ? -this.tiltX.value(now) * carousel : 0
-      item.box.rotation.y = (selected ? this.tiltY.value(now) : 0) * carousel
+      item.box.rotation.x = selected ? -this.tiltX.value(now) * carousel * calm : 0
+      item.box.rotation.y = (selected ? this.tiltY.value(now) : 0) * carousel * calm
 
       // Voile sombre : plus une boîte est loin du centre, plus elle est sombre (sauf survolée).
       // Dans le mur : toutes un peu voilées, sauf la boîte choisie et celle sous la souris.
@@ -1097,12 +1148,12 @@ export class ShelfScene {
         const f = (since % 4500) / 4500
         if (f < 0.35) {
           uniforms.uSheen.value = -0.7 + 1.4 * EASE_IN_OUT(f / 0.35)
-          uniforms.uSheenAlpha.value = carousel
+          uniforms.uSheenAlpha.value = carousel * calm
         }
       }
     }
     uniforms.uGlare.value.copy(this.glare)
-    uniforms.uGlareAlpha.value = this.glareOpacity.value(now) * carousel
+    uniforms.uGlareAlpha.value = this.glareOpacity.value(now) * carousel * calm
 
     // L'étagère flotte devant la lampe à lave : plus de sol ni de reflet (choix de la DA, voir docs apparence.md)
     this.renderer.clear()

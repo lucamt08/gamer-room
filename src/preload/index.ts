@@ -7,6 +7,7 @@ import { IPC } from '@shared/ipc'
 import type {
   AutoCoverResult,
   CurtainContent,
+  LavaState,
   FwsGameInfo,
   FwsStatus,
   Game,
@@ -87,6 +88,11 @@ const api = {
   showLauncher: (): Promise<void> => ipcRenderer.invoke(IPC.showLauncher),
   /** Rideau des transitions : ce qu'il doit afficher (voir main/curtain.ts). */
   onCurtainContent: (cb: (content: CurtainContent) => void) => listen(IPC.curtainContent, cb),
+  /** Lave partagée (main/lavaSync.ts) : le main demande l'état de la lave de cette fenêtre… */
+  onLavaRequest: (cb: (request: { id: number; withCard: boolean }) => void) => listen(IPC.lavaRequest, cb),
+  sendLavaState: (id: number, state: LavaState | null): void => ipcRenderer.send(IPC.lavaState, { id, state }),
+  /** …ou lui donne l'état de la lave de l'autre fenêtre. */
+  onLavaApply: (cb: (state: LavaState) => void) => listen(IPC.lavaApply, cb),
   /** L'état numéro `id` est dessiné à l'écran (voir main/paintAck.ts). */
   painted: (id: number): Promise<void> => ipcRenderer.invoke(IPC.painted, id),
   onRunningState: (cb: (state: RunningState) => void) => listen(IPC.runningState, cb),

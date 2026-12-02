@@ -27,6 +27,8 @@ import { watchRenderer } from './rendererWatch'
 
 /** Durée d'un fondu (ms). */
 const FADE_MS = 220
+/** Fondu du rideau quand sa lave prend la suite de celle du hub (lancement, retour, reprise). */
+const LAVA_FADE_MS = 550
 
 let curtain: BrowserWindow | null = null
 let state: 'hidden' | 'covering' | 'backdrop' = 'hidden'
@@ -117,7 +119,7 @@ function showContent(window: BrowserWindow, next: CurtainContent): Promise<void>
 }
 
 /** Fondu de l'opacité du rideau de `from` à `to`. */
-function fade(window: BrowserWindow, from: number, to: number): Promise<void> {
+function fade(window: BrowserWindow, from: number, to: number, ms = FADE_MS): Promise<void> {
   return new Promise((resolve) => {
     const start = Date.now()
     window.setOpacity(from)
@@ -126,7 +128,7 @@ function fade(window: BrowserWindow, from: number, to: number): Promise<void> {
         clearInterval(timer)
         return resolve()
       }
-      const t = Math.min(1, (Date.now() - start) / FADE_MS)
+      const t = Math.min(1, (Date.now() - start) / ms)
       const eased = t * t * (3 - 2 * t) // départ et arrivée en douceur
       window.setOpacity(from + (to - from) * eased)
       if (t >= 1) {
@@ -141,7 +143,7 @@ function fade(window: BrowserWindow, from: number, to: number): Promise<void> {
  * Le rideau couvre l'écran (fondu), avec ce contenu. Résolu quand il est opaque : ce qu'il y a derrière
  * ne se voit plus. `focus` : il prend aussi la main (écran de chargement : boutons, manette).
  */
-export function coverScreen(next: CurtainContent, focus = false): Promise<void> {
+export function coverScreen(next: CurtainContent, focus = false, instant = false): Promise<void> {
   return enqueue(async () => {
     const window = getCurtain()
     const hwnd = hwndOf(window)
@@ -165,7 +167,11 @@ export function coverScreen(next: CurtainContent, focus = false): Promise<void> 
       }
       wm.setTopmost(hwnd, true)
       await showContent(window, next)
-      await fade(window, 0, 1)
+      // Lancement, retour, reprise : l'écran de chargement (lave embrasée, comme celle du hub) apparaît
+      // en fondu LONG, pour que la lave du hub devienne naturellement celle du rideau
+      // `instant` : le rideau montre déjà la même lave et la même carte que le hub (lavaSync.ts) : il apparaît presque
+      // d'un coup (un fondu de 80 ms), au lieu d'un long fondu où l'on verrait deux jaquettes superposées
+      await fade(window, 0, 1, instant ? 80 : next.mode === 'launcher' ? FADE_MS : LAVA_FADE_MS)
       state = 'covering'
     } else {
       wm.setTopmost(hwnd, true)

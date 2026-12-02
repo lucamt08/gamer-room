@@ -43,6 +43,8 @@ const approach = (from: number, to: number, k: number): number => from + (to - f
 export class LavaRenderer {
   private gl: WebGL2RenderingContext | null
   private uniforms = {} as Record<(typeof UNIFORMS)[number], WebGLUniformLocation | null>
+  /** Moment où un état a été reçu d'une autre lave, pour rattraper le temps écoulé depuis (voir applyState). */
+  private catchUpFrom: number | null = null
   private frame = 0
   private last = 0
   /** Moment (ms) où la prochaine image peut être dessinée (voir MAX_FPS). */
@@ -57,6 +59,11 @@ export class LavaRenderer {
   private resolution = MAX_RESOLUTION
   private cssSize = { width: 2, height: 2 }
   private measure = { samples: [] as number[], slowSeries: 0, from: 0 }
+
+  /** Palette du thème, teinte voulue (jeu choisi) et couleur de la jaquette du jeu en cours de lancement. */
+  private base = { colors: [] as Rgb[], bg: [0, 0, 0] as Rgb, glow: [0, 0, 0] as Rgb }
+  private tintWanted = 0
+  private launchColor: Rgb | null = null
 
   // Valeurs visées, et valeurs actuelles qui glissent vers elles
   private target = { colors: [] as Rgb[], bg: [0, 0, 0] as Rgb, glow: [0, 0, 0] as Rgb, tint: [1, 1, 1] as Rgb, tintAmount: 0, energy: 0 }
@@ -103,9 +110,8 @@ export class LavaRenderer {
 
   /** Couleurs de la palette (fond, 4 gouttes, lueur de la lampe). La première fois, elles sont posées directement. */
   setPalette(background: string, lava: string[], lampGlow: string): void {
-    this.target.bg = toGl(background)
-    this.target.glow = toGl(lampGlow)
-    this.target.colors = lava.map(toGl)
+    this.base = { bg: toGl(background), glow: toGl(lampGlow), colors: lava.map(toGl) }
+    this.applyTargets()
     if (this.now.colors.length === 0) {
       this.now.bg = [...this.target.bg]
       this.now.glow = [...this.target.glow]
@@ -115,16 +121,93 @@ export class LavaRenderer {
     this.wake()
   }
 
-  /** Teinte du jeu choisi (couleur de sa jaquette), ou null pour aucune. */
-  setTint(rgb: Rgb | null): void {
-    if (rgb) this.target.tint = rgb.map((v) => v / 255) as Rgb
-    this.target.tintAmount = rgb ? 0.2 : 0
+  /**
+   * Dessine une image tout de suite, en minuscule (le shader est compilé par la carte graphique au PREMIER dessin :
+   * fait à l'avance, le rideau n'a pas de blocage quand il apparaît pour la première fois).
+   */
+  warmup(): void {
+    const gl = this.gl
+    if (!gl || this.now.colors.length < 4) return
+    const { width, height } = this.canvas
+    this.canvas.width = 8
+    this.canvas.height = 8
+    this.draw()
+    this.canvas.width = width
+    this.canvas.height = height
+    this.dirty = true
+  }
+
+  /** Temps et énergie de la lave, pour la donner à l'autre fenêtre (voir main/lavaSync.ts). */
+  getState(): { time: number; energy: number; color?: Rgb } {
+    const color = this.launchColor ? (this.launchColor.map((v) => v * 255) as Rgb) : undefined
+    return { time: this.time, energy: this.now.energy, color }
+  }
+
+  /** Reprend l'état d'une autre lave : mêmes gouttes au même endroit, même énergie (sans glissement). */
+  applyState(state: { time: number; energy: number }): void {
+    this.time = state.time
+    this.now.energy = state.energy
+    // (l'autre lave continue de bouger pendant que celle-ci attend d'être à l'écran : on rattrape au premier dessin)
+    this.catchUpFrom = performance.now()
+    this.dirty = true
     this.wake()
   }
 
+  /** Teinte du jeu choisi (couleur de sa jaquette), ou null pour aucune. */
+  setTint(rgb: Rgb | null): void {
+    if (rgb) this.target.tint = rgb.map((v) => v / 255) as Rgb
+    this.tintWanted = rgb ? 0.2 : 0
+    this.applyTargets()
+    this.wake()
+  }
+
+  /**
+   * Lancement d'un jeu : TOUTE la lave prend la palette de sa jaquette (au lieu d'une simple teinte),
+   * ou null pour revenir à la palette du thème.
+   */
+  setLaunchColor(rgb: Rgb | null, instant = false): void {
+    this.launchColor = rgb ? (rgb.map((v) => v / 255) as Rgb) : null
+    this.applyTargets()
+    // instant : pas de glissement (le rideau apparaît déjà « embrasé », dans la suite du hub)
+    if (instant && this.now.colors.length > 0) {
+      this.now.colors = this.target.colors.map((c) => [...c] as Rgb)
+      this.now.bg = [...this.target.bg] as Rgb
+      this.now.glow = [...this.target.glow] as Rgb
+      this.now.tintAmount = this.target.tintAmount
+      this.dirty = true
+    }
+    this.wake()
+  }
+
+  /** Les couleurs visées : celles du thème, ou celles de la jaquette pendant un lancement. */
+  private applyTargets(): void {
+    const launch = this.launchColor
+    if (!launch) {
+      this.target.colors = this.base.colors
+      this.target.bg = this.base.bg
+      this.target.glow = this.base.glow
+      this.target.tintAmount = this.tintWanted
+    } else {
+      // Couleur de la jaquette un peu plus vive, puis du plus sombre (loin de l'ampoule) au plus clair (le plus chaud)
+      const mean = (launch[0] + launch[1] + launch[2]) / 3
+      const vivid = launch.map((v) => Math.max(0, mean + (v - mean) * 1.45)) as Rgb
+      const peak = Math.max(vivid[0], vivid[1], vivid[2], 0.01)
+      const c = vivid.map((v) => v / peak) as Rgb
+      const scale = (k: number): Rgb => c.map((v) => v * k) as Rgb
+      this.target.colors = [scale(0.22), scale(0.62), scale(1), c.map((v) => v + (1 - v) * 0.4) as Rgb]
+      this.target.glow = scale(0.6)
+      this.target.bg = this.base.bg.map((v, j) => v * 0.5 + c[j] * 0.03) as Rgb
+      this.target.tintAmount = 0
+    }
+  }
+
   /** Lancement d'un jeu : la lave s'illumine et accélère (1), puis se calme (0). */
-  setEnergy(energy: number): void {
+  setEnergy(energy: number, instant = false): void {
     this.target.energy = energy
+    if (instant) {
+      this.now.energy = energy
+      this.dirty = true
+    }
     this.wake()
   }
 
@@ -192,6 +275,10 @@ export class LavaRenderer {
     }
     // Prochaine image dans 16,7 ms (sans prendre de retard qui s'accumule, ni rattraper d'un coup après une pause)
     this.nextDraw = Math.max(this.nextDraw + DRAW_INTERVAL_MS, timestamp + DRAW_INTERVAL_MS * 0.5)
+    if (this.catchUpFrom !== null) {
+      this.time += ((performance.now() - this.catchUpFrom) / 1000) * (this.motion === 'slow' ? 0.2 : 0.5) * (1 + this.now.energy * 2.5)
+      this.catchUpFrom = null
+    }
     const frameMs = timestamp - this.last
     const dt = Math.min(0.1, frameMs / 1000)
     this.last = timestamp
@@ -205,7 +292,8 @@ export class LavaRenderer {
   /** Fait avancer le temps et glisser les valeurs. Renvoie true s'il faut continuer à animer. */
   private step(dt: number): boolean {
     const { now, target } = this
-    const k = 1 - Math.exp(-dt * 1.2)
+    // Les couleurs glissent plus vite pendant un lancement (la lave « s'embrase » en une ou deux secondes)
+    const k = 1 - Math.exp(-dt * (this.launchColor ? 3.2 : 1.2))
     now.colors = now.colors.map((c, i) => c.map((v, j) => approach(v, target.colors[i][j], k)) as Rgb)
     now.bg = now.bg.map((v, j) => approach(v, target.bg[j], k)) as Rgb
     now.glow = now.glow.map((v, j) => approach(v, target.glow[j], k)) as Rgb
@@ -215,7 +303,7 @@ export class LavaRenderer {
 
     if (this.motion === 'still') {
       // Fond fixe : on dessine seulement tant que les couleurs changent encore
-      const settling = Math.abs(now.tintAmount - target.tintAmount) > 0.002 ||
+      const settling = Math.abs(now.tintAmount - target.tintAmount) > 0.002 || Math.abs(now.energy - target.energy) > 0.002 ||
         now.colors.some((c, i) => c.some((v, j) => Math.abs(v - target.colors[i][j]) > 0.002))
       return settling
     }

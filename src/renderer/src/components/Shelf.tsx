@@ -19,6 +19,8 @@ import {
   WHEEL_FLICK_SPEED
 } from '../input/useMomentum'
 import { ShelfScene } from '../shelf3d/ShelfScene'
+import { registerShelfRect } from './coverFlight'
+import { registerCardProvider, registerCardRectProvider } from '../lava/lavaSync'
 import { currentPalette, onPaletteChange } from '../theme/theme'
 import { hexToRgb, type Palette } from '../theme/palettes'
 
@@ -52,6 +54,8 @@ interface Props {
   onGridPick: (index: number) => void
   /** Ctrl + molette : true = passer au mur (dézoomer), false = revenir au carrousel. */
   onZoom: (out: boolean) => void
+  /** Un jeu se lance (ou reprend) : les autres cartes sortent de l'écran, celle du jeu va sur la gauche (ShelfScene.setLaunching). */
+  launching: boolean
   /** Nombre de colonnes du mur, à chaque changement de taille de la fenêtre. */
   onGridColumns: (columns: number) => void
 }
@@ -71,6 +75,7 @@ const Shelf = forwardRef<HTMLDivElement, Props>(function Shelf(
     gridOrder,
     onGridPick,
     onZoom,
+    launching,
     onGridColumns
   },
   ref
@@ -112,10 +117,18 @@ const Shelf = forwardRef<HTMLDivElement, Props>(function Shelf(
       columnsChanged.current(shelf.gridColumns)
     }
     resize()
+    // La fiche d'un jeu fait voyager sa jaquette depuis (et vers) la boîte du centre (coverFlight.ts)
+    const stopFlight = registerShelfRect(() => shelf.selectedRect())
+    // Au lancement, le rideau reçoit la carte du jeu telle qu'elle est dessinée ici (lava/lavaSync.ts)
+    const stopCard = registerCardProvider(() => shelf.selectedCard())
+    const stopRect = registerCardRectProvider(() => shelf.selectedRect())
     const observer = new ResizeObserver(resize)
     observer.observe(stage.current)
     return () => {
       stopPalette()
+      stopFlight()
+      stopCard()
+      stopRect()
       observer.disconnect()
       shelf.dispose()
       scene.current = null
@@ -146,6 +159,11 @@ const Shelf = forwardRef<HTMLDivElement, Props>(function Shelf(
     target.current = selectedIndex
     scene.current?.setSelected(selectedIndex)
   }, [selectedIndex, empty])
+
+  // Lancement d'un jeu : les autres cartes s'en vont, celle du jeu se place pour l'écran de chargement
+  useEffect(() => {
+    scene.current?.setLaunching(launching)
+  }, [launching, empty])
 
   // Mur de jaquettes : ordre des cases (avant les jeux : la scène en a besoin pour se placer), puis le mode
   useEffect(() => {

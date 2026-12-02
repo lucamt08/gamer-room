@@ -20,6 +20,7 @@ import { useGamepad } from '../input/useGamepad'
 import { useKeyboard } from '../input/useKeyboard'
 import { usePaintAck } from '../usePaintAck'
 import LoadingScreen from './LoadingScreen'
+import LavaBackground from '../lava/LavaBackground'
 import LauncherPanel, { useLauncherPanel } from './LauncherPanel'
 
 /** Durée du fondu de sortie du noir (comme FADE_MS de main/curtain.ts et .curtain-dark-out). */
@@ -98,9 +99,25 @@ export default function CurtainApp() {
     acceleration: DEFAULT_SCROLL_SETTINGS.gamepadAcceleration
   })
 
-  if (!content) return null
+  // La lave du rideau est créée UNE fois (au démarrage de l'appli, avec le shader déjà préparé) et ne disparaît plus :
+  // l'écran de chargement s'affiche par-dessus. Elle ne se dessine QUE quand le rideau est vraiment visible :
+  // pas avant son premier affichage, pas figée derrière le jeu (still), pas sous le noir (dark), pas caché.
+  const [visible, setVisible] = useState(document.visibilityState === 'visible')
+  useEffect(() => {
+    const update = (): void => setVisible(document.visibilityState === 'visible')
+    document.addEventListener('visibilitychange', update)
+    return () => document.removeEventListener('visibilitychange', update)
+  }, [])
+  const lavaDrawing = visible && !!content && !content.still && !content.dark
+  const lava = (
+    <div className="curtain-lava">
+      <LavaBackground active={lavaDrawing} motion="normal" game={game} launching={!!content} instant warm />
+    </div>
+  )
+  if (!content) return lava
   return (
     <>
+      {lava}
       <LoadingScreen
         game={game}
         phase={phase}
@@ -109,6 +126,8 @@ export default function CurtainApp() {
         storeUpdating={live && !!running.storeUpdating}
         text={curtainText(content, game)}
         still={content.still}
+        lava
+        contentKey={content}
         onTop
         onCancel={() => (content.mode === 'launcher' ? window.api.closeLauncherPanel() : window.api.killGame())}
       />

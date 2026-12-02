@@ -206,7 +206,8 @@ void main() {
   for (int i = 0; i < N; i++) {
     float fi = float(i);
     vec3 c = center(fi, T, asp);
-    float size = 0.55 + 0.3 * h(fi * 7.9 + 21.7);   // taille de la goutte
+    // (au lancement d'un jeu, E monte vers 1 : les gouttes grossissent et finissent par envahir tout l'écran)
+    float size = (0.55 + 0.3 * h(fi * 7.9 + 21.7)) * (1.0 + 1.3 * E * E);   // taille de la goutte
     LK[i] = size * 0.9;
     for (int j = 0; j < L; j++) {
       float fj = float(j), seed = fi * 7.13 + fj * 3.71;

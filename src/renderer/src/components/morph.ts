@@ -94,12 +94,14 @@ function setHubReceded(): void {
 }
 
 /** Ouverture d'une fenêtre (`el` = la boîte de la fenêtre, déjà à sa place finale). */
-export function morphIn(el: HTMLElement): void {
+export function morphIn(el: HTMLElement, plain = false): void {
   openCount++
   setHubReceded()
   // Déjà en train de s'ouvrir : React (mode développement) refait l'ouverture une 2e fois pour tester, on ignore
   if (el.getAnimations().length > 0) return
   const trigger = takeTrigger()
+  // `plain` : la fenêtre gère elle-même son apparition (ex. la fiche d'un jeu, où la jaquette voyage : coverFlight.ts)
+  if (plain) return
   if (reducedMotion()) return
   const content = Array.from(el.children) as HTMLElement[]
   if (!trigger) {
@@ -135,7 +137,7 @@ export function morphIn(el: HTMLElement): void {
  * Fermeture : appelée au moment où React retire la fenêtre (`root` = ce qui est retiré, ex. le fond sombre
  * avec la fenêtre dedans ; `el` = la boîte de la fenêtre). Une copie inerte joue l'animation de retour.
  */
-export function morphOut(root: HTMLElement, el: HTMLElement): void {
+export function morphOut(root: HTMLElement, el: HTMLElement, flight?: (ghost: HTMLElement) => Promise<void>): void {
   openCount = Math.max(0, openCount - 1)
   setHubReceded()
   if (!root.isConnected) return
@@ -150,11 +152,18 @@ export function morphOut(root: HTMLElement, el: HTMLElement): void {
       setHubReceded()
       return
     }
-    playClose(ghost, rootRect, elRect, root, el)
+    playClose(ghost, rootRect, elRect, root, el, flight)
   })
 }
 
-function playClose(ghost: HTMLElement, rootRect: DOMRect, elRect: DOMRect, root: HTMLElement, el: HTMLElement): void {
+function playClose(
+  ghost: HTMLElement,
+  rootRect: DOMRect,
+  elRect: DOMRect,
+  root: HTMLElement,
+  el: HTMLElement,
+  flight?: (ghost: HTMLElement) => Promise<void>
+): void {
   const trigger = origins.get(el)
   origins.delete(el)
   const restoreTrigger = (): void => {
@@ -175,6 +184,13 @@ function playClose(ghost: HTMLElement, rootRect: DOMRect, elRect: DOMRect, root:
     pointerEvents: 'none'
   })
   document.body.appendChild(ghost)
+  // Fermeture « sur mesure » de la fenêtre (ex. la jaquette qui retourne sur l'étagère) : elle anime la copie
+  if (flight) {
+    ghost.animate([{}, { background: 'rgba(0, 0, 0, 0)', backdropFilter: 'none' }], { duration: 380, easing: 'ease-out', fill: 'forwards' })
+    const done = (): void => ghost.remove()
+    flight(ghost).then(done, done)
+    return
+  }
   // La copie de la fenêtre dans la copie du fond (même chemin d'enfants que l'original)
   const ghostEl = root === el ? ghost : findSame(root, el, ghost)
 
@@ -183,14 +199,26 @@ function playClose(ghost: HTMLElement, rootRect: DOMRect, elRect: DOMRect, root:
     restoreTrigger()
   }
   if (ghost !== ghostEl) {
-    ghost.animate([{}, { background: 'rgba(0, 0, 0, 0)', backdropFilter: 'none' }], { duration: 380, easing: 'ease-out', fill: 'forwards' })
+    ghost.animate([{}, { background: 'rgba(0, 0, 0, 0)', backdropFilter: 'none' }], { duration: 500, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' })
   }
-  for (const child of Array.from(ghostEl.children)) {
-    child.animate([{ opacity: 1 }, { opacity: 0, filter: 'blur(6px)' }], { duration: 140, fill: 'forwards' })
+  // Le contenu s'estompe PENDANT que la bulle rétrécit (il rapetisse avec elle, de plus en plus flou) :
+  // avant, il disparaissait en 0,14 s et on voyait une bulle vide se refermer
+  const fadeContent = (duration: number): void => {
+    for (const child of Array.from(ghostEl.children)) {
+      child.animate(
+        [
+          { opacity: 1, filter: 'blur(0px)' },
+          { opacity: 0.85, filter: 'blur(3px)', offset: 0.35 },
+          { opacity: 0, filter: 'blur(12px)' }
+        ],
+        { duration, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' }
+      )
+    }
   }
 
   const target = trigger && trigger.isConnected && trigger.offsetWidth > 0 ? trigger.getBoundingClientRect() : null
   if (!target) {
+    fadeContent(200)
     ghostEl
       .animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(0.94)', filter: 'blur(6px)' }], {
         duration: 260,
@@ -200,13 +228,17 @@ function playClose(ghost: HTMLElement, rootRect: DOMRect, elRect: DOMRect, root:
       .finished.then(finish, finish)
     return
   }
-  const curve = springCurve(0)
-  const duration = curve.length * (1000 / 60) * 0.8
+  // La bulle rétrécit tout de suite vers le bouton, en ralentissant à l'arrivée (1 = fenêtre, 0 = bouton).
+  // (on ne rejoue pas la courbe d'ouverture à l'envers : la fenêtre resterait grande la moitié du temps)
+  const steps = 28
+  const curve = Array.from({ length: steps + 1 }, (_, i) => Math.pow(1 - i / steps, 2.6))
+  const duration = 533
   // Le bouton réapparaît pendant que la bulle rentre dedans
-  window.setTimeout(restoreTrigger, duration * 0.55)
+  window.setTimeout(restoreTrigger, duration * 0.7)
+  fadeContent(380)
   ghostEl
     .animate(
-      [...bubbleFrames(target, elRect, curve)].reverse().map((frame, i, all) => ({
+      bubbleFrames(target, elRect, curve).map((frame, i, all) => ({
         ...frame,
         opacity: i === all.length - 1 ? 0 : 1
       })),
