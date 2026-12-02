@@ -7,9 +7,10 @@
 // fenêtres attend le joueur (connexion, mise à jour, question…), le processus principal le devine
 // (`waiting`, voir watchForBlockers) : le message change et « Afficher le launcher » est mis en avant
 // (bouton A de la manette, ou Entrée).
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import type { Game, RunningState } from '@shared/types'
 import { shouldSkipLauncher, storeName } from '@shared/launch'
+import { takeCardRect, useLaunchCard } from '../lava/lavaSync'
 
 interface Props {
   game: Game | undefined
@@ -26,8 +27,15 @@ interface Props {
   still?: boolean
   /** Au-dessus de tout, opaque tout de suite (rideau, retour d'une partie). */
   onTop?: boolean
+  /** Change à chaque nouveau contenu du rideau : c'est là que la jaquette part de la place de la carte du hub. */
+  contentKey?: unknown
   /** Texte à la place de celui de l'étape (ex. « Reprise de … »). */
   text?: string
+  /**
+   * Rideau : la lave embrasée aux couleurs de la jaquette est dessinée derrière (CurtainApp.tsx, une seule fois pour
+   * toute l'appli), au lieu de la jaquette floutée : le fond de cet écran est donc transparent.
+   */
+  lava?: boolean
   onCancel: () => void
 }
 
@@ -66,8 +74,32 @@ export default function LoadingScreen({
   still,
   onTop,
   text,
+  lava = false,
+  contentKey,
   onCancel
 }: Props) {
+  // La jaquette du rideau commence EXACTEMENT là où la carte du hub était (même si les deux mises en page diffèrent de
+  // quelques pixels), puis glisse doucement à sa place : c'est le glissement qui absorbe l'écart, pas un saut
+  const cardImage = useRef<HTMLImageElement>(null)
+  useLayoutEffect(() => {
+    const img = cardImage.current
+    const from = takeCardRect()
+    if (!img || !from || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const to = img.getBoundingClientRect()
+    if (to.width < 10) return
+    const dx = from.left - to.left
+    const dy = from.top - to.top
+    const sx = from.width / to.width
+    if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5 && Math.abs(sx - 1) < 0.005) return
+    img.style.transformOrigin = '0 0'
+    img.animate(
+      [{ transform: `translate(${dx}px, ${dy}px) scale(${sx}, ${from.height / to.height})` }, { transform: 'none' }],
+      { duration: 550, delay: 120, easing: 'cubic-bezier(0.45, 0, 0.2, 1)', fill: 'backwards' }
+    )
+  }, [contentKey])
+
+  // La carte telle que le hub l'a dessinée (rideau, au lancement) : même cadre en verre, mêmes coins, pas de fausse jaquette
+  const hubCard = useLaunchCard(game?.id)
   const coverUrl = game?.coverFile ? `cover://img/${encodeURIComponent(game.coverFile)}` : null
   // Fondu d'entrée seulement si l'écran apparaît au clic sur « Jouer » (décidé une fois, à l'apparition :
   // une animation qui redémarre plus tard rendrait l'écran transparent et laisserait voir l'étagère)
@@ -77,18 +109,26 @@ export default function LoadingScreen({
 
   return (
     <div
-      className={`loading-screen${intro ? ' loading-intro' : ''}${still ? ' loading-still' : ''}${onTop ? ' splash-screen' : ''}`}
+      className={`loading-screen${lava ? ' loading-lava' : ''}${intro ? ' loading-intro' : ''}${still ? ' loading-still' : ''}${onTop ? ' splash-screen' : ''}`}
       role="status"
       aria-live="polite"
     >
       {/* Fond : la jaquette floutée et agrandie */}
-      {coverUrl && <div className="loading-bg" style={{ backgroundImage: `url("${coverUrl}")` }} />}
+      {!lava && coverUrl && <div className="loading-bg" style={{ backgroundImage: `url("${coverUrl}")` }} />}
 
       <div className="loading-content">
-        <div className="loading-cover">
-          {coverUrl ? <img src={coverUrl} alt="" /> : <span>{game?.name.charAt(0) ?? '?'}</span>}
-          <div className="loading-shine" />
-        </div>
+        {lava && hubCard ? (
+          <div className="loading-cover loading-cover-card">
+            <img ref={cardImage} src={hubCard} alt="" />
+          </div>
+        ) : (
+          <div className="loading-cover">
+            {coverUrl ? <img src={coverUrl} alt="" /> : <span>{game?.name.charAt(0) ?? '?'}</span>}
+            <div className="loading-shine" />
+          </div>
+        )}
+        {/* Tout sous la jaquette : elle reste pile à sa place (un peu à gauche du centre, voir launchLayout.ts) */}
+        <div className="loading-info">
         <h2 className="loading-title">{game?.name ?? 'Jeu'}</h2>
         <div className="loading-bar">
           {updating ? (
@@ -118,6 +158,7 @@ export default function LoadingScreen({
             </button>
           </div>
         )}
+        </div>
       </div>
     </div>
   )

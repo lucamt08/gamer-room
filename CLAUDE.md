@@ -41,7 +41,7 @@ src/main/          Processus principal (Node). Un fichier = une responsabilité.
   steam*.ts          Steam : bibliothèque, temps de jeu, succès, installations, fiches
   pcGames/           « + Jeux de ce PC » : un fichier par launcher (Epic, Battle.net, Riot, GOG) + détection générale
 src/preload/       contextBridge → window.api (fonctions IPC explicites uniquement)
-src/renderer/      Interface React : App.tsx, components/, input/ (clavier + manette), shelf3d/ (étagère three.js)
+src/renderer/      Interface React : App.tsx, components/, input/ (clavier + manette), shelf3d/ (étagère three.js), lava/ (fond lampe à lave), theme/ (palettes)
 src/shared/        Types et règles communs au main et à l'interface (types.ts, ipc.ts, launch.ts, libraries.ts…)
 docs/              Doc pour les humains (VitePress) : fonctionnalites/, decisions/ (le « pourquoi »), glossaire.md
 scripts/docs-check.mjs  Pages de docs/ à relire pour des fichiers modifiés
@@ -59,6 +59,9 @@ exposition dans `preload/index.ts` → utilisation via `window.api.xxx()`.
 - Sécurité Electron : `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`. Ne jamais exposer
   `ipcRenderer` ou Node directement à l'interface.
 - Tout nouveau code Win32 va dans `windowManager.ts`.
+- **Couleurs** : jamais en dur. Elles viennent de la palette (`theme/palettes.ts`) via `var(--accent)`,
+  `rgba(var(--accent-rgb), …)`, `rgba(var(--glass-rgb), …)`. Fenêtre ou menu = verre (`.glass`), ouverte depuis son
+  bouton (`morph.ts`, déjà fait par `Modal.tsx`). Détails : `docs/fonctionnalites/apparence.md`.
 - **Toujours une solution générale** : l'appli tourne sur d'autres PC (dossiers différents). Ne jamais coder un chemin
   en dur : lire où sont les choses dans les fichiers / le registre du launcher, comme les modules de `pcGames/`.
 - Le hub couvre TOUT l'écran, tout le temps (Chromium le raccourcit d'1 pixel avec une barre des tâches en masquage

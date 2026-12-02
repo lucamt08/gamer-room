@@ -40,7 +40,8 @@ import { ensureLaunchInfo, updateGame } from './library'
 import { removeRunAsAdmin } from './compatFlags'
 import { fixNameIfFromLauncher, forgetAntiCheatExe, isInside, learnFromGameWindow, samePath } from './launchLearning'
 import { bringHubToFront, getHub, showHubFullscreen } from './hub'
-import { bringCurtainToFront, coverScreen, liftCurtain, onBackdropFocused, setCurtainTopmost, syncBackdrop } from './curtain'
+import { transferLava } from './lavaSync'
+import { bringCurtainToFront, coverScreen, getCurtainWindow, liftCurtain, onBackdropFocused, setCurtainTopmost, syncBackdrop } from './curtain'
 import { newPaintRequest } from './paintAck'
 import {
   closeLauncherPanel,
@@ -216,6 +217,11 @@ function isSlowStart(game: Game): boolean {
   return game.launchKind === 'launcher' || launchedByStore(game)
 }
 
+/** Durée (ms) de l'animation de lancement dans le hub (la lave qui s'embrase), avant l'écran de chargement. */
+const IGNITION_MS = 1700
+/** Pareil quand on appuie sur « Reprendre le jeu » (un peu plus court : le joueur veut reprendre). */
+const RESUME_IGNITION_MS = 1000
+
 /** Prévient l'interface de l'état du lancement. */
 function sendState(s: Session, extra: Partial<RunningState> = {}): void {
   notify({
@@ -242,7 +248,15 @@ export async function launchGame(gameToLaunch: Game): Promise<void> {
   // Le rideau couvre l'écran avec l'écran de chargement (fondu), puis le hub se cache derrière lui.
   // Il reste devant tout pendant le lancement : aucun launcher ne doit apparaître (voir setShield)
   notify({ running: true, gameId: gameToLaunch.id, phase: 'starting', game: gameToLaunch })
-  await coverScreen({ mode: 'launch', game: gameToLaunch }, true)
+  // Avant le rideau : l'animation de lancement se joue dans le hub (l'interface s'estompe, la lave prend les
+  // couleurs de la jaquette et envahit l'écran, voir lava/). Sans cette pause, l'écran de chargement couvrait
+  // tout en 0,2 s et on ne voyait rien.
+  const hubShown = !!getHub()?.isVisible() && !getHub()?.isMinimized()
+  // La carte du jeu (image lourde) part tout de suite : le rideau la décode pendant que le hub joue son animation
+  if (hubShown) void transferLava(getHub(), getCurtainWindow(), true)
+  if (hubShown) await new Promise((resolve) => setTimeout(resolve, IGNITION_MS))
+  if (hubShown) await transferLava(getHub(), getCurtainWindow()) // la lave du rideau = celle du hub, au même point
+  await coverScreen({ mode: 'launch', game: gameToLaunch }, true, hubShown)
   // Panneau du launcher ouvert (installation d'un autre jeu) : sa fenêtre est « collée » dans le hub, elle
   // disparaîtrait avec lui. On la rend au launcher, rangée derrière (sous le rideau, rien ne se voit).
   closeLauncherPanel(true, false, false)
@@ -963,6 +977,7 @@ async function returnToHub(state: RunningState, game: Game | null): Promise<void
   try {
     releaseShield()
     await coverScreen({ mode: 'return', game })
+    await transferLava(getCurtainWindow(), getHub())
     bringHubToFront()
     const painted = newPaintRequest(1_000)
     notify({ ...state, paintId: painted.id })
@@ -990,6 +1005,7 @@ export function openHubDuringGame(): void {
     try {
       await coverScreen({ mode: 'return', game: s.game })
       if (session !== s) return
+      await transferLava(getCurtainWindow(), getHub()) // le hub arrive avec la lave du rideau, puis elle se calme
       showHubFullscreen(true)
       const painted = newPaintRequest(1_000)
       sendState(s, { paintId: painted.id })
@@ -1288,9 +1304,16 @@ function startProcessWatch(s: Session): void {
 export function resumeGame(): void {
   const s = session
   if (!s || s.phase !== 'playing') return
-  setGamePaused(false) // le jeu avait été figé pendant que le carrousel était par-dessus
+  // Hub à l'écran : la lave s'embrase d'abord (comme au lancement), puis le rideau prend la suite
+  const hub = getHub()
+  const fromHub = !!hub?.isVisible() && hub.isFocused()
+  if (fromHub) void transferLava(hub, getCurtainWindow(), true) // (la carte part tôt, voir launchGame)
   void (async () => {
-    await coverScreen({ mode: 'resume', game: s.game })
+    if (fromHub) await new Promise((resolve) => setTimeout(resolve, RESUME_IGNITION_MS))
+    if (session !== s) return
+    setGamePaused(false) // le jeu avait été figé pendant que le carrousel était par-dessus
+    if (fromHub) await transferLava(hub, getCurtainWindow())
+    await coverScreen({ mode: 'resume', game: s.game }, false, fromHub)
     if (session !== s) return
     // Jeu en plein écran fenêtré forcé : il a pu reprendre sa taille en se réduisant, on le remet
     if (s.gameWindow && s.game.forceFullscreen && !wm.isBorderlessFullscreen(s.gameWindow)) {

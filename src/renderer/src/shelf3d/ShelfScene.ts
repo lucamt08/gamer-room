@@ -4,46 +4,45 @@
 // à chaque image, et l'appli ramait sur les grands écrans rapides (174 Hz). Ici, tout est envoyé à la
 // carte graphique : le processeur ne fait plus que quelques calculs de position par image.
 //
-// Le rendu reproduit l'ancien CSS (mêmes tailles, même perspective, mêmes animations) :
+// Chaque jeu est une CARTE EN VERRE (plus une boîte de jeu) : une plaque aux coins arrondis, comme les boutons et
+// les fenêtres de l'appli, avec la jaquette posée dedans (dessinée par textures.ts) :
 //  - le jeu sélectionné au centre, de face et agrandi ; les autres de chaque côté, tournés vers le centre,
-//  - la boîte du centre flotte, un éclat de brillance la balaie, elle pivote pour suivre la souris,
-//  - une lueur aux couleurs de la jaquette derrière elle, des ombres douces, un reflet sur le sol.
+//  - la carte du centre flotte, un éclat de brillance la balaie, elle pivote pour suivre la souris,
+//  - une lueur aux couleurs de la jaquette derrière elle, des ombres douces (pas de sol : l'étagère flotte
+//    devant la lampe à lave, voir lava/).
+// (Dans le code, une carte s'appelle encore souvent « boîte » : c'était des boîtes de jeu avant.)
 //
 // Unités : 1 unité 3D = 1 pixel d'écran (sur le plan de l'écran), comme le CSS d'avant.
 // Repère : x vers la droite, y vers le HAUT (inverse du CSS), z vers nous. L'origine est le point de fuite.
 
 import {
-  BoxGeometry,
-  CustomBlending,
   Group,
   Mesh,
   MeshBasicMaterial,
-  OrthographicCamera,
   PerspectiveCamera,
   PlaneGeometry,
   Raycaster,
   Scene,
   ShaderMaterial,
-  SrcAlphaFactor,
   Vector2,
   Vector3,
   WebGLRenderer,
-  ZeroFactor,
   type Material,
   type Texture
 } from 'three'
 import type { Game } from '@shared/types'
 import { cubicBezier, EASE_IN_OUT, EASE_OUT, Tween } from './tween'
+import { LAUNCH_COVER_WIDTH, LAUNCH_OFFSET } from '../launchLayout'
 import {
+  CARD_RADIUS,
   coverUrl,
   createAmbientTexture,
   createFrontCanvas,
-  createGradientTexture,
   createShadowTexture,
-  createSpineTexture,
   drawFront,
   isNewGame,
-  toTexture
+  toTexture,
+  type Rgb
 } from './textures'
 
 /** Distance de la « caméra » (comme `perspective: 1300px` en CSS). */
@@ -115,7 +114,6 @@ interface Item {
   mesh: Mesh
   frontCanvas: HTMLCanvasElement
   frontTexture: Texture
-  spineTexture: Texture
   frontMaterial: MeshBasicMaterial
   shadow: Mesh // ombre normale
   glow: Mesh // ombre + halo bleu de la boîte du centre
@@ -170,9 +168,6 @@ export class ShelfScene {
   private tilting = false
   private glare = new Vector2(0.3, 0.15)
   private overlay: Mesh<PlaneGeometry, ShaderMaterial>
-  private fadeScene = new Scene()
-  private fadeCamera = new OrthographicCamera(-1, 1, 1, -1, 0, 1)
-  private fade: Mesh<PlaneGeometry, ShaderMaterial>
   private raycaster = new Raycaster()
   private frame = 0
   private firstGames = true
@@ -183,6 +178,9 @@ export class ShelfScene {
   // Mur de jaquettes (voir GRID_SCALE plus haut)
   /** 0 = carrousel, 1 = mur, entre les deux pendant le passage. */
   private zoom = new Tween(0, ZOOM_MS, SMOOTH)
+  /** Lancement d'un jeu : 0 = étagère normale, 1 = les autres cartes sont parties, celle du jeu est sur la gauche (setLaunching). */
+  private launch = new Tween(0, 1000, SMOOTH)
+  private launchMove = { dx: 0, dy: 0, scale: 1 }
   private gridOn = false
   /** Place de chaque jeu dans le mur : slotOf[numéro du jeu] = numéro de sa case (0 = en haut à gauche). */
   private slotOf: number[] = []
@@ -196,15 +194,17 @@ export class ShelfScene {
   private boxH = 300
   private boxD = 28
   private stageH = 400
+  /** Place au-dessus de la zone des cartes, en haut du canvas (voir TOP_ROOM dans Shelf.tsx). */
+  private topRoom = 0
   private floorY = 0
-  private boxGeometry = new BoxGeometry(1, 1, 1)
   private frontGeometry = new PlaneGeometry(1, 1)
   private shadowGeometry = new PlaneGeometry(1, 1)
   private shadowTexture: Texture | null = null
   private glowTexture: Texture | null = null
-  private topMaterial = new MeshBasicMaterial({ map: createGradientTexture('#2b313c', '#12151b') })
-  private bottomMaterial = new MeshBasicMaterial({ map: createGradientTexture('#12151b', '#2b313c') })
-  private backMaterial = new MeshBasicMaterial({ color: 0x0b0d12 })
+  /** Couleur du halo (r, g, b de 0 à 255), celle de la palette choisie. */
+  private glowRgb: Rgb = [255, 122, 69]
+  /** Couleur du verre des cartes (r, g, b de 0 à 255), celle de la palette choisie. */
+  private glassRgb: Rgb = [40, 20, 30]
 
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new WebGLRenderer({
@@ -228,7 +228,8 @@ export class ShelfScene {
           uSheen: { value: 0 },
           uSheenAlpha: { value: 0 },
           uGlare: { value: new Vector2(0.3, 0.15) },
-          uGlareAlpha: { value: 0 }
+          uGlareAlpha: { value: 0 },
+          uRadius: { value: CARD_RADIUS }
         },
         vertexShader: /* glsl */ `
           varying vec2 vUv;
@@ -242,6 +243,7 @@ export class ShelfScene {
           uniform float uSheenAlpha;
           uniform vec2 uGlare;
           uniform float uGlareAlpha;
+          uniform float uRadius;
           varying vec2 vUv;
           void main() {
             // Position en pixels, depuis le coin en haut à gauche (comme en CSS)
@@ -256,41 +258,14 @@ export class ShelfScene {
             float radius = length(max(g, uSize - g));
             float d = length(p - g) / radius;
             float glare = d < 0.3 ? mix(0.5, 0.08, d / 0.3) : mix(0.08, 0.0, clamp((d - 0.3) / 0.3, 0.0, 1.0));
-            gl_FragColor = vec4(1.0, 1.0, 1.0, clamp(sheen + glare * 0.55 * uGlareAlpha, 0.0, 1.0));
+            // Rien hors de la carte (coins arrondis)
+            vec2 q = abs(p - uSize * 0.5) - uSize * 0.5 + uRadius;
+            float inside = 1.0 - smoothstep(-0.75, 0.75, length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - uRadius);
+            gl_FragColor = vec4(1.0, 1.0, 1.0, clamp(sheen + glare * 0.55 * uGlareAlpha, 0.0, 1.0) * inside);
           }`
       })
     )
     this.overlay.renderOrder = 10
-
-    // Reflet sur le sol : on dessine l'étagère à l'envers sous le sol, puis ce rectangle
-    // l'efface progressivement vers le bas (il multiplie l'image déjà dessinée par un dégradé)
-    this.fade = new Mesh(
-      new PlaneGeometry(2, 2),
-      new ShaderMaterial({
-        transparent: true,
-        depthTest: false,
-        depthWrite: false,
-        blending: CustomBlending,
-        blendSrc: ZeroFactor,
-        blendDst: SrcAlphaFactor,
-        blendSrcAlpha: ZeroFactor,
-        blendDstAlpha: SrcAlphaFactor,
-        uniforms: { uFloor: { value: 0 }, uLength: { value: 1 }, uStrength: { value: 1 } },
-        vertexShader: /* glsl */ `
-          void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }`,
-        fragmentShader: /* glsl */ `
-          uniform float uFloor;  // hauteur du sol, en pixels depuis le bas du canvas
-          uniform float uLength; // hauteur sur laquelle le reflet disparaît
-          uniform float uStrength; // 1 = reflet normal, 0 = plus de reflet (passage au mur de jaquettes)
-          void main() {
-            float below = uFloor - gl_FragCoord.y;
-            float a = below < 0.0 ? 0.0 : 0.38 * uStrength * clamp(1.0 - below / uLength, 0.0, 1.0);
-            gl_FragColor = vec4(0.0, 0.0, 0.0, a);
-          }`
-      })
-    )
-    this.fade.frustumCulled = false
-    this.fadeScene.add(this.fade)
 
     this.ensureLoop()
   }
@@ -334,6 +309,7 @@ export class ShelfScene {
       now < this.wakeUntil ||
       this.dragging ||
       this.zoom.moving() ||
+      this.launch.moving() ||
       (this.gridOn && Math.abs(this.gridScroll - this.gridLayout().targetScroll) > 0.001) ||
       this.velocity !== 0 ||
       this.position !== this.goal ||
@@ -366,13 +342,17 @@ export class ShelfScene {
   // Taille
   // ---------------------------------------------------------------------------
 
-  /** Taille du canvas (px), hauteur de la zone des boîtes et largeur d'une boîte (comme `--box-width`). */
-  setSize(width: number, height: number, stageHeight: number, boxWidth: number): void {
+  /**
+   * Taille du canvas (px), hauteur de la zone des cartes, largeur d'une carte (comme `--box-width`), et place
+   * laissée au-dessus de la zone des cartes en haut du canvas (`topRoom`).
+   */
+  setSize(width: number, height: number, stageHeight: number, boxWidth: number, topRoom = 0): void {
     this.wake()
     const boxChanged = boxWidth !== this.boxW
     this.width = Math.max(1, width)
     this.height = Math.max(1, height)
     this.stageH = stageHeight
+    this.topRoom = topRoom
     this.boxW = boxWidth
     this.boxH = boxWidth * 1.5
     this.boxD = boxWidth * 0.14
@@ -380,9 +360,9 @@ export class ShelfScene {
     this.renderer.setSize(this.width, this.height, false)
 
     // Caméra : même perspective qu'en CSS, avec le point de fuite à 50 % de la largeur
-    // et 40 % de la hauteur de la zone des boîtes (`perspective-origin: 50% 40%`)
+    // et 40 % de la hauteur de la zone des cartes (`perspective-origin: 50% 40%`), sous la place du haut
     const vx = this.width / 2
-    const vy = stageHeight * 0.4
+    const vy = topRoom + stageHeight * 0.4
     const near = 10
     const far = 6000
     const k = near / PERSPECTIVE
@@ -390,21 +370,55 @@ export class ShelfScene {
     this.camera.projectionMatrix.makePerspective(-vx * k, (this.width - vx) * k, vy * k, (vy - this.height) * k, near, far)
     this.camera.projectionMatrixInverse.copy(this.camera.projectionMatrix).invert()
     this.camera.updateMatrixWorld()
-    this.floorY = vy - stageHeight
+    this.floorY = vy - topRoom - stageHeight
 
-    // Reflet : il s'efface sur 42 % de la hauteur de la zone des boîtes (comme avant)
-    const ratio = this.renderer.getPixelRatio()
-    this.fade.material.uniforms.uFloor.value = (this.height - stageHeight - 2) * ratio
-    this.fade.material.uniforms.uLength.value = stageHeight * 0.42 * ratio
 
     if (boxChanged) this.rebuildSizes()
+  }
+
+  /** Halo de la boîte du centre : ombre + lueur de la couleur de la palette (voir theme/palettes.ts). */
+  private createGlowTexture(): Texture {
+    const [r, g, b] = this.glowRgb
+    return createShadowTexture(
+      this.boxW,
+      this.boxH,
+      SHADOW_MARGIN,
+      [
+        { offsetY: 30, blur: 60, color: 'rgba(0, 0, 0, 0.7)' },
+        { offsetY: 0, blur: 50, color: `rgba(${r}, ${g}, ${b}, 0.35)` }
+      ],
+      `rgba(${r}, ${g}, ${b}, 0.3)`
+    )
+  }
+
+  /**
+   * Couleurs de la palette (quand on en choisit une autre dans les Paramètres) : `glow` = halo de la carte du centre,
+   * `glass` = teinte du verre des cartes.
+   */
+  setColors(glow: Rgb, glass: Rgb): void {
+    const same = (a: Rgb, b: Rgb): boolean => a.every((v, i) => v === b[i])
+    const glowChanged = !same(glow, this.glowRgb)
+    const glassChanged = !same(glass, this.glassRgb)
+    this.glowRgb = glow
+    this.glassRgb = glass
+    if (!this.glowTexture) return // les textures seront créées à la première mise à la taille
+    if (glowChanged) {
+      this.glowTexture.dispose()
+      this.glowTexture = this.createGlowTexture()
+    }
+    for (const item of [...this.items, ...this.parked.values()]) {
+      if (glowChanged) {
+        ;(item.glow.material as MeshBasicMaterial).map = this.glowTexture
+        ;(item.glow.material as MeshBasicMaterial).needsUpdate = true
+      }
+      if (glassChanged) this.redrawFront(item)
+    }
+    this.wake()
   }
 
   /** Géométries et textures qui dépendent de la taille des boîtes. */
   private rebuildSizes(): void {
     const { boxW: w, boxH: h, boxD: d } = this
-    this.boxGeometry.dispose()
-    this.boxGeometry = new BoxGeometry(w, h, d)
     this.frontGeometry.dispose()
     this.frontGeometry = new PlaneGeometry(w, h)
     this.shadowGeometry.dispose()
@@ -412,35 +426,20 @@ export class ShelfScene {
     this.shadowTexture?.dispose()
     this.shadowTexture = createShadowTexture(w, h, SHADOW_MARGIN, [{ offsetY: 18, blur: 40, color: 'rgba(0, 0, 0, 0.6)' }])
     this.glowTexture?.dispose()
-    this.glowTexture = createShadowTexture(
-      w,
-      h,
-      SHADOW_MARGIN,
-      [
-        { offsetY: 30, blur: 60, color: 'rgba(0, 0, 0, 0.7)' },
-        { offsetY: 0, blur: 50, color: 'rgba(90, 150, 255, 0.35)' }
-      ],
-      'rgba(150, 190, 255, 0.35)'
-    )
+    this.glowTexture = this.createGlowTexture()
     this.overlay.geometry = this.frontGeometry
     this.overlay.material.uniforms.uSize.value.set(w, h)
     this.overlay.position.z = d + 0.4
 
     for (const item of [...this.items, ...this.parked.values()]) {
-      item.mesh.geometry = this.boxGeometry
+      item.mesh.geometry = this.frontGeometry
       item.shadow.geometry = this.shadowGeometry
       item.glow.geometry = this.shadowGeometry
       ;(item.shadow.material as MeshBasicMaterial).map = this.shadowTexture
       ;(item.glow.material as MeshBasicMaterial).map = this.glowTexture
-      item.mesh.position.z = d / 2
+      item.mesh.position.z = d
       item.shadow.position.z = d - 0.4
       item.glow.position.z = d - 0.3
-      item.spineTexture.dispose()
-      item.spineTexture = createSpineTexture(item.game, h, d)
-      const materials = item.mesh.material as MeshBasicMaterial[]
-      materials[0].map = item.spineTexture
-      materials[1].map = item.spineTexture
-      materials[0].needsUpdate = materials[1].needsUpdate = true
       this.redrawFront(item)
       this.refreshAmbient(item)
     }
@@ -509,6 +508,34 @@ export class ShelfScene {
   // Mur de jaquettes
   // ---------------------------------------------------------------------------
 
+  /** La carte du jeu du centre, comme elle est dessinée (image PNG), pour que le rideau l'affiche à l'identique. */
+  selectedCard(): { gameId: string; image: string } | null {
+    const item = this.items[this.selected]
+    if (!item) return null
+    return { gameId: item.game.id, image: item.frontCanvas.toDataURL('image/png') }
+  }
+
+  /**
+   * Lancement d'un jeu (true) : les autres cartes glissent hors de l'écran, de chaque côté, et celle du jeu va à sa
+   * place de l'écran de chargement (un peu à gauche du centre, voir launchLayout.ts). false : tout revient.
+   */
+  setLaunching(on: boolean): void {
+    const now = performance.now()
+    if (on) {
+      const rect = this.selectedRect()
+      if (!rect || this.gridOn) return
+      // (l'écran du hub = l'écran : la boîte est mesurée en pixels d'écran, 1 unité 3D = 1 pixel)
+      this.launchMove = {
+        dx: window.innerWidth * (0.5 - LAUNCH_OFFSET) - (rect.left + rect.width / 2),
+        // (la carte flotte : on ajoute la hauteur de son flottement, qui est ramené à 0 pendant le lancement)
+        dy: -(window.innerHeight / 2 - (rect.top + rect.height / 2)) + (this.items[this.selected]?.float.position.y ?? 0),
+        scale: LAUNCH_COVER_WIDTH / rect.width
+      }
+    }
+    this.wake(1200)
+    this.launch.set(on ? 1 : 0, now)
+  }
+
   /** Passe au mur de jaquettes (true) ou revient au carrousel (false), avec l'animation. */
   setGridMode(on: boolean): void {
     if (on === this.gridOn) return
@@ -566,7 +593,7 @@ export class ShelfScene {
     // x = 0 au milieu du canvas : le mur est centré dans la place laissée par la colonne des lettres
     const firstX = -this.width / 2 + (this.width - GRID_RAIL_SPACE - gridW) / 2 + boxW / 2
     const topY = this.stageH - gap * 0.8
-    const visibleRows = (this.height - gap) / cellH
+    const visibleRows = (this.height - this.topRoom - gap) / cellH
     const rows = Math.ceil(this.items.length / cols)
     const selectedRow = Math.floor(this.slotOfIndex(this.selected) / cols)
     const maxScroll = Math.max(0, rows - visibleRows + 0.15)
@@ -761,7 +788,7 @@ export class ShelfScene {
   }
 
   /** Rectangle à l'écran de la boîte du centre (sans son inclinaison), comme `getBoundingClientRect`. */
-  private selectedRect(): { left: number; right: number; top: number; bottom: number; width: number; height: number } | null {
+  selectedRect(): { left: number; right: number; top: number; bottom: number; width: number; height: number } | null {
     const item = this.items[this.selected]
     if (!item) return null
     item.snap.updateWorldMatrix(true, false)
@@ -793,24 +820,15 @@ export class ShelfScene {
   private createItem(game: Game, index: number, now: number): Item {
     const frontCanvas = createFrontCanvas()
     const frontTexture = toTexture(frontCanvas)
-    const spineTexture = createSpineTexture(game, this.boxH, this.boxD)
-    const frontMaterial = new MeshBasicMaterial({ map: frontTexture })
-    const spineMaterial = new MeshBasicMaterial({ map: spineTexture })
-    // Ordre des faces d'une boîte three.js : droite, gauche, dessus, dessous, avant, arrière
-    const mesh = new Mesh(this.boxGeometry, [
-      spineMaterial,
-      spineMaterial.clone(),
-      this.topMaterial,
-      this.bottomMaterial,
-      frontMaterial,
-      this.backMaterial
-    ])
+    // La carte : une simple plaque (le verre est à moitié transparent : la lave se voit à travers son bord)
+    const frontMaterial = new MeshBasicMaterial({ map: frontTexture, transparent: true })
+    const mesh = new Mesh(this.frontGeometry, frontMaterial)
     const shadowMaterial = (map: Texture | null): MeshBasicMaterial =>
       new MeshBasicMaterial({ map, transparent: true, depthWrite: false })
     const shadow = new Mesh(this.shadowGeometry, shadowMaterial(this.shadowTexture))
     const glow = new Mesh(this.shadowGeometry, shadowMaterial(this.glowTexture))
-    // Comme en CSS : la boîte va du plan de la charnière (z = 0) jusqu'à la face avant (z = épaisseur)
-    mesh.position.z = this.boxD / 2
+    // La carte est posée là où était la face avant des anciennes boîtes (z = épaisseur), l'ombre juste derrière
+    mesh.position.z = this.boxD
     shadow.position.z = this.boxD - 0.4
     glow.position.z = this.boxD - 0.3
 
@@ -840,7 +858,6 @@ export class ShelfScene {
       mesh,
       frontCanvas,
       frontTexture,
-      spineTexture,
       frontMaterial,
       shadow,
       glow,
@@ -907,7 +924,7 @@ export class ShelfScene {
   }
 
   private redrawFront(item: Item): void {
-    drawFront(item.frontCanvas, item.game, item.img, this.boxW, this.checkOf(item.game))
+    drawFront(item.frontCanvas, item.game, item.img, this.boxW, this.glassRgb, this.checkOf(item.game))
     item.frontTexture.needsUpdate = true
     // Envoyée tout de suite à la carte graphique : sinon elle le serait au moment où la boîte
     // apparaît à l'écran, en plein défilement (petit à-coup)
@@ -952,11 +969,7 @@ export class ShelfScene {
     if (this.overlay.parent === item.box) this.overlay.removeFromParent()
     this.disposeAmbient(item)
     item.frontTexture.dispose()
-    item.spineTexture.dispose()
-    const materials = item.mesh.material as Material[]
-    materials[0].dispose()
-    materials[1].dispose()
-    materials[4].dispose()
+    item.frontMaterial.dispose()
     ;(item.shadow.material as Material).dispose()
     ;(item.glow.material as Material).dispose()
   }
@@ -1018,6 +1031,10 @@ export class ShelfScene {
     // Mur de jaquettes : z = 0 carrousel, 1 mur. Chaque valeur est un mélange des deux (`mix`).
     const z = this.zoom.value(now)
     const carousel = 1 - z
+    // Lancement d'un jeu : la carte du jeu ne flotte plus, ne pivote plus, pas de reflet : elle est posée
+    // comme sur l'écran de chargement du rideau (voir launchLayout.ts)
+    const launching = this.launch.value(now)
+    const calm = 1 - launching
     const mix = (a: number, b: number): number => a + (b - a) * z
     const grid = this.gridLayout()
     if (this.gridOn || z > 0) {
@@ -1070,26 +1087,39 @@ export class ShelfScene {
       item.wrap.position.y += -60 * (1 - enter)
       item.wrap.rotation.x = 12 * DEG * (1 - enter)
 
+      // Lancement d'un jeu : les autres cartes sortent de l'écran (les plus proches d'abord), celle du jeu se pose
+      // sur sa place de l'écran de chargement
+      const launchL = this.launch.value(now)
+      if (launchL > 0 && z < 0.001) {
+        if (index === this.selected) {
+          item.root.position.x += launchL * this.launchMove.dx
+          item.root.position.y += launchL * this.launchMove.dy
+        } else {
+          const leave = SMOOTH(Math.min(1, Math.max(0, launchL * 1.5 - dist * 0.04)))
+          item.root.position.x += (offset < 0 ? -1 : 1) * leave * (this.width * 0.8 + w * 2)
+        }
+      }
+
       // Flottement de la boîte du centre (monte de 6 px et redescend, toutes les 5 s), ou survol
-      let floatY = 12 * hover
+      let floatY = 12 * hover * calm
       let snapScale = 1
       if (selected && !this.reducedMotion) {
         const since = now - item.selectedAt
         if (since < 400) snapScale = 0.93 + 0.07 * SNAP(since / 400)
         else {
           const f = ((since - 400) % 5000) / 5000
-          floatY = f < 0.5 ? 6 * EASE_IN_OUT(f / 0.5) : 6 * (1 - EASE_IN_OUT((f - 0.5) / 0.5))
+          floatY = (f < 0.5 ? 6 * EASE_IN_OUT(f / 0.5) : 6 * (1 - EASE_IN_OUT((f - 0.5) / 0.5))) * calm
         }
       }
       // (dans le mur : ni flottement, ni pop, ni inclinaison)
       item.float.position.y = mix(floatY, 0)
       item.snap.position.y = h / 2
       item.snap.scale.setScalar(mix(snapScale, 1))
+      if (launchL > 0 && index === this.selected) item.snap.scale.multiplyScalar(1 + (this.launchMove.scale - 1) * launchL)
 
       // Inclinaison qui suit la souris (boîte du centre)
-      item.box.rotation.x = selected ? -this.tiltX.value(now) * carousel : 0
-      // (légère rotation de la boîte du centre pour laisser voir la tranche)
-      item.box.rotation.y = (7 * DEG * centered + (selected ? this.tiltY.value(now) : 0)) * carousel
+      item.box.rotation.x = selected ? -this.tiltX.value(now) * carousel * calm : 0
+      item.box.rotation.y = (selected ? this.tiltY.value(now) : 0) * carousel * calm
 
       // Voile sombre : plus une boîte est loin du centre, plus elle est sombre (sauf survolée).
       // Dans le mur : toutes un peu voilées, sauf la boîte choisie et celle sous la souris.
@@ -1118,27 +1148,16 @@ export class ShelfScene {
         const f = (since % 4500) / 4500
         if (f < 0.35) {
           uniforms.uSheen.value = -0.7 + 1.4 * EASE_IN_OUT(f / 0.35)
-          uniforms.uSheenAlpha.value = carousel
+          uniforms.uSheenAlpha.value = carousel * calm
         }
       }
     }
     uniforms.uGlare.value.copy(this.glare)
-    uniforms.uGlareAlpha.value = this.glareOpacity.value(now) * carousel
+    uniforms.uGlareAlpha.value = this.glareOpacity.value(now) * carousel * calm
 
-    // 1. Le reflet : l'étagère à l'envers, 2 px sous le sol, puis effacée vers le bas.
-    //    Il disparaît en douceur quand on passe au mur (et n'est plus dessiné du tout dans le mur).
+    // L'étagère flotte devant la lampe à lave : plus de sol ni de reflet (choix de la DA, voir docs apparence.md)
     this.renderer.clear()
-    this.fade.material.uniforms.uStrength.value = carousel
-    if (z < 0.999) {
-      this.shelf.position.y = this.floorY - 2
-      this.shelf.scale.y = -1
-      this.renderer.render(this.scene, this.camera)
-      this.renderer.render(this.fadeScene, this.fadeCamera)
-    }
-    // 2. L'étagère elle-même, par-dessus
-    this.renderer.clearDepth()
     this.shelf.position.y = this.floorY
-    this.shelf.scale.y = 1
     this.renderer.render(this.scene, this.camera)
   }
 
@@ -1151,16 +1170,11 @@ export class ShelfScene {
     this.items = []
     this.parked.clear()
     this.toPrepare = []
-    this.boxGeometry.dispose()
     this.frontGeometry.dispose()
     this.shadowGeometry.dispose()
     this.shadowTexture?.dispose()
     this.glowTexture?.dispose()
-    this.topMaterial.map?.dispose()
-    this.bottomMaterial.map?.dispose()
     this.overlay.material.dispose()
-    this.fade.geometry.dispose()
-    this.fade.material.dispose()
     this.renderer.dispose()
   }
 }

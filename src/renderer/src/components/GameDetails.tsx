@@ -7,9 +7,11 @@
 //    modes de jeu, note Metacritic… venant de la page Steam du jeu, ou de Wikipédia s'il n'est pas sur Steam ;
 //  - pour les jeux Steam : les SUCCÈS (trophées) débloqués ou non, avec leur rareté.
 // Échap / bouton B (ou « ← Retour ») referme le panneau. Gauche / droite passe au jeu précédent / suivant.
-import { forwardRef, useEffect, useState } from 'react'
+import { forwardRef, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Game, GameInfo, GameSheet, SteamAchievement } from '@shared/types'
 import { gameOrigin, originLabel } from '@shared/duplicates'
+import { morphIn, morphOut } from './morph'
+import { flyIn, flyOut } from './coverFlight'
 
 interface Props {
   game: Game
@@ -90,6 +92,17 @@ function AchievementRow({ achievement }: { achievement: SteamAchievement }) {
   )
 }
 
+/** Fermeture de la fiche : la jaquette retourne sur l'étagère pendant que le reste s'estompe (jouée sur la copie). */
+function closeFlight(ghost: HTMLElement): Promise<void> {
+  const cover = ghost.querySelector<HTMLElement>('.gd-cover')
+  const others = ghost.querySelectorAll<HTMLElement>('.gd-bg, .gd-back, .gd-left > :not(.gd-cover), .gd-right')
+  for (const el of Array.from(others)) {
+    el.animate([{ opacity: 1 }, { opacity: 0, filter: 'blur(6px)' }], { duration: 180, fill: 'forwards' })
+  }
+  if (cover) flyOut(cover)
+  return new Promise((resolve) => window.setTimeout(resolve, cover ? 460 : 200))
+}
+
 const GameDetails = forwardRef<HTMLDivElement, Props>(function GameDetails(
   { game, otherCopies, stats, playLabel, running, onClose, onPlay, onEdit, onCover },
   ref
@@ -126,8 +139,34 @@ const GameDetails = forwardRef<HTMLDivElement, Props>(function GameDetails(
   }
   const store = sheet // l'image de fond et les captures n'existent que pour les fiches Steam
 
+  // Ouverture : la fiche grandit depuis le bouton « Infos » (ou au centre) ; fermeture : elle s'y rétracte (morph.ts)
+  // (ici : pas de bulle. La jaquette voyage depuis la boîte de l'étagère, le reste apparaît en cascade : coverFlight.ts)
+  const overlayRef = useRef<HTMLDivElement>(null)
+  const coverRef = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const overlay = overlayRef.current!
+    morphIn(overlay, true)
+    return () => morphOut(overlay, overlay, closeFlight)
+  }, [])
+
+  // Ouverture : la jaquette part de la boîte de l'étagère. Quand on passe à un autre jeu (flèches), elle est
+  // remplacée par celle du nouveau jeu avec la cascade, sans voyage (la boîte de l'étagère bouge en même temps).
+  // Défilement des captures d'écran avec les flèches : une capture et demie à chaque fois
+  const shotsRef = useRef<HTMLDivElement>(null)
+  const scrollShots = (direction: number): void => {
+    const strip = shotsRef.current
+    if (strip) strip.scrollBy({ left: direction * strip.clientWidth * 0.7, behavior: 'smooth' })
+  }
+
+  const opened = useRef(false)
+  useLayoutEffect(() => {
+    const first = !opened.current
+    opened.current = true
+    if (first && coverRef.current) flyIn(coverRef.current)
+  }, [game.id])
+
   return (
-    <div className="gd-overlay">
+    <div className="gd-overlay" ref={overlayRef}>
       {/* Fond : l'image de la page Steam, ou la jaquette floutée */}
       {(store?.background || coverUrl) && (
         <div
@@ -142,7 +181,7 @@ const GameDetails = forwardRef<HTMLDivElement, Props>(function GameDetails(
 
       {/* À gauche : le jeu */}
       <div className="gd-left" key={game.id}>
-        <div className="gd-cover">
+        <div className="gd-cover" ref={coverRef}>
           {coverUrl ? <img src={coverUrl} alt="" /> : <span>{game.name.charAt(0)}</span>}
         </div>
         <button className="play-btn" onClick={onPlay} disabled={running}>
@@ -201,17 +240,35 @@ const GameDetails = forwardRef<HTMLDivElement, Props>(function GameDetails(
         )}
 
         {store && store.screenshots.length > 0 && (
-          <div className="gd-shots">
-            {store.screenshots.map((url) => (
-              <img key={url} src={url} alt="" loading="lazy" />
-            ))}
+          <div className="gd-shots-wrap">
+            <div className="gd-shots" ref={shotsRef}>
+              {store.screenshots.map((url) => (
+                <img key={url} src={url} alt="" loading="lazy" />
+              ))}
+            </div>
+            <button className="gd-shots-arrow prev" aria-label="Précédent" onClick={() => scrollShots(-1)}>
+              ‹
+            </button>
+            <button className="gd-shots-arrow next" aria-label="Suivant" onClick={() => scrollShots(1)}>
+              ›
+            </button>
           </div>
         )}
 
         {isSteam && !loading && (
           <section className="gd-section">
             <h3>
-              🏆 Succès
+              <svg className="gd-trophy" viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M7 4h10v5a5 5 0 0 1-10 0V4Zm0 2H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3M12 14v4m-3.5 2h7"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.7"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+              Succès
               {achievements && (
                 <span className="gd-ach-count">
                   {unlockedCount} / {achievements.length}

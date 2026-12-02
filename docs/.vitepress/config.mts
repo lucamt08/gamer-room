@@ -88,6 +88,7 @@ export default withMermaid(
           text: 'Le hub',
           items: [
             { text: "L'étagère 3D", link: '/fonctionnalites/etagere-3d' },
+            { text: 'Apparence : lampe à lave, verre, palettes', link: '/fonctionnalites/apparence' },
             { text: 'Bibliothèques (onglets)', link: '/fonctionnalites/bibliotheques' },
             { text: 'Mur de jaquettes', link: '/fonctionnalites/mur-de-jaquettes' },
             { text: 'Navigation : clavier, souris, manette', link: '/fonctionnalites/navigation' },
@@ -140,6 +141,8 @@ export default withMermaid(
             { text: '0009 · Fondu au noir avant le jeu', link: '/decisions/0009-fondu-au-noir-avant-le-jeu' },
             { text: '0010 · Apprendre le vrai jeu', link: '/decisions/0010-apprendre-le-vrai-jeu-plutot-que-deviner' },
             { text: '0011 · Rideau sous la fenêtre du panneau', link: '/decisions/0011-rideau-range-sous-la-fenetre-du-panneau' },
+            { text: '0013 · La lave en vraie 3D', link: '/decisions/0013-lave-en-vraie-3d' },
+            { text: '0014 · Nouvelle direction artistique par défaut', link: '/decisions/0014-nouvelle-direction-artistique-par-defaut' },
             { text: 'Modèle de fiche', link: '/decisions/modele' }
           ]
         },

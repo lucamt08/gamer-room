@@ -24,6 +24,8 @@ déjà faite.
 | [0009](./0009-fondu-au-noir-avant-le-jeu.md) | Fondu au noir avant le jeu : le rideau ne devient jamais transparent pendant la partie | 29/11/2026 |
 | [0010](./0010-apprendre-le-vrai-jeu-plutot-que-deviner.md) | Apprendre le vrai jeu plutôt que le deviner (ou cliquer « Jouer » à la place du joueur) | 29/11/2026 |
 | [0011](./0011-rideau-range-sous-la-fenetre-du-panneau.md) | Sur l'écran de chargement, le rideau se range sous la fenêtre montrée | 29/11/2026 |
+| [0013](./0013-lave-en-vraie-3d.md) | La lampe à lave en vraie 3D (raymarching), pas en taches floues | 01/12/2026 |
+| [0014](./0014-nouvelle-direction-artistique-par-defaut.md) | La nouvelle direction artistique devient celle de `main` | 02/12/2026 |
 
 *Les fiches 0001 à 0008 ont été reconstituées le 29/11/2026 à partir du code, de ses commentaires et de l'historique
 Git. Les « alternatives écartées » sont celles qu'on peut déduire du code : relisez-les et corrigez-les si vous vous

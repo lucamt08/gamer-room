@@ -241,6 +241,12 @@ export interface Settings {
    * dans l'ordre choisi. Ce sont des identifiants de shared/libraries.ts.
    */
   libraries: string[]
+
+  // --- Apparence ---
+  /** Palette de couleurs (identifiant de renderer/src/theme/palettes.ts, ex. 'braise'). */
+  palette: string
+  /** Fond lampe à lave : animé normalement, ralenti, ou fixe (pour les PC moins puissants). */
+  backgroundMotion: 'normal' | 'slow' | 'still'
 }
 
 /** Ce que le menu en jeu affiche (envoyé par le main à chaque ouverture du menu). */
@@ -319,6 +325,27 @@ export interface CurtainContent {
 }
 
 /** État du jeu en cours, envoyé à l'interface. */
+/** État de la lampe à lave, passé d'une fenêtre à l'autre (hub ↔ rideau) pour qu'il n'y ait qu'une seule lave. */
+export interface LavaState {
+  /** Temps de la lave (voir LavaRenderer.time) */
+  time: number
+  /** 0 = lave calme, 1 = lave « embrasée » (lancement) */
+  energy: number
+  /**
+   * La carte du jeu telle que le hub la dessine (image PNG en base64) : le rideau l'affiche à l'identique, sans
+   * « fausse jaquette » entre les deux (voir LoadingScreen.tsx). Seulement quand le hub la donne (lancement, reprise).
+   */
+  card?: { gameId: string; image: string }
+  /** Couleur de la jaquette dont la lave est teintée (0-255), pour que le rideau l'ait avant même d'avoir son contenu. */
+  color?: [number, number, number]
+  /**
+   * Où la carte du jeu est RÉELLEMENT à l'écran du hub (pixels) au moment du changement de fenêtre. Le rideau y
+   * place sa jaquette tout de suite, puis la glisse doucement à sa place : aucun saut, même si les deux mises en
+   * page ne tombent pas pile au même endroit.
+   */
+  cardRect?: { left: number; top: number; width: number; height: number }
+}
+
 export interface RunningState {
   running: boolean
   gameId: string | null

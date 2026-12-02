@@ -39,6 +39,9 @@ export const IPC = {
   resumeGame: 'game:resume', // « Reprendre le jeu » : cache le hub et remet le jeu devant
   showLauncher: 'game:show-launcher', // « Afficher le launcher » de l'écran de chargement
   curtainContent: 'curtain:content', // main → rideau : ce qu'il doit afficher (voir main/curtain.ts)
+  lavaRequest: 'lava:request', // main → fenêtre : « donne l'état de ta lave » (voir main/lavaSync.ts)
+  lavaState: 'lava:state', // fenêtre → main : la réponse (temps et énergie de la lave)
+  lavaApply: 'lava:apply', // main → fenêtre : « prends cet état » (le hub et le rideau n'ont qu'une seule lave)
   painted: 'window:painted', // interface → main : l'état numéro X est dessiné à l'écran (voir main/paintAck.ts)
   padMode: 'input:pad-mode', // interface ↔ main : on joue à la manette (souris cachée partout, voir main/padMode.ts)
   getPadMode: 'input:get-pad-mode',

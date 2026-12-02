@@ -1,7 +1,7 @@
 # Paramètres
 
 **Mots-clés :** réglages, options, settings, settings.json, clé API SteamGridDB, raccourci de fermeture forcée,
-Ctrl+Alt+F4, démarrer en plein écran, son, volume, molette, manette, onglets
+Ctrl+Alt+F4, démarrer en plein écran, son, volume, molette, manette, onglets, apparence, palette, fond animé
 
 **Fichiers :**
 [settings.ts](../../src/main/settings.ts) ·
@@ -16,13 +16,14 @@ Ctrl+Alt+F4, démarrer en plein écran, son, volume, molette, manette, onglets
 ## En une phrase
 
 Les paramètres sont rangés dans `settings.json`, sur le PC de chacun. L'écran « Paramètres » (touche `P`, bouton
-Start / Options) les montre en quatre onglets, avec un seul bouton « Enregistrer ».
+Start / Options) les montre en cinq onglets, avec un seul bouton « Enregistrer ».
 
 ## Ce que voit le joueur
 
 | Onglet | Réglages |
 | --- | --- |
 | **Général** | Clé API SteamGridDB · raccourci pour forcer la fermeture du jeu · démarrer le hub en plein écran · « clic » du défilement et son volume · compter le temps de jeu hors de Gamer Room · Flawless Widescreen |
+| **Apparence** | Palette de couleurs (visible tout de suite, gardée avec « Enregistrer ») · fond lampe à lave : Animé, Ralenti ou Fixe (voir [Apparence](./apparence.md)) |
 | **Clavier / Souris** | Vitesse et accélération de la molette · glisser à la souris et sa sensibilité |
 | **Manette** | Vitesse et accélération quand on maintient une direction · bouton Xbox / PS · priorité de ce bouton sur la Game Bar et Steam |
 | **Bibliothèques** | Les onglets à afficher au-dessus de l'étagère, et leur ordre (voir [Bibliothèques](./bibliotheques.md)) |
