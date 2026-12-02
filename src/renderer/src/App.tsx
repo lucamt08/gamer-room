@@ -30,6 +30,9 @@ import { useGamepad } from './input/useGamepad'
 import { handleModalNav } from './input/focusNav'
 import { cleanError } from './utils'
 import { playTick } from './sound'
+import LavaBackground from './lava/LavaBackground'
+import type { LavaMotion } from './lava/LavaRenderer'
+import { applyPalette } from './theme/theme'
 
 /**
  * Transforme la date du dernier lancement en texte lisible :
@@ -110,6 +113,8 @@ export default function App() {
   // La bibliothèque affichée est retenue d'une fois sur l'autre (localStorage de l'interface).
   const [libraryIds, setLibraryIds] = useState<string[]>(DEFAULT_LIBRARIES)
   const [libraryId, setLibraryId] = useState<string>(() => localStorage.getItem('library') ?? 'all')
+  // Fond lampe à lave : normal, ralenti ou fixe (Paramètres → Apparence)
+  const [lavaMotion, setLavaMotion] = useState<LavaMotion>('normal')
   // Panneau où s'affiche la vraie fenêtre du launcher (connexion, installation) : voir LauncherPanel.tsx
   // (pendant son fondu de fermeture, il ne bloque déjà plus la navigation)
   const shownPanel = useLauncherPanel()
@@ -185,10 +190,12 @@ export default function App() {
 
   const showToast = (text: string, error = false): void => setToast({ text, error })
 
-  /** Paramètres lus au démarrage ou enregistrés : défilement et bibliothèques. */
+  /** Paramètres lus au démarrage ou enregistrés : défilement, bibliothèques et apparence. */
   function applySettings(settings: Settings): void {
     setScroll(settings)
     setLibraryIds(settings.libraries)
+    applyPalette(settings.palette)
+    setLavaMotion(settings.backgroundMotion)
   }
 
   /** Remplace un jeu dans la liste (après modification). */
@@ -754,6 +761,9 @@ export default function App() {
   const [hubVisible, setHubVisible] = useState(isActive)
   useEffect(() => {
     const onChange = (): void => setHubVisible(isActive())
+    // La fenêtre a pu prendre le focus entre le premier affichage et ce moment (aucun événement ne le dira) :
+    // on vérifie tout de suite
+    onChange()
     document.addEventListener('visibilitychange', onChange)
     window.addEventListener('focus', onChange)
     window.addEventListener('blur', onChange)
@@ -859,6 +869,13 @@ export default function App() {
       }}
       onDrop={onDrop}
     >
+      {/* Le fond : lampe à lave en 3D, derrière tout le reste (voir lava/) */}
+      <LavaBackground
+        active={hubVisible && !splash}
+        motion={lavaMotion}
+        game={selectedGame}
+        launching={loadingNow}
+      />
       <UpdateBanner />
       <FpsCounter />
 

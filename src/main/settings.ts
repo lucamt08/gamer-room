@@ -19,6 +19,8 @@ export const DEFAULT_SETTINGS: Settings = {
   guideButton: true, // bouton Guide / PS : ouvrir Gamer Room, appui long en jeu = menu sur le côté
   guideButtonPriority: true, // ce bouton n'ouvre plus la Xbox Game Bar ni Steam tant que Gamer Room tourne
   libraries: DEFAULT_LIBRARIES, // onglets au-dessus de l'étagère (voir shared/libraries.ts)
+  palette: 'braise', // couleurs de l'interface et de la lampe à lave (voir renderer theme/palettes.ts)
+  backgroundMotion: 'normal', // lampe à lave : 'normal', 'slow' (ralenti) ou 'still' (fixe)
   ...DEFAULT_SCROLL_SETTINGS // molette, glisser, manette (voir shared/scroll.ts)
 }
 

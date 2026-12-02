@@ -1,12 +1,20 @@
-// Images (« textures ») des boîtes de l'étagère 3D, dessinées une fois dans des <canvas> :
-// la face avant (jaquette dans son boîtier + badges), la tranche (nom du jeu), l'ombre, la lueur…
+// Images (« textures ») des cartes de l'étagère 3D, dessinées une fois dans des <canvas> :
+// la carte (jaquette posée dans une plaque de verre + badges), l'ombre, la lueur…
 // La carte graphique les affiche ensuite sans que le processeur ait à les redessiner.
 import { CanvasTexture, SRGBColorSpace, type Texture } from 'three'
 import type { Game } from '@shared/types'
 
-/** Taille de la face avant en pixels (format jaquette 600x900). */
+/** Taille de la carte en pixels (format jaquette 600x900). */
 export const FRONT_W = 600
 export const FRONT_H = 900
+
+/** Coins arrondis des cartes (px à l'écran), comme --radius-card dans styles.css. */
+export const CARD_RADIUS = 18
+/** Épaisseur du bord en verre autour de la jaquette (px à l'écran). */
+const CARD_RIM = 7
+
+/** Couleur r, g, b de 0 à 255. */
+export type Rgb = [number, number, number]
 
 /** Durée pendant laquelle un jeu est considéré comme "nouveau" : 24 heures, en millisecondes. */
 const NEW_GAME_DURATION_MS = 24 * 60 * 60 * 1000
@@ -18,7 +26,7 @@ export function isNewGame(addedAt: string): boolean {
   return Date.now() - addedTime < NEW_GAME_DURATION_MS
 }
 
-/** Couleur stable (teinte 0..360) calculée à partir du nom, pour les boîtes sans jaquette. */
+/** Couleur stable (teinte 0..360) calculée à partir du nom, pour les cartes sans jaquette. */
 export function hueFromName(name: string): number {
   let hash = 0
   for (const char of name) hash = (hash * 31 + char.charCodeAt(0)) % 360
@@ -34,7 +42,7 @@ export function coverUrl(game: Game): string | null {
 export function toTexture(canvas: HTMLCanvasElement): CanvasTexture {
   const texture = new CanvasTexture(canvas)
   texture.colorSpace = SRGBColorSpace
-  texture.anisotropy = 8 // reste net quand la boîte est vue de biais
+  texture.anisotropy = 8 // reste net quand la carte est vue de biais
   return texture
 }
 
@@ -53,7 +61,7 @@ function drawCover(ctx: CanvasRenderingContext2D, img: CanvasImageSource & { wid
   ctx.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, x, y, w, h)
 }
 
-/** Fond coloré des boîtes sans jaquette (dégradés aux couleurs du jeu) + son nom en bas à gauche. */
+/** Fond coloré des cartes sans jaquette (dégradés aux couleurs du jeu) + son nom en bas à gauche. */
 function drawGeneric(ctx: CanvasRenderingContext2D, game: Game, x: number, y: number, w: number, h: number, k: number): void {
   const hue = hueFromName(game.name)
   const linear = ctx.createLinearGradient(x, y, x + w * 0.6, y + h)
@@ -114,91 +122,116 @@ function drawBadge(ctx: CanvasRenderingContext2D, text: string, k: number, backg
 }
 
 /**
- * Face avant : la jaquette dans un boîtier sombre (bord plus large côté charnière), un reflet fixe
- * sur le plastique, et les badges. `boxWidth` = largeur de la boîte à l'écran (pour garder
- * la même taille de texte qu'avant). `img` = jaquette chargée, ou null (boîte colorée).
- * `checked` = mode sélection (suppression en masse) : case cochée ou non ; undefined = pas de case.
+ * La carte d'un jeu, dans le style des boutons et fenêtres de l'appli (voir docs apparence.md) : une plaque de verre
+ * aux coins arrondis, teintée de la couleur du verre de la palette (`glass`) et à moitié transparente (la lave se
+ * voit à travers), avec la jaquette posée dedans. Ce n'est plus une boîte de jeu : pas de boîtier, pas de tranche.
+ * `boxWidth` = largeur de la carte à l'écran (pour garder la même taille de texte). `img` = jaquette chargée, ou
+ * null (fond coloré). `checked` = mode sélection (suppression en masse) : case cochée ou non ; undefined = pas de case.
  */
 export function drawFront(
   canvas: HTMLCanvasElement,
   game: Game,
   img: HTMLImageElement | null,
   boxWidth: number,
+  glass: Rgb,
   checked?: boolean
 ): void {
   const ctx = canvas.getContext('2d')!
   const W = FRONT_W
   const H = FRONT_H
   const k = W / boxWidth // pixels du canvas pour 1 pixel d'écran
+  const R = CARD_RADIUS * k
+  const P = CARD_RIM * k
   ctx.clearRect(0, 0, W, H)
 
-  // Boîtier
-  const body = ctx.createLinearGradient(0, 0, W, H)
-  body.addColorStop(0, '#2a2f3a')
-  body.addColorStop(1, '#0b0d12')
-  ctx.fillStyle = body
-  ctx.fillRect(0, 0, W, H)
-
-  // Jaquette (ou fond coloré), grisée si le jeu n'est pas installé
-  const x = 6 * k
-  const y = 3 * k
-  const w = W - 9 * k
-  const h = H - 6 * k
+  // 1. La plaque de verre : teinte de la palette, voile laiteux plus clair en haut (comme .btn dans styles.css)
   ctx.save()
   ctx.beginPath()
-  ctx.roundRect(x, y, w, h, 2 * k)
+  ctx.roundRect(0, 0, W, H, R)
+  ctx.clip()
+  ctx.fillStyle = `rgba(${glass.join(', ')}, 0.45)`
+  ctx.fillRect(0, 0, W, H)
+  const milk = ctx.createLinearGradient(0, 0, 0, H)
+  milk.addColorStop(0, 'rgba(255, 255, 255, 0.14)')
+  milk.addColorStop(1, 'rgba(255, 255, 255, 0.04)')
+  ctx.fillStyle = milk
+  ctx.fillRect(0, 0, W, H)
+  ctx.restore()
+
+  // 2. La jaquette (ou fond coloré), posée dans le verre ; grisée si le jeu n'est pas installé
+  const x = P
+  const y = P
+  const w = W - 2 * P
+  const h = H - 2 * P
+  const r = Math.max(2 * k, R - P * 0.8)
+  ctx.save()
+  ctx.beginPath()
+  ctx.roundRect(x, y, w, h, r)
   ctx.clip()
   if (game.installed === false) ctx.filter = 'grayscale(0.85) brightness(0.65)'
   if (img) drawCover(ctx, img, x, y, w, h)
   else drawGeneric(ctx, game, x, y, w, h, k)
   ctx.restore()
+  // Fin liseré sombre autour : la jaquette est « enchâssée » dans le verre
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.35)'
+  ctx.lineWidth = 1.2 * k
+  ctx.beginPath()
+  ctx.roundRect(x, y, w, h, r)
+  ctx.stroke()
 
-  // Charnière le long du bord gauche
-  const hinge = ctx.createLinearGradient(0, 0, 0, H)
-  hinge.addColorStop(0, 'rgba(255, 255, 255, 0.12)')
-  hinge.addColorStop(1, 'rgba(0, 0, 0, 0.5)')
-  ctx.fillStyle = hinge
-  ctx.fillRect(2 * k, 0, 2 * k, H)
-
-  // Reflet fixe sur le plastique (dégradé en biais)
+  // 3. Reflet du verre, très léger, en biais sur toute la carte
+  ctx.save()
+  ctx.beginPath()
+  ctx.roundRect(0, 0, W, H, R)
+  ctx.clip()
   const angle = (115 * Math.PI) / 180
   const dx = Math.sin(angle)
   const dy = -Math.cos(angle)
   const half = (Math.abs(W * dx) + Math.abs(H * dy)) / 2
   const shine = ctx.createLinearGradient(W / 2 - dx * half, H / 2 - dy * half, W / 2 + dx * half, H / 2 + dy * half)
-  shine.addColorStop(0, 'rgba(255, 255, 255, 0.22)')
-  shine.addColorStop(0.22, 'rgba(255, 255, 255, 0.05)')
-  shine.addColorStop(0.38, 'rgba(255, 255, 255, 0)')
-  shine.addColorStop(0.7, 'rgba(255, 255, 255, 0)')
-  shine.addColorStop(1, 'rgba(255, 255, 255, 0.07)')
+  shine.addColorStop(0, 'rgba(255, 255, 255, 0.14)')
+  shine.addColorStop(0.25, 'rgba(255, 255, 255, 0.03)')
+  shine.addColorStop(0.4, 'rgba(255, 255, 255, 0)')
+  shine.addColorStop(1, 'rgba(255, 255, 255, 0.04)')
   ctx.fillStyle = shine
   ctx.fillRect(0, 0, W, H)
+  ctx.restore()
 
-  // Liseré clair en haut du boîtier
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.18)'
-  ctx.fillRect(0, 0, W, Math.max(1, k))
+  // 4. Les arêtes du verre : lumineuses en haut et un peu en bas, discrètes sur les côtés
+  const edge = ctx.createLinearGradient(0, 0, 0, H)
+  edge.addColorStop(0, 'rgba(255, 255, 255, 0.55)')
+  edge.addColorStop(0.12, 'rgba(255, 255, 255, 0.16)')
+  edge.addColorStop(0.88, 'rgba(255, 255, 255, 0.1)')
+  edge.addColorStop(1, 'rgba(255, 255, 255, 0.3)')
+  ctx.strokeStyle = edge
+  ctx.lineWidth = 1.4 * k
+  ctx.beginPath()
+  ctx.roundRect(0.7 * k, 0.7 * k, W - 1.4 * k, H - 1.4 * k, R - 0.7 * k)
+  ctx.stroke()
 
   // Badges
-  if (isNewGame(game.addedAt)) drawBadge(ctx, 'NOUVEAU', k, '#ff2d6f', (bw) => [W - bw - 8 * k, 8 * k])
+  if (isNewGame(game.addedAt)) drawBadge(ctx, 'NOUVEAU', k, '#ff2d6f', (bw) => [W - bw - P - 8 * k, P + 8 * k])
   if (game.installed === false) {
-    drawBadge(ctx, 'NON INSTALLÉ', k, 'rgba(0, 0, 0, 0.75)', (bw, bh) => [(W - bw) / 2, H - bh - 10 * k])
+    drawBadge(ctx, 'NON INSTALLÉ', k, 'rgba(0, 0, 0, 0.75)', (bw, bh) => [(W - bw) / 2, H - bh - P - 10 * k])
   }
-  if (checked !== undefined) drawCheck(ctx, checked, k, W, H)
+  if (checked !== undefined) drawCheck(ctx, checked, k, W, H, R, P)
 }
 
 /** Rouge des jeux cochés (même couleur que --danger dans styles.css). */
 const CHECK_RED = '#ff5470'
 
-/** Mode sélection : case en haut à gauche, et liseré rouge autour de la jaquette si elle est cochée. */
-function drawCheck(ctx: CanvasRenderingContext2D, checked: boolean, k: number, W: number, H: number): void {
+/** Mode sélection : case en haut à gauche, et liseré rouge autour de la carte si elle est cochée. */
+function drawCheck(ctx: CanvasRenderingContext2D, checked: boolean, k: number, W: number, H: number, R: number, P: number): void {
   if (checked) {
     ctx.strokeStyle = CHECK_RED
     ctx.lineWidth = 4 * k
-    ctx.strokeRect(2 * k, 2 * k, W - 4 * k, H - 4 * k)
+    ctx.beginPath()
+    ctx.roundRect(2 * k, 2 * k, W - 4 * k, H - 4 * k, R - 2 * k)
+    ctx.stroke()
   }
   const size = 26 * k
-  const x = 12 * k
-  const y = 10 * k
+  const x = P + 10 * k
+  const y = P + 10 * k
   ctx.shadowColor = 'rgba(0, 0, 0, 0.45)'
   ctx.shadowBlur = 6 * k
   ctx.fillStyle = checked ? CHECK_RED : 'rgba(0, 0, 0, 0.55)'
@@ -230,49 +263,9 @@ export function createFrontCanvas(): HTMLCanvasElement {
 }
 
 /**
- * Tranche du boîtier avec le nom du jeu écrit à la verticale, et une petite touche de couleur
- * propre au jeu le long du bord. Sert pour les deux tranches (gauche et droite).
- */
-export function createSpineTexture(game: Game, boxHeight: number, boxDepth: number): Texture {
-  const SW = 64
-  const k = SW / boxDepth
-  const [canvas, ctx] = makeCanvas(SW, boxHeight * k)
-  const H = canvas.height
-  const bg = ctx.createLinearGradient(0, 0, SW, 0)
-  bg.addColorStop(0, '#07090d')
-  bg.addColorStop(0.45, '#1d222c')
-  bg.addColorStop(1, '#0e1117')
-  ctx.fillStyle = bg
-  ctx.fillRect(0, 0, SW, H)
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.05)'
-  ctx.lineWidth = k
-  ctx.strokeRect(k / 2, k / 2, SW - k, H - k)
-  ctx.fillStyle = `hsla(${hueFromName(game.name)}, 60%, 55%, 0.45)`
-  ctx.fillRect(0, 0, 2 * k, H)
-
-  // Nom du jeu, de haut en bas (comme sur la tranche d'un vrai boîtier)
-  ctx.save()
-  ctx.translate(SW / 2, H / 2)
-  ctx.rotate(Math.PI / 2)
-  ctx.font = `600 ${10 * k}px 'Segoe UI', system-ui, sans-serif`
-  ctx.letterSpacing = `${0.5 * k}px`
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.78)'
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'middle'
-  const max = H * 0.86
-  let text = game.name
-  if (ctx.measureText(text).width > max) {
-    while (text.length > 1 && ctx.measureText(`${text}…`).width > max) text = text.slice(0, -1)
-    text = `${text}…`
-  }
-  ctx.fillText(text, 0, 0)
-  ctx.restore()
-  return toTexture(canvas)
-}
-
-/**
- * Ombre douce d'un rectangle (comme un `box-shadow` CSS), dessinée une fois.
- * `margin` = place autour du rectangle pour le flou. Renvoie la texture.
+ * Ombre douce d'une carte aux coins arrondis (comme un `box-shadow` CSS), dessinée une fois.
+ * `margin` = place autour de la carte pour le flou. L'ombre est retirée SOUS la carte : son bord en verre laisse
+ * voir la lave, pas une tache sombre. Renvoie la texture.
  */
 export function createShadowTexture(
   boxWidth: number,
@@ -281,6 +274,7 @@ export function createShadowTexture(
   layers: { offsetY: number; blur: number; color: string; spread?: number }[],
   border?: string
 ): Texture {
+  const radius = CARD_RADIUS
   const s = 256 / (boxWidth + 2 * margin) // réduit : une ombre floue n'a pas besoin de détails
   const [canvas, ctx] = makeCanvas((boxWidth + 2 * margin) * s, (boxHeight + 2 * margin) * s)
   for (const layer of layers) {
@@ -292,19 +286,29 @@ export function createShadowTexture(
     ctx.shadowOffsetY = layer.offsetY * s
     const spread = (layer.spread ?? 0) * s
     ctx.fillStyle = '#000'
-    ctx.fillRect(margin * s - spread - 10000, margin * s - spread, boxWidth * s + 2 * spread, boxHeight * s + 2 * spread)
+    ctx.beginPath()
+    ctx.roundRect(margin * s - spread - 10000, margin * s - spread, boxWidth * s + 2 * spread, boxHeight * s + 2 * spread, (radius + spread) * s)
+    ctx.fill()
     ctx.restore()
   }
+  // On retire l'ombre sous la carte
+  ctx.globalCompositeOperation = 'destination-out'
+  ctx.beginPath()
+  ctx.roundRect(margin * s, margin * s, boxWidth * s, boxHeight * s, radius * s)
+  ctx.fill()
+  ctx.globalCompositeOperation = 'source-over'
   if (border) {
     ctx.strokeStyle = border
     ctx.lineWidth = Math.max(1, 1.5 * s)
-    ctx.strokeRect(margin * s, margin * s, boxWidth * s, boxHeight * s)
+    ctx.beginPath()
+    ctx.roundRect(margin * s, margin * s, boxWidth * s, boxHeight * s, radius * s)
+    ctx.stroke()
   }
   return toTexture(canvas)
 }
 
 /**
- * Lueur colorée derrière la boîte du centre : une copie très floue et saturée de la jaquette.
+ * Lueur colorée derrière la carte du centre : une copie très floue et saturée de la jaquette.
  * `margin` = place laissée autour pour que le flou s'étale.
  */
 export function createAmbientTexture(game: Game, img: HTMLImageElement | null, width: number, height: number, margin: number): Texture {
@@ -317,16 +321,5 @@ export function createAmbientTexture(game: Game, img: HTMLImageElement | null, w
     ctx.fillStyle = `hsl(${hueFromName(game.name)}, 70%, 45%)`
     ctx.fillRect(margin * s, margin * s, width * s, height * s)
   }
-  return toTexture(canvas)
-}
-
-/** Dégradé vertical de couleur (dessus / dessous du boîtier). */
-export function createGradientTexture(top: string, bottom: string): Texture {
-  const [canvas, ctx] = makeCanvas(4, 64)
-  const g = ctx.createLinearGradient(0, 0, 0, 64)
-  g.addColorStop(0, top)
-  g.addColorStop(1, bottom)
-  ctx.fillStyle = g
-  ctx.fillRect(0, 0, 4, 64)
   return toTexture(canvas)
 }

@@ -1,0 +1,173 @@
+# Apparence : lampe à lave, verre et palettes
+
+**Mots-clés :** direction artistique, DA, thème, couleurs, palette, fond, lampe à lave, lave, gouttes, shader,
+raymarching, verre, flou, glass, blur, frosted, police, Outfit, boutons, animations, menus qui grandissent, ressort,
+fond animé, ralenti, fixe, performances, carte graphique
+
+**Fichiers :**
+[palettes.ts](../../src/renderer/src/theme/palettes.ts) ·
+[theme.ts](../../src/renderer/src/theme/theme.ts) ·
+[LavaBackground.tsx](../../src/renderer/src/lava/LavaBackground.tsx) ·
+[LavaRenderer.ts](../../src/renderer/src/lava/LavaRenderer.ts) ·
+[lavaShader.ts](../../src/renderer/src/lava/lavaShader.ts) ·
+[coverColor.ts](../../src/renderer/src/lava/coverColor.ts) ·
+[morph.ts](../../src/renderer/src/components/morph.ts) ·
+[Modal.tsx](../../src/renderer/src/components/Modal.tsx) ·
+[AppearanceSettings.tsx](../../src/renderer/src/components/AppearanceSettings.tsx) ·
+[styles.css](../../src/renderer/src/styles.css) ·
+[main.tsx](../../src/renderer/src/main.tsx)
+
+## En une phrase
+
+Gamer Room a une direction artistique **minimaliste et premium** : un fond sombre où flottent des **gouttes de
+lave en 3D**, des fenêtres et des menus en **verre** à travers lesquels on voit la lave floutée, et des fenêtres qui
+**naissent du bouton** qu'on a cliqué. Toutes les couleurs viennent d'une **palette** qu'on choisit dans les Paramètres.
+
+## Ce que voit le joueur
+
+- **Le fond** : une lampe à lave. Au fond, un **amas de lave incandescente** (juste au-dessus de l'ampoule) ; en
+  haut, un **amas plus froid** collé au sommet. De grosses masses de cire, nettes et molles, **naissent de l'amas
+  du bas** (la surface gonfle, s'étire, se détache), **montent** lentement et vont **se fondre dans l'amas du haut**,
+  à l'infini. Leur forme est irrégulière et change sans arrêt : elles gonflent, se creusent, s'étirent sur le côté,
+  fusionnent quand elles se touchent.
+- **La lave est la source de lumière** : chaque goutte brille par elle-même, avec un cœur plus chaud et des bords
+  plus saturés, et une fine lueur colorée les entoure (sans « nuage » : le fond reste presque noir). Le verre de la
+  lampe ajoute sa lueur (bleu-violet pour Braise) en bas de l'écran et sur le bord des gouttes.
+- **Pas de sol** : l'étagère flotte devant la lave, sans reflet.
+- **On est à l'intérieur de la lampe** : derrière la lave, on voit la paroi de verre cylindrique (un peu plus large
+  en bas, comme un vrai vase). Elle reflète l'intérieur de la lampe (l'amas incandescent en bas, l'amas froid en
+  haut, et les gouttes), plus fort sur les côtés où on la voit de biais. Tout le reste est presque noir, pour que ce
+  qui est lumineux (la lave, ses reflets, les particules) brille davantage. La lueur de l'ampoule éclaire à peine
+  le bas de la paroi, et dehors, à travers le verre, on devine quelques lumières floues très faibles. Le liquide est doucement éclairé par l'ampoule, et de minuscules
+  particules y montent.
+- **La lave réagit doucement**, sans jamais casser le calme :
+  - elle prend une légère teinte de la jaquette du jeu choisi ;
+  - quand on lance un jeu, elle s'illumine et accélère pendant le fondu au noir.
+- **Les jeux de l'étagère sont des cartes en verre**, comme les boutons, plus des boîtes de jeu vidéo (voir
+  [L'étagère 3D](./etagere-3d.md)).
+- **Les fenêtres et les menus** (Paramètres, Rechercher, Modifier, fiche d'un jeu…) sont en verre teinté et
+  légèrement granuleux. On voit la lave floue à travers.
+- **Ouvrir une fenêtre** : la « bulle » du bouton cliqué grandit, avec un petit rebond, jusqu'à devenir la fenêtre.
+  Ensuite seulement, son contenu apparaît. Le hub recule un peu derrière, comme sur un iPhone. À la fermeture, la
+  fenêtre se rétracte dans son bouton. Ouverte par un raccourci (touche `P`…), elle grandit au centre.
+- **Les boutons** sont des pilules de verre avec un reflet clair en bas. Le gros bouton « Jouer » s'éclaire de la
+  couleur de la palette au survol. À la manette, le bouton choisi a un anneau blanc lumineux.
+- **Paramètres → Apparence** :
+  - la **palette** (Braise, Aurore, Ambre, Ardoise), visible tout de suite et gardée avec « Enregistrer » ;
+  - le **fond lampe à lave** : Animé, Ralenti, ou Fixe (une image immobile, pour les PC moins puissants).
+- La police est **Outfit**, rangée dans l'appli (elle marche sans Internet).
+
+## Comment ça marche
+
+### Qui fait quoi
+
+| Fichier | Rôle |
+| --- | --- |
+| [palettes.ts](../../src/renderer/src/theme/palettes.ts) | **La liste des palettes** : fond, 4 couleurs de lave, lueur de la lampe, couleur principale, 2e couleur, teinte du verre |
+| [theme.ts](../../src/renderer/src/theme/theme.ts) | Applique la palette : variables CSS (`--accent`, `--glass-rgb`…) et prévient la lave et l'étagère |
+| [LavaBackground.tsx](../../src/renderer/src/lava/LavaBackground.tsx) | Le composant React du fond : reçoit le jeu choisi (teinte) et le lancement |
+| [LavaRenderer.ts](../../src/renderer/src/lava/LavaRenderer.ts) | La boucle d'animation (WebGL2) : tout glisse en douceur, arrêt quand le hub n'est pas à l'écran |
+| [lavaShader.ts](../../src/renderer/src/lava/lavaShader.ts) | Le dessin de la lave, exécuté par la carte graphique pour chaque pixel |
+| [coverColor.ts](../../src/renderer/src/lava/coverColor.ts) | La couleur dominante d'une jaquette (pour teinter la lave) |
+| [morph.ts](../../src/renderer/src/components/morph.ts) | Les fenêtres qui naissent de leur bouton et s'y rétractent |
+| [styles.css](../../src/renderer/src/styles.css) | Le verre (`.glass`), les boutons, la police, les réglages communs (flou, rayons, courbe d'animation) |
+
+### La lave en 3D (raymarching)
+
+Pour chaque pixel, la carte graphique lance un rayon depuis la caméra et avance pas à pas jusqu'à toucher une goutte
+(voir [Raymarching](../glossaire.md#raymarching)). Chaque goutte est décrite par une formule qui donne sa distance :
+
+1. **6 gouttes, chacune faite de 3 « lobes »** (des boules de cire) : chaque lobe tourne lentement autour du centre
+   de sa goutte, s'en éloigne et s'en rapproche, gonfle et dégonfle. Les lobes d'une goutte fusionnent fort entre
+   eux (« smooth min ») : on voit une seule masse molle et irrégulière, jamais une simple sphère.
+2. **Les deux amas** (`pools` dans le shader) : deux couches de cire, en bas et en haut, dont la surface ondule.
+   Leur épaisseur est limitée vers l'avant et l'arrière (|z| < 1.1) : ce sont des masses, pas un sol.
+3. **Les gouttes montent seulement** (`center`) : leur hauteur va de l'intérieur de l'amas du bas à l'intérieur de
+   celui du haut (`SPAN`), puis recommence (`mod`). Le saut se fait caché dans la masse : invisible. La fusion
+   goutte ↔ amas (`POOL_K`) donne le col qui s'étire quand une goutte se détache, ou qui se forme quand elle arrive.
+   Deux gouttes qui se rencontrent fusionnent aussi.
+4. **L'espace est tordu** (`warp`) : la surface ondule et se tord lentement, comme de la cire dans un liquide.
+   Chaque goutte en plus coûte du calcul à la carte graphique : en ajouter avec prudence.
+5. **La lumière, comme dans une vraie lampe** : toute la cire est la même matière, et c'est l'**ampoule**, fixe,
+   en bas au centre, qui la chauffe et l'éclaire. Une goutte proche de l'ampoule prend la couleur la plus chaude de
+   la palette et brille fort (son centre devient presque blanc). En montant, elle se refroidit : couleurs plus
+   froides et plus sombres. **La couleur dépend donc de la position de la goutte**, jamais de « quelle goutte
+   c'est ». Le côté tourné vers l'ampoule est plus éclairé, et une fine lueur entoure les gouttes. La lueur du verre
+   (`lampGlow`) colore le bas de l'écran et le bord des gouttes. Enfin, un grain très fin évite les bandes de
+   couleur dans le noir.
+6. **Le verre de la lampe** (`glassWall`) : un vrai cylindre en 3D autour de la caméra (`GLASS_R`, évasé vers le
+   bas avec `GLASS_TAPER`). Pour chaque pixel du fond, on calcule où le rayon touche la paroi, puis :
+   le reflet de l'intérieur (plus fort de biais : effet de Fresnel), le **vrai reflet des gouttes** (`reflectLava` :
+   un second rayon lancé depuis le verre, seulement sur les côtés où le verre reflète assez, pour la fluidité),
+   la lueur de l'ampoule en bas, de très légères
+   imperfections du verre, et des lumières floues dehors. Les amas ne sont pas reflétés précisément : ce sont des
+   couches plates qui, vues de derrière, faisaient des « murs » étranges. Deux couches de particules montent dans le liquide
+   (chaque colonne à sa vitesse, en ondulant un peu), plus brillantes près de l'ampoule.
+   Essais écartés : des bandes peintes à plat sur les bords (« pas assez poussé »), de fines bandes verticales
+   de lumière (« juste des traits »), puis des fenêtres de la pièce reflétées dans le verre (retirées à la demande
+   de Luca : le fond doit rester presque noir pour laisser briller la lave).
+   Des imperfections trop fortes transformaient les reflets en zigzags : les garder très faibles.
+
+**Essais écartés** (pour ne pas les refaire) : la lave qui glissait sur le côté quand on fait défiler l'étagère
+(ça donnait mal à la tête : elle ne bouge plus avec l'étagère) ; des gouttes qui montent *et* redescendent ; des gouttes en forme de
+« cône arrondi » avec une traînée (elles ressemblaient à des gouttes d'eau, voire à des spermatozoïdes) ; 12 gouttes
+de 3 tailles (petites et moyennes peu réalistes). Luca a préféré de grosses masses irrégulières qui montent.
+
+### Les palettes
+
+Aucune couleur de l'interface n'est écrite en dur dans `styles.css` : tout passe par les variables posées par
+`theme.ts`. **Pour créer une palette**, il suffit de copier un bloc dans `palettes.ts` et de changer son `id`, son nom
+et ses couleurs. Les 4 couleurs de lave vont de la plus froide (en haut) à la plus chaude (près de l'ampoule). Elle apparaît toute seule dans Paramètres → Apparence. La dernière palette est aussi retenue dans le
+`localStorage` : elle est posée dès le démarrage (et dans la fenêtre du rideau), avant même la lecture de
+`settings.json`.
+
+### Les fenêtres qui grandissent
+
+`morph.ts` se souvient du dernier bouton activé : un clic, la touche Entrée, ou le bouton choisi à la manette
+(`.pad-focus`). Quand une fenêtre s'ouvre ([Modal.tsx](../../src/renderer/src/components/Modal.tsx), et la fiche
+d'un jeu), elle est animée depuis la place et la taille de ce bouton, avec un ressort comme sur iOS.
+
+À la fermeture, React retire tout de suite la fenêtre de la page. `morph.ts` en garde donc une **copie inerte**
+(« fantôme ») qui joue l'animation de retour, puis disparaît. Aucun composant n'a besoin d'attendre la fin de
+l'animation pour se fermer.
+
+## Pièges et choses à savoir
+
+- **Les couleurs de lave doivent être vives** : ce sont elles qui éclairent tout l'écran (et, à travers le verre,
+  les fenêtres). Une couleur sombre ou grise donne une lave terne.
+- **Ne jamais écrire une couleur en dur** dans `styles.css` ou un composant. Il faut utiliser `var(--accent)`,
+  `rgba(var(--accent-rgb), …)` ou `rgba(var(--glass-rgb), …)`, sinon la couleur ne suit pas la palette.
+  Exceptions : les couleurs des marques (étiquettes Steam, Epic…) et le rouge / vert des erreurs et réussites.
+- **La lave coûte de la carte graphique.** Elle est dessinée au plus 60 fois par seconde (`MAX_FPS`), même sur un
+  écran 144 / 174 Hz : elle bouge lentement, la différence ne se voit pas, et la carte graphique travaille ~3 fois
+  moins dans le hub (l'étagère, elle, suit l'écran). Pendant une partie, elle ne coûte rien (arrêtée). Elle est
+  calculée en pleine résolution (bords nets), et
+  `LavaRenderer.ts` baisse tout seul la résolution par paliers (jusqu'à 60 %) si la carte graphique n'arrive pas à
+  suivre : moins de ~45 images/s en valeur MÉDIANE, deux séries de 120 images de suite, et jamais pendant les 5
+  premières secondes (le démarrage du hub, toujours chargé, faisait baisser la résolution pour rien). Un message
+  « résolution réduite » apparaît alors dans la console.
+  Elle ne remonte qu'au prochain lancement (sinon elle ferait le yoyo). La lave s'arrête complètement quand le hub
+  n'est pas à l'écran (pendant une partie, autre fenêtre devant). « Fixe » ne dessine qu'une image. Si un PC rame,
+  c'est le premier réglage à proposer.
+- **Bords des gouttes nets et lisses** (`lavaShader.ts`) : un pixel n'est « de la lave » que si le rayon passe à
+  moins d'un quart de pixel de la surface ; autour, la part du pixel couverte par la goutte est calculée d'après la
+  distance où le rayon l'a frôlée, sur 1 pixel de large. Avant, le seuil faisait plus de 2 pixels et l'image était
+  calculée à 75 % puis agrandie : bords en escalier quand on regardait de près.
+- **Le verre (`backdrop-filter`) floute ce qui est derrière dans la même fenêtre.** Le menu en jeu (une autre fenêtre,
+  transparente, par-dessus le jeu) ne peut pas flouter le jeu : il garde un verre presque opaque.
+- **La lave n'est pas dans le rideau** (écran de chargement, fondu au noir) : c'est une autre fenêtre, et deux lampes
+  à lave en même temps doubleraient le travail de la carte graphique. Le rideau utilise le fond de la palette.
+- **En développement, React ouvre et ferme chaque fenêtre deux fois de suite** pour tester (StrictMode). `morph.ts`
+  le détecte (la fenêtre est toujours dans la page) et ne joue pas l'animation en double.
+- **Ne jamais « perdre » exprès le contexte WebGL de la lave** (`loseContext`) en la détruisant. Pour la même raison
+  (StrictMode), la lave est recréée aussitôt sur le même canvas, et un contexte perdu ne revient jamais. Résultat
+  vu au premier test : un écran tout blanc.
+- **La lave ne bouge que si le hub est au premier plan** (`hubVisible` dans `App.tsx`). Cet état est vérifié aussi
+  au démarrage, pas seulement quand le focus change : une fenêtre qui a déjà le focus au lancement ne reçoit aucun
+  événement, et la lave restait figée.
+
+## Pour aller plus loin
+
+- La décision : [0013 · La lave en vraie 3D](../decisions/0013-lave-en-vraie-3d.md).
+- [L'étagère 3D](./etagere-3d.md) : son halo prend la couleur de la palette, et elle n'a plus de sol.
+- [Paramètres](./parametres.md) : l'onglet Apparence.

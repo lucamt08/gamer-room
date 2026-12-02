@@ -8,7 +8,12 @@ import { createRoot } from 'react-dom/client'
 import App from './App'
 import GameOverlay from './components/GameOverlay'
 import CurtainApp from './components/CurtainApp'
+import '@fontsource-variable/outfit' // police de l'interface, rangée dans l'appli (marche sans Internet)
+import './theme/theme' // pose tout de suite les couleurs de la dernière palette choisie
+import { watchMorphTriggers } from './components/morph'
 import './styles.css'
+
+watchMorphTriggers()
 
 const isOverlay = window.location.hash === '#overlay'
 // Le menu en jeu a un fond transparent : on voit le jeu derrière

@@ -136,7 +136,24 @@ Le dossier où chaque appli Windows range ses données : pour nous `%APPDATA%\Ga
 
 ### WebGL
 La technique qui permet de dessiner de la 3D dans une page web avec la carte graphique. L'étagère l'utilise via
-la bibliothèque **three.js**.
+la bibliothèque **three.js** ; la lampe à lave l'utilise directement (WebGL2).
+
+### Shader
+Un petit programme exécuté par la carte graphique, pour chaque pixel en même temps. La lampe à lave est entièrement
+dessinée par un shader. *Code : [lavaShader.ts](../src/renderer/src/lava/lavaShader.ts)*
+
+### Raymarching
+Une façon de dessiner de la 3D sans modèles : pour chaque pixel, on lance un rayon et on avance pas à pas, guidé par
+une formule qui donne la distance jusqu'à la forme la plus proche. Pratique pour des formes molles qui fusionnent,
+comme la lave. Voir [Apparence](./fonctionnalites/apparence.md).
+
+### Palette
+L'ensemble des couleurs de Gamer Room (fond, gouttes de lave, couleur principale, teinte du verre), au choix dans
+Paramètres → Apparence. *Code : [palettes.ts](../src/renderer/src/theme/palettes.ts)*
+
+### Verre (backdrop-filter)
+L'effet des fenêtres et des menus : ce qui est derrière (la lave) se voit à travers, flou et teinté. En CSS, c'est
+`backdrop-filter: blur(…)`. Voir [Apparence](./fonctionnalites/apparence.md).
 
 ### SteamGridDB
 Un site communautaire de jaquettes de jeux. Gamer Room utilise son API, avec une clé personnelle (jamais dans Git).

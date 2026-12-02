@@ -7,9 +7,10 @@
 //    modes de jeu, note Metacritic… venant de la page Steam du jeu, ou de Wikipédia s'il n'est pas sur Steam ;
 //  - pour les jeux Steam : les SUCCÈS (trophées) débloqués ou non, avec leur rareté.
 // Échap / bouton B (ou « ← Retour ») referme le panneau. Gauche / droite passe au jeu précédent / suivant.
-import { forwardRef, useEffect, useState } from 'react'
+import { forwardRef, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Game, GameInfo, GameSheet, SteamAchievement } from '@shared/types'
 import { gameOrigin, originLabel } from '@shared/duplicates'
+import { morphIn, morphOut } from './morph'
 
 interface Props {
   game: Game
@@ -126,8 +127,16 @@ const GameDetails = forwardRef<HTMLDivElement, Props>(function GameDetails(
   }
   const store = sheet // l'image de fond et les captures n'existent que pour les fiches Steam
 
+  // Ouverture : la fiche grandit depuis le bouton « Infos » (ou au centre) ; fermeture : elle s'y rétracte (morph.ts)
+  const overlayRef = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const overlay = overlayRef.current!
+    morphIn(overlay)
+    return () => morphOut(overlay, overlay)
+  }, [])
+
   return (
-    <div className="gd-overlay">
+    <div className="gd-overlay" ref={overlayRef}>
       {/* Fond : l'image de la page Steam, ou la jaquette floutée */}
       {(store?.background || coverUrl) && (
         <div

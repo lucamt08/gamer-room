@@ -19,6 +19,11 @@ import {
   WHEEL_FLICK_SPEED
 } from '../input/useMomentum'
 import { ShelfScene } from '../shelf3d/ShelfScene'
+import { currentPalette, onPaletteChange } from '../theme/theme'
+import { hexToRgb, type Palette } from '../theme/palettes'
+
+/** Place (px) laissée au canvas AU-DESSUS de l'étagère pour la lueur et l'ombre de la carte du centre (en fondu). */
+const TOP_ROOM = 100
 
 interface Props {
   games: Game[]
@@ -90,20 +95,27 @@ const Shelf = forwardRef<HTMLDivElement, Props>(function Shelf(
     if (empty || !canvas.current || !stage.current || !probe.current) return
     const shelf = new ShelfScene(canvas.current)
     scene.current = shelf
+    // Halo de la carte du centre et verre des cartes : couleurs de la palette (Paramètres → Apparence)
+    const applyColors = (palette: Palette): void => shelf.setColors(hexToRgb(palette.accent), hexToRgb(palette.glass))
+    applyColors(currentPalette())
+    const stopPalette = onPaletteChange(applyColors)
     const resize = (): void => {
       const boxWidth = probe.current?.offsetWidth ?? 200
       const boxHeight = boxWidth * 1.5
       const stageHeight = boxHeight * 1.32 + 24
-      // Le canvas dépasse sous l'étagère pour laisser la place au reflet
-      const height = stageHeight + boxHeight * 0.6
+      // Le canvas dépasse sous l'étagère (place pour l'ombre), et AU-DESSUS (TOP_ROOM) : sinon la lueur et l'ombre
+      // de la carte du centre étaient coupées net en haut, une ligne droite bien visible sur la lave
+      const height = TOP_ROOM + stageHeight + boxHeight * 0.6
       canvas.current!.style.height = `${height}px`
-      shelf.setSize(stage.current!.clientWidth, height, stageHeight, boxWidth)
+      canvas.current!.style.top = `${-TOP_ROOM}px`
+      shelf.setSize(stage.current!.clientWidth, height, stageHeight, boxWidth, TOP_ROOM)
       columnsChanged.current(shelf.gridColumns)
     }
     resize()
     const observer = new ResizeObserver(resize)
     observer.observe(stage.current)
     return () => {
+      stopPalette()
       observer.disconnect()
       shelf.dispose()
       scene.current = null
@@ -296,8 +308,8 @@ const Shelf = forwardRef<HTMLDivElement, Props>(function Shelf(
         drag.onPointerMove(event)
         const dragging = event.currentTarget.classList.contains('dragging')
         const hit = scene.current?.pointerMove(event.clientX, event.clientY, dragging) ?? -1
-        // Main au survol d'une boîte (comme un lien)
-        if (canvas.current) canvas.current.style.cursor = hit >= 0 && !dragging ? 'pointer' : ''
+        // Main au survol d'une carte (comme un lien)
+        event.currentTarget.style.cursor = hit >= 0 && !dragging ? 'pointer' : ''
       }}
       onPointerDown={(event) => {
         // Un clic arrête l'étagère qui glisse (comme le doigt sur un téléphone)
@@ -311,32 +323,29 @@ const Shelf = forwardRef<HTMLDivElement, Props>(function Shelf(
         scene.current?.setPressed(false)
       }}
       onPointerLeave={() => scene.current?.pointerLeave()}
+      // (le clic est écouté ici et pas sur le canvas : le canvas dépasse au-dessus de l'étagère et ne doit pas
+      // prendre les clics des onglets des bibliothèques, il les laisse passer, voir .cf-canvas dans styles.css)
+      onClick={(event) => {
+        // (un clic qui termine un glisser est annulé avant d'arriver ici, voir useDragScroll.ts)
+        const index = scene.current?.hitTest(event.clientX, event.clientY) ?? -1
+        if (index < 0) return
+        // Mur de jaquettes : on revient au carrousel sur le jeu cliqué
+        if (grid) return onGridPick(index)
+        // Mode sélection : on coche / décoche la carte (et on la met au centre).
+        // Sinon : clic sur le jeu du centre = ses détails, clic sur un jeu de côté = on le met au centre.
+        if (checkedIds && onToggle) onToggle(index)
+        else if (index === selectedIndex) return onOpen(index)
+        target.current = index
+        scene.current?.setSelected(index)
+        onSelect(index)
+      }}
     >
       <div ref={probe} className="cf-probe" />
       {/* Halo de lumière derrière le jeu du centre */}
       {/* La "key" change à chaque jeu : le halo est recréé et refait son petit flash (le cran) */}
       <div className="cf-light" key={selectedIndex} />
-      {/* Les boîtes et leur reflet sur le sol, en 3D */}
-      <canvas
-        ref={canvas}
-        className="cf-canvas"
-        onClick={(event) => {
-          // (un clic qui termine un glisser est annulé avant d'arriver ici, voir useDragScroll.ts)
-          const index = scene.current?.hitTest(event.clientX, event.clientY) ?? -1
-          if (index < 0) return
-          // Mur de jaquettes : on revient au carrousel sur le jeu cliqué
-          if (grid) return onGridPick(index)
-          // Mode sélection : on coche / décoche la boîte (et on la met au centre).
-          // Sinon : clic sur le jeu du centre = ses détails, clic sur un jeu de côté = on le met au centre.
-          if (checkedIds && onToggle) onToggle(index)
-          else if (index === selectedIndex) return onOpen(index)
-          target.current = index
-          scene.current?.setSelected(index)
-          onSelect(index)
-        }}
-      />
-      {/* Ligne d'horizon du sol */}
-      <div className="cf-floor" />
+      {/* Les cartes des jeux, en 3D */}
+      <canvas ref={canvas} className="cf-canvas" />
     </div>
   )
 })

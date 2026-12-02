@@ -241,6 +241,12 @@ export interface Settings {
    * dans l'ordre choisi. Ce sont des identifiants de shared/libraries.ts.
    */
   libraries: string[]
+
+  // --- Apparence ---
+  /** Palette de couleurs (identifiant de renderer/src/theme/palettes.ts, ex. 'braise'). */
+  palette: string
+  /** Fond lampe à lave : animé normalement, ralenti, ou fixe (pour les PC moins puissants). */
+  backgroundMotion: 'normal' | 'slow' | 'still'
 }
 
 /** Ce que le menu en jeu affiche (envoyé par le main à chaque ouverture du menu). */

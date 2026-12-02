@@ -1,13 +1,16 @@
-// Écran "Paramètres", en quatre onglets :
+// Écran "Paramètres", en cinq onglets :
 //  - Général         : clé SteamGridDB, raccourci de fermeture, plein écran, son du défilement, temps de jeu,
 //                      Flawless Widescreen ;
+//  - Apparence       : palette de couleurs et fond lampe à lave, voir AppearanceSettings.tsx ;
 //  - Clavier / Souris : vitesse et accélération de la molette, glisser à la souris ;
 //  - Manette         : vitesse et accélération quand on maintient une direction ;
 //  - Bibliothèques   : les onglets au-dessus de l'étagère (« Joués récemment », « Steam »…), voir LibrarySettings.tsx.
 // Un seul bouton "Enregistrer" pour tous les onglets.
-import { forwardRef, useEffect, useState } from 'react'
+import { forwardRef, useEffect, useRef, useState } from 'react'
 import type { Settings } from '@shared/types'
 import Modal from './Modal'
+import AppearanceSettings from './AppearanceSettings'
+import { applyPalette } from '../theme/theme'
 import SettingSlider from './SettingSlider'
 import FlawlessSettings from './FlawlessSettings'
 import LibrarySettings from './LibrarySettings'
@@ -19,10 +22,11 @@ interface Props {
   onSaved: (settings: Settings) => void
 }
 
-type Tab = 'general' | 'mouse' | 'gamepad' | 'libraries'
+type Tab = 'general' | 'appearance' | 'mouse' | 'gamepad' | 'libraries'
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'general', label: 'Général' },
+  { id: 'appearance', label: 'Apparence' },
   { id: 'mouse', label: 'Clavier / Souris' },
   { id: 'gamepad', label: 'Manette' },
   { id: 'libraries', label: 'Bibliothèques' }
@@ -34,9 +38,18 @@ const SettingsPanel = forwardRef<HTMLDivElement, Props>(function SettingsPanel({
   const [tab, setTab] = useState<Tab>('general')
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null)
 
+  // Palette enregistrée : remise en place si on ferme sans enregistrer (l'onglet Apparence montre les palettes en vrai)
+  const savedPalette = useRef<string | null>(null)
+
   useEffect(() => {
-    window.api.getSettings().then(setSettings)
+    window.api.getSettings().then((loaded) => {
+      savedPalette.current = loaded.palette
+      setSettings(loaded)
+    })
     window.api.getVersion().then(setVersion)
+    return () => {
+      if (savedPalette.current) applyPalette(savedPalette.current)
+    }
   }, [])
 
   if (!settings) return null
@@ -46,6 +59,7 @@ const SettingsPanel = forwardRef<HTMLDivElement, Props>(function SettingsPanel({
   const save = async (): Promise<void> => {
     try {
       const saved = await window.api.saveSettings(settings)
+      savedPalette.current = saved.palette
       setMessage({ text: 'Paramètres enregistrés ✔' })
       onSaved(saved)
     } catch (e) {
@@ -154,6 +168,10 @@ const SettingsPanel = forwardRef<HTMLDivElement, Props>(function SettingsPanel({
 
             <FlawlessSettings />
           </>
+        )}
+
+        {tab === 'appearance' && (
+          <AppearanceSettings palette={settings.palette} motion={settings.backgroundMotion} onChange={update} />
         )}
 
         {tab === 'mouse' && (

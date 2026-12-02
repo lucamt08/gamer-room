@@ -1,27 +1,82 @@
 /* ==========================================================================
-   Styles de Gamer Room
-   Les couleurs sont des "variables" (--xxx) définies ici : change-les pour
-   modifier tout le thème d'un coup.
+   Styles de Gamer Room — direction artistique « lampe à lave » : minimaliste, premium, sombre.
+   Les COULEURS de la palette (--bg, --accent, --accent-2, --accent-rgb, --glass-rgb) ne sont pas écrites
+   ici : elles viennent de la palette choisie (theme/palettes.ts, posées par theme/theme.ts).
+   Le reste (verre, rayons, police, animations) est réglé ci-dessous, en un seul endroit.
    ========================================================================== */
 
 :root {
-  --bg: #05070c;
-  --bg-2: #10141d;
-  --panel: #161b27;
-  --border: #252c3d;
-  --text: #eef2f8;
-  --muted: #8b93a7;
-  --accent: #6fa8ff;
-  --accent-2: #7b5cff;
+  /* Valeurs de secours (palette « Braise ») le temps que theme.ts pose la vraie palette */
+  --bg: #020103;
+  --accent: #ff7a45;
+  --accent-2: #d81b60;
+  --accent-rgb: 255, 122, 69;
+  --glass-rgb: 40, 20, 30;
+
+  --bg-2: rgba(var(--glass-rgb), 0.55); /* fond un peu plus clair (champs, cartes) */
+  --panel: rgba(255, 255, 255, 0.05); /* carte posée sur du verre */
+  --border: rgba(255, 255, 255, 0.12);
+  --text: #f4efe9;
+  --muted: rgba(244, 239, 233, 0.58);
   --danger: #ff5470;
   --success: #3ddc97;
+
+  /* Verre des fenêtres et des menus (« Frosted » : teinté, flou, avec un léger grain) */
+  --glass-tint: 0.24; /* opacité de la teinte : plus haut = verre plus opaque */
+  --glass-blur: 28px; /* flou de la lave vue à travers */
+  --glass-edge: inset 0 1px 0 rgba(255, 255, 255, 0.16), inset 0 -1px 0 rgba(255, 255, 255, 0.05);
+  --radius-window: 30px; /* coins des fenêtres */
+  --radius-card: 18px; /* coins des cartes à l'intérieur */
+
+  /* Mouvements : courbe douce « qui se pose » (comme iOS) */
+  --ease-soft: cubic-bezier(0.22, 1, 0.36, 1);
+
   --box-width: clamp(130px, 27vh, 380px); /* largeur d'une boîte : grande, elle s'adapte à la hauteur de la fenêtre */
   --box-height: calc(var(--box-width) * 1.5); /* format jaquette 600x900 */
   --box-depth: calc(var(--box-width) * 0.14); /* épaisseur du boîtier */
   --focus-scale: 1.32; /* agrandissement de la boîte du centre */
-  font-family: 'Segoe UI', system-ui, sans-serif;
+  font-family: 'Outfit Variable', 'Segoe UI', system-ui, sans-serif;
+  font-weight: 350;
   color: var(--text);
   background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+/*
+  Verre : à mettre sur toute fenêtre ou tout menu posé sur la lampe à lave.
+  La lave se voit à travers, floue, teintée de la couleur de la palette. Le grain (::before) évite
+  l'effet « plastique » et les bandes de couleur.
+*/
+.glass,
+.modal,
+.toast {
+  background: rgba(var(--glass-rgb), var(--glass-tint));
+  backdrop-filter: blur(var(--glass-blur)) saturate(1.35);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: var(--glass-edge), 0 30px 80px rgba(0, 0, 0, 0.45);
+}
+
+.glass::before,
+.modal::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0.08;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* La lampe à lave (lava/LavaBackground.tsx) : tout au fond, derrière l'interface */
+.lava-background {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  z-index: -1; /* sous tout le contenu de .app (qui forme son propre empilement, voir .app) */
+  pointer-events: none;
 }
 
 * {
@@ -43,10 +98,9 @@ html.pad-mode * {
   cursor: none !important;
 }
 
-/* Fond noir avec une lumière bleutée derrière le centre de l'écran */
+/* Fond uni de la palette : visible seulement si la carte graphique ne sait pas dessiner la lave */
 body {
-  background:
-    radial-gradient(ellipse 70% 55% at 50% 38%, #0d1b33 0%, #05070c 55%, #000 100%);
+  background: radial-gradient(ellipse 70% 55% at 50% 60%, rgba(var(--accent-rgb), 0.12), transparent 70%), var(--bg);
 }
 
 a {
@@ -66,9 +120,14 @@ kbd {
 /* ---------- Structure générale ---------- */
 
 .app {
+  position: relative;
+  z-index: 0; /* empilement à part : la lave (z-index -1) passe sous tout le reste */
   height: 100%;
   display: flex;
   flex-direction: column;
+  transition:
+    transform 0.6s var(--ease-soft),
+    filter 0.6s var(--ease-soft);
 }
 
 .topbar {
@@ -77,57 +136,67 @@ kbd {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 14px 32px;
+  padding: 18px 32px;
 }
 
 .logo {
   margin: 0;
-  font-size: 20px;
-  letter-spacing: 6px;
-  font-weight: 700;
+  font-size: 18px;
+  letter-spacing: 0.42em;
+  font-weight: 500;
 }
 
 .logo span {
   color: var(--accent);
-  margin-left: 6px;
+  font-weight: 250;
+  margin-left: 4px;
 }
 
 .count {
   color: var(--muted);
   font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 2px;
+  font-weight: 400;
+  letter-spacing: 0.18em;
   text-transform: uppercase;
+  margin-left: 6px;
 }
 
 .spacer {
   flex: 1;
 }
 
-/* ---------- Boutons (pilules en verre dépoli) ---------- */
+/* ---------- Boutons (pilules de verre, reflet clair en bas comme une goutte) ---------- */
 
 .btn {
-  background: rgba(255, 255, 255, 0.06);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.03));
   color: var(--text);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 999px;
-  padding: 7px 16px;
+  padding: 8px 18px;
   font: inherit;
   font-size: 13px;
   cursor: pointer;
-  backdrop-filter: blur(12px);
+  backdrop-filter: blur(16px) saturate(1.3);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.18);
   transition:
-    background 0.2s,
-    border-color 0.2s,
-    box-shadow 0.2s,
-    transform 0.1s;
+    background 0.35s var(--ease-soft),
+    border-color 0.35s var(--ease-soft),
+    box-shadow 0.35s var(--ease-soft),
+    transform 0.35s var(--ease-soft),
+    opacity 0.25s;
 }
 
 .btn:hover,
 .btn:focus-visible {
-  background: rgba(255, 255, 255, 0.14);
-  border-color: rgba(160, 200, 255, 0.5);
-  box-shadow: 0 0 20px rgba(80, 140, 255, 0.25);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.05));
+  border-color: rgba(255, 255, 255, 0.22);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    inset 0 -1.5px 0 rgba(255, 255, 255, 0.4),
+    0 10px 30px rgba(var(--accent-rgb), 0.22);
+  transform: translateY(-1px);
   outline: none;
 }
 
@@ -138,20 +207,23 @@ kbd {
 .btn:disabled {
   opacity: 0.5;
   cursor: default;
+  transform: none;
 }
 
-/* Bouton principal ("Jouer") : pilule blanche */
+/* Bouton principal (« Enregistrer »…) : verre teinté de la couleur de la palette */
 .btn-primary {
-  background: #fff;
-  color: #000;
-  font-weight: 600;
-  border-color: transparent;
+  background: linear-gradient(135deg, rgba(var(--accent-rgb), 0.85), color-mix(in srgb, var(--accent-2) 80%, transparent));
+  color: #fff;
+  font-weight: 500;
+  border-color: rgba(255, 255, 255, 0.25);
 }
 
 .btn-primary:hover,
 .btn-primary:focus-visible {
-  background: #fff;
-  box-shadow: 0 0 28px rgba(255, 255, 255, 0.35);
+  background: linear-gradient(135deg, rgb(var(--accent-rgb)), var(--accent-2));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 0 36px rgba(var(--accent-rgb), 0.45);
 }
 
 .btn-danger {
@@ -183,11 +255,14 @@ kbd {
   position: relative;
   width: 100%;
   height: calc(var(--stage-height) + var(--reflect-height));
-  /* Les boîtes s'effacent doucement vers les bords de l'écran */
-  /* (--edge : largeur du fondu ; 0 dans le mur de jaquettes, où toutes les colonnes doivent se voir) */
+  transition: --edge 0.5s;
+}
+
+/* Les cartes s'effacent doucement vers les bords de l'écran */
+/* (--edge : largeur du fondu ; 0 dans le mur de jaquettes, où toutes les colonnes doivent se voir) */
+.cf-light {
   -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 var(--edge), #000 calc(100% - var(--edge)), transparent 100%);
   mask-image: linear-gradient(90deg, transparent 0%, #000 var(--edge), #000 calc(100% - var(--edge)), transparent 100%);
-  transition: --edge 0.5s;
 }
 
 /* Largeur du fondu des bords, animable (déclarée comme un vrai pourcentage) */
@@ -202,19 +277,17 @@ kbd {
   --edge: 0%;
 }
 
-.cf-light,
-.cf-floor {
+.cf-light {
   transition: opacity 0.4s;
 }
 
-.cf-grid .cf-light,
-.cf-grid .cf-floor {
+.cf-grid .cf-light {
   opacity: 0;
 }
 
 /* Pendant qu'on fait glisser les jaquettes à la souris (voir input/useDragScroll.ts) */
 .cf-stage.dragging {
-  cursor: grabbing;
+  cursor: grabbing !important; /* (plus fort que la main posée au survol par Shelf.tsx) */
 }
 
 /* Halo de lumière bleutée derrière le jeu du centre */
@@ -225,7 +298,7 @@ kbd {
   width: calc(var(--box-width) * 5);
   height: var(--stage-height);
   transform: translateX(-50%);
-  background: radial-gradient(ellipse at 50% 45%, rgba(70, 130, 255, 0.22), transparent 62%);
+  background: radial-gradient(ellipse at 50% 45%, rgba(var(--accent-rgb), 0.22), transparent 62%);
   pointer-events: none;
 }
 
@@ -238,7 +311,7 @@ kbd {
   content: '';
   position: absolute;
   inset: 0;
-  background: radial-gradient(ellipse at 50% 45%, rgba(70, 130, 255, 0.2), transparent 62%);
+  background: radial-gradient(ellipse at 50% 45%, rgba(var(--accent-rgb), 0.2), transparent 62%);
   opacity: 0;
   animation: light-pulse 0.5s ease-out;
 }
@@ -251,16 +324,24 @@ kbd {
 
 /* Les boîtes et leur reflet, dessinés en 3D par la carte graphique (voir shelf3d/ShelfScene.ts).
    Le canvas dépasse sous la zone des boîtes pour laisser la place au reflet. */
+/* Le canvas dépasse AU-DESSUS de l'étagère (TOP_ROOM dans Shelf.tsx) : ce bord s'efface en fondu, pour que la
+   lueur de la carte du centre ne soit pas coupée net. Il laisse passer la souris (les clics sont écoutés par
+   .cf-stage) : sinon il prendrait les clics des onglets des bibliothèques, juste au-dessus. */
 .cf-canvas {
   position: absolute;
   left: 0;
   top: 0;
   width: 100%;
   display: block;
-}
-
-.cf-stage.dragging .cf-canvas {
-  cursor: grabbing !important;
+  pointer-events: none;
+  -webkit-mask-image:
+    linear-gradient(90deg, transparent 0%, #000 var(--edge), #000 calc(100% - var(--edge)), transparent 100%),
+    linear-gradient(180deg, transparent 0, #000 100px);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(90deg, transparent 0%, #000 var(--edge), #000 calc(100% - var(--edge)), transparent 100%),
+    linear-gradient(180deg, transparent 0, #000 100px);
+  mask-composite: intersect;
 }
 
 /* Élément invisible qui sert à mesurer la largeur d'une boîte (--box-width) */
@@ -269,18 +350,6 @@ kbd {
   width: var(--box-width);
   height: 0;
   visibility: hidden;
-  pointer-events: none;
-}
-
-/* Ligne d'horizon du sol + léger voile bleuté */
-.cf-floor {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: var(--stage-height);
-  height: var(--reflect-height);
-  border-top: 1px solid rgba(140, 180, 255, 0.12);
-  background: linear-gradient(to bottom, rgba(120, 170, 255, 0.07), transparent 70%);
   pointer-events: none;
 }
 
@@ -312,9 +381,9 @@ kbd {
 
 .details-title {
   font-size: clamp(28px, 4.4vh, 48px);
-  font-weight: 600;
-  letter-spacing: -0.5px;
-  text-shadow: 0 4px 30px rgba(0, 0, 0, 0.9);
+  font-weight: 250;
+  letter-spacing: -0.01em;
+  text-shadow: 0 4px 30px rgba(0, 0, 0, 0.8);
 }
 
 /* D'où vient le jeu : petite étiquette colorée (Steam, Epic Games… ou jeu local) */
@@ -326,9 +395,11 @@ kbd {
 }
 
 .origin-tag {
-  font-size: 12px;
-  font-weight: 600;
-  padding: 2px 9px;
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  padding: 3px 11px;
+  backdrop-filter: blur(12px);
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.18);
   background: rgba(255, 255, 255, 0.08);
@@ -353,36 +424,42 @@ kbd {
   gap: 8px;
 }
 
-/* Gros bouton « Jouer » : pilule blanche avec un rond bleu, qui brille au survol */
+/* Gros bouton « Jouer » : pilule de verre lumineux (reflet clair en bas), avec un rond creusé pour le triangle.
+   Au survol, il s'éclaire de la couleur de la palette. */
 .play-btn {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   margin-right: 6px;
-  padding: 9px 26px 9px 10px;
-  border: none;
+  padding: 10px 30px 10px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: 999px;
-  background: #fff;
-  color: #000;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.17), rgba(255, 255, 255, 0.04));
+  backdrop-filter: blur(20px) saturate(1.4);
+  color: var(--text);
   font: inherit;
-  font-size: 15px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0.2em;
   text-transform: uppercase;
   cursor: pointer;
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.55);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    inset 0 -1.5px 0 rgba(255, 255, 255, 0.55),
+    0 14px 34px rgba(0, 0, 0, 0.4);
   transition:
-    transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 0.2s;
+    transform 0.4s var(--ease-soft),
+    box-shadow 0.4s var(--ease-soft);
 }
 
 .play-btn:hover,
 .play-btn:focus-visible {
   outline: none;
-  transform: translateY(-2px) scale(1.04);
+  transform: translateY(-2px) scale(1.03);
   box-shadow:
-    0 0 0 3px rgba(150, 190, 255, 0.45),
-    0 0 34px rgba(255, 255, 255, 0.5);
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    inset 0 -1.5px 0 rgba(255, 255, 255, 0.75),
+    0 0 44px rgba(var(--accent-rgb), 0.45);
 }
 
 .play-btn:active {
@@ -395,18 +472,26 @@ kbd {
   transform: none;
 }
 
-/* Le rond bleu qui contient le triangle */
+/* Le rond creusé qui contient le triangle */
 .play-btn-icon {
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   border-radius: 50%;
-  background: linear-gradient(135deg, var(--accent), var(--accent-2));
-  color: #fff;
+  background: rgba(0, 0, 0, 0.3);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.45);
+  color: var(--text);
   font-size: 12px;
   padding-left: 2px; /* le triangle paraît mieux centré */
-  transition: transform 0.2s;
+  transition:
+    transform 0.4s var(--ease-soft),
+    background 0.4s;
+}
+
+.play-btn:hover .play-btn-icon,
+.play-btn:focus-visible .play-btn-icon {
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
 }
 
 .play-btn:hover .play-btn-icon {
@@ -441,23 +526,41 @@ kbd {
   pointer-events: none;
 }
 
+/* Petit message en bas (verre, avec un point de couleur : vert = réussi, rouge = erreur) */
 .toast {
   position: fixed;
   bottom: 90px;
   left: 50%;
   transform: translateX(-50%);
-  background: rgba(22, 27, 39, 0.92);
-  backdrop-filter: blur(12px);
-  border: 1px solid var(--border);
-  border-left: 4px solid var(--success);
-  padding: 10px 18px;
-  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 22px;
+  border-radius: 999px;
   z-index: 40;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+  animation: toast-in 0.5s var(--ease-soft);
 }
 
-.toast-error {
-  border-left-color: var(--danger);
+.toast::after {
+  content: '';
+  order: -1;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--success);
+  box-shadow: 0 0 12px var(--success);
+}
+
+.toast-error::after {
+  background: var(--danger);
+  box-shadow: 0 0 12px var(--danger);
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 12px) scale(0.96);
+  }
 }
 
 .update-banner {
@@ -466,7 +569,8 @@ kbd {
   gap: 12px;
   justify-content: center;
   padding: 8px;
-  background: linear-gradient(90deg, #1e3a8a, #4c1d95);
+  background: linear-gradient(90deg, rgba(var(--accent-rgb), 0.5), color-mix(in srgb, var(--accent-2) 50%, transparent));
+  backdrop-filter: blur(20px);
   font-size: 14px;
 }
 
@@ -476,26 +580,33 @@ kbd {
 
 /* ---------- Modales ---------- */
 
+/* Derrière une fenêtre : la lave et l'étagère restent visibles, juste assombries (le verre de la fenêtre floute) */
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.6);
-  backdrop-filter: blur(6px);
+  background: rgba(0, 0, 0, 0.35);
+  animation: backdrop-in 0.5s var(--ease-soft);
   display: flex;
   align-items: center;
   justify-content: center;
   z-index: 30;
 }
 
+@keyframes backdrop-in {
+  from {
+    background: rgba(0, 0, 0, 0);
+  }
+}
+
+/* Une fenêtre : du verre (voir .glass en haut du fichier). Elle « naît » du bouton cliqué (components/morph.ts). */
 .modal {
+  position: relative;
   width: min(720px, 92vw);
   max-height: 88vh;
   display: flex;
   flex-direction: column;
-  background: var(--bg-2);
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.7);
+  border-radius: var(--radius-window);
+  overflow: hidden;
   user-select: text;
 }
 
@@ -503,18 +614,39 @@ kbd {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 14px 20px;
-  border-bottom: 1px solid var(--border);
+  padding: 22px 26px 12px;
 }
 
 .modal-header h2 {
   margin: 0;
-  font-size: 18px;
+  font-size: 26px;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+
+/* Croix de fermeture : petit rond de verre */
+.modal-header .btn-ghost {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.12);
 }
 
 .modal-body {
-  padding: 20px;
+  padding: 12px 26px 26px;
   overflow-y: auto;
+}
+
+/* Fines lignes de séparation qui s'effacent vers les bords */
+.modal hr,
+.form-divider {
+  border: none;
+  height: 1px;
+  margin: 4px 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3), transparent);
 }
 
 .form {
@@ -541,18 +673,29 @@ input[type='password'],
 input[type='number'],
 input:not([type]),
 select {
-  background: var(--bg);
-  border: 1px solid var(--border);
+  background: rgba(0, 0, 0, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.16);
   color: var(--text);
-  border-radius: 8px;
-  padding: 9px 12px;
+  border-radius: 999px;
+  padding: 10px 16px;
   font: inherit;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.25);
+  transition:
+    border-color 0.3s,
+    box-shadow 0.3s;
+}
+
+select option {
+  background: #1a1418;
 }
 
 input:focus,
 input[type='checkbox']:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
+  outline: none;
+  border-color: rgba(var(--accent-rgb), 0.7);
+  box-shadow:
+    inset 0 1px 3px rgba(0, 0, 0, 0.25),
+    0 0 0 3px rgba(var(--accent-rgb), 0.22);
 }
 
 input[type='checkbox'] {
@@ -602,21 +745,26 @@ input[type='checkbox'] {
   margin: 0;
 }
 
-/* ---------- Onglets (écran Paramètres) ---------- */
+/* ---------- Onglets (écran Paramètres) : interrupteur de verre ---------- */
+/* Le rail est « creusé » dans le verre (ombre dedans, reflet clair en bas) ; l'onglet choisi est une pilule
+   plus sombre posée dedans, comme un interrupteur. */
 
 .tabs {
   display: flex;
-  gap: 4px;
+  gap: 2px;
   margin-bottom: 18px;
   padding: 4px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid var(--border);
+  background: rgba(0, 0, 0, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow:
+    inset 0 1px 3px rgba(0, 0, 0, 0.3),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.22);
 }
 
 .tab {
   flex: 1;
-  padding: 7px 14px;
+  padding: 8px 14px;
   border: none;
   border-radius: 999px;
   background: transparent;
@@ -625,30 +773,38 @@ input[type='checkbox'] {
   font-size: 13px;
   cursor: pointer;
   transition:
-    background 0.2s,
-    color 0.2s;
+    background 0.45s var(--ease-soft),
+    color 0.45s var(--ease-soft),
+    box-shadow 0.45s var(--ease-soft);
 }
 
-.tab:hover,
+.tab:hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+/* Onglet choisi au clavier / à la manette : un fin anneau (différent de l'onglet affiché, plus sombre) */
 .tab:focus-visible {
   color: var(--text);
-  background: rgba(255, 255, 255, 0.06);
   outline: none;
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.6);
 }
 
 .tab-active,
 .tab-active:hover {
-  background: #fff;
-  color: #000;
-  font-weight: 600;
+  background: rgba(0, 0, 0, 0.38);
+  color: var(--text);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 2px 10px rgba(0, 0, 0, 0.3);
 }
 
 /* Petit titre de section dans un onglet ("Molette", "Glisser à la souris") */
 .form-section {
   margin: 6px 0 -6px;
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.1em;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--accent);
 }
@@ -704,7 +860,7 @@ input[type='range']:focus-visible::-webkit-slider-thumb {
 }
 
 input[type='range']:focus-visible {
-  outline: 2px solid rgba(150, 190, 255, 0.6);
+  outline: 2px solid rgba(var(--accent-rgb), 0.6);
   outline-offset: 4px;
 }
 
@@ -728,7 +884,7 @@ input[type='range']:focus-visible {
   padding: 12px 14px;
   border: 1px solid var(--accent);
   border-radius: 10px;
-  background: rgba(79, 140, 255, 0.08);
+  background: rgba(var(--accent-rgb), 0.08);
 }
 
 .name-suggestion p {
@@ -1102,10 +1258,10 @@ html.overlay-window body {
   flex-direction: column;
   gap: 28px;
   padding: 40px 32px;
-  background: rgba(10, 13, 20, 0.96);
+  background: rgba(var(--glass-rgb), 0.9);
   border-left: 1px solid var(--border);
   box-shadow: -20px 0 60px rgba(0, 0, 0, 0.5);
-  animation: overlay-slide 0.22s ease-out;
+  animation: overlay-slide 0.35s var(--ease-soft);
 }
 
 .game-overlay-clock {
@@ -1248,8 +1404,9 @@ html.overlay-window body {
   grid-template-columns: minmax(260px, 36%) 1fr;
   gap: 4vw;
   padding: 72px 5vw 40px;
-  background: rgba(5, 7, 12, 0.94);
-  animation: gd-fade 0.25s ease-out;
+  /* Verre presque opaque : la lave se devine encore derrière la fiche */
+  background: rgba(var(--glass-rgb), 0.62);
+  backdrop-filter: blur(40px) saturate(1.3);
 }
 
 /* Image de fond de la page Steam (ou jaquette floutée), très assombrie */
@@ -1410,7 +1567,7 @@ html.overlay-window body {
   opacity: 0.6;
 }
 .gd-ach.unlocked {
-  background: rgba(111, 168, 255, 0.08);
+  background: rgba(var(--accent-rgb), 0.08);
   opacity: 1;
 }
 
@@ -1473,10 +1630,11 @@ html.overlay-window body {
 
 /* Bouton choisi à la manette / au clavier sous le jeu (« bas » depuis l'étagère) */
 .details-actions .pad-focus {
-  outline: 3px solid var(--accent);
-  outline-offset: 3px;
+  outline: none;
   transform: scale(1.06);
-  box-shadow: 0 0 24px rgba(111, 168, 255, 0.45);
+  box-shadow:
+    0 0 0 2px rgba(255, 255, 255, 0.85),
+    0 0 34px rgba(var(--accent-rgb), 0.55);
 }
 
 /* ==========================================================================
@@ -1676,10 +1834,10 @@ html.overlay-window body {
 
 /* ---------- Mur de jaquettes (vue d'ensemble, voir ShelfScene.setGridMode) ---------- */
 
-/* Bouton « Vue d'ensemble » quand le mur est ouvert */
+/* Bouton « Vue d'ensemble » quand le mur est ouvert : verre plus lumineux, teinté de la palette */
 .btn.btn-active {
-  background: #fff;
-  color: #000;
+  background: linear-gradient(180deg, rgba(var(--accent-rgb), 0.45), rgba(var(--accent-rgb), 0.18));
+  border-color: rgba(255, 255, 255, 0.3);
 }
 
 /* La colonne des lettres, sur la droite du mur (voir GridLetters.tsx) */
@@ -1745,7 +1903,7 @@ html.overlay-window body {
   z-index: 45;
   display: flex;
   flex-direction: column;
-  background: radial-gradient(ellipse at center, rgba(40, 70, 130, 0.35), transparent 70%), var(--bg);
+  background: radial-gradient(ellipse at center, rgba(var(--accent-rgb), 0.16), transparent 70%), var(--bg);
   animation: loading-fade-in 0.25s ease-out;
 }
 
@@ -1808,9 +1966,9 @@ html.overlay-window body {
   justify-content: center;
   background: rgba(0, 0, 0, 0.35);
   border-radius: 6px;
-  outline: 1px solid rgba(160, 200, 255, 0.35);
+  outline: 1px solid rgba(var(--accent-rgb), 0.35);
   outline-offset: 6px;
-  box-shadow: 0 0 60px rgba(80, 140, 255, 0.25);
+  box-shadow: 0 0 60px rgba(var(--accent-rgb), 0.25);
 }
 
 /* Sous la fenêtre : ses boutons en gros + l'aide de la manette (LauncherPanel.tsx, PadFooter).
@@ -1840,7 +1998,7 @@ html.overlay-window body {
   gap: 8px;
   padding: 6px 16px;
   border-radius: 999px;
-  border: 1px solid rgba(160, 200, 255, 0.3);
+  border: 1px solid rgba(var(--accent-rgb), 0.3);
   background: rgba(255, 255, 255, 0.06);
   color: var(--text);
   font: inherit;
@@ -1856,7 +2014,7 @@ html.overlay-window body {
 
 .launcher-pad-button.selected {
   border-color: var(--accent);
-  background: rgba(80, 140, 255, 0.25);
+  background: rgba(var(--accent-rgb), 0.25);
   transform: scale(1.06);
 }
 
@@ -1887,10 +2045,11 @@ html.overlay-window body {
    et « Forcer la fermeture » pendant une partie (même style que les boutons sous le jeu) */
 .topbar .pad-focus,
 .details-help .pad-focus {
-  outline: 3px solid var(--accent);
-  outline-offset: 3px;
+  outline: none;
   transform: scale(1.06);
-  box-shadow: 0 0 24px rgba(111, 168, 255, 0.45);
+  box-shadow:
+    0 0 0 2px rgba(255, 255, 255, 0.85),
+    0 0 34px rgba(var(--accent-rgb), 0.55);
 }
 
 /* Bouton « Rechercher » : à gauche, comme une barre de recherche */
@@ -1911,11 +2070,11 @@ html.overlay-window body {
   outline-offset: 2px;
 }
 .pad-mode .modal label.checkbox:focus-within {
-  background: rgba(111, 168, 255, 0.14);
+  background: rgba(var(--accent-rgb), 0.14);
   border-radius: 8px;
 }
 .pad-mode .modal select:focus {
-  box-shadow: 0 0 0 3px rgba(111, 168, 255, 0.35);
+  box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.35);
 }
 
 /* ---------- Fenêtre « Rechercher un jeu » (SearchPanel.tsx) ---------- */
@@ -1974,7 +2133,7 @@ html.overlay-window body {
 .search-result:focus-visible,
 .pad-mode .modal .search-result:focus {
   background: rgba(255, 255, 255, 0.08);
-  border-color: rgba(160, 200, 255, 0.5);
+  border-color: rgba(var(--accent-rgb), 0.5);
   outline: none;
 }
 
@@ -2031,11 +2190,12 @@ html.vkb-open .modal {
   z-index: 38; /* au-dessus des fenêtres (30), sous l'écran de chargement (40) */
   width: min(900px, 96vw);
   padding: 14px 16px 10px;
-  background: rgba(16, 20, 29, 0.97);
+  background: rgba(var(--glass-rgb), 0.72);
+  backdrop-filter: blur(var(--glass-blur)) saturate(1.35);
   border: 1px solid var(--border);
-  border-radius: 16px;
-  box-shadow: 0 -10px 60px rgba(0, 0, 0, 0.6);
-  animation: vkb-in 0.15s ease-out;
+  border-radius: var(--radius-window);
+  box-shadow: var(--glass-edge), 0 -10px 60px rgba(0, 0, 0, 0.5);
+  animation: vkb-in 0.3s var(--ease-soft);
 }
 
 @keyframes vkb-in {
@@ -2157,7 +2317,7 @@ html.vkb-open .modal {
   border-color: var(--accent);
   color: #000;
   transform: scale(1.06);
-  box-shadow: 0 0 18px rgba(111, 168, 255, 0.5);
+  box-shadow: 0 0 18px rgba(var(--accent-rgb), 0.5);
 }
 
 .vkb-help {
@@ -2165,4 +2325,87 @@ html.vkb-open .modal {
   font-size: 12px;
   color: var(--muted);
   text-align: center;
+}
+
+/* ---------- Paramètres → Apparence : choix de la palette (AppearanceSettings.tsx) ---------- */
+
+.palette-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 10px;
+}
+
+.palette-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 10px 12px;
+  border-radius: var(--radius-card);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background 0.35s var(--ease-soft),
+    border-color 0.35s var(--ease-soft),
+    transform 0.35s var(--ease-soft);
+}
+
+.palette-card:hover,
+.palette-card:focus-visible {
+  background: rgba(255, 255, 255, 0.08);
+  transform: translateY(-2px);
+  outline: none;
+}
+
+.palette-card-active {
+  border-color: rgba(255, 255, 255, 0.55);
+  background: rgba(255, 255, 255, 0.1);
+}
+
+/* Aperçu : les 4 couleurs de la lave en gouttes, sur le fond de la palette */
+.palette-swatches {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 46px;
+  border-radius: 12px;
+}
+
+.palette-swatches span {
+  width: 22px;
+  height: 22px;
+  margin: 0 -3px;
+  border-radius: 50%;
+  box-shadow:
+    inset 0 -3px 6px rgba(0, 0, 0, 0.35),
+    inset 0 2px 3px rgba(255, 255, 255, 0.35);
+}
+
+/* ---------- Fenêtres qui naissent de leur bouton (components/morph.ts) ---------- */
+
+/* Tant qu'une fenêtre est ouverte, le hub recule un peu et s'assombrit derrière (profondeur, comme sur iPhone) */
+.topbar,
+.library-tabs,
+.shelf-scroll,
+.details {
+  transition:
+    transform 0.6s var(--ease-soft),
+    filter 0.6s var(--ease-soft);
+}
+
+html.window-open .topbar,
+html.window-open .library-tabs,
+html.window-open .shelf-scroll,
+html.window-open .details {
+  transform: scale(0.97);
+  filter: brightness(0.75) saturate(0.9);
+}
+
+/* Copie inerte d'une fenêtre qui se referme (elle joue l'animation de retour, puis disparaît) */
+.morph-ghost {
+  pointer-events: none !important;
 }
