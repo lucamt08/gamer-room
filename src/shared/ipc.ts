@@ -40,6 +40,8 @@ export const IPC = {
   showLauncher: 'game:show-launcher', // « Afficher le launcher » de l'écran de chargement
   curtainContent: 'curtain:content', // main → rideau : ce qu'il doit afficher (voir main/curtain.ts)
   painted: 'window:painted', // interface → main : l'état numéro X est dessiné à l'écran (voir main/paintAck.ts)
+  padMode: 'input:pad-mode', // interface ↔ main : on joue à la manette (souris cachée partout, voir main/padMode.ts)
+  getPadMode: 'input:get-pad-mode',
   runningState: 'game:state', // main → renderer
 
   // SteamGridDB

@@ -8,7 +8,11 @@ import { createRoot } from 'react-dom/client'
 import App from './App'
 import GameOverlay from './components/GameOverlay'
 import CurtainApp from './components/CurtainApp'
+import { initPointerVisibility } from './input/pointerVisibility'
 import './styles.css'
+
+// Souris cachée à la manette, dans toutes les fenêtres à la fois (voir input/pointerVisibility.ts)
+initPointerVisibility()
 
 const isOverlay = window.location.hash === '#overlay'
 // Le menu en jeu a un fond transparent : on voit le jeu derrière

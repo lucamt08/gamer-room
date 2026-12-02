@@ -29,9 +29,18 @@ import type { Game, LauncherPanelState, PanelPadState, PanelSlot } from '@shared
 import { IPC } from '@shared/ipc'
 import { storeName } from '@shared/launch'
 import * as wm from './windowManager'
-import { isKnownLauncherExe, isSteamClientExe, isWindowExeOfStore } from './knownLaunchers'
+import {
+  isAntiCheatExe,
+  isInstallerExe,
+  isKnownLauncherExe,
+  isPublisherLauncherExe,
+  isSteamClientExe,
+  isWindowExeOfStore
+} from './knownLaunchers'
 import { bringHubToFront, getHub, sendToHub } from './hub'
 import { bringCurtainToFront, coverScreen, getCurtainWindow, liftCurtain, sendToCurtain, setCurtainTopmost } from './curtain'
+import { findEpicCancelButton } from './epicCancelButton'
+import { hidePadCursor, showPadCursor } from './padCursor'
 
 const TICK = 300 // on regarde les fenêtres toutes les 300 ms
 /**
@@ -52,6 +61,16 @@ const SLOT_HEADER_CSS = 210
  * de fermeture tant que sa boîte « Installer » est ouverte (même Échap) : il fallait cliquer sur « Annuler ».
  */
 const CLOSE_CHECK_MS = 1_500
+/**
+ * Epic : après un clic sur « Annuler » (voir cancelEpicDialogs), temps laissé à Epic pour fermer sa boîte avant
+ * de regarder s'il en reste une, puis de ranger sa fenêtre derrière Gamer Room et de la fermer.
+ */
+const EPIC_CANCEL_MS = 500
+/** Epic : la souris reste ce temps sur « Annuler » avant le clic, et le bouton reste enfoncé ce temps (ms) */
+const EPIC_HOVER_MS = 100
+const EPIC_PRESS_MS = 60
+/** Epic : temps laissé à sa fenêtre pour se remettre à sa taille quand elle prend la main (ms) */
+const EPIC_FOCUS_MS = 400
 
 /** Ce qu'on demande au panneau. */
 interface PanelRequest {
@@ -132,6 +151,8 @@ interface PanelSession extends PanelRequest {
   lastChange: number
   /** Depuis quand le rideau couvre l'écran (filet de sécurité MAX_COVERED_MS) */
   coveredSince: number
+  /** Le rideau est en train de redescendre (fondu) : on ne change pas de fenêtre avant qu'il couvre tout */
+  recovering: boolean
   installStarted: boolean
   /** Hub : la fenêtre montrée est « toujours au-dessus » en ce moment (voir keepCurrentAboveHost) */
   topmost: bigint | null
@@ -177,14 +198,29 @@ export async function openInstallPanel(game: Game): Promise<void> {
   const store = storeName(game)
   const steam = store === 'Steam'
   console.log(`[launcher-panel] Installer "${game.name}" (${store})`)
-  await coverScreen({ mode: 'launcher', game })
+  openingInstall = true
+  try {
+    await coverScreen({ mode: 'launcher', game })
+    // Le panneau d'avant est encore en train de fermer la fenêtre d'Epic (clics sur « Annuler », voir
+    // closeLauncherPanel) : on attend qu'il ait fini, sous le rideau. Sinon il annulait la NOUVELLE boîte
+    // « Installer » (page d'Epic sans l'installation), et rangeait derrière Gamer Room, puis fermait, la
+    // fenêtre que le nouveau panneau montrait (chargement à l'infini).
+    if (epicCleanup) {
+      console.log("[launcher-panel] On attend que la fenêtre d'Epic du panneau d'avant soit rangée")
+      await epicCleanup
+    }
+  } finally {
+    openingInstall = false
+  }
+  // Epic, Battle.net, Riot : leur grande fenêtre a pu être réduite (voir minimizeIfStillOpen). Réduite, elle
+  // n'est plus dans la liste des fenêtres, et le lien d'installation ne la rouvre pas toujours : le panneau
+  // l'attendait sans fin. On la rouvre, sous le rideau.
+  if (!steam) restoreMinimizedWindows(store)
   openPanel({
     host: 'hub',
     title: `${store} · ${game.name}`,
     store,
-    candidates: steam
-      ? () => windowsOf(isKnownLauncherExe)
-      : () => windowsOf((path) => isWindowExeOfStore(store, path)),
+    candidates: steam ? () => windowsOf(isKnownLauncherExe) : installWindowsOf(store),
     onlyNewWindows: steam,
     prefer: steam ? 'small' : 'large',
     covered: true,
@@ -348,6 +384,7 @@ function openPanel(request: PanelRequest): boolean {
     lastShownAt: 0,
     lastChange: now,
     coveredSince: now,
+    recovering: false,
     installStarted: false,
     topmost: null,
     retopped: new Set(),
@@ -396,17 +433,48 @@ export function closeLauncherPanel(behind = true, refocusHost = behind, liftCove
   // Le hub n'est plus « toujours au-dessus » (il reste devant les fenêtres normales : rien ne passe devant lui)
   if (s.hubTopmost && !s.hostWindow.isDestroyed()) wm.setTopmost(hostHwnd(s), false)
   s.hubTopmost = false
-  if (s.current) releaseWindow(s, s.current.hwnd, behind)
+  // Epic avec sa boîte « Installer » ouverte refuse de se fermer : on clique d'abord sur son « Annuler », EN
+  // CACHETTE (voir cancelEpicDialogs). Sa fenêtre est rangée et fermée ensuite.
+  const epic = behind && s.closeWindowsOnDismiss && canCancelEpic(s) && !!findEpicCancel(s.current!.hwnd)
+  const pending: (() => void)[] = []
+  const later = (action: () => void): void => {
+    if (epic) pending.push(action)
+    else action()
+  }
+  if (epic) {
+    epicCleanup = cancelEpicDialogs(s.current!.hwnd)
+      .then(() => {
+        for (const action of pending) action()
+        // (Le clic a donné la main à Epic : Gamer Room la reprend)
+        if (refocusHost && s.host === 'hub' && getHub() && !session) bringHubToFront()
+      })
+      .catch((error) => console.error("[launcher-panel] Erreur en rangeant la fenêtre d'Epic", error))
+      .finally(() => {
+        epicCleanup = null
+      })
+  }
+  if (s.current) {
+    const hwnd = s.current.hwnd
+    later(() => releaseWindow(s, hwnd, behind))
+  }
   // Écran de chargement : le rideau avait été rangé sous la fenêtre (voir keepCurrentAboveCurtain), il redevient
   // « toujours au-dessus » comme avant (bouclier du lancement : les launchers restent derrière lui)
   if (s.host === 'curtain' && s.curtainLowered && s.curtainWasTopmost) setCurtainTopmost(true)
   // Les fenêtres ouvertes pour l'occasion sont fermées (pas avec « Ouvrir à part » : `behind` = false)
   if (behind && s.closeWindowsOnDismiss) {
     for (const h of new Set([...s.appeared, ...s.shown])) {
-      if (!wm.isWindowShown(h)) continue
-      console.log(`[launcher-panel] Fenêtre du panneau fermée : "${wm.getWindowInfo(h).title}"`)
-      wm.requestCloseWindow(h)
-      setTimeout(() => minimizeIfStillOpen(h), CLOSE_CHECK_MS)
+      later(() => {
+        if (!wm.isWindowShown(h)) return
+        // (Un installateur continue tout seul, derrière Gamer Room : le fermer annulerait l'installation)
+        if (isInstallerWindow(h)) {
+          console.log(`[launcher-panel] Installateur laissé ouvert (derrière) : "${wm.getWindowInfo(h).title}"`)
+          if (s.current && BigInt(s.current.hwnd) !== h) wm.sendToBack(h)
+          return
+        }
+        console.log(`[launcher-panel] Fenêtre du panneau fermée : "${wm.getWindowInfo(h).title}"`)
+        wm.requestCloseWindow(h)
+        setTimeout(() => minimizeIfStillOpen(h), CLOSE_CHECK_MS)
+      })
     }
   }
   console.log('[launcher-panel] Panneau fermé')
@@ -473,12 +541,7 @@ function tick(s: PanelSession): void {
       sendState(s)
       // Hub : jamais de cadre vide pendant qu'on attend la suite (le CLUF, ou le début du téléchargement).
       // Le rideau couvre l'écran en fondu ; il se lève sur la fenêtre suivante, ou sur l'étagère.
-      if (s.host === 'hub' && !s.covered) {
-        s.covered = true
-        s.coveredSince = Date.now()
-        const text = s.installGameId ? 'Préparation du téléchargement…' : `Ouverture de ${s.store}…`
-        void coverScreen({ mode: 'launcher', game: s.game ?? null, text })
-      }
+      recover(s)
     }
 
     // 1 bis. Installation : téléchargement lancé et plus de fenêtre à remplir → retour à l'étagère
@@ -489,7 +552,15 @@ function tick(s: PanelSession): void {
 
     // 2. Une fenêtre plus récente à montrer ? (ex. le CLUF après « Installer »)
     const next = pickWindow(s, windows)
-    if (next && s.slot && BigInt(next.hwnd) !== (s.current ? BigInt(s.current.hwnd) : null)) {
+    const changing = !!next && BigInt(next.hwnd) !== (s.current ? BigInt(s.current.hwnd) : null)
+    // Un AUTRE programme prend le relais (Epic → Ubisoft Connect, qui ouvre son écran de chargement, puis sa
+    // fenêtre, puis « Installation de For Honor ») : le rideau redescend d'abord, et ne se relève que sur la
+    // dernière fenêtre, une fois tout calme. Le joueur ne voit pas les fenêtres intermédiaires défiler.
+    if (changing && s.current && !s.covered && !sameProgram(s.current, next!)) {
+      console.log(`[launcher-panel] "${next!.title}" (autre programme) prend le relais : rideau baissé pendant le changement`)
+      recover(s)
+    }
+    if (next && changing && s.slot && !s.recovering) {
       if (s.current) releaseWindow(s, s.current.hwnd, true)
       if (s.host === 'curtain') wm.setTopmost(next.hwnd, true) // (au-dessus de l'écran de chargement)
       console.log(`[launcher-panel] Fenêtre "${next.title}" montrée dans Gamer Room`)
@@ -531,13 +602,20 @@ function tick(s: PanelSession): void {
 
     // 5. Tout est en place et ne bouge plus : le rideau se lève (fondu), on découvre le panneau prêt
     const coveredLongEnough = Date.now() - s.coveredSince >= (s.minCoveredMs ?? 0)
-    if (s.covered && s.current && coveredLongEnough && Date.now() - s.lastChange >= SETTLE_MS) {
+    if (
+      s.covered &&
+      !s.recovering &&
+      s.current &&
+      coveredLongEnough &&
+      Date.now() - s.lastChange >= SETTLE_MS &&
+      isWorthShowing(s, s.current)
+    ) {
       s.covered = false
       console.log('[launcher-panel] Fenêtre prête : le rideau se lève')
       void liftCurtain()
-    } else if (s.covered && Date.now() - s.coveredSince > MAX_COVERED_MS) {
+    } else if (s.covered && Date.now() - s.coveredSince > maxCoveredTime(s)) {
       s.covered = false // filet de sécurité : jamais d'écran de chargement à l'infini
-      console.log(`[launcher-panel] Toujours rien de prêt après ${MAX_COVERED_MS / 1000} s : le rideau se lève quand même`)
+      console.log(`[launcher-panel] Toujours rien de prêt après ${maxCoveredTime(s) / 1000} s : le rideau se lève quand même`)
       void liftCurtain()
     }
 
@@ -550,6 +628,74 @@ function tick(s: PanelSession): void {
   } catch (error) {
     console.error('[launcher-panel] Erreur', error)
   }
+}
+
+/**
+ * Hub : le rideau redescend (fondu) pendant qu'on attend la fenêtre suivante, ou qu'un autre programme prend
+ * le relais. On ne change de fenêtre qu'une fois l'écran couvert (`recovering`), sinon le changement se verrait
+ * pendant le fondu.
+ */
+function recover(s: PanelSession): void {
+  if (s.host !== 'hub' || s.covered) return
+  s.covered = true
+  s.coveredSince = Date.now()
+  s.recovering = true
+  const text = s.installGameId ? 'Préparation du téléchargement…' : `Ouverture de ${s.store}…`
+  void coverScreen({ mode: 'launcher', game: s.game ?? null, text }).finally(() => {
+    s.recovering = false
+  })
+}
+
+/** Les deux fenêtres sont-elles du même programme (même .exe) ? */
+function sameProgram(a: wm.WindowInfo, b: wm.WindowInfo): boolean {
+  if (a.pid === b.pid) return true
+  const pathA = pathOf(a.pid)
+  return !!pathA && pathA.toLowerCase() === (pathOf(b.pid) ?? '').toLowerCase()
+}
+
+/**
+ * Installation : cette fenêtre est-elle celle d'un programme appelé par le magasin (Ubisoft Connect…, voir
+ * installWindowsOf), et pas du magasin lui-même ?
+ */
+function isHelperWindow(s: PanelSession, w: wm.WindowInfo): boolean {
+  return !!s.installGameId && !isWindowExeOfStore(s.store, pathOf(w.pid))
+}
+
+/**
+ * Le titre de la fenêtre contient-il le nom du jeu ? (« Installation de For Honor en cours » pour For Honor.)
+ * On compare sans majuscules, accents, ™, ponctuation ni espaces : « FOR HONOR™ » = « For Honor ».
+ */
+function titleNamesGame(s: PanelSession, w: wm.WindowInfo): boolean {
+  const simple = (text: string): string =>
+    text
+      .normalize('NFD')
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, '')
+  const game = simple(s.game?.name ?? '')
+  return game.length >= 3 && simple(w.title).includes(game)
+}
+
+/**
+ * La fenêtre vaut-elle la peine d'être montrée (le rideau se lève dessus) ?
+ *  - Epic, pour une installation : seulement avec sa boîte « Installer » (repérée sur une photo, voir
+ *    epicCancelButton.ts). Sans elle, c'est sa page qui se charge… ou un jeu qu'Epic confie au launcher de
+ *    son éditeur (For Honor → Ubisoft Connect) : le joueur ne doit pas voir Epic passer.
+ *  - Le launcher d'un éditeur (Ubisoft Connect) : seulement sa fenêtre qui porte le NOM DU JEU. Avant elle,
+ *    il montre son écran de chargement puis sa fenêtre principale (la même taille et le même genre de fenêtre
+ *    que la bonne : seul le titre les distingue, et ça marche dans toutes les langues).
+ * Les autres cas (Steam, Battle.net, Riot, jeux Epic normaux) ne changent pas : aucune attente en plus.
+ * Filet de sécurité : le rideau se lève quand même au bout de MAX_COVERED_MS (HELPER_MAX_COVERED_MS).
+ */
+function isWorthShowing(s: PanelSession, w: wm.WindowInfo): boolean {
+  if (isHelperWindow(s, w)) return titleNamesGame(s, w)
+  if (!s.installGameId || s.store !== 'Epic Games') return true
+  return !!findEpicCancel(w.hwnd)
+}
+
+/** Un launcher d'éditeur qui démarre peut être long (Ubisoft Connect : ~10 s) : filet de sécurité plus long */
+const HELPER_MAX_COVERED_MS = 30_000
+function maxCoveredTime(s: PanelSession): number {
+  return s.current && isHelperWindow(s, s.current) ? HELPER_MAX_COVERED_MS : MAX_COVERED_MS
 }
 
 /** On regarde le bouton de la souris toutes les CLICK_TICK ms (un clic dure bien plus longtemps) */
@@ -668,22 +814,29 @@ function rememberAppearances(s: PanelSession, windows: wm.WindowInfo[]): void {
  *  - la plus récente ; à égalité, la plus petite ou la plus grande (`prefer`). Steam ouvre « Installer » ET
  *    sa grande fenêtre au même moment : pour une installation, c'est la petite qu'on veut ;
  *  - une fois une fenêtre montrée, seule une fenêtre apparue APRÈS elle peut la remplacer (ex. le CLUF après
- *    « Installer »). La grande fenêtre de Steam, ouverte en même temps qu'« Installer », n'est jamais montrée.
+ *    « Installer »). La grande fenêtre de Steam, ouverte en même temps qu'« Installer », n'est jamais montrée ;
+ *  - avant tout : la fenêtre d'un launcher d'éditeur qui porte le nom du jeu (« Installation de For Honor en
+ *    cours », voir isWorthShowing). Ubisoft Connect l'ouvre parfois au même instant que sa grande fenêtre
+ *    principale, qui était choisie (la plus grande) ; et elle ne doit pas être remplacée ensuite.
  */
 function pickWindow(s: PanelSession, windows: wm.WindowInfo[]): wm.WindowInfo | null {
   const area = (w: wm.WindowInfo): number => (w.rect.right - w.rect.left) * (w.rect.bottom - w.rect.top)
+  const namesGame = (w: wm.WindowInfo): boolean => isHelperWindow(s, w) && titleNamesGame(s, w)
   const current = s.current ? BigInt(s.current.hwnd) : null
-  let best: { w: wm.WindowInfo; seen: number } | null = null
+  let best: { w: wm.WindowInfo; seen: number; game: boolean } | null = null
   for (const w of windows) {
     const h = BigInt(w.hwnd)
     const seen = s.firstSeen.get(h)
     if (seen === undefined) continue // (fenêtre « d'avant », ignorée)
     if (s.lastShownAt && seen <= s.lastShownAt && h !== current) continue
+    const game = namesGame(w)
     const better =
       !best ||
-      seen > best.seen ||
-      (seen === best.seen && (s.prefer === 'small' ? area(w) < area(best.w) : area(w) > area(best.w)))
-    if (better) best = { w, seen }
+      (game && !best.game) ||
+      (game === best.game &&
+        (seen > best.seen ||
+          (seen === best.seen && (s.prefer === 'small' ? area(w) < area(best.w) : area(w) > area(best.w)))))
+    if (better) best = { w, seen, game }
   }
   return best?.w ?? null
 }
@@ -890,18 +1043,151 @@ function releaseWindow(s: PanelSession, hwnd: wm.Hwnd, behind: boolean): void {
   else wm.bringToFront(hwnd)
 }
 
+/** « Installer » vient d'être cliqué : le rideau se met en place, le panneau va s'ouvrir */
+let openingInstall = false
+/** Epic : le panneau fermé est en train de cliquer sur « Annuler » puis de fermer sa fenêtre (null = fini) */
+let epicCleanup: Promise<void> | null = null
+
 /**
- * La fenêtre ne s'est pas fermée (Epic avec sa boîte « Installer » ouverte) : réduite, derrière Gamer Room
- * (rien ne se voit). Le launcher reste ouvert ; on la retrouve en le rouvrant. Pas si elle est de nouveau
- * dans un panneau (« Installer » recliqué entre-temps).
+ * La fenêtre ne s'est pas fermée (Epic avec sa boîte « Installer » ouverte, si le clic sur « Annuler » n'a
+ * pas marché) : réduite, derrière Gamer Room (rien ne se voit). Le launcher reste ouvert ; on la retrouve en
+ * le rouvrant. Pas si un panneau s'ouvre ou est ouvert (« Installer » recliqué entre-temps) : il a sûrement
+ * besoin d'elle (avant, elle était réduite juste sous le nouveau panneau, qui l'attendait alors sans fin).
  */
 function minimizeIfStillOpen(hwnd: bigint): void {
   try {
-    if (!wm.isWindowShown(hwnd) || wm.isMinimized(hwnd) || isPanelWindow(hwnd)) return
+    if (!wm.isWindowShown(hwnd) || wm.isMinimized(hwnd) || session || openingInstall) return
     console.log(`[launcher-panel] "${wm.getWindowInfo(hwnd).title}" refuse de se fermer : fenêtre réduite`)
     wm.minimizeWithoutFocus(hwnd)
   } catch (error) {
     console.error('[launcher-panel] Erreur en réduisant une fenêtre', error)
+  }
+}
+
+/**
+ * Epic : clique sur « Annuler » de sa boîte « Choisir l'emplacement de l'installation », si elle est dans la
+ * fenêtre montrée. Tant qu'elle est ouverte, Epic ignore la fermeture et même Échap, et on ne peut pas lire
+ * ses boutons : on les repère sur une photo de la fenêtre (voir epicCancelButton.ts), puis on clique comme
+ * avec la souris. Seulement si la fenêtre est bien visible, devant Gamer Room (« toujours au-dessus », voir
+ * keepCurrentAboveHost) : le clic ne peut tomber que sur elle.
+ *
+ * Epic EMPILE ses boîtes « Installer » : une boîte d'avant (« Installer » cliqué pour un autre jeu, panneau
+ * fermé sans réponse) réapparaît quand on annule celle du dessus. Après chaque clic, on regarde de nouveau
+ * et on annule la suivante, jusqu'à MAX_EPIC_DIALOGS fois. Renvoie le nombre de clics.
+ */
+const MAX_EPIC_DIALOGS = 10
+async function cancelEpicDialogs(hwnd: wm.Hwnd): Promise<number> {
+  let clicks = 0
+  // Le joueur ne doit RIEN voir (comme avec Steam) : la fenêtre d'Epic devient invisible (elle reçoit
+  // toujours les clics, voir wm.setWindowInvisible), la souris aussi le temps d'aller cliquer (curseur
+  // transparent, comme à la manette), et elle revient ensuite où elle était. Sinon on voyait la souris aller
+  // cliquer, puis la page d'Epic derrière la boîte.
+  // Le joueur doit pouvoir se servir de la souris le reste du temps (ça peut durer plusieurs secondes avec des
+  // boîtes empilées) : avant, elle restait invisible du début à la fin, et la fenêtre invisible d'Epic,
+  // devant tout, attrapait ses clics. Entre deux clics, la souris revient donc, et les clics passent à
+  // travers la fenêtre d'Epic.
+  const invisible = wm.setWindowInvisible(hwnd)
+  invisible.clickThrough(true)
+  // Remise tout devant APRÈS être devenue invisible : sans ça, Windows ne lui donnait pas les clics (vérifié :
+  // c'est ce déplacement qui lui fait prendre en compte sa transparence)
+  wm.setTopmost(hwnd, true)
+  try {
+    // Epic doit avoir la main AVANT le clic : sinon il « mange » le premier clic (il ne sert qu'à lui donner
+    // la main), et en prenant la main il se remet à SA taille (le panneau l'avait rétréci) : « Annuler »
+    // n'était plus au même endroit, et les clics suivants tombaient à côté. On attend qu'il soit en place.
+    wm.bringToFront(hwnd)
+    await wait(EPIC_FOCUS_MS)
+    while (clicks < MAX_EPIC_DIALOGS && wm.isWindowShown(hwnd)) {
+      const point = findEpicCancel(hwnd)
+      if (!point) break
+      const r = wm.getWindowScreenRect(hwnd)
+      const fg = wm.getForegroundWindow()
+      console.log(
+        `[launcher-panel] Epic : clic sur « Annuler » de sa boîte « Installer » (en cachette) — DEBUG fenêtre ` +
+          `${r.left},${r.top} ${r.right - r.left}x${r.bottom - r.top}, clic ${point.x},${point.y}, ` +
+          `main à Epic : ${fg !== null && BigInt(fg) === BigInt(hwnd)}`
+      )
+      // Comme une vraie main : la souris arrive sur le bouton, puis on l'enfonce, puis on le relâche. Epic
+      // ignore un clic « téléporté » (souris posée et bouton cliqué au même instant), et les clics envoyés
+      // par message (PostMessage) : il lui faut la vraie souris.
+      await clickInvisibly(hwnd, invisible, point)
+      clicks++
+      await wait(EPIC_CANCEL_MS) // (la boîte se ferme : on regarde ensuite s'il en reste une)
+    }
+  } catch (error) {
+    console.error('[launcher-panel] Erreur en cliquant sur « Annuler » d\'Epic', error)
+  } finally {
+    // (Rangée derrière Gamer Room d'abord : elle peut redevenir visible sans qu'on la voie)
+    if (wm.windowExists(hwnd)) {
+      wm.setTopmost(hwnd, false)
+      wm.sendToBack(hwnd)
+    }
+    invisible.restore()
+  }
+  return clicks
+}
+
+/**
+ * Un clic sur ce point de la fenêtre invisible d'Epic, avec la souris cachée seulement pendant le clic : elle
+ * revient ensuite là où le joueur l'avait, et les clics repassent à travers la fenêtre d'Epic.
+ */
+async function clickInvisibly(
+  hwnd: wm.Hwnd,
+  invisible: { clickThrough: (on: boolean) => void },
+  point: { x: number; y: number }
+): Promise<void> {
+  const cursor = wm.getCursorPos()
+  showPadCursor('invisible')
+  invisible.clickThrough(false)
+  wm.setTopmost(hwnd, true) // (pour que Windows prenne en compte le changement, voir cancelEpicDialogs)
+  try {
+    wm.setCursorPos(point.x, point.y)
+    await wait(EPIC_HOVER_MS)
+    wm.mouseButton('left', true)
+    await wait(EPIC_PRESS_MS)
+    wm.mouseButton('left', false)
+  } finally {
+    invisible.clickThrough(true)
+    wm.setCursorPos(cursor.x, cursor.y)
+    hidePadCursor()
+  }
+}
+
+/**
+ * Où cliquer sur « Annuler » d'Epic (pixels de l'écran), ou null s'il n'y a pas de boîte « Installer ». On
+ * photographie la fenêtre elle-même (wm.captureWindow) : ça marche même quand elle est invisible.
+ */
+function findEpicCancel(hwnd: wm.Hwnd): { x: number; y: number } | null {
+  const rect = wm.getWindowScreenRect(hwnd)
+  const image = wm.captureWindow(hwnd)
+  if (!image) return null
+  const scale = screen.getDisplayNearestPoint(screen.screenToDipPoint({ x: rect.left, y: rect.top })).scaleFactor || 1
+  const point = findEpicCancelButton(image, scale)
+  return point ? { x: rect.left + point.x, y: rect.top + point.y } : null
+}
+
+/** Peut-on cliquer dans la fenêtre d'Epic montrée (visible, devant Gamer Room) ? */
+function canCancelEpic(s: PanelSession): boolean {
+  // (Une fenêtre d'EPIC : pas celle d'Ubisoft Connect qu'il a pu ouvrir, voir installWindowsOf)
+  return (
+    s.store === 'Epic Games' &&
+    !!s.current &&
+    !s.covered &&
+    s.topmost === BigInt(s.current.hwnd) &&
+    isWindowExeOfStore(s.store, pathOf(s.current.pid))
+  )
+}
+
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+/** Rouvre (sans leur donner la main) les fenêtres réduites des programmes de ce magasin. */
+function restoreMinimizedWindows(store: string): void {
+  for (const w of wm.listMinimizedAppWindows()) {
+    if (w.pid === process.pid || !isWindowExeOfStore(store, pathOf(w.pid))) continue
+    console.log(`[launcher-panel] Fenêtre réduite de ${store} rouverte : "${wm.getWindowInfo(w.hwnd).title}"`)
+    wm.restoreWithoutFocus(w.hwnd)
   }
 }
 
@@ -916,6 +1202,57 @@ function isLauncherSplash(s: PanelSession, w: wm.WindowInfo): boolean {
 }
 
 /** Les fenêtres affichées des programmes dont le .exe correspond (jamais celles de Gamer Room). */
+/**
+ * Installation par Epic, Battle.net, Riot : les fenêtres à montrer dans le panneau.
+ *  - celles du magasin (sa grande fenêtre, déjà ouverte ou non) ;
+ *  - et les NOUVELLES fenêtres des programmes qu'il appelle pour l'installation. Ex. For Honor acheté sur
+ *    Epic : c'est Ubisoft Connect qui s'ouvre pour le télécharger (et son installateur s'il n'est pas
+ *    encore sur le PC). Sans ça, sa fenêtre s'ouvrait « à l'ancienne », par-dessus ou derrière Gamer Room.
+ *    Règle générale (pas de liste de jeux) : un launcher d'éditeur connu (Ubisoft Connect, EA app…, voir
+ *    knownLaunchers.ts), ou un programme démarré par le magasin depuis le clic sur « Installer ».
+ * Les fenêtres d'un launcher d'éditeur DÉJÀ ouvertes comptent aussi (Ubisoft resté ouvert, avec sa boîte
+ * « Installation de For Honor en cours » d'un essai précédent) : avant, elles étaient ignorées, donc ni
+ * montrées ni rangées derrière Gamer Room (elles restaient par-dessus le panneau). Ce n'est pas gênant pour
+ * une fenêtre d'Ubisoft ouverte pour autre chose : seule celle qui porte le nom du jeu est montrée (voir
+ * isWorthShowing / pickWindow), les autres sont rangées derrière Gamer Room.
+ */
+function installWindowsOf(store: string): () => wm.WindowInfo[] {
+  const startedAt = Date.now()
+  /** Programme (pid) appelé pour l'installation ? Décidé une fois par programme. */
+  const helpers = new Map<number, boolean>()
+  const isHelper = (pid: number, path: string | null): boolean => {
+    let helper = helpers.get(pid)
+    if (helper === undefined) {
+      helper = !isAntiCheatExe(path) && (isPublisherLauncherExe(path) || startedByStore(store, pid, startedAt))
+      helpers.set(pid, helper)
+      if (helper) console.log(`[launcher-panel] Programme appelé par ${store} pour l'installation : ${path ?? pid}`)
+    }
+    return helper
+  }
+  return () =>
+    wm.listAppWindows(true).filter((w) => {
+      if (w.pid === process.pid) return false
+      const path = pathOf(w.pid)
+      if (isWindowExeOfStore(store, path)) return true
+      return isHelper(w.pid, path)
+    })
+}
+
+/** Ce programme a-t-il été démarré (directement ou non) par un programme de ce magasin, depuis `since` ? */
+function startedByStore(store: string, pid: number, since: number): boolean {
+  const processes = wm.snapshotProcesses()
+  for (const p of processes.values()) {
+    if (!isWindowExeOfStore(store, p.exeName)) continue
+    if (wm.getProcessTree(p.pid, processes, since).has(pid)) return true
+  }
+  return false
+}
+
+/** Un installateur (ex. celui d'Ubisoft Connect) : le fermer annulerait son installation. */
+function isInstallerWindow(hwnd: bigint): boolean {
+  return isInstallerExe(pathOf(wm.getWindowPid(hwnd)))
+}
+
 function windowsOf(matches: (path: string | null) => boolean): wm.WindowInfo[] {
   return wm.listAppWindows(true).filter((w) => w.pid !== process.pid && matches(pathOf(w.pid)))
 }

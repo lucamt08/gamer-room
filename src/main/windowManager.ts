@@ -429,6 +429,21 @@ export function listAllWindowHandles(): Hwnd[] {
 }
 
 /**
+ * Les fenêtres d'application RÉDUITES (dans la barre des tâches). listAppWindows ne les donne pas : réduite,
+ * une fenêtre ne mesure plus que 160×28 pixels, hors de l'écran.
+ */
+export function listMinimizedAppWindows(): { hwnd: Hwnd; pid: number }[] {
+  const windows: { hwnd: Hwnd; pid: number }[] = []
+  for (const hwnd of listAllWindowHandles()) {
+    if (!IsWindowVisible(hwnd) || !IsIconic(hwnd)) continue
+    if (GetWindow(hwnd, GW_OWNER)) continue
+    if (getExStyle(hwnd) & WS_EX_TOOLWINDOW) continue
+    windows.push({ hwnd, pid: getWindowPid(hwnd) })
+  }
+  return windows
+}
+
+/**
  * Liste les fenêtres qui ressemblent à de "vraies" fenêtres d'application :
  *  - visibles,
  *  - sans fenêtre propriétaire (pas une boîte de dialogue d'une autre fenêtre), sauf si `includeOwned`,
@@ -904,6 +919,43 @@ export function isMinimized(hwnd: Hwnd): boolean {
 /** Réduit une fenêtre (comme le bouton « _ »), sans donner la main à une autre fenêtre. */
 export function minimizeWithoutFocus(hwnd: Hwnd): void {
   ShowWindow(hwnd, SW_SHOWMINNOACTIVE)
+}
+
+const SetLayeredWindowAttributes = user32.func(
+  'bool __stdcall SetLayeredWindowAttributes(void *hwnd, uint32 key, uint8 alpha, uint32 flags)'
+)
+
+/**
+ * Rend la fenêtre d'un autre programme INVISIBLE à l'œil (transparente à 1/255), sans la cacher : elle reste
+ * à l'écran et reçoit toujours les clics. (Complètement transparente, 0/255, Windows laisserait passer les
+ * clics à travers.) Sert à cliquer dedans sans que le joueur voie rien (voir launcherEmbed.ts, Epic).
+ * Renvoie :
+ *  - `clickThrough(true)` : les clics passent À TRAVERS elle (ils vont à ce qu'il y a dessous, ex. Gamer Room).
+ *    Invisible et devant tout, elle attrapait sinon les clics du joueur sans qu'il comprenne pourquoi ;
+ *    `clickThrough(false)` : elle reçoit de nouveau les clics ;
+ *  - `restore()` : la remet comme avant (à appeler sans faute).
+ */
+export function setWindowInvisible(hwnd: Hwnd): { clickThrough: (on: boolean) => void; restore: () => void } {
+  const exStyle = getExStyle(hwnd)
+  // Déjà transparente avant nous ? On retient sa transparence pour la lui rendre
+  const key = [0]
+  const alpha = [255]
+  const flags = [0]
+  const wasLayered = (exStyle & WS_EX_LAYERED) !== 0 && Boolean(GetLayeredWindowAttributes(hwnd, key, alpha, flags))
+  SetWindowLongPtrW(hwnd, GWL_EXSTYLE, exStyle | WS_EX_LAYERED)
+  SetLayeredWindowAttributes(hwnd, 0, 1, LWA_ALPHA)
+  return {
+    clickThrough: (on) => {
+      if (!IsWindow(hwnd)) return
+      const style = getExStyle(hwnd)
+      SetWindowLongPtrW(hwnd, GWL_EXSTYLE, on ? style | WS_EX_TRANSPARENT : style & ~WS_EX_TRANSPARENT)
+    },
+    restore: () => {
+      if (!IsWindow(hwnd)) return
+      if (wasLayered) SetLayeredWindowAttributes(hwnd, key[0], alpha[0], flags[0])
+      SetWindowLongPtrW(hwnd, GWL_EXSTYLE, exStyle)
+    }
+  }
 }
 
 /**
@@ -1640,10 +1692,35 @@ const GetDIBits = gdi32.func(
 )
 const SRCCOPY = 0x00cc0020
 
+const PrintWindow = user32.func('bool __stdcall PrintWindow(void *hwnd, void *dc, uint32 flags)')
+/** PrintWindow : la fenêtre se dessine en entier, même les programmes dessinés avec DirectX (Epic) */
+const PW_RENDERFULLCONTENT = 0x2
+
 /** Les pixels d'une zone de l'écran (pixels réels) : 4 octets par pixel (bleu, vert, rouge, -), lignes de haut en bas. */
 export function captureScreenRect(rect: Rect): { width: number; height: number; pixels: Buffer } | null {
-  const width = rect.right - rect.left
-  const height = rect.bottom - rect.top
+  return captureInto(rect.right - rect.left, rect.bottom - rect.top, (memoryDc, screenDc) =>
+    BitBlt(memoryDc, 0, 0, rect.right - rect.left, rect.bottom - rect.top, screenDc, rect.left, rect.top, SRCCOPY)
+  )
+}
+
+/**
+ * Photo d'UNE fenêtre (pixel (0, 0) = son coin en haut à gauche), même cachée derrière d'autres fenêtres ou
+ * rendue invisible (setWindowInvisible) : Windows lui demande de se dessiner dans l'image (PrintWindow).
+ * Même format que captureScreenRect.
+ */
+export function captureWindow(hwnd: Hwnd): { width: number; height: number; pixels: Buffer } | null {
+  const rect = getWindowRect(hwnd)
+  return captureInto(rect.right - rect.left, rect.bottom - rect.top, (memoryDc) =>
+    PrintWindow(hwnd, memoryDc, PW_RENDERFULLCONTENT)
+  )
+}
+
+/** Prépare une image vide de cette taille, la fait remplir par `draw`, et renvoie ses pixels. */
+function captureInto(
+  width: number,
+  height: number,
+  draw: (memoryDc: unknown, screenDc: unknown) => boolean
+): { width: number; height: number; pixels: Buffer } | null {
   if (width <= 0 || height <= 0) return null
   const screenDc = GetDC(null)
   if (!screenDc) return null
@@ -1652,7 +1729,7 @@ export function captureScreenRect(rect: Rect): { width: number; height: number; 
   try {
     if (!memoryDc || !bitmap) return null
     const old = SelectObject(memoryDc, bitmap)
-    const copied = BitBlt(memoryDc, 0, 0, width, height, screenDc, rect.left, rect.top, SRCCOPY)
+    const copied = draw(memoryDc, screenDc)
     SelectObject(memoryDc, old)
     if (!copied) return null
     const pixels = Buffer.alloc(width * height * 4)
