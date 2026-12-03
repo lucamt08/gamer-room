@@ -68,6 +68,11 @@ export class LavaRenderer {
   /** Fin de l'animation de lancement : la lave se disperse (0 → 1 en DISPERSE_MS) jusqu'au noir absolu. */
   private disperse = 0
   private dispersing = false
+  /**
+   * La lave redescend d'un lancement (couleurs du jeu → thème, gouttes géantes → normales) : plus vite que les
+   * changements de tous les jours (teinte du jeu choisi), sinon le retour au hub traînait plusieurs secondes.
+   */
+  private calming = false
 
   // Valeurs visées, et valeurs actuelles qui glissent vers elles
   private target = { colors: [] as Rgb[], bg: [0, 0, 0] as Rgb, glow: [0, 0, 0] as Rgb, tint: [1, 1, 1] as Rgb, tintAmount: 0, energy: 0 }
@@ -170,6 +175,8 @@ export class LavaRenderer {
    * ou null pour revenir à la palette du thème.
    */
   setLaunchColor(rgb: Rgb | null, instant = false): void {
+    // Fin d'un lancement (retour au hub, menu pendant la partie) : la lave revient au calme plus vite (voir step)
+    if (!rgb && this.launchColor) this.calming = true
     this.launchColor = rgb ? (rgb.map((v) => v / 255) as Rgb) : null
     this.applyTargets()
     // instant : pas de glissement (le rideau apparaît déjà « embrasé », dans la suite du hub)
@@ -309,14 +316,19 @@ export class LavaRenderer {
   /** Fait avancer le temps et glisser les valeurs. Renvoie true s'il faut continuer à animer. */
   private step(dt: number): boolean {
     const { now, target } = this
-    // Les couleurs glissent plus vite pendant un lancement (la lave « s'embrase » en une ou deux secondes)
-    const k = 1 - Math.exp(-dt * (this.launchColor ? 3.2 : 1.2))
+    // Les couleurs glissent plus vite pendant un lancement (la lave « s'embrase » en une ou deux secondes), et au
+    // retour d'un lancement (elle se calme en ~1 s)
+    const k = 1 - Math.exp(-dt * (this.launchColor ? 3.2 : this.calming ? 3.5 : 1.2))
     now.colors = now.colors.map((c, i) => c.map((v, j) => approach(v, target.colors[i][j], k)) as Rgb)
     now.bg = now.bg.map((v, j) => approach(v, target.bg[j], k)) as Rgb
     now.glow = now.glow.map((v, j) => approach(v, target.glow[j], k)) as Rgb
     now.tint = now.tint.map((v, j) => approach(v, target.tint[j], k * 0.6)) as Rgb
     now.tintAmount = approach(now.tintAmount, target.tintAmount, k * 0.6)
-    now.energy = approach(now.energy, target.energy, 1 - Math.exp(-dt * 2.5))
+    now.energy = approach(now.energy, target.energy, 1 - Math.exp(-dt * (this.calming ? 4.5 : 2.5)))
+    // Revenue au calme : les changements reprennent leur lenteur habituelle
+    if (this.calming && now.energy < 0.01 && now.colors.every((c, i) => c.every((v, j) => Math.abs(v - target.colors[i][j]) < 0.004))) {
+      this.calming = false
+    }
     const dispersingNow = this.dispersing && this.disperse < 1
     if (dispersingNow) this.disperse = Math.min(1, this.disperse + (dt * 1000) / LAUNCH_TIMELINE.DISPERSE_MS)
 
