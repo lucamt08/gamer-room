@@ -317,14 +317,14 @@ export class LavaRenderer {
   private step(dt: number): boolean {
     const { now, target } = this
     // Les couleurs glissent plus vite pendant un lancement (la lave « s'embrase » en une ou deux secondes), et au
-    // retour d'un lancement (elle se calme en ~1 s)
-    const k = 1 - Math.exp(-dt * (this.launchColor ? 3.2 : this.calming ? 3.5 : 1.2))
+    // retour d'un lancement (elle se calme en ~1,5 s)
+    const k = 1 - Math.exp(-dt * (this.launchColor ? 3.2 : this.calming ? 2.3 : 1.2))
     now.colors = now.colors.map((c, i) => c.map((v, j) => approach(v, target.colors[i][j], k)) as Rgb)
     now.bg = now.bg.map((v, j) => approach(v, target.bg[j], k)) as Rgb
     now.glow = now.glow.map((v, j) => approach(v, target.glow[j], k)) as Rgb
     now.tint = now.tint.map((v, j) => approach(v, target.tint[j], k * 0.6)) as Rgb
     now.tintAmount = approach(now.tintAmount, target.tintAmount, k * 0.6)
-    now.energy = approach(now.energy, target.energy, 1 - Math.exp(-dt * (this.calming ? 4.5 : 2.5)))
+    now.energy = approach(now.energy, target.energy, 1 - Math.exp(-dt * (this.calming ? 3.2 : 2.5)))
     // Revenue au calme : les changements reprennent leur lenteur habituelle
     if (this.calming && now.energy < 0.01 && now.colors.every((c, i) => c.every((v, j) => Math.abs(v - target.colors[i][j]) < 0.004))) {
       this.calming = false

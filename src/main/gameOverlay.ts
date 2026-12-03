@@ -16,6 +16,7 @@ import { IPC } from '@shared/ipc'
 import type { OverlayAction, OverlayInfo } from '@shared/types'
 import * as wm from './windowManager'
 import { watchRenderer } from './rendererWatch'
+import { newPaintRequest } from './paintAck'
 import { getPlayingGame, quitGameFromMenu, setGamePaused } from './gameLauncher'
 
 let overlay: BrowserWindow | null = null
@@ -147,9 +148,18 @@ export async function showOverlay(): Promise<void> {
   const window = overlay && !overlay.isDestroyed() ? overlay : createOverlay()
   window.setBounds(display.bounds)
 
-  const info: OverlayInfo = { game: playing.game, startedAt: playing.startedAt, background: background ?? undefined }
-  if (ready) window.webContents.send(IPC.overlayOpened, info)
-  else pendingInfo = info
+  // La fenêtre apparaît INVISIBLE (opacité 0) : quand une fenêtre cachée réapparaît, Windows remontre d'abord sa
+  // dernière image, ici l'ancien menu (autre jeu, autre choix sélectionné). On voyait le menu s'afficher, disparaître,
+  // puis revenir. Elle ne devient visible qu'une fois le nouveau menu dessiné (paintAck.ts), et son animation
+  // d'arrivée démarre à ce moment-là.
+  window.setOpacity(0)
+  const painted = newPaintRequest(1_000)
+  const info: OverlayInfo = {
+    game: playing.game,
+    startedAt: playing.startedAt,
+    background: background ?? undefined,
+    paintId: painted.id
+  }
 
   openedAt = Date.now()
   window.show()
@@ -158,6 +168,11 @@ export async function showOverlay(): Promise<void> {
   // pilotent le menu (et que la plupart des jeux se mettent en pause ou ignorent la manette)
   wm.bringToFront(wm.hwndFromBuffer(window.getNativeWindowHandle()))
   window.focus()
+  // (envoyé une fois la fenêtre affichée : cachée, elle ne dessinerait rien et ne pourrait pas confirmer)
+  if (ready) window.webContents.send(IPC.overlayOpened, info)
+  else pendingInfo = info
+  await painted.done
+  if (!window.isDestroyed() && window.isVisible()) window.setOpacity(1)
   // Le jeu est figé tant que le menu est ouvert : la manette ne pilote que le menu (voir setGamePaused).
   // Un court délai d'abord, pour qu'il ait le temps de réagir à la perte de la main.
   setTimeout(() => {

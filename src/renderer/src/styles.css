@@ -1448,6 +1448,9 @@ html.overlay-window body {
 }
 
 .game-overlay {
+  /* Place du panneau */
+  --overlay-gap: 24px;
+  --overlay-panel-w: clamp(340px, 26vw, 460px);
   position: fixed;
   inset: 0;
   display: flex;
@@ -1456,60 +1459,111 @@ html.overlay-window body {
   background-repeat: no-repeat;
 }
 
-/* Le jeu reste visible à gauche, assombri */
+/* Le jeu reste visible à gauche, assombri (de plus en plus vers le panneau), avec une lueur de la palette */
 .game-overlay-backdrop {
-  flex: 1;
-  background: linear-gradient(90deg, rgba(0, 0, 0, 0.15), rgba(0, 0, 0, 0.6));
-  animation: overlay-fade 0.2s ease-out;
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 60% 80% at 100% 50%, rgba(var(--accent-rgb), 0.16), transparent 70%),
+    linear-gradient(90deg, rgba(0, 0, 0, 0.2), rgba(0, 0, 0, 0.62));
+  animation: overlay-fade 0.25s ease-out;
 }
 
+/* Panneau en VERRE flottant (comme les fenêtres du hub, voir .glass) : le jeu se voit à travers, flou */
 .game-overlay-panel {
-  width: clamp(320px, 26vw, 480px);
+  position: relative;
+  margin: var(--overlay-gap) var(--overlay-gap) var(--overlay-gap) auto;
+  width: var(--overlay-panel-w);
   display: flex;
   flex-direction: column;
-  gap: 28px;
-  padding: 40px 32px;
-  background: rgba(var(--glass-rgb), 0.9);
-  border-left: 1px solid var(--border);
-  box-shadow: -20px 0 60px rgba(0, 0, 0, 0.5);
-  animation: overlay-slide 0.35s var(--ease-soft);
+  gap: 26px;
+  padding: 34px 28px 26px;
+  border-radius: var(--radius-window);
+  background:
+    /* reflet brillant en haut à gauche, comme une plaque de verre poli */
+    linear-gradient(155deg, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.02) 32%, transparent 55%),
+    rgba(var(--glass-rgb), 0.34);
+  backdrop-filter: blur(var(--glass-blur)) saturate(1.5);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.08),
+    0 30px 80px rgba(0, 0, 0, 0.55),
+    0 0 60px rgba(var(--accent-rgb), 0.16);
+  animation: overlay-slide 0.5s var(--ease-soft);
+}
+/* Liseré de lumière sur le bord du verre (plus clair en haut, comme le reflet d'une goutte) */
+.game-overlay-panel::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  padding: 1px;
+  background: linear-gradient(170deg, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.06) 30%, rgba(var(--accent-rgb), 0.3));
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+/* Le grain du verre (même dessin que .glass::before) */
+.game-overlay-panel::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0.08;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
 .game-overlay-clock {
   align-self: flex-end;
-  font-size: 22px;
-  font-weight: 600;
-  color: var(--muted);
+  font-size: 30px;
+  font-weight: 250;
+  letter-spacing: 0.04em;
+  color: var(--text);
+  opacity: 0.85;
 }
 
 .game-overlay-game {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 18px;
 }
 
 .game-overlay-game h2 {
-  margin: 0 0 4px;
+  margin: 0 0 6px;
   font-size: 22px;
+  font-weight: 500;
+  line-height: 1.2;
 }
 
 .game-overlay-game .hint {
   margin: 0;
   font-size: 14px;
+  color: var(--muted);
 }
 
+/* La jaquette : une petite carte, comme sur l'étagère (coins arrondis, ombre, lueur de la palette) */
 .game-overlay-cover {
   flex: none;
-  width: 72px;
-  height: 108px;
-  border-radius: 6px;
+  width: 76px;
+  aspect-ratio: 2 / 3;
+  border-radius: 12px;
   overflow: hidden;
   background: var(--panel);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    0 12px 30px rgba(0, 0, 0, 0.45),
+    0 0 26px rgba(var(--accent-rgb), 0.25);
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 32px;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .game-overlay-cover img {
@@ -1521,79 +1575,144 @@ html.overlay-window body {
 .game-overlay-menu {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
 }
 
+/* Les choix : des pilules de verre (comme .btn), avec le reflet clair en bas */
 .game-overlay-item {
   display: flex;
   align-items: center;
   gap: 14px;
-  padding: 16px 18px;
-  border: 2px solid transparent;
-  border-radius: 10px;
-  background: var(--panel);
+  padding: 13px 20px 13px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.02));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.14);
   color: var(--text);
   font: inherit;
-  font-size: 18px;
+  font-size: 17px;
+  font-weight: 400;
   text-align: left;
   cursor: pointer;
+  transition:
+    background 0.35s var(--ease-soft),
+    box-shadow 0.35s var(--ease-soft),
+    transform 0.35s var(--ease-soft);
 }
 
+/* Choisi (manette ou souris) : l'anneau blanc lumineux du hub (.pad-focus), avec la lueur de la palette */
 .game-overlay-item.selected {
-  border-color: var(--accent);
-  background: #1c2436;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.05));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    inset 0 -1.5px 0 rgba(255, 255, 255, 0.4),
+    0 0 0 2px rgba(255, 255, 255, 0.85),
+    0 0 34px rgba(var(--accent-rgb), 0.5);
+  transform: scale(1.03);
 }
 
+/* « Quitter » choisi : même anneau, lueur rouge */
 .game-overlay-item.danger.selected {
-  border-color: var(--danger);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    inset 0 -1.5px 0 rgba(255, 255, 255, 0.4),
+    0 0 0 2px rgba(255, 255, 255, 0.85),
+    0 0 34px color-mix(in srgb, var(--danger) 55%, transparent);
 }
 
+/* L'icône dans une petite bulle ronde, qui prend la couleur de la palette quand le choix est sélectionné */
 .game-overlay-icon {
-  width: 24px;
-  text-align: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.07);
   color: var(--muted);
+  transition:
+    background 0.35s var(--ease-soft),
+    color 0.35s var(--ease-soft);
+}
+.game-overlay-icon svg {
+  width: 16px;
+  height: 16px;
 }
 
 .game-overlay-item.selected .game-overlay-icon {
-  color: var(--accent);
+  background: linear-gradient(135deg, rgb(var(--accent-rgb)), var(--accent-2));
+  color: #fff;
 }
 
 .game-overlay-item.danger.selected .game-overlay-icon {
-  color: var(--danger);
+  background: var(--danger);
+  color: #fff;
 }
 
 /* Question « Es-tu sûr de vouloir quitter ? » (Oui / Non) */
+/* (sur une carte posée sur le verre, comme dans les fenêtres du hub) */
 .game-overlay-confirm {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  line-height: 1.45;
+  padding: 20px;
+  border-radius: var(--radius-card);
+  background: var(--panel);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  line-height: 1.5;
+  animation: overlay-fade 0.3s var(--ease-soft);
 }
 
 .game-overlay-confirm p {
   margin: 0;
+  color: var(--muted);
+}
+
+.game-overlay-confirm p:nth-of-type(2) {
+  color: var(--text);
+  font-weight: 500;
 }
 
 .game-overlay-confirm-buttons {
   display: flex;
-  gap: 10px;
-  margin-top: 6px;
+  gap: 12px;
+  margin-top: 8px;
 }
 
 .game-overlay-confirm-buttons .game-overlay-item {
   flex: 1;
   justify-content: center;
+  padding: 12px 18px;
 }
 
+/* Aide en bas : les touches de la manette, en petites pastilles */
 .game-overlay-help {
   margin-top: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
   color: var(--muted);
   font-size: 13px;
 }
 
+.game-overlay-help kbd {
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border-color: rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text);
+}
+
+/* Le panneau arrive de la droite et se pose (ressort doux, comme les fenêtres du hub) */
 @keyframes overlay-slide {
   from {
-    transform: translateX(40px);
+    transform: translateX(60px) scale(0.97);
     opacity: 0;
   }
 }

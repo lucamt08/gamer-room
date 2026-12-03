@@ -1,24 +1,37 @@
 // Menu en jeu : panneau sur le côté droit, ouvert par un appui long sur le bouton Xbox / PS.
 // Il s'affiche dans sa propre fenêtre transparente par-dessus le jeu (voir main/gameOverlay.ts).
 // Navigation : haut/bas pour choisir, A (croix) pour valider, B (rond) ou le bouton Xbox / PS pour fermer.
-import { useEffect, useState } from 'react'
+// Apparence : celle du hub (docs/fonctionnalites/apparence.md) : panneau de verre flottant, boutons en pilules de
+// verre, anneau blanc lumineux sur le bouton choisi à la manette, couleurs de la palette.
+import { useEffect, useState, type ReactElement } from 'react'
 import type { OverlayAction, OverlayInfo } from '@shared/types'
 import type { NavAction } from '../input/actions'
 import { useGamepad } from '../input/useGamepad'
 import { useKeyboard } from '../input/useKeyboard'
 import { DEFAULT_SCROLL_SETTINGS } from '@shared/scroll'
-
+import { usePaintAck } from '../usePaintAck'
 interface MenuItem {
   action: OverlayAction
   label: string
-  icon: string
+  icon: ReactElement
   danger?: boolean
 }
 
+// Icônes dessinées (traits arrondis, couleur du texte) : nettes à toutes les tailles, contrairement aux caractères
+// spéciaux (▶ ⛶ ✕) qui changent d'allure selon la police
+const svg = (path: ReactElement): ReactElement => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    {path}
+  </svg>
+)
+const ICON_PLAY = svg(<path d="M8 5.5v13l10.5-6.5z" fill="currentColor" />)
+const ICON_FULLSCREEN = svg(<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />)
+const ICON_QUIT = svg(<path d="M6 6l12 12M18 6L6 18" />)
+
 const ITEMS: MenuItem[] = [
-  { action: 'resume', label: 'Reprendre le jeu', icon: '▶' },
-  { action: 'fullscreen', label: 'Remettre en plein écran', icon: '⛶' },
-  { action: 'quit', label: 'Quitter le jeu', icon: '✕', danger: true }
+  { action: 'resume', label: 'Reprendre le jeu', icon: ICON_PLAY },
+  { action: 'fullscreen', label: 'Remettre en plein écran', icon: ICON_FULLSCREEN },
+  { action: 'quit', label: 'Quitter le jeu', icon: ICON_QUIT, danger: true }
 ]
 
 /** Durée écoulée lisible : "42 min", "1 h 05". */
@@ -37,18 +50,30 @@ export default function GameOverlay() {
   const [answer, setAnswer] = useState(1)
   const [now, setNow] = useState(Date.now())
 
+  /** Numéro de l'ouverture : le panneau est recréé à chaque fois, son animation d'arrivée rejoue. */
+  const [openCount, setOpenCount] = useState(0)
+
   // Le main nous prévient à chaque ouverture : on repart du haut du menu
   useEffect(
     () =>
       window.api.onOverlayOpened((opened) => {
-        setInfo(opened)
-        setSelected(0)
-        setConfirmQuit(false)
-        setNow(Date.now())
+        const apply = (): void => {
+          setInfo(opened)
+          setOpenCount((n) => n + 1)
+          setSelected(0)
+          setConfirmQuit(false)
+          setNow(Date.now())
+        }
+        // La photo du jeu est décodée AVANT d'afficher le menu : sinon il apparaîtrait d'abord sans elle
+        if (!opened.background) return apply()
+        const image = new Image()
+        image.src = opened.background
+        image.decode().catch(() => {}).finally(apply)
       }),
     []
   )
-
+  // Le main attend que le nouveau menu soit dessiné avant de rendre la fenêtre visible (voir gameOverlay.ts)
+  usePaintAck(info?.paintId)
   // Horloge et durée de la partie, mises à jour chaque seconde
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000)
@@ -123,9 +148,10 @@ export default function GameOverlay() {
       style={info?.background ? { backgroundImage: `url("${info.background}")` } : undefined}
     >
       {/* Partie gauche : le jeu reste visible, assombri. Un clic dessus ferme le menu. */}
-      <div className="game-overlay-backdrop" onClick={() => window.api.overlayAction('resume')} />
+      <div key={`fond-${openCount}`} className="game-overlay-backdrop" onClick={() => window.api.overlayAction('resume')} />
 
-      <aside className="game-overlay-panel">
+      {/* Panneau en verre flottant : il floute la photo du jeu juste derrière lui (pas de lave ici : choix de Luca) */}
+      <aside key={`panneau-${openCount}`} className="game-overlay-panel">
         <div className="game-overlay-clock">{clock}</div>
 
         <div className="game-overlay-game">
@@ -181,7 +207,15 @@ export default function GameOverlay() {
         )}
 
         <div className="game-overlay-help">
-          <kbd>A</kbd> valider · <kbd>B</kbd> fermer · maintiens <kbd>Xbox</kbd>/<kbd>PS</kbd> pour fermer
+          <span>
+            <kbd>A</kbd> valider
+          </span>
+          <span>
+            <kbd>B</kbd> fermer
+          </span>
+          <span>
+            maintiens <kbd>Xbox</kbd> / <kbd>PS</kbd> pour fermer
+          </span>
         </div>
       </aside>
     </div>

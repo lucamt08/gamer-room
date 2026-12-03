@@ -131,8 +131,10 @@ export default function CurtainApp() {
     <>
       {lava}
       <LoadingScreen
-        // (nouvel écran à chaque lancement : la jaquette nette rejoue son apparition)
-        key={`${content.mode}:${content.game?.id ?? ''}`}
+        // (nouvel écran à chaque lancement et à chaque retour). ⚠️ Clé DIFFÉRENTE de celle de LaunchSlit ci-dessous :
+        // deux éléments voisins avec la même clé, React se trompe et garde l'ancien écran (on voyait « Lancement du
+        // jeu… » et « Retour à Gamer Room… » l'un sur l'autre)
+        key={`ecran:${content.mode}:${content.game?.id ?? ''}`}
         backdrop={backdropReady ? backdropFile : undefined}
         game={game}
         phase={phase}
@@ -147,7 +149,7 @@ export default function CurtainApp() {
         onCancel={() => (content.mode === 'launcher' ? window.api.closeLauncherPanel() : window.api.killGame())}
       />
       {/* Lancement : l'écran commence noir, puis une fente s'ouvre au milieu (même clé : rejouée à chaque lancement) */}
-      {content.mode === 'launch' && <LaunchSlit key={`${content.mode}:${content.game?.id ?? ''}`} />}
+      {content.mode === 'launch' && <LaunchSlit key={`fente:${content.game?.id ?? ''}`} />}
       {shownPanel && <LauncherPanel state={shownPanel.state} closing={shownPanel.closing} />}
       {/* Noir avant que le jeu passe devant (voir CurtainContent.dark) */}
       {content.dark && <div className="curtain-dark" />}
