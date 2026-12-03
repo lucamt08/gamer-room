@@ -35,6 +35,7 @@ import { existsSync } from 'node:fs'
 import { dirname } from 'node:path'
 import type { Game, RunningState } from '@shared/types'
 import { launchedByStore, shouldSkipLauncher, storeName } from '@shared/launch'
+import { LAUNCH_TIMELINE } from '@shared/launchTimeline'
 import * as wm from './windowManager'
 import { ensureLaunchInfo, updateGame } from './library'
 import { removeRunAsAdmin } from './compatFlags'
@@ -217,8 +218,12 @@ function isSlowStart(game: Game): boolean {
   return game.launchKind === 'launcher' || launchedByStore(game)
 }
 
-/** Durée (ms) de l'animation de lancement dans le hub (la lave qui s'embrase), avant l'écran de chargement. */
-const IGNITION_MS = 1700
+/**
+ * Durée (ms) de l'animation de lancement dans le hub, avant l'écran de chargement : la lave s'embrase, la jaquette
+ * va à gauche puis s'envole, la lave se disperse jusqu'au noir absolu (voir shared/launchTimeline.ts). Le rideau
+ * prend la suite sur ce noir : le passage ne se voit pas.
+ */
+const IGNITION_MS = LAUNCH_TIMELINE.IGNITION_MS
 /** Pareil quand on appuie sur « Reprendre le jeu » (un peu plus court : le joueur veut reprendre). */
 const RESUME_IGNITION_MS = 1000
 

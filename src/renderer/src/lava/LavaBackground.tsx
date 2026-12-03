@@ -22,12 +22,14 @@ interface Props {
   instant?: boolean
   /** Dessine une image minuscule dès la création : la carte graphique prépare le shader à l'avance (rideau caché). */
   warm?: boolean
+  /** Fin de l'animation de lancement (hub) : la lave se disperse vers les bords jusqu'au noir absolu. */
+  disperse?: boolean
 }
 
 /** Après avoir reçu la lave embrasée de l'autre fenêtre, le hub la garde ainsi un instant, puis elle se calme (ms). */
 const BURST_MS = 1500
 
-export default function LavaBackground({ active, motion, game, launching: launchingProp, instant = false, warm = false }: Props) {
+export default function LavaBackground({ active, motion, game, launching: launchingProp, instant = false, warm = false, disperse = false }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const rendererRef = useRef<LavaRenderer | null>(null)
   // Lave reçue de l'autre fenêtre (main/lavaSync.ts) : mêmes gouttes, même énergie, couleurs de la jaquette tout de
@@ -79,6 +81,7 @@ export default function LavaBackground({ active, motion, game, launching: launch
 
   useEffect(() => rendererRef.current?.setActive(active), [active])
   useEffect(() => rendererRef.current?.setMotion(motion), [motion])
+  useEffect(() => rendererRef.current?.setDisperse(disperse), [disperse])
   useEffect(() => rendererRef.current?.setEnergy(launching ? 1 : 0, instant), [launching, instant])
 
   // Teinte du jeu choisi (attend un peu : en défilant vite, on ne recalcule pas chaque jaquette)

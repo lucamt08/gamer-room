@@ -4,6 +4,7 @@
 // Dessin en pleine résolution (bords des gouttes nets), réduite tout seul si la carte graphique n'arrive pas à
 // suivre (voir `adapt`), et arrêt complet quand le hub n'est pas à l'écran (pendant une partie, autre fenêtre devant).
 
+import { LAUNCH_TIMELINE } from '@shared/launchTimeline'
 import { LAVA_FRAGMENT, LAVA_VERTEX } from './lavaShader'
 
 type Rgb = [number, number, number]
@@ -30,7 +31,7 @@ const SLOW_FRAME_MS = 1000 / 45
 const MAX_FPS = 60
 const DRAW_INTERVAL_MS = 1000 / MAX_FPS
 
-const UNIFORMS = ['R', 'T', 'E', 'TA', 'C0', 'C1', 'C2', 'C3', 'BG', 'TINT', 'LG'] as const
+const UNIFORMS = ['R', 'T', 'E', 'D', 'TA', 'C0', 'C1', 'C2', 'C3', 'BG', 'TINT', 'LG'] as const
 
 /** '#ff7a45' → [1, 0.48, 0.27] (couleur pour la carte graphique, de 0 à 1). */
 function toGl(hex: string): Rgb {
@@ -64,6 +65,9 @@ export class LavaRenderer {
   private base = { colors: [] as Rgb[], bg: [0, 0, 0] as Rgb, glow: [0, 0, 0] as Rgb }
   private tintWanted = 0
   private launchColor: Rgb | null = null
+  /** Fin de l'animation de lancement : la lave se disperse (0 → 1 en DISPERSE_MS) jusqu'au noir absolu. */
+  private disperse = 0
+  private dispersing = false
 
   // Valeurs visées, et valeurs actuelles qui glissent vers elles
   private target = { colors: [] as Rgb[], bg: [0, 0, 0] as Rgb, glow: [0, 0, 0] as Rgb, tint: [1, 1, 1] as Rgb, tintAmount: 0, energy: 0 }
@@ -211,6 +215,19 @@ export class LavaRenderer {
     this.wake()
   }
 
+  /**
+   * Fin du lancement (true) : les gouttes filent vers les bords et tout s'éteint jusqu'au noir absolu
+   * (voir shared/launchTimeline.ts). false : la lave revient tout de suite (le hub est alors caché derrière le rideau).
+   */
+  setDisperse(on: boolean): void {
+    this.dispersing = on
+    if (!on && this.disperse !== 0) {
+      this.disperse = 0
+      this.dirty = true
+    }
+    this.wake()
+  }
+
   setMotion(motion: LavaMotion): void {
     this.motion = motion
     this.dirty = true
@@ -300,10 +317,12 @@ export class LavaRenderer {
     now.tint = now.tint.map((v, j) => approach(v, target.tint[j], k * 0.6)) as Rgb
     now.tintAmount = approach(now.tintAmount, target.tintAmount, k * 0.6)
     now.energy = approach(now.energy, target.energy, 1 - Math.exp(-dt * 2.5))
+    const dispersingNow = this.dispersing && this.disperse < 1
+    if (dispersingNow) this.disperse = Math.min(1, this.disperse + (dt * 1000) / LAUNCH_TIMELINE.DISPERSE_MS)
 
     if (this.motion === 'still') {
       // Fond fixe : on dessine seulement tant que les couleurs changent encore
-      const settling = Math.abs(now.tintAmount - target.tintAmount) > 0.002 || Math.abs(now.energy - target.energy) > 0.002 ||
+      const settling = dispersingNow || Math.abs(now.tintAmount - target.tintAmount) > 0.002 || Math.abs(now.energy - target.energy) > 0.002 ||
         now.colors.some((c, i) => c.some((v, j) => Math.abs(v - target.colors[i][j]) > 0.002))
       return settling
     }
@@ -321,6 +340,7 @@ export class LavaRenderer {
     gl.uniform2f(u.R, this.canvas.width, this.canvas.height)
     gl.uniform1f(u.T, this.time)
     gl.uniform1f(u.E, this.now.energy)
+    gl.uniform1f(u.D, this.disperse)
     gl.uniform1f(u.TA, this.now.tintAmount)
     gl.uniform3fv(u.C0, this.now.colors[0])
     gl.uniform3fv(u.C1, this.now.colors[1])

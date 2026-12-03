@@ -30,6 +30,7 @@ import { handleModalNav } from './input/focusNav'
 import { cleanError } from './utils'
 import { playTick } from './sound'
 import LavaBackground from './lava/LavaBackground'
+import LaunchBlack, { useLaunchSteps } from './components/LaunchBlack'
 import type { LavaMotion } from './lava/LavaRenderer'
 import { applyPalette } from './theme/theme'
 
@@ -519,6 +520,10 @@ export default function App() {
   usePaintAck(running.paintId)
   // Animation de lancement : l'interface s'estompe pour laisser voir la lave qui s'embrase (styles.css, « launching »)
   const igniting = loadingNow || resuming
+  // Lancement (pas « Reprendre », pas « Quitter ») : fin de l'animation du hub, étape par étape (voir
+  // shared/launchTimeline.ts) : la jaquette s'envole, la lave se disperse, puis un noir absolu. Le rideau prend la
+  // suite sur ce noir.
+  const launchSteps = useLaunchSteps(loadingNow && !resuming && running.phase !== 'closing')
 
   // Renvoie false quand l'action n'est pas utilisée (la touche garde alors son effet normal, voir useKeyboard.ts)
   const onAction = (action: NavAction, key?: string): boolean | void => {
@@ -911,7 +916,9 @@ export default function App() {
         motion={lavaMotion}
         game={selectedGame}
         launching={igniting}
+        disperse={launchSteps.disperse}
       />
+      {launchSteps.black && <LaunchBlack />}
       <UpdateBanner />
       <FpsCounter />
 
@@ -962,6 +969,7 @@ export default function App() {
           }}
           onZoom={setGrid}
           launching={cardsOut}
+          flyAway={launchSteps.fly}
           onGridColumns={setGridColumns}
         />
         {/* Mur de jaquettes : la colonne des lettres (pas pour les bibliothèques rangées par date, temps de jeu…) */}

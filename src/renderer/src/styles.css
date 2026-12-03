@@ -1168,6 +1168,92 @@ input[type='range']:focus-visible {
   filter: drop-shadow(0 24px 40px rgba(0, 0, 0, 0.5));
 }
 
+/* Fond de l'écran de chargement au lancement : la jaquette floutée sur tout l'écran (LaunchBackdrop.tsx,
+   blurredCover.ts), derrière la jaquette nette, le titre et la barre */
+.launch-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.launch-backdrop-image {
+  position: absolute;
+  inset: 0;
+  background-size: 100% 100%; /* (l'image est déjà au format de l'écran) */
+}
+/* Un voile sombre : le titre et le texte du chargement restent lisibles sur une jaquette claire */
+.launch-backdrop-image::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.2), rgba(0, 0, 0, 0.55));
+}
+.loading-screen .loading-content {
+  z-index: 1;
+}
+
+/* Fin de l'animation de lancement dans le hub (déroulé : shared/launchTimeline.ts) */
+/* La carte du jeu qui s'envole vers le haut (LaunchFlyAway.tsx) */
+.launch-fly {
+  position: fixed;
+  z-index: 60;
+  object-fit: fill;
+  pointer-events: none;
+  will-change: transform;
+}
+/* Le noir absolu qui recouvre tout (LaunchBlack.tsx) : le rideau commence sur le même noir */
+.launch-black {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  background: #000; /* noir absolu, pas une couleur de palette : il doit être identique dans le rideau */
+  pointer-events: none;
+  animation: launch-black-in ease-in both;
+}
+@keyframes launch-black-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Début de l'écran de chargement (rideau, LaunchSlit.tsx) : noir absolu, puis une fente horizontale s'ouvre au
+   milieu : la moitié haute monte, la moitié basse descend */
+.launch-slit {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  pointer-events: none;
+}
+.launch-slit-top,
+.launch-slit-bottom {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 50.5%; /* (un peu plus de la moitié : aucune ligne de lumière au milieu avant l'ouverture) */
+  background: #000;
+  animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1);
+  animation-fill-mode: both;
+}
+.launch-slit-top {
+  top: 0;
+  animation-name: launch-slit-up;
+}
+.launch-slit-bottom {
+  bottom: 0;
+  animation-name: launch-slit-down;
+}
+@keyframes launch-slit-up {
+  to {
+    transform: translateY(-101%);
+  }
+}
+@keyframes launch-slit-down {
+  to {
+    transform: translateY(101%);
+  }
+}
+
 .loading-cover img {
   width: 100%;
   height: 100%;
