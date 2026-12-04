@@ -1,4 +1,4 @@
-// Barre du haut du hub : logo, nombre de jeux, et les boutons (Rechercher, + Ajouter, + Jeux de ce PC,
+// Barre du haut du hub : logo, nombre de jeux, et les boutons (Rechercher, Nouveautés, + Ajouter, + Jeux de ce PC,
 // Vue d'ensemble, Gérer, Son, Paramètres, plein écran).
 // À la manette / aux flèches : « haut » depuis l'étagère (ou la 1re rangée du mur de jaquettes) monte ici,
 // gauche / droite choisissent un bouton, A le valide, bas / B redescendent (voir App.tsx, onAction).
@@ -6,7 +6,7 @@
 import { ICON_SOUND } from './soundIcons'
 
 /** Les boutons de la barre, dans l'ordre (la manette s'y déplace avec gauche / droite). */
-export const TOP_BUTTONS = ['search', 'add', 'pc', 'grid', 'manage', 'sound', 'settings', 'fullscreen'] as const
+export const TOP_BUTTONS = ['search', 'news', 'add', 'pc', 'grid', 'manage', 'sound', 'settings', 'fullscreen'] as const
 export type TopButton = (typeof TOP_BUTTONS)[number]
 
 interface Props {
@@ -38,6 +38,13 @@ export default function TopBar({ count, focus, gridMode, onRun }: Props) {
         title="Chercher un jeu par son nom, même mal orthographié (Ctrl+F, clic du stick gauche à la manette)"
       >
         <span aria-hidden="true">⌕</span> Rechercher
+      </button>
+      <button
+        className={cls('news', 'btn topbar-news')}
+        onClick={() => onRun('news')}
+        title="Nouveautés du moment : promos Steam, jeux gratuits Epic, sorties à venir et actus du jeu vidéo"
+      >
+        <span aria-hidden="true">✦</span> Nouveautés
       </button>
       <span className="spacer" />
       <button className={cls('add', 'btn')} onClick={() => onRun('add')}>

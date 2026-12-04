@@ -1,5 +1,6 @@
-// Petites fonctions pour les fiches de jeux (gameInfo.ts) : télécharger un JSON, et garder les réponses
-// dans un cache sur le PC (dossier userData\game-info) pour ne pas redemander à chaque clic.
+// Petites fonctions pour les fiches de jeux (gameInfo.ts) et le menu Nouveautés (news/) : télécharger un JSON
+// ou un texte, et garder les réponses dans un cache sur le PC (dossier userData\game-info) pour ne pas
+// redemander à chaque clic.
 
 import { app, net } from 'electron'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
@@ -21,6 +22,16 @@ export async function getJson(url: string): Promise<unknown> {
   try {
     const response = await net.fetch(url, { headers: { 'User-Agent': USER_AGENT }, signal: AbortSignal.timeout(TIMEOUT) })
     return response.ok ? await response.json() : null
+  } catch {
+    return null
+  }
+}
+
+/** Télécharge une page en texte (ex. un flux RSS). Renvoie null en cas d'erreur, comme getJson. */
+export async function getText(url: string): Promise<string | null> {
+  try {
+    const response = await net.fetch(url, { headers: { 'User-Agent': USER_AGENT }, signal: AbortSignal.timeout(TIMEOUT) })
+    return response.ok ? await response.text() : null
   } catch {
     return null
   }

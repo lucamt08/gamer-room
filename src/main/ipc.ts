@@ -2,7 +2,9 @@
 // L'interface n'a accès QU'À ces fonctions (voir preload/index.ts).
 
 import { app, BrowserWindow, dialog, ipcMain, shell, type IpcMainInvokeEvent } from 'electron'
-import type { GameExtras, GameInfo, GamePatch, PanelSlot, Settings } from '@shared/types'
+import type { GameExtras, GameInfo, GamePatch, NewsFeed, PanelSlot, Settings } from '@shared/types'
+import { getNews } from './news/news'
+import { closeNewsReader, newsReaderBack, openNewsReader, scrollNewsReader, setNewsReaderSlot } from './news/newsReader'
 import { closeLauncherPanel, openInstallPanel, openStorePagePanel, setLauncherPanelSlot } from './launcherEmbed'
 import { pressPanelButton } from './panelGamepad'
 import { getGameExtras, getGameInfo } from './gameInfo'
@@ -241,6 +243,28 @@ export function registerIpcHandlers(): void {
     return fws.getStatus()
   })
 
+  // --- Menu « Nouveautés » (voir main/news/) ---
+  ipcMain.handle(IPC.newsGet, (_event, refresh: boolean): Promise<NewsFeed> => getNews(refresh === true))
+  // Un jeu : sa page dans Steam si Steam est installé (dans le panneau des fenêtres), sinon sur le web dans le
+  // lecteur. Renvoie ce qui a été fait, pour que l'interface ouvre le lecteur.
+  ipcMain.handle(IPC.newsOpenGame, async (_event, steamAppId: unknown, name: unknown): Promise<'steam' | 'web'> => {
+    if (typeof steamAppId !== 'number' || !Number.isInteger(steamAppId) || !findSteamExe()) return 'web'
+    const title = typeof name === 'string' ? `Steam · ${name}` : 'Steam'
+    await openStorePagePanel(title, () => shell.openExternal(`steam://store/${steamAppId}`))
+    return 'steam'
+  })
+  ipcMain.handle(IPC.newsReaderOpen, (_event, url: unknown) => {
+    if (typeof url === 'string') openNewsReader(url)
+  })
+  ipcMain.handle(IPC.newsReaderSlot, (_event, slot: PanelSlot) => {
+    const ok = [slot?.x, slot?.y, slot?.width, slot?.height].every((n) => typeof n === 'number' && Number.isFinite(n))
+    if (ok && slot.width > 0 && slot.height > 0) setNewsReaderSlot(slot)
+  })
+  ipcMain.handle(IPC.newsReaderScroll, (_event, delta: unknown) => {
+    if (typeof delta === 'number' && Number.isFinite(delta)) scrollNewsReader(delta)
+  })
+  ipcMain.handle(IPC.newsReaderBack, () => newsReaderBack())
+  ipcMain.handle(IPC.newsReaderClose, () => closeNewsReader())
   // --- Sortie du son (hub et menu en jeu) ---
   ipcMain.handle(IPC.audioOutputs, () => listAudioOutputs())
   ipcMain.handle(IPC.setAudioOutput, (_event, id: string) => {

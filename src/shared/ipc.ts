@@ -79,6 +79,15 @@ export const IPC = {
   overlayOpened: 'overlay:opened', // main → menu (le menu vient de s'ouvrir, avec les infos du jeu)
   overlayAction: 'overlay:action',
 
+  // Menu « Nouveautés » (promos, jeux gratuits, sorties, actus ; voir main/news/)
+  newsGet: 'news:get',
+  newsOpenGame: 'news:open-game', // un jeu : sa page dans Steam (panneau) si possible, sinon dans le lecteur
+  newsReaderOpen: 'news-reader:open', // lecteur d'articles (page web dans le hub, voir main/news/newsReader.ts)
+  newsReaderSlot: 'news-reader:slot',
+  newsReaderScroll: 'news-reader:scroll',
+  newsReaderBack: 'news-reader:back',
+  newsReaderClose: 'news-reader:close',
+  newsReaderState: 'news-reader:state', // main → interface
   // Sortie du son (casque, enceintes…) : hub et menu en jeu
   audioOutputs: 'audio:outputs',
   setAudioOutput: 'audio:set-output',
