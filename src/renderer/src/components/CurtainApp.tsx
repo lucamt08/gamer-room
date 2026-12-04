@@ -120,13 +120,26 @@ export default function CurtainApp() {
   const backdropFile = (content?.mode === 'launch' && game?.coverFile) || undefined
   const backdropReady = !!useBlurredCover(backdropFile)
   // (sous la jaquette floutée, la lave ne se voit pas : elle ne se dessine pas, la carte graphique se repose)
-  const lavaDrawing = visible && !!content && !content.still && !content.dark && !backdropReady
+  // « Reprendre le jeu » : le rideau est tout noir (voir plus bas), la lave ne se dessine pas non plus
+  const resuming = content?.mode === 'resume'
+  const lavaDrawing = visible && !!content && !content.still && !content.dark && !backdropReady && !resuming
   const lava = (
     <div className="curtain-lava">
       <LavaBackground active={lavaDrawing} motion="normal" game={game} launching={!!content} instant warm />
     </div>
   )
   if (!content) return lava
+  // « Reprendre le jeu » : NOIR ABSOLU, comme la fin de l'animation du hub (RESUME_TIMELINE). Le rideau apparaît sur
+  // ce noir (passage invisible), puis le jeu passe devant. Pas de lave à recopier : elle « se téléportait »
+  // (docs/decisions/0015-…).
+  if (resuming) {
+    return (
+      <>
+        {lava}
+        <div className="curtain-black" />
+      </>
+    )
+  }
   return (
     <>
       {lava}

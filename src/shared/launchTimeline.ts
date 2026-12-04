@@ -35,3 +35,24 @@ export const LAUNCH_TIMELINE = {
   /** Rideau : durée de l'ouverture de la fente. */
   SLIT_MS: 1000
 } as const
+
+// « Reprendre le jeu » (hub ouvert pendant la partie), plus court et plus nerveux. Même principe : le hub passe la
+// main au rideau sur du NOIR absolu, jamais sur de la lave (voir docs/decisions/0015-…).
+//   0 → DIVE_MS        la jaquette recule un peu puis fonce vers l'écran jusqu'à le remplir (« on plonge dans le jeu »)
+//   DISPERSE_AT        la lave se disperse vers les bords
+//   BLACK_AT           le voile noir absolu recouvre tout
+//   HANDOVER           le rideau apparaît sur le même noir, puis le jeu passe devant
+export const RESUME_TIMELINE = {
+  /** Durée de la plongée de la jaquette. */
+  DIVE_MS: 560,
+  /** La lave commence à se disperser. */
+  DISPERSE_AT_MS: 100,
+  /** Durée de la dispersion. */
+  DISPERSE_MS: 500,
+  /** Le voile noir commence à apparaître. */
+  BLACK_AT_MS: 380,
+  /** Durée du fondu du voile noir. */
+  BLACK_MS: 200,
+  /** Le rideau couvre l'écran (main/gameLauncher.ts, resumeGame) : un peu après que tout soit noir. */
+  HANDOVER_MS: 650
+} as const
