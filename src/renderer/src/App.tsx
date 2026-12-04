@@ -136,6 +136,8 @@ export default function App() {
   const shelfRef = useRef<HTMLDivElement>(null)
   const modalRef = useRef<HTMLDivElement>(null)
   const detailsRef = useRef<HTMLDivElement>(null)
+  /** Navigation dans la fiche d'un jeu (manette / flèches), remplie par GameDetails.tsx. */
+  const detailsNavRef = useRef<((action: NavAction) => boolean) | null>(null)
 
   // Écran de lancement (LaunchIntro.tsx) : l'animation de l'ouverture du hub. Il couvre aussi le temps que la
   // bibliothèque et l'étagère 3D soient prêtes (`introReady`). « leaving » : il s'ouvre sur le hub.
@@ -664,8 +666,11 @@ export default function App() {
       return
     }
 
-    // 2. Panneau de détails ouvert : haut/bas font défiler les infos, gauche/droite changent de jeu
+    // 2. Panneau de détails ouvert : les directions et A se déplacent DANS la fiche (GameDetails.tsx) ;
+    //    elles ne changent jamais de jeu (on change de jeu seulement depuis le carrousel)
     if (detailsOpen) {
+      // (B aussi : pendant « Voir l'extrait », il ramène les infos au lieu de fermer la fiche)
+      if (action !== 'details' && detailsNavRef.current?.(action)) return
       switch (action) {
         case 'back':
         case 'details':
@@ -674,12 +679,6 @@ export default function App() {
         case 'up':
         case 'down':
           detailsRef.current?.scrollBy({ top: action === 'up' ? -200 : 200, behavior: 'smooth' })
-          break
-        case 'left':
-          setSelected((i) => Math.max(0, i - 1))
-          break
-        case 'right':
-          setSelected((i) => Math.min(last, i + 1))
           break
         case 'confirm':
           launch(selectedGame)
@@ -1133,6 +1132,8 @@ export default function App() {
           stats={formatGameStats(selectedGame, installProgress[selectedGame.id])}
           playLabel={playButtonLabel(selectedGame, installProgress[selectedGame.id])}
           running={running.running}
+          active={hubVisible && !cardsOut}
+          navRef={detailsNavRef}
           onClose={() => setDetailsOpen(false)}
           onPlay={() => launch(selectedGame)}
           onEdit={() => setModal({ kind: 'edit', gameId: selectedGame.id })}

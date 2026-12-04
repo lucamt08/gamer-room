@@ -2,21 +2,21 @@
 // et recherche de la page Steam d'un jeu qui n'a pas été ajouté depuis Steam (par son nom).
 //
 // Adresses publiques de Steam (sans clé, sans compte : on envoie seulement le numéro ou le nom du jeu) :
-//  - https://store.steampowered.com/api/appdetails?appids=<jeu>&l=french
-//      → la fiche du magasin, en français ;
+//  - https://store.steampowered.com/api/appdetails?appids=<jeu>&l=<langue>
+//      → la fiche du magasin et ses bandes-annonces, dans la langue de l'appli (voir appLanguage.ts) ;
 //  - https://api.steampowered.com/ISteamUserStats/GetGlobalAchievementPercentagesForApp/v0002/?gameid=<jeu>
 //      → pour chaque succès, le pourcentage des joueurs qui l'ont débloqué ;
-//  - https://store.steampowered.com/api/storesearch/?term=<nom>&l=french
+//  - https://store.steampowered.com/api/storesearch/?term=<nom>&l=<langue>&cc=<pays>
 //      → recherche dans le magasin (pour les jeux Epic, GOG, locaux…).
 //
-// Les réponses sont gardées 7 jours dans userData\game-info : la fiche s'affiche tout de suite
-// les fois suivantes, et Steam n'est pas sollicité à chaque clic. Sans Internet, on réutilise
+// Les réponses sont gardées 7 jours dans userData\game-info (une fiche PAR LANGUE) : la fiche s'affiche tout
+// de suite les fois suivantes, et Steam n'est pas sollicité à chaque clic. Sans Internet, on réutilise
 // la dernière fiche connue, même plus vieille.
 
-import { app } from 'electron'
-import type { GameSheet } from '@shared/types'
+import type { GameSheet, GameTrailer } from '@shared/types'
 import { gameKey } from '@shared/duplicates'
 import { getJson, readCache, safeFileName, writeCache } from './httpJson'
+import { appLanguage, playerCountry, steamLanguage } from './appLanguage'
 
 const KEEP_FOR = 7 * 24 * 60 * 60 * 1000 // 7 jours
 
@@ -49,6 +49,22 @@ function plainText(html: string): string {
  */
 const MODE_CATEGORIES = [2, 1, 49, 36, 9, 38, 24, 39]
 
+/**
+ * Les bandes-annonces d'une fiche Steam (champ « movies »), la principale d'abord (Steam la met en premier).
+ * Steam ne donne plus de simple fichier .mp4 : seulement des vidéos en petits morceaux (HLS / DASH).
+ */
+function toTrailers(movies: unknown): GameTrailer[] {
+  if (!Array.isArray(movies)) return []
+  return (movies as { name?: unknown; hls_h264?: unknown; thumbnail?: unknown }[])
+    .filter((m) => typeof m.hls_h264 === 'string' && m.hls_h264.startsWith('https://'))
+    .map((m) => ({
+      name: typeof m.name === 'string' ? m.name : '',
+      hlsUrl: m.hls_h264 as string,
+      thumbnail: typeof m.thumbnail === 'string' ? m.thumbnail : null
+    }))
+    .slice(0, 5)
+}
+
 /** Transforme la réponse de appdetails en fiche. */
 function toSheet(appId: number, data: Record<string, unknown>): GameSheet {
   const list = (value: unknown): string[] => (Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : [])
@@ -78,7 +94,8 @@ function toSheet(appId: number, data: Record<string, unknown>): GameSheet {
           .filter((p): p is string => typeof p === 'string')
           .slice(0, 6)
       : [],
-    background: typeof data['background_raw'] === 'string' ? data['background_raw'] : typeof data['background'] === 'string' ? data['background'] : null
+    background: typeof data['background_raw'] === 'string' ? data['background_raw'] : typeof data['background'] === 'string' ? data['background'] : null,
+    trailers: toTrailers(data['movies'])
   }
 }
 
@@ -87,12 +104,13 @@ function toSheet(appId: number, data: Record<string, unknown>): GameSheet {
  * Ne lance jamais d'erreur : sans Internet et sans cache, renvoie une fiche vide (null).
  */
 export async function getSteamSheet(appId: number): Promise<{ sheet: GameSheet | null; percents: Record<string, number> }> {
-  const cacheName = `steam-${appId}`
+  // Une fiche par langue : si la langue de l'appli change, la fiche (et la bonne bande-annonce) est redemandée
+  const cacheName = `steam-${appId}-${appLanguage()}`
   const cached = readCache<CachedStore>(cacheName)
   if (cached && Date.now() - cached.fetchedAt < KEEP_FOR) return cached
 
   const [details, percents] = await Promise.all([
-    getJson(`https://store.steampowered.com/api/appdetails?appids=${appId}&l=french`),
+    getJson(`https://store.steampowered.com/api/appdetails?appids=${appId}&l=${steamLanguage()}&cc=${playerCountry()}`),
     getJson(`https://api.steampowered.com/ISteamUserStats/GetGlobalAchievementPercentagesForApp/v0002/?gameid=${appId}&format=json`)
   ])
   const entry = (details as Record<string, { success?: boolean; data?: Record<string, unknown> }> | null)?.[String(appId)]
@@ -124,10 +142,9 @@ export async function findSteamAppIdByName(name: string): Promise<number | null 
   const cached = readCache<{ checkedAt: number; appId: number | null }>(cacheName)
   if (cached && Date.now() - cached.checkedAt < KEEP_FOR) return cached.appId
 
-  // Steam ne répond à la recherche qu'avec un pays (celui de Windows, ex. "FR" ; "US" si inconnu)
-  const country = app.getLocaleCountryCode() || 'US'
+  // Steam ne répond à la recherche qu'avec un pays (celui de Windows, voir playerCountry)
   const result = (await getJson(
-    `https://store.steampowered.com/api/storesearch/?term=${encodeURIComponent(name)}&l=french&cc=${country}`
+    `https://store.steampowered.com/api/storesearch/?term=${encodeURIComponent(name)}&l=${steamLanguage()}&cc=${playerCountry()}`
   )) as {
     items?: { id?: unknown; name?: unknown; type?: unknown }[]
   } | null

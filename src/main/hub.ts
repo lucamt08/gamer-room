@@ -51,7 +51,9 @@ export function createHub(fullscreen = false): BrowserWindow {
       // Sécurité Electron de base :
       contextIsolation: true, // l'interface ne voit pas les objets du preload directement
       nodeIntegration: false, // l'interface n'a PAS accès à Node.js
-      sandbox: true
+      sandbox: true,
+      // Les bandes-annonces de la fiche d'un jeu démarrent AVEC le son (Chromium l'interdit sinon sans clic)
+      autoplayPolicy: 'no-user-gesture-required'
     }
   })
 
