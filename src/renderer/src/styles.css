@@ -137,15 +137,27 @@ kbd {
 /* Lancement d'un jeu : l'interface s'efface doucement (en rapetissant un peu) : on ne voit plus que la lave qui
    s'embrase, avant que l'écran de chargement ne prenne le relais (gameLauncher.ts, IGNITION_MS) */
 /* Retour au hub (menu PS, fin de partie) : l'interface revient en fondu, en miroir du lancement */
+/* (Pas de flou au retour : il paraissait « flouté », et un flou sur tout l'écran (verre dépoli compris) est très
+   lourd pour la carte graphique pendant que les cartes reviennent. Un fondu et un léger glissement suffisent.) */
 @keyframes launch-return-in {
   from {
     opacity: 0;
-    filter: blur(14px);
-    transform: scale(0.97);
+    transform: translateY(10px);
   }
 }
 html.launch-return .app > :not(.lava-background):not(.shelf-scroll) {
-  animation: launch-return-in 0.8s var(--ease-soft) 0.15s backwards;
+  animation: launch-return-in 0.6s var(--ease-soft) 0.2s backwards;
+}
+
+/* « Reprendre le jeu » : l'interface s'efface en miroir de son retour (fondu et léger glissement, sans flou) pendant
+   que les cartes repartent (ShelfScene, départ « miroir ») */
+html.resume-out .app > :not(.lava-background):not(.shelf-scroll) {
+  transition:
+    opacity 0.5s ease-in,
+    transform 0.5s ease-in;
+  opacity: 0;
+  transform: translateY(10px);
+  pointer-events: none;
 }
 
 html.launching .app > :not(.lava-background):not(.shelf-scroll) {

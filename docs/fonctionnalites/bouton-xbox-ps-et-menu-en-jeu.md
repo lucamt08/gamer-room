@@ -44,8 +44,9 @@ quand le hub est affiché et a la main.
 ### Appui court en jeu (`openHubDuringGame`)
 
 Même principe que les autres transitions (voir [le rideau](./rideau.md)) : le rideau couvre le jeu, le hub apparaît
-dessous et se dessine, le rideau se lève. Le jeu est ensuite **figé** (sinon certains jeux recevaient aussi les
-boutons de la manette). « Reprendre le jeu » (`resumeGame`) fait l'inverse : la jaquette plonge vers l'écran, tout
+dessous et se dessine, le rideau se lève, puis les cartes reviennent. Le jeu est **figé** dès que le rideau le cache
+(sinon certains jeux recevaient aussi les boutons de la manette, et il ralentissait le retour des cartes).
+« Reprendre le jeu » (`resumeGame`) fait l'inverse : les cartes repartent (le retour joué à l'envers), tout
 passe au noir absolu, le rideau prend la suite sur ce noir et le jeu repart (voir
 [le rideau](./rideau.md#reprendre-le-jeu-aussi-sur-du-noir-en-plus-court)).
 

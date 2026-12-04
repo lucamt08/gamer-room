@@ -16,7 +16,7 @@ Reprendre le jeu, plongée de la jaquette
 [index.ts](../../src/main/index.ts) ·
 [launchTimeline.ts](../../src/shared/launchTimeline.ts) ·
 [LaunchFlyAway.tsx](../../src/renderer/src/components/LaunchFlyAway.tsx) ·
-[ResumeDive.tsx](../../src/renderer/src/components/ResumeDive.tsx) ·
+[ShelfScene.ts](../../src/renderer/src/shelf3d/ShelfScene.ts) ·
 [LaunchBlack.tsx](../../src/renderer/src/components/LaunchBlack.tsx) ·
 [LaunchSlit.tsx](../../src/renderer/src/components/LaunchSlit.tsx) ·
 [LaunchBackdrop.tsx](../../src/renderer/src/components/LaunchBackdrop.tsx) ·
@@ -35,9 +35,10 @@ du hub au jeu (et inversement). Derrière lui, il peut se passer n'importe quoi 
 - Puis, sur ce même noir, une **fente horizontale** s'ouvre au milieu de l'écran et découvre l'écran de chargement
   (la jaquette **floutée** en fond, la jaquette nette, le titre, la barre).
 - Le jeu prêt : un fondu au **noir**, et le jeu apparaît sur ce noir.
-- « Reprendre le jeu » (hub ouvert pendant la partie) : la jaquette **plonge** vers l'écran, la lave se disperse,
-  **noir absolu**, et le jeu revient (plus court que le lancement : ~0,65 s).
-- À la fin : « Retour à Gamer Room… », puis un fondu vers l'étagère.
+- « Reprendre le jeu » (hub ouvert pendant la partie) : le **retour des cartes joué à l'envers** (elles repartent en
+  vague, la jaquette glisse à sa place de l'écran de chargement), la lave prend la couleur du jeu puis se disperse,
+  **noir absolu**, et le jeu revient (~1,45 s).
+- À la fin : « Retour à Gamer Room… », puis un fondu vers l'étagère, et les cartes reviennent en vague.
 - Jamais : le bureau, une vieille image de l'étagère, un launcher qui apparaît une seconde.
 
 ## Comment ça marche
@@ -97,15 +98,38 @@ Même principe que le lancement, déroulé `RESUME_TIMELINE` (même fichier), co
 
 | Moment | Où | Ce qui se passe |
 | --- | --- | --- |
-| 0 → 0,56 s | Hub | L'**image** de la carte recule un peu, puis **fonce vers l'écran** jusqu'à le remplir ([ResumeDive.tsx](../../src/renderer/src/components/ResumeDive.tsx)) |
-| 0,1 s | Hub | La lave **se disperse** (en 0,5 s au lieu de 0,8 s) |
-| 0,38 s | Hub | Le voile **noir absolu** recouvre tout (0,2 s) |
-| 0,65 s | Rideau | Le rideau apparaît **sur le même noir** (son mode `'resume'` = noir simple, sans lave ni texte), puis le jeu passe devant |
+| 0 → 1,1 s | Hub | Le **retour des cartes joué à l'envers** : elles repartent en vague sur les côtés, la jaquette glisse à sa place de l'écran de chargement (`ShelfScene`, départ « miroir »), l'interface s'efface sans flou (classe `resume-out`). La lave **s'embrase** aux couleurs de la jaquette, comme au lancement |
+| 0,85 s | Hub | La lave (qu'on a eu le temps de voir à la couleur du jeu) **se disperse** (0,5 s) |
+| 1,15 s | Hub | Le voile **noir absolu** recouvre tout (0,2 s) |
+| 1,45 s | Rideau | Le rideau apparaît **sur le même noir** (son mode `'resume'` = noir simple, sans lave ni texte), puis le jeu passe devant |
 
 Avant (jusqu'au 04/12/2026), la reprise copiait la lave du hub vers le rideau (`lavaSync.ts`) puis faisait apparaître
 le rideau avec « Reprise de… » : filmé image par image, la lave du rideau avait une **autre forme** que celle du
 hub et la jaquette sautait de place d'une image à l'autre (la même « téléportation » qu'au lancement avant la
-[décision 0015](../decisions/0015-lancement-qui-passe-par-le-noir.md)).
+[décision 0015](../decisions/0015-lancement-qui-passe-par-le-noir.md)). Ensuite (04/12/2026), la jaquette fonçait
+vers l'écran jusqu'à le remplir : une jaquette verticale qui remplit un écran horizontal faisait bizarre. Essayés
+puis écartés : le hub qui rapetisse en s'effaçant, et la jaquette qui s'agrandit aux dimensions de l'écran
+(recadrée). Le retour des cartes à l'envers a été gardé : la reprise et le retour vont ensemble.
+
+### Retour au hub : les cartes reviennent une fois le rideau levé
+
+Le retour au hub (bouton Xbox / PS, fin de partie) passe par le rideau « Retour à Gamer Room… », jaquette petite à
+gauche. Dessous, le hub se dessine avec ses cartes encore **parties** et la jaquette **pile à la même place** :
+le fondu du rideau ne se voit pas. Le processus principal envoie `covered: true` (« tu es sous le rideau »), puis
+`covered: false` une fois le rideau levé (`RunningState.covered`). C'est **seulement** à ce passage de `true` à
+`false` que les cartes reviennent, en vague depuis le centre : un seul mouvement par carte, rapide au départ puis
+qui ralentit (`RETURN_EASE`, `ShelfScene.ts`). L'interface revient en fondu, **sans flou**. Sous le rideau, la lave
+du hub garde celle du rideau (couleurs du jeu) : elle ne se calme qu'une fois le rideau levé, sous nos yeux.
+
+Pourquoi tant de soin (filmé image par image, 04/12/2026) :
+- les cartes revenaient dès que le hub avait la main. Mais il l'a parfois **avant** de recevoir « tu es sous le
+  rideau » : elles glissaient dessous, et pendant le fondu on voyait **deux jaquettes**, puis un saut ;
+- recalculée en plein mouvement, la place de la jaquette était fausse : elle restait grande au centre ;
+- la lave du hub se calmait sous le rideau : au fondu, elle passait du vert au bleu d'un coup ;
+- deux courbes d'animation empilées : les cartes restaient immobiles puis traversaient l'écran d'un coup ;
+- un flou de 14 px sur toute l'interface : « flouté », et très lourd pour la carte graphique ;
+- le jeu n'était figé qu'après l'arrivée du hub : il tournait encore à pleine vitesse pendant le retour des cartes.
+  Il est maintenant figé dès que le rideau le cache.
 
 Le fond de l'écran de chargement est la jaquette **floutée** ([blurredCover.ts](../../src/renderer/src/blurredCover.ts)) :
 elle est dessinée dans une **petite** image au format de l'écran (320 px de large), floutée, puis étirée. Très

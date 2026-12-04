@@ -432,6 +432,13 @@ export interface RunningState {
   storeUpdating?: boolean
   /** Numéro à renvoyer une fois cet état dessiné à l'écran (voir main/paintAck.ts). */
   paintId?: number
+  /**
+   * Retour au hub (bouton Xbox / PS, fin de partie) : true = le hub est à l'écran mais encore CACHÉ sous le rideau,
+   * false = le rideau vient de se lever. Les cartes du hub, parties pendant la partie, ne reviennent qu'à `false`
+   * (pas dès que le hub a la main : il l'a parfois AVANT de savoir qu'il est sous le rideau). Sinon elles bougeaient
+   * dessous, et pendant le fondu on voyait la jaquette du rideau ET celle du hub, puis un saut.
+   */
+  covered?: boolean
   /** Message court pour l'utilisateur (ex. "Plein écran appliqué"). */
   message?: string
   /** Le jeu à jour, quand le lancement a appris quelque chose (vrai .exe, nouveau nom, jaquette…). */
