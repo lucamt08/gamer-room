@@ -1079,6 +1079,14 @@ input[type='range']:focus-visible {
     opacity: 0;
   }
 }
+/* Rideau de « Reprendre le jeu » : noir absolu tout de suite (pas de fondu), le même que la fin de l'animation du
+   hub (.launch-black) : le passage d'une fenêtre à l'autre ne se voit pas */
+.curtain-black {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: #000;
+}
 /* …et sa sortie en fondu, quand le jeu disparaît (ou que le rideau repasse devant) : le rideau ne devient
    jamais transparent, c'est le noir DANS le rideau qui s'efface sur « Retour à Gamer Room… » */
 .curtain-dark-out {

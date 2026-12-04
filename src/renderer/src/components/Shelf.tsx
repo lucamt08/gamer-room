@@ -7,6 +7,7 @@
 // On lance un jeu avec le bouton « Jouer » (dans App.tsx).
 import { forwardRef, useEffect, useLayoutEffect, useRef, useState, type WheelEvent } from 'react'
 import LaunchFlyAway, { type FlyingCard } from './LaunchFlyAway'
+import ResumeDive from './ResumeDive'
 import type { Game } from '@shared/types'
 import type { ScrollSettings } from '@shared/scroll'
 import { useWheelScroll, WHEEL_LEVELS } from '../input/useWheelScroll'
@@ -57,8 +58,11 @@ interface Props {
   onZoom: (out: boolean) => void
   /** Un jeu se lance (ou reprend) : les autres cartes sortent de l'écran, celle du jeu va sur la gauche (ShelfScene.setLaunching). */
   launching: boolean
-  /** Fin de l'animation de lancement : la carte du jeu (déjà à gauche) s'envole vers le haut (voir LaunchFlyAway). */
-  flyAway?: boolean
+  /**
+   * Fin de l'animation : la carte du jeu quitte l'écran. 'fly' = lancement, elle s'envole vers le haut (LaunchFlyAway) ;
+   * 'dive' = « Reprendre le jeu », elle fonce vers l'écran (ResumeDive).
+   */
+  cardExit?: 'fly' | 'dive' | null
   /** Nombre de colonnes du mur, à chaque changement de taille de la fenêtre. */
   onGridColumns: (columns: number) => void
   /** Change à la sortie de l'écran de lancement (LaunchIntro.tsx) : les cartes rejouent leur apparition. */
@@ -81,7 +85,7 @@ const Shelf = forwardRef<HTMLDivElement, Props>(function Shelf(
     onGridPick,
     onZoom,
     launching,
-    flyAway = false,
+    cardExit = null,
     onGridColumns,
     entrance
   },
@@ -177,17 +181,18 @@ const Shelf = forwardRef<HTMLDivElement, Props>(function Shelf(
     if (entrance) scene.current?.playEntrance()
   }, [entrance])
 
-  // Fin du lancement : la carte 3D est remplacée par son image, posée pile au même endroit, qui s'envole vers le haut
-  const [flying, setFlying] = useState<FlyingCard | null>(null)
+  // Fin du lancement / de la reprise : la carte 3D est remplacée par son image, posée pile au même endroit, qui
+  // s'envole vers le haut (lancement) ou fonce vers l'écran (reprise)
+  const [flying, setFlying] = useState<(FlyingCard & { kind: 'fly' | 'dive' }) | null>(null)
   useEffect(() => {
-    if (!flyAway) {
+    if (!cardExit) {
       setFlying(null)
       return
     }
     const rect = scene.current?.selectedRect()
     const card = scene.current?.selectedCard()
-    if (rect && card) setFlying({ rect, image: card.image })
-  }, [flyAway])
+    if (rect && card) setFlying({ rect, image: card.image, kind: cardExit })
+  }, [cardExit])
   useLayoutEffect(() => {
     scene.current?.setSelectedHidden(!!flying)
   }, [flying])
@@ -392,7 +397,8 @@ const Shelf = forwardRef<HTMLDivElement, Props>(function Shelf(
       {/* Les cartes des jeux, en 3D */}
       <canvas ref={canvas} className="cf-canvas" />
       {/* Lancement : la carte du jeu qui s'envole vers le haut */}
-      {flying && <LaunchFlyAway card={flying} />}
+      {flying?.kind === 'fly' && <LaunchFlyAway card={flying} />}
+      {flying?.kind === 'dive' && <ResumeDive card={flying} />}
     </div>
   )
 })

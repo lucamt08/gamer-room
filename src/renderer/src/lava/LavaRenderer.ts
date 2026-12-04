@@ -68,6 +68,8 @@ export class LavaRenderer {
   /** Fin de l'animation de lancement : la lave se disperse (0 → 1 en DISPERSE_MS) jusqu'au noir absolu. */
   private disperse = 0
   private dispersing = false
+  /** Durée de la dispersion (ms) : celle du lancement, ou plus courte pour « Reprendre le jeu ». */
+  private disperseMs: number = LAUNCH_TIMELINE.DISPERSE_MS
   /**
    * La lave redescend d'un lancement (couleurs du jeu → thème, gouttes géantes → normales) : plus vite que les
    * changements de tous les jours (teinte du jeu choisi), sinon le retour au hub traînait plusieurs secondes.
@@ -226,8 +228,9 @@ export class LavaRenderer {
    * Fin du lancement (true) : les gouttes filent vers les bords et tout s'éteint jusqu'au noir absolu
    * (voir shared/launchTimeline.ts). false : la lave revient tout de suite (le hub est alors caché derrière le rideau).
    */
-  setDisperse(on: boolean): void {
+  setDisperse(on: boolean, ms: number = LAUNCH_TIMELINE.DISPERSE_MS): void {
     this.dispersing = on
+    this.disperseMs = ms
     if (!on && this.disperse !== 0) {
       this.disperse = 0
       this.dirty = true
@@ -330,7 +333,7 @@ export class LavaRenderer {
       this.calming = false
     }
     const dispersingNow = this.dispersing && this.disperse < 1
-    if (dispersingNow) this.disperse = Math.min(1, this.disperse + (dt * 1000) / LAUNCH_TIMELINE.DISPERSE_MS)
+    if (dispersingNow) this.disperse = Math.min(1, this.disperse + (dt * 1000) / this.disperseMs)
 
     if (this.motion === 'still') {
       // Fond fixe : on dessine seulement tant que les couleurs changent encore

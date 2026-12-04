@@ -24,6 +24,8 @@ interface Props {
   warm?: boolean
   /** Fin de l'animation de lancement (hub) : la lave se disperse vers les bords jusqu'au noir absolu. */
   disperse?: boolean
+  /** Durée de la dispersion (ms) : plus courte pour « Reprendre le jeu » (voir shared/launchTimeline.ts). */
+  disperseMs?: number
 }
 
 /**
@@ -33,7 +35,7 @@ interface Props {
  */
 const BURST_MS = 350
 
-export default function LavaBackground({ active, motion, game, launching: launchingProp, instant = false, warm = false, disperse = false }: Props) {
+export default function LavaBackground({ active, motion, game, launching: launchingProp, instant = false, warm = false, disperse = false, disperseMs }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const rendererRef = useRef<LavaRenderer | null>(null)
   // Lave reçue de l'autre fenêtre (main/lavaSync.ts) : mêmes gouttes, même énergie, couleurs de la jaquette tout de
@@ -86,7 +88,7 @@ export default function LavaBackground({ active, motion, game, launching: launch
 
   useEffect(() => rendererRef.current?.setActive(active), [active])
   useEffect(() => rendererRef.current?.setMotion(motion), [motion])
-  useEffect(() => rendererRef.current?.setDisperse(disperse), [disperse])
+  useEffect(() => rendererRef.current?.setDisperse(disperse, disperseMs), [disperse, disperseMs])
   useEffect(() => rendererRef.current?.setEnergy(launching ? 1 : 0, instant), [launching, instant])
 
   // Teinte du jeu choisi (attend un peu : en défilant vite, on ne recalcule pas chaque jaquette)

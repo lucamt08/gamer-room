@@ -35,7 +35,7 @@ import { existsSync } from 'node:fs'
 import { dirname } from 'node:path'
 import type { Game, RunningState } from '@shared/types'
 import { launchedByStore, shouldSkipLauncher, storeName } from '@shared/launch'
-import { LAUNCH_TIMELINE } from '@shared/launchTimeline'
+import { LAUNCH_TIMELINE, RESUME_TIMELINE } from '@shared/launchTimeline'
 import * as wm from './windowManager'
 import { ensureLaunchInfo, updateGame } from './library'
 import { removeRunAsAdmin } from './compatFlags'
@@ -224,8 +224,8 @@ function isSlowStart(game: Game): boolean {
  * prend la suite sur ce noir : le passage ne se voit pas.
  */
 const IGNITION_MS = LAUNCH_TIMELINE.IGNITION_MS
-/** Pareil quand on appuie sur « Reprendre le jeu » (un peu plus court : le joueur veut reprendre). */
-const RESUME_IGNITION_MS = 1000
+/** Pareil quand on appuie sur « Reprendre le jeu » (plus court : le joueur veut reprendre, voir RESUME_TIMELINE). */
+const RESUME_HANDOVER_MS = RESUME_TIMELINE.HANDOVER_MS
 
 /** Prévient l'interface de l'état du lancement. */
 function sendState(s: Session, extra: Partial<RunningState> = {}): void {
@@ -1304,20 +1304,21 @@ function startProcessWatch(s: Session): void {
 
 /**
  * « Reprendre le jeu » : le hub a été ouvert pendant la partie (appui court sur le bouton Xbox / PS).
- * Le rideau « Reprise de … » couvre le hub (fondu), puis se lève sur le jeu (voir revealGame).
+ * Hub à l'écran : il joue sa courte animation (la jaquette plonge, la lave se disperse, tout finit en NOIR absolu,
+ * voir RESUME_TIMELINE). Le rideau apparaît sur ce même noir (son mode 'resume' = noir simple, voir CurtainApp.tsx),
+ * puis le jeu passe devant (voir revealGame).
+ * Pas de copie de la lave du hub vers le rideau (lavaSync.ts) : elle ratait souvent, la lave « se téléportait »
+ * (docs/decisions/0015-…).
  */
 export function resumeGame(): void {
   const s = session
   if (!s || s.phase !== 'playing') return
-  // Hub à l'écran : la lave s'embrase d'abord (comme au lancement), puis le rideau prend la suite
   const hub = getHub()
   const fromHub = !!hub?.isVisible() && hub.isFocused()
-  if (fromHub) void transferLava(hub, getCurtainWindow(), true) // (la carte part tôt, voir launchGame)
   void (async () => {
-    if (fromHub) await new Promise((resolve) => setTimeout(resolve, RESUME_IGNITION_MS))
+    if (fromHub) await new Promise((resolve) => setTimeout(resolve, RESUME_HANDOVER_MS))
     if (session !== s) return
     setGamePaused(false) // le jeu avait été figé pendant que le carrousel était par-dessus
-    if (fromHub) await transferLava(hub, getCurtainWindow())
     await coverScreen({ mode: 'resume', game: s.game }, false, fromHub)
     if (session !== s) return
     // Jeu en plein écran fenêtré forcé : il a pu reprendre sa taille en se réduisant, on le remet

@@ -4,6 +4,7 @@ import type { Game, InstallProgress, RunningState, SgdbGame, Settings } from '@s
 import { formatPlaytime, formatSize, playtimeFromSteam, totalPlaytimeSeconds } from '@shared/playtime'
 import { DEFAULT_SCROLL_SETTINGS, type ScrollSettings } from '@shared/scroll'
 import { storeName } from '@shared/launch'
+import { LAUNCH_TIMELINE, RESUME_TIMELINE } from '@shared/launchTimeline'
 import { gameOrigin, groupDuplicates, originLabel } from '@shared/duplicates'
 import { DEFAULT_LIBRARIES, visibleLibraries } from '@shared/libraries'
 import Shelf from './components/Shelf'
@@ -30,7 +31,7 @@ import { handleModalNav } from './input/focusNav'
 import { cleanError } from './utils'
 import { playTick } from './sound'
 import LavaBackground from './lava/LavaBackground'
-import LaunchBlack, { useLaunchSteps } from './components/LaunchBlack'
+import LaunchBlack, { useLaunchSteps, type LaunchKind } from './components/LaunchBlack'
 import type { LavaMotion } from './lava/LavaRenderer'
 import { applyPalette } from './theme/theme'
 
@@ -339,8 +340,9 @@ export default function App() {
     (game.id === running.gameId || !!otherCopies.get(game.id)?.some((c) => c.id === running.gameId))
 
   /**
-   * « Reprendre le jeu » : la lave s'embrase et l'interface s'estompe (comme au lancement) pendant que le
-   * processus principal attend un instant, puis le rideau prend la suite (gameLauncher.ts, resumeGame).
+   * « Reprendre le jeu » : la jaquette plonge vers l'écran, la lave se disperse et tout finit en noir absolu
+   * (RESUME_TIMELINE, voir useLaunchSteps) pendant que le processus principal attend ; puis le rideau prend la suite
+   * sur le même noir (gameLauncher.ts, resumeGame).
    */
   const [resuming, setResuming] = useState(false)
   const resumeFromHub = (): void => {
@@ -518,10 +520,15 @@ export default function App() {
   usePaintAck(running.paintId)
   // Animation de lancement : l'interface s'estompe pour laisser voir la lave qui s'embrase (styles.css, « launching »)
   const igniting = loadingNow || resuming
-  // Lancement (pas « Reprendre », pas « Quitter ») : fin de l'animation du hub, étape par étape (voir
-  // shared/launchTimeline.ts) : la jaquette s'envole, la lave se disperse, puis un noir absolu. Le rideau prend la
-  // suite sur ce noir.
-  const launchSteps = useLaunchSteps(loadingNow && !resuming && running.phase !== 'closing')
+  // Fin de l'animation du hub, étape par étape (voir shared/launchTimeline.ts) : la jaquette s'envole (lancement) ou
+  // plonge vers l'écran (« Reprendre »), la lave se disperse, puis un noir absolu. Le rideau prend la suite sur ce
+  // noir. (Pas pour « Quitter » : phase 'closing'.)
+  const launchKind: LaunchKind = resuming
+    ? 'resume'
+    : loadingNow && running.phase !== 'closing'
+      ? 'launch'
+      : null
+  const launchSteps = useLaunchSteps(launchKind)
 
   // Renvoie false quand l'action n'est pas utilisée (la touche garde alors son effet normal, voir useKeyboard.ts)
   const onAction = (action: NavAction, key?: string): boolean | void => {
@@ -916,8 +923,11 @@ export default function App() {
         game={selectedGame}
         launching={igniting}
         disperse={launchSteps.disperse}
+        disperseMs={launchKind === 'resume' ? RESUME_TIMELINE.DISPERSE_MS : LAUNCH_TIMELINE.DISPERSE_MS}
       />
-      {launchSteps.black && <LaunchBlack />}
+      {launchSteps.black && (
+        <LaunchBlack durationMs={launchKind === 'resume' ? RESUME_TIMELINE.BLACK_MS : LAUNCH_TIMELINE.BLACK_MS} />
+      )}
       <UpdateBanner />
       <FpsCounter />
 
@@ -968,7 +978,7 @@ export default function App() {
           }}
           onZoom={setGrid}
           launching={cardsOut}
-          flyAway={launchSteps.fly}
+          cardExit={launchSteps.cardExit}
           onGridColumns={setGridColumns}
           entrance={entrance}
         />

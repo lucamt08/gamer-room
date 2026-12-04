@@ -45,7 +45,9 @@ quand le hub est affiché et a la main.
 
 Même principe que les autres transitions (voir [le rideau](./rideau.md)) : le rideau couvre le jeu, le hub apparaît
 dessous et se dessine, le rideau se lève. Le jeu est ensuite **figé** (sinon certains jeux recevaient aussi les
-boutons de la manette). « Reprendre le jeu » (`resumeGame`) fait l'inverse.
+boutons de la manette). « Reprendre le jeu » (`resumeGame`) fait l'inverse : la jaquette plonge vers l'écran, tout
+passe au noir absolu, le rideau prend la suite sur ce noir et le jeu repart (voir
+[le rideau](./rideau.md#reprendre-le-jeu-aussi-sur-du-noir-en-plus-court)).
 
 Le hub arrive avec la lave **embrasée** du rideau (aux couleurs du jeu), la garde 0,35 s (le temps que le rideau se
 lève : on ne voit pas le passage), puis elle reprend ses couleurs et sa taille en ~1,5 s

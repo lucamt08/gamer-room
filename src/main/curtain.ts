@@ -174,8 +174,8 @@ export function coverScreen(next: CurtainContent, focus = false, instant = false
       await showContent(window, next)
       // Lancement, retour, reprise : l'écran de chargement (lave embrasée, comme celle du hub) apparaît
       // en fondu LONG, pour que la lave du hub devienne naturellement celle du rideau
-      // `instant` : le rideau montre déjà la même lave et la même carte que le hub (lavaSync.ts) : il apparaît presque
-      // d'un coup (un fondu de 80 ms), au lieu d'un long fondu où l'on verrait deux jaquettes superposées
+      // `instant` : le rideau montre déjà la même image que le hub (le même noir absolu, à la fin de l'animation de
+      // lancement ou de reprise) : il apparaît presque d'un coup (un fondu de 80 ms)
       await fade(window, 0, 1, instant ? 80 : next.mode === 'launcher' ? FADE_MS : LAVA_FADE_MS)
       state = 'covering'
     } else {

@@ -2,7 +2,8 @@
 
 **Mots-clés :** curtain, transition, fondu, écran de chargement, Retour à Gamer Room, flash, clignotement,
 bureau visible, vieille image, paintAck, c'est dessiné, écran d'accueil, splash, Riot, toujours au-dessus,
-animation de lancement, envol de la jaquette, dispersion de la lave, noir, fente, jaquette floutée, téléportation
+animation de lancement, envol de la jaquette, dispersion de la lave, noir, fente, jaquette floutée, téléportation,
+Reprendre le jeu, plongée de la jaquette
 
 **Fichiers :**
 [curtain.ts](../../src/main/curtain.ts) ·
@@ -15,6 +16,7 @@ animation de lancement, envol de la jaquette, dispersion de la lave, noir, fente
 [index.ts](../../src/main/index.ts) ·
 [launchTimeline.ts](../../src/shared/launchTimeline.ts) ·
 [LaunchFlyAway.tsx](../../src/renderer/src/components/LaunchFlyAway.tsx) ·
+[ResumeDive.tsx](../../src/renderer/src/components/ResumeDive.tsx) ·
 [LaunchBlack.tsx](../../src/renderer/src/components/LaunchBlack.tsx) ·
 [LaunchSlit.tsx](../../src/renderer/src/components/LaunchSlit.tsx) ·
 [LaunchBackdrop.tsx](../../src/renderer/src/components/LaunchBackdrop.tsx) ·
@@ -33,6 +35,8 @@ du hub au jeu (et inversement). Derrière lui, il peut se passer n'importe quoi 
 - Puis, sur ce même noir, une **fente horizontale** s'ouvre au milieu de l'écran et découvre l'écran de chargement
   (la jaquette **floutée** en fond, la jaquette nette, le titre, la barre).
 - Le jeu prêt : un fondu au **noir**, et le jeu apparaît sur ce noir.
+- « Reprendre le jeu » (hub ouvert pendant la partie) : la jaquette **plonge** vers l'écran, la lave se disperse,
+  **noir absolu**, et le jeu revient (plus court que le lancement : ~0,65 s).
 - À la fin : « Retour à Gamer Room… », puis un fondu vers l'étagère.
 - Jamais : le bureau, une vieille image de l'étagère, un launcher qui apparaît une seconde.
 
@@ -86,6 +90,22 @@ Le déroulé, compté depuis le clic sur « Jouer » (toutes les durées sont da
 
 Pourquoi une **image** de la carte qui s'envole, et pas la carte 3D ? Le dessin de l'étagère (son canvas) ne couvre
 pas tout l'écran : la carte serait coupée net en sortant par le haut.
+
+### Reprendre le jeu : aussi sur du noir, en plus court
+
+Même principe que le lancement, déroulé `RESUME_TIMELINE` (même fichier), compté depuis le clic sur « Reprendre » :
+
+| Moment | Où | Ce qui se passe |
+| --- | --- | --- |
+| 0 → 0,56 s | Hub | L'**image** de la carte recule un peu, puis **fonce vers l'écran** jusqu'à le remplir ([ResumeDive.tsx](../../src/renderer/src/components/ResumeDive.tsx)) |
+| 0,1 s | Hub | La lave **se disperse** (en 0,5 s au lieu de 0,8 s) |
+| 0,38 s | Hub | Le voile **noir absolu** recouvre tout (0,2 s) |
+| 0,65 s | Rideau | Le rideau apparaît **sur le même noir** (son mode `'resume'` = noir simple, sans lave ni texte), puis le jeu passe devant |
+
+Avant (jusqu'au 04/12/2026), la reprise copiait la lave du hub vers le rideau (`lavaSync.ts`) puis faisait apparaître
+le rideau avec « Reprise de… » : filmé image par image, la lave du rideau avait une **autre forme** que celle du
+hub et la jaquette sautait de place d'une image à l'autre (la même « téléportation » qu'au lancement avant la
+[décision 0015](../decisions/0015-lancement-qui-passe-par-le-noir.md)).
 
 Le fond de l'écran de chargement est la jaquette **floutée** ([blurredCover.ts](../../src/renderer/src/blurredCover.ts)) :
 elle est dessinée dans une **petite** image au format de l'écran (320 px de large), floutée, puis étirée. Très
