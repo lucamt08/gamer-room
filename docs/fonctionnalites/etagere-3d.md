@@ -83,6 +83,13 @@ passage au WebGL (voir [la décision](../decisions/0001-etagere-en-webgl.md)).
   Luca : l'étagère flotte devant la lave. Pour le remettre, voir l'historique Git de `ShelfScene.ts` (passe « reflet »).
 - **Hub caché pendant une partie** : il ne prend rien à la carte graphique. Au retour, l'écran de chargement de
   Gamer Room s'affiche le temps que l'étagère se redessine.
+- **Cartes des autres bibliothèques préparées à l'avance** (`prepare`), pour qu'un changement de bibliothèque soit
+  immédiat. Elles sont faites **une par une** : la suivante ne commence que quand la jaquette de la précédente est
+  chargée, décodée à part (`img.decode()`) et dessinée, puis après une pause (`PREPARE_GAP_MS`). Une carte
+  préparée n'est dessinée qu'une fois (pas d'abord sans jaquette). Pourquoi : avant, toutes les cartes étaient lancées
+  d'un coup. Avec une grosse bibliothèque (240 jaquettes), la carte graphique recevait des centaines d'images en
+  même temps et l'étagère tombait de 175 à 30 images par seconde pendant 5 s, juste après l'ouverture. Le
+  JavaScript, lui, n'était presque pas bloqué : ce genre de lag ne se voit qu'en comptant les images par seconde.
 - **Jaquette pas affichée** : vérifier que le protocole `cover://` renvoie bien l'autorisation
   `Access-Control-Allow-Origin` (sans elle, WebGL refuse l'image). Voir [Jaquettes](./jaquettes.md).
 
