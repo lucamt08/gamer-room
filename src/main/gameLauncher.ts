@@ -224,7 +224,7 @@ function isSlowStart(game: Game): boolean {
  * prend la suite sur ce noir : le passage ne se voit pas.
  */
 const IGNITION_MS = LAUNCH_TIMELINE.IGNITION_MS
-/** Pareil quand on appuie sur « Reprendre le jeu » (plus court : le joueur veut reprendre, voir RESUME_TIMELINE). */
+/** Pareil quand on appuie sur « Reprendre le jeu » (voir RESUME_TIMELINE). */
 const RESUME_HANDOVER_MS = RESUME_TIMELINE.HANDOVER_MS
 
 /** Prévient l'interface de l'état du lancement. */
@@ -985,9 +985,10 @@ async function returnToHub(state: RunningState, game: Game | null): Promise<void
     await transferLava(getCurtainWindow(), getHub())
     bringHubToFront()
     const painted = newPaintRequest(1_000)
-    notify({ ...state, paintId: painted.id })
+    notify({ ...state, paintId: painted.id, covered: true })
     await painted.done
     await liftCurtain()
+    notify({ ...state, covered: false }) // (rideau levé : les cartes du hub reviennent, voir RunningState.covered)
   } finally {
     returning = false
   }
@@ -1010,15 +1011,20 @@ export function openHubDuringGame(): void {
     try {
       await coverScreen({ mode: 'return', game: s.game })
       if (session !== s) return
+      // Le jeu est figé DÈS que le rideau le cache, avant que le hub se dessine : sinon il tournait encore à pleine
+      // vitesse pendant le retour des cartes du carrousel, et la carte graphique, partagée, faisait ramer le hub
+      setGamePaused(true)
       await transferLava(getCurtainWindow(), getHub()) // le hub arrive avec la lave du rideau, puis elle se calme
       showHubFullscreen(true)
       const painted = newPaintRequest(1_000)
-      sendState(s, { paintId: painted.id })
+      sendState(s, { paintId: painted.id, covered: true })
       await painted.done
       await liftCurtain()
-      // Le jeu est figé tant que le hub est par-dessus : sinon certains jeux (ex. Densha Attack) reçoivent
-      // aussi les boutons de la manette. Il repart avec « Reprendre le jeu » (voir resumeGame).
-      if (session === s && getHub()?.isFocused()) setGamePaused(true)
+      if (session === s) sendState(s, { covered: false }) // (rideau levé : les cartes reviennent, voir RunningState.covered)
+      // Il reste figé tant que le hub est par-dessus : sinon certains jeux (ex. Densha Attack) reçoivent aussi les
+      // boutons de la manette. Il repart avec « Reprendre le jeu » (voir resumeGame). Hub qui n'a pas pu prendre la
+      // main : le jeu repart tout de suite (un jeu ne doit jamais rester figé sans raison).
+      if (session === s && !getHub()?.isFocused()) setGamePaused(false)
     } finally {
       openingHub = false
     }
@@ -1304,7 +1310,8 @@ function startProcessWatch(s: Session): void {
 
 /**
  * « Reprendre le jeu » : le hub a été ouvert pendant la partie (appui court sur le bouton Xbox / PS).
- * Hub à l'écran : il joue sa courte animation (la jaquette plonge, la lave se disperse, tout finit en NOIR absolu,
+ * Hub à l'écran : il joue sa courte animation (les cartes repartent, la lave prend la couleur de la jaquette puis
+ * se disperse, tout finit en NOIR absolu,
  * voir RESUME_TIMELINE). Le rideau apparaît sur ce même noir (son mode 'resume' = noir simple, voir CurtainApp.tsx),
  * puis le jeu passe devant (voir revealGame).
  * Pas de copie de la lave du hub vers le rideau (lavaSync.ts) : elle ratait souvent, la lave « se téléportait »

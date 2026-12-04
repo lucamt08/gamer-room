@@ -100,6 +100,19 @@ const DRAG_SPRING_DAMPING = 1
 const SMOOTH = cubicBezier(0.22, 1, 0.36, 1) // agrandissement, survol, apparition
 const SNAP = cubicBezier(0.3, 1.6, 0.5, 1) // petit « pop » de la boîte qui arrive au centre
 const TILT_BACK = cubicBezier(0.23, 1.3, 0.32, 1) // retour de l'inclinaison quand la souris s'en va
+// Retour des cartes après un lancement (hub rouvert pendant la partie, fin de partie) : UN seul mouvement par carte,
+// rapide au départ puis qui ralentit jusqu'à sa place, les plus proches du centre d'abord. (Avant : deux courbes
+// empilées, les cartes restaient immobiles puis traversaient l'écran d'un coup : ça paraissait saccadé.)
+// « Reprendre le jeu » joue exactement la même animation, à l'envers (« miroir », voir setLaunching).
+const RETURN_EASE = cubicBezier(0.2, 0.9, 0.3, 1)
+/** Durée du trajet d'une carte qui revient (ms). */
+const RETURN_CARD_MS = 750
+/** Décalage entre deux cartes voisines (ms) : la vague part du centre. */
+const RETURN_STAGGER_MS = 45
+/** Au-delà de ce rang, les cartes partent en même temps (sinon la vague durerait trop sur une grande bibliothèque). */
+const RETURN_STAGGER_MAX = 8
+const RETURN_MS = RETURN_CARD_MS + RETURN_STAGGER_MS * RETURN_STAGGER_MAX
+const LINEAR = (t: number): number => t
 
 /** Une boîte de l'étagère et tout ce qui l'anime. */
 interface Item {
@@ -546,9 +559,11 @@ export class ShelfScene {
    * Lancement d'un jeu (true) : les autres cartes glissent hors de l'écran, de chaque côté, et celle du jeu va à sa
    * place de l'écran de chargement (un peu à gauche du centre, voir launchLayout.ts). false : tout revient.
    */
-  setLaunching(on: boolean): void {
+  setLaunching(on: boolean, mirror = false): void {
     const now = performance.now()
-    if (on) {
+    // (Cartes pas encore revenues à leur place, ex. retour interrompu : on garde le trajet déjà calculé. Mesurée
+    // en plein mouvement, la carte donnait un trajet faux : elle restait grande au centre au lieu d'aller à gauche.)
+    if (on && this.launch.value(now) === 0) {
       const rect = this.selectedRect()
       if (!rect || this.gridOn) return
       // (l'écran du hub = l'écran : la boîte est mesurée en pixels d'écran, 1 unité 3D = 1 pixel)
@@ -560,7 +575,29 @@ export class ShelfScene {
       }
     }
     this.wake(1200)
-    this.launch.set(on ? 1 : 0, now)
+    // Retour (et départ « miroir ») : la valeur avance au rythme du temps (LINEAR), chaque carte a ensuite sa propre
+    // courbe (voir returnLeave). Le départ miroir est le retour passé à l'envers : mêmes courbes, temps inversé.
+    this.launchMirror = !on || mirror
+    if (!on) this.launch.set(0, now, RETURN_MS, LINEAR)
+    else if (mirror) this.launch.set(1, now, RETURN_MS, LINEAR)
+    else this.launch.set(1, now, 1000, SMOOTH)
+  }
+  /** Les cartes suivent les courbes du retour (retour, ou départ de « Reprendre le jeu »), pas celles du lancement. */
+  private launchMirror = false
+
+  /** Où en est le lancement (0 = cartes en place, 1 = parties), pour la carte du jeu (et le calme : flottement…). */
+  private launchAmount(now: number): number {
+    const raw = this.launch.value(now)
+    // Retour : la carte du jeu repart vers sa place sur toute la durée, vite au début puis doucement (et à l'envers
+    // pour le départ miroir : doucement puis vite)
+    if (this.launchMirror && raw > 0 && raw < 1) return 1 - RETURN_EASE(1 - raw)
+    return raw
+  }
+
+  /** Retour des cartes : 1 = encore partie, 0 = à sa place, pour une carte à `dist` cartes du centre. */
+  private returnLeave(now: number, dist: number): number {
+    const elapsed = (1 - this.launch.value(now)) * RETURN_MS - Math.min(Math.round(dist), RETURN_STAGGER_MAX) * RETURN_STAGGER_MS
+    return 1 - RETURN_EASE(Math.min(1, Math.max(0, elapsed / RETURN_CARD_MS)))
   }
 
   /**
@@ -1086,7 +1123,7 @@ export class ShelfScene {
     const carousel = 1 - z
     // Lancement d'un jeu : la carte du jeu ne flotte plus, ne pivote plus, pas de reflet : elle est posée
     // comme sur l'écran de chargement du rideau (voir launchLayout.ts)
-    const launching = this.launch.value(now)
+    const launching = this.launchAmount(now)
     const calm = 1 - launching
     const mix = (a: number, b: number): number => a + (b - a) * z
     const grid = this.gridLayout()
@@ -1143,13 +1180,16 @@ export class ShelfScene {
 
       // Lancement d'un jeu : les autres cartes sortent de l'écran (les plus proches d'abord), celle du jeu se pose
       // sur sa place de l'écran de chargement
-      const launchL = this.launch.value(now)
+      const launchL = launching
       if (launchL > 0 && z < 0.001) {
         if (index === this.selected) {
           item.root.position.x += launchL * this.launchMove.dx
           item.root.position.y += launchL * this.launchMove.dy
         } else {
-          const leave = SMOOTH(Math.min(1, Math.max(0, launchL * 1.5 - dist * 0.04)))
+          const leave =
+            this.launchMirror
+              ? this.returnLeave(now, dist)
+              : SMOOTH(Math.min(1, Math.max(0, launchL * 1.5 - dist * 0.04)))
           item.root.position.x += (offset < 0 ? -1 : 1) * leave * (this.width * 0.8 + w * 2)
         }
       }
