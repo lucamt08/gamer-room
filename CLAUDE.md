@@ -226,7 +226,8 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   dans le User-Agent (`httpJson.ts`) : Wikipédia limite très fort sans.
 - **Étagère** (`docs/decisions/0001-…`) : ne JAMAIS refaire les boîtes en 3D CSS (`preserve-3d`, `box-reflect`…) :
   WebGL (`shelf3d/`). `cover://` (`covers.ts`) envoie `Access-Control-Allow-Origin` (textures). `force_high_performance_gpu`
-  (`index.ts`) choisit la carte graphique la plus puissante.
+  (`index.ts`) choisit la carte graphique la plus puissante. Ressort du carrousel : raideur plafonnée
+  (`MAX_SPRING_SPEED`), et dans le mur il ne défile pas (sinon position `NaN` → plus aucune boîte, `mur-de-jaquettes.md`).
 - **Processus principal = souris et clavier** : tant qu'il est occupé, l'interface ne reçoit plus rien. Dans ce qui
   tourne en boucle, jamais de commande bloquante (`execFileSync`, `reg query … /s`) : versions `…Async` de
   `pcGames/registry.ts`.

@@ -70,6 +70,14 @@ nouvelle DA, voir [L'étagère 3D](./etagere-3d.md)).
 - Le nombre de colonnes dépend de la taille de l'écran : haut / bas dans la grille sautent d'une rangée entière
   (`gridColumns`). « Haut » sur la première rangée monte dans la barre du haut (voir
   [Recherche et clavier virtuel](./recherche-et-clavier-virtuel.md)).
+- **Le carrousel caché ne doit pas « défiler » pendant le mur.** Bug vu sur un écran large (13 colonnes) : en
+  tournant vite la molette dans le mur, les boîtes se tassaient en UNE colonne, puis tout disparaissait (sélection
+  sur le dernier jeu, plus aucune boîte). Pourquoi : chaque cran saute une rangée (13 jeux), et `setSelected` prenait
+  ça pour un défilement très rapide (`stepRate` énorme). Le ressort du carrousel devenait si raide que son calcul
+  par petits pas de 2 ms « explosait » : la position devenait un nombre invalide (`NaN`), et une boîte à une position
+  invalide n'est pas dessinée. Correction : dans le mur, le carrousel se place directement sur le jeu choisi (pas de
+  rythme mesuré), la raideur du ressort est plafonnée (`MAX_SPRING_SPEED`), et une position invalide est remise sur
+  le jeu au lieu de tout faire disparaître.
 
 ## Pour aller plus loin
 

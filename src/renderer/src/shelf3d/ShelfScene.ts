@@ -92,6 +92,12 @@ const GLIDE_RATE_MARGIN = 1.08 // le guide va un peu plus vite que les crans : i
 const STEP_PAUSE_MS = 350 // au-delà, on considère que les crans ne s'enchaînent plus
 const SPRING_SPEED = 18 // raideur du ressort (plus grand = suit le guide de plus près)
 const SPRING_DAMPING = 0.75 // amortissement (1 = pas de rebond)
+/**
+ * Raideur maximale du ressort. Le ressort est calculé par petits pas de 2 ms : si raideur × pas dépasse ~2, chaque
+ * pas amplifie l'erreur au lieu de la réduire, et en une fraction de seconde la position devient un nombre invalide
+ * (plus aucune boîte affichée). 250 × 0,002 = 0,5 : largement stable, et bien plus raide que ce qu'il faut en pratique.
+ */
+const MAX_SPRING_SPEED = 250
 /** Pendant un glisser à la souris : ressort plus raide et sans rebond, l'étagère colle au curseur. */
 const DRAG_SPRING_SPEED = 32
 const DRAG_SPRING_DAMPING = 1
@@ -692,7 +698,15 @@ export class ShelfScene {
     const now = performance.now()
     // Rythme des crans : nombre de jeux passés depuis le cran précédent, divisé par le temps écoulé
     const gap = now - this.lastStepAt
-    if (gap < STEP_PAUSE_MS && gap > 0) {
+    if (this.gridOn) {
+      // Mur de jaquettes : le carrousel est caché, il se place DIRECTEMENT sur le jeu choisi (au retour, il est déjà
+      // au bon endroit). Surtout pas de « rythme des crans » ici : un cran de molette saute une rangée entière
+      // (13 jeux sur un écran large), et dans l'ordre A → Z deux voisins peuvent être très loin dans le carrousel.
+      // Ce faux rythme énorme rendait le ressort fou : les boîtes se tassaient en une colonne, puis disparaissaient.
+      this.stepRate = 0
+      this.position = this.glide = index
+      this.velocity = 0
+    } else if (gap < STEP_PAUSE_MS && gap > 0) {
       const rate = (Math.abs(index - this.selected) * 1000) / gap
       this.stepRate = this.stepRate ? this.stepRate * 0.3 + rate * 0.7 : rate // moyenne qui lisse les irrégularités
     } else this.stepRate = 0
@@ -1055,7 +1069,8 @@ export class ShelfScene {
 
     // 2. Le ressort suit le guide (plus raide quand ça défile vite, pour ne pas traîner derrière)
     const target = this.glide
-    const speed = this.dragging ? DRAG_SPRING_SPEED : Math.max(SPRING_SPEED, this.stepRate * 4)
+    // (plafonnée : au-delà, le calcul par petits pas de 2 ms « explose » et l'étagère disparaît)
+    const speed = this.dragging ? DRAG_SPRING_SPEED : Math.min(MAX_SPRING_SPEED, Math.max(SPRING_SPEED, this.stepRate * 4))
     // Pas de petit rebond tant que les crans s'enchaînent (sinon ça « pompe » à chaque cran)
     const damping = this.dragging || this.stepRate > 0 ? DRAG_SPRING_DAMPING : SPRING_DAMPING
     // Petits pas de calcul (2 ms max) : le ressort reste stable même si une image arrive en retard
@@ -1067,8 +1082,13 @@ export class ShelfScene {
       this.position += this.velocity * step
       left -= step
     }
-    // Arrivé (à un millième de jeu près) : on s'arrête net
-    if (Math.abs(this.position - target) < 0.001 && Math.abs(this.velocity) < 0.01) {
+    // Arrivé (à un millième de jeu près) : on s'arrête net. Filet de sécurité : si le calcul a quand même déraillé
+    // (nombre invalide), l'étagère se remet sur le jeu au lieu de ne plus rien afficher
+    if (
+      !Number.isFinite(this.position) ||
+      !Number.isFinite(this.velocity) ||
+      (Math.abs(this.position - target) < 0.001 && Math.abs(this.velocity) < 0.01)
+    ) {
       this.position = target
       this.velocity = 0
     }
