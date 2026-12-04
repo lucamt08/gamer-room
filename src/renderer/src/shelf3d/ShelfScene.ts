@@ -58,6 +58,8 @@ const MAX_TILT_LEFT_RIGHT = 24
 const MAX_TILT_UP_DOWN = 14
 /** Place autour des boîtes pour le flou des ombres (px). */
 const SHADOW_MARGIN = 150
+/** Pause entre deux cartes préparées en arrière-plan (ms) : la carte graphique n'en reçoit qu'une à la fois. */
+const PREPARE_GAP_MS = 40
 
 const DEG = Math.PI / 180
 
@@ -628,22 +630,25 @@ export class ShelfScene {
     this.toPrepare = [...games]
     if (this.preparing) return
     this.preparing = true
-    const step = (deadline: IdleDeadline): void => {
+    // UNE carte à la fois : la suivante ne commence que quand la jaquette de la précédente est chargée ET dessinée,
+    // puis après une petite pause. Avant, toutes les cartes étaient lancées d'un coup (240 jaquettes dans une grosse
+    // bibliothèque) : la carte graphique recevait des centaines d'images en même temps et l'étagère saccadait
+    // pendant 5 s (voir docs/fonctionnalites/etagere-3d.md, « Pièges et choses à savoir »).
+    const next = (): void => {
       if (this.disposed) return
       const onShelf = new Set(this.items.map((item) => item.game.id))
-      // Plusieurs boîtes par passage, tant qu'il reste du temps libre avant la prochaine image
-      while (this.toPrepare.length > 0 && (deadline.timeRemaining() > 4 || deadline.didTimeout)) {
-        const game = this.toPrepare.shift()!
-        if (onShelf.has(game.id) || this.parked.has(game.id)) continue
-        const item = this.createItem(game, 0, performance.now())
-        this.park(item)
-        if (deadline.didTimeout) break
+      let game = this.toPrepare.shift()
+      while (game && (onShelf.has(game.id) || this.parked.has(game.id))) game = this.toPrepare.shift()
+      if (!game) {
+        this.preparing = false
+        return
       }
-      if (this.toPrepare.length > 0 && !this.disposed) requestIdleCallback(step, { timeout: 1000 })
-      else this.preparing = false
+      const item = this.createItem(game, 0, performance.now(), true)
+      this.park(item)
+      this.loadCover(item, () => setTimeout(() => requestIdleCallback(next, { timeout: 1000 }), PREPARE_GAP_MS))
     }
     // On laisse d'abord l'étagère s'afficher (et l'apparition en cascade se jouer)
-    setTimeout(() => requestIdleCallback(step, { timeout: 1000 }), 2500)
+    setTimeout(() => requestIdleCallback(next, { timeout: 1000 }), 2500)
   }
 
   setSelected(index: number): void {
@@ -817,7 +822,8 @@ export class ShelfScene {
   // Création des boîtes
   // ---------------------------------------------------------------------------
 
-  private createItem(game: Game, index: number, now: number): Item {
+  /** `background` : carte préparée à l'avance pour une autre bibliothèque (voir `prepare`). */
+  private createItem(game: Game, index: number, now: number, background = false): Item {
     const frontCanvas = createFrontCanvas()
     const frontTexture = toTexture(frontCanvas)
     // La carte : une simple plaque (le verre est à moitié transparent : la lave se voit à travers son bord)
@@ -869,26 +875,38 @@ export class ShelfScene {
       // Apparition en cascade au lancement de l'appli (pas pour un jeu ajouté ensuite)
       enterAt: this.firstGames && !this.reducedMotion ? now + dist * 45 : -Infinity
     }
-    this.redrawFront(item)
-    this.loadCover(item)
+    // (Préparée en arrière-plan : c'est `prepare` qui charge sa jaquette, une carte à la fois)
+    if (!background) this.loadCover(item)
     return item
   }
 
-  /** Charge la jaquette (si le jeu en a une), puis redessine la face avant. */
-  private loadCover(item: Item): void {
+  /**
+   * Charge la jaquette (si le jeu en a une), puis redessine la face avant.
+   * Sans `onDone` (carte à l'écran) : la carte est d'abord dessinée sans jaquette, pour ne pas rester vide.
+   * Avec `onDone` (carte préparée en arrière-plan, invisible) : elle n'est dessinée qu'UNE fois, jaquette comprise ;
+   * `onDone` est appelé ensuite (même si la jaquette n'a pas pu être chargée).
+   */
+  private loadCover(item: Item, onDone?: () => void): void {
     const url = coverUrl(item.game)
     item.img = null
-    this.redrawFront(item)
-    if (!url) return
+    if (!onDone || !url) this.redrawFront(item)
+    if (!url) return onDone?.()
     const img = new Image()
     img.crossOrigin = 'anonymous' // nécessaire pour en faire une texture (voir main/covers.ts)
-    img.onload = () => {
-      if (coverUrl(item.game) !== url) return // la jaquette a changé entre-temps
-      item.img = img
-      this.redrawFront(item)
-      this.refreshAmbient(item)
-    }
     img.src = url
+    // decode() : l'image est décodée à part, sans bloquer l'interface ; la dessiner ensuite est rapide
+    img
+      .decode()
+      .then(() => {
+        if (coverUrl(item.game) !== url) return // la jaquette a changé entre-temps
+        item.img = img
+        this.redrawFront(item)
+        this.refreshAmbient(item)
+      })
+      .catch(() => {
+        if (onDone && coverUrl(item.game) === url) this.redrawFront(item) // jaquette illisible : carte sans jaquette
+      })
+      .finally(() => onDone?.())
   }
 
   /**
