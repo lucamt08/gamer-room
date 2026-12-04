@@ -90,6 +90,11 @@ passage au WebGL (voir [la décision](../decisions/0001-etagere-en-webgl.md)).
   d'un coup. Avec une grosse bibliothèque (240 jaquettes), la carte graphique recevait des centaines d'images en
   même temps et l'étagère tombait de 175 à 30 images par seconde pendant 5 s, juste après l'ouverture. Le
   JavaScript, lui, n'était presque pas bloqué : ce genre de lag ne se voit qu'en comptant les images par seconde.
+- **Programmes de la carte graphique préparés en arrière-plan** (`compileAsync` dans `setGames`) : l'étagère ne se
+  dessine pas avant la fin (`compiling`). Préparés d'un bloc au 1er dessin, ils figeaient TOUT l'écran ~1,1 s,
+  écran de lancement compris (voir [L'écran de lancement](./ecran-de-lancement.md)).
+- **Cascade à l'ouverture** (`playEntrance`) : rejouée à la sortie de l'écran de lancement (la 1re s'est jouée
+  dessous, invisible).
 - **Jaquette pas affichée** : vérifier que le protocole `cover://` renvoie bien l'autorisation
   `Access-Control-Allow-Origin` (sans elle, WebGL refuse l'image). Voir [Jaquettes](./jaquettes.md).
 

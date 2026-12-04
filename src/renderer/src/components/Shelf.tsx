@@ -61,6 +61,8 @@ interface Props {
   flyAway?: boolean
   /** Nombre de colonnes du mur, à chaque changement de taille de la fenêtre. */
   onGridColumns: (columns: number) => void
+  /** Change à la sortie de l'écran de lancement (LaunchIntro.tsx) : les cartes rejouent leur apparition. */
+  entrance?: number
 }
 
 const Shelf = forwardRef<HTMLDivElement, Props>(function Shelf(
@@ -80,7 +82,8 @@ const Shelf = forwardRef<HTMLDivElement, Props>(function Shelf(
     onZoom,
     launching,
     flyAway = false,
-    onGridColumns
+    onGridColumns,
+    entrance
   },
   ref
 ) {
@@ -168,6 +171,11 @@ const Shelf = forwardRef<HTMLDivElement, Props>(function Shelf(
   useEffect(() => {
     scene.current?.setLaunching(launching)
   }, [launching, empty])
+
+  // Sortie de l'écran de lancement : les cartes rejouent leur apparition en cascade
+  useEffect(() => {
+    if (entrance) scene.current?.playEntrance()
+  }, [entrance])
 
   // Fin du lancement : la carte 3D est remplacée par son image, posée pile au même endroit, qui s'envole vers le haut
   const [flying, setFlying] = useState<FlyingCard | null>(null)

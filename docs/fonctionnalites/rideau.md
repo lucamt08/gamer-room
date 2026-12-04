@@ -11,7 +11,6 @@ animation de lancement, envol de la jaquette, dispersion de la lave, noir, fente
 [splashGuard.ts](../../src/main/splashGuard.ts) ·
 [CurtainApp.tsx](../../src/renderer/src/components/CurtainApp.tsx) ·
 [LoadingScreen.tsx](../../src/renderer/src/components/LoadingScreen.tsx) ·
-[SplashScreen.tsx](../../src/renderer/src/components/SplashScreen.tsx) ·
 [gameLauncher.ts](../../src/main/gameLauncher.ts) ·
 [index.ts](../../src/main/index.ts) ·
 [launchTimeline.ts](../../src/shared/launchTimeline.ts) ·

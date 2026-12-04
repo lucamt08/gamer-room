@@ -1090,8 +1090,8 @@ input[type='range']:focus-visible {
   }
 }
 
-/* Écran de chargement de Gamer Room (démarrage, retour d'une partie : SplashScreen.tsx) :
-   opaque tout de suite (pas de fondu), sinon on verrait l'étagère pas encore prête */
+/* Écran de chargement affiché par-dessus le hub (LoadingScreen.tsx, `onTop`) :
+   opaque tout de suite (pas de fondu), sinon on verrait l'étagère derrière */
 .splash-screen {
   z-index: 40;
   animation: none;

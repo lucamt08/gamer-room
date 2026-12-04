@@ -19,8 +19,14 @@ requestIdleCallback(() => {
   context ??= new AudioContext()
 })
 
+/** Le moteur audio de l'interface (un seul pour tous les sons, voir aussi intro/introSound.ts). */
+export function audioContext(): AudioContext {
+  context ??= new AudioContext()
+  return context
+}
+
 /** Joue une note courte qui s'éteint vite. */
-function blip(ctx: AudioContext, output: AudioNode, t: number, from: number, to: number, level: number, length: number): void {
+export function blip(ctx: AudioContext, output: AudioNode, t: number, from: number, to: number, level: number, length: number): void {
   const osc = ctx.createOscillator()
   osc.type = 'sine'
   osc.frequency.setValueAtTime(from, t)

@@ -17,7 +17,7 @@ import GameDetails from './components/GameDetails'
 import LibraryManager from './components/LibraryManager'
 import FpsCounter from './components/FpsCounter'
 import GridLetters, { gridLetter, LETTERS } from './components/GridLetters'
-import SplashScreen from './components/SplashScreen'
+import LaunchIntro from './intro/LaunchIntro'
 import LauncherPanel, { useLauncherPanel } from './components/LauncherPanel'
 import TopBar, { TOP_BUTTONS, type TopButton } from './components/TopBar'
 import SearchPanel from './components/SearchPanel'
@@ -78,7 +78,7 @@ function playButtonLabel(game: Game, installPercent: number | undefined): string
   return installPercent !== undefined ? `Installation… ${installPercent} %` : 'Installer'
 }
 
-/** Durée minimale de l'écran de chargement de Gamer Room (démarrage, retour d'une partie), en ms. */
+/** Temps laissé à l'étagère 3D pour dessiner ses jaquettes, sous l'écran de lancement (ms après le chargement des jeux). */
 const SPLASH_TIME = 900
 
 /**
@@ -136,22 +136,20 @@ export default function App() {
   const modalRef = useRef<HTMLDivElement>(null)
   const detailsRef = useRef<HTMLDivElement>(null)
 
-  // Écran de chargement de Gamer Room (SplashScreen.tsx) : au démarrage, et au retour d'une partie
-  // (le hub était caché pendant le jeu : on le couvre le temps que l'étagère se redessine)
-  const [splash, setSplash] = useState<{ text: string; gameId?: string } | null>({ text: 'Chargement de ta bibliothèque…' })
+  // Écran de lancement (LaunchIntro.tsx) : l'animation de l'ouverture du hub. Il couvre aussi le temps que la
+  // bibliothèque et l'étagère 3D soient prêtes (`introReady`). « leaving » : il s'ouvre sur le hub.
+  const [intro, setIntro] = useState<'playing' | 'leaving' | 'done'>('playing')
+  const [introReady, setIntroReady] = useState(false)
+  /** Change quand l'écran de lancement s'ouvre : l'étagère rejoue l'apparition de ses cartes (Shelf.tsx). */
+  const [entrance, setEntrance] = useState(0)
   const lastRunning = useRef<RunningState>({ running: false, gameId: null })
-  const splashTimer = useRef(0)
-  /** Retire l'écran de chargement après `ms` (laisse à l'étagère 3D le temps de dessiner ses jaquettes). */
-  const hideSplashAfter = (ms: number): void => {
-    clearTimeout(splashTimer.current)
-    splashTimer.current = window.setTimeout(() => setSplash(null), ms)
-  }
 
   // --- Chargement initial + écoute de l'état "jeu en cours" ---
   useEffect(() => {
     window.api.getGames().then((list) => {
       setGames(list)
-      hideSplashAfter(SPLASH_TIME)
+      // (on laisse à l'étagère 3D le temps de dessiner ses jaquettes, sous l'écran de lancement)
+      window.setTimeout(() => setIntroReady(true), SPLASH_TIME)
     })
     window.api.getSettings().then(applySettings)
     // Un jeu corrigé en arrière-plan au démarrage (ex. "Longshot" → son vrai nom et sa jaquette)
@@ -912,7 +910,8 @@ export default function App() {
     >
       {/* Le fond : lampe à lave en 3D, derrière tout le reste (voir lava/) */}
       <LavaBackground
-        active={hubVisible && !splash}
+        active={hubVisible && (intro !== 'playing' || introReady) /* (allumée SOUS l'écran de lancement, dès que
+          l'appli est prête : son démarrage, un peu lourd, se fait caché et pas pendant l'ouverture sur le hub) */}
         motion={lavaMotion}
         game={selectedGame}
         launching={igniting}
@@ -971,6 +970,7 @@ export default function App() {
           launching={cardsOut}
           flyAway={launchSteps.fly}
           onGridColumns={setGridColumns}
+          entrance={entrance}
         />
         {/* Mur de jaquettes : la colonne des lettres (pas pour les bibliothèques rangées par date, temps de jeu…) */}
         {gridMode && showLetters && shelfGames.length > 0 && (
@@ -1100,9 +1100,17 @@ export default function App() {
         />
       )}
 
-      {/* Écran de chargement de Gamer Room : démarrage de l'appli, retour d'une partie (même écran que
-          « Retour à Gamer Room… » du rideau : le rideau se lève sur une image identique, on ne voit rien) */}
-      {splash && <SplashScreen text={splash.text} />}
+      {/* Écran de lancement : l'animation de l'ouverture du hub (lancée avant React par intro/introBoot.ts) */}
+      {intro !== 'done' && (
+        <LaunchIntro
+          ready={introReady}
+          onLeave={() => {
+            setIntro('leaving')
+            setEntrance(Date.now())
+          }}
+          onDone={() => setIntro('done')}
+        />
+      )}
 
 
       {shownPanel && <LauncherPanel state={shownPanel.state} closing={shownPanel.closing} />}

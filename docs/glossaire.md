@@ -92,6 +92,10 @@ triche. Gamer Room ne le prend jamais pour le jeu et ne le saute jamais.
 ### Écran d'accueil (splash)
 La petite image qu'un programme affiche pendant qu'il démarre (ex. le logo du Riot Client).
 
+### Écran de lancement (intro)
+L'animation d'ouverture de Gamer Room (titre, clic et ding), jouée pendant que le hub se prépare. Voir
+[L'écran de lancement](./fonctionnalites/ecran-de-lancement.md).
+
 ## Electron et le code de l'appli
 
 ### Electron
