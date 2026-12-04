@@ -28,7 +28,7 @@ import { applyControllerPriority } from './controllerPriority'
 import { startTaskbarControl } from './taskbar'
 import { startSplashGuard } from './splashGuard'
 import { noteInstallProgress } from './launcherEmbed'
-import { hideOverlay, isOverlayOpen, registerOverlayIpc, toggleOverlay } from './gameOverlay'
+import { closeOverlayOnStateChange, hideOverlay, isOverlayOpen, registerOverlayIpc, toggleOverlay } from './gameOverlay'
 import { getPlayingGame, initGameLauncher, isGameRunning, openHubDuringGame, setGamePaused } from './gameLauncher'
 
 // Une seule instance du hub à la fois : si on le relance, on remet l'existant au premier plan.
@@ -62,7 +62,7 @@ app.whenReady().then(() => {
   initGameLauncher((state) => {
     sendToHub(IPC.runningState, state)
     sendToCurtain(IPC.runningState, state)
-    if (!state.running) hideOverlay(false) // jeu fermé : on ferme aussi le menu en jeu
+    closeOverlayOnStateChange(state.running) // jeu fermé (ou lancé, si le menu était ouvert hors jeu) : on ferme le menu
   })
   initUpdater((status) => sendToHub(IPC.updateStatus, status))
 
@@ -122,11 +122,11 @@ app.whenReady().then(() => {
         showHubFullscreen()
       }
     },
-    // Appui long en jeu : ouvre (ou ferme) le menu sur le côté
+    // Appui long : ouvre (ou ferme) le menu sur le côté. Hors jeu, il ne propose que le son (volume, sortie).
+    // (Pendant l'écran de chargement, on ne fait rien.)
     onLongPress: () => {
       if (!getSettings().guideButton) return
-      if (getPlayingGame()) toggleOverlay()
-      else if (!isGameRunning()) showHubFullscreen()
+      if (getPlayingGame() || !isGameRunning()) toggleOverlay()
     }
   })
 

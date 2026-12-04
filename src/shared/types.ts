@@ -308,9 +308,10 @@ export interface Settings {
 
 /** Ce que le menu en jeu affiche (envoyé par le main à chaque ouverture du menu). */
 export interface OverlayInfo {
-  game: Game
-  /** Moment où le jeu a été lancé (millisecondes, comme Date.now()). */
-  startedAt: number
+  /** Le jeu en cours. Absent hors jeu : le menu n'a alors que le volume et la sortie du son. */
+  game?: Game
+  /** Moment où le jeu a été lancé (millisecondes, comme Date.now()). Absent hors jeu. */
+  startedAt?: number
   /**
    * Capture de l'écran du jeu prise juste avant d'ouvrir le menu (image JPEG en data URL), affichée en fond :
    * certains jeux deviennent noirs ou se réduisent quand ils perdent la main. Absente si la capture a échoué.
@@ -318,6 +319,24 @@ export interface OverlayInfo {
   background?: string
   /** Numéro à renvoyer une fois le menu dessiné (voir main/paintAck.ts) : il n'est montré qu'ensuite. */
   paintId?: number
+}
+
+/** Une sortie du son de Windows (casque, enceintes, écran…), voir main/audioDevices.ts. */
+export interface AudioDevice {
+  /** Identifiant donné par Windows (à renvoyer pour choisir cette sortie). */
+  id: string
+  /** Nom affiché par Windows, ex. « Casque (Razer Nari Ultimate - Game) ». */
+  name: string
+  /** C'est par elle que le son sort en ce moment ? */
+  isDefault: boolean
+}
+
+/** Volume de la sortie du son utilisée en ce moment (voir main/audioDevices.ts). */
+export interface AudioVolume {
+  /** De 0 à 100 (comme le curseur de Windows). */
+  level: number
+  /** Son coupé ? */
+  muted: boolean
 }
 
 /** Les choix du menu en jeu. */

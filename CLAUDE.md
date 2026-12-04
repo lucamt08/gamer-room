@@ -37,6 +37,7 @@ src/main/          Processus principal (Node). Un fichier = une responsabilité.
   curtain.ts         Rideau des transitions hub ↔ jeu (paintAck.ts : « c'est dessiné »)
   launcherEmbed.ts   Panneau qui montre la fenêtre d'un autre programme (panelGamepad.ts : la manette dedans ;
                      panelMask.ts : le masque arrondi posé dessus)
+  audioDevices.ts    Son de Windows (COM via koffi) : volume, sorties (hub + menu en jeu)
   knownLaunchers.ts  Les .exe des launchers et des anti-triche (jamais « le jeu »)
   library.ts, settings.ts  library.json et settings.json (clé API SteamGridDB)
   steam*.ts          Steam : bibliothèque, temps de jeu, succès, installations, fiches

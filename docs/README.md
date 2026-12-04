@@ -50,6 +50,7 @@ La **recherche** (en haut, ou `Ctrl + K`) trouve une page avec un mot incomplet,
 - [Le rideau des transitions](./fonctionnalites/rideau.md) : jamais de flash ni de bureau.
 - [Panneau des fenêtres](./fonctionnalites/panneau-des-fenetres.md) : Steam, Epic… dans Gamer Room.
 - [Bouton Xbox / PS et menu en jeu](./fonctionnalites/bouton-xbox-ps-et-menu-en-jeu.md)
+- [Son : volume et sortie](./fonctionnalites/sortie-du-son.md) : volume, casque, enceintes… depuis le hub ou en jeu.
 - [Flawless Widescreen](./fonctionnalites/flawless-widescreen.md) : correctifs ultrawide activés tout seuls.
 
 ### Installations et temps de jeu

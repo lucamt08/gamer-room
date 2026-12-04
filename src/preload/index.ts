@@ -5,6 +5,8 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import { IPC } from '@shared/ipc'
 import type {
+  AudioDevice,
+  AudioVolume,
   AutoCoverResult,
   CurtainContent,
   LavaState,
@@ -138,6 +140,18 @@ const api = {
   /** Le menu vient de s'ouvrir par-dessus le jeu. */
   onOverlayOpened: (cb: (info: OverlayInfo) => void) => listen(IPC.overlayOpened, cb),
   overlayAction: (action: OverlayAction): Promise<void> => ipcRenderer.invoke(IPC.overlayAction, action),
+
+  // --- Sortie du son (casque, enceintes…) ---
+  /** Les sorties du son branchées, avec celle utilisée en ce moment. */
+  audioOutputs: (): Promise<AudioDevice[]> => ipcRenderer.invoke(IPC.audioOutputs),
+  /** Fait sortir le son par ce périphérique (son `id`). */
+  setAudioOutput: (id: string): Promise<void> => ipcRenderer.invoke(IPC.setAudioOutput, id),
+  /** Volume de la sortie actuelle (0 à 100, son coupé ?). null s'il n'y a aucune sortie. */
+  audioVolume: (): Promise<AudioVolume | null> => ipcRenderer.invoke(IPC.audioVolume),
+  /** Règle le volume (0 à 100) ; renvoie le nouvel état. */
+  setAudioVolume: (level: number): Promise<AudioVolume | null> => ipcRenderer.invoke(IPC.setAudioVolume, level),
+  /** Coupe ou remet le son ; renvoie le nouvel état. */
+  setAudioMuted: (muted: boolean): Promise<AudioVolume | null> => ipcRenderer.invoke(IPC.setAudioMuted, muted),
 
   getVersion: (): Promise<string> => ipcRenderer.invoke(IPC.getVersion)
 }

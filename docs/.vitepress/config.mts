@@ -109,6 +109,7 @@ export default withMermaid(
             { text: 'Le rideau des transitions', link: '/fonctionnalites/rideau' },
             { text: 'Panneau des fenêtres', link: '/fonctionnalites/panneau-des-fenetres' },
             { text: 'Bouton Xbox / PS et menu en jeu', link: '/fonctionnalites/bouton-xbox-ps-et-menu-en-jeu' },
+            { text: 'Son : volume et sortie', link: '/fonctionnalites/sortie-du-son' },
             { text: 'Flawless Widescreen', link: '/fonctionnalites/flawless-widescreen' }
           ]
         },

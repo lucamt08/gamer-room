@@ -78,5 +78,12 @@ export const IPC = {
   overlayOpened: 'overlay:opened', // main → menu (le menu vient de s'ouvrir, avec les infos du jeu)
   overlayAction: 'overlay:action',
 
+  // Sortie du son (casque, enceintes…) : hub et menu en jeu
+  audioOutputs: 'audio:outputs',
+  setAudioOutput: 'audio:set-output',
+  audioVolume: 'audio:volume',
+  setAudioVolume: 'audio:set-volume',
+  setAudioMuted: 'audio:set-muted',
+
   getVersion: 'app:version'
 } as const

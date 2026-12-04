@@ -25,6 +25,7 @@ import * as fws from './flawless'
 import { fillMissingCovers } from './coverCatchUp'
 import { isHubFullscreen, sendToHub, setHubFullscreen } from './hub'
 import { isAlreadyInLibrary } from '@shared/duplicates'
+import { getAudioVolume, listAudioOutputs, setAudioMuted, setAudioOutput, setAudioVolume } from './audioDevices'
 
 /** La fenêtre qui a fait la demande (le hub). */
 function windowOf(event: IpcMainInvokeEvent): BrowserWindow {
@@ -234,6 +235,18 @@ export function registerIpcHandlers(): void {
     fws.forgetFwsFolder()
     return fws.getStatus()
   })
+
+  // --- Sortie du son (hub et menu en jeu) ---
+  ipcMain.handle(IPC.audioOutputs, () => listAudioOutputs())
+  ipcMain.handle(IPC.setAudioOutput, (_event, id: string) => {
+    if (typeof id !== 'string' || !id) return
+    setAudioOutput(id)
+  })
+  ipcMain.handle(IPC.audioVolume, () => getAudioVolume())
+  ipcMain.handle(IPC.setAudioVolume, (_event, level: number) =>
+    typeof level === 'number' && Number.isFinite(level) ? setAudioVolume(level) : getAudioVolume()
+  )
+  ipcMain.handle(IPC.setAudioMuted, (_event, muted: boolean) => setAudioMuted(muted === true))
 
   ipcMain.handle(IPC.getVersion, () => app.getVersion())
 }

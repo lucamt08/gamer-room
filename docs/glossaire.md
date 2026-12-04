@@ -205,6 +205,11 @@ Un fichier de code partagé par plusieurs programmes. Les fonctions de Windows s
 La bibliothèque qui permet à notre code JavaScript d'appeler les fonctions des DLL de Windows. **FFI** =
 « appeler du code écrit dans un autre langage ».
 
+### COM
+Un vieux système de Windows pour ses « objets » (le son, les raccourcis…) : chaque objet a une liste numérotée de
+fonctions, sa « vtable ». On l'utilise pour lister et changer la sortie du son.
+Voir [Sortie du son](./fonctionnalites/sortie-du-son.md). *Code : [audioDevices.ts](../src/main/audioDevices.ts)*
+
 ### Processus
 Un programme en train de tourner. Un jeu peut en lancer plusieurs (launcher, anti-triche, puis le vrai jeu).
 
