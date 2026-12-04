@@ -1,0 +1,337 @@
+/* ===================================================================================================
+   Écran de lancement : l'animation de l'ouverture du hub (construite par introBoot.ts, ouverte par LaunchIntro.tsx).
+   Ce fichier est chargé AVANT le reste de l'interface (styles.css compris) : il ne doit dépendre de rien d'autre
+   que des couleurs de la palette (variables posées par theme/theme.ts).
+   Toutes les animations partent ensemble (classe .intro-playing) et durent 1400 ms : les % des @keyframes
+   sont des moments de ce déroulé (36 % = 500 ms, 89 % = 1250 ms…). Les sons (introSound.ts) sont calés sur
+   les mêmes moments (TIMES dans introBoot.ts) : changer l'un, c'est changer l'autre.
+   ⚠️ FLUIDITÉ : on n'anime QUE `transform` et `opacity`. Chromium les calcule à part, sur la carte graphique :
+   elles restent fluides même quand l'appli est occupée derrière (le hub se monte pendant l'intro). Une largeur,
+   un flou (`filter`) ou une ombre (`text-shadow`) animés se figeaient pendant ce temps : l'intro saccadait.
+   Mais si la CARTE GRAPHIQUE elle-même est occupée, plus rien ne bouge : d'où les programmes de l'étagère
+   préparés en arrière-plan (compileAsync, ShelfScene.ts) et le hub dessiné avant la sortie (.intro-reveal).
+   =================================================================================================== */
+.intro {
+  position: fixed;
+  inset: 0;
+  z-index: 1000; /* au-dessus de tout le hub (il est posé à côté de lui, hors de #root) */
+
+  background: var(--bg);
+  overflow: hidden;
+  font-family: 'Outfit Variable', 'Segoe UI', system-ui, sans-serif;
+  --ease-soft: cubic-bezier(0.22, 1, 0.36, 1); /* (même courbe que dans styles.css, pas encore chargé) */
+}
+.intro-stage {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  /* Taille du titre : tout le reste (Joy-Con, trait) est en em, donc à l'échelle */
+  font-size: clamp(44px, 6.5vw, 104px);
+  /* Distance du centre au milieu d'un Joy-Con : moitié du titre + écart + moitié de la largeur du Joy-Con */
+  --gap: 0.32em;
+  --span: calc(var(--half) + var(--gap) + 0.13em);
+}
+.intro-stage > * {
+  grid-area: 1 / 1; /* tout est empilé au centre */
+}
+.intro-row {
+  display: flex;
+  align-items: center;
+  gap: var(--gap);
+}
+
+/* Le titre : lettres qui montent une à une (750 ms + 32 ms par lettre) */
+.intro-title {
+  position: relative;
+  margin: 0 -0.14em 0 0; /* (l'espacement des lettres ajoute un blanc après la dernière : on le retire) */
+  font-size: 1em;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  line-height: 1;
+  color: #fff;
+  white-space: nowrap;
+  text-shadow: 0 0 0.5em rgba(var(--accent-rgb), 0.35);
+}
+.intro-letter {
+  display: inline-block;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+.intro-playing .intro-letter {
+  animation: intro-letter 0.52s var(--ease-soft) calc(750ms + var(--i) * 32ms) both;
+}
+@keyframes intro-letter {
+  from {
+    opacity: 0;
+    transform: translateY(0.45em) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+/* Au DING : un éclair de lumière dans le titre. C'est une COPIE du titre, très lumineuse, posée dessus, dont
+   seule la transparence change (animer l'ombre du titre lui-même saccadait, voir FLUIDITÉ plus haut) */
+.intro-title::after {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  text-shadow:
+    0 0 0.25em #fff,
+    0 0 0.9em rgba(var(--accent-rgb), 0.9);
+  opacity: 0;
+  will-change: opacity;
+}
+.intro-playing .intro-title::after {
+  animation: intro-title-flash 0.9s ease-out 1310ms forwards;
+}
+@keyframes intro-title-flash {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+/* Le point de lumière (0 → 250 ms), qui s'aplatit pendant qu'un trait sort de lui et s'étire (250 → 500 ms).
+   Le trait est dessiné à sa taille finale et seulement ÉCRASÉ au départ (scaleX) : jamais de largeur animée.
+   Puis il disparaît : ses deux bouts deviennent les Joy-Con. */
+.intro-dot,
+.intro-line {
+  border-radius: 999px;
+  background: #fff;
+  box-shadow:
+    0 0 0.3em rgba(var(--accent-rgb), 0.9),
+    0 0 1em rgba(var(--accent-rgb), 0.5);
+  opacity: 0;
+  will-change: transform, opacity;
+}
+.intro-dot {
+  width: 0.16em;
+  height: 0.16em;
+}
+.intro-line {
+  width: calc(2 * var(--span));
+  height: 0.05em;
+}
+.intro-playing .intro-dot {
+  animation: intro-dot 1.4s linear both;
+}
+.intro-playing .intro-line {
+  animation: intro-line 1.4s linear both;
+}
+@keyframes intro-dot {
+  0% {
+    opacity: 1;
+    transform: scale(0);
+    animation-timing-function: cubic-bezier(0.34, 1.6, 0.64, 1); /* apparaît en rebondissant */
+  }
+  18% {
+    opacity: 1;
+    transform: scale(1);
+    animation-timing-function: ease-in;
+  }
+  24%,
+  100% {
+    opacity: 0;
+    transform: scale(1.2, 0.3);
+  }
+}
+@keyframes intro-line {
+  0%,
+  17% {
+    opacity: 0;
+    transform: scaleX(0.02);
+  }
+  18% {
+    opacity: 1;
+    transform: scaleX(0.02);
+    animation-timing-function: cubic-bezier(0.7, 0, 0.2, 1);
+  }
+  34%,
+  36% {
+    opacity: 1;
+    transform: none;
+  }
+  40%,
+  100% {
+    opacity: 0;
+    transform: none;
+  }
+}
+
+/* Les deux « Joy-Con » : nés aux deux bouts du trait (500 ms), ils s'écartent et grandissent, attendent que le
+   titre soit monté, puis reviennent s'enclencher contre lui (1250 ms : le CLIC), en s'écrasant un peu */
+.intro-pad {
+  --dir: 1; /* gauche : 1, droite : -1 (sens du mouvement) */
+  width: 0.26em;
+  height: 1.12em;
+  border-radius: 0.13em;
+  background: linear-gradient(180deg, var(--accent), color-mix(in srgb, var(--accent) 55%, #000));
+  box-shadow:
+    0 0 0.35em rgba(var(--accent-rgb), 0.55),
+    inset 0 0.04em 0 rgba(255, 255, 255, 0.45);
+  opacity: 0;
+  will-change: transform, opacity;
+}
+.intro-pad-right {
+  --dir: -1;
+  background: linear-gradient(180deg, var(--accent-2), color-mix(in srgb, var(--accent-2) 55%, #000));
+  box-shadow:
+    0 0 0.35em color-mix(in srgb, var(--accent-2) 55%, transparent),
+    inset 0 0.04em 0 rgba(255, 255, 255, 0.45);
+}
+.intro-playing .intro-pad {
+  animation: intro-pad 1.4s linear both;
+}
+@keyframes intro-pad {
+  0%,
+  35.7% {
+    opacity: 0;
+    transform: scale(0.6, 0.05);
+  }
+  36% {
+    opacity: 1;
+    transform: scale(0.6, 0.05);
+    animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  56% {
+    opacity: 1;
+    transform: translateX(calc(var(--dir) * -13vw)) scale(1);
+    animation-timing-function: ease-in-out;
+  }
+  82% {
+    opacity: 1;
+    transform: translateX(calc(var(--dir) * -14.5vw)) scale(1);
+    animation-timing-function: cubic-bezier(0.55, 0, 0.9, 0.4); /* accélère vers le titre */
+  }
+  89% {
+    opacity: 1;
+    transform: translateX(calc(var(--dir) * 0.08em)) scale(1.18, 0.9); /* contact : il s'écrase */
+    animation-timing-function: cubic-bezier(0.3, 1.6, 0.5, 1);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Au DING (1310 ms) : une onde part du titre, et un halo de la couleur de la palette s'allume derrière */
+.intro-ring {
+  width: calc(2 * var(--span) + 0.5em);
+  height: 1.7em;
+  border-radius: 999px;
+  border: 0.03em solid rgba(var(--accent-rgb), 0.9);
+  opacity: 0;
+  will-change: transform, opacity;
+}
+.intro-playing .intro-ring {
+  animation: intro-ring 0.9s cubic-bezier(0.16, 1, 0.3, 1) 1310ms forwards; /* (forwards : rien avant son moment) */
+}
+@keyframes intro-ring {
+  from {
+    opacity: 0.9;
+    transform: scale(0.94);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.45, 2.2);
+  }
+}
+.intro-glow {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 45% 35% at 50% 50%, rgba(var(--accent-rgb), 0.32), transparent 70%);
+  opacity: 0;
+  will-change: opacity;
+}
+.intro-playing .intro-glow {
+  animation: intro-glow 0.9s ease-out 1300ms both;
+}
+@keyframes intro-glow {
+  from {
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.55;
+  }
+}
+
+/* L'appli n'est pas encore prête une fois l'animation jouée : un petit trait patiente sous le titre */
+.intro-wait {
+  width: 3.2em;
+  height: 0.03em;
+  margin-top: 2.4em;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+.intro-wait-on {
+  opacity: 1;
+}
+.intro-wait::after {
+  content: '';
+  display: block;
+  width: 35%;
+  height: 100%;
+  background: var(--accent);
+  animation: intro-wait 1.4s ease-in-out infinite;
+}
+@keyframes intro-wait {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+
+/* Juste avant la sortie (LaunchIntro.tsx), l'écran passe opaque à 99,9 % : le hub caché dessous est alors dessiné
+   une 1re fois. Opaque à 100 %, Chromium ne le dessine pas : ce 1er dessin (~0,4 s) tombait pendant la sortie,
+   qui saccadait. Il tombe maintenant quand plus rien ne bouge (titre affiché, invisible pour l'œil) */
+.intro-reveal {
+  opacity: 0.999;
+}
+
+/* Sortie : tout part vers le joueur en grossissant et en s'effaçant, puis le fond s'efface sur le hub */
+.intro-leaving .intro-stage {
+  animation: intro-stage-out 0.65s cubic-bezier(0.7, 0, 0.84, 0) forwards;
+}
+@keyframes intro-stage-out {
+  to {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+}
+.intro-leaving {
+  animation: intro-out 0.55s ease-in 0.1s forwards;
+  pointer-events: none; /* la souris passe déjà au hub pendant la sortie */
+}
+@keyframes intro-out {
+  to {
+    opacity: 0;
+  }
+}
+
+/* Animations réduites (réglage de Windows) : le titre directement, sans mouvement */
+.intro-still .intro-letter,
+.intro-still .intro-pad {
+  animation: none !important;
+  opacity: 1;
+}
+.intro-still .intro-dot,
+.intro-still .intro-line,
+.intro-still .intro-ring {
+  display: none;
+}
+.intro-still.intro-leaving .intro-stage {
+  animation: none;
+}
+

@@ -29,6 +29,7 @@ La **recherche** (en haut, ou `Ctrl + K`) trouve une page avec un mot incomplet,
 - [Jaquettes (SteamGridDB)](./fonctionnalites/jaquettes.md) : trouver l'image et le vrai nom du jeu.
 
 ### Le hub
+- [L'écran de lancement](./fonctionnalites/ecran-de-lancement.md) : l'animation d'ouverture, son clic et son ding.
 - [L'étagère 3D](./fonctionnalites/etagere-3d.md) : les boîtes en WebGL.
 - [Apparence : lampe à lave, verre et palettes](./fonctionnalites/apparence.md) : le fond en 3D, les fenêtres en
   verre qui naissent de leur bouton, les palettes de couleurs.

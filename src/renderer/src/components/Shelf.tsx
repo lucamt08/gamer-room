@@ -58,6 +58,8 @@ interface Props {
   launching: boolean
   /** Nombre de colonnes du mur, à chaque changement de taille de la fenêtre. */
   onGridColumns: (columns: number) => void
+  /** Change à la sortie de l'écran de lancement (LaunchIntro.tsx) : les cartes rejouent leur apparition. */
+  entrance?: number
 }
 
 const Shelf = forwardRef<HTMLDivElement, Props>(function Shelf(
@@ -76,7 +78,8 @@ const Shelf = forwardRef<HTMLDivElement, Props>(function Shelf(
     onGridPick,
     onZoom,
     launching,
-    onGridColumns
+    onGridColumns,
+    entrance
   },
   ref
 ) {
@@ -164,6 +167,11 @@ const Shelf = forwardRef<HTMLDivElement, Props>(function Shelf(
   useEffect(() => {
     scene.current?.setLaunching(launching)
   }, [launching, empty])
+
+  // Sortie de l'écran de lancement : les cartes rejouent leur apparition en cascade
+  useEffect(() => {
+    if (entrance) scene.current?.playEntrance()
+  }, [entrance])
 
   // Mur de jaquettes : ordre des cases (avant les jeux : la scène en a besoin pour se placer), puis le mode
   useEffect(() => {

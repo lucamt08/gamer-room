@@ -10,7 +10,6 @@ bureau visible, vieille image, paintAck, c'est dessiné, écran d'accueil, splas
 [splashGuard.ts](../../src/main/splashGuard.ts) ·
 [CurtainApp.tsx](../../src/renderer/src/components/CurtainApp.tsx) ·
 [LoadingScreen.tsx](../../src/renderer/src/components/LoadingScreen.tsx) ·
-[SplashScreen.tsx](../../src/renderer/src/components/SplashScreen.tsx) ·
 [gameLauncher.ts](../../src/main/gameLauncher.ts) ·
 [index.ts](../../src/main/index.ts)
 

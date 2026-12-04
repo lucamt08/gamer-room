@@ -13,6 +13,7 @@ import './theme/theme' // pose tout de suite les couleurs de la dernière palett
 import { watchMorphTriggers } from './components/morph'
 import { initPointerVisibility } from './input/pointerVisibility'
 import './styles.css'
+import { introStarted } from './intro/introBoot'
 
 watchMorphTriggers()
 // Souris cachée à la manette, dans toutes les fenêtres à la fois (voir input/pointerVisibility.ts)
@@ -24,6 +25,9 @@ if (isOverlay) document.documentElement.classList.add('overlay-window')
 
 const isCurtain = window.location.hash === '#curtain'
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>{isOverlay ? <GameOverlay /> : isCurtain ? <CurtainApp /> : <App />}</StrictMode>
+// Le hub attend que l'écran de lancement soit parti (voir introStarted dans intro/introBoot.ts)
+void introStarted.then(() =>
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>{isOverlay ? <GameOverlay /> : isCurtain ? <CurtainApp /> : <App />}</StrictMode>
+  )
 )

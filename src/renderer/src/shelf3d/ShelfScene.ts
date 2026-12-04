@@ -161,6 +161,8 @@ export class ShelfScene {
   private dragOffset = 0
   private dragging = false
   private lastFrame = 0
+  /** Les programmes de la carte graphique se préparent (1er affichage, voir setGames). */
+  private compiling = false
   private hovered = -1
   private hoverEnabled = false
   private pressed = new Tween(1, 100)
@@ -321,7 +323,8 @@ export class ShelfScene {
 
   private loop = (now: number): void => {
     const busy = this.isBusy(now)
-    if (busy || now - this.lastRender >= IDLE_FRAME_MS) {
+    // (pas d'image tant que les programmes de la carte graphique se préparent : voir setGames)
+    if (!this.compiling && (busy || now - this.lastRender >= IDLE_FRAME_MS)) {
       this.lastRender = now
       this.render(now)
     }
@@ -499,8 +502,17 @@ export class ShelfScene {
       this.position = this.glide = this.selected
       this.velocity = 0
       this.prepareAmbients()
-      // Prépare tout de suite les programmes de la carte graphique (sinon : à-coup au 1er défilement)
-      this.renderer.compile(this.scene, this.camera)
+      // Prépare tout de suite les programmes de la carte graphique (sinon : à-coup au 1er défilement), EN
+      // ARRIÈRE-PLAN (compileAsync) : préparés d'un bloc, ils figeaient tout l'écran ~1 s, écran de lancement compris
+      // (la carte graphique ne dessinait plus rien d'autre). Pas d'image de l'étagère avant la fin (voir loop).
+      this.compiling = true
+      void this.renderer
+        .compileAsync(this.scene, this.camera)
+        .catch(() => {})
+        .finally(() => {
+          this.compiling = false
+          this.wake(2000)
+        })
     }
     this.firstGames = false
     this.onSelectionChanged(now)
@@ -509,6 +521,17 @@ export class ShelfScene {
   // ---------------------------------------------------------------------------
   // Mur de jaquettes
   // ---------------------------------------------------------------------------
+
+  /**
+   * Rejoue l'apparition en cascade des cartes (elles montent en se redressant, les plus proches du centre d'abord).
+   * Appelé à la sortie de l'écran de lancement (LaunchIntro.tsx) : la première cascade s'est jouée dessous, invisible.
+   */
+  playEntrance(): void {
+    if (this.reducedMotion) return
+    const now = performance.now()
+    this.items.forEach((item, index) => (item.enterAt = now + Math.abs(index - this.selected) * 45))
+    this.wake(2000)
+  }
 
   /** La carte du jeu du centre, comme elle est dessinée (image PNG), pour que le rideau l'affiche à l'identique. */
   selectedCard(): { gameId: string; image: string } | null {
