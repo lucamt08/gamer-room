@@ -50,6 +50,16 @@ passer devant.
 Le cadre au milieu de Gamer Room qui montre la fenêtre d'un autre programme (Steam, Epic, une question
 « Voulez-vous… ? ») sans quitter Gamer Room. *Code : [launcherEmbed.ts](../src/main/launcherEmbed.ts)*
 
+### Masque du panneau
+Une fenêtre transparente de Gamer Room posée juste au-dessus de la fenêtre montrée dans le panneau : sa bande
+cache la barre de titre (« Fermer » à la place), son cadre arrondit les coins. Le milieu est vide, les clics y
+passent. *Code : [panelMask.ts](../src/main/panelMask.ts)*
+
+### Photo de la fenêtre (PrintWindow)
+Une image de la fenêtre d'un autre programme, prise par Windows même quand elle est cachée. Le panneau l'affiche
+pendant qu'il s'ouvre et se ferme, pour que la vraie fenêtre arrive et parte sans trou.
+*Code : `captureWindow` dans [windowManager.ts](../src/main/windowManager.ts)*
+
 ### Menu en jeu
 Le menu qui s'ouvre sur le côté, par-dessus le jeu, avec un appui long sur le bouton Xbox / PS.
 *Code : [gameOverlay.ts](../src/main/gameOverlay.ts)*
@@ -58,6 +68,11 @@ Le menu qui s'ouvre sur le côté, par-dessus le jeu, avec un appui long sur le 
 La fonction clé de Gamer Room : la fenêtre du jeu est étirée sur tout l'écran, sans barre de titre ni bord.
 Avantage par rapport au plein écran exclusif (juste en dessous) : on peut passer d'une fenêtre à l'autre
 sans écran noir. *Code : [windowManager.ts](../src/main/windowManager.ts)*
+
+### Plein écran « fait maison » (du hub)
+Le hub ne prend pas le plein écran d'Electron : Gamer Room retire lui-même ses bords et lui donne la taille de
+l'écran. Celui d'Electron rétrécissait d'1 pixel quand un autre programme prenait la main (flash noir).
+*Code : `setHubFullscreen` dans [hub.ts](../src/main/hub.ts)*
 
 ### Plein écran exclusif
 Le mode où le jeu prend le contrôle total de l'écran. Plus difficile à gérer pour Gamer Room.

@@ -153,6 +153,63 @@ export interface LauncherPanelState {
   /** Taille d'origine de la fenêtre du launcher, en pixels réels (0 tant qu'on attend) */
   width: number
   height: number
+  /**
+   * Place à laisser AU-DESSUS de la fenêtre (pixels réels) : la bande du masque, qui cache sa barre de titre,
+   * dépasse d'autant (voir main/panelMask.ts). 0 tant qu'on attend.
+   */
+  frameTop: number
+  /** Hauteur de la barre de titre de la fenêtre, cachée par la bande du masque (pixels réels, 0 si aucune) */
+  titleBar: number
+  /**
+   * La fenêtre est-elle montrée ? Hub : elle se prépare d'abord CACHÉE derrière lui (le panneau affiche son
+   * attente), puis apparaît en fondu (main/launcherEmbed.ts, revealWindow).
+   */
+  shown: boolean
+  /**
+   * Hub : la vitrine peut apparaître (la fenêtre est prête, derrière le hub). Avant, rien ne se voit : le bouton
+   * cliqué montre qu'on attend, puis la vitrine en naît, et la fenêtre y apparaît aussitôt. Pas d'attente visible.
+   */
+  ready: boolean
+  /**
+   * Hub : une PHOTO de la fenêtre (son contenu, sous la barre de titre), affichée dans la vitrine pendant qu'elle
+   * naît du bouton et quand elle s'y rétracte. La vraie fenêtre prend sa place pile dessus : on ne voit pas le
+   * passage (sinon, un cadre vide et sombre apparaissait un instant, comme un petit flash noir). null sinon.
+   */
+  snapshot: PanelSnapshot | null
+}
+
+/** Photo de la fenêtre du panneau : où la poser dans le cadre (pixels réels, depuis son coin en haut à gauche) */
+export interface PanelSnapshot {
+  url: string
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+/**
+ * Le masque posé sur la fenêtre du panneau (main/panelMask.ts → components/PanelMask.tsx). Tailles en pixels
+ * CSS de la fenêtre du masque. La fenêtre du launcher est dessous : on voit son contenu dans le « trou ».
+ */
+export interface PanelMaskState {
+  /** Affiché ? (false : fondu de sortie) */
+  visible: boolean
+  /** Le titre du panneau (« Steam · Nom du jeu ») */
+  title: string
+  /** Icône du programme (image en data:…), ou null */
+  icon: string | null
+  /** Le bouton « Fermer » est-il proposé ? (pas pour une question qui bloque un lancement) */
+  canClose: boolean
+  /** Hauteur de la bande du haut (elle cache la barre de titre de la fenêtre) */
+  header: number
+  /** Épaisseur du cadre autour de la fenêtre */
+  bezel: number
+  /** Le trou rentre d'autant dans la fenêtre (cache sa fine bordure) */
+  inset: number
+  /** Arrondi des coins du trou */
+  radius: number
+  /** Milieu PLEIN (couleur du cadre vide) : la fenêtre du dessous est cachée, le temps d'un fondu */
+  cover: boolean
 }
 
 /**

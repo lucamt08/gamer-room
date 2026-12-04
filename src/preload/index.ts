@@ -22,6 +22,7 @@ import type {
   GameInfo,
   InstallProgress,
   LauncherPanelState,
+  PanelMaskState,
   PanelPadState,
   PanelSlot,
   DetectedGame,
@@ -70,6 +71,8 @@ const api = {
   onLauncherPanelPad: (cb: (state: PanelPadState | null) => void) => listen(IPC.launcherPanelPad, cb),
   /** Appuie sur un bouton de la fenêtre du panneau (son numéro dans PanelPadState.buttons). */
   pressLauncherPanelButton: (index: number): Promise<void> => ipcRenderer.invoke(IPC.launcherPanelPress, index),
+  /** Le masque posé sur la fenêtre du panneau (sa bande du haut cache la barre de titre, voir main/panelMask.ts). */
+  onPanelMask: (cb: (state: PanelMaskState) => void) => listen(IPC.panelMaskState, cb),
   /** Panneau de détails : fiche du jeu (page Steam ou Wikipédia) et succès Steam. */
   gameInfo: (id: string): Promise<GameInfo> => ipcRenderer.invoke(IPC.gameInfo, id),
   /** Avancement des téléchargements Steam en cours (id du jeu → pourcentage). */

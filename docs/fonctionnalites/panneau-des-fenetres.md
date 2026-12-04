@@ -3,11 +3,15 @@
 **Mots-clés :** fenêtre dans Gamer Room, launcherEmbed, panneau, Afficher le launcher, fenêtre d'installation,
 CLUF, page des téléchargements Steam, Ouvrir à part, Échap pour fermer, SetParent, Steam ferme Gamer Room,
 cadre vide, viser d'abord, A clique tout seul, programme qui lit la manette, Epic Annuler, chargement infini,
-fenêtre réduite
+fenêtre réduite, masque, coins arrondis, barre de titre cachée, vitrine de verre, photo de la fenêtre,
+flash noir, connexion Epic
 
 **Fichiers :**
 [launcherEmbed.ts](../../src/main/launcherEmbed.ts) ·
 [LauncherPanel.tsx](../../src/renderer/src/components/LauncherPanel.tsx) ·
+[panelMask.ts](../../src/main/panelMask.ts) ·
+[PanelMask.tsx](../../src/renderer/src/components/PanelMask.tsx) ·
+[morph.ts](../../src/renderer/src/components/morph.ts) ·
 [launchDialogs.ts](../../src/main/launchDialogs.ts) ·
 [windowManager.ts](../../src/main/windowManager.ts) ·
 [App.tsx](../../src/renderer/src/App.tsx) ·
@@ -32,8 +36,11 @@ panneau. Jamais une fenêtre ouverte « à l'ancienne » par-dessus Gamer Room.
 
 ## Ce que voit le joueur
 
-Le même panneau partout : un titre, la vraie fenêtre du programme au milieu, des boutons en bas. Il sert dans
-plusieurs cas :
+Le même panneau partout, une **« vitrine de verre »** : la vraie fenêtre du programme au milieu, dans un cadre aux
+coins arrondis, avec une bande en haut (icône du programme, titre, « Fermer ») à la place de sa barre de titre, et
+ses boutons recopiés en **grosses tuiles** dessous. Derrière, le hub flouté et assombri (la lave continue de
+bouger). Dans le hub, la vitrine **naît du bouton cliqué** (« Installer »…) comme les Paramètres, et s'y rétracte à
+la fermeture. Un clic à côté de la vitrine = Échap. Il sert dans plusieurs cas :
 
 | Cas | Où | Fonction |
 | --- | --- | --- |
@@ -53,8 +60,11 @@ plusieurs cas :
    pour tenir.
 3. Si le programme ouvre une **nouvelle** fenêtre (ex. le contrat d'utilisation après « Installer »), c'est elle
    qui est montrée.
-4. Dans le hub, le **rideau** couvre l'écran pendant que le programme se met en place, et ne se lève qu'une fois la
-   fenêtre posée et **immobile depuis 0,8 s** : on ne voit rien bouger (15 s maximum).
+4. Dans le hub, la fenêtre se prépare **cachée derrière le hub** (qui est « toujours au-dessus »), pendant que le
+   bouton cliqué « respire ». Une fois la fenêtre posée et **immobile depuis 0,8 s** (15 s maximum), Gamer Room la
+   **photographie** : la vitrine naît du bouton avec cette photo dedans, puis la vraie fenêtre passe devant le hub,
+   pile sur sa photo, sous le masque. À la fermeture, pareil à l'envers : la photo d'abord, puis la fenêtre s'en va,
+   et la vitrine se rétracte avec Steam dedans. Plus de rideau de lave ici (seulement sur l'écran de chargement).
 5. La fenêtre se ferme : on attend un peu une suivante, sinon le panneau se ferme.
 
 ```mermaid
@@ -71,6 +81,23 @@ flowchart LR
 - **Epic, Battle.net, Riot** n'ont pas de fenêtre à part : c'est leur **grande fenêtre** (déjà ouverte ou qui
   s'ouvre) qui va sur la page du jeu. Gamer Room ne voit pas leur téléchargement : le joueur ferme le panneau une fois
   l'installation lancée.
+
+### Le masque : coins arrondis et barre de titre cachée
+
+La fenêtre est celle d'un autre programme : Gamer Room ne peut pas la redessiner. Il pose donc **par-dessus** une
+fenêtre à lui, transparente : le **masque** ([panelMask.ts](../../src/main/panelMask.ts),
+[PanelMask.tsx](../../src/renderer/src/components/PanelMask.tsx)).
+
+- Sa **bande du haut** cache la barre de titre de la fenêtre (mesurée en demandant à Windows « qu'y a-t-il à ce
+  point ? », `WM_NCHITTEST`) et arrête les clics : on ne peut plus attraper la barre ni sa croix sans les voir.
+- Son **cadre** cache les coins carrés : on voit des coins arrondis.
+- Il n'existe **que sur ses bords** (`setShape`) : au milieu, les clics vont à la vraie fenêtre. Il ne prend jamais
+  la main, et il est **exclu des photos** (`setContentProtection`) : la croix de la manette et le bouton « Annuler »
+  d'Epic regardent la vraie fenêtre.
+- Il suit la fenêtre dans la pile des fenêtres (`wm.placeJustAbove`) : jamais par-dessus un autre programme.
+
+Pourquoi pas découper la fenêtre elle-même (`SetWindowRgn`) ? Essayé : Windows 11 garde sa barre de titre et peint
+en noir la partie coupée. Voir [la décision](../decisions/0016-vitrine-masque-et-photo.md).
 
 ### Fermer le panneau = fermer ses fenêtres
 
@@ -153,6 +180,22 @@ La fenêtre reste donc une fenêtre normale de l'autre programme : Gamer Room ne
 - Les **écrans d'accueil** des launchers (« toujours au-dessus », sans barre de titre) ne sont jamais montrés
   dans le panneau.
 - **Sécurité** : Gamer Room ne lit rien de ce qui est tapé dans la fenêtre (mot de passe…). Il change seulement sa place.
+- **Steam ouvre « Installer » puis sa grande fenêtre**, parfois à la vérification suivante. La grande, « plus
+  récente », était montrée à la place. Deux fenêtres apparues à moins de **1,5 s** d'écart comptent maintenant comme
+  arrivées en même temps : pour une installation, la plus petite gagne (`pickWindow`).
+- **Epic demande de se connecter** (ou affiche une erreur) au lieu de sa boîte « Installer » : sa fenêtre restait
+  cachée derrière le hub jusqu'au filet de sécurité (15 s). Maintenant, une fenêtre d'Epic **immobile depuis 3 s**,
+  sans boîte « Installer » ni autre programme qui prend le relais (launcher d'éditeur), attend le joueur : elle est
+  montrée (`isWorthShowing`).
+- **Les flashs noirs** à l'ouverture et à la fermeture avaient trois causes :
+  - le **cadre vide et sombre** de la vitrine, visible un instant avant ou après la fenêtre (d'où la photo) ;
+  - la **copie** de la vitrine qui se rétracte rejouait l'animation d'apparition et repartait invisible : le voile
+    sombre disparaissait d'un coup (`.morph-ghost { animation: none }`, le voile est sur `::before`) ;
+  - le **hub rétréci d'1 pixel** quand Steam prend la main (voir [le hub](./hub-et-barre-des-taches.md)).
+- **La lave se figeait** un instant au clic sur « Installer » : Steam prend la main avant que le panneau s'ouvre, et
+  la lave s'arrête quand le hub perd la main. Elle continue maintenant 3 s de plus (`lavaGrace`, App.tsx).
+- **Cacher le masque d'un coup** : jamais `setOpacity` (sur une fenêtre transparente, Electron ne la remontrait plus :
+  le masque disparaissait pour de bon). Il est réduit à 1 pixel, puis caché après le fondu de sa page.
 
 ## Pour aller plus loin
 

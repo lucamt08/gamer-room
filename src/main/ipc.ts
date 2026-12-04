@@ -23,7 +23,7 @@ import { applyBackgroundMode } from './background'
 import { applyControllerPriority } from './controllerPriority'
 import * as fws from './flawless'
 import { fillMissingCovers } from './coverCatchUp'
-import { sendToHub } from './hub'
+import { isHubFullscreen, sendToHub, setHubFullscreen } from './hub'
 import { isAlreadyInLibrary } from '@shared/duplicates'
 
 /** La fenêtre qui a fait la demande (le hub). */
@@ -196,12 +196,13 @@ export function registerIpcHandlers(): void {
   })
 
   // --- Fenêtre du hub ---
+  // (Plein écran « fait maison » du hub, voir hub.ts : pas celui d'Electron)
   ipcMain.handle(IPC.toggleFullscreen, (event) => {
     const hub = windowOf(event)
-    hub.setFullScreen(!hub.isFullScreen())
-    return hub.isFullScreen()
+    setHubFullscreen(hub, !isHubFullscreen(hub))
+    return isHubFullscreen(hub)
   })
-  ipcMain.handle(IPC.setFullscreen, (event, value: boolean) => windowOf(event).setFullScreen(value))
+  ipcMain.handle(IPC.setFullscreen, (event, value: boolean) => setHubFullscreen(windowOf(event), value))
 
   // --- Mise à jour ---
   ipcMain.handle(IPC.checkUpdate, () => checkForUpdates())

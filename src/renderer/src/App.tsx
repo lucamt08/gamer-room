@@ -792,6 +792,16 @@ export default function App() {
     }
   }, [])
 
+  // La lave reste allumée LAVA_GRACE_MS après que le hub a perdu la main : « Installer » ouvre une fenêtre de
+  // Steam, qui prend la main AVANT que le panneau des fenêtres s'ouvre (et la rallume). Sans ce délai, la lave
+  // s'arrêtait net entre les deux : toute l'image se figeait un instant, comme un lag.
+  const [lavaGrace, setLavaGrace] = useState(false)
+  useEffect(() => {
+    if (hubVisible) return setLavaGrace(true)
+    const timer = setTimeout(() => setLavaGrace(false), LAVA_GRACE_MS)
+    return () => clearTimeout(timer)
+  }, [hubVisible])
+
   // Hub rouvert pendant la partie (bouton Xbox / PS) : on se place sur le jeu en cours, sur « Reprendre le jeu »
   const playingNow = running.running && running.phase === 'playing'
   useEffect(() => {
@@ -917,8 +927,10 @@ export default function App() {
     >
       {/* Le fond : lampe à lave en 3D, derrière tout le reste (voir lava/) */}
       <LavaBackground
-        active={hubVisible && (intro !== 'playing' || introReady) /* (allumée SOUS l'écran de lancement, dès que
-          l'appli est prête : son démarrage, un peu lourd, se fait caché et pas pendant l'ouverture sur le hub) */}
+        active={(hubVisible || lavaGrace || !!shownPanel) && (intro !== 'playing' || introReady) /* (allumée SOUS l'écran de
+          lancement, dès que l'appli est prête : son démarrage, un peu lourd, se fait caché et pas pendant l'ouverture
+          sur le hub. Et pendant le panneau des fenêtres : c'est la fenêtre de Steam… qui a la main, mais la lave se
+          voit floutée derrière la vitrine) */}
         motion={lavaMotion}
         game={selectedGame}
         launching={igniting}
@@ -1202,3 +1214,6 @@ export default function App() {
     </div>
   )
 }
+
+/** Temps pendant lequel la lave continue après que le hub a perdu la main (ms), voir lavaGrace */
+const LAVA_GRACE_MS = 3000

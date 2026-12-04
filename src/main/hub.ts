@@ -41,9 +41,7 @@ export function createHub(fullscreen = false): BrowserWindow {
     height: 860,
     minWidth: 900,
     minHeight: 600,
-    // Plein écran dès la création : sinon on voit une seconde la fenêtre normale (sa barre en haut)
-    // avant qu'elle passe en plein écran
-    fullscreen: startFullscreen,
+    // (Plein écran : AVANT de l'afficher, voir ready-to-show, sinon on voit une seconde la fenêtre normale)
     show: false,
     backgroundColor: '#0d0f14',
     autoHideMenuBar: true,
@@ -58,7 +56,7 @@ export function createHub(fullscreen = false): BrowserWindow {
   })
 
   window.once('ready-to-show', () => {
-    if (startFullscreen && !window.isFullScreen()) window.setFullScreen(true)
+    if (startFullscreen) setHubFullscreen(window, true)
     window.show()
     if (fullscreen) wm.bringToFront(wm.hwndFromBuffer(window.getNativeWindowHandle()))
   })
@@ -76,7 +74,7 @@ export function createHub(fullscreen = false): BrowserWindow {
     window.loadFile(join(__dirname, '../renderer/index.html'))
   }
 
-  // Chromium raccourcit parfois le hub d'1 pixel (voir keepHubFullSize) : on lui redonne la taille de l'écran
+  // Le hub en plein écran a changé de taille (écran changé…) : on lui redonne celle de l'écran (keepHubFullSize)
   // (Juste après, pas pendant : changer la taille d'une fenêtre pendant qu'elle change de taille = cascade)
   window.on('resize', () => setImmediate(keepHubFullSize))
 
@@ -116,22 +114,60 @@ export function bringHubToFront(): void {
 }
 
 /**
- * Le hub en plein écran doit couvrir l'écran ENTIER, tout le temps. Or Chromium (le moteur d'Electron) le
- * raccourcit d'1 pixel en bas dès qu'une autre fenêtre a la main (ex. Steam dans le panneau, launcherEmbed.ts)
- * quand la barre des tâches est en « masquage automatique » : il laisse ce pixel pour qu'on puisse la faire
- * ressortir à la souris. Ça faisait une petite bande en bas de l'écran. On lui redonne aussitôt la taille de
- * l'écran (appelé à chaque changement de premier plan, voir taskbar.ts, et quand il change de taille).
+ * Plein écran du hub, « fait maison » : la fenêtre perd ses bords (barre de titre, bordure) et prend la taille
+ * de son écran. PAS le plein écran d'Electron (setFullScreen) : Chromium raccourcit une fenêtre en plein écran
+ * d'1 pixel dès qu'un autre programme prend la main (Steam dans le panneau des fenêtres, un launcher…), quand la
+ * barre des tâches est en masquage automatique. Chaque changement de taille de tout l'écran faisait un petit
+ * flash noir et un à-coup (docs/decisions/0017-…). Une fenêtre sans bords à la taille de l'écran, elle, ne bouge pas.
+ * On retient ses bords et sa place d'avant, pour la remettre en fenêtre normale.
+ */
+const fullscreenState = new WeakMap<BrowserWindow, { style: number; bounds: Electron.Rectangle; maximized: boolean }>()
+
+/** Le hub est-il en plein écran ? */
+export function isHubFullscreen(window: BrowserWindow): boolean {
+  return fullscreenState.has(window)
+}
+
+/** Met le hub en plein écran (sans bords, à la taille de son écran) ou le remet en fenêtre normale. */
+export function setHubFullscreen(window: BrowserWindow, on: boolean): void {
+  if (window.isDestroyed() || on === isHubFullscreen(window)) return
+  const hwnd = wm.hwndFromBuffer(window.getNativeWindowHandle())
+  if (on) {
+    const maximized = window.isMaximized()
+    const bounds = window.getNormalBounds()
+    if (maximized) window.unmaximize() // (sinon Windows garde l'état « agrandie » sous le plein écran)
+    if (window.isMinimized()) window.restore()
+    const screenRect = wm.getMonitorRectForWindow(hwnd) ?? screenRectOf(window)
+    const style = wm.makeOwnWindowBorderless(hwnd, screenRect)
+    fullscreenState.set(window, { style, bounds, maximized })
+  } else {
+    const saved = fullscreenState.get(window)!
+    fullscreenState.delete(window)
+    wm.restoreFramedWindow(hwnd, saved.style)
+    window.setBounds(saved.bounds)
+    if (saved.maximized) window.maximize()
+  }
+}
+
+/** L'écran du hub, en pixels réels */
+function screenRectOf(window: BrowserWindow): wm.Rect {
+  const display = screen.getDisplayMatching(window.getBounds())
+  const full = screen.dipToScreenRect(null, display.bounds)
+  return { left: full.x, top: full.y, right: full.x + full.width, bottom: full.y + full.height }
+}
+
+/**
+ * Le hub en plein écran doit couvrir l'écran ENTIER, tout le temps (ex. après un changement de résolution ou
+ * d'écran). Appelé à chaque changement de premier plan (taskbar.ts) et quand il change de taille.
  */
 export function keepHubFullSize(): void {
   const window = getHub()
-  if (!window || !window.isVisible() || !window.isFullScreen() || window.isMinimized()) return
+  if (!window || !window.isVisible() || !isHubFullscreen(window) || window.isMinimized()) return
   const hwnd = wm.hwndFromBuffer(window.getNativeWindowHandle())
-  const display = screen.getDisplayMatching(window.getBounds())
-  const full = screen.dipToScreenRect(null, display.bounds)
-  const target = { left: full.x, top: full.y, right: full.x + full.width, bottom: full.y + full.height }
+  const target = wm.getMonitorRectForWindow(hwnd) ?? screenRectOf(window)
   const now = wm.getWindowScreenRect(hwnd)
   if (now.left === target.left && now.top === target.top && now.right === target.right && now.bottom === target.bottom) return
-  // (Pas plus d'une fois toutes les 0,25 s : si Chromium insistait, on ne se renverrait pas la balle sans fin)
+  // (Pas plus d'une fois toutes les 0,25 s : si quelque chose insistait, on ne se renverrait pas la balle sans fin)
   if (Date.now() - lastFullSizeFix < 250) return
   lastFullSizeFix = Date.now()
   wm.setWindowRect(hwnd, target)
@@ -166,17 +202,8 @@ export function showHubFullscreen(underCurtain = false): void {
       if (!window.isDestroyed()) wm.setTopmost(hwnd, false)
     }, 800)
   }
-  // Fenêtre pas encore en plein écran : on la rend invisible le temps du passage en plein écran,
-  // pour ne pas voir la fenêtre normale (et sa barre en haut) pendant une fraction de seconde
-  if (!window.isFullScreen()) {
-    window.setOpacity(0)
-    const reveal = (): void => {
-      if (!window.isDestroyed()) window.setOpacity(1)
-    }
-    window.once('enter-full-screen', () => setTimeout(reveal, 50))
-    setTimeout(reveal, 600) // au cas où l'événement n'arrive pas
-    window.setFullScreen(true)
-  }
+  // (Le passage en plein écran se fait d'un coup, avant l'affichage : on ne voit jamais la fenêtre normale)
+  setHubFullscreen(window, true)
   window.show()
   // Windows empêche une appli en arrière-plan de prendre le focus : on utilise l'astuce de windowManager
   wm.bringToFront(wm.hwndFromBuffer(window.getNativeWindowHandle()))

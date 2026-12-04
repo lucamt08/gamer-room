@@ -2,36 +2,39 @@
 // pendant un lancement) est montrée au milieu de ce panneau. Affiché par le hub (App.tsx) ou par l'écran de
 // chargement (CurtainApp.tsx) : toujours le même rendu, partout.
 //
+// Le panneau est une « vitrine de verre » : la fenêtre au milieu, dans un cadre ; ses boutons en grosses tuiles
+// dessous. Par-dessus la fenêtre, le main pose un masque (main/panelMask.ts, components/PanelMask.tsx) : sa
+// bande cache la barre de titre de la fenêtre et son cadre arrondit les coins.
+//
 // Le cadre du milieu (.launcher-slot) est une place vide : le main y pose la fenêtre de l'autre programme
 // (voir main/launcherEmbed.ts). On lui envoie donc la position et la taille de ce cadre dès qu'elles changent.
 // Gamer Room ne voit pas ce qui est tapé dans la fenêtre (mot de passe…) : c'est celle de l'autre programme.
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { claimTrigger, morphIn, morphOut } from './morph'
 import type { LauncherPanelState, PanelPadState } from '@shared/types'
 
-/** Durée du fondu de fermeture (ms), comme .launcher-panel.closing dans styles.css */
-const CLOSE_FADE_MS = 220
-
 /**
- * L'état du panneau, envoyé par le processus principal. Fermé : il reste affiché le temps d'un fondu
- * (`closing`), au lieu de disparaître d'un coup en laissant voir un cadre vide.
+ * L'état du panneau, envoyé par le processus principal. Fermé : il est retiré tout de suite, et se rétracte
+ * dans le bouton qui l'a ouvert (morphOut), comme les autres fenêtres du hub.
  */
 export function useLauncherPanel(): { state: LauncherPanelState; closing: boolean } | null {
   const [panel, setPanel] = useState<{ state: LauncherPanelState; closing: boolean } | null>(null)
-  useEffect(
-    () =>
-      window.api.onLauncherPanel((state) => {
-        if (state.open) setPanel({ state, closing: false })
-        else setPanel((previous) => (previous ? { ...previous, closing: true } : null))
-      }),
-    []
-  )
-  const closing = panel?.closing ?? false
-  useEffect(() => {
-    if (!closing) return
-    const timer = setTimeout(() => setPanel((p) => (p?.closing ? null : p)), CLOSE_FADE_MS)
-    return () => clearTimeout(timer)
-  }, [closing])
+  useEffect(() => window.api.onLauncherPanel((state) => setPanel(state.open ? { state, closing: false } : null)), [])
   return panel
+}
+
+/**
+ * Place et taille d'un élément SANS les animations en cours : la vitrine naît du bouton en grandissant
+ * (morphIn, une mise à l'échelle) ; getBoundingClientRect donnerait sa taille d'un instant, toute petite.
+ */
+function layoutRect(el: HTMLElement): { x: number; y: number; width: number; height: number } {
+  let x = 0
+  let y = 0
+  for (let node: HTMLElement | null = el; node; node = node.offsetParent as HTMLElement | null) {
+    x += node.offsetLeft
+    y += node.offsetTop
+  }
+  return { x, y, width: el.offsetWidth, height: el.offsetHeight }
 }
 
 interface Props {
@@ -42,6 +45,27 @@ interface Props {
 
 export default function LauncherPanel({ state, closing = false }: Props) {
   const slotRef = useRef<HTMLDivElement>(null)
+  const rootRef = useRef<HTMLDivElement>(null)
+  const cardRef = useRef<HTMLDivElement>(null)
+
+  // Hub : tant que la fenêtre n'est pas prête (elle se prépare derrière le hub), la vitrine est INVISIBLE
+  // (mais à sa place : le main y pose la fenêtre). Le bouton cliqué (« Installer »…) est retenu tout de suite
+  // et montre qu'on attend ; quand c'est prêt, la vitrine en naît, comme les Paramètres, et s'y rétracte à la
+  // fermeture. La fenêtre apparaît dans la vitrine juste après (main/launcherEmbed.ts, revealWindow).
+  const triggerRef = useRef<HTMLElement | null | undefined>(undefined)
+  useLayoutEffect(() => {
+    if (triggerRef.current === undefined) triggerRef.current = claimTrigger()
+    const trigger = triggerRef.current
+    if (!state.ready) trigger?.classList.add('panel-trigger-waiting')
+    return () => trigger?.classList.remove('panel-trigger-waiting')
+  }, [state.ready])
+  useLayoutEffect(() => {
+    if (!state.ready) return
+    const root = rootRef.current!
+    const card = cardRef.current!
+    morphIn(card, false, triggerRef.current ?? null)
+    return () => morphOut(root, card)
+  }, [state.ready])
   // La manette dans le panneau (aide + boutons de la fenêtre), envoyée par main/panelGamepad.ts
   const [pad, setPad] = useState<PanelPadState | null>(null)
   useEffect(() => window.api.onLauncherPanelPad(setPad), [])
@@ -55,92 +79,164 @@ export default function LauncherPanel({ state, closing = false }: Props) {
   useEffect(() => {
     const slot = slotRef.current
     if (!slot || closing) return
-    const send = (): void => {
-      const r = slot.getBoundingClientRect()
-      window.api.setLauncherPanelSlot({ x: r.left, y: r.top, width: r.width, height: r.height })
-    }
+    const send = (): void => void window.api.setLauncherPanelSlot(layoutRect(slot))
     send()
     const observer = new ResizeObserver(send)
     observer.observe(slot)
     window.addEventListener('resize', send)
+    // (Le cadre change de taille en douceur, transition CSS : sa place finale est renvoyée à la fin)
+    const settled = setTimeout(send, 450)
     return () => {
       observer.disconnect()
       window.removeEventListener('resize', send)
+      clearTimeout(settled)
     }
   }, [state.phase, width, height, closing])
 
+  // Tant que la fenêtre n'est pas montrée (elle se prépare derrière le hub), le cadre affiche l'attente
+  const waiting = !state.shown
+  const snapshot = state.snapshot
+
+  // Place au-dessus de la fenêtre pour la bande du masque (main/panelMask.ts) ; pendant l'attente, la même
+  // place à peu près, où le panneau écrit lui-même le titre
+  const frameTop = state.frameTop ? state.frameTop / ratio : WAITING_HEADER_CSS
+
   return (
-    <div className={`launcher-panel${closing ? ' closing' : ''}`}>
-      <header className="launcher-panel-header">
-        <div>
-          <h2>{state.title}</h2>
-          <p className="hint">
-            C'est la vraie fenêtre de {state.store} : ce que tu y tapes (identifiant, mot de passe) va directement à{' '}
-            {state.store}, Gamer Room ne le voit pas.
-          </p>
-        </div>
-        <div className="launcher-panel-actions">
-          {state.canDetach && (
-            <button className="btn" onClick={() => window.api.closeLauncherPanel(true)} title="Afficher la fenêtre normalement, en dehors de Gamer Room">
-              Ouvrir à part
-            </button>
+    <div
+      ref={rootRef}
+      className={`launcher-panel${closing ? ' closing' : ''}${state.ready ? '' : ' pending'}`}
+      // Clic à côté de la vitrine = Échap : on revient au hub (pas pour une question à laquelle il faut répondre)
+      onMouseDown={(e) => e.target === e.currentTarget && state.canClose && void window.api.closeLauncherPanel()}
+    >
+      <div ref={cardRef} className="launcher-card glass">
+        {/* Le cadre autour de la fenêtre : de la même couleur que le masque posé sur elle (--panel-bezel) */}
+        <div className="launcher-well" style={{ paddingTop: frameTop }}>
+          {waiting && (
+            // (Même place que la bande du masque, qui la remplacera : par-dessus la barre de titre de la fenêtre)
+            <header className="launcher-well-head" style={{ height: frameTop + state.titleBar / ratio }}>
+              <StoreIcon />
+              <span>{state.title}</span>
+              {state.canClose && (
+                <button className="panel-mask-close" onClick={() => window.api.closeLauncherPanel()}>
+                  <kbd>B</kbd> Fermer
+                </button>
+              )}
+            </header>
           )}
-          {state.canClose && (
-            <button className="btn" onClick={() => window.api.closeLauncherPanel()}>
-              Fermer <kbd>Échap</kbd>/<kbd>B</kbd>
-            </button>
-          )}
-        </div>
-      </header>
-
-      <div className="launcher-panel-stage">
-        <div
-          ref={slotRef}
-          className="launcher-slot"
-          style={{ width: `min(${width}px, 94vw)`, height: `min(${height}px, calc(100vh - 210px))` }}
-        >
-          {/* Visible seulement tant que la fenêtre n'est pas posée par-dessus */}
-          {state.phase === 'waiting' && !closing && (
-            <div className="launcher-slot-waiting">
-              <div className="loading-bar">
-                <div className="loading-bar-fill" />
+          <div
+            ref={slotRef}
+            className={`launcher-slot${snapshot ? ' with-photo' : ''}`}
+            style={{ width: `min(${width}px, 94vw)`, height: `min(${height}px, calc(100vh - ${SLOT_MARGIN_CSS}px))` }}
+          >
+            {/* La photo de la fenêtre, pile à sa place : la vitrine naît du bouton et s'y rétracte avec Steam
+                dedans, et la vraie fenêtre se pose dessus sans que ça se voie (main/launcherEmbed.ts, snapshotOf) */}
+            {snapshot && (
+              <img
+                className="launcher-slot-photo"
+                src={snapshot.url}
+                alt=""
+                draggable={false}
+                style={{
+                  left: snapshot.x / ratio,
+                  top: snapshot.y / ratio,
+                  width: snapshot.width / ratio,
+                  height: snapshot.height / ratio
+                }}
+              />
+            )}
+            {/* Visible seulement tant que la fenêtre n'est pas posée par-dessus */}
+            {waiting && !closing && !snapshot && (
+              <div className="launcher-slot-waiting">
+                <span className="launcher-waiting-icon">
+                  <StoreIcon />
+                </span>
+                <p className="hint">Ouverture de {state.store}…</p>
               </div>
-              <p className="hint">Ouverture de {state.store}…</p>
-            </div>
-          )}
+            )}
+          </div>
         </div>
-      </div>
 
-      <PadFooter pad={closing ? null : pad} />
+        <PadFooter pad={closing ? null : pad} state={state} />
+      </div>
     </div>
   )
 }
 
+/** Place laissée au-dessus du cadre pendant l'attente (pixels CSS), à peu près celle de la bande du masque */
+const WAITING_HEADER_CSS = 50
 /**
- * Sous la fenêtre : les boutons lus dans la fenêtre (gros, façon console : la croix en choisit un, A appuie,
- * ou un clic) et l'aide de la manette (voir main/panelGamepad.ts). Rien sans manette branchée (sauf les
- * boutons, qui marchent aussi à la souris).
+ * Hauteur de l'écran gardée pour le reste du panneau (pixels CSS) : bande du haut, gros boutons, aide, marges.
+ * La même que SLOT_HEADER_CSS dans main/launcherEmbed.ts.
  */
-function PadFooter({ pad }: { pad: PanelPadState | null }) {
-  if (!pad) return <footer className="launcher-pad" />
-  const choosing = pad.connected && pad.mode === 'buttons'
+const SLOT_MARGIN_CSS = 300
+
+/** L'icône « magasin » quand on n'a pas celle du programme */
+function StoreIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4 7h16l-1.2 11.2a2 2 0 0 1-2 1.8H7.2a2 2 0 0 1-2-1.8L4 7z" />
+      <path d="M9 7V5.5a3 3 0 0 1 6 0V7" />
+    </svg>
+  )
+}
+
+/** Un dessin pour un bouton de la fenêtre, d'après son nom (sinon une flèche) */
+function TileIcon({ name }: { name: string }) {
+  const n = name.toLowerCase()
+  const path = /install|télécharg|download|mettre à jour|update/.test(n)
+    ? 'M12 4v12M6 10l6 6 6-6M5 20h14'
+    : /annuler|cancel|non\b|no\b|refuser|quitter|fermer|close/.test(n)
+      ? 'M6 6l12 12M18 6L6 18'
+      : /oui|yes|ok\b|accepter|accept|continuer|confirmer|j.accepte/.test(n)
+        ? 'M5 12.5l4.5 4.5L19 7.5'
+        : /jouer|play|lancer/.test(n)
+          ? 'M8 5l11 7-11 7z'
+          : 'M5 12h14M13 6l6 6-6 6'
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d={path} />
+    </svg>
+  )
+}
+
+/**
+ * Sous la fenêtre : ses boutons en grosses tuiles de verre (lus dans la fenêtre, voir main/panelGamepad.ts :
+ * la croix en choisit un, A appuie, ou un clic), « Ouvrir à part », puis l'aide de la manette. Sans manette,
+ * le rappel que c'est la vraie fenêtre du programme. La rangée de tuiles a une hauteur fixe : la fenêtre ne
+ * bouge pas quand des boutons apparaissent.
+ */
+function PadFooter({ pad, state }: { pad: PanelPadState | null; state: LauncherPanelState }) {
+  const choosing = !!pad && pad.connected && pad.mode === 'buttons'
+  const buttons = pad?.buttons ?? []
   return (
     <footer className="launcher-pad">
-      {pad.buttons.length > 0 && (
-        <div className="launcher-pad-buttons">
-          {pad.buttons.map((name, index) => (
-            <button
-              key={`${index}-${name}`}
-              className={`launcher-pad-button${choosing && index === pad.selected ? ' selected' : ''}`}
-              onClick={() => window.api.pressLauncherPanelButton(index)}
-            >
-              {name}
-              {choosing && index === pad.selected && <kbd>A</kbd>}
-            </button>
-          ))}
-        </div>
-      )}
-      {pad.connected && (
+      <div className="launcher-pad-buttons">
+        {buttons.map((name, index) => (
+          <button
+            key={`${index}-${name}`}
+            className={`launcher-tile${choosing && index === pad!.selected ? ' selected' : ''}`}
+            onClick={() => window.api.pressLauncherPanelButton(index)}
+          >
+            <TileIcon name={name} />
+            <span>{name}</span>
+            {choosing && index === pad!.selected && <kbd>A</kbd>}
+          </button>
+        ))}
+        {state.canDetach && state.phase === 'embedded' && (
+          <button
+            className="launcher-tile"
+            onClick={() => window.api.closeLauncherPanel(true)}
+            title="Afficher la fenêtre normalement, en dehors de Gamer Room"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="4" y="4" width="16" height="16" rx="3" />
+              <path d="M14 4h6v6M20 4l-8 8" />
+            </svg>
+            <span>Ouvrir à part</span>
+          </button>
+        )}
+      </div>
+      {pad?.connected ? (
         <p className="launcher-pad-help">
           <span className={pad.mode === 'mouse' ? 'active' : ''}>
             {/* A ne clique qu'après avoir visé (voir main/panelGamepad.ts) */}
@@ -155,6 +251,11 @@ function PadFooter({ pad }: { pad: PanelPadState | null }) {
           <span>
             <kbd>B</kbd> {pad.canClose ? 'Fermer' : 'Annuler'}
           </span>
+        </p>
+      ) : (
+        <p className="launcher-pad-help">
+          C'est la vraie fenêtre de {state.store} : ce que tu y tapes (identifiant, mot de passe) va directement à{' '}
+          {state.store}, Gamer Room ne le voit pas.
         </p>
       )}
     </footer>

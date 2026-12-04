@@ -24,8 +24,8 @@
 // Sécurité : Gamer Room ne lit rien de ce qui est tapé dans la fenêtre (mot de passe…) ; elle change
 // seulement sa place.
 
-import { globalShortcut, screen, type BrowserWindow } from 'electron'
-import type { Game, LauncherPanelState, PanelPadState, PanelSlot } from '@shared/types'
+import { globalShortcut, nativeImage, screen, type BrowserWindow } from 'electron'
+import type { Game, LauncherPanelState, PanelPadState, PanelSlot, PanelSnapshot } from '@shared/types'
 import { IPC } from '@shared/ipc'
 import { storeName } from '@shared/launch'
 import * as wm from './windowManager'
@@ -38,8 +38,20 @@ import {
   isWindowExeOfStore
 } from './knownLaunchers'
 import { bringHubToFront, getHub, sendToHub } from './hub'
-import { bringCurtainToFront, coverScreen, getCurtainWindow, liftCurtain, sendToCurtain, setCurtainTopmost } from './curtain'
+import { bringCurtainToFront, getCurtainWindow, sendToCurtain, setCurtainTopmost } from './curtain'
 import { findEpicCancelButton } from './epicCancelButton'
+import {
+  coverPanelWindow,
+  hidePanelMask,
+  maskFrameTop,
+  maskHole,
+  maskTitleBar,
+  raiseUnderMask,
+  showPanelMask,
+  showPanelMaskCovering,
+  uncoverPanelWindow,
+  type MaskTarget
+} from './panelMask'
 import { hidePadCursor, showPadCursor } from './padCursor'
 
 const TICK = 300 // on regarde les fenêtres toutes les 300 ms
@@ -52,10 +64,11 @@ const SETTLE_MS = 800
 const MAX_COVERED_MS = 15_000
 /**
  * Place maximale de la fenêtre dans le panneau, comme le cadre de LauncherPanel.tsx (.launcher-slot) :
- * 94 % de la largeur, la hauteur moins 210 px (pixels CSS) pour le titre, les boutons et l'aide de la manette.
+ * 94 % de la largeur, la hauteur moins 300 px (pixels CSS) pour la bande du haut (masque), les gros boutons
+ * et l’aide de la manette.
  */
 const SLOT_MAX_WIDTH = 0.94
-const SLOT_HEADER_CSS = 210
+const SLOT_HEADER_CSS = 300
 /**
  * Panneau fermé : une fenêtre qui ne s'est pas fermée après ce temps est réduite. Epic ignore toute demande
  * de fermeture tant que sa boîte « Installer » est ouverte (même Échap) : il fallait cliquer sur « Annuler ».
@@ -90,7 +103,11 @@ interface PanelRequest {
   prefer: 'small' | 'large'
   /** Fenêtre à montrer en premier (ex. la question qui bloque le lancement) */
   initial?: wm.Hwnd
-  /** Hub : le rideau couvre l'écran (coverScreen), on le lève quand tout est en place */
+  /**
+   * Hub : la fenêtre n'est pas encore montrée. Elle se prépare CACHÉE derrière le hub (« toujours au-dessus »),
+   * pendant que le panneau, déjà ouvert, affiche son attente. Elle apparaît en fondu quand tout est en place
+   * (revealWindow). Avant, c'était le rideau de lave qui couvrait l'écran (docs/decisions/0016-…).
+   */
   covered: boolean
   /** Installation de ce jeu : le panneau se ferme tout seul quand le téléchargement commence */
   installGameId?: string
@@ -149,10 +166,18 @@ interface PanelSession extends PanelRequest {
   lastShownAt: number
   /** Dernier changement vu (fenêtre montrée, déplacée, autre fenêtre remise derrière) */
   lastChange: number
+  /** Installation : une fenêtre d'un AUTRE programme que le magasin est apparue (launcher d'éditeur, voir isHelperWindow) */
+  helperSeen: boolean
   /** Depuis quand le rideau couvre l'écran (filet de sécurité MAX_COVERED_MS) */
   coveredSince: number
-  /** Le rideau est en train de redescendre (fondu) : on ne change pas de fenêtre avant qu'il couvre tout */
+  /** La fenêtre est en train de se cacher (fondu) : on ne change pas de fenêtre avant qu'elle le soit */
   recovering: boolean
+  /** La fenêtre est en train d'apparaître (fondu, voir revealWindow) */
+  revealing: boolean
+  /** Hub : la vitrine est affichée (la première fenêtre a été prête au moins une fois, voir LauncherPanelState.ready) */
+  ready: boolean
+  /** Photo de la fenêtre montrée par la vitrine (à sa naissance et à sa fermeture), voir snapshotOf */
+  snapshot: PanelSnapshot | null
   installStarted: boolean
   /** Hub : la fenêtre montrée est « toujours au-dessus » en ce moment (voir keepCurrentAboveHost) */
   topmost: bigint | null
@@ -200,9 +225,8 @@ export async function openInstallPanel(game: Game): Promise<void> {
   console.log(`[launcher-panel] Installer "${game.name}" (${store})`)
   openingInstall = true
   try {
-    await coverScreen({ mode: 'launcher', game })
     // Le panneau d'avant est encore en train de fermer la fenêtre d'Epic (clics sur « Annuler », voir
-    // closeLauncherPanel) : on attend qu'il ait fini, sous le rideau. Sinon il annulait la NOUVELLE boîte
+    // closeLauncherPanel) : on attend qu'il ait fini. Sinon il annulait la NOUVELLE boîte
     // « Installer » (page d'Epic sans l'installation), et rangeait derrière Gamer Room, puis fermait, la
     // fenêtre que le nouveau panneau montrait (chargement à l'infini).
     if (epicCleanup) {
@@ -214,7 +238,7 @@ export async function openInstallPanel(game: Game): Promise<void> {
   }
   // Epic, Battle.net, Riot : leur grande fenêtre a pu être réduite (voir minimizeIfStillOpen). Réduite, elle
   // n'est plus dans la liste des fenêtres, et le lien d'installation ne la rouvre pas toujours : le panneau
-  // l'attendait sans fin. On la rouvre, sous le rideau.
+  // l'attendait sans fin. On la rouvre (derrière le hub).
   if (!steam) restoreMinimizedWindows(store)
   openPanel({
     host: 'hub',
@@ -243,7 +267,6 @@ export async function openInstallPanel(game: Game): Promise<void> {
  * lien (steam://open/downloads) une fois le rideau en place.
  */
 export async function openStorePagePanel(title: string, openLink: () => Promise<void>): Promise<void> {
-  await coverScreen({ mode: 'launcher', game: null, text: 'Ouverture de Steam…' })
   openPanel({
     host: 'hub',
     title,
@@ -362,10 +385,7 @@ function openPanel(request: PanelRequest): boolean {
     }
   }
   const hostWindow = request.host === 'hub' ? getHub() : getCurtainWindow()
-  if (!hostWindow) {
-    if (request.covered) void liftCurtain()
-    return false
-  }
+  if (!hostWindow) return false
   closeLauncherPanel(true, false, false) // un seul panneau à la fois
 
   const now = Date.now()
@@ -385,6 +405,10 @@ function openPanel(request: PanelRequest): boolean {
     lastChange: now,
     coveredSince: now,
     recovering: false,
+    revealing: false,
+    helperSeen: false,
+    ready: !request.covered,
+    snapshot: null,
     installStarted: false,
     topmost: null,
     retopped: new Set(),
@@ -408,6 +432,9 @@ function openPanel(request: PanelRequest): boolean {
   if (request.initial) s.firstSeen.set(BigInt(request.initial), now + 1)
   hostWindow.on('close', s.onHostClose)
   session = s
+  // Hub : « toujours au-dessus » tout de suite. Les fenêtres du launcher s'ouvrent et se préparent DERRIÈRE
+  // lui, sans jamais passer devant (le panneau affiche son attente), puis apparaissent en fondu (revealWindow)
+  keepHubAboveProgram(s)
   console.log(`[launcher-panel] Panneau ouvert (${request.host}) : "${request.title}"`)
   sendState(s)
   return true
@@ -428,7 +455,27 @@ export function closeLauncherPanel(behind = true, refocusHost = behind, liftCove
   clearInterval(s.timer)
   clearInterval(s.clickTimer)
   updateEscapeShortcut(null)
-  if (s.covered && liftCover) void liftCurtain()
+  // Hub : la vitrine va se rétracter dans son bouton. Elle reçoit d'abord la PHOTO de la fenêtre, et la fenêtre ne
+  // s'en va qu'une fois la photo affichée dessous : on voit Steam se rétracter, pas un cadre vide et sombre.
+  const shown = s.host === 'hub' && behind && !s.covered && !s.revealing && !!s.current && wm.isWindowShown(s.current.hwnd)
+  const photo = shown ? snapshotOf(s.current!.hwnd) : null
+  if (photo) {
+    s.snapshot = photo
+    // (Montrée comme « cachée » : la vitrine remet sa bande de titre. Mais pour la suite, la fenêtre est toujours
+    // là, devant : finishClose doit pouvoir cliquer sur « Annuler » d'Epic, voir canCancelEpic)
+    s.covered = true
+    sendState(s)
+    s.covered = false
+    setTimeout(() => finishClose(s, behind, refocusHost, true), PHOTO_PAINT_MS)
+  } else finishClose(s, behind, refocusHost, false)
+}
+
+/** Temps laissé au hub pour afficher la photo de la fenêtre avant qu'elle s'en aille (ms) */
+const PHOTO_PAINT_MS = 90
+
+/** La suite de closeLauncherPanel : on range les fenêtres et le panneau disparaît. */
+function finishClose(s: PanelSession, behind: boolean, refocusHost: boolean, photo: boolean): void {
+  hidePanelMask(photo)
   if (!s.hostWindow.isDestroyed()) s.hostWindow.removeListener('close', s.onHostClose)
   // Le hub n'est plus « toujours au-dessus » (il reste devant les fenêtres normales : rien ne passe devant lui)
   if (s.hubTopmost && !s.hostWindow.isDestroyed()) wm.setTopmost(hostHwnd(s), false)
@@ -478,6 +525,8 @@ export function closeLauncherPanel(behind = true, refocusHost = behind, liftCove
     }
   }
   console.log('[launcher-panel] Panneau fermé')
+  // (Un autre panneau a pu s'ouvrir sur le même écran pendant l'affichage de la photo : on n'y touche pas)
+  if (session && session.host === s.host) return
   if (refocusHost) {
     if (s.host === 'hub' && getHub()) bringHubToFront()
     if (s.host === 'curtain') bringCurtainToFront()
@@ -598,6 +647,7 @@ function tick(s: PanelSession): void {
     keepHubAboveProgram(s)
     keepCurrentAboveHost(s)
     keepCurrentAboveCurtain(s)
+    dressWindow(s) // (après : le masque se range juste au-dessus de la fenêtre, là où elle est maintenant)
     updateEscapeShortcut(s)
 
     // 5. Tout est en place et ne bouge plus : le rideau se lève (fondu), on découvre le panneau prêt
@@ -605,18 +655,18 @@ function tick(s: PanelSession): void {
     if (
       s.covered &&
       !s.recovering &&
+      !s.revealing &&
       s.current &&
       coveredLongEnough &&
       Date.now() - s.lastChange >= SETTLE_MS &&
       isWorthShowing(s, s.current)
     ) {
-      s.covered = false
-      console.log('[launcher-panel] Fenêtre prête : le rideau se lève')
-      void liftCurtain()
-    } else if (s.covered && Date.now() - s.coveredSince > maxCoveredTime(s)) {
-      s.covered = false // filet de sécurité : jamais d'écran de chargement à l'infini
-      console.log(`[launcher-panel] Toujours rien de prêt après ${maxCoveredTime(s) / 1000} s : le rideau se lève quand même`)
-      void liftCurtain()
+      console.log('[launcher-panel] Fenêtre prête : elle apparaît')
+      void revealWindow(s)
+    } else if (s.covered && !s.revealing && s.current && Date.now() - s.coveredSince > maxCoveredTime(s)) {
+      // filet de sécurité : jamais d'attente à l'infini
+      console.log(`[launcher-panel] Toujours rien de prêt après ${maxCoveredTime(s) / 1000} s : elle apparaît quand même`)
+      void revealWindow(s)
     }
 
     // 6. Aucune fenêtre depuis trop longtemps : on referme le panneau
@@ -640,10 +690,106 @@ function recover(s: PanelSession): void {
   s.covered = true
   s.coveredSince = Date.now()
   s.recovering = true
-  const text = s.installGameId ? 'Préparation du téléchargement…' : `Ouverture de ${s.store}…`
-  void coverScreen({ mode: 'launcher', game: s.game ?? null, text }).finally(() => {
+  s.snapshot = null // (la photo de la fenêtre d'avant n'a plus rien à faire là)
+  const shown = s.current
+  sendState(s) // (le panneau remontre son attente, sous la fenêtre)
+  void (async () => {
+    // Le masque recouvre d'abord la fenêtre (fondu), puis elle passe derrière le hub : rien ne disparaît d'un coup
+    if (shown && wm.isWindowShown(shown.hwnd)) {
+      await coverPanelWindow()
+      if (session === s && wm.windowExists(shown.hwnd)) wm.setTopmost(shown.hwnd, false)
+      if (s.topmost === BigInt(shown.hwnd)) s.topmost = null
+    }
+    hidePanelMask()
     s.recovering = false
-  })
+  })()
+}
+
+/**
+ * Hub : la fenêtre, prête et cachée derrière le hub, apparaît dans le panneau, sans rien de brusque :
+ *  1. le masque se pose par-dessus le panneau, son milieu PLEIN, de la couleur du cadre vide (fondu) ;
+ *  2. la fenêtre passe devant le hub, juste SOUS le masque (encore invisible) ;
+ *  3. le milieu du masque s'efface en fondu : la fenêtre apparaît.
+ */
+async function revealWindow(s: PanelSession): Promise<void> {
+  if (!s.current || s.revealing) return
+  s.revealing = true
+  try {
+    const target = s.current
+    // Première fenêtre : la vitrine naît du bouton cliqué (elle était invisible jusqu'ici), puis la fenêtre y apparaît
+    if (!s.ready) {
+      // Elle en naît avec la PHOTO de la fenêtre dedans : on voit déjà Steam pendant qu'elle grandit
+      s.snapshot = snapshotOf(target.hwnd)
+      s.ready = true
+      sendState(s)
+      await wait(CARD_GROW_MS)
+      if (session !== s || s.current !== target) return
+      if (s.snapshot) {
+        // La vraie fenêtre se pose pile sur sa photo : rien ne change à l'écran. Le masque d'abord (sa bande
+        // remplace celle de la vitrine, au même endroit), puis la fenêtre passe devant le hub, sous lui.
+        showPanelMask(maskTargetOf(s, target), hostHwnd(s))
+        await wait(MASK_APPEAR_MS)
+        if (session !== s || s.current !== target || !wm.isWindowShown(target.hwnd)) return
+        raiseUnderMask(target.hwnd)
+        s.topmost = wm.isTopmost(target.hwnd) ? BigInt(target.hwnd) : null
+        s.covered = false
+        sendState(s)
+        return
+      }
+    }
+    await showPanelMaskCovering(maskTargetOf(s, target), hostHwnd(s))
+    if (session !== s || s.current !== target || !wm.isWindowShown(target.hwnd)) return
+    raiseUnderMask(target.hwnd)
+    s.topmost = wm.isTopmost(target.hwnd) ? BigInt(target.hwnd) : null
+    s.covered = false
+    sendState(s)
+    await uncoverPanelWindow()
+  } catch (error) {
+    console.error("[launcher-panel] Erreur pendant l'apparition de la fenêtre", error)
+    s.covered = false
+  } finally {
+    s.revealing = false
+  }
+}
+
+/** Temps pour que la vitrine finisse de naître de son bouton (morph.ts) avant d'y faire apparaître la fenêtre (ms) */
+const CARD_GROW_MS = 420
+/** Fondu d'apparition du masque (PanelMask.tsx), avec un peu de marge (ms) */
+const MASK_APPEAR_MS = 240
+
+/**
+ * Photo du contenu de la fenêtre (sous sa barre de titre : là où on la voit dans le trou du masque), à afficher
+ * dans la vitrine. Windows demande à la fenêtre de se dessiner dans l'image (wm.captureWindow) : ça marche même
+ * cachée derrière le hub. null si la photo est impossible (la vitrine montre alors son cadre vide).
+ */
+function snapshotOf(hwnd: wm.Hwnd): PanelSnapshot | null {
+  try {
+    const rect = wm.getWindowScreenRect(hwnd)
+    const hole = maskHole(hwnd)
+    const image = wm.captureWindow(hwnd)
+    if (!image) return null
+    // (Les pixels arrivent sans transparence remplie : on les rend tous opaques)
+    for (let i = 3; i < image.pixels.length; i += 4) image.pixels[i] = 255
+    const crop = { x: hole.left - rect.left, y: hole.top - rect.top, width: hole.right - hole.left, height: hole.bottom - hole.top }
+    if (crop.x < 0 || crop.y < 0 || crop.width <= 0 || crop.height <= 0) return null
+    if (crop.x + crop.width > image.width || crop.y + crop.height > image.height) return null
+    const photo = nativeImage.createFromBitmap(image.pixels, { width: image.width, height: image.height }).crop(crop)
+    if (photo.isEmpty() || looksBlank(image, crop)) return null
+    return { url: `data:image/jpeg;base64,${photo.toJPEG(92).toString('base64')}`, ...crop }
+  } catch (error) {
+    console.warn('[launcher-panel] Photo de la fenêtre impossible', error)
+    return null
+  }
+}
+
+/** Photo toute d'une couleur (fenêtre qui ne sait pas se dessiner dans une image : tout noir) ? */
+function looksBlank(image: { width: number; pixels: Buffer }, crop: { x: number; y: number; width: number; height: number }): boolean {
+  const at = (x: number, y: number): number => image.pixels.readUInt32LE(((crop.y + y) * image.width + crop.x + x) * 4)
+  const first = at(0, 0)
+  for (let y = 0; y < crop.height; y += 17) {
+    for (let x = 0; x < crop.width; x += 13) if (at(x, y) !== first) return false
+  }
+  return true
 }
 
 /** Les deux fenêtres sont-elles du même programme (même .exe) ? */
@@ -689,8 +835,16 @@ function titleNamesGame(s: PanelSession, w: wm.WindowInfo): boolean {
 function isWorthShowing(s: PanelSession, w: wm.WindowInfo): boolean {
   if (isHelperWindow(s, w)) return titleNamesGame(s, w)
   if (!s.installGameId || s.store !== 'Epic Games') return true
-  return !!findEpicCancel(w.hwnd)
+  if (findEpicCancel(w.hwnd)) return true
+  // Pas de boîte « Installer », mais Epic attend le JOUEUR (se connecter, accepter quelque chose, une erreur…) :
+  // sa fenêtre ne bouge plus et aucun autre programme n'a pris le relais. On la montre, au lieu de la laisser
+  // cachée derrière le hub jusqu'au filet de sécurité (15 s : le joueur allait la chercher derrière).
+  // (Gamer Room ne lit pas le contenu de la fenêtre : seulement ces signes, comme pour les lancements bloqués)
+  return !s.helperSeen && Date.now() - s.lastChange >= WAITS_FOR_PLAYER_MS
 }
+
+/** Fenêtre du magasin immobile depuis ce temps, sans boîte « Installer » : elle attend le joueur (ms) */
+const WAITS_FOR_PLAYER_MS = 3_000
 
 /** Un launcher d'éditeur qui démarre peut être long (Ubisoft Connect : ~10 s) : filet de sécurité plus long */
 const HELPER_MAX_COVERED_MS = 30_000
@@ -773,9 +927,7 @@ function watchLateWindow(old: PanelSession): void {
         waitFirst: old.waitNext,
         waitNext: old.waitNext
       }
-      void coverScreen({ mode: 'launcher', game: old.game ?? null }).then(() => {
-        if (!session) openPanel(request)
-      })
+      openPanel(request)
     } catch (error) {
       clearInterval(timer)
       console.error('[launcher-panel] Erreur en guettant une fenêtre en retard', error)
@@ -803,6 +955,7 @@ function rememberAppearances(s: PanelSession, windows: wm.WindowInfo[]): void {
     if (s.firstSeen.has(h) || s.before.has(h)) continue
     s.firstSeen.set(h, Date.now())
     s.appeared.add(h)
+    if (isHelperWindow(s, w)) s.helperSeen = true
     console.log(`[launcher-panel] Nouvelle fenêtre : "${w.title}"`)
   }
   // Une fenêtre « d'avant » qui a été cachée n'est plus « d'avant » : si elle revient, c'est pour nous
@@ -819,6 +972,9 @@ function rememberAppearances(s: PanelSession, windows: wm.WindowInfo[]): void {
  *    cours », voir isWorthShowing). Ubisoft Connect l'ouvre parfois au même instant que sa grande fenêtre
  *    principale, qui était choisie (la plus grande) ; et elle ne doit pas être remplacée ensuite.
  */
+/** Deux fenêtres apparues à moins de SAME_TIME_MS d'écart sont venues « en même temps » (voir pickWindow) */
+const SAME_TIME_MS = 1_500
+
 function pickWindow(s: PanelSession, windows: wm.WindowInfo[]): wm.WindowInfo | null {
   const area = (w: wm.WindowInfo): number => (w.rect.right - w.rect.left) * (w.rect.bottom - w.rect.top)
   const namesGame = (w: wm.WindowInfo): boolean => isHelperWindow(s, w) && titleNamesGame(s, w)
@@ -830,12 +986,16 @@ function pickWindow(s: PanelSession, windows: wm.WindowInfo[]): wm.WindowInfo | 
     if (seen === undefined) continue // (fenêtre « d'avant », ignorée)
     if (s.lastShownAt && seen <= s.lastShownAt && h !== current) continue
     const game = namesGame(w)
+    // (« En même temps » : à moins de SAME_TIME_MS. Steam ouvre « Installer » puis sa grande fenêtre un peu après,
+    // parfois à la vérification suivante : la grande, « plus récente », était montrée à la place d'« Installer »)
+    const sameTime = !!best && Math.abs(seen - best.seen) <= SAME_TIME_MS
     const better =
       !best ||
       (game && !best.game) ||
       (game === best.game &&
-        (seen > best.seen ||
-          (seen === best.seen && (s.prefer === 'small' ? area(w) < area(best.w) : area(w) > area(best.w)))))
+        (sameTime
+          ? s.prefer === 'small' ? area(w) < area(best.w) : area(w) > area(best.w)
+          : seen > best.seen))
     if (better) best = { w, seen, game }
   }
   return best?.w ?? null
@@ -945,8 +1105,6 @@ function keepHubAboveProgram(s: PanelSession): void {
   if (foreground === null) return
   const wanted = pid === process.pid || s.programPids.has(pid)
   if (wanted === s.hubTopmost) return
-  // Le rideau couvre l'écran : le hub ne doit surtout pas passer devant lui (on attend qu'il se lève)
-  if (wanted && s.covered) return
   const hub = hostHwnd(s)
   if (wanted) {
     wm.setTopmost(hub, true)
@@ -974,7 +1132,7 @@ function inGamerRoom(s: PanelSession): boolean {
  */
 let escapeRegistered = false
 function updateEscapeShortcut(s: PanelSession | null): void {
-  const wanted = !!s && s.canClose && !s.covered && inGamerRoom(s)
+  const wanted = !!s && s.canClose && inGamerRoom(s)
   if (wanted === escapeRegistered) return
   if (wanted) escapeRegistered = globalShortcut.register('Escape', () => closeLauncherPanel())
   else {
@@ -1032,6 +1190,21 @@ function place(s: PanelSession): void {
   const top = Math.round((s.slot.top + s.slot.bottom - height) / 2)
   wm.moveWindowOnTop(s.current.hwnd, left, top)
   s.expected = wm.getWindowScreenRect(s.current.hwnd)
+  dressWindow(s)
+}
+
+/**
+ * Le masque habille la fenêtre montrée (bande du haut à la place de sa barre de titre, coins arrondis, voir
+ * panelMask.ts), ou disparaît quand il n'y en a pas.
+ */
+function dressWindow(s: PanelSession): void {
+  if (s.revealing || s.recovering) return // (revealWindow et recover s'en occupent)
+  if (s.current && s.expected && !s.covered) showPanelMask(maskTargetOf(s, s.current))
+  else hidePanelMask()
+}
+
+function maskTargetOf(s: PanelSession, w: wm.WindowInfo): MaskTarget {
+  return { hwnd: w.hwnd, title: s.title, exePath: pathOf(w.pid), canClose: s.canClose }
 }
 
 /** La fenêtre quitte le panneau : plus « toujours au-dessus » (rideau), rangée derrière ou laissée devant. */
@@ -1284,10 +1457,15 @@ function sendState(s: PanelSession): void {
     canDetach: s.canDetach,
     phase: s.current ? 'embedded' : 'waiting',
     width: rect ? rect.right - rect.left : 0,
-    height: rect ? rect.bottom - rect.top : 0
+    height: rect ? rect.bottom - rect.top : 0,
+    frameTop: s.current ? maskFrameTop(s.current.hwnd) : 0,
+    titleBar: s.current ? maskTitleBar(s.current.hwnd) : 0,
+    shown: !!s.current && !s.covered,
+    ready: s.ready,
+    snapshot: s.snapshot
   })
 }
 
 function closedState(): LauncherPanelState {
-  return { open: false, title: '', store: '', canClose: true, canDetach: false, phase: 'waiting', width: 0, height: 0 }
+  return { open: false, title: '', store: '', canClose: true, canDetach: false, phase: 'waiting', width: 0, height: 0, frameTop: 0, titleBar: 0, shown: false, ready: false, snapshot: null }
 }
