@@ -3112,3 +3112,245 @@ html.window-open .details {
 .morph-ghost::before {
   animation: none !important;
 }
+
+/* ---------- Fenêtre « Nouveautés » (NewsPanel.tsx, NewsCards.tsx, NewsReader.tsx) ---------- */
+
+/* Grande fenêtre, de hauteur fixe : changer d'onglet ne la fait pas sauter */
+.news-modal {
+  width: min(1280px, 94vw);
+  height: 88vh;
+}
+
+/* Lecteur ouvert : la page web prend toute la place, la fenêtre ne défile plus elle-même */
+.news-modal-reading .modal-body {
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.news-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.news-tabs {
+  flex: 1;
+  margin-bottom: 0;
+}
+
+.news-refresh {
+  white-space: nowrap;
+}
+
+.news-updated {
+  margin: 8px 4px 14px;
+}
+
+.news-empty {
+  padding: 24px 4px;
+  font-size: 14px;
+}
+
+.news-body .form-section {
+  margin: 18px 0 12px;
+}
+
+/* Cartes de jeux : une grille qui s'adapte à la largeur */
+.news-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 16px;
+}
+
+.news-card,
+.news-article {
+  display: flex;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: var(--radius-card);
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  transition:
+    background 0.35s var(--ease-soft),
+    border-color 0.35s var(--ease-soft),
+    transform 0.35s var(--ease-soft),
+    box-shadow 0.35s var(--ease-soft);
+}
+
+.news-card {
+  flex-direction: column;
+}
+
+.news-card:hover,
+.news-card:focus-visible,
+.news-article:hover,
+.news-article:focus-visible,
+.pad-mode .modal .news-card:focus,
+.pad-mode .modal .news-article:focus {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(var(--accent-rgb), 0.6);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  transform: translateY(-3px);
+  outline: none;
+}
+
+/* Image des magasins (format bannière 460 × 215) */
+.news-card-image {
+  aspect-ratio: 460 / 215;
+  background: rgba(0, 0, 0, 0.3);
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+.news-card-image img,
+.news-article-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.news-card-text {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px 14px;
+}
+
+.news-card-name {
+  font-size: 15px;
+  font-weight: 450;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.news-card-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 13px;
+}
+
+/* « -70 % », « Gratuit » : pastille de la couleur de la palette */
+.news-badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--bg);
+  font-weight: 600;
+}
+
+.news-badge-soon {
+  background: rgba(var(--accent-rgb), 0.18);
+  color: var(--accent);
+}
+
+.news-old-price {
+  color: var(--muted);
+}
+
+.news-price {
+  font-weight: 500;
+}
+
+.news-when {
+  color: var(--muted);
+}
+
+/* Actus : une liste d'articles, image à gauche */
+.news-articles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(520px, 1fr));
+  gap: 14px;
+}
+
+.news-article {
+  flex-direction: row;
+  min-height: 130px;
+}
+
+.news-article-image {
+  flex: 0 0 210px;
+  background: rgba(0, 0, 0, 0.3);
+}
+
+.news-article-text {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 16px;
+  min-width: 0;
+}
+
+.news-article-meta {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.news-article-title {
+  font-size: 16px;
+  font-weight: 450;
+  line-height: 1.3;
+}
+
+.news-article-summary {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* Lecteur : une barre, puis la place où le main pose la page web (main/news/newsReader.ts) */
+.news-reader {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 1;
+  min-height: 0;
+}
+
+.news-reader-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.news-reader-title {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 15px;
+}
+
+.news-reader-loading {
+  color: var(--accent);
+  font-size: 13px;
+}
+
+.news-reader-slot {
+  flex: 1;
+  min-height: 0;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.3);
+  display: grid;
+  place-items: center;
+}

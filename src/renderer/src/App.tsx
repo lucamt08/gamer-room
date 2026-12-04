@@ -14,6 +14,7 @@ import SettingsPanel from './components/SettingsPanel'
 import UpdateBanner from './components/UpdateBanner'
 import { usePaintAck } from './usePaintAck'
 import PcImport from './components/PcImport'
+import NewsPanel from './components/NewsPanel'
 import GameDetails from './components/GameDetails'
 import LibraryManager from './components/LibraryManager'
 import FpsCounter from './components/FpsCounter'
@@ -96,6 +97,7 @@ type ModalState =
   | { kind: 'cover'; gameId: string; results?: SgdbGame[] }
   | { kind: 'settings' }
   | { kind: 'pc' }
+  | { kind: 'news' } // « Nouveautés » : promos, jeux gratuits, sorties, actus (NewsPanel.tsx)
   | { kind: 'manage'; initialChecked?: string[] } // « Gérer la bibliothèque » (suppression en masse)
   | { kind: 'search'; withKeyboard: boolean } // « Rechercher un jeu » (clavier virtuel tout de suite à la manette)
 
@@ -135,6 +137,8 @@ export default function App() {
 
   const shelfRef = useRef<HTMLDivElement>(null)
   const modalRef = useRef<HTMLDivElement>(null)
+  // La fenêtre Nouveautés reçoit les actions avant la navigation normale (son lecteur d'articles : voir NewsPanel.tsx)
+  const newsActionRef = useRef<((action: NavAction) => boolean) | null>(null)
   const detailsRef = useRef<HTMLDivElement>(null)
 
   // Écran de lancement (LaunchIntro.tsx) : l'animation de l'ouverture du hub. Il couvre aussi le temps que la
@@ -470,6 +474,9 @@ export default function App() {
       case 'pc':
         setModal({ kind: 'pc' })
         break
+      case 'news':
+        setModal({ kind: 'news' })
+        break
       case 'grid':
         setGrid(!gridMode)
         break
@@ -549,6 +556,8 @@ export default function App() {
 
     // 1. Une modale est ouverte : la navigation se fait dedans
     if (modal) {
+      // Nouveautés : son lecteur d'articles prend d'abord les actions (haut / bas défilent, B revient à la liste)
+      if (modal.kind === 'news' && newsActionRef.current?.(action)) return
       // Tab : champ suivant (effet normal). LB / RB, Page préc. / suiv. : onglet précédent / suivant (Paramètres)
       if ((action === 'prevLibrary' || action === 'nextLibrary') && key === 'Tab') return false
       if (action === 'search') return
@@ -1172,6 +1181,7 @@ export default function App() {
       )}
       {modal?.kind === 'settings' && <SettingsPanel ref={modalRef} onClose={() => setModal(null)} onSaved={applySettings} />}
       {modal?.kind === 'pc' && <PcImport ref={modalRef} onClose={() => setModal(null)} onAdded={onImported} />}
+      {modal?.kind === 'news' && <NewsPanel ref={modalRef} onClose={() => setModal(null)} actionRef={newsActionRef} />}
       {modal?.kind === 'search' && (
         <SearchPanel
           ref={modalRef}

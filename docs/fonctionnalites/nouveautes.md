@@ -1,0 +1,65 @@
+# Nouveautés : promos, jeux gratuits, sorties, actus
+
+**Mots-clés :** nouveautés, promos, soldes, réductions, jeux gratuits, Epic, Steam, sorties, à venir, actus,
+articles, flux RSS, lecteur, WebContentsView, news, prix, monnaie
+
+**Fichiers :**
+[news.ts](../../src/main/news/news.ts) ·
+[steamNews.ts](../../src/main/news/steamNews.ts) ·
+[epicFree.ts](../../src/main/news/epicFree.ts) ·
+[gamingArticles.ts](../../src/main/news/gamingArticles.ts) ·
+[newsReader.ts](../../src/main/news/newsReader.ts) ·
+[httpJson.ts](../../src/main/httpJson.ts) ·
+[NewsPanel.tsx](../../src/renderer/src/components/NewsPanel.tsx) ·
+[NewsCards.tsx](../../src/renderer/src/components/NewsCards.tsx) ·
+[NewsReader.tsx](../../src/renderer/src/components/NewsReader.tsx) ·
+[TopBar.tsx](../../src/renderer/src/components/TopBar.tsx)
+
+## En une phrase
+
+Un bouton **Nouveautés** dans la barre du haut ouvre une fenêtre qui montre ce qui se passe en ce moment dans le
+jeu vidéo, sans quitter Gamer Room.
+
+## Ce que voit le joueur
+
+Quatre onglets (**LB / RB** à la manette pour en changer) :
+
+| Onglet | Contenu |
+| --- | --- |
+| Promos Steam | Les meilleures ventes en réduction, avec le prix dans **sa monnaie** |
+| Gratuits Epic | Les jeux offerts cette semaine, et ceux de la semaine prochaine |
+| Sorties | Les jeux attendus sur Steam, puis les sorties récentes populaires |
+| Actus | Les derniers articles de sites de jeux vidéo en français |
+
+La croix / le stick choisissent une carte, **A** l'ouvre, **B** ferme. Un jeu **Steam** s'ouvre sur sa page dans
+Steam, dans le [panneau des fenêtres](./panneau-des-fenetres.md) (on peut l'acheter avec son compte) ; si Steam n'est
+pas installé, sa page web s'affiche dans le lecteur. Un jeu **Epic** ou un **article** s'ouvre dans le **lecteur**,
+au milieu de la fenêtre : haut / bas font défiler la page, **B** revient à la liste.
+
+## Comment ça marche
+
+- **Les infos** viennent d'adresses publiques, sans clé ni compte : la recherche du magasin Steam, la liste des
+  jeux offerts d'Epic, et les flux RSS de Jeuxvideo.com, Gamekult et Gameblog. Le pays vient de Windows : prix et
+  promos sont ceux du joueur. Les jeux pour adultes et les DLC sont écartés.
+- **Un seul paquet** : [news.ts](../../src/main/news/news.ts) rassemble tout et le garde **15 minutes** en
+  mémoire (rouvrir est instantané). Une partie qui échoue (site en panne, pas d'Internet) donne une liste vide : le
+  reste s'affiche quand même. Si tout est vide, rien n'est gardé : on réessaie à l'ouverture suivante.
+- **Le lecteur** est une petite page web posée dans la fenêtre du hub ([newsReader.ts](../../src/main/news/newsReader.ts)),
+  isolée de Gamer Room : pas de Node, pas de `window.api`, bac à sable, et ses propres cookies. Seules les adresses
+  `http(s)` s'ouvrent, et un lien « nouvel onglet » s'ouvre dans le même lecteur.
+- **Le chemin d'un clic** : interface (`window.api.news…`) → [preload](../../src/preload/index.ts) → canaux
+  `news:…` ([ipc.ts](../../src/main/ipc.ts)) → `main/news/`.
+
+## Pièges et choses à savoir
+
+- **Un clic à la souris dans le lecteur** donne la main à la page, et le hub ne lit plus la manette : dès qu'un
+  bouton de la manette bouge, la main est redonnée au hub. Échap dans la page = retour à la liste.
+- Ces adresses ne sont pas des interfaces officielles : elles peuvent changer. L'ancienne adresse Epic sans
+  « `.ak` » n'existe plus. Un site qui ne répond pas est simplement absent.
+- Pour **ajouter un site d'actus** : son nom et l'adresse de son flux RSS dans `FEEDS`
+  ([gamingArticles.ts](../../src/main/news/gamingArticles.ts)).
+- Les fenêtres d'autres programmes (page Steam) vont toujours dans le panneau, jamais « à l'ancienne ».
+
+## Pour aller plus loin
+
+- [Panneau des fenêtres](./panneau-des-fenetres.md) · [Navigation](./navigation.md)

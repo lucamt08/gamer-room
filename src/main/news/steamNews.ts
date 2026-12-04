@@ -1,0 +1,148 @@
+// Menu Nouveautés, partie Steam : les promos, les jeux attendus et les sorties récentes populaires.
+//
+// Deux étapes, avec les adresses publiques du magasin Steam (aucune clé, aucun compte) :
+//  1. La LISTE des jeux : la recherche du magasin (store.steampowered.com/search/results, en JSON), triée comme
+//     sur le site (« meilleures ventes en promo », « sorties à venir populaires », « nouveautés populaires »).
+//     Elle ne donne que le nom et une toute petite image, d'où on tire le numéro Steam du jeu.
+//  2. Les DÉTAILS de ces jeux en une seule demande (IStoreBrowseService/GetItems) : prix déjà écrits dans la
+//     monnaie du pays (« 17,99€ »), réduction, fin de la promo, date de sortie, et les noms des images.
+//
+// Le pays vient de Windows (app.getLocaleCountryCode) : prix et promos sont ceux du joueur, où qu'il soit.
+// Les jeux « pour adultes » (contenu sexuel, numéros 3 et 4 de Steam) et les DLC sont écartés.
+
+import { app } from 'electron'
+import type { NewsGame } from '@shared/types'
+import { getJson } from '../httpJson'
+
+/** Combien de jeux par liste */
+const LIST_SIZE = 24
+/** Classements de contenu Steam qu'on ne montre pas (3 : contenu sexuel réservé aux adultes, 4 : nudité fréquente) */
+const ADULT_DESCRIPTORS = [3, 4]
+/** Adresse de base des images du magasin (les noms de fichiers viennent de GetItems) */
+const ASSETS = 'https://shared.akamai.steamstatic.com/store_item_assets/'
+
+function country(): string {
+  return app.getLocaleCountryCode() || 'US'
+}
+
+/** Numéros Steam d'une recherche du magasin (`filter` : topsellers, popularcomingsoon, popularnew…). */
+async function searchAppIds(params: string): Promise<number[]> {
+  const url = `https://store.steampowered.com/search/results/?json=1&count=50&l=french&cc=${country()}&${params}`
+  const data = (await getJson(url)) as { items?: { logo?: string }[] } | null
+  const ids: number[] = []
+  for (const item of data?.items ?? []) {
+    // L'image ressemble à …/store_item_assets/steam/apps/1091500/…/capsule_sm_120.jpg : le numéro est dedans
+    const id = Number(/\/apps\/(\d+)\//.exec(item.logo ?? '')?.[1])
+    if (id && !ids.includes(id)) ids.push(id)
+  }
+  return ids
+}
+
+/** Ce que GetItems renvoie pour un jeu (seulement ce qu'on lit). */
+interface StoreItem {
+  appid?: number
+  type?: number // 0 = jeu, 4 = DLC…
+  name?: string
+  visible?: boolean
+  store_url_path?: string
+  content_descriptorids?: number[]
+  assets?: { asset_url_format?: string; header?: string; main_capsule?: string }
+  release?: {
+    steam_release_date?: number
+    is_coming_soon?: boolean
+    coming_soon_display?: string // date_full, date_month, date_quarter, date_year, text_comingsoon…
+    custom_release_date_message?: string
+  }
+  best_purchase_option?: {
+    formatted_final_price?: string
+    formatted_original_price?: string
+    discount_pct?: number
+    active_discounts?: { discount_end_date?: number }[]
+  }
+}
+
+/** Détails de plusieurs jeux d'un coup. */
+async function storeItems(appIds: number[]): Promise<StoreItem[]> {
+  if (appIds.length === 0) return []
+  const input = {
+    ids: appIds.map((appid) => ({ appid })),
+    context: { language: 'french', country_code: country() },
+    data_request: { include_assets: true, include_release: true }
+  }
+  const url = `https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=${encodeURIComponent(JSON.stringify(input))}`
+  const data = (await getJson(url)) as { response?: { store_items?: StoreItem[] } } | null
+  return data?.response?.store_items ?? []
+}
+
+/** Date de sortie pas précise : le texte à afficher (« décembre 2026 », « T1 2027 », « 2027 », « Prochainement »). */
+function releaseText(release: StoreItem['release']): string | null {
+  if (!release?.is_coming_soon) return null
+  if (release.custom_release_date_message) return release.custom_release_date_message
+  const date = release.steam_release_date ? new Date(release.steam_release_date * 1000) : null
+  switch (release.coming_soon_display) {
+    case 'date_full':
+      return null // date précise : l'interface l'écrit elle-même
+    case 'date_month':
+      return date ? date.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }) : null
+    case 'date_quarter':
+      return date ? `T${Math.floor(date.getMonth() / 3) + 1} ${date.getFullYear()}` : null
+    case 'date_year':
+      return date ? String(date.getFullYear()) : null
+    default:
+      return 'Prochainement'
+  }
+}
+
+/** Un jeu du magasin → une carte du menu Nouveautés (null s'il ne faut pas le montrer). */
+function toNewsGame(item: StoreItem): NewsGame | null {
+  if (!item.appid || !item.name || item.visible === false || item.type !== 0) return null
+  if (item.content_descriptorids?.some((id) => ADULT_DESCRIPTORS.includes(id))) return null
+  const file = item.assets?.header ?? item.assets?.main_capsule
+  const image = file && item.assets?.asset_url_format ? ASSETS + item.assets.asset_url_format.replace('${FILENAME}', file) : null
+  const offer = item.best_purchase_option
+  const discount = offer?.discount_pct ?? 0
+  const end = offer?.active_discounts?.[0]?.discount_end_date
+  const release = item.release
+  return {
+    id: `steam-${item.appid}`,
+    name: item.name,
+    image,
+    url: `https://store.steampowered.com/${item.store_url_path ?? `app/${item.appid}`}`,
+    steamAppId: item.appid,
+    discountPercent: discount,
+    price: offer?.formatted_final_price ?? null,
+    originalPrice: discount > 0 ? (offer?.formatted_original_price ?? null) : null,
+    endsAt: discount > 0 && end ? end * 1000 : null,
+    startsAt: release?.steam_release_date ? release.steam_release_date * 1000 : null,
+    releaseText: releaseText(release)
+  }
+}
+
+/** Une liste de jeux Steam, dans l'ordre de la recherche du magasin. */
+async function steamList(params: string, keep: (game: NewsGame) => boolean): Promise<NewsGame[]> {
+  const ids = await searchAppIds(params)
+  const items = await storeItems(ids.slice(0, LIST_SIZE * 2)) // en trop : certains sont écartés (DLC…)
+  const byId = new Map(items.map((item) => [item.appid, item]))
+  const games: NewsGame[] = []
+  for (const id of ids) {
+    const item = byId.get(id)
+    const game = item ? toNewsGame(item) : null
+    if (game && keep(game)) games.push(game)
+  }
+  return games.slice(0, LIST_SIZE)
+}
+
+/** Les promos : meilleures ventes en réduction. */
+export function steamDeals(): Promise<NewsGame[]> {
+  return steamList('specials=1&filter=topsellers', (game) => game.discountPercent > 0)
+}
+
+/** Les jeux attendus (pas encore sortis), les plus suivis d'abord. */
+export function steamComingSoon(): Promise<NewsGame[]> {
+  return steamList('filter=popularcomingsoon', () => true)
+}
+
+/** Les sorties récentes populaires. */
+export function steamNewReleases(): Promise<NewsGame[]> {
+  return steamList('filter=popularnew', (game) => !game.releaseText)
+}

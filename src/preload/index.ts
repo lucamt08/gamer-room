@@ -26,6 +26,8 @@ import type {
   PanelPadState,
   PanelSlot,
   DetectedGame,
+  NewsFeed,
+  NewsReaderState,
   UpdateStatus
 } from '@shared/types'
 
@@ -138,6 +140,21 @@ const api = {
   /** Le menu vient de s'ouvrir par-dessus le jeu. */
   onOverlayOpened: (cb: (info: OverlayInfo) => void) => listen(IPC.overlayOpened, cb),
   overlayAction: (action: OverlayAction): Promise<void> => ipcRenderer.invoke(IPC.overlayAction, action),
+
+  // --- Menu « Nouveautés » ---
+  /** Promos, jeux gratuits, sorties et actus (gardés 15 min ; `refresh` : retélécharger). */
+  getNews: (refresh = false): Promise<NewsFeed> => ipcRenderer.invoke(IPC.newsGet, refresh),
+  /** Ouvre la page d'un jeu Steam dans Steam (panneau). Renvoie 'web' si c'est impossible (Steam pas installé). */
+  openNewsGame: (steamAppId: number | undefined, name: string): Promise<'steam' | 'web'> =>
+    ipcRenderer.invoke(IPC.newsOpenGame, steamAppId, name),
+  /** Lecteur d'articles : ouvre une page web dans le hub. */
+  openNewsReader: (url: string): Promise<void> => ipcRenderer.invoke(IPC.newsReaderOpen, url),
+  setNewsReaderSlot: (slot: PanelSlot): Promise<void> => ipcRenderer.invoke(IPC.newsReaderSlot, slot),
+  /** Fait défiler la page du lecteur (pixels, positif = vers le bas). */
+  scrollNewsReader: (delta: number): Promise<void> => ipcRenderer.invoke(IPC.newsReaderScroll, delta),
+  newsReaderBack: (): Promise<void> => ipcRenderer.invoke(IPC.newsReaderBack),
+  closeNewsReader: (): Promise<void> => ipcRenderer.invoke(IPC.newsReaderClose),
+  onNewsReader: (cb: (state: NewsReaderState) => void) => listen(IPC.newsReaderState, cb),
 
   getVersion: (): Promise<string> => ipcRenderer.invoke(IPC.getVersion)
 }

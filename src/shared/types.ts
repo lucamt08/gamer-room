@@ -542,3 +542,64 @@ export interface GameInfo {
   /** Succès (jeux Steam seulement), ou null. */
   achievements: SteamAchievement[] | null
 }
+
+// --- Menu « Nouveautés » (promos, jeux gratuits, sorties, actus ; voir main/news/) ---
+
+/** Un jeu du menu Nouveautés (promo Steam, jeu gratuit Epic, sortie à venir). */
+export interface NewsGame {
+  /** Identifiant unique dans la liste (ex. « steam-1091500 », « epic-ghostrunner-2 ») */
+  id: string
+  name: string
+  /** Image en largeur (bannière du magasin), ou null */
+  image: string | null
+  /** Page du jeu sur le magasin (https://…) */
+  url: string
+  /** Numéro Steam : la page s'ouvre alors dans Steam (panneau des fenêtres) si Steam est installé */
+  steamAppId?: number
+  /** Réduction en % (0 si aucune) */
+  discountPercent: number
+  /** Prix affichés, déjà écrits par le magasin (ex. « 17,99€ ») ; null si inconnu ou pas encore en vente */
+  price: string | null
+  originalPrice: string | null
+  /** Date (ms) : fin de la promo / du jeu gratuit, ou null */
+  endsAt: number | null
+  /** Date (ms) : début du jeu gratuit (Epic, « la semaine prochaine ») ou sortie du jeu (Steam), ou null */
+  startsAt: number | null
+  /** Sortie : texte à afficher tel quel quand la date n'est pas précise (« 2027 », « T1 2027 »), sinon null */
+  releaseText: string | null
+}
+
+/** Un article d'actu (flux RSS d'un site de jeux vidéo). */
+export interface NewsArticle {
+  id: string
+  title: string
+  summary: string
+  image: string | null
+  url: string
+  /** Nom du site (« Gamekult »…) */
+  source: string
+  /** Date de publication (ms) */
+  publishedAt: number
+}
+
+/** Tout le menu Nouveautés. Une liste vide = rien trouvé ou pas d'Internet pour cette partie. */
+export interface NewsFeed {
+  steamDeals: NewsGame[]
+  epicFree: NewsGame[]
+  /** Jeux attendus sur Steam (pas encore sortis), les plus suivis d'abord */
+  comingSoon: NewsGame[]
+  /** Sorties récentes populaires sur Steam */
+  newReleases: NewsGame[]
+  articles: NewsArticle[]
+  /** Quand ces infos ont été téléchargées (ms) */
+  fetchedAt: number
+}
+
+/** Le lecteur d'articles du menu Nouveautés (main → interface). */
+export interface NewsReaderState {
+  open: boolean
+  /** Titre de la page affichée (il suit si on clique sur un lien) */
+  title: string
+  loading: boolean
+  canGoBack: boolean
+}
