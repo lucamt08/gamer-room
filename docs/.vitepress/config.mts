@@ -143,6 +143,7 @@ export default withMermaid(
             { text: '0011 · Rideau sous la fenêtre du panneau', link: '/decisions/0011-rideau-range-sous-la-fenetre-du-panneau' },
             { text: '0013 · La lave en vraie 3D', link: '/decisions/0013-lave-en-vraie-3d' },
             { text: '0014 · Nouvelle direction artistique par défaut', link: '/decisions/0014-nouvelle-direction-artistique-par-defaut' },
+            { text: '0015 · Le lancement passe par le noir', link: '/decisions/0015-lancement-qui-passe-par-le-noir' },
             { text: 'Modèle de fiche', link: '/decisions/modele' }
           ]
         },
