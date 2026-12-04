@@ -21,6 +21,9 @@ import { useKeyboard } from '../input/useKeyboard'
 import { usePaintAck } from '../usePaintAck'
 import LoadingScreen from './LoadingScreen'
 import LavaBackground from '../lava/LavaBackground'
+import { useBlurredCover } from './LaunchBackdrop'
+import LaunchSlit from './LaunchSlit'
+import { prepareBlurredCover } from '../blurredCover'
 import LauncherPanel, { useLauncherPanel } from './LauncherPanel'
 
 /** Durée du fondu de sortie du noir (comme FADE_MS de main/curtain.ts et .curtain-dark-out). */
@@ -108,7 +111,16 @@ export default function CurtainApp() {
     document.addEventListener('visibilitychange', update)
     return () => document.removeEventListener('visibilitychange', update)
   }, [])
-  const lavaDrawing = visible && !!content && !content.still && !content.dark
+  // Lancement : la jaquette floutée recouvre l'écran (LaunchBackdrop.tsx). Elle est préparée dès le clic sur « Jouer »
+  // (l'état du lancement arrive ici tout de suite), pendant l'animation du hub : prête quand le rideau apparaît.
+  const launchCoverFile = (running.running && running.game?.coverFile) || undefined
+  useEffect(() => {
+    if (launchCoverFile) void prepareBlurredCover(launchCoverFile)
+  }, [launchCoverFile])
+  const backdropFile = (content?.mode === 'launch' && game?.coverFile) || undefined
+  const backdropReady = !!useBlurredCover(backdropFile)
+  // (sous la jaquette floutée, la lave ne se voit pas : elle ne se dessine pas, la carte graphique se repose)
+  const lavaDrawing = visible && !!content && !content.still && !content.dark && !backdropReady
   const lava = (
     <div className="curtain-lava">
       <LavaBackground active={lavaDrawing} motion="normal" game={game} launching={!!content} instant warm />
@@ -119,6 +131,11 @@ export default function CurtainApp() {
     <>
       {lava}
       <LoadingScreen
+        // (nouvel écran à chaque lancement et à chaque retour). ⚠️ Clé DIFFÉRENTE de celle de LaunchSlit ci-dessous :
+        // deux éléments voisins avec la même clé, React se trompe et garde l'ancien écran (on voyait « Lancement du
+        // jeu… » et « Retour à Gamer Room… » l'un sur l'autre)
+        key={`ecran:${content.mode}:${content.game?.id ?? ''}`}
+        backdrop={backdropReady ? backdropFile : undefined}
         game={game}
         phase={phase}
         waiting={live ? running.waiting : undefined}
@@ -131,6 +148,8 @@ export default function CurtainApp() {
         onTop
         onCancel={() => (content.mode === 'launcher' ? window.api.closeLauncherPanel() : window.api.killGame())}
       />
+      {/* Lancement : l'écran commence noir, puis une fente s'ouvre au milieu (même clé : rejouée à chaque lancement) */}
+      {content.mode === 'launch' && <LaunchSlit key={`fente:${content.game?.id ?? ''}`} />}
       {shownPanel && <LauncherPanel state={shownPanel.state} closing={shownPanel.closing} />}
       {/* Noir avant que le jeu passe devant (voir CurtainContent.dark) */}
       {content.dark && <div className="curtain-dark" />}

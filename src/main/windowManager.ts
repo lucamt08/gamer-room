@@ -114,6 +114,9 @@ const dwmapi = koffi.load('dwmapi.dll')
 const DwmGetWindowAttribute = dwmapi.func(
   'int32 __stdcall DwmGetWindowAttribute(void *hwnd, uint32 attribute, _Out_ uint32 *value, uint32 size)'
 )
+const DwmSetWindowAttribute = dwmapi.func(
+  'int32 __stdcall DwmSetWindowAttribute(void *hwnd, uint32 attribute, _In_ uint32 *value, uint32 size)'
+)
 
 // --- Processus (kernel32.dll) ---
 const CreateToolhelp32Snapshot = kernel32.func('void * __stdcall CreateToolhelp32Snapshot(uint32 flags, uint32 pid)')
@@ -152,6 +155,10 @@ const GWL_EXSTYLE = -20 // index pour le "style étendu"
 const GW_OWNER = 4 // GetWindow : récupérer la fenêtre propriétaire
 const GW_HWNDPREV = 3 // GetWindow : la fenêtre juste AU-DESSUS dans la pile des fenêtres
 const DWMWA_CLOAKED = 14 // DwmGetWindowAttribute : la fenêtre est-elle « masquée » par Windows ?
+const DWMWA_WINDOW_CORNER_PREFERENCE = 33 // Windows 11 : coins arrondis ou non
+const DWMWCP_DONOTROUND = 1 // … jamais arrondis
+const DWMWA_BORDER_COLOR = 34 // Windows 11 : couleur de la fine bordure autour de la fenêtre
+const DWMWA_COLOR_NONE = 0xfffffffe // … pas de bordure du tout
 const LWA_ALPHA = 0x2 // GetLayeredWindowAttributes : la fenêtre a une transparence générale (0 à 255)
 
 // Styles de fenêtre
@@ -743,6 +750,17 @@ export function isFullyCovered(hwnd: Hwnd): boolean {
     above = GetWindow(above, GW_HWNDPREV)
   }
   return false
+}
+
+/**
+ * Windows 11 arrondit les coins des fenêtres et leur dessine une fine bordure d'1 pixel, sauf en vrai plein écran.
+ * Une fenêtre qui doit couvrir l'écran comme une image (le rideau des transitions) les perd ici : coins carrés,
+ * aucune bordure. Sans ça, on voyait une ligne grise en haut de l'écran et un coin arrondi pendant le chargement.
+ * (Sans effet sur Windows 10, qui ne les dessine pas.)
+ */
+export function removeWindowDecorations(hwnd: Hwnd): void {
+  DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, [DWMWCP_DONOTROUND], 4)
+  DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, [DWMWA_COLOR_NONE], 4)
 }
 
 /** La fenêtre se voit-elle à l'écran, sans transparence ? (visible, pas réduite, pas « masquée », opaque) */

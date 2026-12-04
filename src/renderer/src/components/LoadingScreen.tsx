@@ -11,6 +11,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import type { Game, RunningState } from '@shared/types'
 import { shouldSkipLauncher, storeName } from '@shared/launch'
 import { takeCardRect, useLaunchCard } from '../lava/lavaSync'
+import LaunchBackdrop from './LaunchBackdrop'
 
 interface Props {
   game: Game | undefined
@@ -36,6 +37,11 @@ interface Props {
    * toute l'appli), au lieu de la jaquette floutée : le fond de cet écran est donc transparent.
    */
   lava?: boolean
+  /**
+   * Rideau, au lancement : la jaquette floutée (image prête, voir blurredCover.ts) en fond sur tout l'écran, sous la
+   * jaquette nette, le titre et la barre. Le tout est découvert par la fente noire qui s'ouvre (LaunchSlit.tsx).
+   */
+  backdrop?: string
   onCancel: () => void
 }
 
@@ -75,6 +81,7 @@ export default function LoadingScreen({
   onTop,
   text,
   lava = false,
+  backdrop,
   contentKey,
   onCancel
 }: Props) {
@@ -84,7 +91,8 @@ export default function LoadingScreen({
   useLayoutEffect(() => {
     const img = cardImage.current
     const from = takeCardRect()
-    if (!img || !from || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    // (lancement sur la jaquette floutée : la carte du hub s'est envolée, celle-ci est déjà à sa place sous le noir)
+    if (!img || !from || backdrop || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     const to = img.getBoundingClientRect()
     if (to.width < 10) return
     const dx = from.left - to.left
@@ -113,6 +121,7 @@ export default function LoadingScreen({
       role="status"
       aria-live="polite"
     >
+      {backdrop && <LaunchBackdrop coverFile={backdrop} />}
       {/* Fond : la jaquette floutée et agrandie */}
       {!lava && coverUrl && <div className="loading-bg" style={{ backgroundImage: `url("${coverUrl}")` }} />}
 

@@ -172,8 +172,11 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   Le rideau n'y devient JAMAIS transparent : une fenêtre de jeu neuve est souvent vide et laisse voir derrière
   (fondu au noir puis jeu, `docs/decisions/0009-…`).
   Ne jamais faire apparaître / disparaître le hub ou le jeu d'un coup : Windows remontre la DERNIÈRE image d'une
-  fenêtre qui réapparaît (flash). `CalculateNativeWinOcclusion` est coupé (`index.ts`) pour que le hub se redessine
-  sous le rideau.
+  fenêtre qui réapparaît (flash ; vaut aussi pour le menu en jeu : opacité 0 jusqu'au paintAck). `CalculateNativeWinOcclusion` est coupé (`index.ts`) pour que le hub se redessine
+  sous le rideau. Lancement : le hub passe la main au rideau sur du NOIR absolu (durées : `shared/launchTimeline.ts`),
+  jamais en synchronisant deux laves (`docs/decisions/0015-…`). Rideau : `thickFrame: false` (sinon ligne d'1 px en
+  haut) ; ne pas le « recaler » en pixels (les 8 px en trop sont des bordures invisibles). Clés React distinctes
+  entre éléments voisins de `CurtainApp.tsx` (sinon l'ancien écran reste affiché).
 - **Bouclier** : pendant un lancement, le rideau est « toujours au-dessus » via `wm.setTopmost` (`setShield`), JAMAIS
   `setAlwaysOnTop` d'Electron. Les launchers s'ouvrent derrière ; bouton « Afficher le launcher ». Sans bouclier, un
   launcher qui passe devant est remis derrière une fois par fenêtre (`keepHubInFront`). Fenêtres de Steam =

@@ -22,12 +22,18 @@ interface Props {
   instant?: boolean
   /** Dessine une image minuscule dès la création : la carte graphique prépare le shader à l'avance (rideau caché). */
   warm?: boolean
+  /** Fin de l'animation de lancement (hub) : la lave se disperse vers les bords jusqu'au noir absolu. */
+  disperse?: boolean
 }
 
-/** Après avoir reçu la lave embrasée de l'autre fenêtre, le hub la garde ainsi un instant, puis elle se calme (ms). */
-const BURST_MS = 1500
+/**
+ * Après avoir reçu la lave embrasée de l'autre fenêtre, le hub la garde ainsi un instant, puis elle se calme (ms).
+ * Juste le temps que le rideau se lève par-dessus (dessin + fondu de 0,22 s) : la lave du hub est alors encore
+ * identique à celle du rideau. Avant, 1,5 s : la lave restait embrasée trop longtemps au retour dans le hub.
+ */
+const BURST_MS = 350
 
-export default function LavaBackground({ active, motion, game, launching: launchingProp, instant = false, warm = false }: Props) {
+export default function LavaBackground({ active, motion, game, launching: launchingProp, instant = false, warm = false, disperse = false }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const rendererRef = useRef<LavaRenderer | null>(null)
   // Lave reçue de l'autre fenêtre (main/lavaSync.ts) : mêmes gouttes, même énergie, couleurs de la jaquette tout de
@@ -62,8 +68,9 @@ export default function LavaBackground({ active, motion, game, launching: launch
       (state) => {
         snapNext.current = true
         rendererRef.current?.applyState(state)
-        // Couleur de la jaquette donnée par le hub : le rideau l'a tout de suite (sans attendre de lire l'image)
-        if (state.color && instant) rendererRef.current?.setLaunchColor(state.color, true)
+        // Couleur de la jaquette donnée par l'autre fenêtre : prise tout de suite (sans attendre de lire l'image).
+        // Le hub aussi (retour d'une partie, menu PS) : il a alors exactement la lave du rideau, puis se calme
+        if (state.color) rendererRef.current?.setLaunchColor(state.color, true)
         if (state.energy > 0.5) {
           setBurst(true)
           clearTimeout(timer)
@@ -79,6 +86,7 @@ export default function LavaBackground({ active, motion, game, launching: launch
 
   useEffect(() => rendererRef.current?.setActive(active), [active])
   useEffect(() => rendererRef.current?.setMotion(motion), [motion])
+  useEffect(() => rendererRef.current?.setDisperse(disperse), [disperse])
   useEffect(() => rendererRef.current?.setEnergy(launching ? 1 : 0, instant), [launching, instant])
 
   // Teinte du jeu choisi (attend un peu : en défilant vite, on ne recalcule pas chaque jaquette)

@@ -183,6 +183,8 @@ export class ShelfScene {
   /** Lancement d'un jeu : 0 = étagère normale, 1 = les autres cartes sont parties, celle du jeu est sur la gauche (setLaunching). */
   private launch = new Tween(0, 1000, SMOOTH)
   private launchMove = { dx: 0, dy: 0, scale: 1 }
+  /** La carte du centre est cachée (elle s'envole, voir setSelectedHidden). */
+  private selectedHidden = false
   private gridOn = false
   /** Place de chaque jeu dans le mur : slotOf[numéro du jeu] = numéro de sa case (0 = en haut à gauche). */
   private slotOf: number[] = []
@@ -536,6 +538,16 @@ export class ShelfScene {
     }
     this.wake(1200)
     this.launch.set(on ? 1 : 0, now)
+  }
+
+  /**
+   * Cache (true) ou remontre (false) la carte du jeu du centre. Au lancement, elle s'envole vers le haut : c'est une
+   * image posée par-dessus (Shelf.tsx) qui le fait, car la carte 3D serait coupée net au bord du dessin de l'étagère.
+   */
+  setSelectedHidden(hidden: boolean): void {
+    if (hidden === this.selectedHidden) return
+    this.selectedHidden = hidden
+    this.wake(300)
   }
 
   /** Passe au mur de jaquettes (true) ou revient au carrousel (false), avec l'animation. */
@@ -1073,6 +1085,7 @@ export class ShelfScene {
       const inCarousel = dist <= MAX_VISIBLE_DISTANCE + 1
       const inGrid = rowOnScreen > -1.2 && rowOnScreen < grid.visibleRows + 0.2
       item.root.visible = z <= 0.001 ? inCarousel : z >= 0.999 ? inGrid : inCarousel || inGrid
+      if (this.selectedHidden && index === this.selected) item.root.visible = false
       if (!item.root.visible) return
       const selected = item.selectedAt >= 0
       // Entre le centre et la 1re place de côté (|écart| < 1), on passe en douceur de l'un à l'autre
