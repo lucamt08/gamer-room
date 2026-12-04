@@ -4,6 +4,7 @@
 // Dessin en pleine résolution (bords des gouttes nets), réduite tout seul si la carte graphique n'arrive pas à
 // suivre (voir `adapt`), et arrêt complet quand le hub n'est pas à l'écran (pendant une partie, autre fenêtre devant).
 
+import { LAUNCH_TIMELINE } from '@shared/launchTimeline'
 import { LAVA_FRAGMENT, LAVA_VERTEX } from './lavaShader'
 
 type Rgb = [number, number, number]
@@ -30,7 +31,7 @@ const SLOW_FRAME_MS = 1000 / 45
 const MAX_FPS = 60
 const DRAW_INTERVAL_MS = 1000 / MAX_FPS
 
-const UNIFORMS = ['R', 'T', 'E', 'TA', 'C0', 'C1', 'C2', 'C3', 'BG', 'TINT', 'LG'] as const
+const UNIFORMS = ['R', 'T', 'E', 'D', 'TA', 'C0', 'C1', 'C2', 'C3', 'BG', 'TINT', 'LG'] as const
 
 /** '#ff7a45' → [1, 0.48, 0.27] (couleur pour la carte graphique, de 0 à 1). */
 function toGl(hex: string): Rgb {
@@ -64,6 +65,14 @@ export class LavaRenderer {
   private base = { colors: [] as Rgb[], bg: [0, 0, 0] as Rgb, glow: [0, 0, 0] as Rgb }
   private tintWanted = 0
   private launchColor: Rgb | null = null
+  /** Fin de l'animation de lancement : la lave se disperse (0 → 1 en DISPERSE_MS) jusqu'au noir absolu. */
+  private disperse = 0
+  private dispersing = false
+  /**
+   * La lave redescend d'un lancement (couleurs du jeu → thème, gouttes géantes → normales) : plus vite que les
+   * changements de tous les jours (teinte du jeu choisi), sinon le retour au hub traînait plusieurs secondes.
+   */
+  private calming = false
 
   // Valeurs visées, et valeurs actuelles qui glissent vers elles
   private target = { colors: [] as Rgb[], bg: [0, 0, 0] as Rgb, glow: [0, 0, 0] as Rgb, tint: [1, 1, 1] as Rgb, tintAmount: 0, energy: 0 }
@@ -166,6 +175,8 @@ export class LavaRenderer {
    * ou null pour revenir à la palette du thème.
    */
   setLaunchColor(rgb: Rgb | null, instant = false): void {
+    // Fin d'un lancement (retour au hub, menu pendant la partie) : la lave revient au calme plus vite (voir step)
+    if (!rgb && this.launchColor) this.calming = true
     this.launchColor = rgb ? (rgb.map((v) => v / 255) as Rgb) : null
     this.applyTargets()
     // instant : pas de glissement (le rideau apparaît déjà « embrasé », dans la suite du hub)
@@ -206,6 +217,19 @@ export class LavaRenderer {
     this.target.energy = energy
     if (instant) {
       this.now.energy = energy
+      this.dirty = true
+    }
+    this.wake()
+  }
+
+  /**
+   * Fin du lancement (true) : les gouttes filent vers les bords et tout s'éteint jusqu'au noir absolu
+   * (voir shared/launchTimeline.ts). false : la lave revient tout de suite (le hub est alors caché derrière le rideau).
+   */
+  setDisperse(on: boolean): void {
+    this.dispersing = on
+    if (!on && this.disperse !== 0) {
+      this.disperse = 0
       this.dirty = true
     }
     this.wake()
@@ -292,18 +316,25 @@ export class LavaRenderer {
   /** Fait avancer le temps et glisser les valeurs. Renvoie true s'il faut continuer à animer. */
   private step(dt: number): boolean {
     const { now, target } = this
-    // Les couleurs glissent plus vite pendant un lancement (la lave « s'embrase » en une ou deux secondes)
-    const k = 1 - Math.exp(-dt * (this.launchColor ? 3.2 : 1.2))
+    // Les couleurs glissent plus vite pendant un lancement (la lave « s'embrase » en une ou deux secondes), et au
+    // retour d'un lancement (elle se calme en ~1,5 s)
+    const k = 1 - Math.exp(-dt * (this.launchColor ? 3.2 : this.calming ? 2.3 : 1.2))
     now.colors = now.colors.map((c, i) => c.map((v, j) => approach(v, target.colors[i][j], k)) as Rgb)
     now.bg = now.bg.map((v, j) => approach(v, target.bg[j], k)) as Rgb
     now.glow = now.glow.map((v, j) => approach(v, target.glow[j], k)) as Rgb
     now.tint = now.tint.map((v, j) => approach(v, target.tint[j], k * 0.6)) as Rgb
     now.tintAmount = approach(now.tintAmount, target.tintAmount, k * 0.6)
-    now.energy = approach(now.energy, target.energy, 1 - Math.exp(-dt * 2.5))
+    now.energy = approach(now.energy, target.energy, 1 - Math.exp(-dt * (this.calming ? 3.2 : 2.5)))
+    // Revenue au calme : les changements reprennent leur lenteur habituelle
+    if (this.calming && now.energy < 0.01 && now.colors.every((c, i) => c.every((v, j) => Math.abs(v - target.colors[i][j]) < 0.004))) {
+      this.calming = false
+    }
+    const dispersingNow = this.dispersing && this.disperse < 1
+    if (dispersingNow) this.disperse = Math.min(1, this.disperse + (dt * 1000) / LAUNCH_TIMELINE.DISPERSE_MS)
 
     if (this.motion === 'still') {
       // Fond fixe : on dessine seulement tant que les couleurs changent encore
-      const settling = Math.abs(now.tintAmount - target.tintAmount) > 0.002 || Math.abs(now.energy - target.energy) > 0.002 ||
+      const settling = dispersingNow || Math.abs(now.tintAmount - target.tintAmount) > 0.002 || Math.abs(now.energy - target.energy) > 0.002 ||
         now.colors.some((c, i) => c.some((v, j) => Math.abs(v - target.colors[i][j]) > 0.002))
       return settling
     }
@@ -321,6 +352,7 @@ export class LavaRenderer {
     gl.uniform2f(u.R, this.canvas.width, this.canvas.height)
     gl.uniform1f(u.T, this.time)
     gl.uniform1f(u.E, this.now.energy)
+    gl.uniform1f(u.D, this.disperse)
     gl.uniform1f(u.TA, this.now.tintAmount)
     gl.uniform3fv(u.C0, this.now.colors[0])
     gl.uniform3fv(u.C1, this.now.colors[1])

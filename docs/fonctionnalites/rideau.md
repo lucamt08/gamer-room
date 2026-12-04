@@ -1,7 +1,8 @@
 # Le rideau des transitions
 
 **Mots-clés :** curtain, transition, fondu, écran de chargement, Retour à Gamer Room, flash, clignotement,
-bureau visible, vieille image, paintAck, c'est dessiné, écran d'accueil, splash, Riot, toujours au-dessus
+bureau visible, vieille image, paintAck, c'est dessiné, écran d'accueil, splash, Riot, toujours au-dessus,
+animation de lancement, envol de la jaquette, dispersion de la lave, noir, fente, jaquette floutée, téléportation
 
 **Fichiers :**
 [curtain.ts](../../src/main/curtain.ts) ·
@@ -11,7 +12,13 @@ bureau visible, vieille image, paintAck, c'est dessiné, écran d'accueil, splas
 [CurtainApp.tsx](../../src/renderer/src/components/CurtainApp.tsx) ·
 [LoadingScreen.tsx](../../src/renderer/src/components/LoadingScreen.tsx) ·
 [gameLauncher.ts](../../src/main/gameLauncher.ts) ·
-[index.ts](../../src/main/index.ts)
+[index.ts](../../src/main/index.ts) ·
+[launchTimeline.ts](../../src/shared/launchTimeline.ts) ·
+[LaunchFlyAway.tsx](../../src/renderer/src/components/LaunchFlyAway.tsx) ·
+[LaunchBlack.tsx](../../src/renderer/src/components/LaunchBlack.tsx) ·
+[LaunchSlit.tsx](../../src/renderer/src/components/LaunchSlit.tsx) ·
+[LaunchBackdrop.tsx](../../src/renderer/src/components/LaunchBackdrop.tsx) ·
+[blurredCover.ts](../../src/renderer/src/blurredCover.ts)
 
 ## En une phrase
 
@@ -21,8 +28,11 @@ du hub au jeu (et inversement). Derrière lui, il peut se passer n'importe quoi 
 
 ## Ce que voit le joueur
 
-- Au lancement : un fondu vers l'écran de chargement (jaquette du jeu en fond), puis un fondu au **noir**, et le
-  jeu apparaît sur ce noir.
+- Au lancement, dans le hub : la lave s'embrase aux couleurs du jeu, la jaquette va à gauche, **frémit**, puis
+  **s'envole** vers le haut pendant que la lave **se disperse** vers les bords, jusqu'au **noir absolu**.
+- Puis, sur ce même noir, une **fente horizontale** s'ouvre au milieu de l'écran et découvre l'écran de chargement
+  (la jaquette **floutée** en fond, la jaquette nette, le titre, la barre).
+- Le jeu prêt : un fondu au **noir**, et le jeu apparaît sur ce noir.
 - À la fin : « Retour à Gamer Room… », puis un fondu vers l'étagère.
 - Jamais : le bureau, une vieille image de l'étagère, un launcher qui apparaît une seconde.
 
@@ -54,6 +64,34 @@ sequenceDiagram
     R->>R: se lève (fondu)
     Note over H: Le joueur voit l'étagère
 ```
+
+### L'animation de lancement : du hub au rideau sur du noir
+
+Le hub et le rideau sont deux fenêtres, chacune avec **sa propre lampe à lave**. Une lave qui bouge ne peut pas
+être identique dans les deux au même instant : on voyait la lave « se téléporter » au passage. Le passage se fait
+donc sur une image **fixe et identique** des deux côtés, le noir absolu
+([décision 0015](../decisions/0015-lancement-qui-passe-par-le-noir.md)).
+
+Le déroulé, compté depuis le clic sur « Jouer » (toutes les durées sont dans
+[launchTimeline.ts](../../src/shared/launchTimeline.ts) : pour changer le rythme, c'est là) :
+
+| Moment | Où | Ce qui se passe |
+| --- | --- | --- |
+| 0 → 1 s | Hub | La lave s'embrase, les autres cartes sortent, la jaquette va à gauche (`ShelfScene.setLaunching`) |
+| 1,05 s | Hub | La carte 3D est remplacée par son **image**, posée pile au même endroit, qui **frémit** 0,5 s puis **s'envole** ([LaunchFlyAway.tsx](../../src/renderer/src/components/LaunchFlyAway.tsx)) |
+| 1,55 s | Hub | La lave **se disperse** : chaque goutte file vers le bord le plus proche, tout s'éteint (valeur `D` du [shader](../../src/renderer/src/lava/lavaShader.ts)) |
+| 2,15 s | Hub | Un voile **noir absolu** finit de tout recouvrir ([LaunchBlack.tsx](../../src/renderer/src/components/LaunchBlack.tsx)) |
+| 2,6 s | Rideau | Le rideau apparaît **sur le même noir** (`IGNITION_MS` dans `gameLauncher.ts`) |
+| + 0,3 s | Rideau | La **fente** s'ouvre en 1 s ([LaunchSlit.tsx](../../src/renderer/src/components/LaunchSlit.tsx)) |
+
+Pourquoi une **image** de la carte qui s'envole, et pas la carte 3D ? Le dessin de l'étagère (son canvas) ne couvre
+pas tout l'écran : la carte serait coupée net en sortant par le haut.
+
+Le fond de l'écran de chargement est la jaquette **floutée** ([blurredCover.ts](../../src/renderer/src/blurredCover.ts)) :
+elle est dessinée dans une **petite** image au format de l'écran (320 px de large), floutée, puis étirée. Très
+floue, elle n'a plus de détails : agrandie, elle ne paraît pas pixelisée, et la carte graphique n'a presque rien à
+faire. Le rideau la prépare dès le clic sur « Jouer » (il reçoit l'état du lancement), pendant l'animation du hub.
+Sous elle, la lave du rideau ne se dessine pas.
 
 ### Exemple : du chargement au jeu (et retour)
 
@@ -122,6 +160,15 @@ fenêtre apparaît : tant que le rideau couvre l'écran, ces écrans d'accueil s
 - Pour mettre le rideau « toujours au-dessus », on passe par Windows directement (`wm.setTopmost`), **pas** par
   `setAlwaysOnTop` d'Electron : celui-ci faisait apparaître toutes les fenêtres du PC une seconde.
 - Le « Retour à Gamer Room… » du hub (dans `App.tsx`) est **identique** à celui du rideau : le fondu ne se voit pas.
+- **Une ligne d'1 pixel en haut de l'écran** pendant le chargement (et 8 pixels de bordure invisible autour) :
+  c'était le « cadre épais » qu'Electron garde aux fenêtres sans cadre sous Windows. Le rideau est donc créé avec
+  `thickFrame: false`, et Windows 11 ne lui dessine ni coins arrondis ni bordure (`wm.removeWindowDecorations`).
+  Essai écarté : « recaler » le rideau en pixels réels. Ces 8 pixels sont des bordures **invisibles** : le rideau
+  était déjà bien placé, et le recaler l'a rétréci de 8 pixels (bande à gauche).
+- **Deux écrans de chargement l'un sur l'autre** (« Lancement du jeu… » et « Retour à Gamer Room… ») : dans
+  `CurtainApp.tsx`, l'écran de chargement et la fente avaient la **même clé React** (`key`). Avec deux éléments
+  voisins de même clé, React garde l'ancien écran au lieu de le remplacer. Chaque élément a donc sa propre clé
+  (`ecran:…`, `fente:…`).
 
 ## Pour aller plus loin
 

@@ -259,6 +259,8 @@ export interface OverlayInfo {
    * certains jeux deviennent noirs ou se réduisent quand ils perdent la main. Absente si la capture a échoué.
    */
   background?: string
+  /** Numéro à renvoyer une fois le menu dessiné (voir main/paintAck.ts) : il n'est montré qu'ensuite. */
+  paintId?: number
 }
 
 /** Les choix du menu en jeu. */

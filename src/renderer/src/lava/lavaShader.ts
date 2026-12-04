@@ -26,6 +26,7 @@ precision highp float;
 uniform vec2 R;      // taille du dessin (pixels)
 uniform float T;     // temps de la lave (secondes, accéléré ou ralenti)
 uniform float E;     // énergie au lancement d'un jeu (0 → 1)
+uniform float D;     // dispersion à la fin de l'animation de lancement (0 → 1) : la lave part vers les bords, tout devient noir
 uniform float TA;    // force de la teinte du jeu choisi (0 = aucune)
 uniform vec3 C0, C1, C2, C3; // couleurs de la cire, de la plus froide (loin de l'ampoule) à la plus chaude
 uniform vec3 BG, TINT;
@@ -71,8 +72,10 @@ vec3 warp(vec3 p) {
 float pools(vec3 p) {
   float waveBottom = 0.1 * sin(p.x * 1.1 + T * 0.17) + 0.06 * sin(p.x * 2.6 - T * 0.23 + p.z * 1.3);
   float waveTop = 0.09 * sin(p.x * 0.9 - T * 0.13 + 2.0) + 0.05 * sin(p.x * 2.2 + T * 0.19 - p.z);
-  float bottom = p.y - (-1.9 + waveBottom);
-  float top = (1.95 + waveTop) - p.y;
+  // (dispersion : l'amas du bas s'enfonce sous l'écran, celui du haut s'en va au-dessus)
+  float away = D * D * 4.5;
+  float bottom = p.y - (-1.9 - away + waveBottom);
+  float top = (1.95 + away + waveTop) - p.y;
   float depth = abs(p.z) - 1.1;
   return min(smax(bottom, depth, 0.4), smax(top, depth, 0.4));
 }
@@ -206,6 +209,10 @@ void main() {
   for (int i = 0; i < N; i++) {
     float fi = float(i);
     vec3 c = center(fi, T, asp);
+    // Dispersion (fin du lancement) : chaque goutte file tout droit vers le bord le plus proche d'elle, de plus en
+    // plus vite, jusqu'à sortir de l'écran
+    vec2 dir = normalize(c.xy + (vec2(h(fi * 1.3 + 4.0), h(fi * 2.9 + 8.0)) - 0.5) * 0.6 + vec2(1e-3));
+    c.xy += dir * D * D * 9.0;
     // (au lancement d'un jeu, E monte vers 1 : les gouttes grossissent et finissent par envahir tout l'écran)
     float size = (0.55 + 0.3 * h(fi * 7.9 + 21.7)) * (1.0 + 1.3 * E * E);   // taille de la goutte
     LK[i] = size * 0.9;
@@ -276,6 +283,10 @@ void main() {
   // Les zones très lumineuses s'adoucissent au lieu d'être coupées, SANS changer la teinte (couleurs vives)
   float peak = max(col.r, max(col.g, col.b));
   col *= (1.0 - exp(-peak * 2.4)) / max(peak, 1e-4);
-  col += (h(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) - 0.5) * 2.0 / 255.0; // grain : évite les bandes
+  // Dispersion : la lueur, les particules et le verre s'éteignent aussi (noir absolu à la fin, grain compris)
+  float lightsOn = 1.0 - smoothstep(0.45, 1.0, D);
+  col *= lightsOn;
+  col += (h(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) - 0.5) * 2.0 / 255.0 * lightsOn; // grain : évite les bandes
+  col = max(col, 0.0);
   o = vec4(col, 1.0);
 }`

@@ -54,6 +54,9 @@ function getCurtain(): BrowserWindow {
   const window = new BrowserWindow({
     show: false,
     frame: false,
+    // Pas de « cadre épais » invisible (redimensionnement, ombre) : sous Windows, il laissait une ligne d'1 pixel en
+    // haut de l'écran et 8 pixels de bordure invisible autour du rideau
+    thickFrame: false,
     resizable: false,
     movable: false,
     minimizable: false,
@@ -82,6 +85,8 @@ function getCurtain(): BrowserWindow {
       state = 'hidden'
     }
   })
+  // Ni coins arrondis ni bordure de Windows 11 : le rideau couvre l'écran comme une image (ligne grise en haut sinon)
+  wm.removeWindowDecorations(hwndOf(window))
   watchRenderer(window, 'rideau')
   if (!app.isPackaged && process.env['ELECTRON_RENDERER_URL']) {
     window.loadURL(`${process.env['ELECTRON_RENDERER_URL']}#curtain`)

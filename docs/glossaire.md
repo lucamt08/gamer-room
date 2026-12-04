@@ -120,6 +120,12 @@ la réponse. Chaque demande a un nom de canal. *Code : [shared/ipc.ts](../src/sh
 ### Node.js
 Le moteur qui fait tourner du JavaScript en dehors d'un navigateur, avec accès aux fichiers et aux programmes du PC.
 
+### Clé React (key)
+Une étiquette donnée à un élément de l'interface (`key="…"`) : React s'en sert pour savoir si c'est le **même**
+élément qu'avant (il le garde) ou un **nouveau** (il le recrée, et ses animations rejouent). Deux éléments voisins ne
+doivent jamais avoir la même clé : React se trompe et peut garder un ancien élément à l'écran (voir
+[Le rideau](./fonctionnalites/rideau.md), « Deux écrans de chargement l'un sur l'autre »).
+
 ### TypeScript
 Du JavaScript avec des **types** : on précise ce que contient chaque variable (un texte, un nombre, un jeu…).
 L'ordinateur vérifie qu'on ne se trompe pas avant même de lancer l'appli (`npm run typecheck`).

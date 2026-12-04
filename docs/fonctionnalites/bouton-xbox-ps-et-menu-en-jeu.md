@@ -26,7 +26,9 @@ Le bouton « maison » de la manette (logo Xbox ou PS) est surveillé en permane
 | En jeu | Le hub apparaît, avec **« Reprendre le jeu »** | Le **menu en jeu** sur le côté droit |
 
 Le menu en jeu : **Reprendre le jeu**, **Remettre en plein écran**, **Quitter le jeu**. Le jeu est assombri à gauche
-et **figé** pendant que le menu est ouvert.
+et **figé** pendant que le menu est ouvert. Le menu suit l'[apparence](./apparence.md) du hub : un panneau de
+**verre** flottant (il floute l'image du jeu derrière lui), des icônes dans des bulles, et le choix sélectionné mis en
+avant aux couleurs de la palette.
 
 ## Comment ça marche
 
@@ -45,13 +47,21 @@ Même principe que les autres transitions (voir [le rideau](./rideau.md)) : le r
 dessous et se dessine, le rideau se lève. Le jeu est ensuite **figé** (sinon certains jeux recevaient aussi les
 boutons de la manette). « Reprendre le jeu » (`resumeGame`) fait l'inverse.
 
+Le hub arrive avec la lave **embrasée** du rideau (aux couleurs du jeu), la garde 0,35 s (le temps que le rideau se
+lève : on ne voit pas le passage), puis elle reprend ses couleurs et sa taille en ~1,5 s
+(`BURST_MS` dans `LavaBackground.tsx`, `calming` dans `LavaRenderer.ts`). Avant, elle restait embrasée 1,5 s puis se
+calmait lentement : ça traînait ~4 s.
+
 ### Le menu en jeu ([gameOverlay.ts](../../src/main/gameOverlay.ts))
 
 - C'est une **2e fenêtre** Electron, transparente, sans bordure, « toujours au-dessus », qui couvre l'écran du jeu.
 - Elle charge la même interface que le hub, avec `#overlay` à la fin de l'adresse ([GameOverlay.tsx](../../src/renderer/src/components/GameOverlay.tsx)).
 - Créée une seule fois puis gardée cachée : la réafficher est instantané.
 - Le fond est une **capture de l'écran** prise juste avant ; le jeu est figé (`setGamePaused`), **jamais pour les jeux
-  Riot**.
+  Riot**. Le verre du panneau floute cette capture (`backdrop-filter`), comme celui du hub floute la lave.
+- **Apparition sans saut** : la fenêtre est d'abord affichée **invisible** (opacité 0), le nouveau menu se dessine
+  (avec la capture déjà décodée), et elle ne devient visible qu'à ce moment-là (`paintAck.ts`, comme le rideau).
+  L'animation d'arrivée du panneau rejoue à chaque ouverture.
 
 ### « Quitter le jeu » (`quitGameFromMenu`)
 
@@ -86,6 +96,11 @@ après un plantage.
   l'overlay pour ce jeu).
 - Avec Steam Input, Gamer Room ne voit souvent pas la manette PS directement, seulement la manette Xbox virtuelle de Steam.
 - **Plein écran exclusif** : le jeu passe au-dessus de tout, le menu ne peut pas s'afficher par-dessus.
+- **Le menu s'affichait deux fois** (une image, un trou, puis le vrai menu) : quand une fenêtre cachée réapparaît,
+  Windows remontre d'abord sa **dernière image**, ici l'ancien menu (autre choix sélectionné). D'où l'opacité 0 en
+  attendant que le nouveau menu soit dessiné (voir plus haut).
+- **Pas de lampe à lave derrière ce menu** : essayée (découpée à la forme du panneau), puis retirée à la demande de
+  Luca. Elle calculait aussi tout l'écran alors qu'on n'en voyait que le panneau.
 
 ## Pour aller plus loin
 

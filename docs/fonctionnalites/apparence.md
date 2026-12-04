@@ -42,7 +42,9 @@ lave en 3D**, des fenêtres et des menus en **verre** à travers lesquels on voi
   particules y montent.
 - **La lave réagit doucement**, sans jamais casser le calme :
   - elle prend une légère teinte de la jaquette du jeu choisi ;
-  - quand on lance un jeu, elle s'illumine et accélère pendant le fondu au noir.
+  - quand on lance un jeu, elle prend les couleurs de la jaquette, s'illumine et accélère, puis **se disperse**
+    vers les bords jusqu'au noir (voir [Le rideau](./rideau.md#l-animation-de-lancement-du-hub-au-rideau-sur-du-noir)) ;
+  - au retour dans le hub (fin de partie, bouton Xbox / PS), elle arrive embrasée puis se calme en ~1,5 s.
 - **Les jeux de l'étagère sont des cartes en verre**, comme les boutons, plus des boîtes de jeu vidéo (voir
   [L'étagère 3D](./etagere-3d.md)).
 - **Les fenêtres et les menus** (Paramètres, Rechercher, Modifier, fiche d'un jeu…) sont en verre teinté et
@@ -154,9 +156,15 @@ l'animation pour se fermer.
   distance où le rayon l'a frôlée, sur 1 pixel de large. Avant, le seuil faisait plus de 2 pixels et l'image était
   calculée à 75 % puis agrandie : bords en escalier quand on regardait de près.
 - **Le verre (`backdrop-filter`) floute ce qui est derrière dans la même fenêtre.** Le menu en jeu (une autre fenêtre,
-  transparente, par-dessus le jeu) ne peut pas flouter le jeu : il garde un verre presque opaque.
-- **La lave n'est pas dans le rideau** (écran de chargement, fondu au noir) : c'est une autre fenêtre, et deux lampes
-  à lave en même temps doubleraient le travail de la carte graphique. Le rideau utilise le fond de la palette.
+  transparente, par-dessus le jeu) ne peut pas flouter le vrai jeu, mais il affiche en fond une **capture** du jeu
+  prise à l'ouverture : son verre floute cette capture.
+- **Le rideau a sa propre lave**, qui ne se dessine que quand il est visible (pas figé derrière le jeu, pas sous le
+  noir, pas sous la jaquette floutée du chargement). Deux lampes à lave qui bougent ne peuvent pas être identiques
+  au même instant : au lancement, le passage du hub au rideau se fait donc sur du noir
+  ([décision 0015](../decisions/0015-lancement-qui-passe-par-le-noir.md)).
+- **Dispersion de la lave** (fin de l'animation de lancement) : valeur `D` du shader, de 0 à 1 (`setDisperse` dans
+  `LavaRenderer.ts`). Les gouttes filent vers les bords, les amas sortent par le haut et le bas, et toute la lumière
+  (lueurs, particules, grain) s'éteint : à 1, l'image est d'un noir absolu.
 - **En développement, React ouvre et ferme chaque fenêtre deux fois de suite** pour tester (StrictMode). `morph.ts`
   le détecte (la fenêtre est toujours dans la page) et ne joue pas l'animation en double.
 - **Ne jamais « perdre » exprès le contexte WebGL de la lave** (`loseContext`) en la détruisant. Pour la même raison
