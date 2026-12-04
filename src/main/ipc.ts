@@ -2,10 +2,10 @@
 // L'interface n'a accès QU'À ces fonctions (voir preload/index.ts).
 
 import { app, BrowserWindow, dialog, ipcMain, shell, type IpcMainInvokeEvent } from 'electron'
-import type { GameInfo, GamePatch, PanelSlot, Settings } from '@shared/types'
+import type { GameExtras, GameInfo, GamePatch, PanelSlot, Settings } from '@shared/types'
 import { closeLauncherPanel, openInstallPanel, openStorePagePanel, setLauncherPanelSlot } from './launcherEmbed'
 import { pressPanelButton } from './panelGamepad'
-import { getGameInfo } from './gameInfo'
+import { getGameExtras, getGameInfo } from './gameInfo'
 import { IPC } from '@shared/ipc'
 import * as library from './library'
 import * as sgdb from './steamgriddb'
@@ -163,6 +163,11 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(IPC.gameInfo, async (_event, id: string): Promise<GameInfo> => {
     const game = library.getGame(id)
     return game ? getGameInfo(game) : { sheet: null, achievements: null }
+  })
+  // … puis ce qui change souvent : avis, joueurs en ligne, âge, actualités (voir steamExtras.ts)
+  ipcMain.handle(IPC.gameExtras, async (_event, id: string): Promise<GameExtras> => {
+    const game = library.getGame(id)
+    return game ? getGameExtras(game) : { reviews: null, playersNow: null, ageRating: null, news: [], fromSteamCopy: false }
   })
 
   // --- SteamGridDB ---

@@ -1,12 +1,20 @@
 # Panneau de détails (fiche du jeu, succès)
 
 **Mots-clés :** infos, informations, fiche, description, développeur, éditeur, genres, Metacritic, succès,
-trophées, achievements, rareté, Wikipédia, Wikidata, page Steam, hors ligne, cache 7 jours
+trophées, achievements, rareté, Wikipédia, Wikidata, page Steam, hors ligne, cache 7 jours, bande-annonce,
+trailer, vidéo, extrait, volume, son, timeline, avis, évaluations, joueurs en ligne, actualités, news, PEGI, âge,
+langue, HLS, hls.js, jaquette qui tourne
 
 **Fichiers :**
 [GameDetails.tsx](../../src/renderer/src/components/GameDetails.tsx) ·
+[TrailerBackground.tsx](../../src/renderer/src/components/TrailerBackground.tsx) ·
+[TrailerVolume.tsx](../../src/renderer/src/components/TrailerVolume.tsx) ·
+[TrailerTimeline.tsx](../../src/renderer/src/components/TrailerTimeline.tsx) ·
+[coverFlight.ts](../../src/renderer/src/components/coverFlight.ts) ·
 [gameInfo.ts](../../src/main/gameInfo.ts) ·
 [steamStore.ts](../../src/main/steamStore.ts) ·
+[steamExtras.ts](../../src/main/steamExtras.ts) ·
+[appLanguage.ts](../../src/main/appLanguage.ts) ·
 [wikiInfo.ts](../../src/main/wikiInfo.ts) ·
 [httpJson.ts](../../src/main/httpJson.ts) ·
 [steamAchievements.ts](../../src/main/steamAchievements.ts) ·
@@ -14,18 +22,33 @@ trophées, achievements, rareté, Wikipédia, Wikidata, page Steam, hors ligne, 
 
 ## En une phrase
 
-Un clic sur la boîte du centre ouvre la **fiche du jeu** : à gauche le jeu et ses boutons, à droite sa
-description (venant de Steam, ou de Wikipédia s'il n'est pas sur Steam) et, pour les jeux Steam, ses **succès**.
+Un clic sur la boîte du centre ouvre la **fiche du jeu** : la bande-annonce Steam en fond, à gauche le jeu et ses
+boutons, à droite sa description (venant de Steam, ou de Wikipédia s'il n'est pas sur Steam), les avis, les joueurs
+en ligne, l'âge conseillé, les actualités et, pour les jeux Steam, ses **succès**.
 
 ## Ce que voit le joueur
 
-- Ouverture : clic sur la boîte du centre, touche `I`, ou bouton View / Share de la manette.
-- **À gauche** : la jaquette et les boutons Jouer, Modifier, Jaquette.
+- Ouverture : clic sur la boîte du centre, touche `I`, ou bouton View / Share de la manette. La jaquette **tourne deux
+  fois sur elle-même** en volant jusqu'à sa place ([coverFlight.ts](../../src/renderer/src/components/coverFlight.ts)).
+- **En fond** : la **bande-annonce** du jeu, avec le son (mode « cinéma » : la lave est cachée pour bien voir la
+  vidéo). Sans bande-annonce : l'image du jeu sur la lave, comme avant.
+- **À gauche** : la jaquette, les boutons Jouer, Modifier, Jaquette, et la **barre de volume** de la bande-annonce.
 - **À droite** :
   - pour tous les jeux : d'où il vient (Steam, Epic…), temps de jeu, dernière partie, taille ;
+  - le bouton **« Voir l'extrait »** et l'interrupteur **« Bande-annonce »** ;
+  - des pastilles : **âge conseillé** (logo PEGI et ses raisons : violence, langage…), **avis Steam** (« Très
+    positives », en vert / jaune / rouge), **joueurs en ligne** maintenant ;
   - la **fiche** : description, développeur, éditeur, date de sortie, genres, modes de jeu, note Metacritic… ;
+  - les **actualités** récentes du jeu (lien vers l'article) ;
   - pour les jeux Steam : les **succès** débloqués ou non, avec leur rareté (« 3,2 % des joueurs »).
-- Gauche / droite : jeu précédent / suivant. Échap ou B : fermer.
+- **« Voir l'extrait »** : les infos glissent et s'effacent, la vidéo prend tout l'écran. En bas : une barre de
+  lecture (pause, temps, avancer / reculer) et le volume. La flèche en haut ramène les infos.
+- **Interrupteur « Bande-annonce »** : coupé, plus aucune vidéo dans les fiches (image et lave à la place). Le choix
+  vaut pour toutes les fiches et est gardé dans les paramètres (`showTrailers`). Le volume aussi (`trailerVolume`).
+- **Manette / flèches** : dans la fiche, les directions se déplacent entre les boutons, la barre de volume
+  (gauche / droite = volume), « Voir l'extrait », l'interrupteur et les infos. Elles **ne changent plus de jeu** : on
+  change de jeu depuis l'étagère. En mode « Voir l'extrait » : A = pause, gauche / droite = reculer / avancer de 5 s,
+  haut / bas = volume, B = retour aux infos. Échap ou B : fermer la fiche.
 
 ## Comment ça marche
 
@@ -43,25 +66,41 @@ flowchart TD
 ```
 
 - **Page Steam** ([steamStore.ts](../../src/main/steamStore.ts)) : adresses publiques de Steam, sans clé ni compte.
-  On n'envoie que le numéro ou le nom du jeu. La fiche est demandée en français.
+  On n'envoie que le numéro ou le nom du jeu. Elle donne aussi les **bandes-annonces**.
 - **Wikipédia / Wikidata** ([wikiInfo.ts](../../src/main/wikiInfo.ts)) : pour VALORANT, Fortnite, League of
   Legends… Wikidata (la base de données derrière Wikipédia) donne les infos rangées (développeur, genres,
-  note…), Wikipédia donne le premier paragraphe de l'article.
+  note…), Wikipédia donne le premier paragraphe de l'article. Pas de bande-annonce pour ces jeux.
 
-### Les succès ([steamAchievements.ts](../../src/main/steamAchievements.ts))
+Un jeu **pas sur Steam** (Epic, GOG…) qui existe aussi sur Steam sous le même nom reçoit donc la bande-annonce, les
+avis, l'âge et les actualités de la version Steam. Les joueurs en ligne sont alors suivis de « sur Steam ».
 
-Ils sont lus **sur le PC**, sans Internet, dans les fichiers de Steam (`appcache\stats`) :
+### Les infos en plus ([steamExtras.ts](../../src/main/steamExtras.ts))
 
-- `UserGameStatsSchema_<jeu>.bin` : la liste des succès du jeu (nom, description, icône) ;
-- `UserGameStats_<compte>_<jeu>.bin` : les succès que **tu** as débloqués, avec la date.
+Demandées à part, pour que la fiche s'affiche sans les attendre :
 
-Ce sont des fichiers [binaires](../glossaire.md#binaire) au format VDF de Valve, lus octet par octet
-([steamVdf.ts](../../src/main/steamVdf.ts)). Seule la **rareté** (le % de joueurs) vient d'Internet.
+| Info | D'où | Gardée |
+| --- | --- | --- |
+| Avis et âge (PEGI, ou ESRB… selon le pays du joueur) | `IStoreBrowseService/GetItems` de Steam | 6 h |
+| Actualités | `ISteamNews/GetNewsForApp` | 6 h |
+| Joueurs en ligne | `GetNumberOfCurrentPlayers` | 5 min (en mémoire) |
 
-### Le cache ([httpJson.ts](../../src/main/httpJson.ts))
+### La langue ([appLanguage.ts](../../src/main/appLanguage.ts))
 
-Les réponses sont gardées **7 jours** dans `%APPDATA%\Gamer Room\game-info\` : la fiche s'affiche tout de suite les
-fois suivantes. Sans Internet, on réutilise la dernière fiche connue, même plus vieille.
+Toutes les demandes à Steam prennent leur langue à **un seul endroit** (aujourd'hui : le français). Steam renvoie
+alors la description, les avis **et la bande-annonce** dans cette langue quand elle existe (vérifié avec The
+Witcher 3 et Cyberpunk 2077). Le jour où Gamer Room sera traduit, il suffira de changer `appLanguage()`. Les
+actualités, elles, restent dans la langue de l'éditeur (Steam ne les traduit pas).
+
+### La bande-annonce ([TrailerBackground.tsx](../../src/renderer/src/components/TrailerBackground.tsx))
+
+- Steam ne donne plus de fichier `.mp4` : seulement de la vidéo en morceaux ([HLS](../glossaire.md#hls-video-en-morceaux)).
+  Chromium ne sait pas la lire tout seul, d'où la bibliothèque **hls.js**.
+- Elle démarre **en meilleure qualité** : la vitesse de connexion mesurée la fois d'avant est retenue
+  (`localStorage`). Connexion lente : hls.js baisse la qualité tout seul. Pas d'Internet ou erreur : pas de vidéo,
+  la fiche reprend l'image et la lave.
+- Le **son dès le départ** : la fenêtre du hub autorise la lecture sans clic (`autoplayPolicy` dans `hub.ts`). Le
+  volume monte en douceur.
+- La page autorise les vidéos de `*.steamstatic.com` (ligne `Content-Security-Policy` de `index.html`).
 
 ## Pièges et choses à savoir
 
@@ -72,8 +111,16 @@ fois suivantes. Sans Internet, on réutilise la dernière fiche connue, même pl
 - **Wikipédia limite** les programmes à 10 demandes par minute s'ils ne donnent pas de moyen de contact (200 sinon).
   C'est pour ça que `httpJson.ts` envoie l'adresse du projet sur GitHub dans le `User-Agent`. Rien sur l'utilisateur.
 - Un jeu Steam **jamais lancé** sur ce PC peut ne pas avoir de fichier de succès : Steam les crée au premier lancement.
+- **Fermeture en mode cinéma** : l'animation de fermeture travaille sur une **copie** de la fiche, et une copie de
+  vidéo est vide (écran noir). On photographie donc l'image en cours de la vidéo juste avant de fermer
+  (`grabTrailerFrame`), et le fond noir s'efface en même temps qu'elle.
+- **hls.js sans « worker »** : `enableWorker: false`, car la sécurité de la page (CSP) interdit les workers.
+- L'ancienne adresse des avis (`appreviews`) renvoie maintenant vers l'accueil du magasin : d'où `GetItems`.
+- La « bande-annonce » est la **première vidéo** de la page Steam : pour certains jeux, c'est une vidéo de mise à
+  jour plutôt qu'un vrai trailer. Choix assumé : pas de tri.
 
 ## Pour aller plus loin
 
 - [Temps de jeu](./temps-de-jeu.md) : d'où vient le chiffre affiché.
 - [Gérer la bibliothèque](./gerer-la-bibliotheque.md) : le bouton Modifier.
+- [Paramètres](./parametres.md) : les autres réglages.

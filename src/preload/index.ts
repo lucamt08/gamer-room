@@ -11,6 +11,7 @@ import type {
   FwsGameInfo,
   FwsStatus,
   Game,
+  GameExtras,
   GamePatch,
   OverlayAction,
   OverlayInfo,
@@ -75,6 +76,8 @@ const api = {
   onPanelMask: (cb: (state: PanelMaskState) => void) => listen(IPC.panelMaskState, cb),
   /** Panneau de détails : fiche du jeu (page Steam ou Wikipédia) et succès Steam. */
   gameInfo: (id: string): Promise<GameInfo> => ipcRenderer.invoke(IPC.gameInfo, id),
+  /** Panneau de détails : avis, joueurs en ligne, âge (PEGI…) et actualités Steam (demandés après la fiche). */
+  gameExtras: (id: string): Promise<GameExtras> => ipcRenderer.invoke(IPC.gameExtras, id),
   /** Avancement des téléchargements Steam en cours (id du jeu → pourcentage). */
   onInstallProgress: (cb: (progress: InstallProgress) => void) => listen(IPC.steamInstallProgress, cb),
   /** Avancement actuel (à demander à l'ouverture : les messages envoyés avant ont été manqués). */

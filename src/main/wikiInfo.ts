@@ -166,7 +166,8 @@ async function fetchSheet(name: string): Promise<GameSheet | null | undefined> {
     controllerSupport: null,
     recommendations: null,
     screenshots: [],
-    background: null
+    background: null,
+    trailers: []
   }
 }
 
