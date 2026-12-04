@@ -11,6 +11,7 @@ import Shelf from './components/Shelf'
 import GameEditor from './components/GameEditor'
 import CoverPicker from './components/CoverPicker'
 import SettingsPanel from './components/SettingsPanel'
+import AudioPicker from './components/AudioPicker'
 import UpdateBanner from './components/UpdateBanner'
 import { usePaintAck } from './usePaintAck'
 import PcImport from './components/PcImport'
@@ -95,6 +96,7 @@ type ModalState =
   | { kind: 'edit'; gameId: string }
   | { kind: 'cover'; gameId: string; results?: SgdbGame[] }
   | { kind: 'settings' }
+  | { kind: 'sound' } // « Sortie du son » (casque, enceintes…)
   | { kind: 'pc' }
   | { kind: 'manage'; initialChecked?: string[] } // « Gérer la bibliothèque » (suppression en masse)
   | { kind: 'search'; withKeyboard: boolean } // « Rechercher un jeu » (clavier virtuel tout de suite à la manette)
@@ -479,6 +481,9 @@ export default function App() {
         break
       case 'manage':
         setModal({ kind: 'manage' })
+        break
+      case 'sound':
+        setModal({ kind: 'sound' })
         break
       case 'settings':
         setModal({ kind: 'settings' })
@@ -1190,6 +1195,13 @@ export default function App() {
         />
       )}
       {modal?.kind === 'settings' && <SettingsPanel ref={modalRef} onClose={() => setModal(null)} onSaved={applySettings} />}
+      {modal?.kind === 'sound' && (
+        <AudioPicker
+          ref={modalRef}
+          onClose={() => setModal(null)}
+          onChanged={(device) => showToast(`Le son sort maintenant par : ${device.name}`)}
+        />
+      )}
       {modal?.kind === 'pc' && <PcImport ref={modalRef} onClose={() => setModal(null)} onAdded={onImported} />}
       {modal?.kind === 'search' && (
         <SearchPanel

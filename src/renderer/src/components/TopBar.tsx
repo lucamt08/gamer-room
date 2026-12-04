@@ -1,10 +1,12 @@
 // Barre du haut du hub : logo, nombre de jeux, et les boutons (Rechercher, + Ajouter, + Jeux de ce PC,
-// Vue d'ensemble, Gérer, Paramètres, plein écran).
+// Vue d'ensemble, Gérer, Son, Paramètres, plein écran).
 // À la manette / aux flèches : « haut » depuis l'étagère (ou la 1re rangée du mur de jaquettes) monte ici,
 // gauche / droite choisissent un bouton, A le valide, bas / B redescendent (voir App.tsx, onAction).
 
+import { ICON_SOUND } from './soundIcons'
+
 /** Les boutons de la barre, dans l'ordre (la manette s'y déplace avec gauche / droite). */
-export const TOP_BUTTONS = ['search', 'add', 'pc', 'grid', 'manage', 'settings', 'fullscreen'] as const
+export const TOP_BUTTONS = ['search', 'add', 'pc', 'grid', 'manage', 'sound', 'settings', 'fullscreen'] as const
 export type TopButton = (typeof TOP_BUTTONS)[number]
 
 interface Props {
@@ -57,6 +59,14 @@ export default function TopBar({ count, focus, gridMode, onRun }: Props) {
       </button>
       <button className={cls('manage', 'btn')} onClick={() => onRun('manage')} title="Supprimer plusieurs jeux d'un coup">
         Gérer
+      </button>
+      <button
+        className={cls('sound', 'btn topbar-sound')}
+        onClick={() => onRun('sound')}
+        title="Son : volume et sortie (casque, enceintes, écran…)"
+        aria-label="Son"
+      >
+        {ICON_SOUND}
       </button>
       <button className={cls('settings', 'btn')} onClick={() => onRun('settings')}>
         Paramètres

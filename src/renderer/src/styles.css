@@ -1676,6 +1676,54 @@ html.overlay-window body {
   color: #fff;
 }
 
+/* « Sortie du son » : le nom de la sortie actuelle, en petit sous le texte */
+.game-overlay-label {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.game-overlay-label small {
+  color: var(--muted);
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* « Volume » : la bulle (bouton couper le son), la jauge, la valeur */
+.game-overlay-volume {
+  cursor: default;
+}
+.game-overlay-volume .game-overlay-icon {
+  border: none;
+  padding: 0;
+  cursor: pointer;
+}
+.game-overlay-volume input[type='range'] {
+  min-width: 0;
+}
+.game-overlay-volume.muted input[type='range'] {
+  opacity: 0.4;
+}
+.game-overlay-volume-value {
+  flex: none;
+  width: 56px;
+  text-align: right;
+  color: var(--muted);
+  font-size: 15px;
+}
+.game-overlay-volume.selected .game-overlay-volume-value {
+  color: var(--text);
+}
+
+/* Titre de la liste des sorties du son */
+.game-overlay-title {
+  margin: 0 0 4px 6px;
+  color: var(--muted);
+  font-size: 14px;
+  animation: overlay-fade 0.3s var(--ease-soft);
+}
+
 /* Question « Es-tu sûr de vouloir quitter ? » (Oui / Non) */
 /* (sur une carte posée sur le verre, comme dans les fenêtres du hub) */
 .game-overlay-confirm {
@@ -2804,6 +2852,86 @@ html.overlay-window body {
 .library-move {
   display: flex;
   gap: 2px;
+}
+
+/* ---------- Son : volume et sortie (AudioPicker.tsx) ---------- */
+
+/* Bouton haut-parleur de la barre du haut */
+.topbar-sound {
+  display: grid;
+  place-items: center;
+  padding: 7px 12px;
+}
+.topbar-sound svg {
+  width: 17px;
+  height: 17px;
+}
+
+/* Petite fenêtre : juste une liste */
+.audio-modal {
+  width: min(520px, 92vw);
+}
+
+/* Volume : la jauge, la valeur, et le bouton pour couper le son */
+.audio-volume {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+.audio-volume-value {
+  width: 58px;
+  text-align: right;
+  color: var(--accent);
+  font-weight: 600;
+}
+/* Son coupé : la jauge s'efface un peu */
+.audio-muted input[type='range'] {
+  opacity: 0.4;
+}
+.audio-muted .audio-volume-value {
+  color: var(--muted);
+}
+.audio-mute {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+}
+.audio-mute svg {
+  width: 18px;
+  height: 18px;
+}
+.audio-help {
+  margin: 16px 0 0;
+}
+
+.audio-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* Une sortie : une grande pilule de verre ; la coche montre celle utilisée en ce moment */
+.audio-choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 18px;
+  font-size: 15px;
+  text-align: left;
+}
+
+.audio-choice-mark {
+  flex: none;
+  width: 16px;
+  color: var(--accent);
+  font-weight: 600;
+}
+.audio-choice.btn-active .audio-choice-mark {
+  color: var(--text);
 }
 
 /* ---------- Mur de jaquettes (vue d'ensemble, voir ShelfScene.setGridMode) ---------- */

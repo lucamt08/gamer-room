@@ -1,17 +1,23 @@
 // Menu en jeu : panneau sur le côté droit, ouvert par un appui long sur le bouton Xbox / PS.
+// Hors jeu (dans le hub), le même menu s'ouvre avec seulement le volume et la sortie du son.
 // Il s'affiche dans sa propre fenêtre transparente par-dessus le jeu (voir main/gameOverlay.ts).
 // Navigation : haut/bas pour choisir, A (croix) pour valider, B (rond) ou le bouton Xbox / PS pour fermer.
+// « Volume » : gauche / droite règlent le son de Windows (5 % par cran), A le coupe ou le remet.
+// « Sortie du son » ouvre la liste des sorties (casque, enceintes…) à la place du menu : B y revient au menu.
 // Apparence : celle du hub (docs/fonctionnalites/apparence.md) : panneau de verre flottant, boutons en pilules de
 // verre, anneau blanc lumineux sur le bouton choisi à la manette, couleurs de la palette.
 import { useEffect, useState, type ReactElement } from 'react'
-import type { OverlayAction, OverlayInfo } from '@shared/types'
+import type { AudioDevice, AudioVolume, OverlayAction, OverlayInfo } from '@shared/types'
+import { ICON_MUTED, ICON_SOUND } from './soundIcons'
+import { VOLUME_STEP } from './AudioPicker'
 import type { NavAction } from '../input/actions'
 import { useGamepad } from '../input/useGamepad'
 import { useKeyboard } from '../input/useKeyboard'
 import { DEFAULT_SCROLL_SETTINGS } from '@shared/scroll'
 import { usePaintAck } from '../usePaintAck'
 interface MenuItem {
-  action: OverlayAction
+  /** Envoyé au main, sauf 'volume' et 'sound' (réglés ici, dans le menu). */
+  action: OverlayAction | 'volume' | 'sound'
   label: string
   icon: ReactElement
   danger?: boolean
@@ -27,11 +33,22 @@ const svg = (path: ReactElement): ReactElement => (
 const ICON_PLAY = svg(<path d="M8 5.5v13l10.5-6.5z" fill="currentColor" />)
 const ICON_FULLSCREEN = svg(<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />)
 const ICON_QUIT = svg(<path d="M6 6l12 12M18 6L6 18" />)
+const ICON_HEADPHONES = svg(<path d="M4 16v-4a8 8 0 0 1 16 0v4M4 15h3v5H4zM17 15h3v5h-3z" />)
+const ICON_CHECK = svg(<path d="M5 12.5l4.5 4.5L19 7.5" />)
 
 const ITEMS: MenuItem[] = [
   { action: 'resume', label: 'Reprendre le jeu', icon: ICON_PLAY },
   { action: 'fullscreen', label: 'Remettre en plein écran', icon: ICON_FULLSCREEN },
+  { action: 'volume', label: 'Volume', icon: ICON_SOUND },
+  { action: 'sound', label: 'Sortie du son', icon: ICON_HEADPHONES },
   { action: 'quit', label: 'Quitter le jeu', icon: ICON_QUIT, danger: true }
+]
+
+/** Menu hors jeu (appui long sur le bouton Xbox / PS dans le hub) : seulement le son, et de quoi le fermer. */
+const ITEMS_OFF_GAME: MenuItem[] = [
+  ITEMS[2],
+  ITEMS[3],
+  { action: 'resume', label: 'Fermer le menu', icon: ICON_CHECK }
 ]
 
 /** Durée écoulée lisible : "42 min", "1 h 05". */
@@ -49,6 +66,18 @@ export default function GameOverlay() {
   /** Réponse choisie dans la question : 0 = Oui, 1 = Non (Non par défaut, pour éviter les accidents). */
   const [answer, setAnswer] = useState(1)
   const [now, setNow] = useState(Date.now())
+  /** Liste des sorties du son affichée à la place du menu (null = menu normal). */
+  const [outputs, setOutputs] = useState<AudioDevice[] | null>(null)
+  /** Sortie choisie dans cette liste (index). */
+  const [outputIndex, setOutputIndex] = useState(0)
+  /** Nom de la sortie du son utilisée en ce moment (affiché sous « Sortie du son »). */
+  const [currentOutput, setCurrentOutput] = useState<string | null>(null)
+  /** Volume de Windows (null : pas encore lu, ou aucune sortie). */
+  const [volume, setVolume] = useState<AudioVolume | null>(null)
+
+  /** Hors jeu : pas de jeu à reprendre ni à quitter, le menu ne propose que le son. */
+  const offGame = !!info && !info.game
+  const items = offGame ? ITEMS_OFF_GAME : ITEMS
 
   /** Numéro de l'ouverture : le panneau est recréé à chaque fois, son animation d'arrivée rejoue. */
   const [openCount, setOpenCount] = useState(0)
@@ -62,8 +91,19 @@ export default function GameOverlay() {
           setOpenCount((n) => n + 1)
           setSelected(0)
           setConfirmQuit(false)
+          setOutputs(null)
           setNow(Date.now())
         }
+        // Nom de la sortie du son actuelle (elle a pu changer depuis la dernière ouverture)
+        window.api
+          .audioOutputs()
+          .then((list) => setCurrentOutput(list.find((d) => d.isDefault)?.name ?? null))
+          .catch(() => setCurrentOutput(null))
+        // Le volume aussi (touches du clavier, autre programme…)
+        window.api
+          .audioVolume()
+          .then(setVolume)
+          .catch(() => setVolume(null))
         // La photo du jeu est décodée AVANT d'afficher le menu : sinon il apparaîtrait d'abord sans elle
         if (!opened.background) return apply()
         const image = new Image()
@@ -80,7 +120,43 @@ export default function GameOverlay() {
     return () => clearInterval(timer)
   }, [])
 
+  /** Ouvre la liste des sorties du son, avec celle utilisée en ce moment déjà choisie. */
+  const openOutputs = async (): Promise<void> => {
+    const list = await window.api.audioOutputs().catch(() => [] as AudioDevice[])
+    setOutputIndex(Math.max(0, list.findIndex((d) => d.isDefault)))
+    setOutputs(list)
+  }
+
+  /** Règle le volume (0 à 100) : affiché tout de suite, Windows suit. Monter le son le remet. */
+  const changeLevel = (level: number): void => {
+    if (!volume) return
+    const clamped = Math.min(100, Math.max(0, level))
+    setVolume({ level: clamped, muted: clamped > 0 ? false : volume.muted })
+    void window.api.setAudioVolume(clamped)
+  }
+
+  const toggleMute = (): void => {
+    if (!volume) return
+    setVolume({ ...volume, muted: !volume.muted })
+    void window.api.setAudioMuted(!volume.muted).then((state) => state && setVolume(state))
+  }
+
+  /** Fait sortir le son par cette sortie, puis revient au menu. */
+  const pickOutput = (device: AudioDevice): void => {
+    setOutputs(null)
+    setCurrentOutput(device.name)
+    void window.api.setAudioOutput(device.id)
+  }
+
   const choose = (item: MenuItem): void => {
+    if (item.action === 'sound') {
+      void openOutputs()
+      return
+    }
+    if (item.action === 'volume') {
+      toggleMute()
+      return
+    }
     if (item.action === 'quit') {
       setAnswer(1) // « Non » choisi d'avance
       setConfirmQuit(true) // on demande confirmation avant de quitter
@@ -96,6 +172,25 @@ export default function GameOverlay() {
   }
 
   const onAction = (action: NavAction): void => {
+    // Liste des sorties du son : haut/bas pour choisir, A pour valider, B pour revenir au menu
+    if (outputs) {
+      switch (action) {
+        case 'up':
+          setOutputIndex((i) => (i - 1 + outputs.length) % Math.max(1, outputs.length))
+          break
+        case 'down':
+          setOutputIndex((i) => (i + 1) % Math.max(1, outputs.length))
+          break
+        case 'confirm':
+          if (outputs[outputIndex]) pickOutput(outputs[outputIndex])
+          else setOutputs(null)
+          break
+        case 'back':
+          setOutputs(null)
+          break
+      }
+      return
+    }
     // Question « Es-tu sûr ? » affichée : gauche/droite (ou haut/bas) pour choisir Oui ou Non
     if (confirmQuit) {
       switch (action) {
@@ -116,15 +211,22 @@ export default function GameOverlay() {
     }
     switch (action) {
       case 'up':
-        setSelected((i) => (i - 1 + ITEMS.length) % ITEMS.length)
+        setSelected((i) => (i - 1 + items.length) % items.length)
         setConfirmQuit(false)
         break
       case 'down':
-        setSelected((i) => (i + 1) % ITEMS.length)
+        setSelected((i) => (i + 1) % items.length)
         setConfirmQuit(false)
         break
+      case 'left':
+      case 'right':
+        // Sur « Volume » : gauche / droite baissent / montent le son
+        if (items[selected]?.action === 'volume' && volume) {
+          changeLevel(volume.level + (action === 'right' ? VOLUME_STEP : -VOLUME_STEP))
+        }
+        break
       case 'confirm':
-        choose(ITEMS[selected])
+        if (items[selected]) choose(items[selected])
         break
       case 'back':
         window.api.overlayAction('resume')
@@ -156,11 +258,12 @@ export default function GameOverlay() {
 
         <div className="game-overlay-game">
           <div className="game-overlay-cover">
-            {coverUrl ? <img src={coverUrl} alt="" /> : <span>{game?.name.charAt(0) ?? '?'}</span>}
+            {coverUrl ? <img src={coverUrl} alt="" /> : <span>{offGame ? 'G' : (game?.name.charAt(0) ?? '?')}</span>}
           </div>
           <div>
-            <h2>{game?.name ?? 'Jeu en cours'}</h2>
-            {info && <p className="hint">En jeu depuis {formatDuration(now - info.startedAt)}</p>}
+            <h2>{offGame ? 'Gamer Room' : (game?.name ?? 'Jeu en cours')}</h2>
+            {offGame && <p className="hint">Réglages du son</p>}
+            {info?.startedAt && <p className="hint">En jeu depuis {formatDuration(now - info.startedAt)}</p>}
           </div>
         </div>
 
@@ -190,19 +293,73 @@ export default function GameOverlay() {
               </button>
             </div>
           </div>
-        ) : (
+        ) : outputs ? (
+          // Liste des sorties du son (casque, enceintes, écran…) : la coche montre celle utilisée en ce moment
           <nav className="game-overlay-menu">
-            {ITEMS.map((item, index) => (
+            <p className="game-overlay-title">Où faire sortir le son ?</p>
+            {outputs.length === 0 && <p className="hint">Aucune sortie du son trouvée.</p>}
+            {outputs.map((device, index) => (
               <button
-                key={item.action}
-                className={`game-overlay-item${index === selected ? ' selected' : ''}${item.danger ? ' danger' : ''}`}
-                onMouseEnter={() => setSelected(index)}
-                onClick={() => choose(item)}
+                key={device.id}
+                className={`game-overlay-item${index === outputIndex ? ' selected' : ''}`}
+                onMouseEnter={() => setOutputIndex(index)}
+                onClick={() => pickOutput(device)}
               >
-                <span className="game-overlay-icon">{item.icon}</span>
-                {item.label}
+                <span className="game-overlay-icon">{device.isDefault ? ICON_CHECK : ICON_SOUND}</span>
+                {device.name}
               </button>
             ))}
+          </nav>
+        ) : (
+          <nav className="game-overlay-menu">
+            {items.map((item, index) =>
+              item.action === 'volume' ? (
+                // Volume : une jauge dans la pilule (pas un bouton : une jauge ne peut pas être dans un bouton)
+                <div
+                  key={item.action}
+                  className={`game-overlay-item game-overlay-volume${index === selected ? ' selected' : ''}${volume?.muted ? ' muted' : ''}`}
+                  onMouseEnter={() => setSelected(index)}
+                >
+                  <button
+                    className="game-overlay-icon"
+                    onClick={toggleMute}
+                    aria-label={volume?.muted ? 'Remettre le son' : 'Couper le son'}
+                  >
+                    {volume?.muted ? ICON_MUTED : ICON_SOUND}
+                  </button>
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    step={VOLUME_STEP}
+                    value={volume?.level ?? 0}
+                    disabled={!volume}
+                    aria-label="Volume"
+                    onChange={(e) => changeLevel(Number(e.target.value))}
+                  />
+                  <span className="game-overlay-volume-value">
+                    {!volume ? '—' : volume.muted ? 'Coupé' : `${volume.level} %`}
+                  </span>
+                </div>
+              ) : (
+                <button
+                  key={item.action}
+                  className={`game-overlay-item${index === selected ? ' selected' : ''}${item.danger ? ' danger' : ''}`}
+                  onMouseEnter={() => setSelected(index)}
+                  onClick={() => choose(item)}
+                >
+                  <span className="game-overlay-icon">{item.icon}</span>
+                  {item.action === 'sound' && currentOutput ? (
+                    <span className="game-overlay-label">
+                      {item.label}
+                      <small>{currentOutput}</small>
+                    </span>
+                  ) : (
+                    item.label
+                  )}
+                </button>
+              )
+            )}
           </nav>
         )}
 
@@ -210,8 +367,13 @@ export default function GameOverlay() {
           <span>
             <kbd>A</kbd> valider
           </span>
+          {!outputs && items[selected]?.action === 'volume' && (
+            <span>
+              <kbd>◀ ▶</kbd> volume
+            </span>
+          )}
           <span>
-            <kbd>B</kbd> fermer
+            <kbd>B</kbd> {outputs ? 'retour' : 'fermer'}
           </span>
           <span>
             maintiens <kbd>Xbox</kbd> / <kbd>PS</kbd> pour fermer
