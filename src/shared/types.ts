@@ -275,6 +275,10 @@ export interface Settings {
   scrollSound: boolean
   /** Volume de ce clic, de 1 (très doux) à 10 (fort). */
   scrollSoundVolume: number
+  /** Volume des bandes-annonces dans la fiche d'un jeu, de 0 (coupé) à 100. Réglé avec la barre de la fiche. */
+  trailerVolume: number
+  /** Bande-annonce en fond dans la fiche d'un jeu ? (décochée : l'image du jeu, sans vidéo ni son) */
+  showTrailers: boolean
 
   // --- Manette ---
   /** Manette : vitesse quand on maintient une direction, de 1 (lent) à 9 (rapide) ; 5 = moyen (vitesse d'origine). */
@@ -308,9 +312,10 @@ export interface Settings {
 
 /** Ce que le menu en jeu affiche (envoyé par le main à chaque ouverture du menu). */
 export interface OverlayInfo {
-  game: Game
-  /** Moment où le jeu a été lancé (millisecondes, comme Date.now()). */
-  startedAt: number
+  /** Le jeu en cours. Absent hors jeu : le menu n'a alors que le volume et la sortie du son. */
+  game?: Game
+  /** Moment où le jeu a été lancé (millisecondes, comme Date.now()). Absent hors jeu. */
+  startedAt?: number
   /**
    * Capture de l'écran du jeu prise juste avant d'ouvrir le menu (image JPEG en data URL), affichée en fond :
    * certains jeux deviennent noirs ou se réduisent quand ils perdent la main. Absente si la capture a échoué.
@@ -318,6 +323,24 @@ export interface OverlayInfo {
   background?: string
   /** Numéro à renvoyer une fois le menu dessiné (voir main/paintAck.ts) : il n'est montré qu'ensuite. */
   paintId?: number
+}
+
+/** Une sortie du son de Windows (casque, enceintes, écran…), voir main/audioDevices.ts. */
+export interface AudioDevice {
+  /** Identifiant donné par Windows (à renvoyer pour choisir cette sortie). */
+  id: string
+  /** Nom affiché par Windows, ex. « Casque (Razer Nari Ultimate - Game) ». */
+  name: string
+  /** C'est par elle que le son sort en ce moment ? */
+  isDefault: boolean
+}
+
+/** Volume de la sortie du son utilisée en ce moment (voir main/audioDevices.ts). */
+export interface AudioVolume {
+  /** De 0 à 100 (comme le curseur de Windows). */
+  level: number
+  /** Son coupé ? */
+  muted: boolean
 }
 
 /** Les choix du menu en jeu. */
@@ -432,6 +455,13 @@ export interface RunningState {
   storeUpdating?: boolean
   /** Numéro à renvoyer une fois cet état dessiné à l'écran (voir main/paintAck.ts). */
   paintId?: number
+  /**
+   * Retour au hub (bouton Xbox / PS, fin de partie) : true = le hub est à l'écran mais encore CACHÉ sous le rideau,
+   * false = le rideau vient de se lever. Les cartes du hub, parties pendant la partie, ne reviennent qu'à `false`
+   * (pas dès que le hub a la main : il l'a parfois AVANT de savoir qu'il est sous le rideau). Sinon elles bougeaient
+   * dessous, et pendant le fondu on voyait la jaquette du rideau ET celle du hub, puis un saut.
+   */
+  covered?: boolean
   /** Message court pour l'utilisateur (ex. "Plein écran appliqué"). */
   message?: string
   /** Le jeu à jour, quand le lancement a appris quelque chose (vrai .exe, nouveau nom, jaquette…). */
@@ -533,6 +563,71 @@ export interface GameSheet {
   screenshots: string[]
   /** Grande image de fond (page Steam), ou null. */
   background: string | null
+  /** Bandes-annonces (Steam seulement), la principale d'abord. Dans la langue de l'appli quand l'éditeur l'a faite. */
+  trailers: GameTrailer[]
+}
+
+/** Une bande-annonce Steam. */
+export interface GameTrailer {
+  /** Titre, ex. « Bande-annonce de lancement officielle ». */
+  name: string
+  /** Adresse de la vidéo au format HLS (.m3u8, en petits morceaux : lue par hls.js, voir TrailerBackground.tsx). */
+  hlsUrl: string
+  /** Petite image de la vidéo (affichée en attendant qu'elle démarre). */
+  thumbnail: string | null
+}
+
+/**
+ * Ce qui change souvent (avis, joueurs en ligne, actualités) ou qui dépend du pays (classification d'âge).
+ * Demandé APRÈS la fiche, pour que la fiche s'affiche tout de suite. Jeux trouvés sur Steam seulement
+ * (y compris un jeu Epic qui existe sur Steam). Voir main/steamExtras.ts.
+ */
+export interface GameExtras {
+  /** Avis des joueurs Steam, ou null. */
+  reviews: SteamReviews | null
+  /** Joueurs sur Steam en ce moment, ou null (inconnu, ou pas d'Internet). */
+  playersNow: number | null
+  /** Classification d'âge du pays du joueur (PEGI, ESRB…), ou null. */
+  ageRating: AgeRating | null
+  /** Dernières actualités du jeu (notes de mise à jour…), les plus récentes d'abord. */
+  news: GameNews[]
+  /** true si le jeu n'a pas été ajouté depuis Steam (les chiffres sont ceux de sa version Steam). */
+  fromSteamCopy: boolean
+}
+
+/** Avis des joueurs Steam. */
+export interface SteamReviews {
+  /** Texte de Steam, déjà traduit, ex. « extrêmement positives ». */
+  label: string
+  /** Note de 1 (très négatif) à 9 (extrêmement positif). */
+  score: number
+  /** Pourcentage d'avis positifs (ex. 96). */
+  percentPositive: number
+  /** Nombre d'avis. */
+  count: number
+}
+
+/** Classification d'âge d'un jeu (celle du pays du joueur). */
+export interface AgeRating {
+  /** Nom du système, ex. « PEGI », « ESRB », « USK ». */
+  agency: string
+  /** La note, ex. « 18 » (PEGI) ou « m » (ESRB). */
+  rating: string
+  /** Logo officiel (image sur le site de Steam), ou null. */
+  imageUrl: string | null
+  /** Pourquoi (ex. « Violence »), en anglais chez Steam : traduits dans l'interface quand on les connaît. */
+  descriptors: string[]
+}
+
+/** Une actualité Steam d'un jeu. */
+export interface GameNews {
+  title: string
+  /** Début du texte (sans mise en forme). */
+  excerpt: string
+  /** Lien vers l'actualité complète (ouvert dans le navigateur). */
+  url: string
+  /** Date de publication (format ISO). */
+  date: string
 }
 
 /** Ce que le panneau de détails affiche en plus des infos du PC. */

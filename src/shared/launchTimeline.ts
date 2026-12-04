@@ -38,21 +38,21 @@ export const LAUNCH_TIMELINE = {
 
 // « Reprendre le jeu » (hub ouvert pendant la partie), plus court et plus nerveux. Même principe : le hub passe la
 // main au rideau sur du NOIR absolu, jamais sur de la lave (voir docs/decisions/0015-…).
-//   0 → DIVE_MS        la jaquette recule un peu puis fonce vers l'écran jusqu'à le remplir (« on plonge dans le jeu »)
-//   DISPERSE_AT        la lave se disperse vers les bords
+//   0 → ~1,1 s         le retour des cartes joué à L'ENVERS : elles repartent en vague sur les côtés, la jaquette va
+//                      à sa place de l'écran de chargement (ShelfScene, RETURN_MS), l'interface s'efface ; pendant ce
+//                      temps la lave s'embrase aux couleurs de la jaquette, comme au lancement
+//   DISPERSE_AT        la lave (qu'on a eu le temps de voir à la couleur du jeu) se disperse vers les bords
 //   BLACK_AT           le voile noir absolu recouvre tout
 //   HANDOVER           le rideau apparaît sur le même noir, puis le jeu passe devant
 export const RESUME_TIMELINE = {
-  /** Durée de la plongée de la jaquette. */
-  DIVE_MS: 560,
-  /** La lave commence à se disperser. */
-  DISPERSE_AT_MS: 100,
+  /** La lave commence à se disperser (avant : elle a pris la couleur de la jaquette, il lui faut ~0,7 s). */
+  DISPERSE_AT_MS: 850,
   /** Durée de la dispersion. */
   DISPERSE_MS: 500,
   /** Le voile noir commence à apparaître. */
-  BLACK_AT_MS: 380,
+  BLACK_AT_MS: 1150,
   /** Durée du fondu du voile noir. */
   BLACK_MS: 200,
   /** Le rideau couvre l'écran (main/gameLauncher.ts, resumeGame) : un peu après que tout soit noir. */
-  HANDOVER_MS: 650
+  HANDOVER_MS: 1450
 } as const

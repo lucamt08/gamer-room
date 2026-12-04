@@ -137,15 +137,27 @@ kbd {
 /* Lancement d'un jeu : l'interface s'efface doucement (en rapetissant un peu) : on ne voit plus que la lave qui
    s'embrase, avant que l'écran de chargement ne prenne le relais (gameLauncher.ts, IGNITION_MS) */
 /* Retour au hub (menu PS, fin de partie) : l'interface revient en fondu, en miroir du lancement */
+/* (Pas de flou au retour : il paraissait « flouté », et un flou sur tout l'écran (verre dépoli compris) est très
+   lourd pour la carte graphique pendant que les cartes reviennent. Un fondu et un léger glissement suffisent.) */
 @keyframes launch-return-in {
   from {
     opacity: 0;
-    filter: blur(14px);
-    transform: scale(0.97);
+    transform: translateY(10px);
   }
 }
 html.launch-return .app > :not(.lava-background):not(.shelf-scroll) {
-  animation: launch-return-in 0.8s var(--ease-soft) 0.15s backwards;
+  animation: launch-return-in 0.6s var(--ease-soft) 0.2s backwards;
+}
+
+/* « Reprendre le jeu » : l'interface s'efface en miroir de son retour (fondu et léger glissement, sans flou) pendant
+   que les cartes repartent (ShelfScene, départ « miroir ») */
+html.resume-out .app > :not(.lava-background):not(.shelf-scroll) {
+  transition:
+    opacity 0.5s ease-in,
+    transform 0.5s ease-in;
+  opacity: 0;
+  transform: translateY(10px);
+  pointer-events: none;
 }
 
 html.launching .app > :not(.lava-background):not(.shelf-scroll) {
@@ -1664,6 +1676,54 @@ html.overlay-window body {
   color: #fff;
 }
 
+/* « Sortie du son » : le nom de la sortie actuelle, en petit sous le texte */
+.game-overlay-label {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.game-overlay-label small {
+  color: var(--muted);
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* « Volume » : la bulle (bouton couper le son), la jauge, la valeur */
+.game-overlay-volume {
+  cursor: default;
+}
+.game-overlay-volume .game-overlay-icon {
+  border: none;
+  padding: 0;
+  cursor: pointer;
+}
+.game-overlay-volume input[type='range'] {
+  min-width: 0;
+}
+.game-overlay-volume.muted input[type='range'] {
+  opacity: 0.4;
+}
+.game-overlay-volume-value {
+  flex: none;
+  width: 56px;
+  text-align: right;
+  color: var(--muted);
+  font-size: 15px;
+}
+.game-overlay-volume.selected .game-overlay-volume-value {
+  color: var(--text);
+}
+
+/* Titre de la liste des sorties du son */
+.game-overlay-title {
+  margin: 0 0 4px 6px;
+  color: var(--muted);
+  font-size: 14px;
+  animation: overlay-fade 0.3s var(--ease-soft);
+}
+
 /* Question « Es-tu sûr de vouloir quitter ? » (Oui / Non) */
 /* (sur une carte posée sur le verre, comme dans les fenêtres du hub) */
 .game-overlay-confirm {
@@ -2083,6 +2143,494 @@ html.overlay-window body {
   color: var(--muted);
 }
 
+/* Bande-annonce en fond (TrailerBackground.tsx) : invisible tant qu'elle ne joue pas, puis apparaît en fondu
+   par-dessus l'image de fond, avec le même dégradé vers le bas */
+.gd-trailer {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 0.8s ease;
+  mask-image: linear-gradient(to bottom, black 30%, transparent 100%);
+  pointer-events: none;
+}
+.gd-trailer.playing {
+  opacity: 0.5;
+}
+/* « Mode cinéma » : pendant la bande-annonce, le fond de la fiche devient opaque (la lave du hub disparaît en
+   fondu : ses reflets roses gênaient la vidéo), et la vidéo est plus visible, sur tout l'écran */
+.gd-overlay {
+  transition: background-color 0.8s ease, backdrop-filter 0.8s ease;
+}
+.gd-overlay.cinema {
+  background-color: var(--bg);
+  backdrop-filter: none;
+}
+.gd-overlay.cinema .gd-trailer.playing {
+  opacity: 0.75;
+  mask-image: none;
+}
+.gd-overlay.cinema .gd-bg {
+  opacity: 0;
+  transition: opacity 0.8s ease;
+}
+/* Ombre sur la vidéo, à gauche (jaquette) et en bas : les textes restent lisibles */
+.gd-trailer-shade {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.8s ease;
+  background:
+    linear-gradient(to right, color-mix(in srgb, var(--bg) 65%, transparent), transparent 45%),
+    linear-gradient(to top, color-mix(in srgb, var(--bg) 85%, transparent), transparent 40%);
+}
+.gd-trailer-shade.playing {
+  opacity: 1;
+}
+/* « Voir l'extrait » (en haut des infos, GameDetails.tsx) : pilule de verre avec un ▶ aux couleurs de la palette.
+   Sa place est gardée dès l'ouverture ; il apparaît en fondu quand la vidéo joue. */
+/* La ligne « Voir l'extrait » + interrupteur « Bande-annonce » */
+.gd-trailer-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin: -6px 0 18px;
+}
+/* Interrupteur « Bande-annonce » : une petite glissière (rond qui glisse à droite et se colore quand c'est activé) */
+.gd-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 16px 8px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: rgba(var(--glass-rgb), 0.45);
+  color: var(--muted);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  transition: color 0.2s ease, background 0.2s ease, transform 0.2s var(--ease-soft);
+}
+.gd-switch:hover {
+  color: var(--text);
+  transform: scale(1.04);
+}
+.gd-switch.on {
+  color: var(--text);
+}
+.gd-switch-track {
+  position: relative;
+  width: 38px;
+  height: 22px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  transition: background 0.3s ease;
+}
+.gd-switch.on .gd-switch-track {
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+  box-shadow: 0 0 12px rgba(var(--accent-rgb), 0.45);
+}
+.gd-switch-knob {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--text);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+  transition: transform 0.3s var(--ease-soft);
+}
+.gd-switch.on .gd-switch-knob {
+  transform: translateX(16px);
+}
+.gd-switch.gd-pad-focus {
+  outline: none;
+  transform: scale(1.06);
+  box-shadow:
+    0 0 0 2px rgba(255, 255, 255, 0.85),
+    0 0 34px rgba(var(--accent-rgb), 0.55);
+}
+
+.gd-watch {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 18px 8px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(var(--accent-rgb), 0.45);
+  background: rgba(var(--accent-rgb), 0.12);
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.6s ease, visibility 0.6s, background 0.2s ease, transform 0.2s var(--ease-soft);
+}
+.gd-watch.visible {
+  opacity: 1;
+  visibility: visible;
+}
+.gd-watch:hover {
+  background: rgba(var(--accent-rgb), 0.24);
+  transform: scale(1.04);
+}
+.gd-watch-icon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  font-size: 12px;
+  padding-left: 2px; /* (le ▶ paraît décalé à gauche sinon) */
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  box-shadow: 0 0 16px rgba(var(--accent-rgb), 0.5);
+}
+.gd-watch.gd-pad-focus {
+  outline: none;
+  transform: scale(1.06);
+  box-shadow:
+    0 0 0 2px rgba(255, 255, 255, 0.85),
+    0 0 34px rgba(var(--accent-rgb), 0.55);
+}
+
+/* --- Mode « Voir l'extrait » (.watching) ---
+   Les infos glissent vers les bords de l'écran en s'estompant et en devenant floues, l'une après l'autre
+   (la jaquette d'abord, puis les boutons ; le panneau de droite vers la droite). La vidéo prend toute la place,
+   seule la barre de volume reste. Au retour, tout revient par le même chemin, dans l'ordre inverse. */
+.gd-overlay .gd-right,
+.gd-overlay .gd-left > *,
+.gd-overlay .gd-back {
+  transition:
+    opacity 0.55s ease,
+    transform 0.8s var(--ease-soft),
+    filter 0.6s ease;
+}
+.gd-overlay.watching .gd-right {
+  opacity: 0;
+  transform: translateX(80px) scale(0.98);
+  filter: blur(10px);
+  pointer-events: none;
+}
+.gd-overlay.watching .gd-left > :not(.gd-volume) {
+  opacity: 0;
+  transform: translateX(-70px) scale(0.97);
+  filter: blur(10px);
+  pointer-events: none;
+}
+.gd-overlay.watching .gd-back {
+  opacity: 0;
+  transform: translateY(-12px);
+  pointer-events: none;
+}
+/* L'un après l'autre en partant (jaquette, Jouer, Modifier · Jaquette, puis les infos) */
+.gd-overlay.watching .gd-left > :nth-child(2) { transition-delay: 0.05s; }
+.gd-overlay.watching .gd-left > :nth-child(3) { transition-delay: 0.1s; }
+.gd-overlay.watching .gd-right { transition-delay: 0.08s; }
+/* … et dans l'ordre inverse au retour (les infos d'abord, la jaquette en dernier) */
+.gd-overlay:not(.watching) .gd-left > :nth-child(1) { transition-delay: 0.12s; }
+.gd-overlay:not(.watching) .gd-left > :nth-child(2) { transition-delay: 0.07s; }
+/* Barre de lecture de l'extrait (TrailerTimeline.tsx) : en bas, centrée, au-dessus de la barre de volume.
+   Elle monte en fondu à l'ouverture de l'extrait et redescend au retour aux infos. */
+.gd-timeline {
+  position: absolute;
+  left: 50%;
+  bottom: 136px;
+  width: min(900px, 70vw);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 20px 10px 10px;
+  border-radius: 999px;
+  box-shadow: var(--glass-edge), 0 12px 30px rgba(0, 0, 0, 0.35);
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(-50%, 24px);
+  filter: blur(6px);
+  transition:
+    opacity 0.55s ease,
+    transform 0.8s var(--ease-soft),
+    filter 0.6s ease,
+    visibility 0.8s;
+}
+.gd-timeline.visible {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0);
+  filter: none;
+  transition-delay: 0.18s;
+}
+.gd-timeline-play {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: none;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  box-shadow: 0 0 16px rgba(var(--accent-rgb), 0.5);
+  color: var(--text);
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+.gd-timeline-play:hover {
+  transform: scale(1.08);
+}
+.gd-timeline-play svg {
+  width: 22px;
+  height: 22px;
+}
+.gd-timeline-time {
+  flex: none;
+  min-width: 2.6em;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  text-align: center;
+}
+/* La barre : partie déjà vue remplie (dégradé de la palette), le reste en verre clair */
+.gd-timeline input[type='range'] {
+  height: 8px;
+  background:
+    linear-gradient(90deg, var(--accent), var(--accent-2)) 0 / var(--fill, 0%) 100% no-repeat,
+    rgba(255, 255, 255, 0.16);
+}
+.gd-timeline input[type='range']::-webkit-slider-thumb {
+  width: 18px;
+  height: 18px;
+  box-shadow: 0 0 0 4px rgba(var(--accent-rgb), 0.25), 0 2px 8px rgba(0, 0, 0, 0.5);
+}
+
+/* La barre de volume glisse jusqu'au centre du bas de l'écran (chemin mesuré par startWatching, GameDetails.tsx),
+   un peu plus grande ; au retour, elle revient sous le jeu */
+.gd-overlay.watching .gd-volume {
+  transform: translate(var(--volume-dx, 0px), var(--volume-dy, 0px)) scale(1.08);
+  transition-delay: 0.12s;
+}
+/* Flèche de retour aux infos : à la place de « ← Retour », seulement pendant l'extrait. Un rond de verre,
+   plus grand que les autres boutons pour être vu facilement par-dessus la vidéo */
+.gd-unwatch {
+  position: absolute;
+  top: 20px;
+  left: 24px;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  opacity: 0;
+  transform: translateY(-12px);
+  pointer-events: none;
+  transition: opacity 0.5s ease, transform 0.7s var(--ease-soft);
+}
+.gd-overlay.watching .gd-unwatch {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+  transition-delay: 0.3s;
+}
+.gd-unwatch svg {
+  width: 28px;
+  height: 28px;
+}
+.gd-overlay.watching .gd-unwatch:hover {
+  transform: scale(1.08);
+  transition-delay: 0s;
+}
+/* La vidéo en entier : plus lumineuse, presque sans ombre (juste en bas, pour la barre de volume) */
+.gd-overlay.cinema .gd-trailer.playing,
+.gd-overlay.cinema .gd-trailer-shade.playing {
+  transition: opacity 0.9s ease;
+}
+.gd-overlay.watching .gd-trailer.playing {
+  opacity: 1;
+}
+.gd-overlay.watching .gd-trailer-shade.playing {
+  opacity: 0.35;
+}
+
+/* Barre de volume de la bande-annonce, sous les boutons du jeu (TrailerVolume.tsx) : une pilule de verre avec le
+   haut-parleur (couper / remettre), la barre (remplie aux couleurs de la palette) et le volume en chiffres.
+   Sa place est gardée dès l'ouverture ; elle apparaît en fondu quand la vidéo joue. */
+.gd-volume {
+  position: relative; /* (le grain du verre, .glass::before, se pose dessus) */
+  box-shadow: var(--glass-edge), 0 12px 30px rgba(0, 0, 0, 0.35);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: min(100%, 320px);
+  padding: 10px 18px 10px 10px;
+  border-radius: 999px;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.6s ease, visibility 0.6s;
+}
+.gd-volume.visible {
+  opacity: 1;
+  visibility: visible;
+}
+.gd-volume-mute {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 1px solid rgba(var(--accent-rgb), 0.45);
+  background: rgba(var(--accent-rgb), 0.14);
+  color: var(--text);
+  cursor: pointer;
+  transition: background 0.2s ease, transform 0.15s ease;
+}
+.gd-volume-mute:hover {
+  background: rgba(var(--accent-rgb), 0.28);
+  transform: scale(1.06);
+}
+.gd-volume-mute svg {
+  width: 24px;
+  height: 24px;
+}
+/* La barre : partie remplie (dégradé de la palette) jusqu'au volume, le reste en verre clair */
+.gd-volume input[type='range'] {
+  height: 8px;
+  background:
+    linear-gradient(90deg, var(--accent), var(--accent-2)) 0 / var(--fill, 0%) 100% no-repeat,
+    rgba(255, 255, 255, 0.16);
+}
+.gd-volume input[type='range']::-webkit-slider-thumb {
+  width: 20px;
+  height: 20px;
+  box-shadow: 0 0 0 4px rgba(var(--accent-rgb), 0.25), 0 2px 8px rgba(0, 0, 0, 0.5);
+}
+.gd-volume-value {
+  flex: none;
+  min-width: 2.2em;
+  text-align: right;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+/* Pastilles sous le titre : âge (PEGI…), avis des joueurs, joueurs en ligne */
+.gd-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: -6px 0 20px;
+}
+.gd-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: rgba(var(--glass-rgb), 0.45);
+  font-size: 13px;
+}
+.gd-badge-sub {
+  color: var(--muted);
+}
+/* Avis : la couleur dit tout de suite si c'est bon, moyen ou mauvais */
+.gd-reviews.good {
+  border-color: color-mix(in srgb, var(--success) 55%, transparent);
+  color: var(--success);
+}
+.gd-reviews.mixed {
+  border-color: rgba(var(--accent-rgb), 0.55);
+  color: var(--accent);
+}
+.gd-reviews.bad {
+  border-color: color-mix(in srgb, var(--danger) 55%, transparent);
+  color: var(--danger);
+}
+.gd-reviews .gd-badge-sub {
+  color: var(--muted);
+}
+/* Point « en direct » à côté du nombre de joueurs */
+.gd-live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--success);
+  box-shadow: 0 0 8px var(--success);
+}
+/* Logo officiel de la classification d'âge + pourquoi (« Violence, Langage grossier ») */
+.gd-age {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.gd-age img {
+  height: 38px;
+  width: auto;
+  border-radius: 4px;
+}
+.gd-age-why {
+  max-width: 220px;
+  line-height: 1.3;
+}
+
+/* Actualités du jeu : titre, il y a combien de temps, début du texte. Un clic ouvre l'article dans le navigateur. */
+.gd-news {
+  margin-bottom: 26px;
+}
+.gd-news ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.gd-news a {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 16px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--panel);
+  border: 1px solid transparent;
+  color: var(--text);
+  text-decoration: none;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+.gd-news a:hover {
+  border-color: rgba(var(--accent-rgb), 0.5);
+  background: rgba(var(--accent-rgb), 0.08);
+}
+.gd-news-title {
+  font-weight: 600;
+}
+.gd-news-date {
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.gd-news-text {
+  grid-column: 1 / -1;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+@media (prefers-reduced-motion: reduce) {
+  .gd-trailer { transition: none; }
+}
+
 /* Bouton choisi à la manette / au clavier sous le jeu (« bas » depuis l'étagère) */
 .details-actions .pad-focus {
   outline: none;
@@ -2090,6 +2638,25 @@ html.overlay-window body {
   box-shadow:
     0 0 0 2px rgba(255, 255, 255, 0.85),
     0 0 34px rgba(var(--accent-rgb), 0.55);
+}
+
+/* Fiche d'un jeu : ce qui est choisi à la manette / aux flèches (GameDetails.tsx), même look que sous le carrousel */
+.gd-left .gd-pad-focus {
+  outline: none;
+  transform: scale(1.06);
+  box-shadow:
+    0 0 0 2px rgba(255, 255, 255, 0.85),
+    0 0 34px rgba(var(--accent-rgb), 0.55);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+/* Panneau des infos choisi : liseré lumineux (haut / bas le font alors défiler) */
+.gd-right.gd-pad-focus {
+  box-shadow:
+    var(--glass-edge),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.55),
+    0 0 0 2px rgba(var(--accent-rgb), 0.7),
+    0 0 40px rgba(var(--accent-rgb), 0.3),
+    0 30px 80px rgba(0, 0, 0, 0.35);
 }
 
 /* ==========================================================================
@@ -2285,6 +2852,86 @@ html.overlay-window body {
 .library-move {
   display: flex;
   gap: 2px;
+}
+
+/* ---------- Son : volume et sortie (AudioPicker.tsx) ---------- */
+
+/* Bouton haut-parleur de la barre du haut */
+.topbar-sound {
+  display: grid;
+  place-items: center;
+  padding: 7px 12px;
+}
+.topbar-sound svg {
+  width: 17px;
+  height: 17px;
+}
+
+/* Petite fenêtre : juste une liste */
+.audio-modal {
+  width: min(520px, 92vw);
+}
+
+/* Volume : la jauge, la valeur, et le bouton pour couper le son */
+.audio-volume {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+.audio-volume-value {
+  width: 58px;
+  text-align: right;
+  color: var(--accent);
+  font-weight: 600;
+}
+/* Son coupé : la jauge s'efface un peu */
+.audio-muted input[type='range'] {
+  opacity: 0.4;
+}
+.audio-muted .audio-volume-value {
+  color: var(--muted);
+}
+.audio-mute {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+}
+.audio-mute svg {
+  width: 18px;
+  height: 18px;
+}
+.audio-help {
+  margin: 16px 0 0;
+}
+
+.audio-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* Une sortie : une grande pilule de verre ; la coche montre celle utilisée en ce moment */
+.audio-choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 18px;
+  font-size: 15px;
+  text-align: left;
+}
+
+.audio-choice-mark {
+  flex: none;
+  width: 16px;
+  color: var(--accent);
+  font-weight: 600;
+}
+.audio-choice.btn-active .audio-choice-mark {
+  color: var(--text);
 }
 
 /* ---------- Mur de jaquettes (vue d'ensemble, voir ShelfScene.setGridMode) ---------- */

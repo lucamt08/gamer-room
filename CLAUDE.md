@@ -37,6 +37,7 @@ src/main/          Processus principal (Node). Un fichier = une responsabilité.
   curtain.ts         Rideau des transitions hub ↔ jeu (paintAck.ts : « c'est dessiné »)
   launcherEmbed.ts   Panneau qui montre la fenêtre d'un autre programme (panelGamepad.ts : la manette dedans ;
                      panelMask.ts : le masque arrondi posé dessus)
+  audioDevices.ts    Son de Windows (COM via koffi) : volume, sorties (hub + menu en jeu)
   knownLaunchers.ts  Les .exe des launchers et des anti-triche (jamais « le jeu »)
   library.ts, settings.ts  library.json et settings.json (clé API SteamGridDB)
   steam*.ts          Steam : bibliothèque, temps de jeu, succès, installations, fiches
@@ -184,6 +185,9 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   jamais en synchronisant deux laves (`docs/decisions/0015-…`). Rideau : `thickFrame: false` (sinon ligne d'1 px en
   haut) ; ne pas le « recaler » en pixels (les 8 px en trop sont des bordures invisibles). Clés React distinctes
   entre éléments voisins de `CurtainApp.tsx` (sinon l'ancien écran reste affiché).
+  Retour au hub : les cartes ne reviennent qu'au passage de `covered` de true à false (« rideau levé »), JAMAIS
+  dès que le hub a la main (il l'a parfois avant de savoir qu'il est sous le rideau : deux jaquettes au fondu) ;
+  sous le rideau, la lave du hub garde celle du rideau. Pas de flou CSS sur tout l'écran pendant une animation.
 - **Bouclier** : pendant un lancement, le rideau est « toujours au-dessus » via `wm.setTopmost` (`setShield`), JAMAIS
   `setAlwaysOnTop` d'Electron. Les launchers s'ouvrent derrière ; bouton « Afficher le launcher ». Sans bouclier, un
   launcher qui passe devant est remis derrière une fois par fenêtre (`keepHubInFront`). Fenêtres de Steam =
@@ -227,7 +231,8 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   dans le User-Agent (`httpJson.ts`) : Wikipédia limite très fort sans.
 - **Étagère** (`docs/decisions/0001-…`) : ne JAMAIS refaire les boîtes en 3D CSS (`preserve-3d`, `box-reflect`…) :
   WebGL (`shelf3d/`). `cover://` (`covers.ts`) envoie `Access-Control-Allow-Origin` (textures). `force_high_performance_gpu`
-  (`index.ts`) choisit la carte graphique la plus puissante.
+  (`index.ts`) choisit la carte graphique la plus puissante. Ressort du carrousel : raideur plafonnée
+  (`MAX_SPRING_SPEED`), et dans le mur il ne défile pas (sinon position `NaN` → plus aucune boîte, `mur-de-jaquettes.md`).
 - **Processus principal = souris et clavier** : tant qu'il est occupé, l'interface ne reçoit plus rien. Dans ce qui
   tourne en boucle, jamais de commande bloquante (`execFileSync`, `reg query … /s`) : versions `…Async` de
   `pcGames/registry.ts`.

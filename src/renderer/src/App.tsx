@@ -11,6 +11,7 @@ import Shelf from './components/Shelf'
 import GameEditor from './components/GameEditor'
 import CoverPicker from './components/CoverPicker'
 import SettingsPanel from './components/SettingsPanel'
+import AudioPicker from './components/AudioPicker'
 import UpdateBanner from './components/UpdateBanner'
 import { usePaintAck } from './usePaintAck'
 import PcImport from './components/PcImport'
@@ -96,6 +97,7 @@ type ModalState =
   | { kind: 'edit'; gameId: string }
   | { kind: 'cover'; gameId: string; results?: SgdbGame[] }
   | { kind: 'settings' }
+  | { kind: 'sound' } // « Sortie du son » (casque, enceintes…)
   | { kind: 'pc' }
   | { kind: 'news' } // « Nouveautés » : promos, jeux gratuits, sorties, actus (NewsPanel.tsx)
   | { kind: 'manage'; initialChecked?: string[] } // « Gérer la bibliothèque » (suppression en masse)
@@ -140,6 +142,8 @@ export default function App() {
   // La fenêtre Nouveautés reçoit les actions avant la navigation normale (son lecteur d'articles : voir NewsPanel.tsx)
   const newsActionRef = useRef<((action: NavAction) => boolean) | null>(null)
   const detailsRef = useRef<HTMLDivElement>(null)
+  /** Navigation dans la fiche d'un jeu (manette / flèches), remplie par GameDetails.tsx. */
+  const detailsNavRef = useRef<((action: NavAction) => boolean) | null>(null)
 
   // Écran de lancement (LaunchIntro.tsx) : l'animation de l'ouverture du hub. Il couvre aussi le temps que la
   // bibliothèque et l'étagère 3D soient prêtes (`introReady`). « leaving » : il s'ouvre sur le hub.
@@ -344,7 +348,9 @@ export default function App() {
     (game.id === running.gameId || !!otherCopies.get(game.id)?.some((c) => c.id === running.gameId))
 
   /**
-   * « Reprendre le jeu » : la jaquette plonge vers l'écran, la lave se disperse et tout finit en noir absolu
+   * « Reprendre le jeu » : le retour des cartes joué à l'envers (elles repartent en vague, la jaquette va à sa place
+   * de l'écran de chargement, l'interface s'efface), la lave prend la couleur de la jaquette puis se disperse, et
+   * tout finit en noir absolu
    * (RESUME_TIMELINE, voir useLaunchSteps) pendant que le processus principal attend ; puis le rideau prend la suite
    * sur le même noir (gameLauncher.ts, resumeGame).
    */
@@ -483,6 +489,9 @@ export default function App() {
       case 'manage':
         setModal({ kind: 'manage' })
         break
+      case 'sound':
+        setModal({ kind: 'sound' })
+        break
       case 'settings':
         setModal({ kind: 'settings' })
         break
@@ -528,7 +537,7 @@ export default function App() {
   // Animation de lancement : l'interface s'estompe pour laisser voir la lave qui s'embrase (styles.css, « launching »)
   const igniting = loadingNow || resuming
   // Fin de l'animation du hub, étape par étape (voir shared/launchTimeline.ts) : la jaquette s'envole (lancement) ou
-  // plonge vers l'écran (« Reprendre »), la lave se disperse, puis un noir absolu. Le rideau prend la suite sur ce
+  // les cartes repartent (« Reprendre »), la lave se disperse, puis un noir absolu. Le rideau prend la suite sur ce
   // noir. (Pas pour « Quitter » : phase 'closing'.)
   const launchKind: LaunchKind = resuming
     ? 'resume'
@@ -671,8 +680,11 @@ export default function App() {
       return
     }
 
-    // 2. Panneau de détails ouvert : haut/bas font défiler les infos, gauche/droite changent de jeu
+    // 2. Panneau de détails ouvert : les directions et A se déplacent DANS la fiche (GameDetails.tsx) ;
+    //    elles ne changent jamais de jeu (on change de jeu seulement depuis le carrousel)
     if (detailsOpen) {
+      // (B aussi : pendant « Voir l'extrait », il ramène les infos au lieu de fermer la fiche)
+      if (action !== 'details' && detailsNavRef.current?.(action)) return
       switch (action) {
         case 'back':
         case 'details':
@@ -681,12 +693,6 @@ export default function App() {
         case 'up':
         case 'down':
           detailsRef.current?.scrollBy({ top: action === 'up' ? -200 : 200, behavior: 'smooth' })
-          break
-        case 'left':
-          setSelected((i) => Math.max(0, i - 1))
-          break
-        case 'right':
-          setSelected((i) => Math.min(last, i + 1))
           break
         case 'confirm':
           launch(selectedGame)
@@ -827,20 +833,33 @@ export default function App() {
     if (!playingNow || !hubVisible) setResuming(false)
   }, [playingNow, hubVisible])
 
-  // Les cartes restent PARTIES (et l'interface effacée) depuis le clic sur Jouer / Reprendre, pendant tout le
-  // chargement et toute la partie, jusqu'à ce que le hub redevienne visible (menu PS, fin de partie) : elles
-  // reviennent alors en glissant, en miroir du lancement, pendant que la lave redescend
+  // Les cartes restent PARTIES (et l'interface effacée) depuis le clic sur Jouer, pendant tout le chargement et
+  // toute la partie, jusqu'à ce que le hub redevienne visible (menu PS, fin de partie) : elles reviennent alors en
+  // glissant, en miroir du lancement, pendant que la lave redescend.
+  // « Reprendre le jeu » : elles repartent avec l'animation du retour jouée à l'envers (launchMirror).
+  // Après une partie, elles ne reviennent que quand le processus principal dit « rideau levé » (running.covered ===
+  // false), pas dès que le hub a la main : il l'a parfois avant de savoir qu'il est sous le rideau, et elles
+  // glissaient dessous (pendant le fondu on voyait la jaquette du rideau ET celle du hub, puis un saut).
+  // (« Rideau levé » = le passage de covered de true à false, une seule fois : un hub qui reprend la main en douce
+  // pendant la partie, derrière le jeu, ne fait pas revenir les cartes.)
   const [cardsOut, setCardsOut] = useState(false)
+  const lastCovered = useRef(running.covered)
   useEffect(() => {
-    if (igniting) setCardsOut(true)
-    else if (hubVisible) setCardsOut(false)
-    else if (playingNow) setCardsOut(true)
-  }, [igniting, hubVisible, playingNow])
+    const lifted = lastCovered.current === true && running.covered === false
+    lastCovered.current = running.covered
+    if (loadingNow) setCardsOut(true)
+    else if (lifted) setCardsOut(false)
+    else if (resuming) setCardsOut(true) // (« Reprendre » : le retour des cartes à l'envers, voir launchMirror)
+    else if (running.covered || (playingNow && !hubVisible)) setCardsOut(true)
+    else if (hubVisible && !running.running && running.covered === undefined) setCardsOut(false) // (sans partie)
+  }, [loadingNow, resuming, hubVisible, playingNow, running.covered, running.running])
   // Interface effacée tant que les cartes sont parties ; elle revient en fondu (classe « launch-return », styles.css)
   const cardsWereOut = useRef(false)
   useEffect(() => {
     const root = document.documentElement
-    root.classList.toggle('launching', cardsOut)
+    // (« Reprendre le jeu » : l'interface s'efface en miroir de son retour, sans flou : classe « resume-out »)
+    root.classList.toggle('launching', cardsOut && !resuming)
+    root.classList.toggle('resume-out', cardsOut && resuming)
     let timer = 0
     if (cardsWereOut.current && !cardsOut) {
       root.classList.add('launch-return')
@@ -848,6 +867,7 @@ export default function App() {
     }
     cardsWereOut.current = cardsOut
     return () => clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cardsOut])
 
   // Pendant le chargement : seulement le bouton A (« Afficher le launcher », voir onAction).
@@ -942,7 +962,8 @@ export default function App() {
           voit floutée derrière la vitrine) */}
         motion={lavaMotion}
         game={selectedGame}
-        launching={igniting}
+        launching={igniting || !!running.covered /* (sous le rideau, le hub garde la lave du rideau, aux couleurs
+          du jeu : elle se calme une fois le rideau levé, sous nos yeux, au lieu de changer de couleur d'un coup) */}
         disperse={launchSteps.disperse}
         disperseMs={launchKind === 'resume' ? RESUME_TIMELINE.DISPERSE_MS : LAUNCH_TIMELINE.DISPERSE_MS}
       />
@@ -999,6 +1020,7 @@ export default function App() {
           }}
           onZoom={setGrid}
           launching={cardsOut}
+          launchMirror={resuming}
           cardExit={launchSteps.cardExit}
           onGridColumns={setGridColumns}
           entrance={entrance}
@@ -1124,6 +1146,8 @@ export default function App() {
           stats={formatGameStats(selectedGame, installProgress[selectedGame.id])}
           playLabel={playButtonLabel(selectedGame, installProgress[selectedGame.id])}
           running={running.running}
+          active={hubVisible && !cardsOut}
+          navRef={detailsNavRef}
           onClose={() => setDetailsOpen(false)}
           onPlay={() => launch(selectedGame)}
           onEdit={() => setModal({ kind: 'edit', gameId: selectedGame.id })}
@@ -1180,6 +1204,13 @@ export default function App() {
         />
       )}
       {modal?.kind === 'settings' && <SettingsPanel ref={modalRef} onClose={() => setModal(null)} onSaved={applySettings} />}
+      {modal?.kind === 'sound' && (
+        <AudioPicker
+          ref={modalRef}
+          onClose={() => setModal(null)}
+          onChanged={(device) => showToast(`Le son sort maintenant par : ${device.name}`)}
+        />
+      )}
       {modal?.kind === 'pc' && <PcImport ref={modalRef} onClose={() => setModal(null)} onAdded={onImported} />}
       {modal?.kind === 'news' && <NewsPanel ref={modalRef} onClose={() => setModal(null)} actionRef={newsActionRef} />}
       {modal?.kind === 'search' && (

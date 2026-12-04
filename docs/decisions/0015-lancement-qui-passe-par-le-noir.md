@@ -45,14 +45,14 @@ Tout le déroulé (moments et durées) est dans un seul fichier : `src/shared/la
 - ✅ Les durées se règlent à un seul endroit (`launchTimeline.ts`) : le hub, le rideau et le processus principal
   les lisent tous.
 - ⚠️ L'animation du hub dure un peu plus longtemps (2,6 s avant l'écran de chargement, au lieu de 1,7 s).
-- ✅ « Reprendre le jeu » passe aussi par le noir depuis le 04/12/2026 (la jaquette plonge vers l'écran, déroulé
-  `RESUME_TIMELINE`) : avec la copie de la lave, Luca voyait la même « téléportation » (filmée image par image).
+- ✅ « Reprendre le jeu » passe aussi par le noir depuis le 04/12/2026 (le retour des cartes joué à l'envers,
+  déroulé `RESUME_TIMELINE`) : avec la copie de la lave, Luca voyait la même « téléportation » (filmée image par image).
 - ⚠️ Le retour au hub et l'ouverture du hub pendant la partie utilisent encore la copie de la lave (`lavaSync.ts`) :
   là, la lave du hub reprend celle du rideau puis se calme vite, ce qui cache l'écart.
 
 ## Liens
 
 - Fichiers concernés : `src/shared/launchTimeline.ts`, `src/renderer/src/components/LaunchBlack.tsx`,
-  `LaunchFlyAway.tsx`, `ResumeDive.tsx`, `LaunchSlit.tsx`, `LaunchBackdrop.tsx`, `src/renderer/src/blurredCover.ts`,
+  `LaunchFlyAway.tsx`, `LaunchSlit.tsx`, `LaunchBackdrop.tsx`, `src/renderer/src/blurredCover.ts`,
   `src/renderer/src/lava/lavaShader.ts` (dispersion), `src/main/gameLauncher.ts` (`IGNITION_MS`)
 - Page de la doc : [Le rideau](../fonctionnalites/rideau.md)

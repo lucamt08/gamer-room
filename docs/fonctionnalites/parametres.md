@@ -50,6 +50,9 @@ Il contient la **clé API SteamGridDB** personnelle. Il vit dans `%APPDATA%\Game
 `.gitignore` l'exclut aussi par sécurité.
 :::
 
+- Deux paramètres ne sont **pas** dans cet écran mais dans la fiche d'un jeu : le volume des bandes-annonces
+  (`trailerVolume`) et l'interrupteur « Bande-annonce » (`showTrailers`). Ils sont enregistrés tout de suite, sans
+  « Enregistrer » (voir [Panneau de détails](./panneau-de-details.md)).
 - Les réglages du bouton Xbox / PS changent aussi des réglages **de Windows et de Steam** : voir
   [Bouton Xbox / PS et menu en jeu](./bouton-xbox-ps-et-menu-en-jeu.md).
 

@@ -41,7 +41,7 @@ export function createHub(fullscreen = false): BrowserWindow {
     height: 860,
     minWidth: 900,
     minHeight: 600,
-    // (Plein écran : AVANT de l'afficher, voir ready-to-show, sinon on voit une seconde la fenêtre normale)
+    // Cachée tant que sa première image n'est pas dessinée (voir ready-to-show)
     show: false,
     backgroundColor: '#0d0f14',
     autoHideMenuBar: true,
@@ -51,12 +51,18 @@ export function createHub(fullscreen = false): BrowserWindow {
       // Sécurité Electron de base :
       contextIsolation: true, // l'interface ne voit pas les objets du preload directement
       nodeIntegration: false, // l'interface n'a PAS accès à Node.js
-      sandbox: true
+      sandbox: true,
+      // Les bandes-annonces de la fiche d'un jeu démarrent AVEC le son (Chromium l'interdit sinon sans clic)
+      autoplayPolicy: 'no-user-gesture-required'
     }
   })
 
+  // Plein écran TOUT DE SUITE, fenêtre encore cachée et interface pas encore chargée : sa toute première image
+  // est dessinée à la taille de l'écran. Fait seulement à l'affichage (ready-to-show), on voyait l'ancienne
+  // image en 1400 × 860 dans le coin en haut à gauche, le reste noir, le temps que l'interface se redessine en grand.
+  if (startFullscreen) setHubFullscreen(window, true)
+
   window.once('ready-to-show', () => {
-    if (startFullscreen) setHubFullscreen(window, true)
     window.show()
     if (fullscreen) wm.bringToFront(wm.hwndFromBuffer(window.getNativeWindowHandle()))
   })

@@ -15,9 +15,10 @@ import { join } from 'node:path'
 import { IPC } from '@shared/ipc'
 import type { OverlayAction, OverlayInfo } from '@shared/types'
 import * as wm from './windowManager'
+import { bringHubToFront, getHub } from './hub'
 import { watchRenderer } from './rendererWatch'
 import { newPaintRequest } from './paintAck'
-import { getPlayingGame, quitGameFromMenu, setGamePaused } from './gameLauncher'
+import { getPlayingGame, isGameRunning, quitGameFromMenu, setGamePaused } from './gameLauncher'
 
 let overlay: BrowserWindow | null = null
 /** La fenêtre a fini de charger l'interface ? (avant, on ne peut pas lui envoyer de message) */
@@ -126,24 +127,36 @@ async function captureScreen(display: Display): Promise<string | null> {
 /** Le menu est en train de s'ouvrir (capture en cours) : on ignore un 2e appui. */
 let opening = false
 
-/** Ouvre le menu par-dessus le jeu en cours. Ne fait rien si aucun jeu n'est « en jeu ». */
+/** Le menu ouvert est celui d'une partie (sinon : menu « hors jeu », seulement le son). */
+let inGameMode = true
+
+/**
+ * Ouvre le menu : par-dessus le jeu en cours, ou hors jeu (seulement le volume et la sortie du son, par-dessus le
+ * hub). Ne fait rien pendant un lancement (écran de chargement).
+ */
 export async function showOverlay(): Promise<void> {
   const playing = getPlayingGame()
-  if (!playing || opening) return
+  if ((!playing && isGameRunning()) || opening) return
   opening = true
 
-  // On couvre l'écran où se trouve le jeu (Windows compte en pixels réels, Electron en pixels « logiques »)
-  const monitor = playing.gameWindow ? wm.getMonitorRectForWindow(playing.gameWindow) : null
+  // On couvre l'écran où se trouve le jeu (Windows compte en pixels réels, Electron en pixels « logiques »).
+  // Hors jeu : l'écran où est la souris.
+  const monitor = playing?.gameWindow ? wm.getMonitorRectForWindow(playing.gameWindow) : null
   const display = monitor
     ? screen.getDisplayNearestPoint(
         screen.screenToDipPoint({ x: (monitor.left + monitor.right) / 2, y: (monitor.top + monitor.bottom) / 2 })
       )
-    : screen.getPrimaryDisplay()
+    : playing
+      ? screen.getPrimaryDisplay()
+      : screen.getDisplayNearestPoint(screen.getCursorScreenPoint())
 
-  // La dernière image du jeu, prise avant que le menu lui prenne la main
-  const background = await captureScreen(display)
+  // La dernière image du jeu, prise avant que le menu lui prenne la main (hors jeu : rien à photographier,
+  // le hub reste visible derrière le menu)
+  const background = playing ? await captureScreen(display) : null
   opening = false
-  if (!getPlayingGame()) return // jeu fermé pendant la capture
+  if (playing && !getPlayingGame()) return // jeu fermé pendant la capture
+  if (!playing && isGameRunning()) return // un jeu s'est lancé pendant ce temps
+  inGameMode = !!playing
 
   const window = overlay && !overlay.isDestroyed() ? overlay : createOverlay()
   window.setBounds(display.bounds)
@@ -155,8 +168,8 @@ export async function showOverlay(): Promise<void> {
   window.setOpacity(0)
   const painted = newPaintRequest(1_000)
   const info: OverlayInfo = {
-    game: playing.game,
-    startedAt: playing.startedAt,
+    game: playing?.game,
+    startedAt: playing?.startedAt,
     background: background ?? undefined,
     paintId: painted.id
   }
@@ -175,9 +188,16 @@ export async function showOverlay(): Promise<void> {
   if (!window.isDestroyed() && window.isVisible()) window.setOpacity(1)
   // Le jeu est figé tant que le menu est ouvert : la manette ne pilote que le menu (voir setGamePaused).
   // Un court délai d'abord, pour qu'il ait le temps de réagir à la perte de la main.
+  if (!playing) return // hors jeu : rien à figer
   setTimeout(() => {
     if (isOverlayOpen()) setGamePaused(true)
   }, PAUSE_DELAY)
+}
+
+/** Le jeu se lance ou se ferme : le menu ouvert ne correspond plus à la situation, on le ferme. */
+export function closeOverlayOnStateChange(running: boolean): void {
+  if (running === inGameMode) return
+  hideOverlay(false)
 }
 
 /** Ferme le menu. `refocusGame` : redonner le focus au jeu (sinon on laisse Windows faire). */
@@ -187,6 +207,9 @@ export function hideOverlay(refocusGame = true): void {
   overlay!.hide()
   const playing = getPlayingGame()
   if (refocusGame && playing?.gameWindow && wm.windowExists(playing.gameWindow)) wm.bringToFront(playing.gameWindow)
+  // Menu ouvert hors jeu : la main revient au hub (sinon la manette ne marche plus : une page sans le focus
+  // ne reçoit pas la manette, il fallait cliquer dessus à la souris). Seulement s'il est affiché.
+  if (!inGameMode && getHub()?.isVisible()) bringHubToFront()
 }
 
 export function toggleOverlay(): void {

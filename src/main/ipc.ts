@@ -2,12 +2,12 @@
 // L'interface n'a accès QU'À ces fonctions (voir preload/index.ts).
 
 import { app, BrowserWindow, dialog, ipcMain, shell, type IpcMainInvokeEvent } from 'electron'
-import type { GameInfo, GamePatch, NewsFeed, PanelSlot, Settings } from '@shared/types'
+import type { GameExtras, GameInfo, GamePatch, NewsFeed, PanelSlot, Settings } from '@shared/types'
 import { getNews } from './news/news'
 import { closeNewsReader, newsReaderBack, openNewsReader, scrollNewsReader, setNewsReaderSlot } from './news/newsReader'
 import { closeLauncherPanel, openInstallPanel, openStorePagePanel, setLauncherPanelSlot } from './launcherEmbed'
 import { pressPanelButton } from './panelGamepad'
-import { getGameInfo } from './gameInfo'
+import { getGameExtras, getGameInfo } from './gameInfo'
 import { IPC } from '@shared/ipc'
 import * as library from './library'
 import * as sgdb from './steamgriddb'
@@ -27,6 +27,7 @@ import * as fws from './flawless'
 import { fillMissingCovers } from './coverCatchUp'
 import { isHubFullscreen, sendToHub, setHubFullscreen } from './hub'
 import { isAlreadyInLibrary } from '@shared/duplicates'
+import { getAudioVolume, listAudioOutputs, setAudioMuted, setAudioOutput, setAudioVolume } from './audioDevices'
 
 /** La fenêtre qui a fait la demande (le hub). */
 function windowOf(event: IpcMainInvokeEvent): BrowserWindow {
@@ -166,6 +167,11 @@ export function registerIpcHandlers(): void {
     const game = library.getGame(id)
     return game ? getGameInfo(game) : { sheet: null, achievements: null }
   })
+  // … puis ce qui change souvent : avis, joueurs en ligne, âge, actualités (voir steamExtras.ts)
+  ipcMain.handle(IPC.gameExtras, async (_event, id: string): Promise<GameExtras> => {
+    const game = library.getGame(id)
+    return game ? getGameExtras(game) : { reviews: null, playersNow: null, ageRating: null, news: [], fromSteamCopy: false }
+  })
 
   // --- SteamGridDB ---
   // Recherche avec correction automatique du nom si rien n'est trouvé
@@ -259,6 +265,17 @@ export function registerIpcHandlers(): void {
   })
   ipcMain.handle(IPC.newsReaderBack, () => newsReaderBack())
   ipcMain.handle(IPC.newsReaderClose, () => closeNewsReader())
+  // --- Sortie du son (hub et menu en jeu) ---
+  ipcMain.handle(IPC.audioOutputs, () => listAudioOutputs())
+  ipcMain.handle(IPC.setAudioOutput, (_event, id: string) => {
+    if (typeof id !== 'string' || !id) return
+    setAudioOutput(id)
+  })
+  ipcMain.handle(IPC.audioVolume, () => getAudioVolume())
+  ipcMain.handle(IPC.setAudioVolume, (_event, level: number) =>
+    typeof level === 'number' && Number.isFinite(level) ? setAudioVolume(level) : getAudioVolume()
+  )
+  ipcMain.handle(IPC.setAudioMuted, (_event, muted: boolean) => setAudioMuted(muted === true))
 
   ipcMain.handle(IPC.getVersion, () => app.getVersion())
 }

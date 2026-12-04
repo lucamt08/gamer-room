@@ -33,6 +33,7 @@ export const IPC = {
   steamInstallProgress: 'steam:install-progress', // main → renderer (téléchargements en cours)
   getInstallProgress: 'steam:get-install-progress', // renderer → main : où en sont les téléchargements (à l'ouverture)
   gameInfo: 'game:info', // fiche du jeu (Steam ou Wikipédia) + succès Steam (panneau de détails)
+  gameExtras: 'game:extras', // avis, joueurs en ligne, âge, actualités Steam (panneau de détails, après la fiche)
 
   // Lancement
   launchGame: 'game:launch',
@@ -87,6 +88,12 @@ export const IPC = {
   newsReaderBack: 'news-reader:back',
   newsReaderClose: 'news-reader:close',
   newsReaderState: 'news-reader:state', // main → interface
+  // Sortie du son (casque, enceintes…) : hub et menu en jeu
+  audioOutputs: 'audio:outputs',
+  setAudioOutput: 'audio:set-output',
+  audioVolume: 'audio:volume',
+  setAudioVolume: 'audio:set-volume',
+  setAudioMuted: 'audio:set-muted',
 
   getVersion: 'app:version'
 } as const

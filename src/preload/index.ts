@@ -5,12 +5,15 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import { IPC } from '@shared/ipc'
 import type {
+  AudioDevice,
+  AudioVolume,
   AutoCoverResult,
   CurtainContent,
   LavaState,
   FwsGameInfo,
   FwsStatus,
   Game,
+  GameExtras,
   GamePatch,
   OverlayAction,
   OverlayInfo,
@@ -77,6 +80,8 @@ const api = {
   onPanelMask: (cb: (state: PanelMaskState) => void) => listen(IPC.panelMaskState, cb),
   /** Panneau de détails : fiche du jeu (page Steam ou Wikipédia) et succès Steam. */
   gameInfo: (id: string): Promise<GameInfo> => ipcRenderer.invoke(IPC.gameInfo, id),
+  /** Panneau de détails : avis, joueurs en ligne, âge (PEGI…) et actualités Steam (demandés après la fiche). */
+  gameExtras: (id: string): Promise<GameExtras> => ipcRenderer.invoke(IPC.gameExtras, id),
   /** Avancement des téléchargements Steam en cours (id du jeu → pourcentage). */
   onInstallProgress: (cb: (progress: InstallProgress) => void) => listen(IPC.steamInstallProgress, cb),
   /** Avancement actuel (à demander à l'ouverture : les messages envoyés avant ont été manqués). */
@@ -155,6 +160,17 @@ const api = {
   newsReaderBack: (): Promise<void> => ipcRenderer.invoke(IPC.newsReaderBack),
   closeNewsReader: (): Promise<void> => ipcRenderer.invoke(IPC.newsReaderClose),
   onNewsReader: (cb: (state: NewsReaderState) => void) => listen(IPC.newsReaderState, cb),
+  // --- Sortie du son (casque, enceintes…) ---
+  /** Les sorties du son branchées, avec celle utilisée en ce moment. */
+  audioOutputs: (): Promise<AudioDevice[]> => ipcRenderer.invoke(IPC.audioOutputs),
+  /** Fait sortir le son par ce périphérique (son `id`). */
+  setAudioOutput: (id: string): Promise<void> => ipcRenderer.invoke(IPC.setAudioOutput, id),
+  /** Volume de la sortie actuelle (0 à 100, son coupé ?). null s'il n'y a aucune sortie. */
+  audioVolume: (): Promise<AudioVolume | null> => ipcRenderer.invoke(IPC.audioVolume),
+  /** Règle le volume (0 à 100) ; renvoie le nouvel état. */
+  setAudioVolume: (level: number): Promise<AudioVolume | null> => ipcRenderer.invoke(IPC.setAudioVolume, level),
+  /** Coupe ou remet le son ; renvoie le nouvel état. */
+  setAudioMuted: (muted: boolean): Promise<AudioVolume | null> => ipcRenderer.invoke(IPC.setAudioMuted, muted),
 
   getVersion: (): Promise<string> => ipcRenderer.invoke(IPC.getVersion)
 }

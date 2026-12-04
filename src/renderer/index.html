@@ -7,10 +7,12 @@
       Politique de sécurité (CSP) : l'interface ne peut charger que ses propres
       scripts. Les images peuvent venir du cache local (cover:) ou d'Internet
       (aperçus SteamGridDB).
+      Vidéos : seulement les bandes-annonces de Steam (*.steamstatic.com). hls.js
+      télécharge leurs morceaux (connect-src) et les donne à la vidéo (media-src blob:).
     -->
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: cover: https:"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: cover: https:; media-src 'self' blob: https://*.steamstatic.com; connect-src 'self' https://*.steamstatic.com"
     />
   </head>
   <body>

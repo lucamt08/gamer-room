@@ -180,6 +180,11 @@ Paramètres → Apparence. *Code : [palettes.ts](../src/renderer/src/theme/palet
 L'effet des fenêtres et des menus : ce qui est derrière (la lave) se voit à travers, flou et teinté. En CSS, c'est
 `backdrop-filter: blur(…)`. Voir [Apparence](./fonctionnalites/apparence.md).
 
+### HLS (vidéo en morceaux)
+Une façon d'envoyer une vidéo sur Internet en petits morceaux de quelques secondes, chacun disponible en plusieurs
+qualités : le lecteur choisit la qualité selon la vitesse de la connexion. Les bandes-annonces de Steam sont en HLS
+(fichier `.m3u8`), lues par la bibliothèque **hls.js**. Voir [Panneau de détails](./fonctionnalites/panneau-de-details.md).
+
 ### SteamGridDB
 Un site communautaire de jaquettes de jeux. Gamer Room utilise son API, avec une clé personnelle (jamais dans Git).
 
@@ -204,6 +209,11 @@ Un fichier de code partagé par plusieurs programmes. Les fonctions de Windows s
 ### koffi (FFI)
 La bibliothèque qui permet à notre code JavaScript d'appeler les fonctions des DLL de Windows. **FFI** =
 « appeler du code écrit dans un autre langage ».
+
+### COM
+Un vieux système de Windows pour ses « objets » (le son, les raccourcis…) : chaque objet a une liste numérotée de
+fonctions, sa « vtable ». On l'utilise pour lister et changer la sortie du son.
+Voir [Sortie du son](./fonctionnalites/sortie-du-son.md). *Code : [audioDevices.ts](../src/main/audioDevices.ts)*
 
 ### Processus
 Un programme en train de tourner. Un jeu peut en lancer plusieurs (launcher, anti-triche, puis le vrai jeu).

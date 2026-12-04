@@ -22,13 +22,18 @@ Le bouton « maison » de la manette (logo Xbox ou PS) est surveillé en permane
 
 | Situation | Appui court | Appui long (0,6 s) |
 | --- | --- | --- |
-| Gamer Room fermée (icône près de l'horloge) ou derrière | Le hub s'ouvre en plein écran | — |
+| Gamer Room fermée (icône près de l'horloge) ou derrière | Le hub s'ouvre en plein écran | Le **menu du son** (voir plus bas), sans jeu |
 | En jeu | Le hub apparaît, avec **« Reprendre le jeu »** | Le **menu en jeu** sur le côté droit |
 
-Le menu en jeu : **Reprendre le jeu**, **Remettre en plein écran**, **Quitter le jeu**. Le jeu est assombri à gauche
+Le menu en jeu : **Reprendre le jeu**, **Remettre en plein écran**, **Volume** (une jauge : gauche / droite) et
+**Sortie du son** (casque, enceintes… voir [Son](./sortie-du-son.md)), **Quitter le jeu**. Le jeu est assombri à gauche
 et **figé** pendant que le menu est ouvert. Le menu suit l'[apparence](./apparence.md) du hub : un panneau de
 **verre** flottant (il floute l'image du jeu derrière lui), des icônes dans des bulles, et le choix sélectionné mis en
 avant aux couleurs de la palette.
+
+**Hors jeu**, le même panneau s'ouvre par-dessus le hub avec seulement **Volume**, **Sortie du son** et **Fermer le
+menu** (il n'y a ni jeu à reprendre ni à quitter, et rien n'est figé). Ça sert à régler le son sans lancer de jeu.
+Pendant l'écran de chargement d'un jeu, l'appui long ne fait rien ; si un jeu se lance ou se ferme, le menu se ferme.
 
 ## Comment ça marche
 
@@ -44,8 +49,9 @@ quand le hub est affiché et a la main.
 ### Appui court en jeu (`openHubDuringGame`)
 
 Même principe que les autres transitions (voir [le rideau](./rideau.md)) : le rideau couvre le jeu, le hub apparaît
-dessous et se dessine, le rideau se lève. Le jeu est ensuite **figé** (sinon certains jeux recevaient aussi les
-boutons de la manette). « Reprendre le jeu » (`resumeGame`) fait l'inverse : la jaquette plonge vers l'écran, tout
+dessous et se dessine, le rideau se lève, puis les cartes reviennent. Le jeu est **figé** dès que le rideau le cache
+(sinon certains jeux recevaient aussi les boutons de la manette, et il ralentissait le retour des cartes).
+« Reprendre le jeu » (`resumeGame`) fait l'inverse : les cartes repartent (le retour joué à l'envers), tout
 passe au noir absolu, le rideau prend la suite sur ce noir et le jeu repart (voir
 [le rideau](./rideau.md#reprendre-le-jeu-aussi-sur-du-noir-en-plus-court)).
 
