@@ -145,6 +145,8 @@ export default withMermaid(
             { text: '0013 · La lave en vraie 3D', link: '/decisions/0013-lave-en-vraie-3d' },
             { text: '0014 · Nouvelle direction artistique par défaut', link: '/decisions/0014-nouvelle-direction-artistique-par-defaut' },
             { text: '0015 · Le lancement passe par le noir', link: '/decisions/0015-lancement-qui-passe-par-le-noir' },
+            { text: '0016 · La vitrine du panneau', link: '/decisions/0016-vitrine-masque-et-photo' },
+            { text: '0017 · Plein écran du hub fait maison', link: '/decisions/0017-plein-ecran-du-hub-fait-maison' },
             { text: 'Modèle de fiche', link: '/decisions/modele' }
           ]
         },

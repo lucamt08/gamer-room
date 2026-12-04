@@ -117,6 +117,15 @@ const DwmGetWindowAttribute = dwmapi.func(
 const DwmSetWindowAttribute = dwmapi.func(
   'int32 __stdcall DwmSetWindowAttribute(void *hwnd, uint32 attribute, _In_ uint32 *value, uint32 size)'
 )
+// (même fonction, pour lire un rectangle : les bords VISIBLES d'une fenêtre, voir getVisibleWindowRect)
+const DwmGetWindowRect = dwmapi.func(
+  'int32 __stdcall DwmGetWindowAttribute(void *hwnd, uint32 attribute, _Out_ RECT *value, uint32 size)'
+)
+// Envoie un message à une fenêtre et attend sa réponse, mais pas plus de `timeout` ms (un programme bloqué
+// ne bloque pas Gamer Room)
+const SendMessageTimeoutW = user32.func(
+  'intptr_t __stdcall SendMessageTimeoutW(void *hwnd, uint32 msg, uintptr_t wParam, intptr_t lParam, uint32 flags, uint32 timeout, _Out_ uintptr_t *result)'
+)
 
 // --- Processus (kernel32.dll) ---
 const CreateToolhelp32Snapshot = kernel32.func('void * __stdcall CreateToolhelp32Snapshot(uint32 flags, uint32 pid)')
@@ -404,6 +413,59 @@ function getWindowRect(hwnd: Hwnd): Rect {
   const rect = { left: 0, top: 0, right: 0, bottom: 0 }
   GetWindowRect(hwnd, rect)
   return rect
+}
+
+const DWMWA_EXTENDED_FRAME_BOUNDS = 9 // DwmGetWindowAttribute : les bords visibles de la fenêtre
+
+/**
+ * Les bords VISIBLES d'une fenêtre (pixels réels). GetWindowRect compte aussi des bordures invisibles
+ * (les quelques pixels autour qui servent à la redimensionner) : sur Windows 10/11, une fenêtre normale
+ * « déborde » ainsi de ~7 px à gauche, à droite et en bas.
+ */
+export function getVisibleWindowRect(hwnd: Hwnd): Rect {
+  const rect = { left: 0, top: 0, right: 0, bottom: 0 }
+  if (DwmGetWindowRect(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS, rect, 16) !== 0 || rect.right <= rect.left) return getWindowRect(hwnd)
+  return rect
+}
+
+// Réponses à WM_NCHITTEST (« qu'y a-t-il à ce point de ta fenêtre ? ») qui font partie de la barre de titre
+const WM_NCHITTEST = 0x0084
+const SMTO_ABORTIFHUNG = 0x0002
+const TITLE_BAR_HITS = new Set([
+  2, // HTCAPTION : la barre (on peut y attraper la fenêtre)
+  3, // HTSYSMENU : l'icône en haut à gauche
+  8, // HTMINBUTTON : réduire
+  9, // HTMAXBUTTON : agrandir
+  12, // HTTOP : bord du haut
+  13, // HTTOPLEFT
+  14, // HTTOPRIGHT
+  20, // HTCLOSE : la croix
+  21 // HTHELP
+])
+
+/**
+ * Hauteur de la barre de titre d'une fenêtre (pixels réels, 0 si elle n'en a pas), sous ses bords visibles.
+ * On ne devine pas : on DEMANDE à la fenêtre ce qu'il y a à chaque point (WM_NCHITTEST), en descendant depuis
+ * le haut, au niveau de sa croix puis au milieu. Marche aussi pour les fenêtres qui dessinent elles-mêmes leur
+ * barre (Steam, Epic, le Bloc-notes de Windows 11…), tant qu'elles répondent « barre » ou « croix » à cet endroit.
+ * `max` : on ne cherche pas plus bas (une fenêtre qui répondrait « barre » partout).
+ */
+export function getTitleBarHeight(hwnd: Hwnd, max: number): number {
+  const visible = getVisibleWindowRect(hwnd)
+  const scan = (x: number): number => {
+    let last = -1
+    for (let y = visible.top; y < visible.top + max; y++) {
+      const out = [0n]
+      const lParam = ((y & 0xffff) << 16) | (x & 0xffff)
+      if (!SendMessageTimeoutW(hwnd, WM_NCHITTEST, 0, lParam, SMTO_ABORTIFHUNG, 50, out)) return 0
+      const hit = Number(BigInt.asIntN(32, BigInt(out[0])))
+      if (TITLE_BAR_HITS.has(hit)) last = y
+      else if (last >= 0 || y > visible.top + 8) break // (fin de la barre, ou pas de barre du tout)
+    }
+    return last < 0 ? 0 : last - visible.top + 1
+  }
+  // (La croix est en haut à droite : sa colonne dit le mieux où finit la barre)
+  return scan(visible.right - 20) || scan(Math.round((visible.left + visible.right) / 2))
 }
 
 /** Pid du processus propriétaire d'une fenêtre. */
@@ -790,6 +852,36 @@ function isOpaqueAndShown(hwnd: Hwnd): boolean {
  */
 export function placeBehind(hwnd: Hwnd, reference: Hwnd): boolean {
   return Boolean(SetWindowPos(hwnd, reference, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE))
+}
+
+/**
+ * Range une de NOS fenêtres juste AU-DESSUS d'une autre (ex. le masque du panneau sur la fenêtre de Steam),
+ * sans toucher à l'autre : ni « toujours au-dessus » de tout, ni en dessous. Si l'autre passe derrière un
+ * programme, notre fenêtre suivra au prochain appel. Rien n'est fait si elle y est déjà.
+ */
+export function placeJustAbove(hwnd: Hwnd, reference: Hwnd): void {
+  const order = listAllWindowHandles().map((h) => BigInt(h)) // (de la plus haute à la plus basse)
+  const index = order.indexOf(BigInt(reference))
+  if (index < 0) return
+  const referenceTopmost = isTopmost(reference)
+  const ours = BigInt(hwnd)
+  // Déjà juste au-dessus (en sautant les fenêtres cachées entre les deux), et du même « étage »
+  let above = index - 1
+  while (above >= 0 && order[above] !== ours && !IsWindowVisible(order[above])) above--
+  if (above >= 0 && order[above] === ours && isTopmost(hwnd) === referenceTopmost) return
+  // La fenêtre juste au-dessus de l'autre (pas la nôtre)
+  const target = order.slice(0, index).reverse().find((h) => h !== ours) ?? null
+  // L'autre est la plus haute de son « étage » : la nôtre va tout en haut de cet étage
+  // (« toujours au-dessus » met en haut des fenêtres « toujours au-dessus », l'inverse en haut des normales)
+  if (target === null || isTopmost(target) !== referenceTopmost) {
+    if (isTopmost(hwnd) !== referenceTopmost) setTopmost(hwnd, referenceTopmost)
+    // (HWND_TOP : en haut de son étage ; « plus toujours au-dessus » seul ne la remonte pas si elle l'était déjà)
+    SetWindowPos(hwnd, referenceTopmost ? HWND_TOPMOST : null, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE)
+    return
+  }
+  if (isTopmost(hwnd) !== referenceTopmost) setTopmost(hwnd, referenceTopmost)
+  // Juste derrière la fenêtre qui est au-dessus de l'autre = juste au-dessus de l'autre
+  SetWindowPos(hwnd, target, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE)
 }
 
 /**
@@ -1761,4 +1853,35 @@ function captureInto(
     if (memoryDc) DeleteDC(memoryDc)
     ReleaseDC(null, screenDc)
   }
+}
+
+
+// ---------- Plein écran du hub, « fait maison » (voir hub.ts, setHubFullscreen) ----------
+
+/** Les bords d'une fenêtre normale : barre de titre, bordure redimensionnable, boutons réduire / agrandir */
+const FRAME_STYLES = WS_CAPTION | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX
+
+/**
+ * Retire les bords d'une fenêtre de Gamer Room et lui donne la taille de son écran (`screenRect`, pixels réels).
+ * Renvoie son style d'avant, pour la remettre comme avant (restoreFramedWindow).
+ */
+export function makeOwnWindowBorderless(hwnd: Hwnd, screenRect: Rect): number {
+  const style = getStyle(hwnd)
+  SetWindowLongPtrW(hwnd, GWL_STYLE, (style & ~FRAME_STYLES) >>> 0)
+  SetWindowPos(
+    hwnd,
+    null,
+    screenRect.left,
+    screenRect.top,
+    screenRect.right - screenRect.left,
+    screenRect.bottom - screenRect.top,
+    SWP_FRAMECHANGED | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOACTIVATE
+  )
+  return style
+}
+
+/** L'inverse : la fenêtre retrouve ses bords (`style`, rendu par makeOwnWindowBorderless). */
+export function restoreFramedWindow(hwnd: Hwnd, style: number): void {
+  SetWindowLongPtrW(hwnd, GWL_STYLE, style >>> 0)
+  SetWindowPos(hwnd, null, 0, 0, 0, 0, SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOACTIVATE)
 }

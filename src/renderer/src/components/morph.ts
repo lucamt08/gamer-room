@@ -93,13 +93,24 @@ function setHubReceded(): void {
   document.documentElement.classList.toggle('window-open', openCount > 0)
 }
 
-/** Ouverture d'une fenêtre (`el` = la boîte de la fenêtre, déjà à sa place finale). */
-export function morphIn(el: HTMLElement, plain = false): void {
+/**
+ * Retient TOUT DE SUITE le bouton qui vient d'être activé, pour une fenêtre qui s'ouvrira plus tard que
+ * d'habitude (la vitrine du panneau des fenêtres attend que la fenêtre de Steam soit prête, LauncherPanel.tsx).
+ */
+export function claimTrigger(): HTMLElement | null {
+  return takeTrigger()
+}
+
+/**
+ * Ouverture d'une fenêtre (`el` = la boîte de la fenêtre, déjà à sa place finale). `from` : le bouton
+ * d'origine, retenu avant (claimTrigger) ; null = pas de bouton (la fenêtre grandit au centre).
+ */
+export function morphIn(el: HTMLElement, plain = false, from?: HTMLElement | null): void {
   openCount++
   setHubReceded()
   // Déjà en train de s'ouvrir : React (mode développement) refait l'ouverture une 2e fois pour tester, on ignore
   if (el.getAnimations().length > 0) return
-  const trigger = takeTrigger()
+  const trigger = from !== undefined ? (from && from.isConnected && from.offsetWidth > 0 ? from : null) : takeTrigger()
   // `plain` : la fenêtre gère elle-même son apparition (ex. la fiche d'un jeu, où la jaquette voyage : coverFlight.ts)
   if (plain) return
   if (reducedMotion()) return
@@ -199,7 +210,10 @@ function playClose(
     restoreTrigger()
   }
   if (ghost !== ghostEl) {
-    ghost.animate([{}, { background: 'rgba(0, 0, 0, 0)', backdropFilter: 'none' }], { duration: 500, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' })
+    const fade = { duration: 500, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' } as const
+    ghost.animate([{}, { background: 'rgba(0, 0, 0, 0)', backdropFilter: 'none' }], fade)
+    // (Fond posé à part, sur ::before, ex. le panneau des fenêtres : il s'estompe aussi)
+    ghost.animate([{ opacity: 1 }, { opacity: 0 }], { ...fade, pseudoElement: '::before' })
   }
   // Le contenu s'estompe PENDANT que la bulle rétrécit (il rapetisse avec elle, de plus en plus flou) :
   // avant, il disparaissait en 0,14 s et on voyait une bulle vide se refermer

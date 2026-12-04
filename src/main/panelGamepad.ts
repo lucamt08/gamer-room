@@ -27,6 +27,7 @@ import { listWindowButtons, pressWindowButton, type WindowButton } from './windo
 import { hidePadCursor, showPadCursor } from './padCursor'
 import { hideHighlight, showHighlight, showPointDot } from './highlight'
 import { findSnapTargets, pickInDirection, type SnapRect } from './snapTargets'
+import { maskedTopOf } from './panelMask'
 import { screen } from 'electron'
 
 const TICK = 16 // ms (boutons, croix, molette ; le curseur, lui, a son propre fil plus rapide : cursorWorker.ts)
@@ -379,14 +380,17 @@ function snapTargetsFor(t: Target, rect: wm.Rect, maxAge: number): SnapRect[] {
   // (Juste après un clic, on attend que la fenêtre ait changé avant de reprendre une photo)
   if (sameWindow && snapDirtyAt !== 0 && now < snapDirtyAt) return snapCache!.targets
   snapDirtyAt = 0
-  const image = wm.captureScreenRect(rect)
+  // La bande du masque cache le haut de la fenêtre (sa barre de titre) : on n'y cherche rien (voir panelMask.ts)
+  const maskedTop = maskedTopOf(t.hwnd)
+  const seen = maskedTop !== null && maskedTop > rect.top && maskedTop < rect.bottom ? { ...rect, top: maskedTop } : rect
+  const image = wm.captureScreenRect(seen)
   const scale = screen.getDisplayNearestPoint(screen.screenToDipPoint({ x: rect.left, y: rect.top })).scaleFactor || 1
   const targets = image
     ? findSnapTargets(image, scale).map((r) => ({
-        left: r.left + rect.left,
-        top: r.top + rect.top,
-        right: r.right + rect.left,
-        bottom: r.bottom + rect.top
+        left: r.left + seen.left,
+        top: r.top + seen.top,
+        right: r.right + seen.left,
+        bottom: r.bottom + seen.top
       }))
     : []
   snapCache = { hwnd: BigInt(t.hwnd), at: now, rect, targets }

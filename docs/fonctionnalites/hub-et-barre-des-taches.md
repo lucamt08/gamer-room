@@ -30,7 +30,11 @@ Gamer Room, comme sur une console. Seule la touche Windows la fait revenir.
 - Le hub peut être **fermé puis recréé** (mode arrière-plan, voir [Temps de jeu](./temps-de-jeu.md)). Les autres
   fichiers ne gardent donc jamais la fenêtre de côté : ils la demandent à `getHub()` au moment où ils en ont besoin.
 - **Une seule instance** : relancer Gamer Room alors qu'elle tourne déjà rouvre simplement le hub existant.
-- Il est créé **directement en plein écran**, sinon on voyait une seconde la fenêtre normale avec sa barre en haut.
+- Il est mis **en plein écran avant d'être affiché**, sinon on voyait une seconde la fenêtre normale avec sa barre en haut.
+- Son plein écran est **« fait maison »** (`setHubFullscreen`) : la fenêtre perd ses bords (barre de titre,
+  bordure) et prend exactement la taille de son écran. Ce n'est **pas** le plein écran d'Electron (`setFullScreen`) :
+  voir le piège plus bas et [la décision](../decisions/0017-plein-ecran-du-hub-fait-maison.md). Gamer Room retient
+  ses bords et sa place d'avant pour le remettre en fenêtre (`F11`, bouton ⛶).
 
 ### La barre des tâches ([taskbar.ts](../../src/main/taskbar.ts))
 
@@ -46,8 +50,13 @@ Une barre des tâches cachée **le reste** si Gamer Room plante (c'est Windows q
 au démarrage de l'appli et à sa fermeture, même sur une erreur. En dernier recours : redémarrer le PC.
 :::
 
-- **La petite bande d'1 pixel** : avec une barre des tâches en masquage automatique, Chromium raccourcit le hub d'1
-  pixel en bas dès qu'une autre fenêtre a la main. `keepHubFullSize` le remet à la bonne taille.
+- **La petite bande d'1 pixel, et le flash noir** : avec une barre des tâches en masquage automatique, Chromium
+  raccourcit d'1 pixel une fenêtre en **plein écran d'Electron** dès qu'un autre programme a la main (Steam qui
+  ouvre « Installer »…). Avant, `keepHubFullSize` lui redonnait sa taille juste après : deux changements de taille de
+  tout l'écran en 4 ms, soit un **petit flash noir** et un à-coup. Le plein écran « fait maison » ne bouge plus du
+  tout. `keepHubFullSize` reste comme filet de sécurité (changement de résolution, d'écran).
+- **Ne jamais remettre `setFullScreen`** sur le hub (ni `isFullScreen` : il répond toujours « non »). Utiliser
+  `setHubFullscreen` / `isHubFullscreen` de [hub.ts](../../src/main/hub.ts).
 - **Redonner la main au hub par-dessus un jeu** : Windows refuse si le hub est déjà affiché derrière. Il faut le
   cacher puis le réafficher (`showHubFullscreen`) ; sous le rideau, rien ne se voit.
 

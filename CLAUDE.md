@@ -35,7 +35,8 @@ src/main/          Processus principal (Node). Un fichier = une responsabilité.
   windowManager.ts   TOUT le code Win32 (processus, fenêtres, borderless). N'importe pas Electron.
   gameLauncher.ts    Lancement d'un jeu, recherche de sa fenêtre (30 s), suivi du processus, fin de partie
   curtain.ts         Rideau des transitions hub ↔ jeu (paintAck.ts : « c'est dessiné »)
-  launcherEmbed.ts   Panneau qui montre la fenêtre d'un autre programme (panelGamepad.ts : la manette dedans)
+  launcherEmbed.ts   Panneau qui montre la fenêtre d'un autre programme (panelGamepad.ts : la manette dedans ;
+                     panelMask.ts : le masque arrondi posé dessus)
   knownLaunchers.ts  Les .exe des launchers et des anti-triche (jamais « le jeu »)
   library.ts, settings.ts  library.json et settings.json (clé API SteamGridDB)
   steam*.ts          Steam : bibliothèque, temps de jeu, succès, installations, fiches
@@ -64,11 +65,16 @@ exposition dans `preload/index.ts` → utilisation via `window.api.xxx()`.
   bouton (`morph.ts`, déjà fait par `Modal.tsx`). Détails : `docs/fonctionnalites/apparence.md`.
 - **Toujours une solution générale** : l'appli tourne sur d'autres PC (dossiers différents). Ne jamais coder un chemin
   en dur : lire où sont les choses dans les fichiers / le registre du launcher, comme les modules de `pcGames/`.
-- Le hub couvre TOUT l'écran, tout le temps (Chromium le raccourcit d'1 pixel avec une barre des tâches en masquage
-  automatique : `keepHubFullSize`, `hub.ts`, le remet).
+- Le hub couvre TOUT l'écran, tout le temps. Son plein écran est « fait maison » (`setHubFullscreen` / `isHubFullscreen`,
+  `hub.ts`) : JAMAIS `setFullScreen` d'Electron (Chromium le raccourcit d'1 pixel quand un autre programme prend la
+  main, barre des tâches en masquage automatique → flash noir sur tout l'écran, `docs/decisions/0017-…`).
 - **Fenêtres des autres programmes** (launcher, page Steam, question qui bloque un lancement…) : TOUJOURS dans le
   panneau de `launcherEmbed.ts`, jamais ouvertes « à l'ancienne » par-dessus Gamer Room. **Jamais de `SetParent`**
   sur la fenêtre d'un autre programme (Steam fermait Gamer Room). Détails : `docs/fonctionnalites/panneau-des-fenetres.md`.
+  - Vitrine (`docs/decisions/0016-…`) : un masque (`panelMask.ts`) posé juste au-dessus cache la barre de titre et
+    arrondit les coins ; jamais `setOpacity` sur lui (Electron ne le remontrait plus). Dans le hub : pas de rideau,
+    la fenêtre se prépare cachée derrière le hub, et une PHOTO d'elle (`snapshotOf`) remplit la vitrine pendant
+    qu'elle naît du bouton et s'y rétracte. La lave continue 3 s après la perte du focus (sinon image figée).
   - Installer : Steam ouvre une petite fenêtre à part ; Epic, Battle.net, Riot montrent leur GRANDE fenêtre.
   - Panneau fermé (Échap, ou clic sur la croix de la fenêtre) = fenêtres fermées ; le launcher reste près de
     l'horloge, le téléchargement continue. Epic ignore la fermeture (et Échap) avec sa boîte « Installer » :

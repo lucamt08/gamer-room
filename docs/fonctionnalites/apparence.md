@@ -167,12 +167,16 @@ l'animation pour se fermer.
   (lueurs, particules, grain) s'éteint : à 1, l'image est d'un noir absolu.
 - **En développement, React ouvre et ferme chaque fenêtre deux fois de suite** pour tester (StrictMode). `morph.ts`
   le détecte (la fenêtre est toujours dans la page) et ne joue pas l'animation en double.
+- **Le fantôme ne rejoue aucune animation CSS** (`.morph-ghost { animation: none }`) : une copie neuve rejouait
+  l'apparition en fondu de la fenêtre et partait invisible (le panneau des fenêtres disparaissait d'un coup).
+  Un fond flouté posé sur `::before` est effacé par le fantôme lui-même (`pseudoElement: '::before'`).
 - **Ne jamais « perdre » exprès le contexte WebGL de la lave** (`loseContext`) en la détruisant. Pour la même raison
   (StrictMode), la lave est recréée aussitôt sur le même canvas, et un contexte perdu ne revient jamais. Résultat
   vu au premier test : un écran tout blanc.
 - **La lave ne bouge que si le hub est au premier plan** (`hubVisible` dans `App.tsx`). Cet état est vérifié aussi
   au démarrage, pas seulement quand le focus change : une fenêtre qui a déjà le focus au lancement ne reçoit aucun
-  événement, et la lave restait figée.
+  événement, et la lave restait figée. Elle continue encore 3 s après la perte du focus (`LAVA_GRACE_MS`) : au
+  clic sur « Installer », Steam prend le focus et la lave se figeait pile pendant l'ouverture du panneau.
 
 ## Pour aller plus loin
 
