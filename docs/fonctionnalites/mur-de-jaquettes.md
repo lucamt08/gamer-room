@@ -1,5 +1,8 @@
 # Mur de jaquettes (vue d'ensemble)
 
+> **Branche `accueil-en-sections` :** cet écran est remplacé par [l'accueil](./accueil.md) (jaquettes plates,
+> sections, page « Tous les jeux »). Cette page décrit l'ancienne version.
+
 **Mots-clés :** vue d'ensemble, grille, grid, dézoomer, zoomer, toutes les jaquettes, lettres A à Z, alphabet,
 colonne des lettres, aller à une lettre, LT, RT, touche Z, Ctrl + molette, stick droit
 

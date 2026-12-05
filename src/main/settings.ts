@@ -21,6 +21,7 @@ export const DEFAULT_SETTINGS: Settings = {
   libraries: DEFAULT_LIBRARIES, // onglets au-dessus de l'étagère (voir shared/libraries.ts)
   palette: 'braise', // couleurs de l'interface et de la lampe à lave (voir renderer theme/palettes.ts)
   backgroundMotion: 'normal', // lampe à lave : 'normal', 'slow' (ralenti) ou 'still' (fixe)
+  homeStyle: 'classic', // style du hub : 'classic' (DA d'origine) ou 'console' (nouvelle DA de test)
   trailerVolume: 40, // bandes-annonces de la fiche d'un jeu : son dès le départ, assez bas (0 = coupé)
   showTrailers: true, // bande-annonce en fond dans la fiche d'un jeu (interrupteur « Bande-annonce » de la fiche)
   ...DEFAULT_SCROLL_SETTINGS // molette, glisser, manette (voir shared/scroll.ts)

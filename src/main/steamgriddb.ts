@@ -77,6 +77,15 @@ export async function getGrids(sgdbGameId: number): Promise<SgdbGrid[]> {
   return data.map(({ id, url, thumb, width, height }) => ({ id, url, thumb, width, height }))
 }
 
+/**
+ * La première image d'un type (« heroes » = grande image de fond, « logos » = titre du jeu sur fond transparent)
+ * d'un jeu SteamGridDB, ou null. Pour l'accueil (gameArt.ts).
+ */
+export async function getFirstArt(kind: 'heroes' | 'logos', sgdbGameId: number): Promise<string | null> {
+  const data = await call<Array<{ url: string }>>(`/${kind}/game/${sgdbGameId}?types=static`)
+  return data[0]?.url ?? null
+}
+
 /** Télécharge une jaquette, la met en cache et l'associe au jeu. */
 export async function setCover(gameId: string, gridUrl: string, sgdbGameId: number): Promise<Game> {
   const game = getGame(gameId)

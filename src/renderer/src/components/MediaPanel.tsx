@@ -23,9 +23,12 @@ interface Props {
   onMessage: (text: string) => void
   /** Rempli ici : App.tsx nous donne d'abord les actions (B dans Radios / YouTube Music = retour ici). */
   actionRef: MutableRefObject<((action: NavAction) => boolean) | null>
+  /** Vue ouverte au départ (tuiles « Radios », « YouTube Music » de l'accueil). Absent = l'accueil de la fenêtre. */
+  initialView?: MediaView
 }
 
-type View = 'home' | 'radios' | 'youtube'
+export type MediaView = 'home' | 'radios' | 'youtube'
+type View = MediaView
 
 const TITLES: Record<View, string> = {
   home: 'Musique et vocal',
@@ -51,8 +54,8 @@ const APP_ICON: Record<string, string> = {
 let lastApps: MediaApp[] | null = null
 let lastNowPlaying: NowPlaying | null = null
 
-const MediaPanel = forwardRef<HTMLDivElement, Props>(function MediaPanel({ onClose, onMessage, actionRef }, ref) {
-  const [view, setView] = useState<View>('home')
+const MediaPanel = forwardRef<HTMLDivElement, Props>(function MediaPanel({ onClose, onMessage, actionRef, initialView }, ref) {
+  const [view, setView] = useState<View>(initialView ?? 'home')
   /** null = liste en cours de lecture (seulement à la toute première ouverture). */
   const [apps, setApps] = useState<MediaApp[] | null>(lastApps)
   const [nowPlaying, setNowPlaying] = useState<NowPlaying | null>(lastNowPlaying)
