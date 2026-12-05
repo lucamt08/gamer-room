@@ -12,6 +12,7 @@ import type { Game, RunningState } from '@shared/types'
 import { shouldSkipLauncher, storeName } from '@shared/launch'
 import { takeCardRect, useLaunchCard } from '../lava/lavaSync'
 import LaunchBackdrop from './LaunchBackdrop'
+import { ControlKey } from './ControlHints'
 
 interface Props {
   game: Game | undefined
@@ -158,7 +159,7 @@ export default function LoadingScreen({
                 className={`btn loading-cancel ${waiting === 'launcher' ? 'btn-primary loading-attention' : 'btn-ghost'}`}
                 onClick={() => window.api.showLauncher()}
               >
-                {waiting === 'launcher' && <span className="loading-key">A</span>}
+                {waiting === 'launcher' && <ControlKey pad="face-down" keyName="Entrée" />}
                 Afficher le launcher
               </button>
             )}

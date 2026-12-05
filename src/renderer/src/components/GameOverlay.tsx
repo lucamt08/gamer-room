@@ -13,6 +13,7 @@ import { VOLUME_STEP } from './AudioPicker'
 import type { NavAction } from '../input/actions'
 import { useGamepad } from '../input/useGamepad'
 import { useKeyboard } from '../input/useKeyboard'
+import ControlHints from './ControlHints'
 import { DEFAULT_SCROLL_SETTINGS } from '@shared/scroll'
 import { usePaintAck } from '../usePaintAck'
 interface MenuItem {
@@ -363,22 +364,17 @@ export default function GameOverlay() {
           </nav>
         )}
 
-        <div className="game-overlay-help">
-          <span>
-            <kbd>A</kbd> valider
-          </span>
-          {!outputs && items[selected]?.action === 'volume' && (
-            <span>
-              <kbd>◀ ▶</kbd> volume
-            </span>
-          )}
-          <span>
-            <kbd>B</kbd> {outputs ? 'retour' : 'fermer'}
-          </span>
-          <span>
-            maintiens <kbd>Xbox</kbd> / <kbd>PS</kbd> pour fermer
-          </span>
-        </div>
+        <ControlHints
+          placement="inline"
+          className="game-overlay-help"
+          hints={[
+            { pad: 'face-down', keys: ['Entrée', 'clic'], label: 'Valider' },
+            !outputs && items[selected]?.action === 'volume' && { pad: 'dpad-h', keys: ['← →'], label: 'Volume' },
+            { pad: 'face-right', keys: ['Échap'], label: outputs ? 'Retour' : 'Fermer' },
+            // (maintenir le bouton central de la manette referme aussi le menu)
+            { pad: 'guide', label: 'Maintenir : fermer' }
+          ]}
+        />
       </aside>
     </div>
   )

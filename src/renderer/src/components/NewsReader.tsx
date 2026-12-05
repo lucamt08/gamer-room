@@ -5,6 +5,7 @@
 // Manette : haut / bas (et stick droit) font défiler la page, B revient à la liste (NewsPanel.tsx, onAction).
 import { useEffect, useRef, useState } from 'react'
 import type { NewsReaderState } from '@shared/types'
+import ControlHints from './ControlHints'
 
 /** Place d'un élément dans la fenêtre, sans les animations en cours (voir LauncherPanel.tsx, même calcul). */
 function layoutRect(el: HTMLElement): { x: number; y: number; width: number; height: number } {
@@ -72,10 +73,14 @@ export default function NewsReader({ url, title, onClose }: Props) {
         )}
         <span className="news-reader-title">{state.title || title}</span>
         {state.loading && <span className="news-reader-loading">Chargement…</span>}
-        <span className="hint news-reader-help">
-          <kbd>↑</kbd>
-          <kbd>↓</kbd> défiler · <kbd>B</kbd> retour
-        </span>
+        <ControlHints
+          placement="inline"
+          className="news-reader-help"
+          hints={[
+            { pad: 'dpad-v', keys: ['↑↓', 'molette'], label: 'Défiler' },
+            { pad: 'face-right', keys: ['Échap'], label: 'Retour' }
+          ]}
+        />
       </div>
       <div ref={slotRef} className="news-reader-slot">
         <span className="hint">Chargement de la page…</span>

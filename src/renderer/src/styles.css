@@ -194,7 +194,8 @@ html.launching .app > :not(.lava-background):not(.shelf-scroll) {
 }
 
 .count {
-  color: var(--muted);
+  color: #fff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6), 0 0 16px rgba(0, 0, 0, 0.5);
   font-size: 11px;
   font-weight: 400;
   letter-spacing: 0.18em;
@@ -415,7 +416,8 @@ html.launching .app > :not(.lava-background):not(.shelf-scroll) {
   flex-direction: column;
   align-items: center;
   gap: 8px;
-  padding: 0 28px 16px;
+  /* (de l'air en bas : les boutons ne sont pas collés au bord de l'écran) */
+  padding: 0 28px clamp(36px, 6vh, 72px);
   margin-top: calc(var(--box-height) * -0.25);
   text-align: center;
 }
@@ -444,7 +446,8 @@ html.launching .app > :not(.lava-background):not(.shelf-scroll) {
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.18);
   background: rgba(255, 255, 255, 0.08);
-  color: var(--text);
+  color: #fff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
   white-space: nowrap;
 }
 .origin-steam { background: rgba(102, 192, 244, 0.18); border-color: rgba(102, 192, 244, 0.5); }
@@ -454,6 +457,15 @@ html.launching .app > :not(.lava-background):not(.shelf-scroll) {
 .origin-riot { background: rgba(235, 0, 41, 0.2); border-color: rgba(235, 0, 41, 0.55); }
 .origin-pc { background: rgba(61, 220, 151, 0.15); border-color: rgba(61, 220, 151, 0.45); }
 
+/* Petits textes sous le nom du jeu (temps de jeu, « Aussi : Steam… ») : BLANCS, avec un halo sombre, pour rester
+   lisibles même sur une goutte de lave claire */
+.details .hint,
+.details-help {
+  color: #fff;
+  text-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.85),
+    0 0 14px rgba(0, 0, 0, 0.75);
+}
 .details .hint {
   font-size: 13px;
   margin-top: 4px;
@@ -539,10 +551,9 @@ html.launching .app > :not(.lava-background):not(.shelf-scroll) {
   transform: scale(1.1);
 }
 
+/* « Jeu en cours · Forcer la fermeture » (pendant une partie) */
 .details-help {
-  color: var(--muted);
-  font-size: 11px;
-  opacity: 0.7;
+  font-size: 12px;
 }
 
 /* ---------- Superpositions ---------- */
@@ -1761,24 +1772,11 @@ html.overlay-window body {
 }
 
 /* Aide en bas : les touches de la manette, en petites pastilles */
-.game-overlay-help {
+.control-hints.game-overlay-help {
   margin-top: auto;
-  display: flex;
-  flex-wrap: wrap;
+  justify-content: flex-start;
   gap: 8px 16px;
-  color: var(--muted);
   font-size: 13px;
-}
-
-.game-overlay-help kbd {
-  font-family: inherit;
-  font-size: 12px;
-  font-weight: 500;
-  padding: 2px 8px;
-  border-radius: 999px;
-  border-color: rgba(255, 255, 255, 0.16);
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--text);
 }
 
 /* Le panneau arrive de la droite et se pose (ressort doux, comme les fenêtres du hub) */
@@ -2769,15 +2767,24 @@ html.overlay-window body {
 /* ---------- Bibliothèques (onglets au-dessus de l'étagère, voir shared/libraries.ts) ---------- */
 
 /* Les onglets : « Tous les jeux · Joués récemment · Steam… » centrés sous la barre du haut */
+/* (posés sur une pilule de verre sombre : sans elle, ils disparaissaient dans les couleurs claires de la lave) */
 .library-tabs {
   position: relative;
   z-index: 5;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  padding: 0 32px 4px;
+  gap: 4px;
   flex-wrap: wrap;
+  align-self: center;
+  max-width: calc(100% - 64px);
+  margin-bottom: 4px;
+  padding: 5px;
+  border-radius: 999px;
+  background: rgba(var(--glass-rgb), 0.5);
+  backdrop-filter: blur(18px) saturate(1.3);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: var(--glass-edge), 0 10px 30px rgba(0, 0, 0, 0.25);
 }
 
 .library-tab {
@@ -2785,7 +2792,7 @@ html.overlay-window body {
   border: none;
   border-radius: 999px;
   background: transparent;
-  color: var(--muted);
+  color: #fff;
   font: inherit;
   font-size: 13px;
   font-weight: 600;
@@ -2813,10 +2820,6 @@ html.overlay-window body {
   opacity: 0.6;
 }
 
-/* Rappel des boutons de la manette de chaque côté des onglets */
-.library-tabs kbd {
-  opacity: 0.7;
-}
 
 /* Paramètres → Bibliothèques : une ligne par bibliothèque, case à cocher + flèches ↑ ↓ */
 .library-list {
@@ -3296,6 +3299,21 @@ html.overlay-window body {
   color: var(--text);
 }
 
+/* Une ligne de l'aide : icônes de la manette alignées avec le texte */
+.launcher-pad-help > span {
+  --glyph-cut: rgb(var(--glass-rgb));
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.launcher-pad-help .pad-glyph {
+  color: inherit;
+}
+.launcher-pad-help .pad-glyph + .pad-glyph,
+.launcher-pad-help > span > .pad-glyph:not(:first-child) {
+  margin-left: 8px;
+}
+
 /* ---------- Le masque posé sur la fenêtre du panneau (PanelMask.tsx, main/panelMask.ts) ---------- */
 .panel-mask {
   position: fixed;
@@ -3405,7 +3423,7 @@ html.overlay-window body {
   margin-left: 14px;
   min-width: 150px;
   text-align: left;
-  color: var(--muted);
+  color: #fff;
 }
 
 /* Dans une fenêtre, à la manette (.pad-mode, voir pointerVisibility.ts) : l'élément choisi bien visible */
@@ -4000,4 +4018,315 @@ html.window-open .details {
   background: rgba(0, 0, 0, 0.3);
   display: grid;
   place-items: center;
+}
+
+/* ==========================================================================
+   Légendes des contrôles (ControlHints.tsx, PadGlyph.tsx) et menu rapide (QuickMenu.tsx)
+   ========================================================================== */
+
+/* Icône de manette ou de souris : elle prend la couleur du texte. Les petits traits « découpés » dans les boutons
+   ronds (☰ du bouton Menu…) prennent la couleur du verre derrière. */
+.pad-glyph {
+  display: block;
+  flex: none;
+  color: var(--text);
+  overflow: visible;
+}
+
+/* Une touche du clavier dans une légende : petite touche claire, plus épaisse en bas (comme une vraie touche) */
+.key-cap {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 21px;
+  padding: 0 6px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  border-bottom-width: 2px;
+  background: rgba(255, 255, 255, 0.13);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+@keyframes control-hints-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+.control-hints {
+  --glyph-cut: rgb(var(--glass-rgb));
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  font-size: 12px;
+  letter-spacing: 0.03em;
+  color: var(--text);
+  animation: control-hints-in 0.35s var(--ease-soft);
+}
+
+/* Dans le coin en bas à droite du hub : DISCRÈTE (pas de cadre, petite, un peu transparente) ; un halo sombre
+   derrière le texte et les icônes la garde lisible sur une goutte claire de la lave. Elle s'éclaire au survol. */
+.control-hints-corner {
+  --glyph-cut: rgba(0, 0, 0, 0.6);
+  position: fixed;
+  right: 26px;
+  bottom: 18px;
+  z-index: 6;
+  max-width: min(720px, 55vw);
+  justify-content: flex-end;
+  gap: 6px 14px;
+  font-size: 11px;
+  opacity: 0.85;
+  text-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.7),
+    0 0 12px rgba(0, 0, 0, 0.55);
+  transition: opacity 0.3s;
+}
+.control-hints-corner:hover {
+  opacity: 1;
+}
+.control-hints-corner .pad-glyph {
+  height: 16px;
+  width: auto;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6));
+}
+.control-hints-corner .control-hint {
+  gap: 5px;
+}
+/* Les touches : juste un contour fin, sans fond */
+.control-hints-corner .key-cap {
+  min-width: 18px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 4px;
+  border-width: 1px;
+  border-color: rgba(255, 255, 255, 0.45);
+  background: rgba(0, 0, 0, 0.18);
+  font-size: 10px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+}
+
+/* Dans une fenêtre (Rechercher, clavier virtuel, menu rapide…) : à sa place, centrée */
+.control-hints-inline {
+  justify-content: center;
+  color: var(--text);
+}
+
+.control-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+
+.control-hint-label {
+  opacity: 1;
+}
+
+/* « Échap / clic » : petit séparateur entre deux touches au choix */
+.control-hint-or {
+  margin: 0 -3px;
+  opacity: 0.45;
+}
+
+/* Onglets des bibliothèques : la touche / le bouton qui y mène, de chaque côté */
+.library-tabs-key {
+  --glyph-cut: rgb(var(--glass-rgb));
+  display: flex;
+  align-items: center;
+  padding: 0 6px;
+  opacity: 0.9;
+}
+.library-tabs-key kbd {
+  background: rgba(255, 255, 255, 0.13);
+  border-color: rgba(255, 255, 255, 0.24);
+  font-family: inherit;
+  font-size: 10px;
+}
+
+/* À la manette, les boutons de la barre du haut s'effacent (tout est dans le menu rapide) */
+.topbar-pad .btn {
+  opacity: 0;
+  transform: translateY(-6px);
+  pointer-events: none;
+}
+
+/* Boutons sous le jeu (Jouer, Infos, Modifier, Jaquette) : le même verre clair que partout, mais PLUS GROS (ce sont
+   les actions importantes), et un texte avec une ombre douce pour rester lisible sur une goutte claire de la lave */
+.details-actions {
+  gap: 10px;
+}
+.details-actions .btn {
+  padding: 11px 24px;
+  font-size: 15px;
+  color: #fff;
+  font-weight: 500;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+}
+.details-actions .play-btn {
+  padding: 12px 36px 12px 12px;
+  font-size: 16px;
+  color: #fff;
+  font-weight: 500;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+}
+.details-actions .play-btn-icon {
+  width: 36px;
+  height: 36px;
+  font-size: 14px;
+}
+
+/* Boutons Infos · Modifier · Jaquette : à la manette, ils s'effacent (chacun a son bouton) */
+.details-more {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 560px;
+  transition:
+    max-width 0.5s var(--ease-soft),
+    opacity 0.3s;
+}
+.details-more-hidden {
+  max-width: 0;
+  opacity: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* ---------- Menu rapide (bouton Menu ☰ de la manette) ---------- */
+
+@keyframes quick-menu-layer-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes quick-menu-in {
+  from {
+    opacity: 0;
+    transform: translateX(-36px) scale(0.98);
+  }
+}
+
+/* Le fond : la gauche de l'écran s'assombrit un peu derrière le menu (au-dessus de l'étagère, sous les fenêtres) */
+.quick-menu-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 28;
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0.15) 45%, transparent 70%);
+  animation: quick-menu-layer-in 0.35s var(--ease-soft);
+  transition: opacity 0.26s ease-in;
+}
+
+.quick-menu {
+  position: absolute;
+  top: 26px;
+  bottom: 26px;
+  left: 26px;
+  width: min(360px, 38vw);
+  display: flex;
+  flex-direction: column;
+  padding: 26px 14px 18px;
+  border-radius: var(--radius-window);
+  animation: quick-menu-in 0.5s var(--ease-soft);
+  transition:
+    opacity 0.26s ease-in,
+    transform 0.26s ease-in;
+}
+
+/* Fermeture : fondu et léger glissement vers la gauche */
+.quick-menu-closing {
+  opacity: 0;
+  pointer-events: none;
+}
+.quick-menu-closing .quick-menu {
+  transform: translateX(-24px);
+}
+
+.quick-menu-title {
+  padding: 0 16px 14px;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.quick-menu ul {
+  flex: 1;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow-y: auto;
+}
+
+.quick-menu-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 11px 14px;
+  border: none;
+  border-radius: 16px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background 0.25s var(--ease-soft),
+    box-shadow 0.25s var(--ease-soft),
+    transform 0.35s var(--ease-soft);
+}
+
+.quick-menu-item:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+/* La ligne choisie : bande lumineuse de la couleur de la palette, qui s'avance un peu */
+.quick-menu-item.pad-focus {
+  background: linear-gradient(90deg, rgba(var(--accent-rgb), 0.38), rgba(var(--accent-rgb), 0.08));
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2);
+  transform: translateX(4px);
+}
+
+.quick-menu-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.09);
+  font-size: 17px;
+  line-height: 1;
+}
+.quick-menu-icon svg {
+  width: 18px;
+  height: 18px;
+}
+.quick-menu-item.pad-focus .quick-menu-icon,
+.quick-menu-on .quick-menu-icon {
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+}
+
+.quick-menu-danger {
+  color: var(--danger);
+}
+
+.quick-menu-hints {
+  padding-top: 14px;
+  margin-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
 }

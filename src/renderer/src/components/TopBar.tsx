@@ -1,7 +1,8 @@
 // Barre du haut du hub : logo, nombre de jeux, et les boutons (Rechercher, Nouveautés, + Ajouter, + Jeux de ce PC,
 // Vue d'ensemble, Gérer, Son, Paramètres, plein écran).
-// À la manette / aux flèches : « haut » depuis l'étagère (ou la 1re rangée du mur de jaquettes) monte ici,
-// gauche / droite choisissent un bouton, A le valide, bas / B redescendent (voir App.tsx, onAction).
+// Au clavier : « haut » depuis l'étagère (ou la 1re rangée du mur de jaquettes) monte ici,
+// gauche / droite choisissent un bouton, Entrée le valide, bas / Échap redescendent (voir App.tsx, onAction).
+// À la manette, les boutons s'effacent : le bouton Menu ☰ ouvre le menu rapide (QuickMenu.tsx), qui a les mêmes.
 
 import { ICON_SOUND } from './soundIcons'
 
@@ -16,16 +17,18 @@ interface Props {
   focus: number | null
   /** Le mur de jaquettes est-il ouvert ? (bouton « Vue d'ensemble » allumé) */
   gridMode: boolean
+  /** On joue à la manette : les boutons s'effacent (tout est dans le menu rapide, bouton Menu ☰, QuickMenu.tsx). */
+  padUi: boolean
   onRun: (button: TopButton) => void
 }
 
-export default function TopBar({ count, focus, gridMode, onRun }: Props) {
+export default function TopBar({ count, focus, gridMode, padUi, onRun }: Props) {
   /** Classe d'un bouton : « pad-focus » quand il est choisi à la manette. */
   const cls = (button: TopButton, base: string): string =>
     focus !== null && TOP_BUTTONS[focus] === button ? `${base} pad-focus` : base
 
   return (
-    <header className="topbar">
+    <header className={`topbar${padUi ? ' topbar-pad' : ''}`}>
       <h1 className="logo">
         GAMER<span>ROOM</span>
       </h1>

@@ -150,7 +150,9 @@ export default function TrailerBackground({ trailer, active, volume, onPlayingCh
     const start = performance.now()
     let frame = 0
     const step = (now: number): void => {
-      const progress = Math.min(1, (now - start) / SOUND_RAMP)
+      // (Math.max : l'heure donnée par requestAnimationFrame est celle du DÉBUT de l'image, parfois un peu AVANT
+      // `start` → progression négative → volume négatif → erreur qui effaçait toute l'interface, écran noir)
+      const progress = Math.max(0, Math.min(1, (now - start) / SOUND_RAMP))
       setRamp(progress)
       if (progress < 1) frame = requestAnimationFrame(step)
     }
@@ -162,7 +164,8 @@ export default function TrailerBackground({ trailer, active, volume, onPlayingCh
   useEffect(() => {
     const video = videoRef.current
     if (!video) return
-    video.volume = (volume / 100) * ramp
+    // (toujours entre 0 et 1 : Chromium refuse tout autre volume avec une erreur)
+    video.volume = Math.max(0, Math.min(1, (volume / 100) * ramp))
     video.muted = volume === 0
   }, [volume, ramp])
 
