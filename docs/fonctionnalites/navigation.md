@@ -2,13 +2,18 @@
 
 **Mots-clés :** touches, raccourcis clavier, boutons de la manette, Xbox, PlayStation, DualSense, molette,
 défilement, scroll, glisser, drag, élan, inertie, vitesse, accélération, flèches, Gamepad API, manette en double,
-LB, RB, LT, RT, gâchettes, Tab, stick droit, curseur caché, souris invisible
+LB, RB, LT, RT, gâchettes, Tab, stick droit, curseur caché, souris invisible, légende, aide des contrôles,
+icônes de boutons, menu rapide, bouton Menu, Start, Options, mode manette, lisibilité, contraste
 
 **Fichiers :**
 [actions.ts](../../src/renderer/src/input/actions.ts) ·
 [useKeyboard.ts](../../src/renderer/src/input/useKeyboard.ts) ·
 [useGamepad.ts](../../src/renderer/src/input/useGamepad.ts) ·
 [pointerVisibility.ts](../../src/renderer/src/input/pointerVisibility.ts) ·
+[inputMode.ts](../../src/renderer/src/input/inputMode.ts) ·
+[ControlHints.tsx](../../src/renderer/src/components/ControlHints.tsx) ·
+[PadGlyph.tsx](../../src/renderer/src/components/PadGlyph.tsx) ·
+[QuickMenu.tsx](../../src/renderer/src/components/QuickMenu.tsx) ·
 [padMode.ts](../../src/main/padMode.ts) ·
 [focusNav.ts](../../src/renderer/src/input/focusNav.ts) ·
 [useWheelScroll.ts](../../src/renderer/src/input/useWheelScroll.ts) ·
@@ -36,14 +41,36 @@ le reste de l'interface ne réagit qu'à ces actions, sans savoir d'où elles vi
 | Mur de jaquettes (dézoomer / rezoomer) | `Z` (ou `Ctrl` + molette) | LT / RT | L2 / R2 |
 | Lettre précédente / suivante (mur) | Taper la lettre | Stick droit haut / bas | Stick droit haut / bas |
 | Ajouter un jeu | `A` | — | — |
-| Paramètres | `P` | Start | Options |
-| Barre du haut (Rechercher, + Jeux de ce PC…) | `↑` depuis l'étagère | Haut | Haut |
+| Menu rapide (tout ce qui est dans la barre du haut) | — | Menu ☰ (Start) | Options |
+| Paramètres | `P` | Menu ☰ → Paramètres | Options → Paramètres |
+| Barre du haut (Rechercher, + Jeux de ce PC…) | `↑` depuis l'étagère | (cachée : menu rapide) | (cachée : menu rapide) |
 | Rechercher un jeu | `Ctrl+F` | Clic du stick gauche (L3) | L3 |
 | Compteur FPS | `F3` | — | — |
 | Plein écran du hub | `F11` | — | — |
 
 Les bibliothèques et le mur de jaquettes ont leur page : [Bibliothèques](./bibliotheques.md),
 [Mur de jaquettes](./mur-de-jaquettes.md).
+
+## Légende des contrôles et menu rapide
+
+- **Une légende par appareil** ([inputMode.ts](../../src/renderer/src/input/inputMode.ts)) : un bouton de manette
+  → on est « à la manette » ; la vraie souris ou une vraie touche → « au clavier ». La légende
+  ([ControlHints.tsx](../../src/renderer/src/components/ControlHints.tsx)), en bas à droite, ne montre que les
+  contrôles de l'appareil utilisé, et seulement ceux utiles à l'écran actuel (étagère, vue d'ensemble, fiche du jeu,
+  mode sélection, partie en cours).
+- **Pas de lettres pour la manette** : A, B, Croix, Rond… changent selon la marque. [PadGlyph.tsx](../../src/renderer/src/components/PadGlyph.tsx)
+  dessine tout un groupe (4 boutons en losange, croix directionnelle, les deux sticks, boutons du dessus, boutons du
+  milieu) et **allume** celui à presser. Le même dessin sert partout : hub, menu en jeu, panneau des fenêtres,
+  clavier virtuel, Rechercher, lecteur d'articles.
+- **À la manette, le hub se simplifie** : les boutons de la barre du haut et Infos / Modifier / Jaquette s'effacent.
+  Tout passe par les boutons (voir le tableau) et par le **menu rapide** ([QuickMenu.tsx](../../src/renderer/src/components/QuickMenu.tsx)),
+  ouvert par le bouton Menu ☰ : un panneau de verre à gauche avec Rechercher, Nouveautés, Ajouter, Jeux de ce PC,
+  Vue d'ensemble, Gérer, Son, Paramètres, Plein écran (et « Forcer la fermeture » pendant une partie). Haut / bas
+  pour choisir, A pour valider, B pour fermer. Dès qu'on reprend la souris, tout réapparaît.
+- **Lisibilité sur la lave** : la légende et les onglets des bibliothèques sont posés sur une pilule de verre sombre ;
+  les petits textes (temps de jeu, nombre de jeux) sont plus clairs, avec un halo sombre.
+
+Pourquoi ce choix (et pas des onglets façon console) : [décision 0018](../decisions/0018-menu-rapide-a-la-manette.md).
 
 Le bouton **Xbox / PS** a un rôle à part (ouvrir le hub, menu en jeu) : voir
 [Bouton Xbox / PS et menu en jeu](./bouton-xbox-ps-et-menu-en-jeu.md).
@@ -90,6 +117,10 @@ Les réglages de défilement (molette, glisser, manette, son) et leurs valeurs p
 - **Pas d'« Annuler » à la manette sur l'écran de chargement** : un appui par erreur sur B fermerait le jeu en plein
   démarrage (le bouton reste cliquable à la souris).
 - Pendant qu'on écrit dans une zone de texte, les touches du clavier ne déclenchent pas d'action.
+- **Une nouvelle légende** passe toujours par `ControlHints` (ou `ControlKey` dans un bouton), avec sa version
+  manette ET clavier : jamais de `<kbd>A</kbd>` écrit à la main (il s'afficherait aussi à la souris).
+- Le passage « au clavier » ignore les touches tapées par le clavier virtuel (`isTrusted`) : sinon la légende
+  sauterait au clavier à chaque lettre tapée à la manette.
 
 ## Pour aller plus loin
 

@@ -15,8 +15,8 @@ Ctrl+Alt+F4, démarrer en plein écran, son, volume, molette, manette, onglets, 
 
 ## En une phrase
 
-Les paramètres sont rangés dans `settings.json`, sur le PC de chacun. L'écran « Paramètres » (touche `P`, bouton
-Start / Options) les montre en cinq onglets, avec un seul bouton « Enregistrer ».
+Les paramètres sont rangés dans `settings.json`, sur le PC de chacun. L'écran « Paramètres » (touche `P`, ou bouton
+Menu ☰ de la manette puis « Paramètres ») les montre en cinq onglets, avec un seul bouton « Enregistrer ».
 
 ## Ce que voit le joueur
 

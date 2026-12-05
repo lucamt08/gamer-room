@@ -22,6 +22,8 @@ import {
   typeText
 } from '../input/virtualKeyboard'
 import { moveFocus } from '../input/focusNav'
+import PadGlyph, { type PadGlyphName } from './PadGlyph'
+import ControlHints from './ControlHints'
 
 /** Une touche. `width` en « largeurs de touche » (chaque rangée fait 10). */
 interface Key {
@@ -30,8 +32,8 @@ interface Key {
   text?: string
   action?: 'shift' | 'backspace' | 'space' | 'left' | 'right' | 'page' | 'ok'
   width: number
-  /** Bouton de la manette qui fait la même chose, affiché en petit sur la touche (ex. « X » sur ⌫). */
-  pad?: string
+  /** Bouton de la manette qui fait la même chose, dessiné en petit sur la touche (ex. bouton de gauche sur ⌫). */
+  pad?: PadGlyphName
 }
 
 type Page = 'letters' | 'symbols'
@@ -42,14 +44,14 @@ const chars = (text: string): Key[] => [...text].map((c) => ({ label: c, text: c
 
 function rowsFor(page: Page): Key[][] {
   const bottom: Key[] = [
-    { label: page === 'letters' ? '?123' : 'ABC', action: 'page', width: 1.5, pad: 'LT' },
-    { label: '←', action: 'left', width: 1, pad: 'LB' },
-    { label: 'Espace', action: 'space', width: 4, pad: 'Y' },
-    { label: '→', action: 'right', width: 1, pad: 'RB' },
-    { label: 'OK', action: 'ok', width: 2.5, pad: 'Start' }
+    { label: page === 'letters' ? '?123' : 'ABC', action: 'page', width: 1.5, pad: 'lt' },
+    { label: '←', action: 'left', width: 1, pad: 'lb' },
+    { label: 'Espace', action: 'space', width: 4, pad: 'face-up' },
+    { label: '→', action: 'right', width: 1, pad: 'rb' },
+    { label: 'OK', action: 'ok', width: 2.5, pad: 'menu' }
   ]
-  const shift: Key = { label: '⇧', action: 'shift', width: 1.5, pad: 'RT' }
-  const erase: Key = { label: '⌫', action: 'backspace', width: 1.5, pad: 'X' }
+  const shift: Key = { label: '⇧', action: 'shift', width: 1.5, pad: 'rt' }
+  const erase: Key = { label: '⌫', action: 'backspace', width: 1.5, pad: 'face-left' }
   if (page === 'letters') {
     return [chars('1234567890'), chars('qwertyuiop'), chars("asdfghjkl'"), [shift, ...chars('zxcvbnm'), erase], bottom]
   }
@@ -205,7 +207,7 @@ export default function VirtualKeyboard() {
       case 'back': // B : fermer le clavier (le texte tapé reste dans le champ)
         closeVirtualKeyboard()
         break
-      case 'settings': // Start : OK
+      case 'menu': // Start : OK
         done()
         break
       case 'cover': // X : effacer
@@ -275,16 +277,26 @@ export default function VirtualKeyboard() {
                     : key.text && shift !== 'off'
                       ? key.label.toUpperCase()
                       : key.label}
-                  {key.pad && <span className="vkb-pad">{key.pad}</span>}
+                  {key.pad && (
+                    <span className="vkb-pad">
+                      <PadGlyph name={key.pad} size={14} />
+                    </span>
+                  )}
                 </button>
               )
             })}
           </div>
         ))}
       </div>
-      <div className="vkb-help">
-        <kbd>A</kbd> taper la lettre · <kbd>B</kbd> fermer le clavier · les autres boutons sont écrits sur les touches
-      </div>
+      {/* (les autres boutons de la manette sont dessinés en petit sur les touches) */}
+      <ControlHints
+        placement="inline"
+        className="vkb-help"
+        hints={[
+          { pad: 'face-down', label: 'Taper la lettre', keys: ['clic'] },
+          { pad: 'face-right', label: 'Fermer le clavier', keys: ['Échap'] }
+        ]}
+      />
     </div>
   )
 }

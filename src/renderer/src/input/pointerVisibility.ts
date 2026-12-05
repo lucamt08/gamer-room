@@ -6,6 +6,8 @@
 // la manette dans le hub, la souris réapparaissait sur le rideau pendant les chargements (autre fenêtre,
 // qui ne savait pas qu'on était à la manette).
 
+import { setInputMode } from './inputMode'
+
 /** Windows envoie parfois un « mouvement » sans que la souris ait bougé : on exige un vrai déplacement */
 const MIN_MOVE = 3
 
@@ -16,6 +18,8 @@ let last: { x: number; y: number } | null = null
 /** La manette vient de servir : plus de flèche (dans toutes les fenêtres de Gamer Room). */
 export function hidePointerForGamepad(): void {
   listen()
+  // (même si la flèche est déjà cachée : on a pu passer au clavier entre-temps, les légendes reviennent à la manette)
+  setInputMode('pad')
   if (hidden) return
   apply(true)
   window.api.setPadMode(true)
@@ -33,6 +37,7 @@ function apply(on: boolean): void {
   hidden = on
   last = null
   document.documentElement.classList.toggle('pad-mode', on)
+  setInputMode(on ? 'pad' : 'keyboard') // les légendes des contrôles suivent (inputMode.ts)
 }
 
 function listen(): void {

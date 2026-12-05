@@ -26,7 +26,7 @@ const BUTTONS: Record<number, NavAction> = {
   7: 'zoomIn', // RT / R2 : rezoomer (retour au carrousel)
   // View / Share : panneau de détails (avant : RB, et View ajoutait un .exe, inutile sans souris)
   8: 'details',
-  9: 'settings',
+  9: 'menu', // Menu ☰ (Start / Options) : menu rapide (QuickMenu.tsx)
   10: 'search', // clic du stick gauche (L3) : Rechercher un jeu
   12: 'up',
   13: 'down',
