@@ -123,10 +123,6 @@ export async function listMediaApps(): Promise<MediaApp[]> {
     const installed = isRunning || (await appIdOf(app)) !== null
     result.push({ id: app.id, name: app.name, kind: app.kind, installed, running: isRunning })
   }
-  const found = result.filter((a) => a.installed).map((a) => a.name)
-  console.log(
-    `[media] ${startApps?.apps.size ?? 0} applis dans le menu Démarrer ; installées : ${found.join(', ') || 'aucune'}`
-  )
   return result
 }
 
