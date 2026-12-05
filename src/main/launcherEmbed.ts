@@ -130,6 +130,11 @@ interface PanelRequest {
    * besoin du launcher).
    */
   closeWindowsOnDismiss: boolean
+  /**
+   * Une fenêtre plus petite du même programme, ouverte après celle montrée, est une boîte de dialogue : elle se
+   * pose par-dessus au lieu de la remplacer (applis du menu Musique, voir isDialogOfCurrent).
+   */
+  dialogsOverCurrent?: boolean
   /** Temps laissé pour la première fenêtre, puis pour la suivante quand une fenêtre se ferme (ms) */
   waitFirst: number
   waitNext: number
@@ -283,6 +288,40 @@ export async function openStorePagePanel(title: string, openLink: () => Promise<
     waitNext: 3_000
   })
   await openLink()
+}
+
+/**
+ * Menu « Musique et vocal » : la fenêtre d'une appli (Spotify, Deezer, Discord…) dans le panneau du hub.
+ * Aussi la page du Microsoft Store pour installer une appli qui manque.
+ * `isOwnWindow` reconnaît ses fenêtres (à leur .exe, et à leur titre si besoin), `start` l'ouvre (ou remontre
+ * sa fenêtre cachée près de l'horloge) une fois le panneau prêt. Fermer le panneau ferme sa fenêtre (comme sa croix) :
+ * les applis qui vivent près de l'horloge (Discord, Spotify) y retournent, l'appel et la musique continuent.
+ */
+export async function openAppPanel(
+  title: string,
+  isOwnWindow: (path: string | null, windowTitle: string) => boolean,
+  start: () => Promise<void>
+): Promise<void> {
+  openPanel({
+    host: 'hub',
+    title,
+    store: title,
+    candidates: () =>
+      wm.listAppWindows(true).filter((w) => w.pid !== process.pid && isOwnWindow(pathOf(w.pid), w.title)),
+    onlyNewWindows: false,
+    prefer: 'large',
+    covered: true,
+    canClose: true,
+    canDetach: true,
+    closeWhenGone: true,
+    // Panneau fermé = fenêtre de l'appli fermée aussi (rien ne reste derrière Gamer Room). Les applis qui
+    // vivent près de l'horloge (Discord, Spotify selon son réglage) y retournent : appel et musique continuent.
+    closeWindowsOnDismiss: true,
+    dialogsOverCurrent: true,
+    waitFirst: 30_000,
+    waitNext: 3_000
+  })
+  await start()
 }
 
 /**
@@ -626,6 +665,8 @@ function tick(s: PanelSession): void {
     // 3. Hub : les AUTRES fenêtres du programme restent derrière Gamer Room (sur le rideau, elles sont déjà
     //    derrière lui : il est « toujours au-dessus »)
     if (s.host === 'hub') keepOtherWindowsBehind(s, windows)
+    // 3 bis. Ses boîtes de dialogue : au milieu de la fenêtre montrée, par-dessus elle
+    keepDialogsOnCurrent(s, windows)
 
     // 4. La fenêtre montrée reste à sa place (certains programmes se recentrent tout seuls) et au-dessus
     if (s.current && s.expected) {
@@ -984,6 +1025,9 @@ function pickWindow(s: PanelSession, windows: wm.WindowInfo[]): wm.WindowInfo | 
     const h = BigInt(w.hwnd)
     const seen = s.firstSeen.get(h)
     if (seen === undefined) continue // (fenêtre « d'avant », ignorée)
+    // Boîte de dialogue de la fenêtre montrée (« Connectez-vous » d'Apple Music…) : elle ne la remplace pas, elle
+    // s'affiche par-dessus, au milieu (keepDialogsOnCurrent)
+    if (s.current && h !== current && isDialogOfCurrent(s, w)) continue
     if (s.lastShownAt && seen <= s.lastShownAt && h !== current) continue
     const game = namesGame(w)
     // (« En même temps » : à moins de SAME_TIME_MS. Steam ouvre « Installer » puis sa grande fenêtre un peu après,
@@ -1002,6 +1046,60 @@ function pickWindow(s: PanelSession, windows: wm.WindowInfo[]): wm.WindowInfo | 
 }
 
 /**
+ * Cette fenêtre est-elle une boîte de dialogue de la fenêtre montrée ?
+ *  - toujours : une fenêtre qu'elle « possède » (Windows la garde au-dessus d'elle) ;
+ *  - applis du menu Musique (`dialogsOverCurrent`) : aussi une fenêtre PLUS PETITE du même programme, ouverte
+ *    après elle, pendant qu'elle est toujours là. Apple Music ouvre « Connectez-vous » comme une fenêtre à part
+ *    entière (même titre « Apple Music », sans propriétaire).
+ */
+function isDialogOfCurrent(s: PanelSession, w: wm.WindowInfo): boolean {
+  if (!s.current || BigInt(w.hwnd) === BigInt(s.current.hwnd)) return false
+  if (wm.isOwnedBy(w.hwnd, s.current.hwnd)) return true
+  if (!s.dialogsOverCurrent || w.pid !== s.current.pid || !wm.isWindowShown(s.current.hwnd)) return false
+  const area = (r: wm.Rect): number => (r.right - r.left) * (r.bottom - r.top)
+  const seen = s.firstSeen.get(BigInt(w.hwnd)) ?? 0
+  return seen > s.lastShownAt && area(wm.getWindowScreenRect(w.hwnd)) < area(wm.getWindowScreenRect(s.current.hwnd))
+}
+
+/** Boîtes de dialogue déjà centrées (on ne les recentre qu'une fois : le joueur peut ensuite les déplacer) */
+const centeredDialogs = new Set<bigint>()
+
+/**
+ * Boîtes de dialogue de la fenêtre montrée (fenêtres qu'elle « possède », ex. « Connectez-vous à votre compte
+ * Apple » d'Apple Music) : avant, le panneau les prenait pour la nouvelle fenêtre à montrer. Le panneau rétrécissait
+ * à leur taille, et la grande fenêtre restait à moitié visible à côté, de travers. Maintenant la fenêtre montrée
+ * reste dans le panneau, et sa boîte de dialogue se pose au milieu d'elle, par-dessus (comme dans Windows).
+ */
+function keepDialogsOnCurrent(s: PanelSession, windows: wm.WindowInfo[]): void {
+  if (!s.current || s.covered) return
+  const owner = s.current.hwnd
+  const ownerRect = wm.getWindowScreenRect(owner)
+  /** Pile des fenêtres (de la plus haute à la plus basse), lue seulement s'il y a une boîte de dialogue */
+  let order: bigint[] | undefined
+  for (const w of windows) {
+    if (BigInt(w.hwnd) === BigInt(owner) || !isDialogOfCurrent(s, w)) continue
+    const h = BigInt(w.hwnd)
+    if (!centeredDialogs.has(h)) {
+      if (centeredDialogs.size > 200) centeredDialogs.clear()
+      centeredDialogs.add(h)
+      const rect = wm.getWindowScreenRect(w.hwnd)
+      const left = Math.round((ownerRect.left + ownerRect.right - (rect.right - rect.left)) / 2)
+      const top = Math.round((ownerRect.top + ownerRect.bottom - (rect.bottom - rect.top)) / 2)
+      console.log(`[launcher-panel] Boîte de dialogue "${w.title}" posée sur la fenêtre montrée`)
+      wm.moveWindowOnTop(w.hwnd, left, top)
+      s.lastChange = Date.now()
+    }
+    // Toujours au-dessus de la fenêtre montrée (et donc du hub et du cadre) tant qu'elle l'est. Une fenêtre à part
+    // entière (pas « possédée ») repasse sous elle si on clique dans la fenêtre montrée : on la remonte.
+    if (s.topmost !== null) {
+      order ??= wm.listAllWindowHandles().map((x) => BigInt(x))
+      const below = order.indexOf(h) > order.indexOf(BigInt(owner))
+      if (below || !wm.isTopmost(w.hwnd)) wm.setTopmost(w.hwnd, true)
+    }
+  }
+}
+
+/**
  * Hub : les autres fenêtres du programme (pas celle du panneau) ne doivent jamais passer devant Gamer Room.
  * Ex. Steam : « Installer » remet aussi sa grande fenêtre par-dessus Gamer Room ; elle cachait le panneau et
  * faisait sortir la barre des tâches. Windows donne les fenêtres de la plus haute à la plus basse : celles
@@ -1017,6 +1115,7 @@ function keepOtherWindowsBehind(s: PanelSession, windows: wm.WindowInfo[]): void
   for (const w of windows) {
     const h = BigInt(w.hwnd)
     if (h === current) continue
+    if (s.current && isDialogOfCurrent(s, w)) continue // (ses boîtes de dialogue : keepDialogsOnCurrent)
     const index = order.indexOf(h)
     if (index < 0 || index > hostIndex) continue // déjà derrière Gamer Room
     console.log(`[launcher-panel] Fenêtre "${w.title}" passée devant Gamer Room : remise derrière`)
@@ -1103,7 +1202,16 @@ function keepHubAboveProgram(s: PanelSession): void {
   const pid = foreground !== null ? wm.getWindowPid(foreground) : 0
   // (Pas de fenêtre au premier plan, ex. juste après une fermeture : on ne change rien)
   if (foreground === null) return
-  const wanted = pid === process.pid || s.programPids.has(pid)
+  // Gamer Room garde le dessus aussi :
+  //  - tant que la première fenêtre se prépare (cachée derrière le hub) : en l'ouvrant, Windows donne d'abord la
+  //    main à un programme intermédiaire (explorer.exe pour une appli du menu Démarrer), puis à la nouvelle
+  //    fenêtre. Le hub se rangeait derrière lui, et on voyait la fenêtre nue (Apple Music) AVANT le cadre ;
+  //  - quand la fenêtre au premier plan est une de celles que le panneau attend (programme pas encore connu).
+  const wanted =
+    pid === process.pid ||
+    s.programPids.has(pid) ||
+    (s.covered && !s.ready) ||
+    s.candidates().some((w) => BigInt(w.hwnd) === BigInt(foreground))
   if (wanted === s.hubTopmost) return
   const hub = hostHwnd(s)
   if (wanted) {

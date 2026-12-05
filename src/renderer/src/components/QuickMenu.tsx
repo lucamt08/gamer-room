@@ -19,6 +19,7 @@ const CLOSE_MS = 260
 const ITEMS: Record<MenuItem, { label: string; icon: ReactNode; danger?: boolean }> = {
   search: { label: 'Rechercher un jeu', icon: '⌕' },
   news: { label: 'Nouveautés', icon: '✦' },
+  media: { label: 'Musique et vocal', icon: '♫' },
   add: { label: 'Ajouter un jeu (.exe)', icon: '+' },
   pc: { label: 'Jeux de ce PC', icon: '⌂' },
   grid: { label: "Vue d'ensemble", icon: '▦' },

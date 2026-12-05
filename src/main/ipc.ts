@@ -2,10 +2,24 @@
 // L'interface n'a accès QU'À ces fonctions (voir preload/index.ts).
 
 import { app, BrowserWindow, dialog, ipcMain, shell, type IpcMainInvokeEvent } from 'electron'
-import type { GameExtras, GameInfo, GamePatch, NewsFeed, PanelSlot, Settings } from '@shared/types'
+import type { GameExtras, GameInfo, GamePatch, NewsFeed, PanelSlot, RadioStation, Settings } from '@shared/types'
 import { getNews } from './news/news'
 import { closeNewsReader, newsReaderBack, openNewsReader, scrollNewsReader, setNewsReaderSlot } from './news/newsReader'
-import { closeLauncherPanel, openInstallPanel, openStorePagePanel, setLauncherPanelSlot } from './launcherEmbed'
+import { closeLauncherPanel, openAppPanel, openInstallPanel, openStorePagePanel, setLauncherPanelSlot } from './launcherEmbed'
+import {
+  findMediaApp,
+  forgetStartApps,
+  isExeOfMediaApp,
+  isStoreWindow,
+  listMediaApps,
+  openStoreSearch,
+  startMediaApp
+} from './mediaApps'
+import { getRadioState, playRadio, searchRadios, stopRadio } from './radio'
+import { hideYtMusic, openYtMusic, setYtMusicSlot } from './ytMusic'
+import { getMusicVolume, setMusicVolume, setTrailerAudible } from './musicVolume'
+import { watchNowPlaying } from './nowPlaying'
+import { sendMediaKey } from './windowManager'
 import { pressPanelButton } from './panelGamepad'
 import { getGameExtras, getGameInfo } from './gameInfo'
 import { IPC } from '@shared/ipc'
@@ -276,6 +290,59 @@ export function registerIpcHandlers(): void {
     typeof level === 'number' && Number.isFinite(level) ? setAudioVolume(level) : getAudioVolume()
   )
   ipcMain.handle(IPC.setAudioMuted, (_event, muted: boolean) => setAudioMuted(muted === true))
+  // --- Menu « Musique et vocal » ---
+  ipcMain.handle(IPC.mediaApps, async () => {
+    // Réponse tout de suite avec la liste connue (la fenêtre s'ouvre complète), puis on relit le menu Démarrer
+    // en arrière-plan pour la prochaine ouverture (une appli vient peut-être d'être installée par le Store)
+    const apps = await listMediaApps()
+    forgetStartApps()
+    void listMediaApps()
+    return apps
+  })
+  // Ouvre l'appli dans le panneau ('app'), ou, si elle n'est pas installée, sa page du Microsoft Store ('store').
+  ipcMain.handle(IPC.mediaOpen, async (_event, id: string) => {
+    const media = typeof id === 'string' ? findMediaApp(id) : null
+    if (!media) return false
+    const apps = await listMediaApps()
+    if (!apps.find((a) => a.id === media.id)?.installed) {
+      await openAppPanel(`Microsoft Store · ${media.name}`, isStoreWindow, () => openStoreSearch(media))
+      return 'store'
+    }
+    await openAppPanel(
+      media.name,
+      (path) => isExeOfMediaApp(media, path),
+      async () => {
+        await startMediaApp(media)
+      }
+    )
+    return 'app'
+  })
+  // --- Radios en ligne (radio.ts) ---
+  ipcMain.handle(IPC.radioSearch, (_event, kind: string, text: string) => {
+    if ((kind !== 'top' && kind !== 'tag' && kind !== 'name') || typeof text !== 'string' || !text.trim()) return []
+    return searchRadios(kind, text.trim().slice(0, 80))
+  })
+  ipcMain.handle(IPC.radioPlay, (_event, station: RadioStation) => {
+    if (station && typeof station.url === 'string' && typeof station.name === 'string') return playRadio(station)
+  })
+  ipcMain.handle(IPC.radioStop, () => stopRadio())
+  ipcMain.handle(IPC.radioGetState, () => getRadioState())
+  // --- YouTube Music dans le hub (ytMusic.ts) ---
+  ipcMain.handle(IPC.ytMusicOpen, () => openYtMusic())
+  ipcMain.handle(IPC.ytMusicSlot, (_event, slot: PanelSlot) => setYtMusicSlot(slot))
+  ipcMain.handle(IPC.ytMusicHide, () => hideYtMusic())
+  // --- Volume de la musique (musicVolume.ts) ---
+  ipcMain.handle(IPC.musicVolumeGet, () => getMusicVolume())
+  ipcMain.handle(IPC.musicVolumeSet, (_event, level: number) =>
+    typeof level === 'number' && Number.isFinite(level) ? setMusicVolume(level) : getMusicVolume()
+  )
+  ipcMain.handle(IPC.musicTrailerAudible, (_event, audible: boolean) => setTrailerAudible(audible === true))
+  ipcMain.handle(IPC.mediaKey, (_event, key: string) => {
+    if (key === 'playPause' || key === 'next' || key === 'previous') sendMediaKey(key)
+  })
+  ipcMain.handle(IPC.mediaWatch, (_event, on: boolean) => {
+    watchNowPlaying(on === true ? (state) => sendToHub(IPC.mediaNowPlaying, state) : null)
+  })
 
   ipcMain.handle(IPC.getVersion, () => app.getVersion())
 }

@@ -20,6 +20,9 @@ hub reprend la main (sinon la manette ne répondait plus).
 
 ## Ce que voit le joueur
 
+Sous le volume général, un curseur **Musique** (♫) règle la musique seule (Spotify, radio, YouTube Music…) : voir
+[Musique et vocal](./musique-et-vocal.md).
+
 - **Dans le hub** : un bouton haut-parleur dans la barre du haut, entre « Gérer » et « Paramètres ». Il ouvre la
   petite fenêtre de verre **« Son »** :
   - en haut, la **jauge du volume** (la fenêtre s'ouvre dessus) : gauche / droite à la manette ou aux flèches

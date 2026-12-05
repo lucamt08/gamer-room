@@ -94,6 +94,25 @@ export const IPC = {
   audioVolume: 'audio:volume',
   setAudioVolume: 'audio:set-volume',
   setAudioMuted: 'audio:set-muted',
+  // Menu « Musique et vocal » (main/mediaApps.ts, nowPlaying.ts)
+  mediaApps: 'media:apps',
+  mediaOpen: 'media:open',
+  mediaKey: 'media:key',
+  mediaWatch: 'media:watch',
+  mediaNowPlaying: 'media:now-playing', // main → interface
+  radioSearch: 'radio:search',
+  radioPlay: 'radio:play',
+  radioStop: 'radio:stop',
+  radioGetState: 'radio:get-state',
+  radioState: 'radio:state', // main → interface
+  ytMusicOpen: 'yt-music:open',
+  ytMusicSlot: 'yt-music:slot',
+  ytMusicHide: 'yt-music:hide',
+  ytMusicClosed: 'yt-music:closed', // main → interface (Échap dans la page)
+  ytMusicSignInBlocked: 'yt-music:sign-in-blocked', // main → interface (connexion Google refusée)
+  musicVolumeGet: 'music-volume:get',
+  musicVolumeSet: 'music-volume:set',
+  musicTrailerAudible: 'music:trailer-audible',
 
   getVersion: 'app:version'
 } as const
