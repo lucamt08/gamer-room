@@ -41,12 +41,12 @@ le reste de l'interface ne réagit qu'à ces actions, sans savoir d'où elles vi
 | Mur de jaquettes (dézoomer / rezoomer) | `Z` (ou `Ctrl` + molette) | LT / RT | L2 / R2 |
 | Lettre précédente / suivante (mur) | Taper la lettre | Stick droit haut / bas | Stick droit haut / bas |
 | Ajouter un jeu | `A` | — | — |
-| Menu rapide (tout ce qui est dans la barre du haut) | — | Menu ☰ (Start) | Options |
+| Menu rapide (Rechercher, Nouveautés, Paramètres…) | Clic sur « ☰ Menu » en haut à gauche | Menu ☰ (Start) | Options |
 | Paramètres | `P` | Menu ☰ → Paramètres | Options → Paramètres |
-| Barre du haut (Rechercher, + Jeux de ce PC…) | `↑` depuis l'étagère | (cachée : menu rapide) | (cachée : menu rapide) |
+| Bouton « Menu » de la barre du haut | `↑` depuis l'étagère, puis `Entrée` | (caché : bouton Menu ☰) | (caché : bouton Menu ☰) |
 | Rechercher un jeu | `Ctrl+F` | Clic du stick gauche (L3) | L3 |
 | Compteur FPS | `F3` | — | — |
-| Plein écran du hub | `F11` | — | — |
+| Plein écran du hub | `F11` (ou le bouton ⛶ en haut à droite) | — | — |
 
 Les bibliothèques et le mur de jaquettes ont leur page : [Bibliothèques](./bibliotheques.md),
 [Mur de jaquettes](./mur-de-jaquettes.md).
@@ -62,11 +62,17 @@ Les bibliothèques et le mur de jaquettes ont leur page : [Bibliothèques](./bib
   dessine tout un groupe (4 boutons en losange, croix directionnelle, les deux sticks, boutons du dessus, boutons du
   milieu) et **allume** celui à presser. Le même dessin sert partout : hub, menu en jeu, panneau des fenêtres,
   clavier virtuel, Rechercher, lecteur d'articles.
-- **À la manette, le hub se simplifie** : les boutons de la barre du haut et Infos / Modifier / Jaquette s'effacent.
+- **La barre du haut n'a qu'un bouton, « ☰ Menu »** (gros bouton de la couleur de la palette, à gauche, au-dessus du menu qui s'ouvre sur la gauche ; le bouton plein écran ⛶ reste seul à droite) : à la souris et au clavier, il ouvre le même **menu rapide**
+  que le bouton Menu de la manette. Plus de rangée de boutons éparpillés, et la même chose partout (décision
+  [0019](../decisions/0019-menu-unique-a-la-souris.md)).
+- **À la manette, le hub se simplifie** : le bouton Menu du haut et Infos / Modifier / Jaquette s'effacent.
   Tout passe par les boutons (voir le tableau) et par le **menu rapide** ([QuickMenu.tsx](../../src/renderer/src/components/QuickMenu.tsx)),
-  ouvert par le bouton Menu ☰ : un panneau de verre à gauche avec Rechercher, Nouveautés, Ajouter, Jeux de ce PC,
-  Vue d'ensemble, Gérer, Son, Paramètres, Plein écran (et « Forcer la fermeture » pendant une partie). Haut / bas
-  pour choisir, A pour valider, B pour fermer. Dès qu'on reprend la souris, tout réapparaît.
+  ouvert par le bouton Menu ☰ (ou « ☰ Menu » à la souris) : un panneau de verre à gauche avec Rechercher, Nouveautés, Ajouter, Jeux de ce PC,
+  Vue d'ensemble, Gérer, Son, Paramètres (et « Forcer la fermeture » pendant une partie). Haut / bas
+  pour choisir, A pour valider, B pour fermer. Ouvert à la souris, aucune ligne n'est allumée au départ ; un clic à côté
+  le referme. Dès qu'on reprend la souris, le bouton « ☰ Menu » réapparaît.
+- **Boutons sous le jeu** (Jouer, Infos, Modifier, Jaquette) : ils sont remontés (marge du bas d'environ 11 % de la
+  hauteur de l'écran) pour ne pas être collés au bord.
 - **Lisibilité sur la lave** : la légende et les onglets des bibliothèques sont posés sur une pilule de verre sombre ;
   les petits textes (temps de jeu, nombre de jeux) sont plus clairs, avec un halo sombre.
 

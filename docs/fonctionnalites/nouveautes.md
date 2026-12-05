@@ -17,7 +17,7 @@ articles, flux RSS, lecteur, WebContentsView, news, prix, monnaie
 
 ## En une phrase
 
-Un bouton **Nouveautés** dans la barre du haut ouvre une fenêtre qui montre ce qui se passe en ce moment dans le
+Une ligne **Nouveautés** du menu rapide (bouton « ☰ Menu » de la barre du haut) ouvre une fenêtre qui montre ce qui se passe en ce moment dans le
 jeu vidéo, sans quitter Gamer Room.
 
 ## Ce que voit le joueur

@@ -177,7 +177,7 @@ html.launching .app > :not(.lava-background):not(.shelf-scroll) {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 18px 32px;
+  padding: 24px 44px;
 }
 
 .logo {
@@ -416,8 +416,8 @@ html.launching .app > :not(.lava-background):not(.shelf-scroll) {
   flex-direction: column;
   align-items: center;
   gap: 8px;
-  /* (de l'air en bas : les boutons ne sont pas collés au bord de l'écran) */
-  padding: 0 28px clamp(36px, 6vh, 72px);
+  /* (de l'air en bas : les boutons sont bien décollés du bord de l'écran, plus haut qu'avant) */
+  padding: 0 28px clamp(64px, 11vh, 124px);
   margin-top: calc(var(--box-height) * -0.25);
   text-align: center;
 }
@@ -2859,17 +2859,6 @@ html.overlay-window body {
 
 /* ---------- Son : volume et sortie (AudioPicker.tsx) ---------- */
 
-/* Bouton haut-parleur de la barre du haut */
-.topbar-sound {
-  display: grid;
-  place-items: center;
-  padding: 7px 12px;
-}
-.topbar-sound svg {
-  width: 17px;
-  height: 17px;
-}
-
 /* Petite fenêtre : juste une liste */
 .audio-modal {
   width: min(520px, 92vw);
@@ -3622,16 +3611,31 @@ html.overlay-window body {
     0 0 34px rgba(var(--accent-rgb), 0.55);
 }
 
-/* Bouton « Rechercher » : à gauche, comme une barre de recherche */
+/* Bouton « Menu » (ouvre le menu rapide) : tout à gauche de la barre du haut, juste au-dessus du menu qui s'ouvre
+   sur la gauche. Le bouton plein écran reste seul à droite. */
 .topbar .btn {
   white-space: nowrap;
 }
 
-.topbar-search {
-  margin-left: 14px;
-  min-width: 150px;
-  text-align: left;
+/* Gros bouton bien visible : de la couleur de la palette (comme « Jouer »), plus grand que les autres boutons, et un
+   peu décollé du coin de l'écran pour qu'on le trouve tout de suite */
+.topbar-menu {
+  margin-right: 14px;
+  padding: 12px 28px;
+  font-size: 17px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
   color: #fff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+  background: linear-gradient(135deg, rgba(var(--accent-rgb), 0.75), rgba(var(--accent-rgb), 0.35));
+  border-color: rgba(255, 255, 255, 0.35);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    0 4px 24px rgba(var(--accent-rgb), 0.45);
+}
+.topbar-menu:hover {
+  background: linear-gradient(135deg, rgba(var(--accent-rgb), 0.95), rgba(var(--accent-rgb), 0.55));
+  transform: scale(1.05);
 }
 
 /* Dans une fenêtre, à la manette (.pad-mode, voir pointerVisibility.ts) : l'élément choisi bien visible */
@@ -4423,11 +4427,21 @@ html.window-open .details {
   }
 }
 
-/* Le fond : la gauche de l'écran s'assombrit un peu derrière le menu (au-dessus de l'étagère, sous les fenêtres) */
+/* La couche : au-dessus de l'étagère, sous les fenêtres. Elle ne reçoit JAMAIS d'opacité (ni animation, ni
+   transition) : un parent en fondu devient la « racine » du flou de son enfant, et le verre du menu ne verrait plus
+   la lave pendant le fondu (puis il « s'actualiserait » d'un coup à la fin). Le fondu est donc sur le fond (::before)
+   et sur le menu lui-même. */
 .quick-menu-layer {
   position: fixed;
   inset: 0;
   z-index: 28;
+}
+
+/* Le fond : la gauche de l'écran s'assombrit un peu derrière le menu */
+.quick-menu-layer::before {
+  content: '';
+  position: absolute;
+  inset: 0;
   background: linear-gradient(90deg, rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0.15) 45%, transparent 70%);
   animation: quick-menu-layer-in 0.35s var(--ease-soft);
   transition: opacity 0.26s ease-in;
@@ -4451,10 +4465,13 @@ html.window-open .details {
 
 /* Fermeture : fondu et léger glissement vers la gauche */
 .quick-menu-closing {
-  opacity: 0;
   pointer-events: none;
 }
+.quick-menu-closing::before {
+  opacity: 0;
+}
 .quick-menu-closing .quick-menu {
+  opacity: 0;
   transform: translateX(-24px);
 }
 
