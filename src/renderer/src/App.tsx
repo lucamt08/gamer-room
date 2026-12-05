@@ -16,6 +16,7 @@ import UpdateBanner from './components/UpdateBanner'
 import { usePaintAck } from './usePaintAck'
 import PcImport from './components/PcImport'
 import NewsPanel from './components/NewsPanel'
+import MediaPanel from './components/MediaPanel'
 import GameDetails from './components/GameDetails'
 import LibraryManager from './components/LibraryManager'
 import FpsCounter from './components/FpsCounter'
@@ -103,6 +104,7 @@ type ModalState =
   | { kind: 'settings' }
   | { kind: 'sound' } // « Sortie du son » (casque, enceintes…)
   | { kind: 'pc' }
+  | { kind: 'media' } // « Musique et vocal » : Spotify, Deezer, Discord… (MediaPanel.tsx)
   | { kind: 'news' } // « Nouveautés » : promos, jeux gratuits, sorties, actus (NewsPanel.tsx)
   | { kind: 'manage'; initialChecked?: string[] } // « Gérer la bibliothèque » (suppression en masse)
   | { kind: 'search'; withKeyboard: boolean } // « Rechercher un jeu » (clavier virtuel tout de suite à la manette)
@@ -150,6 +152,8 @@ export default function App() {
   const modalRef = useRef<HTMLDivElement>(null)
   // La fenêtre Nouveautés reçoit les actions avant la navigation normale (son lecteur d'articles : voir NewsPanel.tsx)
   const newsActionRef = useRef<((action: NavAction) => boolean) | null>(null)
+  // Pareil pour la fenêtre Musique et vocal (MediaPanel.tsx)
+  const mediaActionRef = useRef<((action: NavAction) => boolean) | null>(null)
   const detailsRef = useRef<HTMLDivElement>(null)
   /** Navigation dans la fiche d'un jeu (manette / flèches), remplie par GameDetails.tsx. */
   const detailsNavRef = useRef<((action: NavAction) => boolean) | null>(null)
@@ -492,6 +496,9 @@ export default function App() {
       case 'news':
         setModal({ kind: 'news' })
         break
+      case 'media':
+        setModal({ kind: 'media' })
+        break
       case 'grid':
         setGrid(!gridMode)
         break
@@ -587,6 +594,8 @@ export default function App() {
     if (modal) {
       // Nouveautés : son lecteur d'articles prend d'abord les actions (haut / bas défilent, B revient à la liste)
       if (modal.kind === 'news' && newsActionRef.current?.(action)) return
+      // Musique et vocal : B dans Radios / YouTube Music revient à l'accueil de la fenêtre (MediaPanel.tsx)
+      if (modal.kind === 'media' && mediaActionRef.current?.(action)) return
       // Tab : champ suivant (effet normal). LB / RB, Page préc. / suiv. : onglet précédent / suivant (Paramètres)
       if ((action === 'prevLibrary' || action === 'nextLibrary') && key === 'Tab') return false
       if (action === 'search' || action === 'menu') return
@@ -1326,7 +1335,15 @@ export default function App() {
         />
       )}
       {modal?.kind === 'pc' && <PcImport ref={modalRef} onClose={() => setModal(null)} onAdded={onImported} />}
-      {modal?.kind === 'news' && <NewsPanel ref={modalRef} onClose={() => setModal(null)} actionRef={newsActionRef} />}
+      {modal?.kind === 'media' && (
+        <MediaPanel
+          ref={modalRef}
+          onClose={() => setModal(null)}
+          onMessage={(text) => showToast(text)}
+          actionRef={mediaActionRef}
+        />
+      )}
+      {modal?.kind === 'news' &&<NewsPanel ref={modalRef} onClose={() => setModal(null)} actionRef={newsActionRef} />}
       {modal?.kind === 'search' && (
         <SearchPanel
           ref={modalRef}

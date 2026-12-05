@@ -48,6 +48,7 @@ la fermeture. Un clic à côté de la vitrine = Échap. Il sert dans plusieurs c
 | « Installation… 42 % » (clic) : la page des téléchargements de Steam | Hub | `openStorePagePanel` |
 | « Afficher le launcher » pendant un lancement | Écran de chargement | `showWindowOnLoadingScreen` |
 | Steam sans compte connecté, question qui bloque le lancement | Écran de chargement | `showWindowOnLoadingScreen` |
+| Spotify, Deezer, Apple Music, Discord… (menu [Musique et vocal](./musique-et-vocal.md)) : l'appli reste ouverte quand le panneau se ferme | Hub | `openAppPanel` |
 
 **Échap / B** ferme le panneau (sauf une question à laquelle il faut répondre).
 
@@ -130,6 +131,15 @@ Chaque clic de la manette est noté dans le journal (`[manette-panneau] A : clic
 :::
 
 ## Pièges et choses à savoir
+
+- **Boîtes de dialogue de la fenêtre montrée** (fenêtres qu'elle « possède », ex. « Connectez-vous à votre compte
+  Apple » d'Apple Music) : avant, le panneau les prenait pour la fenêtre suivante, rétrécissait à leur taille, et
+  la grande fenêtre restait à moitié visible à côté. Maintenant elles restent par-dessus la fenêtre montrée, posées
+  en son milieu (`keepDialogsOnCurrent`, `isOwnedBy` dans `windowManager.ts`).
+- **Hub « toujours au-dessus » pendant que la fenêtre se prépare** : en ouvrant une appli du menu Démarrer, Windows
+  donne d'abord la main à `explorer.exe`, puis à la nouvelle fenêtre. Le hub se rangeait derrière ce « programme
+  étranger », et on voyait Apple Music toute nue AVANT le cadre. Tant que la première fenêtre se prépare, et
+  quand la fenêtre au premier plan est une de celles attendues, le hub garde le dessus (`keepHubAboveProgram`).
 
 - **Le curseur de Windows est remplacé pour TOUT le PC** (`SetSystemCursor`), pas seulement dans Gamer Room. Il faut
   toujours le remettre (`restoreSystemCursors`) : à la vraie souris, à la fermeture du panneau, de l'appli, et au

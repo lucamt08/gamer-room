@@ -2937,6 +2937,214 @@ html.overlay-window body {
   color: var(--text);
 }
 
+/* ---------- Musique et vocal (MediaPanel.tsx) ---------- */
+
+.media-modal {
+  width: min(600px, 92vw);
+}
+
+/* Ce qui joue en ce moment : titre, artiste · appli, et les trois boutons de lecture */
+.media-now {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 18px;
+  border-radius: 16px;
+  background: rgba(var(--accent-rgb), 0.12);
+  border: 1px solid rgba(var(--accent-rgb), 0.3);
+}
+.media-now-empty {
+  background: rgba(var(--glass-rgb), 0.06);
+  border-color: rgba(var(--glass-rgb), 0.12);
+}
+.media-now-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.media-now-title {
+  font-size: 17px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.media-now-artist {
+  color: var(--muted);
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.media-now-buttons {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.media-now-buttons .btn {
+  min-width: 44px;
+  justify-content: center;
+}
+.media-play {
+  min-width: 52px;
+  font-size: 18px;
+}
+
+/* Les applis : deux colonnes de pilules de verre */
+.media-apps {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.media-app {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  font-size: 15px;
+  text-align: left;
+}
+.media-app-icon {
+  flex: none;
+  width: 22px;
+  text-align: center;
+  color: var(--accent);
+  font-size: 18px;
+}
+.media-app-name {
+  flex: 1;
+}
+.media-app-state {
+  color: var(--muted);
+  font-size: 12px;
+}
+/* Pas installée : grisée, mais on peut quand même la choisir (un message le dit) */
+.media-app-missing {
+  opacity: 0.5;
+}
+.media-help {
+  margin-top: 14px;
+}
+
+/* Radios et YouTube Music : la fenêtre s'élargit */
+.media-modal-wide {
+  width: min(1100px, 94vw);
+}
+.media-back {
+  align-self: flex-start;
+  margin-bottom: 10px;
+}
+
+/* Radios (RadioBrowser.tsx) */
+.radio-browser {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.radio-current {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  border-radius: 14px;
+  background: rgba(var(--accent-rgb), 0.14);
+  border: 1px solid rgba(var(--accent-rgb), 0.32);
+}
+.radio-current-error {
+  background: rgba(var(--glass-rgb), 0.06);
+  border-color: rgba(var(--glass-rgb), 0.14);
+}
+.radio-current-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.radio-search input {
+  width: 100%;
+}
+.radio-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.radio-chip {
+  padding: 6px 14px;
+  font-size: 14px;
+}
+.radio-list {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  max-height: 48vh;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+.radio-row {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+}
+.radio-station {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 36px 1fr;
+  grid-template-rows: auto auto;
+  column-gap: 12px;
+  align-items: center;
+  padding: 8px 12px;
+  text-align: left;
+}
+.radio-row-on .radio-station {
+  background: rgba(var(--accent-rgb), 0.22);
+  border-color: rgba(var(--accent-rgb), 0.5);
+}
+.radio-logo {
+  grid-row: span 2;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: rgba(var(--glass-rgb), 0.08);
+}
+.radio-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.radio-name,
+.radio-tags {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.radio-tags {
+  color: var(--muted);
+  font-size: 12px;
+}
+.radio-fav {
+  font-size: 18px;
+  padding: 0 10px;
+}
+.radio-fav-on {
+  color: var(--accent);
+}
+
+/* YouTube Music (YtMusicView.tsx) : la place où le main pose la vraie page (main/ytMusic.ts) */
+.yt-music-slot {
+  height: 68vh;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: rgba(var(--glass-rgb), 0.05);
+}
+
 /* ---------- Mur de jaquettes (vue d'ensemble, voir ShelfScene.setGridMode) ---------- */
 
 /* Bouton « Vue d'ensemble » quand le mur est ouvert : verre plus lumineux, teinté de la palette */
@@ -4329,4 +4537,65 @@ html.window-open .details {
   padding-top: 14px;
   margin-top: 8px;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+/* YouTube Music : « la connexion Google n'est pas possible ici » (YtMusicView.tsx) */
+.yt-music-notice {
+  margin-top: 10px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  font-size: 14px;
+  background: rgba(var(--accent-rgb), 0.14);
+  border: 1px solid rgba(var(--accent-rgb), 0.32);
+}
+
+/* Curseur Musique (MusicVolumeSlider.tsx), sous le volume général ou sous « ce qui joue » */
+.music-volume {
+  margin: 12px 0 4px;
+}
+.music-volume-label {
+  flex: none;
+  width: 22px;
+  text-align: center;
+  color: var(--accent);
+  font-size: 18px;
+}
+.music-volume input[type='range'] {
+  flex: 1;
+}
+
+/* Titres de section des fenêtres Son et Musique et vocal : de l'air au-dessus et en dessous.
+   (.form-section a une marge négative en bas, faite pour les formulaires des Paramètres : ici elle faisait
+   chevaucher le titre et ce qui suit) */
+.media-modal .form-section,
+.audio-modal .form-section {
+  margin: 22px 0 10px;
+}
+
+/* Carte du haut de Musique et vocal : ce qui joue + curseur Musique */
+.media-now-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 18px;
+  border-radius: 16px;
+  background: rgba(var(--glass-rgb), 0.06);
+  border: 1px solid rgba(var(--glass-rgb), 0.12);
+}
+.media-now-card .media-now {
+  padding: 0;
+  background: none;
+  border: none;
+}
+.media-now-card .music-volume {
+  margin: 0;
+}
+/* Place gardée pour les applis pendant la toute première lecture de la liste (pas de saut de taille) */
+.media-apps:empty,
+.media-apps-loading {
+  min-height: 48px;
+}
+/* Fenêtre Son : le curseur Musique sous le titre « Musique » */
+.audio-modal .music-volume {
+  margin: 0;
 }

@@ -31,6 +31,10 @@ import type {
   DetectedGame,
   NewsFeed,
   NewsReaderState,
+  MediaApp,
+  NowPlaying,
+  RadioState,
+  RadioStation,
   UpdateStatus
 } from '@shared/types'
 
@@ -171,6 +175,36 @@ const api = {
   setAudioVolume: (level: number): Promise<AudioVolume | null> => ipcRenderer.invoke(IPC.setAudioVolume, level),
   /** Coupe ou remet le son ; renvoie le nouvel état. */
   setAudioMuted: (muted: boolean): Promise<AudioVolume | null> => ipcRenderer.invoke(IPC.setAudioMuted, muted),
+  // --- Menu « Musique et vocal » ---
+  /** Applis de musique et de vocal connues, installées / ouvertes sur ce PC. */
+  mediaApps: (): Promise<MediaApp[]> => ipcRenderer.invoke(IPC.mediaApps),
+  /** Ouvre l'appli dans le panneau du hub ('app'), ou sa page du Microsoft Store si elle manque ('store'). */
+  openMediaApp: (id: string): Promise<'app' | 'store' | false> => ipcRenderer.invoke(IPC.mediaOpen, id),
+  /** Radios en ligne : les plus écoutées d'un pays ('top', code pays), d'un genre ('tag') ou par nom. */
+  searchRadios: (kind: 'top' | 'tag' | 'name', text: string): Promise<RadioStation[]> =>
+    ipcRenderer.invoke(IPC.radioSearch, kind, text),
+  playRadio: (station: RadioStation): Promise<void> => ipcRenderer.invoke(IPC.radioPlay, station),
+  stopRadio: (): Promise<void> => ipcRenderer.invoke(IPC.radioStop),
+  radioState: (): Promise<RadioState> => ipcRenderer.invoke(IPC.radioGetState),
+  onRadioState: (cb: (state: RadioState) => void) => listen(IPC.radioState, cb),
+  /** YouTube Music dans le hub : l'ouvrir, lui donner sa place, la cacher (elle continue de jouer). */
+  openYtMusic: (): Promise<void> => ipcRenderer.invoke(IPC.ytMusicOpen),
+  setYtMusicSlot: (slot: PanelSlot): Promise<void> => ipcRenderer.invoke(IPC.ytMusicSlot, slot),
+  hideYtMusic: (): Promise<void> => ipcRenderer.invoke(IPC.ytMusicHide),
+  /** Échap dans la page de YouTube Music : l'interface ferme sa fenêtre. */
+  onYtMusicClosed: (cb: () => void) => listen(IPC.ytMusicClosed, cb),
+  /** Le joueur a voulu se connecter à Google : refusé (impossible dans Gamer Room), à expliquer. */
+  onYtMusicSignInBlocked: (cb: () => void) => listen(IPC.ytMusicSignInBlocked, cb),
+  /** Curseur Musique (0 à 100), à part du volume général. */
+  musicVolume: (): Promise<number> => ipcRenderer.invoke(IPC.musicVolumeGet),
+  setMusicVolume: (level: number): Promise<number> => ipcRenderer.invoke(IPC.musicVolumeSet, level),
+  /** La bande-annonce de la fiche fait du son (la musique s'efface devant elle). */
+  setTrailerAudible: (audible: boolean): Promise<void> => ipcRenderer.invoke(IPC.musicTrailerAudible, audible),
+  /** Touche multimédia : lecture / pause, morceau suivant, précédent. */
+  mediaKey: (key: 'playPause' | 'next' | 'previous'): Promise<void> => ipcRenderer.invoke(IPC.mediaKey, key),
+  /** Suit ce qui joue en ce moment (true) ou arrête (false) ; les changements arrivent par onNowPlaying. */
+  watchNowPlaying: (on: boolean): Promise<void> => ipcRenderer.invoke(IPC.mediaWatch, on),
+  onNowPlaying: (cb: (state: NowPlaying | null) => void) => listen(IPC.mediaNowPlaying, cb),
 
   getVersion: (): Promise<string> => ipcRenderer.invoke(IPC.getVersion)
 }
