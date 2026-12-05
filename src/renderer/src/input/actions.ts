@@ -11,7 +11,8 @@ export type NavAction =
   | 'back' // Échap / bouton B (rond sur PlayStation)
   | 'edit' // touche E / bouton Y (triangle)
   | 'cover' // touche C / bouton X (carré)
-  | 'settings' // touche P / bouton Start (Options)
+  | 'settings' // touche P : Paramètres
+  | 'menu' // bouton Menu ☰ (Start / Options) : menu rapide (QuickMenu.tsx), ou « OK » dans le clavier virtuel
   | 'add' // touche A / bouton Select (Share)
   | 'details' // touche I / bouton View (Share) : panneau de détails du jeu (succès, fiche Steam…)
   | 'prevLibrary' // Maj+Tab / bouton LB (L1) : bibliothèque précédente (voir shared/libraries.ts)

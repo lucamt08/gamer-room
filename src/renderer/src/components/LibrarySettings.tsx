@@ -42,8 +42,8 @@ export default function LibrarySettings({ enabled, onChange }: Props) {
     <>
       <p className="hint">
         Les bibliothèques cochées apparaissent en onglets au-dessus de l'étagère. Change de bibliothèque avec{' '}
-        <kbd>LB</kbd> / <kbd>RB</kbd> à la manette, <kbd>Tab</kbd> / <kbd>Maj+Tab</kbd> au clavier, ou en cliquant sur
-        son nom. Une bibliothèque vide n'est pas affichée.
+        les deux petits boutons du dessus de la manette (devant les gâchettes), <kbd>Tab</kbd> / <kbd>Maj+Tab</kbd> au
+        clavier, ou en cliquant sur son nom. Une bibliothèque vide n'est pas affichée.
       </p>
       <ul className="library-list">
         {ordered.map((def) => {

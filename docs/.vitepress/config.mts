@@ -149,6 +149,7 @@ export default withMermaid(
             { text: '0015 · Le lancement passe par le noir', link: '/decisions/0015-lancement-qui-passe-par-le-noir' },
             { text: '0016 · La vitrine du panneau', link: '/decisions/0016-vitrine-masque-et-photo' },
             { text: '0017 · Plein écran du hub fait maison', link: '/decisions/0017-plein-ecran-du-hub-fait-maison' },
+            { text: '0018 · Menu rapide à la manette', link: '/decisions/0018-menu-rapide-a-la-manette' },
             { text: 'Modèle de fiche', link: '/decisions/modele' }
           ]
         },

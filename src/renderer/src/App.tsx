@@ -23,12 +23,16 @@ import GridLetters, { gridLetter, LETTERS } from './components/GridLetters'
 import LaunchIntro from './intro/LaunchIntro'
 import LauncherPanel, { useLauncherPanel } from './components/LauncherPanel'
 import TopBar, { TOP_BUTTONS, type TopButton } from './components/TopBar'
+import QuickMenu, { type MenuItem } from './components/QuickMenu'
+import ControlHints, { type ControlHint } from './components/ControlHints'
+import PadGlyph from './components/PadGlyph'
 import SearchPanel from './components/SearchPanel'
 import VirtualKeyboard, { virtualKeyboardAction } from './components/VirtualKeyboard'
 import { closeVirtualKeyboard, keyboardTarget } from './input/virtualKeyboard'
 import type { NavAction } from './input/actions'
 import { useKeyboard } from './input/useKeyboard'
 import { useGamepad } from './input/useGamepad'
+import { useInputMode } from './input/inputMode'
 import { handleModalNav } from './input/focusNav'
 import { cleanError } from './utils'
 import { playTick } from './sound'
@@ -127,10 +131,15 @@ export default function App() {
 
   // Panneau de détails ouvert (clic sur la boîte du centre, touche I, bouton View) : voir GameDetails.tsx
   const [detailsOpen, setDetailsOpen] = useState(false)
-  // Bouton choisi au clavier / à la manette sous le jeu (index dans FOOTER_BUTTONS), ou null = on est sur l'étagère
+  // Bouton choisi au clavier sous le jeu (index dans FOOTER_BUTTONS), ou null = on est sur l'étagère
   const [footerFocus, setFooterFocus] = useState<number | null>(null)
-  // Bouton choisi à la manette / au clavier dans la barre du haut (index dans TOP_BUTTONS), ou null
+  // Bouton choisi au clavier dans la barre du haut (index dans TOP_BUTTONS), ou null
   const [topFocus, setTopFocus] = useState<number | null>(null)
+  // Menu rapide (bouton Menu ☰ de la manette, QuickMenu.tsx) : ligne choisie, ou null = fermé
+  const [menuFocus, setMenuFocus] = useState<number | null>(null)
+  // À la manette, le hub cache ce qui est fait pour la souris (boutons du haut, boutons sous le jeu) : tout se fait
+  // avec les boutons de la manette et le menu rapide. Les légendes ne montrent que la manette (input/inputMode.ts).
+  const padUi = useInputMode() === 'pad'
   // Mode sélection sur l'étagère (suppression en masse) : null = mode normal, sinon les jeux cochés
   const [shelfChecked, setShelfChecked] = useState<Set<string> | null>(null)
   // Mur de jaquettes (vue d'ensemble : LT, touche Z, Ctrl + molette) et son nombre de colonnes (voir ShelfScene)
@@ -501,6 +510,17 @@ export default function App() {
     }
   }
 
+  // --- Menu rapide (bouton Menu ☰ de la manette) ---
+  /** Ses lignes : les boutons de la barre du haut, et « Forcer la fermeture » pendant une partie. */
+  const menuItems: MenuItem[] =
+    running.running && running.phase === 'playing' ? [...TOP_BUTTONS, 'kill'] : [...TOP_BUTTONS]
+  /** Une ligne du menu rapide choisie (A, Entrée ou clic) : le menu se ferme, et on fait comme le bouton du haut. */
+  const runMenuItem = (item: MenuItem, viaPad = true): void => {
+    setMenuFocus(null)
+    if (item === 'kill') window.api.killGame()
+    else runTopButton(item, viaPad)
+  }
+
   /** Résultat de recherche choisi : on ferme la fenêtre et l'étagère va sur ce jeu (carrousel). */
   const pickFromSearch = (game: Game): void => {
     setModal(null)
@@ -569,11 +589,50 @@ export default function App() {
       if (modal.kind === 'news' && newsActionRef.current?.(action)) return
       // Tab : champ suivant (effet normal). LB / RB, Page préc. / suiv. : onglet précédent / suivant (Paramètres)
       if ((action === 'prevLibrary' || action === 'nextLibrary') && key === 'Tab') return false
-      if (action === 'search') return
+      if (action === 'search' || action === 'menu') return
       if (action === 'back') setModal(null)
       else handleModalNav(modalRef.current, action)
       return
     }
+
+    // 1 bis. Menu rapide ouvert (QuickMenu.tsx) : haut / bas choisissent une ligne (on fait le tour), A la valide,
+    //        B, gauche ou Menu le referment. Les autres boutons ne font rien tant qu'il est ouvert.
+    if (menuFocus !== null) {
+      const count = menuItems.length
+      switch (action) {
+        case 'up':
+          setMenuFocus((menuFocus - 1 + count) % count)
+          break
+        case 'down':
+          setMenuFocus((menuFocus + 1) % count)
+          break
+        case 'confirm':
+          runMenuItem(menuItems[menuFocus], key === undefined)
+          break
+        case 'back':
+        case 'left':
+        case 'menu':
+          setMenuFocus(null)
+          break
+      }
+      return
+    }
+
+    // Bouton Menu ☰ : ouvre le menu rapide, sur sa première ligne (pas en mode sélection : il a sa propre barre)
+    if (action === 'menu') {
+      if (!shelfChecked) {
+        setTopFocus(null)
+        setFooterFocus(null)
+        setMenuFocus(0)
+      }
+      return
+    }
+
+    // À la manette (key absente), les boutons du haut et ceux sous le jeu sont cachés (padUi) : on n'y reste pas,
+    // le bouton pressé agit comme sur l'étagère
+    const fromPad = key === undefined
+    if (fromPad && topFocus !== null) setTopFocus(null)
+    if (fromPad && footerFocus !== null) setFooterFocus(null)
 
     // Ctrl+F / L3 : Rechercher un jeu (key absente = manette : clavier virtuel tout de suite)
     if (action === 'search') {
@@ -596,8 +655,8 @@ export default function App() {
       return
     }
 
-    // Barre du haut (Rechercher · + Ajouter · + Jeux de ce PC…), atteinte avec « haut » depuis l'étagère
-    if (topFocus !== null) {
+    // Barre du haut (Rechercher · + Ajouter · + Jeux de ce PC…), atteinte au clavier avec « haut » depuis l'étagère
+    if (topFocus !== null && !fromPad) {
       switch (action) {
         case 'left':
           setTopFocus(Math.max(0, topFocus - 1))
@@ -633,8 +692,8 @@ export default function App() {
           moveInGrid(action)
           break
         case 'up':
-          // Première rangée : on monte dans la barre du haut
-          if (!moveInGrid('up')) setTopFocus(TOP_BUTTONS.indexOf('search'))
+          // Première rangée : on monte dans la barre du haut (au clavier : à la manette, elle est cachée)
+          if (!moveInGrid('up') && !fromPad) setTopFocus(TOP_BUTTONS.indexOf('search'))
           break
         case 'nextLetter':
         case 'prevLetter':
@@ -712,8 +771,8 @@ export default function App() {
       return
     }
 
-    // 3. Rangée de boutons sous le jeu (Jouer · Infos · Modifier · Jaquette), atteinte avec « bas »
-    if (footerFocus !== null) {
+    // 3. Rangée de boutons sous le jeu (Jouer · Infos · Modifier · Jaquette), atteinte au clavier avec « bas »
+    if (footerFocus !== null && !fromPad) {
       switch (action) {
         case 'left':
           setFooterFocus(Math.max(0, footerFocus - 1))
@@ -746,12 +805,13 @@ export default function App() {
         break
       case 'up':
         // L'étagère n'a qu'une rangée : on monte dans la barre du haut, sur « Rechercher »
-        setTopFocus(TOP_BUTTONS.indexOf('search'))
+        // (au clavier seulement : à la manette, la barre est cachée, tout est dans le menu rapide)
+        if (!fromPad) setTopFocus(TOP_BUTTONS.indexOf('search'))
         break
       case 'down':
         // Pas de rangée en dessous (l'étagère n'en a qu'une) : on descend sur les boutons, sur « Infos »
         if (selected + columns <= last) setSelected(selected + columns)
-        else if (selectedGame) setFooterFocus(FOOTER_BUTTONS.indexOf('infos'))
+        else if (selectedGame && !fromPad) setFooterFocus(FOOTER_BUTTONS.indexOf('infos'))
         break
       case 'confirm':
         launch(selectedGame)
@@ -876,6 +936,56 @@ export default function App() {
   useKeyboard(onAction, inputEnabled)
   useGamepad(onAction, inputEnabled, { speed: scroll.gamepadSpeed, acceleration: scroll.gamepadAcceleration })
 
+  /**
+   * Légende du coin (ControlHints.tsx) : seulement les contrôles utiles à ce qu'on regarde, quelques-uns.
+   * Chaque ligne a sa version manette (`pad`) et clavier / souris (`keys`) ; la légende ne montre que l'une des deux.
+   */
+  const hubHints = (): ControlHint[] => {
+    const close: ControlHint = { pad: 'face-right', keys: ['Échap'], label: 'Retour' }
+    const menu: ControlHint = { pad: 'menu', label: 'Menu' }
+    if (shelfChecked) {
+      return [
+        { pad: 'face-down', keys: ['clic', 'Entrée'], label: 'Cocher' },
+        { pad: 'face-up', keys: ['E'], label: 'Supprimer' },
+        { ...close, label: 'Terminer' }
+      ]
+    }
+    if (detailsOpen) {
+      return [
+        { pad: 'dpad', keys: ['↑↓←→'], label: 'Parcourir' },
+        { pad: 'face-down', keys: ['Entrée'], label: 'Valider' },
+        { ...close, label: 'Fermer' },
+        menu
+      ]
+    }
+    if (gridMode) {
+      return [
+        { pad: 'dpad', keys: ['↑↓←→'], label: 'Choisir' },
+        showLetters && { pad: 'stick-right', keys: ['A…Z'], label: 'Lettre' },
+        { pad: 'face-down', keys: ['Entrée', 'clic'], label: 'Ouvrir' },
+        { pad: 'rt', keys: ['Z'], label: 'Carrousel' },
+        menu
+      ].filter((hint): hint is ControlHint => !!hint)
+    }
+    if (!selectedGame) return [menu, { pad: 'lb-rb', label: 'Bibliothèques' }]
+    if (playingNow) {
+      return [
+        { pad: 'face-down', keys: ['Entrée'], label: isPlaying(selectedGame) ? 'Reprendre' : 'Jouer' },
+        { pad: 'face-right', keys: ['Échap'], label: 'Retour au jeu' },
+        menu
+      ]
+    }
+    return [
+      { pad: 'face-down', keys: ['Entrée'], label: playButtonLabel(selectedGame, undefined) },
+      { pad: 'view', keys: ['I'], label: 'Infos' },
+      { pad: 'face-up', keys: ['E'], label: 'Modifier' },
+      { pad: 'face-left', keys: ['C'], label: 'Jaquette' },
+      { pad: 'lt', keys: ['Z'], label: "Vue d'ensemble" },
+      { keys: ['Ctrl+F'], label: 'Rechercher' },
+      menu
+    ]
+  }
+
   // F11 = plein écran du hub (fonctionne même quand une modale est ouverte)
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
@@ -973,12 +1083,13 @@ export default function App() {
       <UpdateBanner />
       <FpsCounter />
 
-      <TopBar count={shelfGames.length} focus={topFocus} gridMode={gridMode} onRun={runTopButton} />
+      <TopBar count={shelfGames.length} focus={topFocus} gridMode={gridMode} padUi={padUi} onRun={runTopButton} />
 
-      {/* Les bibliothèques (Paramètres → Bibliothèques) : LB / RB à la manette, Tab / Maj+Tab, ou un clic */}
+      {/* Les bibliothèques (Paramètres → Bibliothèques) : LB / RB à la manette, Tab / Maj+Tab, ou un clic.
+          De chaque côté, le contrôle qui y mène (manette : le bouton du dessus allumé ; clavier : la touche) */}
       {libraries.length > 1 && (
         <nav className="library-tabs" aria-label="Bibliothèques">
-          <kbd>LB</kbd>
+          <span className="library-tabs-key">{padUi ? <PadGlyph name="lb" size={18} /> : <kbd>Maj+Tab</kbd>}</span>
           {libraries.map(({ def, content }, index) => (
             <button
               key={def.id}
@@ -992,7 +1103,7 @@ export default function App() {
               <span className="library-tab-count">{content.visible.length}</span>
             </button>
           ))}
-          <kbd>RB</kbd>
+          <span className="library-tabs-key">{padUi ? <PadGlyph name="rb" size={18} /> : <kbd>Tab</kbd>}</span>
         </nav>
       )}
 
@@ -1036,10 +1147,7 @@ export default function App() {
         <footer className="details select-bar">
           <div>
             <div className="details-title">Mode sélection</div>
-            <div className="hint">
-              Clique sur les jeux à supprimer (<kbd>Entrée</kbd>/<kbd>A</kbd> à la manette) · <kbd>Y</kbd> supprimer ·{' '}
-              <kbd>Échap</kbd>/<kbd>B</kbd> quitter
-            </div>
+            <div className="hint">Choisis les jeux à supprimer</div>
           </div>
           <div className="details-actions">
             <span className="hint">
@@ -1097,45 +1205,51 @@ export default function App() {
                 ? 'Reprendre le jeu'
                 : playButtonLabel(selectedGame, installProgress[selectedGame.id])}
             </button>
-            <button className={`btn${footerFocus === 1 ? ' pad-focus' : ''}`} onClick={() => runFooterButton('infos')}>
-              ⓘ Infos
-            </button>
-            <button className={`btn${footerFocus === 2 ? ' pad-focus' : ''}`} onClick={() => runFooterButton('edit')}>
-              Modifier
-            </button>
-            <button className={`btn${footerFocus === 3 ? ' pad-focus' : ''}`} onClick={() => runFooterButton('cover')}>
-              Jaquette
-            </button>
-          </div>
-          {/* En pleine partie : rappel du jeu en cours, et fermeture forcée à la souris */}
-          {playingNow && (
-            <div className="details-help">
-              Jeu en cours · <kbd>A</kbd> reprendre · <kbd>B</kbd> retour au jeu ·{' '}
-              <button
-                className={`btn btn-ghost btn-danger${footerFocus === FOOTER_BUTTONS.indexOf('kill') ? ' pad-focus' : ''}`}
-                onClick={() => runFooterButton('kill')}
-              >
-                Forcer la fermeture
+            {/* (à la manette, ces boutons s'effacent : Infos, Modifier et Jaquette ont chacun leur bouton, voir
+                la légende dans le coin) */}
+            <div className={`details-more${padUi ? ' details-more-hidden' : ''}`}>
+              <button className={`btn${footerFocus === 1 ? ' pad-focus' : ''}`} onClick={() => runFooterButton('infos')}>
+                ⓘ Infos
+              </button>
+              <button className={`btn${footerFocus === 2 ? ' pad-focus' : ''}`} onClick={() => runFooterButton('edit')}>
+                Modifier
+              </button>
+              <button className={`btn${footerFocus === 3 ? ' pad-focus' : ''}`} onClick={() => runFooterButton('cover')}>
+                Jaquette
               </button>
             </div>
-          )}
-          {gridMode ? (
-            <div className="details-help">
-              Vue d'ensemble · <kbd>←↑↓→</kbd> choisir · <kbd>Entrée</kbd>/<kbd>A</kbd> ou <kbd>Z</kbd>/<kbd>RT</kbd>{' '}
-              revenir au carrousel
-              {showLetters && <> · tape une lettre ou stick droit pour aller à une lettre</>}
-            </div>
-          ) : (
-          <div className="details-help">
-            <kbd>Entrée</kbd>/<kbd>A</kbd> jouer · <kbd>↓</kbd> boutons (Infos…) · <kbd>↑</kbd> menu du haut ·{' '}
-            <kbd>Ctrl+F</kbd>/<kbd>L3</kbd> rechercher · <kbd>I</kbd>/<kbd>View</kbd> infos ·{' '}
-            <kbd>Tab</kbd>/<kbd>LB</kbd> <kbd>RB</kbd> bibliothèques ·{' '}
-            <kbd>E</kbd>/<kbd>Y</kbd> modifier · <kbd>C</kbd>/<kbd>X</kbd> jaquette · <kbd>P</kbd>/<kbd>Start</kbd>{' '}
-            paramètres · <kbd>Z</kbd>/<kbd>LT</kbd> vue d'ensemble · <kbd>F11</kbd> plein écran
           </div>
+          {/* En pleine partie : rappel du jeu en cours, et fermeture forcée à la souris (à la manette : menu rapide) */}
+          {playingNow && (
+            <div className="details-help">
+              Jeu en cours
+              {!padUi && (
+                <>
+                  {' · '}
+                  <button
+                    className={`btn btn-ghost btn-danger${footerFocus === FOOTER_BUTTONS.indexOf('kill') ? ' pad-focus' : ''}`}
+                    onClick={() => runFooterButton('kill')}
+                  >
+                    Forcer la fermeture
+                  </button>
+                </>
+              )}
+            </div>
           )}
         </footer>
       )}
+
+      {/* Légende des contrôles, dans le coin en bas à droite (seulement ceux de la manette OU du clavier) */}
+      {!modal && menuFocus === null && !launcherPanel && <ControlHints hints={hubHints()} />}
+
+      {/* Menu rapide (bouton Menu ☰ de la manette) */}
+      <QuickMenu
+        items={menuItems}
+        focus={menuFocus}
+        gridMode={gridMode}
+        onRun={(item) => runMenuItem(item, false)}
+        onClose={() => setMenuFocus(null)}
+      />
 
       {/* Panneau de détails : le jeu à gauche, ses infos (succès, fiche Steam…) à droite */}
       {detailsOpen && selectedGame && (

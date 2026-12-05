@@ -12,6 +12,7 @@ import type { Game } from '@shared/types'
 import { groupDuplicates, originLabel } from '@shared/duplicates'
 import { fuzzySearch } from '@shared/fuzzySearch'
 import Modal from './Modal'
+import ControlHints from './ControlHints'
 import { openVirtualKeyboard } from '../input/virtualKeyboard'
 
 interface Props {
@@ -112,10 +113,15 @@ const SearchPanel = forwardRef<HTMLDivElement, Props>(function SearchPanel(
           </li>
         ))}
       </ul>
-      <p className="hint search-help">
-        <kbd>A</kbd>/<kbd>Entrée</kbd> aller au jeu · <kbd>→</kbd> puis <kbd>A</kbd> jouer directement ·{' '}
-        <kbd>B</kbd>/<kbd>Échap</kbd> fermer
-      </p>
+      <ControlHints
+        placement="inline"
+        className="search-help"
+        hints={[
+          { pad: 'face-down', keys: ['Entrée'], label: 'Aller au jeu' },
+          { pad: 'dpad-right', keys: ['→'], label: 'Puis valider : jouer' },
+          { pad: 'face-right', keys: ['Échap'], label: 'Fermer' }
+        ]}
+      />
     </Modal>
   )
 })

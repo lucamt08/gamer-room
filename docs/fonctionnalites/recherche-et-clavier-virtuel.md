@@ -39,7 +39,7 @@ Tout le hub s'utilise à la manette : la barre du haut (« haut » depuis l'éta
 | Stick / croix | Choisir une touche |
 | A | Taper la touche choisie |
 | B (rond) | Fermer le clavier (le texte tapé reste) |
-| Start | OK |
+| Menu ☰ (Start / Options) | OK |
 | X | Effacer |
 | Y | Espace |
 | RT | Majuscule (1 appui = une lettre, 2 = verrouillée ⇪, 3 = normal) |

@@ -62,6 +62,10 @@ exposition dans `preload/index.ts` → utilisation via `window.api.xxx()`.
 - Sécurité Electron : `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`. Ne jamais exposer
   `ipcRenderer` ou Node directement à l'interface.
 - Tout nouveau code Win32 va dans `windowManager.ts`.
+- **Légendes des contrôles** : toujours `ControlHints` (ou `ControlKey` dans un bouton) avec les deux versions,
+  manette (`pad`, icône `PadGlyph`) et clavier (`keys`) ; seule celle de l'appareil utilisé s'affiche
+  (`inputMode.ts`). Jamais de « A », « B », « Croix » écrits en texte. À la manette, le hub passe par le menu
+  rapide (`QuickMenu.tsx`, bouton Menu ☰), `docs/decisions/0018-…`.
 - **Couleurs** : jamais en dur. Elles viennent de la palette (`theme/palettes.ts`) via `var(--accent)`,
   `rgba(var(--accent-rgb), …)`, `rgba(var(--glass-rgb), …)`. Fenêtre ou menu = verre (`.glass`), ouverte depuis son
   bouton (`morph.ts`, déjà fait par `Modal.tsx`). Détails : `docs/fonctionnalites/apparence.md`.

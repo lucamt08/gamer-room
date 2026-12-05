@@ -25,6 +25,16 @@ Voir [Mur de jaquettes](./fonctionnalites/mur-de-jaquettes.md).
 Un clavier dessiné à l'écran, qu'on utilise à la manette pour écrire (recherche, nom d'un jeu…). Voir
 [Recherche et clavier virtuel](./fonctionnalites/recherche-et-clavier-virtuel.md).
 
+### Menu rapide
+Le menu de verre qui s'ouvre sur la gauche avec le bouton Menu ☰ de la manette (Start / Options). Il contient tout
+ce qui est dans la barre du haut. Voir [Navigation](./fonctionnalites/navigation.md).
+*Code : [QuickMenu.tsx](../src/renderer/src/components/QuickMenu.tsx)*
+
+### Légende des contrôles
+La petite bande en bas à droite qui dit quel bouton fait quoi. Elle ne montre que la manette OU le clavier, selon
+ce qu'on utilise, avec des dessins de boutons (le bouton à presser est allumé).
+*Code : [ControlHints.tsx](../src/renderer/src/components/ControlHints.tsx), [PadGlyph.tsx](../src/renderer/src/components/PadGlyph.tsx)*
+
 ### Navigation spatiale
 À la manette, aller à l'élément le plus proche dans la direction poussée (en regardant où il est à l'écran),
 plutôt qu'à « l'élément suivant » dans le code. *Code : [focusNav.ts](../src/renderer/src/input/focusNav.ts)*

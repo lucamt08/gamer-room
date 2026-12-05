@@ -12,6 +12,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { claimTrigger, morphIn, morphOut } from './morph'
 import type { LauncherPanelState, PanelPadState } from '@shared/types'
+import { ControlKey } from './ControlHints'
+import PadGlyph from './PadGlyph'
 
 /**
  * L'état du panneau, envoyé par le processus principal. Fermé : il est retiré tout de suite, et se rétracte
@@ -118,7 +120,7 @@ export default function LauncherPanel({ state, closing = false }: Props) {
               <span>{state.title}</span>
               {state.canClose && (
                 <button className="panel-mask-close" onClick={() => window.api.closeLauncherPanel()}>
-                  <kbd>B</kbd> Fermer
+                  <ControlKey pad="face-right" keyName="Échap" /> Fermer
                 </button>
               )}
             </header>
@@ -219,7 +221,7 @@ function PadFooter({ pad, state }: { pad: PanelPadState | null; state: LauncherP
           >
             <TileIcon name={name} />
             <span>{name}</span>
-            {choosing && index === pad!.selected && <kbd>A</kbd>}
+            {choosing && index === pad!.selected && <PadGlyph name="face-down" size={16} />}
           </button>
         ))}
         {state.canDetach && state.phase === 'embedded' && (
@@ -238,18 +240,21 @@ function PadFooter({ pad, state }: { pad: PanelPadState | null; state: LauncherP
       </div>
       {pad?.connected ? (
         <p className="launcher-pad-help">
+          {/* (icônes de la manette, le bouton à presser allumé : PadGlyph.tsx) */}
           <span className={pad.mode === 'mouse' ? 'active' : ''}>
             {/* A ne clique qu'après avoir visé (voir main/panelGamepad.ts) */}
-            <kbd>Stick&nbsp;G</kbd> {pad.aimed ? 'Curseur' : 'Viser d’abord'} · <kbd>A</kbd> Cliquer
+            <PadGlyph name="stick-left" size={18} /> {pad.aimed ? 'Curseur' : 'Viser d’abord'}
+            <PadGlyph name="face-down" size={18} /> Cliquer
           </span>
           <span className={choosing ? 'active' : ''}>
-            <kbd>✚</kbd> {pad.buttons.length > 0 ? 'Choisir un bouton' : 'Aller aux boutons'}
+            <PadGlyph name="dpad" size={18} /> {pad.buttons.length > 0 ? 'Choisir un bouton' : 'Aller aux boutons'}
           </span>
           <span>
-            <kbd>X</kbd> Clic droit · <kbd>Stick&nbsp;D</kbd> Défiler
+            <PadGlyph name="face-left" size={18} /> Clic droit
+            <PadGlyph name="stick-right" size={18} /> Défiler
           </span>
           <span>
-            <kbd>B</kbd> {pad.canClose ? 'Fermer' : 'Annuler'}
+            <PadGlyph name="face-right" size={18} /> {pad.canClose ? 'Fermer' : 'Annuler'}
           </span>
         </p>
       ) : (
