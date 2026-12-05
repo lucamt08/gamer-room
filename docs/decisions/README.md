@@ -30,6 +30,7 @@ déjà faite.
 | [0016](./0016-vitrine-masque-et-photo.md) | La vitrine du panneau : un masque par-dessus la fenêtre, et sa photo pendant les animations | 04/12/2026 |
 | [0017](./0017-plein-ecran-du-hub-fait-maison.md) | Le plein écran du hub est « fait maison », pas celui d'Electron | 04/12/2026 |
 | [0018](./0018-menu-rapide-a-la-manette.md) | À la manette : un menu rapide (bouton Menu ☰) et des icônes de boutons, au lieu de la barre du haut | 04/12/2026 |
+| [0019](./0019-menu-unique-a-la-souris.md) | Un seul bouton « Menu » en haut, même à la souris (le menu rapide pour tous) | 05/12/2026 |
 
 *Les fiches 0001 à 0008 ont été reconstituées le 29/11/2026 à partir du code, de ses commentaires et de l'historique
 Git. Les « alternatives écartées » sont celles qu'on peut déduire du code : relisez-les et corrigez-les si vous vous

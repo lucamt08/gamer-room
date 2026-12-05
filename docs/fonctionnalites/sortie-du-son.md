@@ -13,7 +13,7 @@ changer de sortie, périphérique par défaut, COM, IPolicyConfig, IAudioEndpoin
 ## En une phrase
 
 On règle le **volume** de Windows et on choisit par où **sort** le son (casque, enceintes, écran…) sans quitter
-Gamer Room : depuis le **hub** (bouton haut-parleur de la barre du haut) ou **en jeu** (appui long sur le bouton
+Gamer Room : depuis le **hub** (ligne « Son » du menu rapide, bouton « ☰ Menu » de la barre du haut) ou **en jeu** (appui long sur le bouton
 Xbox / PS → « Volume » et « Sortie du son »). L'appui long marche aussi **hors jeu**, depuis le hub : le même
 menu s'ouvre avec seulement le son (voir [Bouton Xbox / PS](./bouton-xbox-ps-et-menu-en-jeu.md)). À sa fermeture, le
 hub reprend la main (sinon la manette ne répondait plus).
@@ -23,7 +23,7 @@ hub reprend la main (sinon la manette ne répondait plus).
 Sous le volume général, un curseur **Musique** (♫) règle la musique seule (Spotify, radio, YouTube Music…) : voir
 [Musique et vocal](./musique-et-vocal.md).
 
-- **Dans le hub** : un bouton haut-parleur dans la barre du haut, entre « Gérer » et « Paramètres ». Il ouvre la
+- **Dans le hub** : la ligne haut-parleur « Son » du menu rapide, entre « Gérer » et « Paramètres ». Elle ouvre la
   petite fenêtre de verre **« Son »** :
   - en haut, la **jauge du volume** (la fenêtre s'ouvre dessus) : gauche / droite à la manette ou aux flèches
     (5 % par cran, on peut maintenir), **A** coupe ou remet le son ; à la souris, on la fait glisser, et le bouton

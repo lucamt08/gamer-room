@@ -135,9 +135,10 @@ export default function App() {
   const [detailsOpen, setDetailsOpen] = useState(false)
   // Bouton choisi au clavier sous le jeu (index dans FOOTER_BUTTONS), ou null = on est sur l'étagère
   const [footerFocus, setFooterFocus] = useState<number | null>(null)
-  // Bouton choisi au clavier dans la barre du haut (index dans TOP_BUTTONS), ou null
+  // Bouton « Menu » de la barre du haut choisi au clavier (0), ou null
   const [topFocus, setTopFocus] = useState<number | null>(null)
-  // Menu rapide (bouton Menu ☰ de la manette, QuickMenu.tsx) : ligne choisie, ou null = fermé
+  // Menu rapide (bouton Menu ☰ de la manette ou de la barre du haut, QuickMenu.tsx) : ligne choisie, ou null = fermé.
+  // -1 = ouvert à la souris, aucune ligne choisie
   const [menuFocus, setMenuFocus] = useState<number | null>(null)
   // À la manette, le hub cache ce qui est fait pour la souris (boutons du haut, boutons sous le jeu) : tout se fait
   // avec les boutons de la manette et le menu rapide. Les légendes ne montrent que la manette (input/inputMode.ts).
@@ -511,9 +512,6 @@ export default function App() {
       case 'settings':
         setModal({ kind: 'settings' })
         break
-      case 'fullscreen':
-        window.api.toggleFullscreen()
-        break
     }
   }
 
@@ -610,13 +608,13 @@ export default function App() {
       const count = menuItems.length
       switch (action) {
         case 'up':
-          setMenuFocus((menuFocus - 1 + count) % count)
+          setMenuFocus(menuFocus < 0 ? count - 1 : (menuFocus - 1 + count) % count)
           break
         case 'down':
           setMenuFocus((menuFocus + 1) % count)
           break
         case 'confirm':
-          runMenuItem(menuItems[menuFocus], key === undefined)
+          if (menuFocus >= 0) runMenuItem(menuItems[menuFocus], key === undefined)
           break
         case 'back':
         case 'left':
@@ -664,14 +662,11 @@ export default function App() {
       return
     }
 
-    // Barre du haut (Rechercher · + Ajouter · + Jeux de ce PC…), atteinte au clavier avec « haut » depuis l'étagère
+    // Bouton « Menu » de la barre du haut, atteint au clavier avec « haut » depuis l'étagère
     if (topFocus !== null && !fromPad) {
       switch (action) {
         case 'left':
-          setTopFocus(Math.max(0, topFocus - 1))
-          return
         case 'right':
-          setTopFocus(Math.min(TOP_BUTTONS.length - 1, topFocus + 1))
           return
         case 'down':
         case 'back':
@@ -680,7 +675,8 @@ export default function App() {
         case 'up':
           return
         case 'confirm':
-          runTopButton(TOP_BUTTONS[topFocus], key === undefined)
+          setTopFocus(null)
+          setMenuFocus(0)
           return
       }
       // Les autres boutons (Start, View, Y…) : on quitte la barre et ils font la même chose que sur l'étagère
@@ -701,8 +697,8 @@ export default function App() {
           moveInGrid(action)
           break
         case 'up':
-          // Première rangée : on monte dans la barre du haut (au clavier : à la manette, elle est cachée)
-          if (!moveInGrid('up') && !fromPad) setTopFocus(TOP_BUTTONS.indexOf('search'))
+          // Première rangée : on monte sur le bouton « Menu » de la barre du haut (au clavier : à la manette, il est caché)
+          if (!moveInGrid('up') && !fromPad) setTopFocus(0)
           break
         case 'nextLetter':
         case 'prevLetter':
@@ -813,9 +809,9 @@ export default function App() {
         setSelected((i) => Math.min(last, i + 1))
         break
       case 'up':
-        // L'étagère n'a qu'une rangée : on monte dans la barre du haut, sur « Rechercher »
+        // L'étagère n'a qu'une rangée : on monte dans la barre du haut, sur le bouton « Menu »
         // (au clavier seulement : à la manette, la barre est cachée, tout est dans le menu rapide)
-        if (!fromPad) setTopFocus(TOP_BUTTONS.indexOf('search'))
+        if (!fromPad) setTopFocus(0)
         break
       case 'down':
         // Pas de rangée en dessous (l'étagère n'en a qu'une) : on descend sur les boutons, sur « Infos »
@@ -1092,7 +1088,7 @@ export default function App() {
       <UpdateBanner />
       <FpsCounter />
 
-      <TopBar count={shelfGames.length} focus={topFocus} gridMode={gridMode} padUi={padUi} onRun={runTopButton} />
+      <TopBar count={shelfGames.length} focus={topFocus !== null} padUi={padUi} onOpenMenu={() => setMenuFocus(-1)} onToggleFullscreen={() => window.api.toggleFullscreen()} />
 
       {/* Les bibliothèques (Paramètres → Bibliothèques) : LB / RB à la manette, Tab / Maj+Tab, ou un clic.
           De chaque côté, le contrôle qui y mène (manette : le bouton du dessus allumé ; clavier : la touche) */}

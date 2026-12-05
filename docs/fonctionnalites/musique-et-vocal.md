@@ -24,7 +24,7 @@ volume de la musique, baisse automatique, ducking, mélangeur de volume, Microso
 
 ## En une phrase
 
-Un bouton **♫ Musique** (barre du haut, ou menu rapide à la manette) ouvre une fenêtre pour écouter de la
+Une ligne **♫ Musique et vocal** du menu rapide (bouton « ☰ Menu » de la barre du haut, ou bouton Menu de la manette) ouvre une fenêtre pour écouter de la
 musique **sans quitter Gamer Room** : radios et YouTube Music sans rien installer, ou les applis Spotify, Deezer,
 Apple Music et Discord ouvertes dans Gamer Room (et téléchargées depuis le Microsoft Store si elles manquent).
 
