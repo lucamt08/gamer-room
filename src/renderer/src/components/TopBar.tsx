@@ -7,7 +7,7 @@
 import { ICON_SOUND } from './soundIcons'
 
 /** Les boutons de la barre, dans l'ordre (la manette s'y déplace avec gauche / droite). */
-export const TOP_BUTTONS = ['search', 'news', 'add', 'pc', 'grid', 'manage', 'sound', 'settings', 'fullscreen'] as const
+export const TOP_BUTTONS = ['search', 'news', 'media', 'add', 'pc', 'grid', 'manage', 'sound', 'settings', 'fullscreen'] as const
 export type TopButton = (typeof TOP_BUTTONS)[number]
 
 interface Props {
@@ -48,6 +48,13 @@ export default function TopBar({ count, focus, gridMode, padUi, onRun }: Props) 
         title="Nouveautés du moment : promos Steam, jeux gratuits Epic, sorties à venir et actus du jeu vidéo"
       >
         <span aria-hidden="true">✦</span> Nouveautés
+      </button>
+      <button
+        className={cls('media', 'btn topbar-media')}
+        onClick={() => onRun('media')}
+        title="Musique et vocal : Spotify, Deezer, Apple Music, Discord… ouverts dans Gamer Room"
+      >
+        <span aria-hidden="true">♫</span> Musique
       </button>
       <span className="spacer" />
       <button className={cls('add', 'btn')} onClick={() => onRun('add')}>

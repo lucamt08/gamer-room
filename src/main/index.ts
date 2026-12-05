@@ -30,6 +30,11 @@ import { startSplashGuard } from './splashGuard'
 import { noteInstallProgress } from './launcherEmbed'
 import { closeOverlayOnStateChange, hideOverlay, isOverlayOpen, registerOverlayIpc, toggleOverlay } from './gameOverlay'
 import { getPlayingGame, initGameLauncher, isGameRunning, openHubDuringGame, setGamePaused } from './gameLauncher'
+import { stopNowPlaying } from './nowPlaying'
+import { closeRadioPlayer, setOnRadioStart, stopRadio } from './radio'
+import { startMusicVolume, stopMusicVolume } from './musicVolume'
+import { listMediaApps } from './mediaApps'
+import { pauseYtMusic, setOnYtMusicStart } from './ytMusic'
 
 // Une seule instance du hub à la fois : si on le relance, on remet l'existant au premier plan.
 if (!app.requestSingleInstanceLock()) {
@@ -57,6 +62,13 @@ app.whenReady().then(() => {
 
   registerIpcHandlers()
   registerOverlayIpc()
+  // Une seule musique à la fois : une radio met YouTube Music en pause, et YouTube Music arrête la radio
+  setOnRadioStart(pauseYtMusic)
+  setOnYtMusicStart(() => void stopRadio())
+  // Volume de la musique : curseur Musique + baisse douce dans le hub et pendant les bandes-annonces
+  startMusicVolume()
+  // Liste des applis de musique préparée tout de suite : la fenêtre Musique s'ouvrira sans attendre
+  void listMediaApps()
   // Rideau des transitions (hub ↔ jeu) : créé tout de suite, caché, pour être prêt au premier lancement
   createCurtain()
   initGameLauncher((state) => {
@@ -162,3 +174,7 @@ app.on('before-quit', () => savePlaytimeNow())
 app.on('will-quit', () => setGamePaused(false))
 process.on('exit', () => setGamePaused(false))
 app.on('will-quit', () => globalShortcut.unregisterAll())
+// Le petit PowerShell de « ce qui joue en ce moment » (menu Musique et vocal) s'arrête avec Gamer Room
+app.on('will-quit', () => stopNowPlaying())
+app.on('will-quit', () => closeRadioPlayer())
+app.on('will-quit', () => stopMusicVolume())

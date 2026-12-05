@@ -208,6 +208,11 @@ Une « porte d'entrée » qu'un programme ou un site ouvre aux autres programmes
 Les fonctions que Windows met à disposition des programmes : trouver une fenêtre, la déplacer, enlever ses
 bordures… Tout notre code Win32 est dans [windowManager.ts](../src/main/windowManager.ts).
 
+### Touches multimédia
+Les touches « ⏯ ⏭ ⏮ » d'un clavier. Windows les donne au lecteur de musique utilisé en dernier (Spotify,
+Deezer, un navigateur…), même s'il est caché. Gamer Room les « appuie » pour piloter la musique. Windows sait aussi
+ce qui joue en ce moment (titre, artiste). *Voir : [Musique et vocal](./fonctionnalites/musique-et-vocal.md)*
+
 ### HWND
 Le « numéro d'identité » d'une fenêtre dans Windows. Avec lui, on peut dire à Windows « mets cette fenêtre en
 plein écran ».

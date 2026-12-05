@@ -698,3 +698,53 @@ export interface NewsReaderState {
   loading: boolean
   canGoBack: boolean
 }
+
+// --- Menu « Musique et vocal » (main/mediaApps.ts, nowPlaying.ts ; interface : MediaPanel.tsx) ---
+
+/** Une appli de musique ou de discussion vocale que Gamer Room connaît. */
+export interface MediaApp {
+  /** Identifiant stable (« spotify », « discord »…) */
+  id: string
+  /** Nom affiché */
+  name: string
+  /** Musique (Spotify, Deezer…) ou discussion vocale (Discord) */
+  kind: 'music' | 'voice'
+  /** Installée sur ce PC (trouvée dans le menu Démarrer) */
+  installed: boolean
+  /** Ouverte en ce moment (un de ses programmes tourne) */
+  running: boolean
+}
+
+/** Ce qui joue en ce moment, d'après Windows (la même info que la petite fenêtre du volume de Windows). */
+export interface NowPlaying {
+  /** Appli qui joue (id de MediaApp), ou null si c'est un autre programme (navigateur…) */
+  appId: string | null
+  /** Nom du programme d'après Windows (« Spotify.exe », « Chrome »…) */
+  source: string
+  title: string
+  artist: string
+  /** En lecture (false = en pause / arrêté) */
+  playing: boolean
+}
+
+/** Une radio en ligne (annuaire Radio Browser, main/radio.ts). */
+export interface RadioStation {
+  id: string
+  name: string
+  /** Adresse du flux (MP3, AAC…) */
+  url: string
+  /** Logo (https seulement), ou null */
+  logo: string | null
+  country: string
+  /** Genres (« pop », « jazz »…), 3 au plus */
+  tags: string[]
+}
+
+/** La radio en cours (main/radio.ts → interface). */
+export interface RadioState {
+  station: RadioStation | null
+  /** Le son sort vraiment (false pendant le chargement du flux) */
+  playing: boolean
+  /** Le flux ne se lit pas (radio arrêtée, adresse changée…) */
+  error?: boolean
+}

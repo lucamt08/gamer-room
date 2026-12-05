@@ -229,6 +229,13 @@ const GameDetails = forwardRef<HTMLDivElement, Props>(function GameDetails(
   const [trailerVideo, setTrailerVideo] = useState<HTMLVideoElement | null>(null)
   /** Volume des bandes-annonces (retenu dans les paramètres, voir TrailerVolume.tsx). */
   const trailerVolume = useTrailerVolume()
+  // La bande-annonce fait du son : la musique (Spotify, radio…) s'efface devant elle, en douceur, et revient
+  // quand elle s'arrête ou qu'on quitte la fiche (main/musicVolume.ts)
+  const trailerAudible = trailerPlaying && trailerVolume.volume > 0
+  useEffect(() => {
+    void window.api.setTrailerAudible(trailerAudible)
+  }, [trailerAudible])
+  useEffect(() => () => void window.api.setTrailerAudible(false), [])
   const [loading, setLoading] = useState(false)
   /** Ce qui est choisi à la manette / au clavier (null = rien tant qu'on n'a pas touché aux directions). */
   const [padFocus, setPadFocus] = useState<PadFocus | null>(null)

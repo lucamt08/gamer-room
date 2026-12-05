@@ -272,3 +272,106 @@ export function setAudioMuted(muted: boolean): AudioVolume | null {
   withDefaultVolume((volume) => check(callMethod(volume, VT_SET_MUTE, SetMute, muted ? 1 : 0, null), 'SetMute'))
   return getAudioVolume()
 }
+
+// ---------------------------------------------------------------------------------------------------------
+//  Volume de chaque programme (le « Mélangeur de volume » de Windows) : menu Musique, musicVolume.ts
+// ---------------------------------------------------------------------------------------------------------
+//  Chaque programme qui joue du son a sa « session » sur la sortie du son, avec son propre volume (de 0 à 1),
+//  en plus du volume général. On baisse celle de Spotify, Deezer, Apple Music… sans toucher au reste (jeu,
+//  Discord, Gamer Room). Objets COM : IAudioSessionManager2 → liste des sessions → pour chacune, son processus
+//  (IAudioSessionControl2) et son volume (ISimpleAudioVolume).
+//  ⚠️ Windows RETIENT le volume d'un programme d'une fois sur l'autre : on note celui d'avant (`original`) pour
+//  multiplier dessus, et le remettre quand Gamer Room se ferme (restoreProgramVolumes).
+
+const QueryInterface = koffi.proto('int32 __stdcall AudioQueryInterface(void *self, AUDIO_GUID *iid, _Out_ void **object)')
+const GetSessionEnumerator = koffi.proto('int32 __stdcall AudioGetSessionEnum(void *self, _Out_ void **sessions)')
+const GetSession = koffi.proto('int32 __stdcall AudioGetSession(void *self, int32 index, _Out_ void **session)')
+const GetSessionCount = koffi.proto('int32 __stdcall AudioGetSessionCount(void *self, _Out_ int32 *count)')
+const GetProcessId = koffi.proto('int32 __stdcall AudioGetProcessId(void *self, _Out_ uint32 *pid)')
+const SetSessionVolume = koffi.proto('int32 __stdcall AudioSetSessionVolume(void *self, float level, void *context)')
+const GetSessionVolume = koffi.proto('int32 __stdcall AudioGetSessionVolume(void *self, _Out_ float *level)')
+
+const VT_QUERY_INTERFACE = 0
+const VT_GET_SESSION_ENUMERATOR = 5 // IAudioSessionManager2
+const VT_SESSION_COUNT = 3 // IAudioSessionEnumerator
+const VT_GET_SESSION = 4 // IAudioSessionEnumerator
+const VT_GET_PROCESS_ID = 14 // IAudioSessionControl2
+const VT_SESSION_SET_VOLUME = 3 // ISimpleAudioVolume : SetMasterVolume
+const VT_SESSION_GET_VOLUME = 4 // ISimpleAudioVolume : GetMasterVolume
+
+const IID_IAudioSessionManager2 = guid('77AA99A0-1BD6-484F-8BC7-2C654C9A9B6F')
+const IID_IAudioSessionControl2 = guid('BFB7FF88-7239-4FC9-8FA2-07C950BE9C6D')
+const IID_ISimpleAudioVolume = guid('87CE5498-68D6-44E5-9215-6DA47EF883D8')
+
+/** Volume de chaque processus AVANT qu'on y touche (pid → 0 à 1), pour multiplier dessus et le remettre. */
+const original = new Map<number, number>()
+
+/** Passe chaque session de son (processus + son volume) de la sortie actuelle à `use`. */
+function forEachSession(use: (pid: number, volume: ComObject) => void): void {
+  const enumerator = create(CLSID_MMDeviceEnumerator, IID_IMMDeviceEnumerator, 'MMDeviceEnumerator')
+  let device: ComObject | null = null
+  let manager: ComObject | null = null
+  let sessions: ComObject | null = null
+  try {
+    const out: unknown[] = [null]
+    if (callMethod(enumerator, VT_GET_DEFAULT, GetDefaultAudioEndpoint, E_RENDER, ROLE_MULTIMEDIA, out) < 0) return
+    device = out[0]
+    const mgr: unknown[] = [null]
+    check(callMethod(device, VT_ACTIVATE, Activate, IID_IAudioSessionManager2, CLSCTX_ALL, null, mgr), 'Activate')
+    manager = mgr[0]
+    const list: unknown[] = [null]
+    check(callMethod(manager, VT_GET_SESSION_ENUMERATOR, GetSessionEnumerator, list), 'GetSessionEnumerator')
+    sessions = list[0]
+    const count = [0]
+    check(callMethod(sessions, VT_SESSION_COUNT, GetSessionCount, count), 'GetCount')
+    for (let i = 0; i < count[0]; i++) {
+      const session: unknown[] = [null]
+      if (callMethod(sessions, VT_GET_SESSION, GetSession, i, session) < 0) continue
+      const control2: unknown[] = [null]
+      const simple: unknown[] = [null]
+      try {
+        if (callMethod(session[0], VT_QUERY_INTERFACE, QueryInterface, IID_IAudioSessionControl2, control2) < 0) continue
+        const pid = [0]
+        if (callMethod(control2[0], VT_GET_PROCESS_ID, GetProcessId, pid) < 0 || pid[0] === 0) continue
+        if (callMethod(session[0], VT_QUERY_INTERFACE, QueryInterface, IID_ISimpleAudioVolume, simple) < 0) continue
+        use(pid[0], simple[0])
+      } finally {
+        release(simple[0] ?? null)
+        release(control2[0] ?? null)
+        release(session[0])
+      }
+    }
+  } finally {
+    release(sessions)
+    release(manager)
+    release(device)
+    release(enumerator)
+  }
+}
+
+/**
+ * Règle le volume des programmes choisis par `isTarget` (pid → oui / non) à `factor` (0 à 1) fois leur volume
+ * d'avant. Les autres programmes ne sont pas touchés.
+ */
+export function setProgramVolumes(isTarget: (pid: number) => boolean, factor: number): void {
+  const level = Math.max(0, Math.min(1, factor))
+  forEachSession((pid, volume) => {
+    if (!isTarget(pid)) return
+    if (!original.has(pid)) {
+      const current = [1]
+      callMethod(volume, VT_SESSION_GET_VOLUME, GetSessionVolume, current)
+      original.set(pid, current[0])
+    }
+    callMethod(volume, VT_SESSION_SET_VOLUME, SetSessionVolume, (original.get(pid) ?? 1) * level, null)
+  })
+}
+
+/** Remet le volume d'avant à chaque programme touché (Gamer Room se ferme). */
+export function restoreProgramVolumes(): void {
+  if (original.size === 0) return
+  forEachSession((pid, volume) => {
+    const before = original.get(pid)
+    if (before !== undefined) callMethod(volume, VT_SESSION_SET_VOLUME, SetSessionVolume, before, null)
+  })
+  original.clear()
+}

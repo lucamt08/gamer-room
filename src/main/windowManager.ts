@@ -1885,3 +1885,35 @@ export function restoreFramedWindow(hwnd: Hwnd, style: number): void {
   SetWindowLongPtrW(hwnd, GWL_STYLE, style >>> 0)
   SetWindowPos(hwnd, null, 0, 0, 0, 0, SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOACTIVATE)
 }
+
+// ----------------------------------------------------------------------------
+//  Touches multimédia (menu « Musique et vocal », main/mediaApps.ts)
+// ----------------------------------------------------------------------------
+//  Les mêmes touches que « ⏯ ⏭ ⏮ » d'un clavier multimédia : Windows les donne au programme qui joue de la
+//  musique en ce moment (Spotify, Deezer, Apple Music…), même s'il est caché ou près de l'horloge. Aucune
+//  fenêtre n'a besoin d'avoir la main.
+
+const MEDIA_KEYS = { playPause: 0xb3, next: 0xb0, previous: 0xb1 } as const
+export type MediaKey = keyof typeof MEDIA_KEYS
+
+/** Appuie puis relâche une touche multimédia. */
+export function sendMediaKey(key: MediaKey): void {
+  const vk = MEDIA_KEYS[key]
+  keybd_event(vk, 0, KEYEVENTF_EXTENDEDKEY, 0)
+  keybd_event(vk, 0, KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP, 0)
+}
+
+/**
+ * Cette fenêtre appartient-elle à `owner` (directement, ou via une chaîne de propriétaires) ? Une fenêtre
+ * « possédée » est une boîte de dialogue de son propriétaire (ex. « Connectez-vous » d'Apple Music) : Windows la
+ * garde toujours au-dessus de lui. Utilisé par le panneau (launcherEmbed.ts, boîtes de dialogue).
+ */
+export function isOwnedBy(hwnd: Hwnd, owner: Hwnd): boolean {
+  const target = BigInt(owner)
+  let current = GetWindow(hwnd, GW_OWNER) as Hwnd | null
+  for (let depth = 0; current && depth < 10; depth++) {
+    if (BigInt(current) === target) return true
+    current = GetWindow(current, GW_OWNER) as Hwnd | null
+  }
+  return false
+}

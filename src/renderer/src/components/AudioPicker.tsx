@@ -1,11 +1,13 @@
 // Fenêtre « Son » du hub (bouton haut-parleur de la barre du haut) :
 //   - en haut, le VOLUME de Windows : une jauge (gauche / droite à la manette, 5 % par cran ; A coupe / remet le son) ;
+//   - le volume de la MUSIQUE, à part (MusicVolumeSlider.tsx : Spotify, radio… baissés tout seuls dans le menu) ;
 //   - dessous, la SORTIE du son (casque, enceintes, écran…) : un clic (ou A) en choisit une et ferme la fenêtre.
 // Le menu en jeu a les mêmes réglages (GameOverlay.tsx). Côté Windows : main/audioDevices.ts.
 import { forwardRef, useEffect, useRef, useState } from 'react'
 import type { AudioDevice, AudioVolume } from '@shared/types'
 import Modal from './Modal'
 import { ICON_MUTED, ICON_SOUND } from './soundIcons'
+import MusicVolumeSlider from './MusicVolumeSlider'
 
 /** Un cran de la jauge du volume (%) : à la manette, 20 appuis pour aller de 0 à 100. */
 export const VOLUME_STEP = 5
@@ -88,6 +90,9 @@ const AudioPicker = forwardRef<HTMLDivElement, Props>(function AudioPicker({ onC
           </button>
         </div>
       )}
+
+      <p className="form-section">Musique</p>
+      <MusicVolumeSlider />
 
       <p className="form-section">Sortie du son</p>
       <div className="audio-choices">
