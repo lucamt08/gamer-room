@@ -233,6 +233,8 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
 - **Fiches de jeux** : recherche Steam (`storesearch`) seulement avec un pays (`cc`), nom identique seulement
   (`gameKey`). Wikidata : noms souvent en langue `mul`, numéro Steam (P1733) pas fiable. Garder l'adresse du projet
   dans le User-Agent (`httpJson.ts`) : Wikipédia limite très fort sans.
+- **Bande-annonce** (`TrailerBackground.tsx`, `panneau-de-details.md`) : `video.volume` TOUJOURS borné entre 0 et 1
+  (sinon erreur → toute l'interface effacée, écran noir). L'heure de `requestAnimationFrame` peut précéder `performance.now()`.
 - **Étagère** (`docs/decisions/0001-…`) : ne JAMAIS refaire les boîtes en 3D CSS (`preserve-3d`, `box-reflect`…) :
   WebGL (`shelf3d/`). `cover://` (`covers.ts`) envoie `Access-Control-Allow-Origin` (textures). `force_high_performance_gpu`
   (`index.ts`) choisit la carte graphique la plus puissante. Ressort du carrousel : raideur plafonnée

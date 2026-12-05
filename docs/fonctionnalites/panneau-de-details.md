@@ -116,6 +116,12 @@ actualités, elles, restent dans la langue de l'éditeur (Steam ne les traduit p
   (`grabTrailerFrame`), et le fond noir s'efface en même temps qu'elle.
 - **hls.js sans « worker »** : `enableWorker: false`, car la sécurité de la page (CSP) interdit les workers.
 - L'ancienne adresse des avis (`appreviews`) renvoie maintenant vers l'accueil du magasin : d'où `GetItems`.
+- **Volume toujours entre 0 et 1** : Chromium refuse tout autre volume avec une erreur, et une erreur dans un
+  composant React efface TOUTE l'interface (écran noir, plus rien ne répond). C'est arrivé : la montée du son
+  comparait l'heure de départ (`performance.now()`) à l'heure donnée par `requestAnimationFrame`, qui est celle du
+  début de l'image, parfois un peu AVANT le départ. La montée devenait négative (−0,00009), le volume aussi.
+  Ça dépendait d'une fraction de milliseconde : la fiche d'un jeu plantait une fois sur deux, au hasard. Le volume
+  est maintenant borné entre 0 et 1.
 - La « bande-annonce » est la **première vidéo** de la page Steam : pour certains jeux, c'est une vidéo de mise à
   jour plutôt qu'un vrai trailer. Choix assumé : pas de tri.
 
