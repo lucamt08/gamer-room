@@ -7,6 +7,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
+import AppConsole from './AppConsole'
 import GameOverlay from './components/GameOverlay'
 import CurtainApp from './components/CurtainApp'
 import PanelMask from './components/PanelMask'
@@ -30,9 +31,27 @@ const isCurtain = window.location.hash === '#curtain'
 const isPanelMask = window.location.hash === '#panel-mask'
 if (isPanelMask) document.documentElement.classList.add('overlay-window')
 
+const isHub = !isOverlay && !isCurtain && !isPanelMask
+
+/**
+ * Le hub existe en deux styles (Paramètres → Apparence → Style du hub) : App.tsx = la DA d'origine (étagère 3D),
+ * AppConsole.tsx = la nouvelle DA de test (accueil en sections). Le choix est lu avant d'afficher quoi que ce soit.
+ */
+async function hubStyle(): Promise<'classic' | 'console'> {
+  if (!isHub) return 'classic'
+  try {
+    return (await window.api.getSettings()).homeStyle === 'console' ? 'console' : 'classic'
+  } catch {
+    return 'classic'
+  }
+}
+
 // Le hub attend que l'écran de lancement soit parti (voir introStarted dans intro/introBoot.ts)
-void introStarted.then(() =>
+void Promise.all([introStarted, hubStyle()]).then(([, style]) => {
+  // Pour les styles propres à la nouvelle DA (home/home.css)
+  if (style === 'console') document.documentElement.classList.add('hub-console')
+  const hub = style === 'console' ? <AppConsole /> : <App />
   createRoot(document.getElementById('root')!).render(
-    <StrictMode>{isOverlay ? <GameOverlay /> : isCurtain ? <CurtainApp /> : isPanelMask ? <PanelMask /> : <App />}</StrictMode>
+    <StrictMode>{isOverlay ? <GameOverlay /> : isCurtain ? <CurtainApp /> : isPanelMask ? <PanelMask /> : hub}</StrictMode>
   )
-)
+})

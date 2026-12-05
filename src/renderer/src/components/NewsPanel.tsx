@@ -20,7 +20,8 @@ import NewsReader from './NewsReader'
 import { NewsArticleCard, NewsGameCard, timeAgo } from './NewsCards'
 import { focusElement } from '../input/focusNav'
 
-type Tab = 'deals' | 'free' | 'releases' | 'articles'
+export type NewsTab = 'deals' | 'free' | 'releases' | 'articles'
+type Tab = NewsTab
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'deals', label: 'Promos Steam' },
@@ -39,10 +40,14 @@ interface Props {
    * si elle les a prises (lecteur ouvert : haut / bas défilent, B revient à la liste).
    */
   actionRef: MutableRefObject<((action: NavAction) => boolean) | null>
+  /** Onglet ouvert au départ (accueil). Absent = Promos Steam. */
+  initialTab?: NewsTab
+  /** Carte de l'accueil choisie : elle s'ouvre tout de suite (page Steam, ou lecteur), comme un clic dans la liste. */
+  openFirst?: { game?: NewsGame; article?: NewsArticle }
 }
 
-const NewsPanel = forwardRef<HTMLDivElement, Props>(function NewsPanel({ onClose, actionRef }, ref) {
-  const [tab, setTab] = useState<Tab>('deals')
+const NewsPanel = forwardRef<HTMLDivElement, Props>(function NewsPanel({ onClose, actionRef, initialTab, openFirst }, ref) {
+  const [tab, setTab] = useState<Tab>(initialTab ?? 'deals')
   const [feed, setFeed] = useState<NewsFeed | null>(null)
   const [loading, setLoading] = useState(true)
   /** Page ouverte dans le lecteur, ou null (la liste est affichée) */
@@ -93,6 +98,13 @@ const NewsPanel = forwardRef<HTMLDivElement, Props>(function NewsPanel({ onClose
     lastCard.current = article.id
     setReading({ url: article.url, title: article.title })
   }
+
+  // Carte choisie sur l'accueil : on l'ouvre tout de suite (une seule fois)
+  useEffect(() => {
+    if (openFirst?.game) void openGame(openFirst.game)
+    else if (openFirst?.article) openArticle(openFirst.article)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const empty = (text: string) => <p className="hint news-empty">{text}</p>
   const noInternet = 'Rien à afficher pour le moment (pas d’Internet, ou le site ne répond pas). Réessaie avec « Actualiser ».'

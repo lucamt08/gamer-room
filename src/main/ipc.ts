@@ -2,7 +2,7 @@
 // L'interface n'a accès QU'À ces fonctions (voir preload/index.ts).
 
 import { app, BrowserWindow, dialog, ipcMain, shell, type IpcMainInvokeEvent } from 'electron'
-import type { GameExtras, GameInfo, GamePatch, NewsFeed, PanelSlot, RadioStation, Settings } from '@shared/types'
+import type { GameArt, GameExtras, GameInfo, GamePatch, NewsFeed, PanelSlot, RadioStation, Settings } from '@shared/types'
 import { getNews } from './news/news'
 import { closeNewsReader, newsReaderBack, openNewsReader, scrollNewsReader, setNewsReaderSlot } from './news/newsReader'
 import { closeLauncherPanel, openAppPanel, openInstallPanel, openStorePagePanel, setLauncherPanelSlot } from './launcherEmbed'
@@ -22,6 +22,7 @@ import { watchNowPlaying } from './nowPlaying'
 import { sendMediaKey } from './windowManager'
 import { pressPanelButton } from './panelGamepad'
 import { getGameExtras, getGameInfo } from './gameInfo'
+import { getGameArt } from './gameArt'
 import { IPC } from '@shared/ipc'
 import * as library from './library'
 import * as sgdb from './steamgriddb'
@@ -180,6 +181,11 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(IPC.gameInfo, async (_event, id: string): Promise<GameInfo> => {
     const game = library.getGame(id)
     return game ? getGameInfo(game) : { sheet: null, achievements: null }
+  })
+  // Accueil : grande image de fond + logo du jeu choisi (voir gameArt.ts)
+  ipcMain.handle(IPC.gameArt, async (_event, id: string): Promise<GameArt> => {
+    const game = library.getGame(id)
+    return game ? getGameArt(game) : { hero: null, logo: null }
   })
   // … puis ce qui change souvent : avis, joueurs en ligne, âge, actualités (voir steamExtras.ts)
   ipcMain.handle(IPC.gameExtras, async (_event, id: string): Promise<GameExtras> => {

@@ -18,7 +18,7 @@ import { getPlayersNow, getSteamExtras } from './steamExtras'
 import { getWikiSheet } from './wikiInfo'
 
 /** Le numéro Steam d'un jeu : le sien (jeu Steam), ou celui du jeu de même nom sur Steam (Epic, GOG…). */
-async function steamAppIdOf(game: Game): Promise<number | null> {
+export async function steamAppIdOf(game: Game): Promise<number | null> {
   if (game.steamAppId) return game.steamAppId
   return (await findSteamAppIdByName(game.name)) ?? null
 }
