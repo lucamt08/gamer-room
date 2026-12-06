@@ -1,14 +1,18 @@
 # Son : volume et sortie (casque, enceintes…)
 
 **Mots-clés :** son, volume, niveau sonore, couper le son, muet, mute, jauge, curseur, audio, périphérique audio, sortie audio, casque, enceintes, haut-parleurs, écran HDMI,
-changer de sortie, périphérique par défaut, COM, IPolicyConfig, IAudioEndpointVolume, MMDevice
+changer de sortie, périphérique par défaut, COM, IPolicyConfig, IAudioEndpointVolume, MMDevice,
+sons de l'interface, bip, clic, tic, valider, retour, refus, lancement, notification, Web Audio
 
 **Fichiers :**
 [audioDevices.ts](../../src/main/audioDevices.ts) ·
 [AudioPicker.tsx](../../src/renderer/src/components/AudioPicker.tsx) ·
 [soundIcons.tsx](../../src/renderer/src/components/soundIcons.tsx) ·
 [TopBar.tsx](../../src/renderer/src/components/TopBar.tsx) ·
-[GameOverlay.tsx](../../src/renderer/src/components/GameOverlay.tsx)
+[GameOverlay.tsx](../../src/renderer/src/components/GameOverlay.tsx) ·
+[uiSounds.ts](../../src/renderer/src/uiSounds.ts) ·
+[sound.ts](../../src/renderer/src/sound.ts) ·
+[introSound.ts](../../src/renderer/src/intro/introSound.ts)
 
 ## En une phrase
 
@@ -60,6 +64,31 @@ Ces appels prennent quelques millisecondes : on les fait directement dans le pro
 Interface (`window.api.audioOutputs()`, `setAudioOutput(id)`, `audioVolume()`, `setAudioVolume(niveau)`,
 `setAudioMuted(oui/non)`) → [preload](../../src/preload/index.ts) → canaux `audio:…` ([ipc.ts](../../src/main/ipc.ts)) → [audioDevices.ts](../../src/main/audioDevices.ts).
 Le hub et la fenêtre du menu en jeu utilisent les mêmes fonctions.
+
+## Les sons de l'interface (le « retour » des menus)
+
+Un hub de console, ça s'**entend** : de petits sons répondent à ce qu'on fait. Aucun fichier audio : chaque son est
+**fabriqué à la volée** avec la Web Audio API (notes courtes, souffle filtré, cloches), comme le clic du défilement.
+
+| Son | Quand | Fichier |
+| --- | --- | --- |
+| **Clic** | à chaque jaquette qu'on dépasse en faisant défiler | [sound.ts](../../src/renderer/src/sound.ts) (`playTick`) |
+| **Valider** (deux notes qui montent) | une fenêtre, la fiche d'un jeu ou le menu rapide s'ouvre | [uiSounds.ts](../../src/renderer/src/uiSounds.ts) |
+| **Retour** (une note qui descend) | l'un d'eux se ferme | `uiSounds.ts` |
+| **Refus** (« bonk » grave) | un jeu refuse de se lancer (message d'erreur) | `uiSounds.ts` |
+| **Lancement** (3 cloches qui montent) | on lance un jeu | `uiSounds.ts` |
+| **Retour au hub** (3 cloches qui descendent) | le rideau se lève après une partie | `uiSounds.ts` |
+| **Notification** (une cloche) | prévue pour les messages d'amis et les appels ; pas encore branchée | `uiSounds.ts` |
+
+- Les deux réglages (case + volume de 1 à 10) sont dans **Paramètres → Général → Son**, sous ceux du clic. Le volume
+  est donné **une seule fois** à `setUiSoundVolume` (au démarrage et à l'enregistrement) : les endroits qui jouent un
+  son n'ont pas à le connaître. Case décochée = volume 0 = muet.
+- Ces sons jouent seulement **dans le hub**. Pendant une partie, il est caché : le son du jeu n'est jamais gêné.
+  Ils passent par la sortie du son de Windows, comme tout le reste.
+- Si une fenêtre s'ouvre pendant qu'une autre se ferme (le menu rapide qui ouvre les Paramètres), un seul son est
+  joué (« valider »), sinon on entendrait un double bruit.
+- Les briques (`bell`, `snap`, `masterGain`) viennent de [introSound.ts](../../src/renderer/src/intro/introSound.ts) (le son de
+  l'écran de démarrage) : un seul endroit pour les « cloches », partagé.
 
 ## Pièges et choses à savoir
 
