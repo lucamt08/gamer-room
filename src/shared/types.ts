@@ -748,3 +748,79 @@ export interface RadioState {
   /** Le flux ne se lit pas (radio arrêtée, adresse changée…) */
   error?: boolean
 }
+
+// --- Amis et partie vocale (main/social/, voir docs/fonctionnalites/amis-et-partie-vocale.md) ---
+
+/** Un ami de la liste (fenêtre « Amis et vocal »). */
+export interface Friend {
+  /** Son identité (clé publique Nostr, 64 caractères hexadécimaux) : ne change jamais. */
+  id: string
+  /** Son pseudo (celui qu'il a choisi, reçu avec sa présence). */
+  name: string
+  /** 'pending' : on l'a ajouté, il n'a pas encore confirmé. 'ok' : ami des deux côtés. */
+  status: 'pending' | 'ok'
+  /** En ligne (Gamer Room ouverte) en ce moment ? */
+  online: boolean
+  /** Le jeu auquel il joue en ce moment (null : aucun). */
+  playing: string | null
+  /** Numéro Steam de ce jeu, s'il en a un (sa jaquette s'affiche même si on n'a pas le jeu). */
+  playingSteamAppId: number | null
+}
+
+/** Une demande d'ami reçue (quelqu'un a collé notre code ami). */
+export interface FriendRequest {
+  id: string
+  name: string
+}
+
+/** L'appel vocal en cours (un seul à la fois, à deux pour l'instant). */
+export interface VoiceCall {
+  /** Numéro de l'appel (tiré au hasard par celui qui invite). */
+  callId: string
+  /** L'ami avec qui on parle. */
+  friendId: string
+  friendName: string
+  /**
+   * 'calling' : on a invité, on attend sa réponse ; 'ringing' : il nous invite, à nous de répondre ;
+   * 'connecting' : accepté, les deux PC se connectent ; 'connected' : on s'entend.
+   */
+  phase: 'calling' | 'ringing' | 'connecting' | 'connected'
+  /** Notre micro est coupé. */
+  muted: boolean
+  /** On parle en ce moment / l'ami parle en ce moment (voyants). */
+  meSpeaking: boolean
+  friendSpeaking: boolean
+}
+
+/** Tout ce que la fenêtre « Amis et vocal » affiche (main → interface). */
+export interface SocialState {
+  /** Notre pseudo. */
+  myName: string
+  /** Notre code ami (« npub1… ») : à envoyer à un ami pour qu'il nous ajoute. */
+  myCode: string
+  friends: Friend[]
+  requests: FriendRequest[]
+  call: VoiceCall | null
+  /** Connecté à au moins un relais (sinon : pas d'Internet, personne ne nous voit). */
+  connected: boolean
+}
+
+/** Ordres du main à la fenêtre cachée de la voix (renderer/src/voice/voiceEngine.ts). */
+export type VoiceCommand =
+  | { kind: 'start'; role: 'caller' | 'callee' }
+  | { kind: 'signal'; data: VoiceSignal }
+  | { kind: 'mute'; muted: boolean }
+  | { kind: 'stop' }
+
+/** Description de connexion WebRTC échangée entre les deux PC (offre puis réponse, adresses comprises). */
+export interface VoiceSignal {
+  type: 'offer' | 'answer'
+  sdp: string
+}
+
+/** Nouvelles de la fenêtre cachée de la voix → main. */
+export type VoiceEvent =
+  | { kind: 'signal'; data: VoiceSignal }
+  | { kind: 'state'; state: 'connected' | 'failed' | 'closed' }
+  | { kind: 'speaking'; me: boolean; friend: boolean }
+  | { kind: 'error'; reason: 'microphone' | 'other'; message: string }

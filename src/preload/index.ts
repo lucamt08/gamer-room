@@ -35,6 +35,9 @@ import type {
   NowPlaying,
   RadioState,
   RadioStation,
+  SocialState,
+  VoiceCommand,
+  VoiceEvent,
   UpdateStatus
 } from '@shared/types'
 
@@ -205,6 +208,28 @@ const api = {
   /** Suit ce qui joue en ce moment (true) ou arrête (false) ; les changements arrivent par onNowPlaying. */
   watchNowPlaying: (on: boolean): Promise<void> => ipcRenderer.invoke(IPC.mediaWatch, on),
   onNowPlaying: (cb: (state: NowPlaying | null) => void) => listen(IPC.mediaNowPlaying, cb),
+
+  // --- Amis et partie vocale (main/social/) ---
+  /** Notre code ami, la liste d'amis, les demandes reçues et l'appel en cours. */
+  socialState: (): Promise<SocialState> => ipcRenderer.invoke(IPC.socialGetState),
+  onSocialState: (cb: (state: SocialState) => void) => listen(IPC.socialState, cb),
+  /** Petit message à afficher (« Luca a refusé l'invitation »…). */
+  onSocialNotice: (cb: (text: string) => void) => listen(IPC.socialNotice, cb),
+  setMyName: (name: string): Promise<void> => ipcRenderer.invoke(IPC.socialSetName, name),
+  /** Ajoute un ami avec son code. Renvoie un message d'erreur, ou null si c'est bon. */
+  addFriend: (code: string): Promise<string | null> => ipcRenderer.invoke(IPC.socialAddFriend, code),
+  answerFriendRequest: (id: string, accept: boolean): Promise<void> =>
+    ipcRenderer.invoke(IPC.socialAnswerRequest, id, accept),
+  removeFriend: (id: string): Promise<void> => ipcRenderer.invoke(IPC.socialRemoveFriend, id),
+  inviteToVoice: (friendId: string): Promise<void> => ipcRenderer.invoke(IPC.voiceInvite, friendId),
+  /** Accepte (true) ou refuse (false) l'invitation reçue. */
+  answerVoiceInvite: (accept: boolean): Promise<void> => ipcRenderer.invoke(IPC.voiceAnswer, accept),
+  /** Raccroche, ou annule / refuse l'invitation en cours. */
+  hangUpVoice: (): Promise<void> => ipcRenderer.invoke(IPC.voiceHangUp),
+  setVoiceMuted: (muted: boolean): Promise<void> => ipcRenderer.invoke(IPC.voiceMute, muted),
+  /** Fenêtre cachée de la voix seulement (voice/voiceEngine.ts) : ordres du main et nouvelles en retour. */
+  onVoiceCommand: (cb: (command: VoiceCommand) => void) => listen(IPC.voiceCommand, cb),
+  sendVoiceEvent: (event: VoiceEvent): void => ipcRenderer.send(IPC.voiceEvent, event),
 
   getVersion: (): Promise<string> => ipcRenderer.invoke(IPC.getVersion)
 }

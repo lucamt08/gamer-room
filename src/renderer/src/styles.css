@@ -4616,3 +4616,185 @@ html.window-open .details {
 .audio-modal .music-volume {
   margin: 0;
 }
+
+/* ===== Amis et vocal (FriendsPanel.tsx, VoiceBadge.tsx) ===== */
+.friends-modal {
+  width: min(640px, 92vw);
+}
+.friends-offline,
+.friend-error {
+  color: var(--danger);
+}
+.friend-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.friend-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: var(--radius-card);
+  background: var(--panel);
+  border: 1px solid var(--border);
+}
+.friend-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--muted);
+  opacity: 0.5;
+}
+.friend-online .friend-dot,
+.friend-request .friend-dot {
+  background: var(--success);
+  opacity: 1;
+  box-shadow: 0 0 10px var(--success);
+}
+.friend-text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.friend-name {
+  font-size: 15px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.friend-state {
+  color: var(--muted);
+  font-size: 12px;
+}
+.friend-add {
+  display: flex;
+  gap: 10px;
+}
+.friend-add input {
+  flex: 1;
+}
+.friend-me {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.friend-me-name,
+.friend-me-code {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-start;
+}
+.friend-me-name input {
+  width: 100%;
+}
+.friend-code {
+  display: block;
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--bg-2);
+  border: 1px solid var(--border);
+  font-size: 13px;
+  word-break: break-all;
+  user-select: all;
+}
+
+/* Appel en cours, en haut de la fenêtre */
+.voice-call {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  margin-bottom: 8px;
+  border-radius: var(--radius-card);
+  background: rgba(var(--accent-rgb), 0.12);
+  border: 1px solid rgba(var(--accent-rgb), 0.45);
+}
+.voice-call-people {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.voice-person {
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  transition: box-shadow 0.15s, border-color 0.15s;
+}
+/* Voyant « parle » : un halo de la couleur d'accent */
+.voice-speaking {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px rgba(var(--accent-rgb), 0.5), 0 0 18px rgba(var(--accent-rgb), 0.55);
+}
+.voice-call-text {
+  margin: 0;
+  font-size: 15px;
+}
+.voice-call-buttons {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.voice-call-ringing,
+.voice-call-calling {
+  animation: voice-pulse 1.6s ease-in-out infinite;
+}
+@keyframes voice-pulse {
+  50% {
+    border-color: rgba(var(--accent-rgb), 0.9);
+  }
+}
+
+/* Carte en haut à droite du hub (invitation reçue, appel en cours), à gauche du bouton plein écran */
+.voice-badge {
+  position: fixed;
+  top: 22px;
+  right: 108px;
+  z-index: 45;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 18px;
+  border-radius: var(--radius-card);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  animation: toast-in 0.5s var(--ease-soft);
+}
+button.voice-badge {
+  border-radius: 999px;
+}
+.voice-badge-ringing {
+  cursor: default;
+  border-color: rgba(var(--accent-rgb), 0.6);
+}
+.voice-badge-buttons {
+  display: flex;
+  gap: 10px;
+}
+/* Titres des parties de la fenêtre « Amis et vocal » : un peu d'air au-dessus et en dessous */
+.friends-modal .form-section {
+  margin: 18px 0 8px;
+}
+/* Jaquette du jeu auquel joue un ami (fenêtre « Amis et vocal » seulement) */
+.friend-cover {
+  flex: none;
+  width: 40px;
+  height: 60px;
+  border-radius: 8px;
+  object-fit: cover;
+  border: 1px solid var(--border);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+.friend-cover-empty {
+  display: grid;
+  place-items: center;
+  background: var(--bg-2);
+  font-size: 18px;
+}
