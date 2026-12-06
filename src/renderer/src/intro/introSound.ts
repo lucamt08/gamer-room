@@ -7,7 +7,7 @@
 import { audioContext, blip } from '../sound'
 
 /** Volume général d'un son (courbe « au carré », plus naturelle pour l'oreille). */
-function masterGain(ctx: AudioContext, volume: number, level: number): GainNode {
+export function masterGain(ctx: AudioContext, volume: number, level: number): GainNode {
   const gain = ctx.createGain()
   gain.gain.value = volume * volume * level
   gain.connect(ctx.destination)
@@ -15,7 +15,7 @@ function masterGain(ctx: AudioContext, volume: number, level: number): GainNode 
 }
 
 /** Un souffle très court, filtré autour de `frequency` (le claquement). */
-function snap(ctx: AudioContext, output: AudioNode, t: number, frequency: number, length: number, level: number): void {
+export function snap(ctx: AudioContext, output: AudioNode, t: number, frequency: number, length: number, level: number): void {
   const samples = Math.floor(ctx.sampleRate * length)
   const buffer = ctx.createBuffer(1, samples, ctx.sampleRate)
   const data = buffer.getChannelData(0)
@@ -33,7 +33,7 @@ function snap(ctx: AudioContext, output: AudioNode, t: number, frequency: number
 }
 
 /** Une note de cloche : fondamentale + harmoniques de cloche, chacune s'éteint à sa vitesse. */
-function bell(ctx: AudioContext, output: AudioNode, t: number, frequency: number, level: number, length: number): void {
+export function bell(ctx: AudioContext, output: AudioNode, t: number, frequency: number, level: number, length: number): void {
   const partials: [ratio: number, gain: number, decay: number][] = [
     [1, 1, length],
     [2, 0.28, length * 0.55],
