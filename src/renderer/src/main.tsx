@@ -3,7 +3,8 @@
 //  - le hub (adresse normale) ;
 //  - le menu en jeu (adresse qui finit par « #overlay », voir main/gameOverlay.ts) ;
 //  - le rideau des transitions (« #curtain », voir main/curtain.ts) ;
-//  - le masque posé sur la fenêtre du panneau des fenêtres (« #panel-mask », voir main/panelMask.ts).
+//  - le masque posé sur la fenêtre du panneau des fenêtres (« #panel-mask », voir main/panelMask.ts) ;
+//  - la fenêtre cachée de la partie vocale (« #voice », voir main/social/voiceWindow.ts) : aucun affichage, juste le son.
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
@@ -16,6 +17,7 @@ import { watchMorphTriggers } from './components/morph'
 import { initPointerVisibility } from './input/pointerVisibility'
 import './styles.css'
 import { introStarted } from './intro/introBoot'
+import { startVoiceEngine } from './voice/voiceEngine'
 
 watchMorphTriggers()
 // Souris cachée à la manette, dans toutes les fenêtres à la fois (voir input/pointerVisibility.ts)
@@ -30,9 +32,13 @@ const isCurtain = window.location.hash === '#curtain'
 const isPanelMask = window.location.hash === '#panel-mask'
 if (isPanelMask) document.documentElement.classList.add('overlay-window')
 
+// Fenêtre de la voix : rien à afficher, seulement le moteur du son
+const isVoice = window.location.hash === '#voice'
+if (isVoice) startVoiceEngine()
+
 // Le hub attend que l'écran de lancement soit parti (voir introStarted dans intro/introBoot.ts)
 void introStarted.then(() =>
-  createRoot(document.getElementById('root')!).render(
+  isVoice ? undefined : createRoot(document.getElementById('root')!).render(
     <StrictMode>{isOverlay ? <GameOverlay /> : isCurtain ? <CurtainApp /> : isPanelMask ? <PanelMask /> : <App />}</StrictMode>
   )
 )

@@ -113,6 +113,20 @@ export const IPC = {
   musicVolumeGet: 'music-volume:get',
   musicVolumeSet: 'music-volume:set',
   musicTrailerAudible: 'music:trailer-audible',
+  // Amis et partie vocale (main/social/)
+  socialGetState: 'social:get-state',
+  socialState: 'social:state', // main → interface (liste d'amis, demandes, appel en cours)
+  socialNotice: 'social:notice', // main → interface : petit message (« Luca a refusé », « Connexion impossible »…)
+  socialSetName: 'social:set-name',
+  socialAddFriend: 'social:add-friend',
+  socialAnswerRequest: 'social:answer-request',
+  socialRemoveFriend: 'social:remove-friend',
+  voiceInvite: 'voice:invite',
+  voiceAnswer: 'voice:answer', // accepter / refuser une invitation reçue
+  voiceHangUp: 'voice:hang-up', // raccrocher (ou annuler l'invitation envoyée)
+  voiceMute: 'voice:mute',
+  voiceCommand: 'voice:command', // main → fenêtre cachée de la voix
+  voiceEvent: 'voice:event', // fenêtre cachée de la voix → main
 
   getVersion: 'app:version'
 } as const

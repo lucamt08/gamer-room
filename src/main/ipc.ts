@@ -42,6 +42,7 @@ import { fillMissingCovers } from './coverCatchUp'
 import { isHubFullscreen, sendToHub, setHubFullscreen } from './hub'
 import { isAlreadyInLibrary } from '@shared/duplicates'
 import { getAudioVolume, listAudioOutputs, setAudioMuted, setAudioOutput, setAudioVolume } from './audioDevices'
+import * as social from './social/friends'
 
 /** La fenêtre qui a fait la demande (le hub). */
 function windowOf(event: IpcMainInvokeEvent): BrowserWindow {
@@ -343,6 +344,27 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(IPC.mediaWatch, (_event, on: boolean) => {
     watchNowPlaying(on === true ? (state) => sendToHub(IPC.mediaNowPlaying, state) : null)
   })
+
+  // --- Amis et partie vocale (social/friends.ts) ---
+  ipcMain.handle(IPC.socialGetState, () => social.getSocialState())
+  ipcMain.handle(IPC.socialSetName, (_event, name: unknown) => {
+    if (typeof name === 'string') social.changeMyName(name)
+  })
+  ipcMain.handle(IPC.socialAddFriend, (_event, code: unknown) =>
+    typeof code === 'string' ? social.addFriend(code) : "Ce code ami n'est pas valable."
+  )
+  ipcMain.handle(IPC.socialAnswerRequest, (_event, id: unknown, accept: unknown) => {
+    if (typeof id === 'string') social.answerRequest(id, accept === true)
+  })
+  ipcMain.handle(IPC.socialRemoveFriend, (_event, id: unknown) => {
+    if (typeof id === 'string') social.removeFriendById(id)
+  })
+  ipcMain.handle(IPC.voiceInvite, (_event, id: unknown) => {
+    if (typeof id === 'string') social.inviteFriend(id)
+  })
+  ipcMain.handle(IPC.voiceAnswer, (_event, accept: unknown) => social.answerInvite(accept === true))
+  ipcMain.handle(IPC.voiceHangUp, () => social.hangUp())
+  ipcMain.handle(IPC.voiceMute, (_event, muted: unknown) => social.setMuted(muted === true))
 
   ipcMain.handle(IPC.getVersion, () => app.getVersion())
 }

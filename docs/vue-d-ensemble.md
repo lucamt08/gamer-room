@@ -82,6 +82,7 @@ Le même code React affiche plusieurs fenêtres différentes :
 | Dossier / fichier | Contenu |
 | --- | --- |
 | `src/main/` | Le processus principal. **Un fichier = une responsabilité** (chaque fichier commence par un commentaire qui dit son rôle) |
+| `src/main/social/` | Amis et partie vocale : identité, liste d'amis, messages par Nostr, fenêtre cachée de la voix |
 | `src/main/pcGames/` | Les launchers autres que Steam : trouver leurs jeux, les lancer, suivre leurs installations |
 | `src/main/windowManager.ts` | **Tout** le code qui parle à Windows (fenêtres, processus, manettes, barre des tâches) |
 | `src/preload/` | Le pont : `index.ts` (les fonctions de `window.api`) et `index.d.ts` (leurs types, pour l'interface) |

@@ -17,6 +17,8 @@ import { usePaintAck } from './usePaintAck'
 import PcImport from './components/PcImport'
 import NewsPanel from './components/NewsPanel'
 import MediaPanel from './components/MediaPanel'
+import FriendsPanel, { useSocialState } from './components/FriendsPanel'
+import VoiceBadge from './components/VoiceBadge'
 import GameDetails from './components/GameDetails'
 import LibraryManager from './components/LibraryManager'
 import FpsCounter from './components/FpsCounter'
@@ -105,6 +107,7 @@ type ModalState =
   | { kind: 'sound' } // « Sortie du son » (casque, enceintes…)
   | { kind: 'pc' }
   | { kind: 'media' } // « Musique et vocal » : Spotify, Deezer, Discord… (MediaPanel.tsx)
+  | { kind: 'friends' } // « Amis et vocal » : liste d'amis, invitations en partie vocale (FriendsPanel.tsx)
   | { kind: 'news' } // « Nouveautés » : promos, jeux gratuits, sorties, actus (NewsPanel.tsx)
   | { kind: 'manage'; initialChecked?: string[] } // « Gérer la bibliothèque » (suppression en masse)
   | { kind: 'search'; withKeyboard: boolean } // « Rechercher un jeu » (clavier virtuel tout de suite à la manette)
@@ -197,6 +200,11 @@ export default function App() {
       stopRunning()
     }
   }, [])
+
+  // Amis et partie vocale (main/social/) : l'appel en cours s'affiche en haut à droite (VoiceBadge.tsx), et les
+  // petits messages (« Luca a refusé l'invitation »…) dans le toast
+  const social = useSocialState()
+  useEffect(() => window.api.onSocialNotice((text) => showToast(text)), [])
 
   // Le toast disparaît tout seul après 4 s
   useEffect(() => {
@@ -500,6 +508,9 @@ export default function App() {
       case 'media':
         setModal({ kind: 'media' })
         break
+      case 'friends':
+        setModal({ kind: 'friends' })
+        break
       case 'grid':
         setGrid(!gridMode)
         break
@@ -625,8 +636,13 @@ export default function App() {
       return
     }
 
-    // Bouton Menu ☰ : ouvre le menu rapide, sur sa première ligne (pas en mode sélection : il a sa propre barre)
+    // Bouton Menu ☰ : ouvre le menu rapide, sur sa première ligne (pas en mode sélection : il a sa propre barre).
+    // Un ami nous invite en partie vocale (VoiceBadge.tsx) : il ouvre plutôt « Amis et vocal », pour répondre.
     if (action === 'menu') {
+      if (social?.call?.phase === 'ringing') {
+        setModal({ kind: 'friends' })
+        return
+      }
       if (!shelfChecked) {
         setTopFocus(null)
         setFooterFocus(null)
@@ -1293,6 +1309,10 @@ export default function App() {
 
       {toast && <div className={`toast${toast.error ? ' toast-error' : ''}`}>{toast.text}</div>}
 
+      {social?.call && modal?.kind !== 'friends' && (
+        <VoiceBadge call={social.call} onOpen={() => setModal({ kind: 'friends' })} />
+      )}
+
       {/* --- Fenêtres modales --- */}
       {modal?.kind === 'edit' && modalGame && (
         <GameEditor
@@ -1338,6 +1358,9 @@ export default function App() {
           onMessage={(text) => showToast(text)}
           actionRef={mediaActionRef}
         />
+      )}
+      {modal?.kind === 'friends' && (
+        <FriendsPanel ref={modalRef} onClose={() => setModal(null)} onMessage={(text) => showToast(text)} />
       )}
       {modal?.kind === 'news' &&<NewsPanel ref={modalRef} onClose={() => setModal(null)} actionRef={newsActionRef} />}
       {modal?.kind === 'search' && (
