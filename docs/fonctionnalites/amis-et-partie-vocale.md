@@ -1,7 +1,7 @@
 # Amis et partie vocale : une liste d'amis et des appels vocaux, sans serveur
 
 **Mots-clés :** amis, liste d'amis, code ami, demande d'ami, en ligne, joue à, partie vocale, vocal, appel,
-invitation, inviter, micro, couper le micro, raccrocher, Nostr, relais, WebRTC, STUN, clé publique, clé secrète,
+invitation, inviter, jaquette de l'ami, micro, couper le micro, raccrocher, Nostr, relais, WebRTC, STUN, clé publique, clé secrète,
 npub, chiffrement, NIP-44, pair à pair, notification
 
 **Fichiers :**
@@ -32,7 +32,8 @@ vocale**. Tout ça **sans serveur à nous** et sans compte.
 - Chez l'autre : une **demande d'ami** (« Isaac veut devenir ton ami », Accepter / Refuser), et un petit message
   en bas de l'écran. S'il accepte, on est amis des deux côtés.
 - **Mes amis** : un point vert quand il a Gamer Room ouverte, « Joue à Hades » quand il joue, sinon « Hors ligne ».
-  Bouton **🎧 Inviter** (seulement s'il est en ligne) et **✕** pour le retirer (il faut cliquer deux fois).
+  Quand il joue, la **jaquette du jeu** s'affiche à gauche de son nom (seulement dans cette fenêtre, jamais sur le
+  hub : trop envahissant). Bouton **🎧 Inviter** (seulement s'il est en ligne) et **✕** pour le retirer (il faut cliquer deux fois).
 - **Invitation reçue** : une carte de verre en haut à droite, « Luca t'invite en partie vocale », Accepter / Refuser
   à la souris. À la manette, le bouton Menu ☰ ouvre « Amis et vocal » pour répondre. Hub caché (en jeu…) : une
   notification de Windows prévient. Sans réponse en 35 s, l'invitation disparaît.
@@ -56,16 +57,19 @@ vocale**. Tout ça **sans serveur à nous** et sans compte.
    - ajouter un code = envoyer un « bonjour » (`hello`) ; l'autre accepte = il répond « d'accord » (`hello-ok`).
      Le « bonjour » est renvoyé toutes les minutes tant qu'il n'a pas répondu (il était peut-être hors ligne) ;
    - **présence** : toutes les minutes, on dit à chaque ami « je suis là » (avec le jeu en cours, et tout de suite
-     quand on lance ou quitte un jeu). Sans nouvelles depuis 2 min 30 : hors ligne. Au démarrage, on demande aux
+     et son numéro Steam s'il en a un, tout de suite quand on lance ou quitte un jeu). Sans nouvelles depuis 2 min 30 : hors ligne. Au démarrage, on demande aux
      amis de répondre tout de suite (`ask`).
-4. **L'appel** : `invite` → l'ami répond `accept` ou `decline`. Ensuite, les deux **fenêtres cachées de la voix**
+4. **La jaquette** du jeu d'un ami (`coverOf`, `FriendsPanel.tsx`) : le même jeu dans NOTRE bibliothèque (même
+   numéro Steam, ou même nom) → notre jaquette ; sinon, un jeu Steam → sa jaquette chez Steam (même si on ne l'a
+   pas) ; sinon (ou image introuvable) → un pictogramme 🎮.
+5. **L'appel** : `invite` → l'ami répond `accept` ou `decline`. Ensuite, les deux **fenêtres cachées de la voix**
    (`voiceWindow.ts`, page `#voice` → `voiceEngine.ts`) prennent le micro et utilisent **WebRTC** (intégré à
    Chromium) : celui qui a invité écrit une **offre** (« voici le son que j'envoie et mes adresses »), l'autre une
    **réponse**. Elles passent par la même boîte aux lettres (`signal`). Pour connaître son adresse vue d'Internet,
    chaque PC demande à un serveur **STUN** public (Google, Cloudflare) : une simple question, aucune voix n'y passe.
-5. **La voix** passe ensuite **en direct** d'un PC à l'autre, toujours chiffrée (WebRTC l'impose), avec la
+6. **La voix** passe ensuite **en direct** d'un PC à l'autre, toujours chiffrée (WebRTC l'impose), avec la
    suppression du bruit et de l'écho de Chromium.
-6. **Raccrocher** ferme la fenêtre de la voix (micro relâché) et prévient l'autre (`hangup`). Connexion perdue
+7. **Raccrocher** ferme la fenêtre de la voix (micro relâché) et prévient l'autre (`hangup`). Connexion perdue
    plus de 10 s, ou pas connectés en 25 s : l'appel s'arrête avec un message.
 
 ## Pièges et choses à savoir

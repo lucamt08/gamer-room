@@ -1360,7 +1360,7 @@ export default function App() {
         />
       )}
       {modal?.kind === 'friends' && (
-        <FriendsPanel ref={modalRef} onClose={() => setModal(null)} onMessage={(text) => showToast(text)} />
+        <FriendsPanel ref={modalRef} games={games} onClose={() => setModal(null)} onMessage={(text) => showToast(text)} />
       )}
       {modal?.kind === 'news' &&<NewsPanel ref={modalRef} onClose={() => setModal(null)} actionRef={newsActionRef} />}
       {modal?.kind === 'search' && (

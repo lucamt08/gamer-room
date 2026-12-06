@@ -38,6 +38,8 @@ const CONNECT_MS = 25_000
 interface Live {
   lastSeen: number
   playing: string | null
+  /** Numéro Steam du jeu en cours (pour afficher sa jaquette, même si on ne l'a pas). */
+  playingSteamAppId: number | null
 }
 
 const live = new Map<string, Live>()
@@ -45,8 +47,9 @@ let call: VoiceCall | null = null
 let callTimer: NodeJS.Timeout | null = null
 let started = false
 let lastConnected = false
-/** Dernier jeu annoncé aux amis (pour prévenir tout de suite quand il change). */
+/** Dernier jeu annoncé aux amis (pour prévenir tout de suite quand il change), et son numéro Steam. */
 let lastPlaying: string | null = null
+let lastPlayingSteamAppId: number | null = null
 
 // ---------- État envoyé à l'interface ----------
 
@@ -62,7 +65,8 @@ export function getSocialState(): SocialState {
     name: f.name,
     status: f.status,
     online: f.status === 'ok' && isOnline(f.id),
-    playing: f.status === 'ok' && isOnline(f.id) ? (live.get(f.id)?.playing ?? null) : null
+    playing: f.status === 'ok' && isOnline(f.id) ? (live.get(f.id)?.playing ?? null) : null,
+    playingSteamAppId: f.status === 'ok' && isOnline(f.id) ? (live.get(f.id)?.playingSteamAppId ?? null) : null
   }))
   // En ligne d'abord, puis par ordre alphabétique
   friends.sort((a, b) => Number(b.online) - Number(a.online) || a.name.localeCompare(b.name, 'fr'))
@@ -101,7 +105,7 @@ function send(friendId: string, message: LinkMessage): void {
 }
 
 function presenceMessage(ask = false): LinkMessage {
-  return { t: 'presence', name: getIdentity().name, playing: lastPlaying, online: true, ask }
+  return { t: 'presence', name: getIdentity().name, playing: lastPlaying, steamAppId: lastPlayingSteamAppId, online: true, ask }
 }
 
 /** Dit à tous les amis qu'on est là (et redit « bonjour » à ceux qui n'ont pas encore répondu). */
@@ -160,7 +164,12 @@ function onMessage(from: string, message: LinkMessage): void {
       if (message.online === false) {
         live.delete(from)
       } else {
-        seen(from, typeof message.playing === 'string' ? message.playing.slice(0, 80) : null)
+        const playing = typeof message.playing === 'string' ? message.playing.slice(0, 80) : null
+        const steamAppId =
+          playing && Number.isInteger(message.steamAppId) && (message.steamAppId as number) > 0
+            ? (message.steamAppId as number)
+            : null
+        seen(from, playing, steamAppId)
         // Il vient d'arriver (ou il le demande) : on lui répond tout de suite qu'on est là aussi
         if (message.ask === true || !wasOnline) send(from, presenceMessage())
       }
@@ -205,8 +214,8 @@ function onMessage(from: string, message: LinkMessage): void {
 }
 
 /** Nouvelles d'un ami : il est en ligne. */
-function seen(id: string, playing: string | null): void {
-  live.set(id, { lastSeen: Date.now(), playing })
+function seen(id: string, playing: string | null, playingSteamAppId: number | null = null): void {
+  live.set(id, { lastSeen: Date.now(), playing, playingSteamAppId })
 }
 
 function onInvite(from: string, callId: string): void {
@@ -216,7 +225,7 @@ function onInvite(from: string, callId: string): void {
     if (call.callId !== callId) send(from, { t: 'busy', call: callId })
     return
   }
-  seen(from, live.get(from)?.playing ?? null)
+  seen(from, live.get(from)?.playing ?? null, live.get(from)?.playingSteamAppId ?? null)
   setCall({ callId, friendId: from, friendName: friend.name, phase: 'ringing', muted: false, meSpeaking: false, friendSpeaking: false })
   // Pas de réponse : l'invitation disparaît (l'autre arrête aussi de son côté)
   startCallTimer(RING_MS, () => endCall(`Invitation manquée de ${friend.name}.`, false))
@@ -385,9 +394,11 @@ export function setMuted(muted: boolean): void {
 /** Le jeu en cours a changé (lancé, fermé) : les amis le voient tout de suite. */
 export function noteGameChanged(): void {
   if (!started) return
-  const playing = getPlayingGame()?.game.name ?? null
+  const game = getPlayingGame()?.game ?? null
+  const playing = game?.name ?? null
   if (playing === lastPlaying) return
   lastPlaying = playing
+  lastPlayingSteamAppId = game?.steamAppId ?? null
   for (const friend of store.listFriends()) if (friend.status === 'ok') send(friend.id, presenceMessage())
 }
 

@@ -4782,3 +4782,19 @@ button.voice-badge {
 .friends-modal .form-section {
   margin: 18px 0 8px;
 }
+/* Jaquette du jeu auquel joue un ami (fenêtre « Amis et vocal » seulement) */
+.friend-cover {
+  flex: none;
+  width: 40px;
+  height: 60px;
+  border-radius: 8px;
+  object-fit: cover;
+  border: 1px solid var(--border);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+.friend-cover-empty {
+  display: grid;
+  place-items: center;
+  background: var(--bg-2);
+  font-size: 18px;
+}

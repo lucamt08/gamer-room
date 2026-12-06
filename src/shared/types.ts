@@ -763,6 +763,8 @@ export interface Friend {
   online: boolean
   /** Le jeu auquel il joue en ce moment (null : aucun). */
   playing: string | null
+  /** Numéro Steam de ce jeu, s'il en a un (sa jaquette s'affiche même si on n'a pas le jeu). */
+  playingSteamAppId: number | null
 }
 
 /** Une demande d'ami reçue (quelqu'un a collé notre code ami). */

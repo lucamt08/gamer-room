@@ -1,16 +1,19 @@
 // Fenêtre « Amis et vocal » du hub (menu rapide → Amis et vocal) : voir docs/fonctionnalites/amis-et-partie-vocale.md.
 //  - en haut, l'appel en cours (ou l'invitation reçue) : accepter / refuser, couper son micro, raccrocher ;
 //  - les demandes d'ami reçues ;
-//  - la liste d'amis : en ligne, à quoi ils jouent, bouton « Inviter » ;
+//  - la liste d'amis : en ligne, à quoi ils jouent (avec la jaquette du jeu), bouton « Inviter » ;
 //  - ajouter un ami en collant son code ami ;
 //  - notre pseudo et NOTRE code ami (à copier et envoyer aux amis).
 // Tout le travail (réseau, son) est fait par le main (main/social/) ; cette fenêtre ne fait qu'afficher et demander.
 
 import { forwardRef, useEffect, useState, type ReactElement } from 'react'
-import type { Friend, SocialState, VoiceCall } from '@shared/types'
+import type { Friend, Game, SocialState, VoiceCall } from '@shared/types'
+import { gameKey } from '@shared/duplicates'
 import Modal from './Modal'
 
 interface Props {
+  /** Notre bibliothèque : on y cherche la jaquette du jeu auquel joue un ami. */
+  games: Game[]
   onClose: () => void
   /** Message en bas de l'écran (ex. « Code copié »). */
   onMessage: (text: string) => void
@@ -49,13 +52,46 @@ function callText(call: VoiceCall): string {
   }
 }
 
+/**
+ * Jaquette du jeu auquel joue un ami (seulement dans cette fenêtre, jamais sur le hub) :
+ *  1. le même jeu dans NOTRE bibliothèque (même numéro Steam, ou même nom) : notre jaquette ;
+ *  2. sinon, un jeu Steam : sa jaquette chez Steam (on n'a pas besoin d'avoir le jeu) ;
+ *  3. sinon : rien (un pictogramme à la place).
+ */
+function coverOf(friend: Friend, games: Game[]): string | null {
+  if (!friend.playing) return null
+  const key = gameKey(friend.playing)
+  const mine =
+    games.find((g) => g.coverFile && friend.playingSteamAppId && g.steamAppId === friend.playingSteamAppId) ??
+    games.find((g) => g.coverFile && gameKey(g.name) === key)
+  if (mine?.coverFile) return `cover://img/${encodeURIComponent(mine.coverFile)}`
+  if (friend.playingSteamAppId) {
+    return `https://cdn.cloudflare.steamstatic.com/steam/apps/${friend.playingSteamAppId}/library_600x900.jpg`
+  }
+  return null
+}
+
+/** Petite jaquette à gauche d'un ami qui joue (pictogramme si l'image manque ou ne charge pas). */
+function FriendCover({ url }: { url: string | null }) {
+  const [broken, setBroken] = useState(false)
+  useEffect(() => setBroken(false), [url])
+  if (!url || broken) {
+    return (
+      <span className="friend-cover friend-cover-empty" aria-hidden="true">
+        🎮
+      </span>
+    )
+  }
+  return <img className="friend-cover" src={url} alt="" onError={() => setBroken(true)} />
+}
+
 function friendText(friend: Friend): string {
   if (friend.status === 'pending') return 'En attente : il doit accepter ta demande'
   if (!friend.online) return 'Hors ligne'
   return friend.playing ? `Joue à ${friend.playing}` : 'En ligne'
 }
 
-const FriendsPanel = forwardRef<HTMLDivElement, Props>(function FriendsPanel({ onClose, onMessage }, ref) {
+const FriendsPanel = forwardRef<HTMLDivElement, Props>(function FriendsPanel({ games, onClose, onMessage }, ref) {
   const state = useSocialState()
   const [code, setCode] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -100,6 +136,7 @@ const FriendsPanel = forwardRef<HTMLDivElement, Props>(function FriendsPanel({ o
     return (
       <div key={friend.id} className={`friend-row${friend.online ? ' friend-online' : ''}`}>
         <span className="friend-dot" aria-hidden="true" />
+        {friend.playing && <FriendCover url={coverOf(friend, games)} />}
         <div className="friend-text">
           <span className="friend-name">{friend.name}</span>
           <span className="friend-state">{friendText(friend)}</span>
