@@ -2,7 +2,8 @@
 // Pendant ce temps, le hub démarre le jeu (ou son launcher / Steam) et attend la fenêtre du jeu.
 //
 // Il est affiché par le rideau des transitions (CurtainApp.tsx, main/curtain.ts), et par le hub au retour
-// d'une partie (« Retour à Gamer Room… »).
+// d'une partie (« Retour à Gamer Room… »). C'est celui de la DA d'origine (lampe à lave) ; les DA de test ont le
+// leur, avec les mêmes textes : DaLoadingScreen.tsx.
 // Les launchers s'ouvrent DERRIÈRE cet écran (voir setShield dans gameLauncher.ts). Quand une de leurs
 // fenêtres attend le joueur (connexion, mise à jour, question…), le processus principal le devine
 // (`waiting`, voir watchForBlockers) : le message change et « Afficher le launcher » est mis en avant
@@ -47,7 +48,7 @@ interface Props {
 }
 
 /** Texte affiché sous le nom du jeu, selon l'étape du lancement. */
-function phaseText(
+export function phaseText(
   game: Game | undefined,
   phase: RunningState['phase'],
   waiting: RunningState['waiting'],

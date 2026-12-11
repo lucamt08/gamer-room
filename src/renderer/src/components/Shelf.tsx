@@ -110,8 +110,13 @@ const Shelf = forwardRef<HTMLDivElement, Props>(function Shelf(
     if (empty || !canvas.current || !stage.current || !probe.current) return
     const shelf = new ShelfScene(canvas.current)
     scene.current = shelf
-    // Halo de la carte du centre et verre des cartes : couleurs de la palette (Paramètres → Apparence)
-    const applyColors = (palette: Palette): void => shelf.setColors(hexToRgb(palette.accent), hexToRgb(palette.glass))
+    // Halo de la carte du centre, verre des cartes et ombres : couleurs de la palette (Paramètres → Apparence).
+    // Les ombres ne sont pas noires : c'est la couleur la plus froide de la lave, très assombrie (les cartes flottent
+    // dans la lampe, leur ombre garde un peu de sa couleur).
+    const applyColors = (palette: Palette): void => {
+      const [r, g, b] = hexToRgb(palette.lava[0])
+      shelf.setColors(hexToRgb(palette.accent), hexToRgb(palette.glass), [Math.round(r * 0.16), Math.round(g * 0.16), Math.round(b * 0.16)])
+    }
     applyColors(currentPalette())
     const stopPalette = onPaletteChange(applyColors)
     const resize = (): void => {

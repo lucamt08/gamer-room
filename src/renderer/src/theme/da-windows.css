@@ -1,0 +1,477 @@
+/* ---------- Les fenêtres dans le style de chaque DA de test ----------
+   Paramètres, « Modifier le jeu », Rechercher, Sortie du son… : toutes les fenêtres (components/Modal.tsx) et
+   leurs boutons, onglets et champs prennent l'allure de la DA choisie. La base (verre, pilules brillantes) est
+   dans styles.css ; ici on ne fait que la retoucher, sous « html.da-cinema » et « html.da-pop » (classes posées
+   par theme/look.ts). La « Nouvelle DA » garde le verre d'origine.
+    - Cinéma : sobre et net. Verre sombre presque opaque, coins peu arrondis, traits fins, onglets soulignés,
+      boutons clairs : rien ne brille.
+    - Pop : plein et rond. Panneaux pleins (pas de verre), gros arrondis, boutons et onglets en aplats de couleur,
+      cadre de couleur détaché autour de ce qui est choisi.
+   Couleurs : la palette, le verre (--glass-rgb) et le clair du texte (--text), jamais une couleur écrite en dur. */
+
+/* ================= Aperçus des fonds (Paramètres → Apparence, AppearanceSettings.tsx) =================
+   Une petite image de chaque fond, dessinée avec les couleurs de la palette (pour toutes les DA). */
+.look-preview {
+  position: relative;
+  display: block;
+  height: 46px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--bg);
+  box-shadow: inset 0 0 0 1px rgba(var(--glass-rgb), 0.5);
+}
+.look-preview > span {
+  position: absolute;
+  display: block;
+}
+/* Nouvelle DA */
+.look-preview-console-gradient {
+  background:
+    radial-gradient(70% 85% at 0% 100%, rgba(var(--accent-rgb), 0.55), transparent 70%),
+    radial-gradient(60% 80% at 100% 65%, rgba(var(--accent-2-rgb), 0.5), transparent 70%), var(--bg);
+}
+.look-preview-console-dark {
+  background: color-mix(in srgb, var(--bg) 45%, #000);
+}
+/* (une petite rangée de jaquettes, comme sur l'accueil) */
+.look-preview-console-gradient > span,
+.look-preview-console-dark > span {
+  left: 10px;
+  bottom: 7px;
+  width: 11px;
+  height: 16px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--text) 85%, transparent);
+  box-shadow:
+    15px 0 0 color-mix(in srgb, var(--text) 35%, transparent),
+    30px 0 0 color-mix(in srgb, var(--text) 35%, transparent),
+    45px 0 0 color-mix(in srgb, var(--text) 35%, transparent);
+}
+/* Cinéma : l'affiche (un « paysage » aux couleurs de la palette), nette ou floue, ou le faisceau seul */
+.look-preview-cinema-poster {
+  background:
+    linear-gradient(0deg, rgba(0, 0, 0, 0.55), transparent 60%),
+    linear-gradient(115deg, var(--accent) 0 34%, var(--accent-2) 34% 62%, color-mix(in srgb, var(--accent) 45%, var(--bg)) 62%);
+}
+.look-preview-cinema-blurred {
+  background:
+    linear-gradient(0deg, rgba(0, 0, 0, 0.5), transparent 60%),
+    linear-gradient(115deg, var(--accent), var(--accent-2) 55%, color-mix(in srgb, var(--accent) 45%, var(--bg)));
+}
+.look-preview-cinema-dark {
+  background:
+    linear-gradient(118deg, rgba(var(--accent-rgb), 0.6) 0%, rgba(var(--accent-rgb), 0.15) 30%, transparent 55%),
+    color-mix(in srgb, var(--bg) 55%, #000);
+}
+/* (le titre du jeu, en bas à gauche) */
+[class*='look-preview-cinema-'] > span {
+  left: 9px;
+  bottom: 8px;
+  width: 34px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--text);
+  box-shadow: 0 7px 0 -1px color-mix(in srgb, var(--text) 55%, transparent);
+  translate: 0 -7px;
+}
+/* Pop : la couleur du fond, et une tuile dans son cadre */
+.look-preview-pop-dark {
+  background: color-mix(in srgb, rgb(var(--glass-rgb)) 58%, #000);
+}
+.look-preview-pop-light {
+  background: color-mix(in srgb, var(--accent) 5%, white);
+}
+.look-preview-pop-color {
+  background: color-mix(in srgb, var(--accent) 64%, var(--bg));
+}
+.look-preview-pop-gradient {
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--accent) 72%, var(--bg)),
+    color-mix(in srgb, var(--accent-2) 72%, var(--bg))
+  );
+}
+[class*='look-preview-pop-'] > span {
+  left: 50%;
+  top: 50%;
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  translate: -50% -50%;
+  background: color-mix(in srgb, var(--accent) 50%, var(--accent-2));
+  box-shadow:
+    0 0 0 2px var(--look-preview-gap, color-mix(in srgb, rgb(var(--glass-rgb)) 58%, #000)),
+    0 0 0 4px var(--accent);
+}
+.look-preview-pop-light > span {
+  --look-preview-gap: color-mix(in srgb, var(--accent) 5%, white);
+}
+.look-preview-pop-color > span,
+.look-preview-pop-gradient > span {
+  background: var(--text);
+  box-shadow: 0 0 0 2px transparent, 0 0 0 4px color-mix(in srgb, var(--text) 70%, transparent);
+}
+
+/* ================= Cinéma ================= */
+html.da-cinema {
+  --radius-window: 14px;
+  --radius-card: 10px;
+}
+html.da-cinema .modal,
+html.da-cinema .toast,
+html.da-cinema .game-card-menu {
+  --glass-tint: 0.72;
+  --glass-blur: 40px;
+}
+/* Derrière une fenêtre : la salle s'assombrit nettement */
+html.da-cinema .modal-backdrop {
+  background: rgba(0, 0, 0, 0.62);
+}
+html.da-cinema .modal {
+  border: 1px solid color-mix(in srgb, var(--text) 14%, transparent);
+  box-shadow: 0 4vh 10vh rgba(0, 0, 0, 0.6);
+}
+/* Titre fin, souligné d'un trait sur toute la largeur */
+html.da-cinema .modal-header {
+  padding-bottom: 16px;
+  border-bottom: 1px solid color-mix(in srgb, var(--text) 12%, transparent);
+}
+html.da-cinema .modal-header h2 {
+  font-size: 22px;
+  font-weight: 300;
+  letter-spacing: 0.04em;
+}
+html.da-cinema .modal-body {
+  padding-top: 20px;
+}
+html.da-cinema .modal hr,
+html.da-cinema .form-divider {
+  background: color-mix(in srgb, var(--text) 12%, transparent);
+}
+/* Boutons : plats, un fin contour clair ; choisi = plein et clair, texte sombre (comme le bouton Jouer) */
+html.da-cinema .btn {
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+  border-color: color-mix(in srgb, var(--text) 26%, transparent);
+  box-shadow: none;
+  backdrop-filter: none;
+  letter-spacing: 0.02em;
+}
+html.da-cinema .btn:hover,
+html.da-cinema .btn:focus-visible,
+html.da-cinema .btn.pad-focus {
+  background: var(--text);
+  border-color: var(--text);
+  color: var(--bg);
+  --glyph-cut: var(--text);
+  box-shadow:
+    0 0 0 0.25vh rgb(var(--glass-rgb)),
+    0 0 0 0.5vh var(--text);
+  transform: none;
+}
+html.da-cinema .btn-primary {
+  background: var(--text);
+  border-color: var(--text);
+  color: var(--bg);
+  --glyph-cut: var(--text);
+  font-weight: 600;
+}
+html.da-cinema .btn-primary:hover,
+html.da-cinema .btn-primary:focus-visible {
+  background: var(--text);
+  filter: brightness(1.08);
+}
+html.da-cinema .btn-ghost {
+  background: transparent;
+  border-color: transparent;
+}
+html.da-cinema .btn-danger {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+html.da-cinema .btn-danger:hover,
+html.da-cinema .btn-danger:focus-visible {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: var(--text);
+  box-shadow:
+    0 0 0 0.25vh rgb(var(--glass-rgb)),
+    0 0 0 0.5vh var(--danger);
+}
+html.da-cinema .modal-header .btn-ghost {
+  background: transparent;
+  border-color: color-mix(in srgb, var(--text) 22%, transparent);
+}
+/* Onglets : plus de rail, des mots soulignés (comme « Jeux » / « Bibliothèque » de l'accueil) */
+html.da-cinema .tabs {
+  gap: 26px;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--text) 12%, transparent);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+html.da-cinema .tab {
+  flex: none;
+  padding: 10px 2px 12px;
+  border-radius: 0;
+  box-shadow: inset 0 -2px 0 transparent;
+  font-size: 14px;
+  letter-spacing: 0.03em;
+}
+html.da-cinema .tab:hover {
+  background: none;
+}
+html.da-cinema .tab:focus-visible {
+  box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--text) 55%, transparent);
+}
+html.da-cinema .tab-active,
+html.da-cinema .tab-active:hover {
+  background: none;
+  font-weight: 600;
+  box-shadow: inset 0 -2px 0 var(--text);
+}
+/* (beaucoup de choix, ex. « Style du hub » : des cases au fin contour, deux par ligne) */
+html.da-cinema .tabs.tabs-wrap {
+  gap: 8px;
+  border: 0;
+}
+html.da-cinema .tabs-wrap .tab {
+  flex: 1 1 40%;
+  padding: 10px 14px;
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 16%, transparent);
+}
+html.da-cinema .tabs-wrap .tab:focus-visible {
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--text) 60%, transparent);
+}
+html.da-cinema .tabs-wrap .tab-active,
+html.da-cinema .tabs-wrap .tab-active:hover {
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+  box-shadow: inset 0 0 0 1.5px var(--text);
+}
+/* Petits titres : clairs et très espacés (comme un générique) */
+html.da-cinema .form-section {
+  color: color-mix(in srgb, var(--text) 70%, transparent);
+  font-weight: 400;
+  letter-spacing: 0.26em;
+}
+/* Champs : sombres et droits, sans reflet */
+html.da-cinema input[type='text'],
+html.da-cinema input[type='password'],
+html.da-cinema input[type='number'],
+html.da-cinema input[type='search'],
+html.da-cinema input:not([type]),
+html.da-cinema textarea,
+html.da-cinema select {
+  background: rgba(0, 0, 0, 0.35);
+  border-color: color-mix(in srgb, var(--text) 18%, transparent);
+  border-radius: 8px;
+  box-shadow: none;
+}
+html.da-cinema input:focus,
+html.da-cinema textarea:focus,
+html.da-cinema select:focus,
+html.da-cinema input[type='checkbox']:focus-visible {
+  border-color: var(--text);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--text) 30%, transparent);
+}
+html.da-cinema input[type='checkbox'] {
+  accent-color: var(--text);
+}
+html.da-cinema .slider-value {
+  color: var(--text);
+}
+/* Cartes de choix (palettes, fonds) */
+html.da-cinema .palette-card {
+  background: transparent;
+  border-color: color-mix(in srgb, var(--text) 14%, transparent);
+}
+html.da-cinema .palette-card:hover,
+html.da-cinema .palette-card:focus-visible {
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+  border-color: color-mix(in srgb, var(--text) 55%, transparent);
+  transform: none;
+}
+html.da-cinema .palette-card-active {
+  border-color: var(--text);
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+}
+html.da-cinema .palette-swatches,
+html.da-cinema .look-preview {
+  border-radius: 5px;
+}
+html.da-cinema .toast {
+  border-radius: 10px;
+}
+
+/* ================= Pop ================= */
+html.da-pop {
+  --radius-window: 38px;
+  --radius-card: 22px;
+}
+/* Panneaux PLEINS : pas de verre, pas de flou */
+html.da-pop .modal,
+html.da-pop .toast,
+html.da-pop .game-card-menu {
+  --glass-tint: 0.97;
+  --glass-blur: 0px;
+}
+html.da-pop .modal {
+  border: 0;
+  box-shadow:
+    0 0 0 0.5vh color-mix(in srgb, var(--accent) 50%, var(--accent-2)),
+    0 3vh 8vh rgba(0, 0, 0, 0.5);
+}
+html.da-pop .modal-header {
+  padding: 26px 32px 12px;
+}
+html.da-pop .modal-header h2 {
+  font-size: 28px;
+  font-weight: 700;
+}
+html.da-pop .modal-body {
+  padding: 12px 32px 30px;
+}
+/* Boutons : des aplats tout ronds ; choisi = dans un cadre de couleur détaché, avec un petit « pop » */
+html.da-pop .btn {
+  padding: 10px 22px;
+  border: 0;
+  background: color-mix(in srgb, var(--text) 11%, transparent);
+  box-shadow: none;
+  backdrop-filter: none;
+  font-weight: 600;
+  transition:
+    background 0.2s,
+    box-shadow 0.15s,
+    scale 0.25s cubic-bezier(0.3, 1.5, 0.5, 1),
+    opacity 0.25s;
+}
+html.da-pop .btn:hover,
+html.da-pop .btn:focus-visible,
+html.da-pop .btn.pad-focus {
+  background: color-mix(in srgb, var(--text) 18%, transparent);
+  box-shadow:
+    0 0 0 0.35vh rgb(var(--glass-rgb)),
+    0 0 0 0.75vh var(--accent);
+  transform: none;
+  scale: 1.05;
+}
+html.da-pop .btn:active {
+  transform: none;
+  scale: 0.95;
+}
+html.da-pop .btn-primary {
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+  color: var(--text);
+}
+html.da-pop .btn-primary:hover,
+html.da-pop .btn-primary:focus-visible {
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+  filter: brightness(1.1);
+  box-shadow:
+    0 0 0 0.35vh rgb(var(--glass-rgb)),
+    0 0 0 0.75vh var(--accent-2);
+}
+html.da-pop .btn-ghost {
+  background: transparent;
+}
+html.da-pop .btn-danger {
+  background: color-mix(in srgb, var(--danger) 18%, transparent);
+  color: var(--danger);
+}
+html.da-pop .btn-danger:hover,
+html.da-pop .btn-danger:focus-visible {
+  box-shadow:
+    0 0 0 0.35vh rgb(var(--glass-rgb)),
+    0 0 0 0.75vh var(--danger);
+}
+html.da-pop .modal-header .btn-ghost {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  background: color-mix(in srgb, var(--text) 11%, transparent);
+}
+/* Onglets : une pilule pleine, l'onglet choisi rempli de la couleur de la palette */
+html.da-pop .tabs {
+  padding: 5px;
+  border: 0;
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+  box-shadow: none;
+}
+html.da-pop .tab {
+  padding: 9px 14px;
+  font-weight: 600;
+}
+html.da-pop .tab:focus-visible {
+  box-shadow: inset 0 0 0 0.35vh var(--accent-2);
+}
+html.da-pop .tab-active,
+html.da-pop .tab-active:hover {
+  background: var(--accent);
+  color: var(--text);
+  box-shadow: none;
+}
+html.da-pop .tabs.tabs-wrap {
+  border-radius: 26px;
+}
+html.da-pop .form-section {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+/* Champs : pleins et ronds, un contour de couleur quand on écrit dedans */
+html.da-pop input[type='text'],
+html.da-pop input[type='password'],
+html.da-pop input[type='number'],
+html.da-pop input[type='search'],
+html.da-pop input:not([type]),
+html.da-pop textarea,
+html.da-pop select {
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+  border: 2px solid transparent;
+  box-shadow: none;
+}
+html.da-pop input:focus,
+html.da-pop textarea:focus,
+html.da-pop select:focus,
+html.da-pop input[type='checkbox']:focus-visible {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 0.4vh rgba(var(--accent-rgb), 0.28);
+}
+/* Cartes de choix (palettes, fonds) : choisie = dans son cadre de couleur */
+html.da-pop .palette-card {
+  border: 0;
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+  font-weight: 600;
+  transition:
+    background 0.2s,
+    box-shadow 0.15s,
+    scale 0.25s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+html.da-pop .palette-card:hover,
+html.da-pop .palette-card:focus-visible {
+  background: color-mix(in srgb, var(--text) 13%, transparent);
+  transform: none;
+  scale: 1.04;
+}
+html.da-pop .palette-card-active {
+  background: color-mix(in srgb, var(--text) 13%, transparent);
+  box-shadow:
+    0 0 0 0.3vh rgb(var(--glass-rgb)),
+    0 0 0 0.65vh var(--accent);
+}
+html.da-pop .palette-swatches,
+html.da-pop .look-preview {
+  border-radius: 14px;
+}
+
+/* ================= Champ de recherche de la page « Tous les jeux » =================
+   Il est DANS une pilule de verre (.library-search) : lui-même n'a ni fond ni contour, dans aucune DA. */
+html.da-cinema .library-search input,
+html.da-pop .library-search input {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}

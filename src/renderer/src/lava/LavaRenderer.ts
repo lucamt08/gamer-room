@@ -3,9 +3,13 @@
 // glissent vers leur nouvelle valeur au lieu de sauter (calme, sereine).
 // Dessin en pleine résolution (bords des gouttes nets), réduite tout seul si la carte graphique n'arrive pas à
 // suivre (voir `adapt`), et arrêt complet quand le hub n'est pas à l'écran (pendant une partie, autre fenêtre devant).
+//
+// Dans le hub, la lave parle avec l'étagère (voir lavaLink.ts) : elle lui donne son horloge et une toute petite
+// photo d'elle-même (`readLight`), et elle fait la lueur du jeu choisi derrière sa carte (`halo`).
 
 import { LAUNCH_TIMELINE } from '@shared/launchTimeline'
 import { LAVA_FRAGMENT, LAVA_VERTEX } from './lavaShader'
+import { LIGHT_H, LIGHT_W, lavaLink, onLinkChange } from './lavaLink'
 
 type Rgb = [number, number, number]
 
@@ -31,7 +35,10 @@ const SLOW_FRAME_MS = 1000 / 45
 const MAX_FPS = 60
 const DRAW_INTERVAL_MS = 1000 / MAX_FPS
 
-const UNIFORMS = ['R', 'T', 'E', 'D', 'TA', 'C0', 'C1', 'C2', 'C3', 'BG', 'TINT', 'LG'] as const
+/** La petite photo de la lave pour l'étagère est refaite une image sur 3 (~20 fois par seconde) : la lave est lente. */
+const LIGHT_EVERY = 3
+
+const UNIFORMS = ['R', 'T', 'E', 'D', 'TA', 'C0', 'C1', 'C2', 'C3', 'BG', 'TINT', 'LG', 'HP', 'HC', 'HA'] as const
 
 /** '#ff7a45' → [1, 0.48, 0.27] (couleur pour la carte graphique, de 0 à 1). */
 function toGl(hex: string): Rgb {
@@ -75,6 +82,23 @@ export class LavaRenderer {
    * changements de tous les jours (teinte du jeu choisi), sinon le retour au hub traînait plusieurs secondes.
    */
   private calming = false
+  /** Arrête d'écouter l'étagère (voir le constructeur). */
+  private stopLink: () => void = () => {}
+
+  /** Lueur du jeu choisi (voir lavaLink.ts) : couleur de la jaquette voulue, couleur et force actuelles (elles glissent). */
+  private haloWanted: Rgb | null = null
+  private halo = { color: [0, 0, 0] as Rgb, amount: 0 }
+  /**
+   * Petite photo de la lave pour l'étagère : un dessin minuscule à part (`fbo`), recopié dans une mémoire de la carte
+   * graphique (`buffer`) qu'on lit QUAND ELLE EST PRÊTE (`sync`), une ou deux images plus tard. Lire le dessin tout
+   * de suite obligerait le processeur à attendre la carte graphique à chaque fois : des à-coups dans le défilement.
+   */
+  private lightShot: { fbo: WebGLFramebuffer | null; buffer: WebGLBuffer | null; sync: WebGLSync | null; wait: number } = {
+    fbo: null,
+    buffer: null,
+    sync: null,
+    wait: 0
+  }
 
   // Valeurs visées, et valeurs actuelles qui glissent vers elles
   private target = { colors: [] as Rgb[], bg: [0, 0, 0] as Rgb, glow: [0, 0, 0] as Rgb, tint: [1, 1, 1] as Rgb, tintAmount: 0, energy: 0 }
@@ -87,6 +111,11 @@ export class LavaRenderer {
     canvas.addEventListener('webglcontextlost', (e) => e.preventDefault())
     canvas.addEventListener('webglcontextrestored', () => {
       if (this.gl) this.setup(this.gl)
+      this.dirty = true
+      this.wake()
+    })
+    // L'étagère vient d'arriver (ou de changer de taille) : en lave fixe, il faut redessiner pour elle
+    this.stopLink = onLinkChange(() => {
       this.dirty = true
       this.wake()
     })
@@ -117,6 +146,21 @@ export class LavaRenderer {
     gl.enableVertexAttribArray(position)
     gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0)
     for (const name of UNIFORMS) this.uniforms[name] = gl.getUniformLocation(program, name)
+
+    // De quoi prendre la petite photo de la lave (voir lightShot)
+    const fbo = gl.createFramebuffer()
+    const target = gl.createTexture()
+    gl.bindTexture(gl.TEXTURE_2D, target)
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, LIGHT_W, LIGHT_H)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo)
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, target, 0)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+    const buffer = gl.createBuffer()
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buffer)
+    gl.bufferData(gl.PIXEL_PACK_BUFFER, LIGHT_W * LIGHT_H * 4, gl.STREAM_READ)
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null)
+    this.lightShot = { fbo, buffer, sync: null, wait: 0 }
+    lavaLink.drawn = true
   }
 
   /** Couleurs de la palette (fond, 4 gouttes, lueur de la lampe). La première fois, elles sont posées directement. */
@@ -142,7 +186,7 @@ export class LavaRenderer {
     const { width, height } = this.canvas
     this.canvas.width = 8
     this.canvas.height = 8
-    this.draw()
+    this.draw(false)
     this.canvas.width = width
     this.canvas.height = height
     this.dirty = true
@@ -170,6 +214,28 @@ export class LavaRenderer {
     this.tintWanted = rgb ? 0.2 : 0
     this.applyTargets()
     this.wake()
+  }
+
+  /**
+   * Couleur de la jaquette du jeu choisi, pour la lueur derrière sa carte (null : jeu sans jaquette, la lueur prend
+   * la couleur de la lampe). Où est la carte et faut-il l'éclairer : c'est l'étagère qui le dit (lavaLink.ts).
+   */
+  setHaloColor(rgb: Rgb | null): void {
+    this.haloWanted = rgb ? (rgb.map((v) => v / 255) as Rgb) : null
+    this.wake()
+  }
+
+  /**
+   * La couleur de la lueur : celle de la jaquette, rendue un peu plus vive qu'au lancement (une lueur douce et peu
+   * colorée ressemblait à du brouillard gris ; trop vive, elle faisait « discothèque »), sinon une couleur chaude de la palette.
+   */
+  private haloTarget(): Rgb {
+    const wanted = this.haloWanted
+    if (!wanted) return this.base.colors[2] ?? [1, 1, 1]
+    const mean = (wanted[0] + wanted[1] + wanted[2]) / 3
+    const vivid = wanted.map((v) => Math.max(0, mean + (v - mean) * 1.8)) as Rgb
+    const peak = Math.max(vivid[0], vivid[1], vivid[2], 0.01)
+    return vivid.map((v) => v / peak) as Rgb
   }
 
   /**
@@ -312,8 +378,10 @@ export class LavaRenderer {
     if (this.motion !== 'still') this.adapt(frameMs, timestamp)
     const moving = this.step(dt)
     if (moving || this.dirty) this.draw()
+    else if (this.gl) this.collectLight(this.gl)
     this.dirty = false
-    if (this.active && moving) this.frame = requestAnimationFrame(this.loop)
+    // (lave fixe : on continue encore un peu, le temps que la petite photo pour l'étagère soit prête)
+    if (this.active && (moving || this.lightShot.sync)) this.frame = requestAnimationFrame(this.loop)
   }
 
   /** Fait avancer le temps et glisser les valeurs. Renvoie true s'il faut continuer à animer. */
@@ -332,22 +400,34 @@ export class LavaRenderer {
     if (this.calming && now.energy < 0.01 && now.colors.every((c, i) => c.every((v, j) => Math.abs(v - target.colors[i][j]) < 0.004))) {
       this.calming = false
     }
+    // Lueur du jeu choisi : sa force suit ce que demande l'étagère, sa couleur glisse d'une jaquette à l'autre
+    const haloColor = this.haloTarget()
+    const haloAmount = lavaLink.card ? lavaLink.halo : 0
+    const haloMoving = Math.abs(this.halo.amount - haloAmount) > 0.002 || this.halo.color.some((v, j) => Math.abs(v - haloColor[j]) > 0.002)
+    // (la première fois, la couleur est posée directement : pas de glissement depuis le noir)
+    if (this.halo.amount < 0.002) this.halo.color = [...haloColor] as Rgb
+    else this.halo.color = this.halo.color.map((v, j) => approach(v, haloColor[j], 1 - Math.exp(-dt * 1.1))) as Rgb
+    this.halo.amount = approach(this.halo.amount, haloAmount, 1 - Math.exp(-dt * 5))
     const dispersingNow = this.dispersing && this.disperse < 1
     if (dispersingNow) this.disperse = Math.min(1, this.disperse + (dt * 1000) / this.disperseMs)
 
     if (this.motion === 'still') {
       // Fond fixe : on dessine seulement tant que les couleurs changent encore
-      const settling = dispersingNow || Math.abs(now.tintAmount - target.tintAmount) > 0.002 || Math.abs(now.energy - target.energy) > 0.002 ||
+      const settling = dispersingNow || haloMoving || Math.abs(now.tintAmount - target.tintAmount) > 0.002 || Math.abs(now.energy - target.energy) > 0.002 ||
         now.colors.some((c, i) => c.some((v, j) => Math.abs(v - target.colors[i][j]) > 0.002))
       return settling
     }
     // Vitesse de la lave (montée, déformations, particules) : 0.5 en normal, 0.2 en « Ralenti »
     const speed = this.motion === 'slow' ? 0.2 : 0.5
     this.time += dt * speed * (1 + now.energy * 2.5)
+    // L'horloge de la lave, pour l'étagère : la carte du centre flotte à son rythme
+    lavaLink.time = this.time
+    lavaLink.timeAt = performance.now()
     return true
   }
 
-  private draw(): void {
+  /** `light` : prendre aussi la petite photo pour l'étagère (pas pendant le dessin d'échauffement). */
+  private draw(light = true): void {
     const gl = this.gl
     const u = this.uniforms
     if (!gl || this.now.colors.length < 4) return
@@ -364,7 +444,53 @@ export class LavaRenderer {
     gl.uniform3fv(u.BG, this.now.bg)
     gl.uniform3fv(u.TINT, this.now.tint)
     gl.uniform3fv(u.LG, this.now.glow)
+    // Lueur du jeu choisi : place de sa carte, convertie des pixels de la fenêtre au repère du dessin
+    // (0 au milieu de l'écran, la hauteur de l'écran vaut 2, y vers le haut)
+    const card = lavaLink.card
+    const { width, height } = this.cssSize
+    if (card) gl.uniform4f(u.HP, (2 * card.x - width) / height, (height - 2 * card.y) / height, card.width / height, card.height / height)
+    else gl.uniform4f(u.HP, 0, 0, 1, 1)
+    gl.uniform3fv(u.HC, this.halo.color)
+    gl.uniform1f(u.HA, card ? this.halo.amount : 0)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
+    if (light) this.readLight(gl)
+  }
+
+  /**
+   * La petite photo de la lave pour l'étagère (voir lightShot) : on récupère la précédente si elle est prête, puis
+   * on en demande une nouvelle (le même dessin, en tout petit : presque aucun travail pour la carte graphique).
+   */
+  private readLight(gl: WebGL2RenderingContext): void {
+    const shot = this.lightShot
+    if (lavaLink.listeners === 0 || !shot.fbo) return
+    this.collectLight(gl)
+    if (shot.sync || --shot.wait > 0) return
+    shot.wait = this.motion === 'still' ? 0 : LIGHT_EVERY
+    gl.bindFramebuffer(gl.FRAMEBUFFER, shot.fbo)
+    gl.viewport(0, 0, LIGHT_W, LIGHT_H)
+    gl.uniform2f(this.uniforms.R, LIGHT_W, LIGHT_H)
+    gl.drawArrays(gl.TRIANGLES, 0, 3)
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, shot.buffer)
+    gl.readPixels(0, 0, LIGHT_W, LIGHT_H, gl.RGBA, gl.UNSIGNED_BYTE, 0)
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+    shot.sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+    gl.flush()
+  }
+
+  /** La photo demandée est-elle prête ? Si oui, on la range dans lavaLink (sans jamais attendre la carte graphique). */
+  private collectLight(gl: WebGL2RenderingContext): void {
+    const shot = this.lightShot
+    if (!shot.sync) return
+    const status = gl.clientWaitSync(shot.sync, 0, 0)
+    if (status === gl.TIMEOUT_EXPIRED) return
+    gl.deleteSync(shot.sync)
+    shot.sync = null
+    if (status === gl.WAIT_FAILED) return
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, shot.buffer)
+    gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, lavaLink.light)
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null)
+    lavaLink.lightVersion++
   }
 
   /**
@@ -376,5 +502,6 @@ export class LavaRenderer {
     cancelAnimationFrame(this.frame)
     this.frame = 0
     this.active = false
+    this.stopLink()
   }
 }

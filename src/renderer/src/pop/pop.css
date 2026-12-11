@@ -1,0 +1,350 @@
+/* ---------- DA « Pop » (pop/HomePop.tsx) ----------
+   Simple, rond et joyeux : un fond UNI, de grandes tuiles carrées, des boutons ronds, et un cadre aux couleurs qui
+   tournent autour de ce qui est choisi. Tout est réglé sous « .da-pop » (classe posée par AppConsole.tsx).
+   Tailles en vh. Couleurs : les deux couleurs de la palette (var(--accent), var(--accent-2)) et son verre. */
+
+.app.da-pop {
+  --tile: 31vh; /* une tuile de jeu (carrée) */
+  --tile-gap: 2.4vh;
+  --tile-radius: 2.6vh;
+  --ring-gap: 1.1vh; /* espace entre une tuile et son cadre */
+  --ring-width: 0.55vh;
+  --home-x: 5vw;
+  /* Le dégradé du cadre : couleur 1 → couleur 2 → couleur 1 (il défile sans couture, voir pop-ring-colors) */
+  --pop-ring: linear-gradient(90deg, var(--accent), var(--accent-2), var(--accent));
+}
+
+/* Le fond : une seule couleur, sombre, tirée du verre de la palette. Rien ne bouge, rien ne brille. */
+.pop-background {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  /* (la couleur du fond, selon le fond choisi dans les Paramètres : theme/da-backgrounds.css) */
+}
+
+/* La pastille en haut à droite (home/StatusPill.tsx) : ici sans verre, posée à plat sur le fond */
+.pop .status-pill {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+.pop .status-pill::before {
+  display: none;
+}
+/* Bouton choisi à la manette : dans un anneau aux couleurs de la palette */
+.pop .status-pill {
+  overflow: visible;
+}
+.pop .status-pill-focus {
+  box-shadow: 0 0 0 0.4vh var(--accent);
+  animation: pop-land 0.24s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+
+/* --- Le cadre de ce qui est choisi : un anneau détaché, dont les couleurs tournent et qui « respire » --- */
+.pop-tile::after,
+.pop-dock-btn::after {
+  content: '';
+  position: absolute;
+  inset: calc(-1 * var(--ring-gap));
+  padding: var(--ring-width);
+  border-radius: calc(var(--tile-radius) + var(--ring-gap));
+  background: var(--pop-ring);
+  background-size: 200% 100%;
+  /* (on ne garde que le bord : le milieu est percé) */
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.1s;
+}
+.pop-focus::after {
+  opacity: 1;
+  animation:
+    pop-ring-colors 1.8s linear infinite,
+    pop-ring-breathe 1.2s ease-in-out infinite;
+}
+@keyframes pop-ring-colors {
+  to {
+    background-position: 200% 0;
+  }
+}
+@keyframes pop-ring-breathe {
+  50% {
+    transform: scale(1.014);
+    filter: brightness(1.2);
+  }
+}
+
+/* --- La rangée de jeux (PopRow.tsx) --- */
+.pop-row {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 25vh;
+  display: flex;
+  padding: 0 var(--home-x);
+  transition: opacity 0.3s;
+}
+/* (rangée plus courte que l'écran : elle se met au milieu ; plus longue : elle part de la gauche) */
+.pop-row-track {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--tile-gap);
+  margin: 0 auto;
+  /* Le rebond : la rangée dépasse un peu sa place, puis revient */
+  transition: transform 0.5s cubic-bezier(0.3, 1.42, 0.5, 1);
+}
+.pop-tile {
+  position: relative;
+  flex: none;
+  width: var(--tile);
+  height: var(--tile);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.pop-tile-face {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--tile-radius);
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.07);
+  box-shadow: 0 1vh 2.6vh rgba(0, 0, 0, 0.35);
+  transition: filter 0.2s;
+}
+.pop-tile:hover .pop-tile-face {
+  filter: brightness(1.1);
+}
+.pop-tile-face img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  /* (une jaquette est en hauteur : on garde le haut, là où sont le titre et les visages) */
+  object-fit: cover;
+  object-position: center 14%;
+}
+.pop-tile-missing img {
+  filter: saturate(0.5) brightness(0.72);
+}
+.pop-tile-name {
+  padding: 2vh;
+  font-size: clamp(14px, 2.4vh, 26px);
+  font-weight: 600;
+  text-align: center;
+}
+/* La tuile sur laquelle le cadre arrive fait un tout petit « pop » */
+.pop-focus .pop-tile-face {
+  animation: pop-land 0.24s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+@keyframes pop-land {
+  from {
+    transform: scale(0.965);
+  }
+}
+/* Le nom, au-dessus de la tuile choisie (ou survolée), aux couleurs de la palette */
+.pop-tile-label {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + var(--ring-gap) + 1.7vh);
+  max-width: 54vh;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  font-size: clamp(15px, 2.7vh, 30px);
+  font-weight: 500;
+  color: var(--accent);
+  opacity: 0;
+  pointer-events: none;
+}
+.pop-focus .pop-tile-label {
+  opacity: 1;
+  animation: pop-label-in 0.2s var(--ease-soft);
+}
+@keyframes pop-label-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 0.8vh);
+  }
+}
+.pop-tile-state {
+  position: absolute;
+  left: 1.2vh;
+  top: 1.2vh;
+  padding: 0.3vh 1.2vh;
+  border-radius: 999px;
+  font-size: clamp(11px, 1.6vh, 17px);
+  font-weight: 600;
+  background: rgba(var(--accent-rgb), 0.94);
+  color: #fff;
+}
+/* Case vide (peu de jeux) : juste une forme, on ne peut pas la choisir */
+.pop-tile-empty {
+  border-radius: var(--tile-radius);
+  background: rgba(255, 255, 255, 0.035);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+  cursor: default;
+}
+.pop-tile-empty::after {
+  display: none;
+}
+/* Le bouton rond « Tous les jeux », au bout de la rangée */
+.pop-tile-round {
+  --tile-radius: 50%;
+  width: 12.5vh;
+  height: 12.5vh;
+  margin: 0 2vh;
+}
+.pop-tile-round::after {
+  border-radius: 50%;
+}
+.pop-tile-round .pop-tile-face {
+  background: rgba(255, 255, 255, 0.1);
+}
+.pop-tile-round .tile-icon {
+  width: 4.6vh;
+  height: 4.6vh;
+  stroke-width: 1.6;
+}
+/* Dans la barre d'icônes : la rangée de jeux se met un peu en retrait */
+.pop-down .pop-row {
+  opacity: 0.6;
+}
+.pop-empty {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 58.5vh;
+  margin: 0;
+  text-align: center;
+  color: var(--muted);
+  font-size: clamp(13px, 1.9vh, 20px);
+}
+
+/* --- La barre d'icônes (PopDock.tsx) : une pilule de boutons ronds --- */
+.pop-dock {
+  position: absolute;
+  left: 50%;
+  top: 66vh;
+  display: flex;
+  gap: 2.3vh;
+  padding: 1.7vh 3.2vh;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
+  transform: translateX(-50%);
+}
+.pop-dock-btn {
+  --tile-radius: 50%;
+  --ring-gap: 0.75vh;
+  --ring-width: 0.45vh;
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 7.6vh;
+  height: 7.6vh;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  /* Les ronds prennent tour à tour la couleur 1, la couleur 2, puis un mélange des deux */
+  background: var(--accent);
+  color: #fff;
+  /* (un bouton ne prend pas tout seul la police de la page : sans ça, son libellé serait en Arial) */
+  font: inherit;
+  cursor: pointer;
+  transition:
+    transform 0.2s cubic-bezier(0.3, 1.5, 0.5, 1),
+    filter 0.2s;
+}
+.pop-dock-btn:nth-child(3n + 2) {
+  background: var(--accent-2);
+}
+.pop-dock-btn:nth-child(3n) {
+  background: color-mix(in srgb, var(--accent) 50%, var(--accent-2));
+}
+.pop-dock-btn::after {
+  border-radius: 50%;
+}
+.pop-dock-btn:hover {
+  filter: brightness(1.12);
+}
+.pop-dock-btn.pop-focus {
+  transform: scale(1.08);
+}
+.pop-dock-btn .tile-icon {
+  width: 3.5vh;
+  height: 3.5vh;
+  stroke-width: 1.7;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
+}
+/* Le nom du bouton choisi (ou survolé), sous la pilule */
+.pop-dock-label {
+  position: absolute;
+  top: calc(100% + 3.6vh);
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font: inherit;
+  font-size: clamp(13px, 2.2vh, 24px);
+  font-weight: 500;
+  color: var(--accent);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s;
+}
+.pop-dock-btn:hover .pop-dock-label,
+.pop-dock-btn.pop-focus .pop-dock-label {
+  opacity: 1;
+}
+/* (au survol pendant qu'un autre bouton est choisi : un seul nom à la fois, celui qu'on survole) */
+.pop-dock:hover .pop-dock-btn.pop-focus:not(:hover) .pop-dock-label {
+  opacity: 0;
+}
+
+/* Le trait fin du bas, au-dessus de la légende des contrôles */
+.pop-footer-line {
+  position: absolute;
+  left: 3vw;
+  right: 3vw;
+  bottom: 7.4vh;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+/* --- Le reste du hub, aux formes de cette DA : coins plus ronds, cadre aux deux couleurs --- */
+.da-pop .cover-card {
+  border-radius: 2vh;
+}
+.da-pop .cover-card-focus {
+  box-shadow:
+    0 0 0 0.5vh rgba(var(--accent-2-rgb), 0.55),
+    0 16px 40px rgba(0, 0, 0, 0.5);
+}
+.da-pop .game-card {
+  border-radius: 3.4vh;
+}
+.da-pop .game-card-bar {
+  border-radius: 2.8vh;
+}
+.da-pop .game-card-play-main {
+  border-radius: 999px 0 0 999px;
+}
+.da-pop .game-card-play-more {
+  border-radius: 0 999px 999px 0;
+}
+.da-pop .library-choice {
+  border-radius: 999px;
+}

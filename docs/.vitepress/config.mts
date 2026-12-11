@@ -89,6 +89,7 @@ export default withMermaid(
           items: [
             { text: "L'écran de lancement", link: '/fonctionnalites/ecran-de-lancement' },
             { text: "L'accueil : jeux récents et sections", link: '/fonctionnalites/accueil' },
+            { text: 'Les DA « Cinéma » et « Pop »', link: '/fonctionnalites/da-cinema-et-pop' },
             { text: "L'étagère 3D", link: '/fonctionnalites/etagere-3d' },
             { text: 'Apparence : lampe à lave, verre, palettes', link: '/fonctionnalites/apparence' },
             { text: 'Bibliothèques (onglets)', link: '/fonctionnalites/bibliotheques' },
@@ -152,6 +153,9 @@ export default withMermaid(
             { text: '0016 · La vitrine du panneau', link: '/decisions/0016-vitrine-masque-et-photo' },
             { text: '0017 · Plein écran du hub fait maison', link: '/decisions/0017-plein-ecran-du-hub-fait-maison' },
             { text: '0018 · Menu rapide à la manette', link: '/decisions/0018-menu-rapide-a-la-manette' },
+            { text: '0024 · DA inspirées des consoles', link: '/decisions/0024-da-inspirees-des-consoles' },
+            { text: '0025 · Rideau et fonds par DA', link: '/decisions/0025-rideau-et-fond-par-da' },
+            { text: '0026 · Étagère et lave liées', link: '/decisions/0026-etagere-et-lave-liees' },
             { text: 'Modèle de fiche', link: '/decisions/modele' }
           ]
         },

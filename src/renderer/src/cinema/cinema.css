@@ -1,0 +1,520 @@
+/* ---------- DA « Cinéma » (cinema/HomeCinema.tsx) ----------
+   Le jeu choisi prend tout l'écran, comme une affiche ; l'interface est fine, claire et discrète.
+   Tout est réglé sous « .da-cinema » (classe posée par AppConsole.tsx) : rien ne déborde sur les autres DA.
+   Tailles en vh (même allure sur un écran de PC et sur une télé). Couleurs : celles de la palette
+   (var(--accent), verre) et le clair du texte (var(--text)) pour les cadres. */
+
+.app.da-cinema {
+  --thumb: 9.6vh; /* une petite vignette du bandeau */
+  --thumb-big: 14.6vh; /* celle du jeu choisi */
+  --thumb-gap: 1.3vh;
+  --home-x: 4.2vw; /* marge à gauche */
+  /* Le cadre clair de ce qui est choisi : un fin trait clair, détaché par un trait sombre */
+  --cinema-ring: 0 0 0 0.25vh rgb(var(--glass-rgb)), 0 0 0 0.52vh var(--text);
+}
+
+/* Le fond (visible derrière un jeu sans grande image, et sur la page « Tous les jeux ») : sombre, traversé par un
+   faisceau de lumière qui tombe d'en haut à gauche, aux couleurs de la palette */
+.cinema-background {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  /* (le dessin du fond, selon le fond choisi dans les Paramètres : theme/da-backgrounds.css) */
+}
+
+/* Les poussières de lumière (CinemaDust.tsx) : par-dessus la grande image, sous l'interface */
+.cinema-dust {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  mix-blend-mode: screen;
+}
+
+/* La grande image du jeu (home/HomeBackdrop.tsx) : ici elle change APRÈS le bandeau, en fondu court et sans zoom */
+.da-cinema .home-backdrop-image {
+  background-position: center 22%;
+  animation: cinema-backdrop-in 0.36s ease-out 0.16s backwards;
+}
+@keyframes cinema-backdrop-in {
+  from {
+    opacity: 0;
+  }
+}
+/* Assombrie à gauche (logo, bouton), en bas (infos) et un peu en haut (bandeau) */
+.da-cinema .home-backdrop-shade {
+  background:
+    linear-gradient(90deg, rgba(0, 0, 0, 0.66) 0%, rgba(0, 0, 0, 0.22) 40%, transparent 68%),
+    linear-gradient(0deg, rgba(0, 0, 0, 0.8) 0%, rgba(0, 0, 0, 0.22) 38%, transparent 62%),
+    linear-gradient(180deg, rgba(0, 0, 0, 0.6) 0%, transparent 32%);
+}
+
+@keyframes cinema-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Voile sombre sur l'image quand on descend dans les sections */
+.cinema-dim {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.62);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.45s var(--ease-soft);
+}
+.cinema-down .cinema-dim {
+  opacity: 1;
+}
+
+/* --- En haut à gauche : « Jeux » / « Bibliothèque » --- */
+.cinema-tabs {
+  position: absolute;
+  left: var(--home-x);
+  top: 4.2vh;
+  z-index: 3;
+  display: flex;
+  align-items: baseline;
+  gap: 3.4vh;
+}
+.cinema-tab {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.55);
+  font: inherit;
+  font-size: clamp(15px, 2.5vh, 28px);
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.6);
+  cursor: pointer;
+  transition: color 0.2s;
+}
+.cinema-tab:hover,
+.cinema-tab.cinema-focus {
+  color: var(--text);
+}
+/* Onglet choisi à la manette : souligné d'un trait clair */
+.cinema-tab.cinema-focus {
+  text-decoration: underline;
+  text-decoration-thickness: 0.3vh;
+  text-underline-offset: 1vh;
+}
+.cinema-tab-active {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* --- En haut à droite : boutons ronds (souris) et l'heure --- */
+.cinema-top {
+  position: absolute;
+  right: 2.6vw;
+  top: 3.2vh;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 1vh;
+}
+.cinema-top-btn {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 5.2vh;
+  height: 5.2vh;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text);
+  /* (un bouton ne prend pas tout seul la police de la page : sans ça, son nom au survol serait en Arial) */
+  font: inherit;
+  cursor: pointer;
+  transition:
+    box-shadow 0.2s,
+    background 0.2s;
+}
+/* Survol (ou choisi à la manette) : un anneau clair, et le nom du bouton qui apparaît dessous */
+.cinema-top-btn:hover,
+.cinema-top-btn.cinema-focus {
+  background: rgba(255, 255, 255, 0.1);
+  box-shadow: 0 0 0 2px var(--text);
+}
+.cinema-top-btn::after {
+  content: attr(data-label);
+  position: absolute;
+  top: calc(100% + 1vh);
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: clamp(11px, 1.5vh, 16px);
+  white-space: nowrap;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.8);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+.cinema-top-btn:hover::after,
+.cinema-top-btn.cinema-focus::after {
+  opacity: 1;
+}
+.cinema-top-btn .tile-icon {
+  width: 2.6vh;
+  height: 2.6vh;
+  min-width: 18px;
+  min-height: 18px;
+  stroke-width: 1.6;
+}
+.cinema-time {
+  margin-left: 1.6vh;
+  font-size: clamp(14px, 2.3vh, 26px);
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.6);
+}
+
+/* --- Le bandeau de vignettes (CinemaStrip.tsx) --- */
+.cinema-strip {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 10.6vh;
+  z-index: 2;
+  padding-left: var(--home-x);
+  transition: opacity 0.4s var(--ease-soft);
+}
+.cinema-down .cinema-strip {
+  opacity: 0.55;
+}
+/* La règle invisible : large comme une petite vignette (mesurée par CinemaStrip.tsx) */
+.cinema-strip-ruler {
+  position: absolute;
+  width: var(--thumb);
+  height: 0;
+  visibility: hidden;
+}
+/* Le bandeau glisse d'un coup sec (0,2 s) : il a fini avant que l'image ne commence à changer */
+.cinema-strip-track {
+  display: flex;
+  align-items: flex-start;
+  column-gap: var(--thumb-gap);
+  transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.cinema-thumb {
+  position: relative;
+  flex: none;
+  width: var(--thumb);
+  height: var(--thumb);
+  padding: 0;
+  border: 0;
+  border-radius: 1.7vh;
+  overflow: hidden;
+  background: rgba(var(--glass-rgb), 0.75);
+  color: var(--text);
+  cursor: pointer;
+  box-shadow: 0 0.6vh 1.8vh rgba(0, 0, 0, 0.45);
+  transition:
+    width 0.2s cubic-bezier(0.2, 0.8, 0.2, 1),
+    height 0.2s cubic-bezier(0.2, 0.8, 0.2, 1),
+    border-radius 0.2s,
+    opacity 0.16s,
+    box-shadow 0.2s,
+    filter 0.2s;
+}
+.cinema-thumb:hover {
+  filter: brightness(1.12);
+}
+.cinema-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  /* (une jaquette est en hauteur : on garde le haut, là où sont le titre et les visages) */
+  object-fit: cover;
+  object-position: center 16%;
+}
+.cinema-thumb-missing img {
+  filter: saturate(0.5) brightness(0.7);
+}
+.cinema-thumb-name {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  padding: 0.6vh;
+  font-size: clamp(9px, 1.25vh, 14px);
+  line-height: 1.15;
+  text-align: center;
+  overflow: hidden;
+}
+/* Les jeux déjà passés s'effacent (le jeu choisi est toujours le premier à gauche) */
+.cinema-thumb-past {
+  opacity: 0;
+  pointer-events: none;
+}
+.cinema-thumb-big {
+  width: var(--thumb-big);
+  height: var(--thumb-big);
+  border-radius: 2.3vh;
+}
+.cinema-thumb-focus {
+  box-shadow:
+    var(--cinema-ring),
+    0 1vh 3vh rgba(0, 0, 0, 0.55);
+}
+.cinema-thumb-state {
+  position: absolute;
+  left: 0.5vh;
+  bottom: 0.5vh;
+  padding: 0.1vh 0.8vh;
+  border-radius: 999px;
+  font-size: clamp(9px, 1.2vh, 13px);
+  font-weight: 600;
+  background: rgba(var(--accent-rgb), 0.92);
+  color: #fff;
+}
+/* Le nom du jeu choisi : à droite de la grande vignette, sous les petites */
+.cinema-strip-title {
+  position: absolute;
+  left: calc(var(--home-x) + var(--thumb-big) + var(--thumb-gap) + 0.3vh);
+  top: calc(var(--thumb) + 1.5vh);
+  margin: 0;
+  max-width: 60vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: clamp(14px, 2.35vh, 26px);
+  font-weight: 500;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.75);
+  animation: cinema-fade 0.22s ease-out 0.1s backwards;
+}
+.cinema-empty {
+  position: absolute;
+  left: var(--home-x);
+  top: 14vh;
+  margin: 0;
+  color: var(--muted);
+  font-size: clamp(13px, 1.9vh, 20px);
+}
+
+/* --- En bas à gauche : le jeu choisi (logo, infos, Jouer) : revient en fondu APRÈS l'image --- */
+.cinema-info {
+  position: absolute;
+  left: var(--home-x);
+  bottom: 10vh;
+  max-width: 44vw;
+  animation: cinema-fade 0.34s ease-out 0.5s backwards;
+  transition:
+    opacity 0.3s var(--ease-soft),
+    transform 0.5s var(--ease-soft);
+}
+.cinema-logo {
+  display: block;
+  max-width: 30vw;
+  max-height: 19vh;
+  object-fit: contain;
+  object-position: left bottom;
+  filter: drop-shadow(0 4px 18px rgba(0, 0, 0, 0.6));
+}
+.cinema-name {
+  margin: 0;
+  font-size: clamp(28px, 6.4vh, 76px);
+  font-weight: 650;
+  line-height: 1.05;
+  text-shadow: 0 4px 24px rgba(0, 0, 0, 0.65);
+}
+.cinema-meta {
+  margin: 2vh 0 2.8vh;
+  font-size: clamp(13px, 1.9vh, 21px);
+  color: rgba(255, 255, 255, 0.85);
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.75);
+}
+.cinema-actions {
+  display: flex;
+  align-items: center;
+  gap: 1.8vh;
+}
+/* Le bouton Jouer : une pilule claire, texte sombre, dans son cadre */
+.cinema-play {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.2vh;
+  min-width: 25vh;
+  height: 6.4vh;
+  min-height: 40px;
+  padding: 0 4vh;
+  border: 0;
+  border-radius: 999px;
+  background: var(--text);
+  color: var(--bg);
+  --glyph-cut: var(--text);
+  font: inherit;
+  font-size: clamp(15px, 2.4vh, 26px);
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow:
+    var(--cinema-ring),
+    0 1vh 3vh rgba(0, 0, 0, 0.45);
+  transition:
+    transform 0.2s var(--ease-soft),
+    filter 0.2s;
+}
+.cinema-play:hover {
+  transform: scale(1.03);
+  filter: brightness(1.08);
+}
+/* Jouer choisi à la manette : il grossit un peu, dans une lueur */
+.cinema-play.cinema-focus {
+  transform: scale(1.06);
+  box-shadow:
+    var(--cinema-ring),
+    0 0 4vh rgba(var(--accent-rgb), 0.7),
+    0 1vh 3vh rgba(0, 0, 0, 0.45);
+}
+/* (le cadre clair n'est sur Jouer que s'il est choisi, ou si rien d'autre ne l'est sous le jeu) */
+.cinema-actions:has(.cinema-more.cinema-focus) .cinema-play {
+  box-shadow: 0 1vh 3vh rgba(0, 0, 0, 0.45);
+}
+/* « ⋯ » : la fiche du jeu */
+.cinema-more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6vh;
+  width: 6.4vh;
+  height: 6.4vh;
+  min-width: 40px;
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(var(--glass-rgb), 0.55);
+  backdrop-filter: blur(14px);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+  cursor: pointer;
+  transition:
+    background 0.2s,
+    box-shadow 0.2s;
+}
+.cinema-more span {
+  width: 0.7vh;
+  height: 0.7vh;
+  min-width: 4px;
+  min-height: 4px;
+  border-radius: 50%;
+  background: var(--text);
+}
+.cinema-more:hover,
+.cinema-more.cinema-focus {
+  background: rgba(255, 255, 255, 0.16);
+  box-shadow: 0 0 0 2px var(--text);
+}
+
+/* --- En bas à droite : la petite carte du jeu, qui arrive en dernier --- */
+.cinema-card {
+  position: absolute;
+  right: 2.6vw;
+  bottom: 10vh;
+  display: flex;
+  gap: 4vh;
+  padding: 2vh 2.8vh;
+  border-radius: 1.8vh;
+  background: rgba(var(--glass-rgb), 0.5);
+  backdrop-filter: blur(18px);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+  animation: cinema-card-in 0.5s var(--ease-soft) 1.25s backwards;
+  transition: opacity 0.3s var(--ease-soft);
+}
+@keyframes cinema-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(1.2vh);
+  }
+}
+.cinema-card-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6vh;
+  white-space: nowrap;
+}
+.cinema-card-label {
+  font-size: clamp(10px, 1.45vh, 15px);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.62);
+}
+.cinema-card-value {
+  font-size: clamp(14px, 2.4vh, 26px);
+  font-weight: 500;
+}
+
+/* Dans les sections, ou fiche du jeu ouverte : les infos du jeu s'effacent */
+.cinema-down .cinema-info,
+.cinema-down .cinema-card,
+.app.da-cinema.card-open .cinema-info,
+.app.da-cinema.card-open .cinema-card {
+  opacity: 0;
+  pointer-events: none;
+}
+.cinema-down .cinema-info {
+  transform: translateY(-3vh);
+}
+
+/* --- Les sections (mêmes onglets et tuiles que la « Nouvelle DA »), qui montent du bas --- */
+.cinema-sections {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 35vh;
+  opacity: 0;
+  transform: translateY(9vh);
+  pointer-events: none;
+  transition:
+    opacity 0.35s ease-out,
+    transform 0.55s var(--ease-soft);
+}
+.cinema-down .cinema-sections {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+.cinema .tab-strip {
+  justify-content: flex-start;
+  padding-left: var(--home-x);
+}
+.da-cinema .tab-strip-bar {
+  height: 2px;
+  background: var(--text);
+  box-shadow: none;
+}
+
+/* Ce qui est choisi dans cette DA : un fin cadre clair, pas de halo de couleur */
+.da-cinema .home-tile {
+  border-color: transparent;
+  border-radius: 1.6vh;
+  background: rgba(var(--glass-rgb), 0.5);
+  box-shadow: 0 1vh 3vh rgba(0, 0, 0, 0.35);
+}
+.da-cinema .home-tile-focus {
+  transform: scale(1.04);
+  border-color: transparent;
+  background: rgba(255, 255, 255, 0.1);
+  box-shadow:
+    var(--cinema-ring),
+    0 1.6vh 4vh rgba(0, 0, 0, 0.5);
+}
+.da-cinema .cover-card-focus {
+  transform: scale(1.05);
+  box-shadow:
+    var(--cinema-ring),
+    0 16px 40px rgba(0, 0, 0, 0.55);
+}
+.da-cinema .cover-card-focus::after {
+  border-color: transparent;
+}
+.da-cinema .library-search.pad-focus,
+.da-cinema .library-choice.pad-focus,
+.da-cinema .library-search:focus-within {
+  border-color: transparent;
+  box-shadow: var(--cinema-ring);
+}

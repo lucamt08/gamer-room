@@ -1,34 +1,99 @@
-// Onglet « Apparence » des Paramètres : style du hub (DA d'origine ou nouvelle DA), palette de couleurs et
-// fond lampe à lave (normal, ralenti, fixe).
-// La palette s'applique tout de suite pour la voir en vrai ; elle n'est gardée qu'avec « Enregistrer »
-// (sinon SettingsPanel remet l'ancienne en se fermant).
+// Onglet « Apparence » des Paramètres : style du hub (DA d'origine, nouvelle DA, Cinéma ou Pop), le FOND de la DA
+// choisie (chaque DA a ses propres fonds), la palette de couleurs, et ce qui bouge en fond (lampe à lave de la DA
+// d'origine, avec sa case « Grain » ; poussières de lumière de la DA Cinéma).
+// La palette et le fond s'appliquent tout de suite pour les voir en vrai ; ils ne sont gardés qu'avec
+// « Enregistrer » (sinon SettingsPanel remet les anciens en se fermant).
 import type { Settings } from '@shared/types'
 import { PALETTES } from '../theme/palettes'
 import { applyPalette } from '../theme/theme'
 
 interface Props {
-  palette: string
-  motion: Settings['backgroundMotion']
-  homeStyle: Settings['homeStyle']
+  settings: Settings
   onChange: (patch: Partial<Settings>) => void
 }
 
 const MOTIONS: { id: Settings['backgroundMotion']; label: string; hint: string }[] = [
-  { id: 'normal', label: 'Animé', hint: 'La lave bouge en continu.' },
+  { id: 'normal', label: 'Animé', hint: 'Ça bouge en continu.' },
   { id: 'slow', label: 'Ralenti', hint: 'Plus lent et plus léger pour la carte graphique.' },
   { id: 'still', label: 'Fixe', hint: 'Une image immobile : le plus économe.' }
 ]
 
 const STYLES: { id: Settings['homeStyle']; label: string; hint: string }[] = [
   { id: 'classic', label: 'Gamer Room (original)', hint: "L'étagère en 3D, la lampe à lave et le menu rapide." },
-  { id: 'console', label: 'Nouvelle DA (test)', hint: 'Un accueil de console : jaquettes plates, sections, fiche en carte.' }
+  { id: 'console', label: 'Nouvelle DA (test)', hint: 'Un accueil de console : jaquettes plates, sections, fiche en carte.' },
+  {
+    id: 'cinema',
+    label: 'Cinéma (test)',
+    hint: 'Le jeu choisi en plein écran comme une affiche, un bandeau de vignettes, des sons feutrés.'
+  },
+  {
+    id: 'pop',
+    label: 'Pop (test)',
+    hint: 'Un fond uni, de grandes tuiles carrées, une barre de boutons ronds, des petits sons clairs.'
+  }
 ]
 
-export default function AppearanceSettings({ palette, motion, homeStyle, onChange }: Props) {
+/** Un fond au choix : son identifiant (settings.json), son nom et une phrase qui le décrit. */
+interface BackgroundChoice {
+  id: string
+  label: string
+  hint: string
+}
+
+/**
+ * Les fonds de chaque DA de test : le réglage où le choix est rangé, et les choix. Leur petit aperçu est dessiné
+ * en CSS (theme/da-windows.css, classes « look-preview-<DA>-<fond> ») avec les couleurs de la palette.
+ * Pour ajouter un fond : une ligne ici, sa valeur dans shared/types.ts, son aperçu et son style (classe « bg-<id> »
+ * posée sur <html> par theme/look.ts).
+ */
+const BACKGROUNDS: Partial<
+  Record<
+    Settings['homeStyle'],
+    { key: 'consoleBackground' | 'cinemaBackground' | 'popBackground'; title: string; choices: BackgroundChoice[] }
+  >
+> = {
+  console: {
+    key: 'consoleBackground',
+    title: 'Fond de la « Nouvelle DA »',
+    choices: [
+      { id: 'gradient', label: 'Dégradé', hint: 'Sombre, éclairé dans les coins par les deux couleurs de la palette.' },
+      { id: 'dark', label: 'Sombre', hint: 'Presque noir, sans couleur : seule la grande image du jeu ressort.' }
+    ]
+  },
+  cinema: {
+    key: 'cinemaBackground',
+    title: 'Fond de « Cinéma »',
+    choices: [
+      { id: 'poster', label: 'Affiche', hint: 'La grande image du jeu choisi, nette, sur tout l’écran.' },
+      { id: 'blurred', label: 'Affiche floue', hint: 'La jaquette du jeu, floutée : des couleurs, sans détails. Plus calme.' },
+      { id: 'dark', label: 'Salle obscure', hint: 'Pas d’image : le noir, un faisceau de lumière et les poussières.' }
+    ]
+  },
+  pop: {
+    key: 'popBackground',
+    title: 'Fond de « Pop »',
+    choices: [
+      { id: 'dark', label: 'Sombre', hint: 'Un fond uni et sombre, teinté par la palette.' },
+      { id: 'light', label: 'Blanc', hint: 'Un fond blanc, avec les textes en foncé.' },
+      { id: 'color', label: 'Couleur', hint: 'Un fond uni de la couleur de la palette.' },
+      { id: 'gradient', label: 'Dégradé', hint: 'Un dégradé entre les deux couleurs de la palette.' }
+    ]
+  }
+}
+
+export default function AppearanceSettings({ settings, onChange }: Props) {
+  const { palette, homeStyle } = settings
+  const motion = settings.backgroundMotion
+  const backgrounds = BACKGROUNDS[homeStyle]
+  const background = backgrounds ? settings[backgrounds.key] : ''
+  // Ce qui bouge en fond : la lampe à lave (DA d'origine) ou les poussières de lumière (DA Cinéma). Les autres DA
+  // ont un fond immobile : pas de réglage à montrer.
+  const motionTitle = homeStyle === 'classic' ? 'Fond lampe à lave' : homeStyle === 'cinema' ? 'Poussières de lumière' : null
+
   return (
     <>
       <h3 className="form-section">Style du hub</h3>
-      <div className="tabs" role="radiogroup" aria-label="Style du hub">
+      <div className="tabs tabs-wrap" role="radiogroup" aria-label="Style du hub">
         {STYLES.map((s) => (
           <button
             key={s.id}
@@ -43,6 +108,42 @@ export default function AppearanceSettings({ palette, motion, homeStyle, onChang
         ))}
       </div>
       <p className="hint">{STYLES.find((s) => s.id === homeStyle)?.hint} Le hub se recharge quand tu enregistres.</p>
+
+      {/* Le fond de la DA choisie (chaque DA a les siens) */}
+      {backgrounds && (
+        <>
+          <h3 className="form-section">{backgrounds.title}</h3>
+          <div className="palette-list" role="radiogroup" aria-label={backgrounds.title}>
+            {backgrounds.choices.map((choice) => (
+              <button
+                key={choice.id}
+                type="button"
+                role="radio"
+                aria-checked={background === choice.id}
+                className={`palette-card${background === choice.id ? ' palette-card-active' : ''}`}
+                onClick={() => onChange({ [backgrounds.key]: choice.id } as Partial<Settings>)}
+              >
+                <span className={`look-preview look-preview-${homeStyle}-${choice.id}`} aria-hidden="true">
+                  <span />
+                </span>
+                {choice.label}
+              </button>
+            ))}
+          </div>
+          <p className="hint">{backgrounds.choices.find((c) => c.id === background)?.hint}</p>
+        </>
+      )}
+
+      {homeStyle === 'cinema' && (
+        <label className="checkbox">
+          <input
+            type="checkbox"
+            checked={settings.homeAmbience}
+            onChange={(e) => onChange({ homeAmbience: e.target.checked })}
+          />
+          Ambiance sonore : une nappe très douce sur l'accueil (son volume suit celui du « clic », onglet Général)
+        </label>
+      )}
 
       <h3 className="form-section">Palette</h3>
       <div className="palette-list" role="radiogroup" aria-label="Palette">
@@ -68,24 +169,36 @@ export default function AppearanceSettings({ palette, motion, homeStyle, onChang
         ))}
       </div>
 
-      <h3 className="form-section">Fond lampe à lave</h3>
-      <div className="tabs" role="radiogroup" aria-label="Fond lampe à lave">
-        {MOTIONS.map((m) => (
-          <button
-            key={m.id}
-            type="button"
-            role="radio"
-            aria-checked={motion === m.id}
-            className={`tab${motion === m.id ? ' tab-active' : ''}`}
-            onClick={() => onChange({ backgroundMotion: m.id })}
-          >
-            {m.label}
-          </button>
-        ))}
-      </div>
-      <p className="hint">
-        {MOTIONS.find((m) => m.id === motion)?.hint} La lave s'arrête toute seule pendant les parties.
-      </p>
+      {motionTitle && (
+        <>
+          <h3 className="form-section">{motionTitle}</h3>
+          <div className="tabs" role="radiogroup" aria-label={motionTitle}>
+            {MOTIONS.map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                role="radio"
+                aria-checked={motion === m.id}
+                className={`tab${motion === m.id ? ' tab-active' : ''}`}
+                onClick={() => onChange({ backgroundMotion: m.id })}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+          <p className="hint">
+            {MOTIONS.find((m) => m.id === motion)?.hint}
+            {homeStyle === 'classic' && ' La lave s’arrête toute seule pendant les parties.'}
+          </p>
+        </>
+      )}
+
+      {homeStyle === 'classic' && (
+        <label className="checkbox">
+          <input type="checkbox" checked={settings.filmGrain} onChange={(e) => onChange({ filmGrain: e.target.checked })} />
+          Grain : un grain très léger et des coins d'écran un peu assombris, par-dessus la lave et les jeux
+        </label>
+      )}
     </>
   )
 }

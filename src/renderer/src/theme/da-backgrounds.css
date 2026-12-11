@@ -1,0 +1,186 @@
+/* ---------- Les fonds des DA de test (« Nouvelle DA », « Cinéma », « Pop ») ----------
+   Chaque DA a plusieurs fonds au choix (Paramètres → Apparence). Le choix arrive ici par deux classes posées sur
+   <html> par theme/look.ts : « da-<DA> » et « bg-<fond> ». Le fond lui-même est rangé dans la variable
+   --da-background : le hub (.console-background, .cinema-background, .pop-background) ET le rideau
+   (.curtain-da-background, voir da-curtain.css) dessinent la même chose, sans rien recopier.
+   Couleurs : toujours celles de la palette. Seul le blanc du fond « Blanc » de Pop est écrit tel quel (c'est le
+   but de ce fond), légèrement teinté par la palette. */
+
+/* --- Nouvelle DA --- */
+/* Dégradé : sombre, éclairé en bas à gauche et à droite par les deux couleurs de la palette */
+html.da-console {
+  --da-background:
+    radial-gradient(70% 85% at 0% 100%, rgba(var(--accent-rgb), 0.32), transparent 70%),
+    radial-gradient(60% 80% at 100% 65%, rgba(var(--accent-2-rgb), 0.3), transparent 70%),
+    linear-gradient(180deg, rgba(0, 0, 0, 0.35), transparent 45%), var(--bg);
+}
+/* Sombre : presque noir, à peine teinté */
+html.da-console.bg-dark {
+  --da-background:
+    radial-gradient(90% 80% at 50% 110%, rgba(var(--accent-rgb), 0.07), transparent 70%),
+    color-mix(in srgb, var(--bg) 45%, #000);
+}
+
+/* --- Cinéma --- */
+/* (derrière l'affiche : sombre, traversé par un faisceau de lumière qui tombe d'en haut à gauche) */
+html.da-cinema {
+  --da-background:
+    linear-gradient(118deg, rgba(var(--accent-rgb), 0.26) 0%, rgba(var(--accent-rgb), 0.08) 24%, transparent 48%),
+    radial-gradient(55% 70% at 0% 0%, rgba(var(--accent-rgb), 0.24), transparent 70%),
+    radial-gradient(70% 80% at 100% 100%, rgba(var(--accent-2-rgb), 0.18), transparent 70%), var(--bg);
+}
+/* Salle obscure : pas d'image, c'est le faisceau qu'on regarde : plus net, sur un noir plus profond */
+html.da-cinema.bg-dark {
+  --da-background:
+    linear-gradient(118deg, rgba(var(--accent-rgb), 0.38) 0%, rgba(var(--accent-rgb), 0.12) 26%, transparent 52%),
+    radial-gradient(45% 60% at 0% 0%, rgba(var(--accent-rgb), 0.34), transparent 70%),
+    radial-gradient(60% 70% at 100% 100%, rgba(var(--accent-2-rgb), 0.14), transparent 70%),
+    color-mix(in srgb, var(--bg) 55%, #000);
+}
+/* Affiche floue : la jaquette floutée est déjà au format de l'écran (blurredCover.ts) : étirée telle quelle */
+html.da-cinema.bg-blurred .da-cinema .home-backdrop-image {
+  background-size: 100% 100%;
+  background-position: center;
+}
+
+/* --- Pop --- */
+/* Sombre : une seule couleur, tirée du verre de la palette */
+html.da-pop {
+  --da-background: color-mix(in srgb, rgb(var(--glass-rgb)) 58%, #000);
+}
+/* Couleur : la couleur de la palette, un peu foncée (les textes clairs restent lisibles dessus) */
+html.da-pop.bg-color {
+  --da-background: color-mix(in srgb, var(--accent) 64%, var(--bg));
+}
+/* Dégradé : d'une couleur de la palette à l'autre */
+html.da-pop.bg-gradient {
+  --da-background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--accent) 72%, var(--bg)),
+    color-mix(in srgb, var(--accent-2) 72%, var(--bg))
+  );
+}
+/* Blanc : fond clair. --da-ink = l'encre des textes posés dessus (la couleur sombre de la palette). */
+html.da-pop.bg-light {
+  --da-background: color-mix(in srgb, var(--accent) 5%, white);
+  --da-ink: color-mix(in srgb, var(--bg) 92%, #000);
+  /* (le clair du texte d'origine, gardé de côté : les jaquettes, sombres, le reprennent sur la page blanche) */
+  --da-light-text: var(--text);
+}
+
+.console-background,
+.cinema-background,
+.pop-background,
+.curtain-da-background {
+  background: var(--da-background, var(--bg));
+}
+
+/* ---------- Pop sur un fond de couleur ou en dégradé ----------
+   Ce qui était coloré (noms, cadre, ronds de la barre) ne se verrait plus sur un fond de la même couleur : tout
+   passe au clair du texte. */
+html.da-pop.bg-color .app.da-pop,
+html.da-pop.bg-gradient .app.da-pop {
+  --pop-ring: linear-gradient(90deg, var(--text), color-mix(in srgb, var(--text) 45%, transparent), var(--text));
+}
+html.da-pop.bg-color .pop-tile-label,
+html.da-pop.bg-gradient .pop-tile-label,
+html.da-pop.bg-color .pop-dock-label,
+html.da-pop.bg-gradient .pop-dock-label {
+  color: var(--text);
+}
+html.da-pop.bg-color .pop-dock-btn,
+html.da-pop.bg-gradient .pop-dock-btn {
+  background: color-mix(in srgb, var(--text) 20%, transparent);
+}
+html.da-pop.bg-color .pop-dock-btn:nth-child(even),
+html.da-pop.bg-gradient .pop-dock-btn:nth-child(even) {
+  background: color-mix(in srgb, var(--text) 30%, transparent);
+}
+html.da-pop.bg-color .pop-tile-state,
+html.da-pop.bg-gradient .pop-tile-state {
+  background: var(--bg);
+}
+html.da-pop.bg-color .da-pop .library-page-head,
+html.da-pop.bg-gradient .da-pop .library-page-head {
+  background: none;
+}
+
+/* ---------- Pop sur fond blanc ----------
+   Les textes posés sur le fond passent à l'encre (--da-ink). Les fenêtres (Paramètres, fiche du jeu…) restent
+   sombres : elles gardent leurs textes clairs. */
+html.da-pop.bg-light .home.pop,
+html.da-pop.bg-light .da-pop .library-page,
+html.da-pop.bg-light .da-pop .control-hints-corner {
+  --text: var(--da-ink);
+  --muted: color-mix(in srgb, var(--da-ink) 60%, transparent);
+  color: var(--da-ink);
+}
+/* Les noms en couleur : un peu plus foncés, pour rester lisibles sur du blanc */
+html.da-pop.bg-light .pop-tile-label,
+html.da-pop.bg-light .pop-dock-label {
+  color: color-mix(in srgb, var(--accent) 78%, var(--bg));
+}
+/* Les formes claires « posées » sur le sombre deviennent des formes sombres très légères */
+html.da-pop.bg-light .pop-tile-face {
+  background: rgba(var(--glass-rgb), 0.1);
+  box-shadow: 0 1vh 2.6vh rgba(var(--glass-rgb), 0.28);
+}
+html.da-pop.bg-light .pop-tile-empty {
+  background: rgba(var(--glass-rgb), 0.06);
+  box-shadow: inset 0 0 0 1px rgba(var(--glass-rgb), 0.07);
+}
+html.da-pop.bg-light .pop-tile-round .pop-tile-face,
+html.da-pop.bg-light .pop-dock {
+  background: rgba(var(--glass-rgb), 0.09);
+  box-shadow: inset 0 0 0 1px rgba(var(--glass-rgb), 0.08);
+}
+html.da-pop.bg-light .pop-footer-line,
+html.da-pop.bg-light .pop .status-pill-sep {
+  background: rgba(var(--glass-rgb), 0.22);
+}
+html.da-pop.bg-light .pop .status-pill-btn:hover,
+html.da-pop.bg-light .pop .status-pill-focus {
+  background: rgba(var(--glass-rgb), 0.12);
+}
+/* La légende des contrôles : plus de halo sombre derrière (il salirait le blanc) */
+html.da-pop.bg-light .da-pop .control-hints-corner {
+  --glyph-cut: var(--da-background);
+  text-shadow: none;
+  opacity: 1;
+}
+html.da-pop.bg-light .da-pop .control-hints-corner .pad-glyph {
+  filter: none;
+}
+html.da-pop.bg-light .da-pop .control-hints-corner .key-cap {
+  border-color: rgba(var(--glass-rgb), 0.5);
+  background: rgba(var(--glass-rgb), 0.06);
+  box-shadow: none;
+  color: var(--da-ink);
+}
+/* La page « Tous les jeux » : l'en-tête qui cache les jaquettes en défilant prend la couleur du fond */
+html.da-pop.bg-light .da-pop .library-page-head {
+  background: linear-gradient(var(--da-background) 70%, transparent);
+}
+html.da-pop.bg-light .da-pop .library-page .tab-strip-tab {
+  color: color-mix(in srgb, var(--da-ink) 62%, transparent);
+}
+html.da-pop.bg-light .da-pop .library-page .tab-strip-tab:hover,
+html.da-pop.bg-light .da-pop .library-page .tab-strip-active {
+  color: var(--da-ink);
+}
+html.da-pop.bg-light .da-pop .library-search input::-webkit-search-cancel-button {
+  filter: none;
+}
+/* Une jaquette garde ses textes clairs (elle est sombre, même sur la page blanche) */
+html.da-pop.bg-light .da-pop .library-page .cover-card {
+  --text: var(--da-light-text);
+  color: var(--da-light-text);
+}
+/* Sur la page « Tous les jeux », la légende passe PAR-DESSUS des jaquettes (sombres) : elle se pose sur une pastille
+   de la couleur du fond, pour rester lisible partout */
+html.da-pop.bg-light .da-pop:has(> .library-page) > .control-hints-corner {
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: var(--da-background);
+  box-shadow: 0 2px 12px rgba(var(--glass-rgb), 0.25);
+}

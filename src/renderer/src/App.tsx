@@ -38,6 +38,7 @@ import { handleModalNav } from './input/focusNav'
 import { cleanError } from './utils'
 import { playTick } from './sound'
 import LavaBackground from './lava/LavaBackground'
+import FilmGrain, { setFilmGrain } from './lava/FilmGrain'
 import LaunchBlack, { useLaunchSteps, type LaunchKind } from './components/LaunchBlack'
 import type { LavaMotion } from './lava/LavaRenderer'
 import { applyPalette } from './theme/theme'
@@ -213,6 +214,7 @@ export default function App() {
     setLibraryIds(settings.libraries)
     applyPalette(settings.palette)
     setLavaMotion(settings.backgroundMotion)
+    setFilmGrain(settings.filmGrain)
   }
 
   /** Remplace un jeu dans la liste (après modification). */
@@ -1082,6 +1084,9 @@ export default function App() {
         disperse={launchSteps.disperse}
         disperseMs={launchKind === 'resume' ? RESUME_TIMELINE.DISPERSE_MS : LAUNCH_TIMELINE.DISPERSE_MS}
       />
+      {/* Un grain très léger et des coins assombris, par-dessus la lave ET les cartes : la même « matière ».
+          En option (Paramètres → Apparence) : il ne se voit que si la case est cochée (voir FilmGrain.tsx) */}
+      <FilmGrain />
       {launchSteps.black && (
         <LaunchBlack durationMs={launchKind === 'resume' ? RESUME_TIMELINE.BLACK_MS : LAUNCH_TIMELINE.BLACK_MS} />
       )}

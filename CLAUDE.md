@@ -239,6 +239,22 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   WebGL (`shelf3d/`). `cover://` (`covers.ts`) envoie `Access-Control-Allow-Origin` (textures). `force_high_performance_gpu`
   (`index.ts`) choisit la carte graphique la plus puissante. Ressort du carrousel : raideur plafonnée
   (`MAX_SPRING_SPEED`), et dans le mur il ne défile pas (sinon position `NaN` → plus aucune boîte, `mur-de-jaquettes.md`).
+  Étagère et lave se parlent par `lava/lavaLink.ts` (`docs/decisions/0026-…`) : petite photo de la lave pour
+  éclairer les cartes (`cardLight.ts`), lue SANS attendre la carte graphique (jamais de lecture directe : à-coups) ;
+  lueur du jeu choisi faite par la lave ; en fond « Fixe », prévenir la lave (`notifyLava`) quand la lueur change.
+  Lumière volontairement DOUCE (plus forte = « discothèque ») ; grain commun (`FilmGrain.tsx`, option
+  `filmGrain`) fixe et sans `mix-blend-mode` ; pas de lave DEVANT les cartes (essayée, refusée par Isaac).
+- **DA de test** (`docs/fonctionnalites/da-cinema-et-pop.md`) : `AppConsole.tsx` sert à trois DA (`variant` :
+  « Nouvelle DA », « Cinéma », « Pop ») : tout changement s'y vérifie dans les trois. Les styles d'une DA commencent
+  toujours par `.da-<nom>`. Inspirées de menus de consoles, JAMAIS copiées : aucun logo, icône, police ni son
+  d'origine, les sons sont calculés (`home/synth.ts`, `docs/decisions/0024-…`). Animation avec délai sur un élément
+  qui doit pouvoir s'effacer ensuite : `backwards`, jamais `both`.
+  La DA et son fond = deux classes sur `<html>` (`da-…`, `bg-…`, `theme/look.ts`), notées dans `localStorage` pour le
+  RIDEAU (autre fenêtre) : jamais de lave dans une DA de test, écran de chargement `DaLoadingScreen.tsx`, à vérifier
+  dans les trois DA. Hub → rideau toujours sur le noir absolu ; sorties / retours du hub dans `theme/da-transitions.css`
+  (ils prennent les `::before` / `::after` de `.app.home-app`). Fond blanc de Pop : `var(--text)` / `var(--muted)`
+  pour tout ce qui est posé sur le fond, jamais un blanc en dur (`docs/decisions/0025-…`). Tout bouton de l'accueil
+  doit être atteignable à la manette (`HomeZone`, `topButtons` dans `AppConsole.tsx`).
 - **Processus principal = souris et clavier** : tant qu'il est occupé, l'interface ne reçoit plus rien. Dans ce qui
   tourne en boucle, jamais de commande bloquante (`execFileSync`, `reg query … /s`) : versions `…Async` de
   `pcGames/registry.ts`.

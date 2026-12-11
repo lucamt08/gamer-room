@@ -7,41 +7,15 @@
 // chacune avec sa rangée de tuiles (TileRow). LB / RB changent de section, « haut » remonte à la rangée.
 // La navigation elle-même est dans App.tsx (onAction) : ce composant ne fait qu'afficher.
 
-import type { Game, InstallProgress } from '@shared/types'
 import CoverRow from './CoverRow'
 import TabStrip from './TabStrip'
 import TileRow from './TileRow'
 import StatusPill from './StatusPill'
-import type { Section } from './sections'
-import type { Showcase } from './useShowcase'
+import type { HomeProps } from './homeProps'
 import './home.css'
 
-interface Props {
-  games: Game[]
-  /** Jeu choisi dans la rangée. */
-  rowIndex: number
-  /** Où est le cadre : la rangée de jaquettes, ou les tuiles des sections. */
-  zone: 'row' | 'sections'
-  showcase: Showcase
-  /** Le jeu choisi (son nom s'affiche tant que son logo n'est pas connu). */
-  game: Game | undefined
-  sections: Section[]
-  sectionIndex: number
-  tileIndex: number
-  padUi: boolean
-  playingId: string | null
-  installProgress: InstallProgress
-  onPickGame: (index: number) => void
-  onPickSection: (index: number) => void
-  onPickTile: (index: number) => void
-  /** Molette, clic sur ⌄ : descendre aux sections (true) ou remonter à la rangée (false). */
-  onScrollTo: (down: boolean) => void
-  onSearch: () => void
-  onSound: () => void
-  onFullscreen: () => void
-}
-
-export default function Home(props: Props) {
+// (ce que l'accueil reçoit est décrit dans homeProps.ts : les trois DA d'AppConsole.tsx reçoivent la même chose)
+export default function Home(props: HomeProps) {
   const { zone, game, showcase, sections } = props
   const down = zone === 'sections'
   const section = sections[props.sectionIndex] ?? sections[0]
@@ -53,7 +27,12 @@ export default function Home(props: Props) {
         if (Math.abs(e.deltaY) > 20) props.onScrollTo(e.deltaY > 0)
       }}
     >
-      <StatusPill onSearch={props.onSearch} onSound={props.onSound} onFullscreen={props.onFullscreen} />
+      <StatusPill
+        onSearch={props.onSearch}
+        onSound={props.onSound}
+        onFullscreen={props.onFullscreen}
+        focus={zone === 'top' ? props.topIndex : -1}
+      />
 
       {/* Le jeu choisi : son logo (ou son nom), et la ligne d'infos */}
       <header className="home-showcase" key={game?.id ?? 'none'}>
@@ -71,7 +50,7 @@ export default function Home(props: Props) {
         {props.games.length > 0 ? (
           <CoverRow
             games={props.games}
-            focus={down ? -1 : props.rowIndex}
+            focus={zone === 'row' ? props.rowIndex : -1}
             anchor={props.rowIndex}
             playingId={props.playingId}
             installProgress={props.installProgress}

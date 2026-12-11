@@ -1,0 +1,284 @@
+/* ---------- Les transitions du hub dans les DA de test : lancer un jeu, le reprendre, revenir ----------
+   AppConsole.tsx pose trois classes sur <html> (comme la DA d'origine, voir le haut de styles.css) :
+    - « launching »     : on vient de lancer un jeu, l'interface s'en va ;
+    - « resume-out »    : « Reprendre le jeu », pareil en plus court ;
+    - « launch-return » : le hub revient (fin de partie, bouton Xbox / PS).
+   La règle de base (styles.css) efface TOUT d'un bloc, fond compris. Ici chaque DA a sa propre sortie et sa propre
+   entrée, qui vont avec son rideau (da-curtain.css) :
+    - Cinéma : deux bandes noires se referment sur l'affiche (et le rideau s'ouvre ensuite par une fente : l'inverse) ;
+    - Pop : les tuiles s'en vont, celle du jeu reste, et le noir se referme en rond sur elle (le rideau s'ouvre en rond) ;
+    - Nouvelle DA : l'interface s'efface sur son dégradé.
+   Le noir absolu de la fin (LaunchBlack.tsx) arrive par-dessus dans tous les cas, aux heures de
+   shared/launchTimeline.ts : lancement, noir à 2,15 s ; reprise, noir à 1,15 s. Tout ce qui est ici finit AVANT.
+   Jamais de flou sur tout l'écran (trop lourd pendant une animation). */
+
+/* ================= Nouvelle DA ================= */
+/* Le fond reste : l'interface s'efface SUR lui (et pas sur le fond vide de la page) */
+html.da-console.launching .app.home-app > .console-background,
+html.da-console.resume-out .app.home-app > .console-background {
+  opacity: 1;
+  filter: none;
+  transform: none;
+  transition: none;
+}
+html.da-console.launch-return .app.home-app > .console-background {
+  animation: none;
+}
+
+/* ================= Cinéma ================= */
+/* --- Sortie : l'interface s'efface, l'affiche avance doucement, les bandes noires se referment --- */
+html.da-cinema.launching .app.home-app > *,
+html.da-cinema.resume-out .app.home-app > * {
+  filter: none;
+  transform: none;
+  transition: opacity 0.45s ease-in;
+}
+html.da-cinema.launching .app.home-app > .cinema-background,
+html.da-cinema.launching .app.home-app > .cinema-dust,
+html.da-cinema.resume-out .app.home-app > .cinema-background,
+html.da-cinema.resume-out .app.home-app > .cinema-dust {
+  opacity: 1;
+  transition: none;
+}
+html.da-cinema.launching .app.home-app > .home-backdrop:not(.home-backdrop-hidden),
+html.da-cinema.resume-out .app.home-app > .home-backdrop:not(.home-backdrop-hidden) {
+  opacity: 1;
+  transform: scale(1.07);
+  transition: transform 2.4s cubic-bezier(0.3, 0, 0.3, 1);
+}
+/* Les deux bandes noires (haut et bas de l'écran) : absentes en temps normal */
+html.da-cinema.launching .app.home-app::before,
+html.da-cinema.launching .app.home-app::after,
+html.da-cinema.resume-out .app.home-app::before,
+html.da-cinema.resume-out .app.home-app::after,
+html.da-cinema.launch-return .app.home-app::before,
+html.da-cinema.launch-return .app.home-app::after {
+  content: '';
+  position: fixed;
+  left: 0;
+  right: 0;
+  z-index: 65;
+  height: 50.5%; /* (un peu plus de la moitié : pas de ligne de lumière au milieu une fois fermées) */
+  background: #000; /* noir absolu : le même que LaunchBlack et que le début du rideau */
+  pointer-events: none;
+}
+html.da-cinema .app.home-app::before {
+  top: 0;
+}
+html.da-cinema .app.home-app::after {
+  bottom: 0;
+}
+html.da-cinema.launching .app.home-app::before {
+  animation: da-cinema-bar-top 0.85s cubic-bezier(0.65, 0, 0.35, 1) 1.25s both;
+}
+html.da-cinema.launching .app.home-app::after {
+  animation: da-cinema-bar-bottom 0.85s cubic-bezier(0.65, 0, 0.35, 1) 1.25s both;
+}
+html.da-cinema.resume-out .app.home-app::before {
+  animation: da-cinema-bar-top 0.7s cubic-bezier(0.65, 0, 0.35, 1) 0.4s both;
+}
+html.da-cinema.resume-out .app.home-app::after {
+  animation: da-cinema-bar-bottom 0.7s cubic-bezier(0.65, 0, 0.35, 1) 0.4s both;
+}
+@keyframes da-cinema-bar-top {
+  from {
+    transform: translateY(-101%);
+  }
+}
+@keyframes da-cinema-bar-bottom {
+  from {
+    transform: translateY(101%);
+  }
+}
+/* --- Retour : les bandes se rouvrent, puis l'interface arrive morceau par morceau --- */
+/* (au repos elles sont OUVERTES, hors de l'écran : l'animation part de « fermées » et y revient) */
+html.da-cinema.launch-return .app.home-app::before {
+  transform: translateY(-101%);
+  animation: da-cinema-bar-open 0.8s cubic-bezier(0.65, 0, 0.35, 1) 0.1s backwards;
+}
+html.da-cinema.launch-return .app.home-app::after {
+  transform: translateY(101%);
+  animation: da-cinema-bar-open 0.8s cubic-bezier(0.65, 0, 0.35, 1) 0.1s backwards;
+}
+@keyframes da-cinema-bar-open {
+  from {
+    transform: translateY(0);
+  }
+}
+html.da-cinema.launch-return .app.home-app > * {
+  animation: none;
+}
+html.da-cinema.launch-return .app.home-app > .home-backdrop {
+  animation: da-cinema-image-back 1.3s cubic-bezier(0.2, 0.6, 0.3, 1) backwards;
+}
+@keyframes da-cinema-image-back {
+  from {
+    transform: scale(1.07);
+  }
+}
+html.da-cinema.launch-return .cinema-tabs,
+html.da-cinema.launch-return .cinema-top {
+  animation: da-fade-down 0.5s var(--ease-soft) 0.45s backwards;
+}
+html.da-cinema.launch-return .cinema-strip {
+  animation: da-fade-down 0.5s var(--ease-soft) 0.58s backwards;
+}
+html.da-cinema.launch-return .cinema-info {
+  animation: da-fade-up 0.55s var(--ease-soft) 0.72s backwards;
+}
+html.da-cinema.launch-return .cinema-card,
+html.da-cinema.launch-return .cinema-sections,
+html.da-cinema.launch-return .app.home-app > .control-hints-corner,
+html.da-cinema.launch-return .app.home-app > .library-page,
+html.da-cinema.launch-return .app.home-app > .game-card-layer {
+  animation: da-fade-up 0.55s var(--ease-soft) 0.86s backwards;
+}
+@keyframes da-fade-down {
+  from {
+    opacity: 0;
+    transform: translateY(-1.6vh);
+  }
+}
+@keyframes da-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(1.6vh);
+  }
+}
+
+/* ================= Pop ================= */
+/* --- Sortie : tout « s'en va » d'un petit saut en arrière, sauf la tuile du jeu ; puis le noir se referme en rond --- */
+html.da-pop.launching .app.home-app > *,
+html.da-pop.resume-out .app.home-app > * {
+  filter: none;
+  transform: none;
+  transition: opacity 0.3s ease-in;
+}
+html.da-pop.launching .app.home-app > .pop-background,
+html.da-pop.launching .app.home-app > .home.pop,
+html.da-pop.resume-out .app.home-app > .pop-background,
+html.da-pop.resume-out .app.home-app > .home.pop {
+  opacity: 1;
+  transition: none;
+}
+html.da-pop.launching .home.pop .pop-tile:not(.pop-focus),
+html.da-pop.launching .home.pop .pop-dock,
+html.da-pop.launching .home.pop .status-pill,
+html.da-pop.launching .home.pop .pop-footer-line,
+html.da-pop.launching .home.pop .pop-empty,
+html.da-pop.resume-out .home.pop .pop-tile:not(.pop-focus),
+html.da-pop.resume-out .home.pop .pop-dock,
+html.da-pop.resume-out .home.pop .status-pill,
+html.da-pop.resume-out .home.pop .pop-footer-line,
+html.da-pop.resume-out .home.pop .pop-empty {
+  opacity: 0;
+  scale: 0.82;
+  transition:
+    opacity 0.28s ease-in,
+    scale 0.34s cubic-bezier(0.5, -0.5, 0.7, 0.6);
+  pointer-events: none;
+}
+/* (la rangée en retrait quand on était dans la barre : elle revient au premier plan pour le départ) */
+html.da-pop.launching .pop-row,
+html.da-pop.resume-out .pop-row {
+  opacity: 1;
+}
+/* La tuile du jeu : un appui, puis elle bondit et reste en avant */
+html.da-pop.launching .home.pop .pop-tile.pop-focus {
+  animation: da-pop-go 0.75s cubic-bezier(0.3, 1.4, 0.5, 1) 0.15s both;
+}
+html.da-pop.resume-out .home.pop .pop-tile.pop-focus {
+  animation: da-pop-go 0.6s cubic-bezier(0.3, 1.4, 0.5, 1) both;
+}
+@keyframes da-pop-go {
+  0% {
+    scale: 1;
+  }
+  28% {
+    scale: 0.93;
+  }
+  100% {
+    scale: 1.14;
+  }
+}
+/* Le noir qui se referme en rond, sur la tuile du jeu (--iris-x / --iris-y : son milieu, posé par AppConsole.tsx ;
+   sinon le milieu de l'écran). --iris : voir da-curtain.css. */
+html.da-pop.launching .app.home-app::after,
+html.da-pop.resume-out .app.home-app::after,
+html.da-pop.launch-return .app.home-app::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 65;
+  pointer-events: none;
+  /* (100vmax : assez grand pour couvrir tout l'écran même quand le rond part d'une tuile au bord) */
+  background: radial-gradient(
+    circle at var(--iris-x, 50%) var(--iris-y, 50%),
+    transparent calc(var(--iris) * 100vmax - 1px),
+    #000 calc(var(--iris) * 100vmax)
+  );
+}
+html.da-pop.launching .app.home-app::after {
+  animation: da-iris-close 1s cubic-bezier(0.3, 0, 0.6, 1) 1.1s both;
+}
+html.da-pop.resume-out .app.home-app::after {
+  animation: da-iris-close 0.7s cubic-bezier(0.3, 0, 0.6, 1) 0.4s both;
+}
+@keyframes da-iris-close {
+  from {
+    --iris: 1;
+  }
+  to {
+    --iris: 0;
+  }
+}
+/* --- Retour : le noir se rouvre en rond, les tuiles arrivent en « pop » l'une après l'autre, la barre monte --- */
+html.da-pop.launch-return .app.home-app::after {
+  --iris: 1; /* (au repos : grand ouvert, on ne le voit pas) */
+  animation: da-iris-open 0.75s cubic-bezier(0.6, 0, 0.3, 1) 0.05s backwards;
+}
+html.da-pop.launch-return .app.home-app > * {
+  animation: none;
+}
+html.da-pop.launch-return .home.pop .pop-tile {
+  animation: da-pop-in 0.5s cubic-bezier(0.3, 1.5, 0.5, 1) 0.6s backwards;
+}
+html.da-pop.launch-return .home.pop .pop-tile:nth-child(1) {
+  animation-delay: 0.3s;
+}
+html.da-pop.launch-return .home.pop .pop-tile:nth-child(2) {
+  animation-delay: 0.36s;
+}
+html.da-pop.launch-return .home.pop .pop-tile:nth-child(3) {
+  animation-delay: 0.42s;
+}
+html.da-pop.launch-return .home.pop .pop-tile:nth-child(4) {
+  animation-delay: 0.48s;
+}
+html.da-pop.launch-return .home.pop .pop-tile:nth-child(5) {
+  animation-delay: 0.54s;
+}
+@keyframes da-pop-in {
+  from {
+    opacity: 0;
+    scale: 0.6;
+  }
+}
+html.da-pop.launch-return .home.pop .pop-dock {
+  animation: da-pop-dock-in 0.55s cubic-bezier(0.3, 1.4, 0.5, 1) 0.6s backwards;
+}
+@keyframes da-pop-dock-in {
+  from {
+    opacity: 0;
+    translate: 0 6vh;
+  }
+}
+html.da-pop.launch-return .home.pop .status-pill,
+html.da-pop.launch-return .home.pop .pop-footer-line,
+html.da-pop.launch-return .app.home-app > .control-hints-corner {
+  animation: da-loading-fade 0.5s ease-out 0.7s backwards;
+}
+html.da-pop.launch-return .app.home-app > .library-page,
+html.da-pop.launch-return .app.home-app > .game-card-layer {
+  animation: da-pop-in 0.5s cubic-bezier(0.3, 1.3, 0.5, 1) 0.35s backwards;
+}

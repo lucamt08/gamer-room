@@ -16,6 +16,10 @@
 // La couleur dépend donc de la POSITION de la goutte par rapport à l'ampoule, jamais de « quelle goutte c'est ».
 // En plus : le côté tourné vers l'ampoule est plus éclairé, le centre de la goutte (cire épaisse) plus lumineux,
 // une fine lueur autour des gouttes, et la lueur du verre de la lampe (LG) sur les bords.
+//
+// La lueur du jeu choisi (hub seulement, voir lavaLink.ts) : derrière la carte du centre de l'étagère, le liquide
+// s'éclaire aux couleurs de la jaquette, et les gouttes qui passent par là prennent cette couleur. C'est la lave qui
+// fait la lueur (avant : une image floue collée derrière la carte) : la carte a l'air d'être DANS la lampe.
 
 export const LAVA_VERTEX = /* glsl */ `#version 300 es
 in vec2 a;
@@ -31,6 +35,9 @@ uniform float TA;    // force de la teinte du jeu choisi (0 = aucune)
 uniform vec3 C0, C1, C2, C3; // couleurs de la cire, de la plus froide (loin de l'ampoule) à la plus chaude
 uniform vec3 BG, TINT;
 uniform vec3 LG;     // lueur du verre de la lampe (ex. bleu-violet sur une lampe orange)
+uniform vec4 HP;     // carte du jeu choisi : centre (x, y) et demi-taille (z, w), dans le repère de l'écran (uv)
+uniform vec3 HC;     // couleur de sa jaquette
+uniform float HA;    // force de la lueur derrière elle (0 = aucune)
 out vec4 o;
 
 // 6 grosses gouttes. Chacune est un amas de 3 « lobes » de cire (des boules) qui gonflent, se déplacent
@@ -43,6 +50,8 @@ const float K = 0.75;                         // fusion entre deux gouttes qui s
 const vec3 BULB = vec3(0.0, -3.3, 0.6);       // l'ampoule : fixe, juste sous le bas de l'écran, au centre
 const float SPAN = 6.4;                       // trajet d'une goutte : de y = -3.2 (dans l'amas du bas) à +3.2 (dans celui du haut)
 const float POOL_K = 0.5;                     // fusion goutte ↔ amas : une goutte s'étire puis se détache
+
+float HALO;   // part de « couleur de la jaquette » pour le pixel en cours (calculée dans main)
 
 float h(float n) { return fract(sin(n) * 43758.5453); }
 float smin(float a, float b, float k) { float q = max(k - abs(a - b), 0.0) / k; return min(a, b) - q * q * k * 0.25; }
@@ -110,7 +119,8 @@ float heatAt(vec3 p) {
 vec3 waxColor(float heat) {
   float x = clamp(heat, 0.0, 1.0) * 3.0;
   vec3 c = x < 1.0 ? mix(C0, C1, x) : x < 2.0 ? mix(C1, C2, x - 1.0) : mix(C2, C3, x - 2.0);
-  return mix(c, TINT, TA);
+  c = mix(c, TINT, TA);
+  return mix(c, HC, HALO);   // près de la carte du jeu choisi : la cire prend la couleur de la jaquette
 }
 
 // ---------- La paroi de verre de la lampe (on est À L'INTÉRIEUR) ----------
@@ -193,6 +203,7 @@ vec3 shade(vec3 p, vec3 rd) {
   float rim = 1.0 - facing;
   float toBulb = dot(n, normalize(BULB - p)) * 0.5 + 0.5;   // côté tourné vers l'ampoule
   float light = (0.3 + 1.9 * heat) * mix(0.65, 1.25, toBulb) * mix(0.8, 1.25, pow(facing, 1.5));
+  light = light * (1.0 + HALO * 0.2) + HALO * 0.1;   // la goutte s'éclaire en passant derrière la carte
   vec3 col = base * light * (1.0 + E * 0.8);
   // Cire la plus chaude, au centre de la goutte : incandescente (jaune très clair)
   col = mix(col, vec3(2.2, 1.9, 1.3), pow(facing, 6.0) * heat * 0.45);
@@ -206,6 +217,11 @@ vec3 shade(vec3 p, vec3 rd) {
 
 void main() {
   float asp = R.x / R.y;
+  vec2 uv = (2.0 * gl_FragCoord.xy - R) / R.y;
+  // Lueur du jeu choisi : forte derrière la carte, elle s'efface en s'éloignant (ovale, à la forme de la carte)
+  vec2 toCard = (uv - HP.xy) / max(HP.zw, vec2(1e-3));
+  float cardDist = dot(toCard, toCard);
+  HALO = HA * 0.5 * exp(-cardDist * 0.45);   // (douce : plus forte, elle faisait « discothèque »)
   for (int i = 0; i < N; i++) {
     float fi = float(i);
     vec3 c = center(fi, T, asp);
@@ -226,7 +242,6 @@ void main() {
       LR[i * L + j] = size * (0.45 + 0.17 * sin(T * (0.2 + 0.15 * h(seed + 3.0)) + seed * 2.0));
     }
   }
-  vec2 uv = (2.0 * gl_FragCoord.xy - R) / R.y;
   vec3 ro = vec3(0.0, 0.0, 6.0), rd = normalize(vec3(uv, -3.0));
   float px = 2.0 / (3.0 * R.y);   // largeur d'un pixel (vue depuis la caméra, à 1 unité de distance)
   float t = 3.0, dmin = 1e9, tmin = 0.0;
@@ -256,6 +271,8 @@ void main() {
   // Le liquide de la lampe, éclairé par l'ampoule : une lueur douce qui monte du bas
   float heatLiquid = heatAt(vec3(uv * 2.0, 0.0));
   bg += waxColor(heatLiquid) * heatLiquid * 0.035 + LG * 0.004;
+  // Le liquide autour de la carte du jeu choisi : éclairé aux couleurs de sa jaquette (un cœur + un grand voile)
+  bg += HC * HA * (0.13 * exp(-cardDist * 0.5) + 0.045 * exp(-cardDist * 0.12));
   // Minuscules particules en suspension (comme dans une vraie lampe), éclairées selon leur hauteur
   for (int layer = 0; layer < 2; layer++) {
     float fl = float(layer);

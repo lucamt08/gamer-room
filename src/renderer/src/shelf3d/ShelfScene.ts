@@ -8,8 +8,14 @@
 // les fenêtres de l'appli, avec la jaquette posée dedans (dessinée par textures.ts) :
 //  - le jeu sélectionné au centre, de face et agrandi ; les autres de chaque côté, tournés vers le centre,
 //  - la carte du centre flotte, un éclat de brillance la balaie, elle pivote pour suivre la souris,
-//  - une lueur aux couleurs de la jaquette derrière elle, des ombres douces (pas de sol : l'étagère flotte
-//    devant la lampe à lave, voir lava/).
+//  - des ombres douces, teintées par la palette (pas de sol : l'étagère flotte dans la lampe à lave, voir lava/).
+//
+// L'étagère et la lave ne font qu'une image (voir lava/lavaLink.ts) :
+//  - la lave éclaire les cartes : bord en verre, reflet, et « brume » sur les cartes loin du centre (cardLight.ts) ;
+//  - la lueur aux couleurs de la jaquette, derrière la carte du centre, c'est la LAVE qui la fait (on lui dit où
+//    est la carte) ; l'ancienne image floue de la jaquette ne reste qu'en léger renfort ;
+//  - la carte du centre flotte au rythme de la lave (son horloge), les autres ondulent à peine.
+// (Des gouttes de lave qui passaient DEVANT les cartes ont été essayées puis retirées : Isaac n'en a pas voulu.)
 // (Dans le code, une carte s'appelle encore souvent « boîte » : c'était des boîtes de jeu avant.)
 //
 // Unités : 1 unité 3D = 1 pixel d'écran (sur le plan de l'écran), comme le CSS d'avant.
@@ -33,6 +39,8 @@ import {
 import type { Game } from '@shared/types'
 import { cubicBezier, EASE_IN_OUT, EASE_OUT, Tween } from './tween'
 import { LAUNCH_COVER_WIDTH, LAUNCH_OFFSET } from '../launchLayout'
+import { lavaClockRunning, lavaLink, notifyLava } from '../lava/lavaLink'
+import { CardLight } from './cardLight'
 import {
   CARD_RADIUS,
   coverUrl,
@@ -60,6 +68,26 @@ const MAX_TILT_UP_DOWN = 14
 const SHADOW_MARGIN = 150
 /** Pause entre deux cartes préparées en arrière-plan (ms) : la carte graphique n'en reçoit qu'une à la fois. */
 const PREPARE_GAP_MS = 40
+
+/**
+ * Brume : la part du voile sombre des cartes loin du centre qui devient de la couleur de la lave (le reste
+ * assombrit encore un peu la carte). Avant, tout le voile était noir : les cartes du fond avaient l'air éteintes,
+ * posées devant la lave au lieu d'être dedans.
+ */
+const HAZE_AMOUNT = 0.7
+const HAZE_DARK = 0.45
+/** Force de l'ancienne lueur (image floue de la jaquette) quand c'est la lave qui fait la lueur : un léger renfort. */
+const AMBIENT_WITH_LAVA = 0.3
+/** Flottement de la carte du centre (px) et légère ondulation des autres, au rythme de la lave. */
+const FLOAT_HEIGHT = 7
+const FLOAT_DRIFT = 3
+const FLOAT_WAVE = 2
+/** Vitesse du flottement, par seconde de lave (la lave compte 0,5 s par seconde en normal, 0,2 en « Ralenti »). */
+const FLOAT_RATE = 2.6
+/** Sans lave qui bouge (fond « Fixe ») : l'horloge du flottement avance toute seule, à la vitesse d'une lave normale. */
+const OWN_CLOCK_SPEED = 0.5
+/** La place de l'étagère dans la fenêtre est remesurée au plus toutes les 250 ms (voir measureScreen). */
+const MEASURE_EVERY_MS = 250
 
 const DEG = Math.PI / 180
 
@@ -138,6 +166,7 @@ interface Item {
   frontMaterial: MeshBasicMaterial
   shadow: Mesh // ombre normale
   glow: Mesh // ombre + halo bleu de la boîte du centre
+  light: Mesh<PlaneGeometry, ShaderMaterial> // lumière de la lave sur la carte + brume (cardLight.ts)
   ambient: Mesh | null // lueur colorée (créée la première fois que la boîte passe au centre)
   // Valeurs animées (la place dans l'étagère, elle, vient de la position du ressort)
   /** Survol à la souris (0 = non, 1 = oui) : la boîte se soulève et s'éclaircit. */
@@ -230,6 +259,16 @@ export class ShelfScene {
   private glowRgb: Rgb = [255, 122, 69]
   /** Couleur du verre des cartes (r, g, b de 0 à 255), celle de la palette choisie. */
   private glassRgb: Rgb = [40, 20, 30]
+  /** Couleur des ombres (r, g, b de 0 à 255) : une teinte très sombre de la palette, plus du noir pur. */
+  private shadowRgb: Rgb = [20, 4, 8]
+
+  // Lien avec la lampe à lave (voir lava/lavaLink.ts)
+  private cardLight = new CardLight()
+  /** Horloge du flottement : celle de la lave quand elle bouge, sinon la sienne (sans saut quand on passe de l'une à l'autre). */
+  private floatClock = 0
+  private clockOffset = 0
+  private onLavaClock = false
+  private measuredAt = -Infinity
 
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new WebGLRenderer({
@@ -291,6 +330,10 @@ export class ShelfScene {
       })
     )
     this.overlay.renderOrder = 10
+
+    // La lave sait qu'une étagère l'écoute : elle prend sa petite photo et fera la lueur du jeu choisi
+    lavaLink.listeners++
+    notifyLava()
 
     this.ensureLoop()
   }
@@ -398,8 +441,8 @@ export class ShelfScene {
     this.camera.updateMatrixWorld()
     this.floorY = vy - topRoom - stageHeight
 
-
     if (boxChanged) this.rebuildSizes()
+    this.measureScreen()
   }
 
   /** Halo de la boîte du centre : ombre + lueur de la couleur de la palette (voir theme/palettes.ts). */
@@ -410,32 +453,49 @@ export class ShelfScene {
       this.boxH,
       SHADOW_MARGIN,
       [
-        { offsetY: 30, blur: 60, color: 'rgba(0, 0, 0, 0.7)' },
+        { offsetY: 30, blur: 60, color: `rgba(${this.shadowRgb.join(', ')}, 0.75)` },
         { offsetY: 0, blur: 50, color: `rgba(${r}, ${g}, ${b}, 0.35)` }
       ],
       `rgba(${r}, ${g}, ${b}, 0.3)`
     )
   }
 
+  /** Ombre d'une carte : teintée par la palette (une ombre noire sur un fond lumineux et coloré sonnait faux). */
+  private createCardShadowTexture(): Texture {
+    return createShadowTexture(this.boxW, this.boxH, SHADOW_MARGIN, [
+      { offsetY: 18, blur: 40, color: `rgba(${this.shadowRgb.join(', ')}, 0.66)` }
+    ])
+  }
+
   /**
    * Couleurs de la palette (quand on en choisit une autre dans les Paramètres) : `glow` = halo de la carte du centre,
-   * `glass` = teinte du verre des cartes.
+   * `glass` = teinte du verre des cartes, `shadow` = couleur des ombres (une teinte très sombre de la palette).
    */
-  setColors(glow: Rgb, glass: Rgb): void {
+  setColors(glow: Rgb, glass: Rgb, shadow: Rgb): void {
     const same = (a: Rgb, b: Rgb): boolean => a.every((v, i) => v === b[i])
-    const glowChanged = !same(glow, this.glowRgb)
+    const shadowChanged = !same(shadow, this.shadowRgb)
+    const glowChanged = !same(glow, this.glowRgb) || shadowChanged
     const glassChanged = !same(glass, this.glassRgb)
     this.glowRgb = glow
     this.glassRgb = glass
+    this.shadowRgb = shadow
     if (!this.glowTexture) return // les textures seront créées à la première mise à la taille
     if (glowChanged) {
       this.glowTexture.dispose()
       this.glowTexture = this.createGlowTexture()
     }
+    if (shadowChanged) {
+      this.shadowTexture?.dispose()
+      this.shadowTexture = this.createCardShadowTexture()
+    }
     for (const item of [...this.items, ...this.parked.values()]) {
       if (glowChanged) {
         ;(item.glow.material as MeshBasicMaterial).map = this.glowTexture
         ;(item.glow.material as MeshBasicMaterial).needsUpdate = true
+      }
+      if (shadowChanged) {
+        ;(item.shadow.material as MeshBasicMaterial).map = this.shadowTexture
+        ;(item.shadow.material as MeshBasicMaterial).needsUpdate = true
       }
       if (glassChanged) this.redrawFront(item)
     }
@@ -450,17 +510,20 @@ export class ShelfScene {
     this.shadowGeometry.dispose()
     this.shadowGeometry = new PlaneGeometry(w + 2 * SHADOW_MARGIN, h + 2 * SHADOW_MARGIN)
     this.shadowTexture?.dispose()
-    this.shadowTexture = createShadowTexture(w, h, SHADOW_MARGIN, [{ offsetY: 18, blur: 40, color: 'rgba(0, 0, 0, 0.6)' }])
+    this.shadowTexture = this.createCardShadowTexture()
     this.glowTexture?.dispose()
     this.glowTexture = this.createGlowTexture()
     this.overlay.geometry = this.frontGeometry
     this.overlay.material.uniforms.uSize.value.set(w, h)
     this.overlay.position.z = d + 0.4
+    this.cardLight.setCardSize(w, h)
 
     for (const item of [...this.items, ...this.parked.values()]) {
       item.mesh.geometry = this.frontGeometry
       item.shadow.geometry = this.shadowGeometry
       item.glow.geometry = this.shadowGeometry
+      item.light.geometry = this.frontGeometry
+      item.light.position.z = d + 0.2
       ;(item.shadow.material as MeshBasicMaterial).map = this.shadowTexture
       ;(item.glow.material as MeshBasicMaterial).map = this.glowTexture
       item.mesh.position.z = d
@@ -573,10 +636,13 @@ export class ShelfScene {
       const rect = this.selectedRect()
       if (!rect || this.gridOn) return
       // (l'écran du hub = l'écran : la boîte est mesurée en pixels d'écran, 1 unité 3D = 1 pixel)
+      // (la carte flotte : on ajoute son flottement du moment, qui est ramené à 0 pendant le lancement ; il est
+      // agrandi comme la carte du centre)
+      const floating = this.items[this.selected]
+      const floatScale = floating?.wrap.scale.x ?? 1
       this.launchMove = {
-        dx: window.innerWidth * (0.5 - LAUNCH_OFFSET) - (rect.left + rect.width / 2),
-        // (la carte flotte : on ajoute la hauteur de son flottement, qui est ramené à 0 pendant le lancement)
-        dy: -(window.innerHeight / 2 - (rect.top + rect.height / 2)) + (this.items[this.selected]?.float.position.y ?? 0),
+        dx: window.innerWidth * (0.5 - LAUNCH_OFFSET) - (rect.left + rect.width / 2) + (floating?.float.position.x ?? 0) * floatScale,
+        dy: -(window.innerHeight / 2 - (rect.top + rect.height / 2)) + (floating?.float.position.y ?? 0) * floatScale,
         scale: LAUNCH_COVER_WIDTH / rect.width
       }
     }
@@ -923,6 +989,9 @@ export class ShelfScene {
     mesh.position.z = this.boxD
     shadow.position.z = this.boxD - 0.4
     glow.position.z = this.boxD - 0.3
+    // La lumière de la lave, posée juste devant la carte (sous l'éclat de brillance)
+    const light = new Mesh(this.frontGeometry, this.cardLight.createMaterial())
+    light.position.z = this.boxD + 0.2
 
     const root = new Group()
     const wrap = new Group()
@@ -934,7 +1003,7 @@ export class ShelfScene {
     wrap.add(float)
     float.add(snap)
     snap.add(box)
-    box.add(mesh, shadow, glow)
+    box.add(mesh, shadow, glow, light)
     this.shelf.add(root)
 
     const dist = Math.abs(index - this.selected)
@@ -953,6 +1022,7 @@ export class ShelfScene {
       frontMaterial,
       shadow,
       glow,
+      light,
       ambient: null,
       hover: new Tween(0, 400, SMOOTH),
       ambientOpacity: new Tween(0, 800),
@@ -1076,6 +1146,7 @@ export class ShelfScene {
     item.frontMaterial.dispose()
     ;(item.shadow.material as Material).dispose()
     ;(item.glow.material as Material).dispose()
+    item.light.material.dispose()
   }
 
   // ---------------------------------------------------------------------------
@@ -1147,6 +1218,25 @@ export class ShelfScene {
     const calm = 1 - launching
     const mix = (a: number, b: number): number => a + (b - a) * z
     const grid = this.gridLayout()
+
+    // Lien avec la lave : l'horloge du flottement (celle de la lave quand elle bouge), la photo de la lave pour
+    // la lumière des cartes, et la lueur derrière la carte du centre (pas dans le mur, ni pendant un lancement)
+    const lavaMoving = lavaClockRunning(now)
+    if (lavaMoving) {
+      if (!this.onLavaClock) this.clockOffset = this.floatClock - lavaLink.time
+      this.floatClock = lavaLink.time + this.clockOffset
+    } else this.floatClock += Math.min(dt, 0.1) * OWN_CLOCK_SPEED
+    this.onLavaClock = lavaMoving
+    const clock = this.floatClock
+    this.cardLight.update(clock)
+    if (now - this.measuredAt > MEASURE_EVERY_MS) this.measureScreen(now)
+    const halo = this.items.length > 0 ? carousel * calm : 0
+    if (Math.abs(halo - lavaLink.halo) > 0.004 || (halo === 0) !== (lavaLink.halo === 0)) {
+      lavaLink.halo = halo
+      notifyLava()
+    }
+    // (la lave fait la lueur : l'ancienne image floue de la jaquette n'est plus qu'un léger renfort)
+    const ambientScale = lavaLink.drawn ? AMBIENT_WITH_LAVA : 1
     if (this.gridOn || z > 0) {
       // Le mur défile doucement vers la rangée du jeu choisi
       const k = 1 - Math.exp(-Math.min(dt, 0.1) * 14)
@@ -1214,19 +1304,23 @@ export class ShelfScene {
         }
       }
 
-      // Flottement de la boîte du centre (monte de 6 px et redescend, toutes les 5 s), ou survol
+      // Flottement, au rythme de la lave (son horloge) : la carte du centre monte, descend et dérive un peu, comme
+      // les gouttes ; les autres ondulent à peine, l'une après l'autre (une vague lente le long de l'étagère).
+      // (Avant : la carte du centre avait son propre tempo, 6 px toutes les 5 s, sans rapport avec la lave.)
+      // + survol : la carte se soulève
       let floatY = 12 * hover * calm
+      let floatX = 0
       let snapScale = 1
-      if (selected && !this.reducedMotion) {
-        const since = now - item.selectedAt
-        if (since < 400) snapScale = 0.93 + 0.07 * SNAP(since / 400)
-        else {
-          const f = ((since - 400) % 5000) / 5000
-          floatY = (f < 0.5 ? 6 * EASE_IN_OUT(f / 0.5) : 6 * (1 - EASE_IN_OUT((f - 0.5) / 0.5))) * calm
-        }
+      if (!this.reducedMotion) {
+        // (FLOAT_RATE : un aller-retour en ~5 s avec une lave normale, comme avant ; ~12 s en « Ralenti »)
+        const bob = 0.7 * Math.sin(clock * FLOAT_RATE) + 0.3 * Math.sin(clock * FLOAT_RATE * 0.57 + 2)
+        const wave = Math.sin(clock * FLOAT_RATE - offset * 0.55)
+        floatY += (centered * FLOAT_HEIGHT * bob + (1 - centered) * FLOAT_WAVE * wave) * calm
+        floatX = centered * FLOAT_DRIFT * Math.sin(clock * FLOAT_RATE * 0.43 + 1.3) * calm
+        if (selected && now - item.selectedAt < 400) snapScale = 0.93 + 0.07 * SNAP((now - item.selectedAt) / 400)
       }
       // (dans le mur : ni flottement, ni pop, ni inclinaison)
-      item.float.position.y = mix(floatY, 0)
+      item.float.position.set(mix(floatX, 0), mix(floatY, 0), 0)
       item.snap.position.y = h / 2
       item.snap.scale.setScalar(mix(snapScale, 1))
       if (launchL > 0 && index === this.selected) item.snap.scale.multiplyScalar(1 + (this.launchMove.scale - 1) * launchL)
@@ -1237,16 +1331,24 @@ export class ShelfScene {
 
       // Voile sombre : plus une boîte est loin du centre, plus elle est sombre (sauf survolée).
       // Dans le mur : toutes un peu voilées, sauf la boîte choisie et celle sous la souris.
+      // Ce voile n'est plus tout noir : une part est de la BRUME, de la couleur de la lave derrière la carte
+      // (cardLight.ts), l'autre assombrit encore un peu la carte. Une carte du fond se fond dans la lampe.
       const shade = dist < 1 ? 0.155 * dist : Math.min(dist * 0.035 + 0.12, 0.6)
-      const carouselLight = 1 - (shade + (0.02 - shade) * hover * (1 - centered))
-      const gridLight = 1 - 0.28 * (1 - Math.max(focus, hover))
-      item.frontMaterial.color.setScalar(Math.pow(mix(carouselLight, gridLight), 2.2)) // couleurs « linéaires »
+      // (Dans le mur, toutes les cartes sont à la même distance : pas de brume, le voile reste sombre comme avant.)
+      const carouselVeil = shade + (0.02 - shade) * hover * (1 - centered)
+      const veil = mix(carouselVeil, 0.28 * (1 - Math.max(focus, hover)))
+      item.frontMaterial.color.setScalar(Math.pow(1 - mix(carouselVeil * HAZE_DARK, veil), 2.2)) // couleurs « linéaires »
+      const lightUniforms = item.light.material.uniforms
+      lightUniforms.uHaze.value = carouselVeil * HAZE_AMOUNT * carousel
+      // (la carte du jeu qui se lance perd sa lumière : elle rejoint l'image fixe de l'écran de chargement)
+      lightUniforms.uLight.value = (1 - veil * 0.5) * (index === this.selected ? calm : 1)
+      lightUniforms.uSide.value = Math.abs(side) * carousel
       const glow = mix(centered, focus)
       ;(item.glow.material as MeshBasicMaterial).opacity = glow
       ;(item.shadow.material as MeshBasicMaterial).opacity = 1 - glow
       item.glow.visible = glow > 0.001
       if (item.ambient) {
-        const opacity = item.ambientOpacity.value(now) * carousel // (pas de lueur dans le mur)
+        const opacity = item.ambientOpacity.value(now) * carousel * ambientScale // (pas de lueur dans le mur)
         ;(item.ambient.material as MeshBasicMaterial).opacity = opacity
         item.ambient.visible = opacity > 0.001
       }
@@ -1275,8 +1377,38 @@ export class ShelfScene {
     this.renderer.render(this.scene, this.camera)
   }
 
+  /**
+   * Où est l'étagère dans la fenêtre ? Sert à deux choses (voir lava/lavaLink.ts) : les cartes savent quel morceau
+   * de la photo de la lave est derrière elles, et la lave sait où est la carte du centre pour faire sa lueur.
+   * (La place « au repos » de la carte du centre : la lueur ne suit ni son flottement ni son inclinaison.)
+   */
+  private measureScreen(now = performance.now()): void {
+    this.measuredAt = now
+    const rect = this.renderer.domElement.getBoundingClientRect()
+    const ratio = this.renderer.getPixelRatio()
+    this.cardLight.setScreen(rect.left * ratio, (window.innerHeight - rect.bottom) * ratio, window.innerWidth * ratio, window.innerHeight * ratio)
+    const s = FOCUS_SCALE
+    const center = new Vector3(0, this.floorY + (this.boxH * s) / 2, this.boxD * s).project(this.camera)
+    const corner = new Vector3((this.boxW * s) / 2, this.floorY + this.boxH * s, this.boxD * s).project(this.camera)
+    const x = rect.left + ((center.x + 1) / 2) * rect.width
+    const y = rect.top + ((1 - center.y) / 2) * rect.height
+    const card = { x, y, width: (corner.x - center.x) * rect.width, height: (corner.y - center.y) * rect.height }
+    const old = lavaLink.card
+    const moved = !old || [old.x - card.x, old.y - card.y, old.width - card.width, old.height - card.height].some((d) => Math.abs(d) > 0.5)
+    if (!moved || !Number.isFinite(x + y + card.width + card.height)) return
+    lavaLink.card = card
+    notifyLava()
+  }
+
   dispose(): void {
     this.disposed = true
+    lavaLink.listeners = Math.max(0, lavaLink.listeners - 1)
+    if (lavaLink.listeners === 0) {
+      lavaLink.card = null
+      lavaLink.halo = 0
+    }
+    notifyLava()
+    this.cardLight.dispose()
     cancelAnimationFrame(this.frame)
     this.running = false
     this.active = false

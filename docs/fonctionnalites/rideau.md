@@ -20,7 +20,11 @@ Reprendre le jeu, plongée de la jaquette
 [LaunchBlack.tsx](../../src/renderer/src/components/LaunchBlack.tsx) ·
 [LaunchSlit.tsx](../../src/renderer/src/components/LaunchSlit.tsx) ·
 [LaunchBackdrop.tsx](../../src/renderer/src/components/LaunchBackdrop.tsx) ·
-[blurredCover.ts](../../src/renderer/src/blurredCover.ts)
+[blurredCover.ts](../../src/renderer/src/blurredCover.ts) ·
+[DaLoadingScreen.tsx](../../src/renderer/src/components/DaLoadingScreen.tsx) ·
+[look.ts](../../src/renderer/src/theme/look.ts) ·
+[da-curtain.css](../../src/renderer/src/theme/da-curtain.css) ·
+[da-transitions.css](../../src/renderer/src/theme/da-transitions.css)
 
 ## En une phrase
 
@@ -40,6 +44,9 @@ du hub au jeu (et inversement). Derrière lui, il peut se passer n'importe quoi 
   **noir absolu**, et le jeu revient (~1,45 s).
 - À la fin : « Retour à Gamer Room… », puis un fondu vers l'étagère, et les cartes reviennent en vague.
 - Jamais : le bureau, une vieille image de l'étagère, un launcher qui apparaît une seconde.
+- Dans les DA de test (« Nouvelle DA », « Cinéma », « Pop ») : **pas de lave**. Le fond du rideau est celui de la DA,
+  et chaque DA a sa mise en scène (bandes noires et fente pour Cinéma, rond qui se referme puis s'ouvre pour Pop).
+  Voir [Les DA « Cinéma » et « Pop »](./da-cinema-et-pop.md#lancer-un-jeu-le-quitter-revenir).
 
 ## Comment ça marche
 
@@ -183,6 +190,23 @@ redevient à la fermeture du panneau. Voir [la décision](../decisions/0011-ride
 Certains launchers ouvrent d'abord un petit écran « toujours au-dessus », sans barre de titre (ex. le logo du Riot
 Client pendant 2-3 s). Plus récent que le rideau, il passait **devant**. Windows prévient Gamer Room dès qu'une
 fenêtre apparaît : tant que le rideau couvre l'écran, ces écrans d'accueil sont aussitôt renvoyés derrière.
+
+### Le rideau dans les DA de test
+
+Le rideau est une fenêtre à part : il ne reçoit pas les réglages. Le hub note donc la DA choisie et son fond dans
+`localStorage` ([look.ts](../../src/renderer/src/theme/look.ts)), et le rideau la lit là (il est prévenu tout seul
+quand elle change). `CurtainApp.tsx` choisit alors :
+
+- **DA d'origine** : la lampe à lave et [LoadingScreen.tsx](../../src/renderer/src/components/LoadingScreen.tsx) ;
+- **DA de test** : le fond de la DA (`.curtain-da-background`) et
+  [DaLoadingScreen.tsx](../../src/renderer/src/components/DaLoadingScreen.tsx), placé et animé par
+  [da-curtain.css](../../src/renderer/src/theme/da-curtain.css). Pour Pop, la fente est remplacée par un rond
+  (`LaunchIris`, dans `LaunchSlit.tsx`).
+
+Ce qui ne change PAS : le hub passe la main au rideau sur le noir absolu, aux mêmes heures
+(`shared/launchTimeline.ts`), et le rideau reste noir derrière le jeu pendant la partie. Les sorties et retours du
+hub propres à chaque DA sont dans [da-transitions.css](../../src/renderer/src/theme/da-transitions.css) : ils se
+terminent tous avant l'heure du noir.
 
 ## Pièges et choses à savoir
 

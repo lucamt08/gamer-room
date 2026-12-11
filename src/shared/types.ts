@@ -309,10 +309,30 @@ export interface Settings {
   /** Fond lampe à lave : animé normalement, ralenti, ou fixe (pour les PC moins puissants). */
   backgroundMotion: 'normal' | 'slow' | 'still'
   /**
-   * Style du hub : 'classic' = la DA d'origine de Gamer Room (étagère 3D, lampe à lave, menu rapide) ;
-   * 'console' = la nouvelle DA de test (accueil en sections, jaquettes plates : home/). Changer recharge le hub.
+   * DA d'origine : poser un grain très léger et des coins un peu assombris par-dessus la lave et l'étagère ?
+   * (renderer lava/FilmGrain.tsx)
    */
-  homeStyle: 'classic' | 'console'
+  filmGrain: boolean
+  /**
+   * Style du hub : 'classic' = la DA d'origine de Gamer Room (étagère 3D, lampe à lave, menu rapide) ;
+   * 'console' = la nouvelle DA de test (accueil en sections, jaquettes plates : home/) ;
+   * 'cinema' = la DA « Cinéma » (le jeu en plein écran, bandeau de vignettes : cinema/) ;
+   * 'pop' = la DA « Pop » (fond uni, grandes tuiles, barre d'icônes rondes : pop/). Changer recharge le hub.
+   */
+  homeStyle: 'classic' | 'console' | 'cinema' | 'pop'
+  /** DA « Cinéma » : jouer une nappe d'ambiance très douce sur l'accueil ? (renderer cinema/ambience.ts) */
+  homeAmbience: boolean
+  /**
+   * Le fond de chaque DA de test, au choix (Paramètres → Apparence, sous « Style du hub » ; renderer theme/look.ts).
+   *  - « Nouvelle DA » : 'gradient' = dégradé aux couleurs de la palette ; 'dark' = presque noir, sans couleur.
+   *  - « Cinéma » : 'poster' = la grande image du jeu, nette ; 'blurred' = la même, floutée (plus calme) ;
+   *    'dark' = pas d'image, seulement le faisceau de lumière et les poussières.
+   *  - « Pop » : 'dark' = uni sombre ; 'light' = blanc (textes foncés) ; 'color' = uni, de la couleur de la palette ;
+   *    'gradient' = dégradé entre les deux couleurs de la palette.
+   */
+  consoleBackground: 'gradient' | 'dark'
+  cinemaBackground: 'poster' | 'blurred' | 'dark'
+  popBackground: 'dark' | 'light' | 'color' | 'gradient'
 }
 
 /** Ce que le menu en jeu affiche (envoyé par le main à chaque ouverture du menu). */
