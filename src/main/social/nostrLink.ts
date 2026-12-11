@@ -1,5 +1,5 @@
 // La « boîte aux lettres » des amis : des messages chiffrés envoyés par le réseau public Nostr, sans serveur à
-// nous (voir docs/decisions/0020-amis-sans-serveur-par-nostr.md).
+// nous (voir docs/decisions/0027-amis-sans-serveur-par-nostr.md).
 //
 // Nostr, c'est des « relais » : des serveurs publics et gratuits, tenus par des bénévoles, qui transmettent des
 // messages signés. On en utilise plusieurs en même temps (s'il y en a un en panne, les autres suffisent).

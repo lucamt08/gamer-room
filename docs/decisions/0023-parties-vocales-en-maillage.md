@@ -6,7 +6,7 @@
 
 ## Contexte
 
-La première version ([décision 0020](./0020-amis-sans-serveur-par-nostr.md)) ne savait faire qu'un **appel à
+La première version ([décision 0027](./0027-amis-sans-serveur-par-nostr.md)) ne savait faire qu'un **appel à
 deux**, lancé depuis une fenêtre « Amis et vocal » du hub. En jeu, on ne pouvait ni répondre à une invitation ni
 couper son micro, et la notification de Windows réduisait parfois le jeu.
 

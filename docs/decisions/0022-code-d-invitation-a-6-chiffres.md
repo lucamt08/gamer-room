@@ -10,7 +10,7 @@ Pour devenir amis, il fallait s'envoyer son **code ami** : la clé publique écr
 Impossible à dicter, pénible à taper à la manette, et il fallait encore que l'autre accepte la demande.
 On voulait quelque chose de « digeste », comme le code qu'on tape pour relier une télé à un compte.
 
-Difficulté : il n'y a **pas de serveur à nous** ([décision 0020](./0020-amis-sans-serveur-par-nostr.md)) pour
+Difficulté : il n'y a **pas de serveur à nous** ([décision 0027](./0027-amis-sans-serveur-par-nostr.md)) pour
 faire correspondre un petit code à une identité.
 
 ## Décision
