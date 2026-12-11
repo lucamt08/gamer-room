@@ -15,6 +15,7 @@ import type {
   Game,
   GameExtras,
   GamePatch,
+  InviteCode,
   OverlayAction,
   OverlayInfo,
   RunningState,
@@ -35,6 +36,8 @@ import type {
   NowPlaying,
   RadioState,
   RadioStation,
+  PartyToastContent,
+  RedeemResult,
   SocialState,
   VoiceCommand,
   VoiceEvent,
@@ -152,6 +155,8 @@ const api = {
   /** Le menu vient de s'ouvrir par-dessus le jeu. */
   onOverlayOpened: (cb: (info: OverlayInfo) => void) => listen(IPC.overlayOpened, cb),
   overlayAction: (action: OverlayAction): Promise<void> => ipcRenderer.invoke(IPC.overlayAction, action),
+  /** Depuis le hub : ouvre ce menu sur le côté, directement sur la partie vocale. */
+  openPartyMenu: (): Promise<void> => ipcRenderer.invoke(IPC.overlayOpenParty),
 
   // --- Menu « Nouveautés » ---
   /** Promos, jeux gratuits, sorties et actus (gardés 15 min ; `refresh` : retélécharger). */
@@ -210,26 +215,43 @@ const api = {
   onNowPlaying: (cb: (state: NowPlaying | null) => void) => listen(IPC.mediaNowPlaying, cb),
 
   // --- Amis et partie vocale (main/social/) ---
-  /** Notre code ami, la liste d'amis, les demandes reçues et l'appel en cours. */
+  /** Nos amis, les demandes reçues, la partie vocale, l'invitation reçue, notre code d'invitation. */
   socialState: (): Promise<SocialState> => ipcRenderer.invoke(IPC.socialGetState),
   onSocialState: (cb: (state: SocialState) => void) => listen(IPC.socialState, cb),
-  /** Petit message à afficher (« Luca a refusé l'invitation »…). */
+  /** Petit message à afficher (« Luca a rejoint la partie vocale »…). */
   onSocialNotice: (cb: (text: string) => void) => listen(IPC.socialNotice, cb),
   setMyName: (name: string): Promise<void> => ipcRenderer.invoke(IPC.socialSetName, name),
-  /** Ajoute un ami avec son code. Renvoie un message d'erreur, ou null si c'est bon. */
-  addFriend: (code: string): Promise<string | null> => ipcRenderer.invoke(IPC.socialAddFriend, code),
   answerFriendRequest: (id: string, accept: boolean): Promise<void> =>
     ipcRenderer.invoke(IPC.socialAnswerRequest, id, accept),
   removeFriend: (id: string): Promise<void> => ipcRenderer.invoke(IPC.socialRemoveFriend, id),
+  /** Demande en ami quelqu'un de notre partie vocale (l'ami d'un ami). */
+  addPartyMember: (id: string): Promise<void> => ipcRenderer.invoke(IPC.socialAddMember, id),
+  /** Crée notre code d'invitation à 6 chiffres (10 minutes). null si ça a échoué. */
+  createInviteCode: (): Promise<InviteCode | null> => ipcRenderer.invoke(IPC.socialCreateCode),
+  cancelInviteCode: (): Promise<void> => ipcRenderer.invoke(IPC.socialCancelCode),
+  /** Tape le code à 6 chiffres d'un ami : renvoie son pseudo, ou pourquoi ça n'a pas marché. */
+  redeemInviteCode: (code: string): Promise<RedeemResult> => ipcRenderer.invoke(IPC.socialRedeemCode, code),
+  /** Copie notre code (à 6 chiffres, ou permanent) dans le presse-papiers. false : rien à copier. */
+  copyMyCode: (kind: 'invite' | 'permanent'): Promise<boolean> => ipcRenderer.invoke(IPC.socialCopy, kind),
+  /** Ajoute l'ami dont le code permanent est dans le presse-papiers. Renvoie un message d'erreur, ou null. */
+  addFriendFromClipboard: (): Promise<string | null> => ipcRenderer.invoke(IPC.socialAddFromClipboard),
+  /** Invite un ami dans notre partie vocale (créée s'il n'y en a pas). */
   inviteToVoice: (friendId: string): Promise<void> => ipcRenderer.invoke(IPC.voiceInvite, friendId),
+  /** Rejoint la partie vocale où se trouve un ami. */
+  joinVoiceParty: (friendId: string): Promise<void> => ipcRenderer.invoke(IPC.voiceJoin, friendId),
   /** Accepte (true) ou refuse (false) l'invitation reçue. */
   answerVoiceInvite: (accept: boolean): Promise<void> => ipcRenderer.invoke(IPC.voiceAnswer, accept),
-  /** Raccroche, ou annule / refuse l'invitation en cours. */
+  /** Quitte la partie vocale. */
   hangUpVoice: (): Promise<void> => ipcRenderer.invoke(IPC.voiceHangUp),
   setVoiceMuted: (muted: boolean): Promise<void> => ipcRenderer.invoke(IPC.voiceMute, muted),
+  /** Volume d'un membre de la partie chez nous (0 à 100). */
+  setVoiceVolume: (id: string, level: number): Promise<void> => ipcRenderer.invoke(IPC.voiceVolume, id, level),
   /** Fenêtre cachée de la voix seulement (voice/voiceEngine.ts) : ordres du main et nouvelles en retour. */
   onVoiceCommand: (cb: (command: VoiceCommand) => void) => listen(IPC.voiceCommand, cb),
   sendVoiceEvent: (event: VoiceEvent): void => ipcRenderer.send(IPC.voiceEvent, event),
+  /** Notification par-dessus le jeu seulement (PartyToast.tsx) : son contenu, et le clic dessus. */
+  onPartyToast: (cb: (content: PartyToastContent) => void) => listen(IPC.partyToast, cb),
+  partyToastClick: (): void => ipcRenderer.send(IPC.partyToastClick),
 
   getVersion: (): Promise<string> => ipcRenderer.invoke(IPC.getVersion)
 }

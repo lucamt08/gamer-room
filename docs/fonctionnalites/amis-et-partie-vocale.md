@@ -1,18 +1,29 @@
-# Amis et partie vocale : une liste d'amis et des appels vocaux, sans serveur
+# Amis et partie vocale : des amis et des parties vocales à plusieurs, sans serveur
 
-**Mots-clés :** amis, liste d'amis, code ami, demande d'ami, en ligne, joue à, partie vocale, vocal, appel,
-invitation, inviter, jaquette de l'ami, micro, couper le micro, raccrocher, Nostr, relais, WebRTC, STUN, clé publique, clé secrète,
-npub, chiffrement, NIP-44, pair à pair, notification
+**Mots-clés :** amis, liste d'amis, code à 6 chiffres, code d'invitation, code permanent, code ami, demande d'ami,
+en ligne, joue à, partie vocale, party, vocal, appel, invitation, inviter, rejoindre, groupe, à plusieurs, maillage,
+micro, couper le micro, volume d'un ami, quitter la partie, notification, menu sur le côté, bouton Xbox / PS, Nostr,
+relais, WebRTC, STUN, clé publique, clé secrète, npub, chiffrement, NIP-44, pair à pair, scrypt
 
 **Fichiers :**
 [friends.ts](../../src/main/social/friends.ts) ·
+[party.ts](../../src/main/social/party.ts) ·
+[inviteCode.ts](../../src/main/social/inviteCode.ts) ·
+[partyToast.ts](../../src/main/social/partyToast.ts) ·
 [friendsStore.ts](../../src/main/social/friendsStore.ts) ·
 [identity.ts](../../src/main/social/identity.ts) ·
 [nostrLink.ts](../../src/main/social/nostrLink.ts) ·
 [voiceWindow.ts](../../src/main/social/voiceWindow.ts) ·
 [voiceEngine.ts](../../src/renderer/src/voice/voiceEngine.ts) ·
-[FriendsPanel.tsx](../../src/renderer/src/components/FriendsPanel.tsx) ·
+[PartyPanel.tsx](../../src/renderer/src/party/PartyPanel.tsx) ·
+[partyIcons.tsx](../../src/renderer/src/party/partyIcons.tsx) ·
+[friendCover.ts](../../src/renderer/src/party/friendCover.ts) ·
+[chime.ts](../../src/renderer/src/party/chime.ts) ·
+[useSocialState.ts](../../src/renderer/src/social/useSocialState.ts) ·
+[PartyToast.tsx](../../src/renderer/src/components/PartyToast.tsx) ·
 [VoiceBadge.tsx](../../src/renderer/src/components/VoiceBadge.tsx) ·
+[GameOverlay.tsx](../../src/renderer/src/components/GameOverlay.tsx) ·
+[gameOverlay.ts](../../src/main/gameOverlay.ts) ·
 [QuickMenu.tsx](../../src/renderer/src/components/QuickMenu.tsx) ·
 [TopBar.tsx](../../src/renderer/src/components/TopBar.tsx) ·
 [App.tsx](../../src/renderer/src/App.tsx) ·
@@ -20,83 +31,127 @@ npub, chiffrement, NIP-44, pair à pair, notification
 
 ## En une phrase
 
-Une ligne **🎧 Amis et vocal** du menu rapide ouvre la liste d'amis Gamer Room : on s'ajoute une fois avec un
-**code ami**, puis on voit qui est en ligne et à quoi il joue, et un clic sur **Inviter** lance une **partie
-vocale**. Tout ça **sans serveur à nous** et sans compte.
+La ligne **🎧 Partie vocale** du menu sur le côté (appui long sur le bouton Xbox / PS, **en jeu comme dans le
+hub**) réunit tout : on s'ajoute en amis avec un **code à 6 chiffres**, on voit qui est en ligne et à quoi il joue,
+et on se parle dans une **partie vocale** jusqu'à 6, façon console. Tout ça **sans serveur à nous** et sans compte.
 
 ## Ce que voit le joueur
 
-- **Moi** (en bas de la fenêtre) : son pseudo (le nom de la session Windows au départ, modifiable) et son
-  **code ami** (« npub1… »), avec un bouton **Copier mon code** pour l'envoyer à un ami (Discord, SMS…).
-- **Ajouter un ami** : on colle le code ami de l'autre → il apparaît « En attente : il doit accepter ta demande ».
-- Chez l'autre : une **demande d'ami** (« Isaac veut devenir ton ami », Accepter / Refuser), et un petit message
-  en bas de l'écran. S'il accepte, on est amis des deux côtés.
-- **Mes amis** : un point vert quand il a Gamer Room ouverte, « Joue à Hades » quand il joue, sinon « Hors ligne ».
-  Quand il joue, la **jaquette du jeu** s'affiche à gauche de son nom (seulement dans cette fenêtre, jamais sur le
-  hub : trop envahissant). Bouton **🎧 Inviter** (seulement s'il est en ligne) et **✕** pour le retirer (il faut cliquer deux fois).
-- **Invitation reçue** : une carte de verre en haut à droite, « Luca t'invite en partie vocale », Accepter / Refuser
-  à la souris. À la manette, le bouton Menu ☰ ouvre « Amis et vocal » pour répondre. Hub caché (en jeu…) : une
-  notification de Windows prévient. Sans réponse en 35 s, l'invitation disparaît.
-- **Pendant l'appel** : la carte en haut à droite dit avec qui on parle (halo quand il parle). Dans la fenêtre :
-  les deux pseudos avec leur voyant « parle », **Couper mon micro** et **Raccrocher**.
-- L'appel **continue** quand on ferme la fenêtre, pendant qu'on joue, et même si le hub est fermé.
-- Messages : « Luca a refusé l'invitation », « Luca ne répond pas », « Luca a raccroché », « Impossible de se
-  connecter à Luca… ».
+### Où ça se trouve
+
+- **Appui long sur le bouton Xbox / PS** → menu sur le côté → **Partie vocale**. Pareil en jeu et dans le hub
+  (voir [Bouton Xbox / PS et menu en jeu](./bouton-xbox-ps-et-menu-en-jeu.md)). Sous le nom de la ligne : « Avec
+  Luca, Tom », « Luca t'invite », « 2 amis en ligne »…
+- Dans le hub, **Partie vocale** du menu rapide (bouton Menu ☰) ouvre ce même menu, directement sur la page.
+- Si une invitation attend, l'appui long ouvre **directement** la page, pour répondre tout de suite.
+
+### La page « Partie vocale »
+
+- **Ma partie** (quand on est en partie) : les membres (« 3 / 6 »), un **halo vert** autour de celui qui parle,
+  « Micro coupé », « Connexion… », « Injoignable ». Deux boutons : **Couper mon micro** et **Quitter**.
+  Le micro se coupe aussi d'une touche, sans chercher le bouton (voir la légende en bas du menu).
+- **Un membre** (on valide sur son nom) : régler **son volume** pour soi, et « Demander en ami » si c'est l'ami d'un ami.
+- **Amis** : un rond de couleur avec l'initiale, « En ligne », « Joue à Hades » (avec la jaquette du jeu),
+  « En partie vocale (2) », « Hors ligne ». On valide sur un ami pour : **Inviter en partie vocale**,
+  **Rejoindre sa partie** (sans attendre d'invitation, s'il est déjà en partie), **Retirer de mes amis**.
+- **Invitation reçue** : une carte en haut de la page, « Luca t'invite en partie vocale », Rejoindre / Refuser.
+  Un petit son la signale. Sans réponse en 35 s, elle disparaît.
+- **Ajouter un ami** :
+  - **Créer un code d'invitation** → six chiffres en grand (« 538 598 »), valables **10 minutes**. On le dit à son ami
+    (à voix haute, par SMS…). Lui : Partie vocale → Ajouter un ami → **J'ai un code**, il tape les six chiffres sur
+    le pavé (manette, souris ou touches du clavier) : on est amis **tout de suite, des deux côtés**. Le même code
+    peut servir à plusieurs amis pendant ses 10 minutes.
+  - **Code permanent** : l'ancien long code « npub1… », pour un ami qui n'a pas Gamer Room ouverte maintenant.
+    « Copier mon code permanent » / « Coller le code d'un ami » (presse-papiers) ; lui devra accepter la demande.
+- **Mon profil** : son pseudo (le nom de la session Windows au départ), modifiable, clavier à l'écran à la manette.
+
+### En dehors de la page
+
+- **Dans le hub** : une carte de verre en haut à droite (partie en cours avec les noms, ou invitation avec
+  Rejoindre / Refuser à la souris). Un clic dessus ouvre la page.
+- **En jeu, ou hub caché** : une **notification** en haut à droite de l'écran, par-dessus le jeu (« Luca t'invite
+  en partie vocale », « Tom a rejoint la partie vocale », « Luca a quitté la partie vocale »…). Elle ne prend
+  jamais la main au jeu. Pour répondre : appui long sur le bouton Xbox / PS.
+- La partie **continue** quand on ferme le menu, pendant qu'on joue, et même si le hub est fermé.
 
 ## Comment ça marche
 
 1. **L'identité** (`identity.ts`) : à la première ouverture, Gamer Room tire au hasard une **clé secrète**
    (rangée dans `%APPDATA%\Gamer Room\social-identity.json`) et en calcule la **clé publique** : c'est
-   notre identité, écrite en « npub1… » = le code ami. La clé secrète signe nos messages (personne ne peut se faire
-   passer pour nous) et sert à les chiffrer.
+   notre identité, écrite en « npub1… » = le code permanent. La clé secrète signe nos messages (personne ne peut se
+   faire passer pour nous) et sert à les chiffrer.
 2. **La boîte aux lettres** (`nostrLink.ts`) : les messages passent par **Nostr**, un réseau public de
    **relais** (des serveurs gratuits tenus par des bénévoles). On en utilise 5 en même temps. Chaque message est
-   **chiffré pour un seul ami** (NIP-44) : les relais ne voient que du charabia. Ce sont des messages
+   **chiffré pour une seule personne** (NIP-44) : les relais ne voient que du charabia. Ce sont des messages
    **éphémères** (sorte 25418) : le relais les transmet à ceux qui écoutent en ce moment et ne les garde pas.
-3. **Les amis** (`friends.ts`, liste dans `friends.json`) :
-   - ajouter un code = envoyer un « bonjour » (`hello`) ; l'autre accepte = il répond « d'accord » (`hello-ok`).
-     Le « bonjour » est renvoyé toutes les minutes tant qu'il n'a pas répondu (il était peut-être hors ligne) ;
-   - **présence** : toutes les minutes, on dit à chaque ami « je suis là » (avec le jeu en cours, et tout de suite
-     et son numéro Steam s'il en a un, tout de suite quand on lance ou quitte un jeu). Sans nouvelles depuis 2 min 30 : hors ligne. Au démarrage, on demande aux
-     amis de répondre tout de suite (`ask`).
-4. **La jaquette** du jeu d'un ami (`coverOf`, `FriendsPanel.tsx`) : le même jeu dans NOTRE bibliothèque (même
-   numéro Steam, ou même nom) → notre jaquette ; sinon, un jeu Steam → sa jaquette chez Steam (même si on ne l'a
-   pas) ; sinon (ou image introuvable) → un pictogramme 🎮.
-5. **L'appel** : `invite` → l'ami répond `accept` ou `decline`. Ensuite, les deux **fenêtres cachées de la voix**
-   (`voiceWindow.ts`, page `#voice` → `voiceEngine.ts`) prennent le micro et utilisent **WebRTC** (intégré à
-   Chromium) : celui qui a invité écrit une **offre** (« voici le son que j'envoie et mes adresses »), l'autre une
-   **réponse**. Elles passent par la même boîte aux lettres (`signal`). Pour connaître son adresse vue d'Internet,
-   chaque PC demande à un serveur **STUN** public (Google, Cloudflare) : une simple question, aucune voix n'y passe.
-6. **La voix** passe ensuite **en direct** d'un PC à l'autre, toujours chiffrée (WebRTC l'impose), avec la
-   suppression du bruit et de l'écho de Chromium.
-7. **Raccrocher** ferme la fenêtre de la voix (micro relâché) et prévient l'autre (`hangup`). Connexion perdue
-   plus de 10 s, ou pas connectés en 25 s : l'appel s'arrête avec un message.
+3. **Le code à 6 chiffres** (`inviteCode.ts`, [décision 0022](../decisions/0022-code-d-invitation-a-6-chiffres.md)) :
+   les six chiffres (plus la tranche de 10 minutes en cours) sont transformés, par un calcul volontairement lent
+   (**scrypt**), en une **identité de passage** : une adresse de boîte aux lettres que seuls ceux qui connaissent le
+   code peuvent retrouver. Celui qui crée le code écoute cette adresse ; celui qui le tape y dépose « c'est moi,
+   Isaac » (`pair`) ; le créateur l'ajoute en ami et lui répond depuis sa VRAIE identité (`pair-ok`). Les deux ont
+   alors la vraie clé publique de l'autre, sans jamais l'avoir tapée.
+4. **Les amis** (`friends.ts`, liste dans `friends.json`) :
+   - code permanent : ajouter = envoyer un « bonjour » (`hello`) ; l'autre accepte = « d'accord » (`hello-ok`).
+     Le « bonjour » est renvoyé toutes les minutes tant qu'il n'a pas répondu ;
+   - **présence** : toutes les minutes (et tout de suite quand quelque chose change), on dit à chaque ami « je suis
+     là », avec le jeu en cours et, si on est en partie vocale, son numéro et le nombre de membres (d'où
+     « Rejoindre sa partie »). Sans nouvelles depuis 2 min 30 : hors ligne.
+5. **La partie vocale** (`party.ts`, [décision 0023](../decisions/0023-parties-vocales-en-maillage.md)) : une partie
+   est un simple **numéro tiré au hasard**. Il n'y a pas de chef ni de serveur : **chaque membre est relié en direct
+   à chacun des autres** (un « maillage »), 6 personnes au plus.
+   - `invite` → l'ami accepte en envoyant `join` (ou `decline`, ou `busy` s'il répond déjà à une autre invitation).
+   - À un `join`, on répond par la liste des membres (`roster`) ; le nouveau se relie alors à chacun. La liste est
+     redite toutes les 30 s : si deux membres ne se connaissaient pas encore, ils se trouvent.
+   - Qui écrit l'**offre** WebRTC ? Toujours celui dont la clé publique est la plus petite ; l'autre lui dit `hi`.
+     Sans cette règle, deux PC s'écriraient une offre en même temps et rien ne se connecterait.
+   - Un membre pas relié en 25 s est « injoignable » : on réessaie toutes les minutes. La partie s'arrête toute
+     seule quand il ne reste plus personne (ni relié, ni invité).
+   - Accepter une invitation quand on est déjà en partie = quitter l'ancienne.
+6. **La voix** (`voiceWindow.ts`, page `#voice` → `voiceEngine.ts`) : une **fenêtre cachée** prend le micro (une
+   seule fois, partagé) et ouvre une liaison **WebRTC** par membre. Offres et réponses passent par la boîte aux
+   lettres (`signal`). Pour connaître son adresse vue d'Internet, chaque PC demande à un serveur **STUN** public
+   (Google, Cloudflare) : une simple question, aucune voix n'y passe. La voix va ensuite **en direct** d'un PC à
+   l'autre, chiffrée, avec la suppression du bruit et de l'écho de Chromium. Le volume de chaque ami est gardé
+   (`friendsStore.ts`).
+7. **Les messages au joueur** (`notice()` dans `friends.ts`) vont à UN seul endroit : le menu sur le côté s'il est
+   ouvert, sinon le hub s'il est à l'écran, sinon la **notification** (`partyToast.ts`, page `#toast`) : une petite
+   fenêtre transparente, « toujours au-dessus », qui **ne peut pas recevoir le clavier** (le jeu garde la main),
+   créée quand il y a quelque chose à dire et détruite après.
+8. **Le menu sur le côté** (`gameOverlay.ts`, `GameOverlay.tsx`) accueille la page (`PartyPanel.tsx`). Ouvert
+   alors que le hub est à l'écran, c'est le « menu du hub » : il ne fige aucun jeu et rend la main au hub.
 
 ## Pièges et choses à savoir
 
 - **La clé secrète ne quitte jamais le PC** : jamais dans Git (règle 1), jamais envoyée. Si on la perd
   (réinstallation de Windows sans sauvegarder `%APPDATA%\Gamer Room`), on a une nouvelle identité : il faut se
   réajouter en amis.
-- **Seulement nos amis** sont écoutés : un message d'un inconnu est ignoré, sauf un « bonjour » (qui devient une
-  demande d'ami, 20 au plus). Les messages d'un appel ne comptent que s'ils viennent de l'ami de CET appel.
-- **L'ami doit avoir Gamer Room ouverte** (même près de l'horloge) pour recevoir une invitation : les messages
-  éphémères ne sont pas gardés.
+- **Le code à 6 chiffres est un petit secret** : qui le connaît pendant ses 10 minutes devient notre ami. C'est
+  pour ça qu'il dure peu, qu'il s'annule d'un bouton, et qu'un message prévient à chaque ami ajouté (« Tom est
+  maintenant ton ami »). Un inconnu ajouté par erreur se retire en deux clics. Détails : décision 0022.
+- **Les deux amis doivent avoir Gamer Room ouverte en même temps** pour le code à 6 chiffres (et pour une
+  invitation) : les messages éphémères ne sont pas gardés. Sinon : code permanent.
+- **Le numéro d'une partie vaut ticket d'entrée** : les messages d'une partie sont acceptés de quelqu'un qui
+  n'est pas notre ami s'il connaît ce numéro (c'est l'ami d'un ami, invité par lui). Une **invitation**, elle,
+  n'est acceptée que d'un ami.
+- **Chacun est relié à chacun** : à 6, cela fait 5 liaisons par PC. Au-delà, il faudrait un serveur qui mélange
+  les voix ; d'où la limite à 6.
 - **Certains réseaux bloquent la connexion directe** (école, entreprise, certains partages de connexion 4G/5G) :
-  « Impossible de se connecter ». Il faudrait un relais pour la voix (serveur **TURN**), pas encore fait.
-- **Le micro n'est autorisé que dans la fenêtre de la voix** (partition `voice`, `voiceWindow.ts`) : aucune autre
-  fenêtre de Gamer Room ne peut l'utiliser. Micro absent ou bloqué par Windows (Paramètres → Confidentialité →
-  Microphone) : message, l'appel s'arrête.
-- **Les PC d'un appel connaissent l'adresse internet l'un de l'autre** (c'est le principe d'une connexion directe).
-  Entre amis, ce n'est pas un problème.
+  le membre reste « Injoignable ». Il faudrait un relais pour la voix (serveur **TURN**), pas encore fait.
+- **Le micro n'est autorisé que dans la fenêtre de la voix** (partition `voice`, `voiceWindow.ts`). Micro absent
+  ou bloqué par Windows (Paramètres → Confidentialité → Microphone) : message, la partie s'arrête.
+- **Les PC d'une partie connaissent l'adresse internet les uns des autres** (principe d'une connexion directe),
+  y compris celle de l'ami d'un ami.
+- **La notification ne se montre jamais d'un coup ni ne prend la main** : `focusable: false` et `showInactive()`.
+  Sinon un jeu en plein écran serait réduit à chaque message.
 - Un relais peut répondre « ephemeral: will not be stored » : c'est normal, il transmet quand même.
-- Un seul appel à la fois, **à deux** pour l'instant. Un ami déjà en appel répond « occupé » (`busy`).
 - Les relais publics peuvent changer ou fermer : la liste est en haut de `nostrLink.ts` (testés le 06/12/2026).
+- Testé le 11/12/2026 avec trois copies de Gamer Room sur le même PC (faux micros) : code à 6 chiffres, partie à
+  trois dont un « ami d'ami », micro coupé, départ, notifications. **Pas encore essayé entre deux vrais PC** avec
+  cette version.
 
 ## Pour aller plus loin
 
-- À faire : couper son micro depuis le **menu en jeu** (appui long sur le bouton Xbox / PS), répondre à une
-  invitation **en jeu** (pour l'instant : notification de Windows, puis bouton Xbox / PS pour ouvrir le hub),
-  appuyer sur un bouton de la manette pour parler, les **groupes** à plus de deux, choisir son micro, sauvegarder
-  son identité, un relais TURN de secours.
+- À faire : appuyer sur un bouton pour parler, choisir son micro, sauvegarder son identité, un relais TURN de
+  secours, répondre à une invitation directement depuis la notification.
 - Le choix de Nostr plutôt qu'un serveur à nous : [décision 0020](../decisions/0020-amis-sans-serveur-par-nostr.md).
 - Discord reste disponible dans [Musique et vocal](./musique-et-vocal.md).

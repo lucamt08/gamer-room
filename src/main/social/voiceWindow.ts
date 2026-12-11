@@ -1,9 +1,9 @@
-// La fenêtre CACHÉE de la partie vocale : c'est elle qui prend le micro, envoie notre voix à l'ami et joue la
-// sienne (WebRTC, renderer/src/voice/voiceEngine.ts). Le main ne sait pas faire ça : seul Chromium (une page)
+// La fenêtre CACHÉE de la partie vocale : c'est elle qui prend le micro, envoie notre voix aux autres membres et
+// joue la leur (WebRTC, renderer/src/voice/voiceEngine.ts). Le main ne sait pas faire ça : seul Chromium (une page)
 // a le micro et WebRTC.
-// Comme le lecteur des radios (radio.ts), elle ne dépend pas du hub : l'appel continue quand on ferme la
-// fenêtre « Amis et vocal », pendant qu'on joue, et même si le hub est fermé puis recréé.
-// Elle n'existe que pendant un appel (créée à l'acceptation, fermée en raccrochant).
+// Comme le lecteur des radios (radio.ts), elle ne dépend pas du hub : la partie continue quand on ferme le menu,
+// pendant qu'on joue, et même si le hub est fermé puis recréé.
+// Elle n'existe que pendant une partie vocale (créée à la première connexion, fermée quand on la quitte).
 
 import { app, BrowserWindow, ipcMain, session } from 'electron'
 import { join } from 'node:path'

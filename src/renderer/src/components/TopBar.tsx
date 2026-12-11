@@ -1,6 +1,6 @@
 // Barre du haut du hub : un bouton « Menu » (☰) tout à gauche, le logo, le nombre de jeux, et le bouton plein écran
 // à droite. Le bouton Menu ouvre le menu rapide (QuickMenu.tsx, qui s'ouvre aussi sur la gauche) : Rechercher,
-// Nouveautés, Amis et vocal, Musique, + Ajouter, + Jeux de ce PC, Vue d'ensemble, Gérer, Son, Paramètres : la même chose à la
+// Nouveautés, Partie vocale, Musique, + Ajouter, + Jeux de ce PC, Vue d'ensemble, Gérer, Son, Paramètres : la même chose à la
 // souris, au clavier et à la manette.
 // Au clavier : « haut » depuis l'étagère (ou la 1re rangée du mur de jaquettes) monte sur ce bouton, Entrée l'ouvre,
 // bas / Échap redescendent (voir App.tsx, onAction).

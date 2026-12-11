@@ -5,8 +5,9 @@
 //    et sert à les chiffrer. Elle ne quitte JAMAIS ce PC : rangée dans userData/social-identity.json, jamais dans
 //    Git, jamais envoyée à personne (règle 1 du CLAUDE.md, comme la clé SteamGridDB).
 //  - La CLÉ PUBLIQUE, calculée à partir de la secrète : c'est notre identité visible. Écrite en « npub1… »
-//    (format du réseau Nostr), c'est notre CODE AMI, à donner aux amis pour qu'ils nous ajoutent.
-//  - Notre pseudo (le nom de la session Windows au départ, modifiable dans la fenêtre « Amis et vocal »).
+//    (format du réseau Nostr), c'est notre CODE PERMANENT, à donner aux amis pour qu'ils nous ajoutent. Trop long
+//    à dicter : le plus souvent on passe par un code à 6 chiffres (inviteCode.ts).
+//  - Notre pseudo (le nom de la session Windows au départ, modifiable dans le menu « Partie vocale » → Mon profil).
 
 import { userInfo } from 'node:os'
 import { generateSecretKey, getPublicKey } from 'nostr-tools/pure'
@@ -26,7 +27,7 @@ export interface Identity {
   secretKey: Uint8Array
   /** Clé publique en hexadécimal (64 caractères) : notre identité. */
   publicKey: string
-  /** La même, en code ami lisible (« npub1… »). */
+  /** La même, en code permanent lisible (« npub1… »). */
   code: string
   name: string
 }
@@ -79,7 +80,7 @@ export function setMyName(name: string): void {
 }
 
 /**
- * Lit un code ami collé par le joueur (« npub1… », avec ou sans « nostr: » devant, espaces tolérés).
+ * Lit un code permanent collé par le joueur (« npub1… », avec ou sans « nostr: » devant, espaces tolérés).
  * Renvoie la clé publique en hexadécimal, ou null si le code n'est pas valable.
  */
 export function parseFriendCode(text: string): string | null {

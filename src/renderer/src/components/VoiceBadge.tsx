@@ -1,25 +1,30 @@
-// Petite carte de verre en haut à droite du hub pendant une partie vocale (docs/fonctionnalites/amis-et-partie-vocale.md) :
-//  - un ami nous invite : « Luca t'invite en partie vocale », Accepter / Refuser (à la souris) ; à la manette, le
-//    bouton Menu ☰ ouvre la fenêtre « Amis et vocal » pour répondre (App.tsx, onAction) ;
-//  - appel en cours : avec qui, voyant quand il parle, micro coupé ou non. Un clic ouvre « Amis et vocal ».
+// Petite carte de verre en haut à droite du hub pour la partie vocale (docs/fonctionnalites/amis-et-partie-vocale.md) :
+//  - un ami nous invite : « Luca t'invite en partie vocale », Rejoindre / Refuser (à la souris) ; à la manette, le
+//    bouton Menu ☰ ouvre le menu sur le côté, directement sur la partie vocale, pour répondre (App.tsx, onAction) ;
+//  - partie en cours : avec qui, halo quand quelqu'un parle, micro coupé ou non. Un clic ouvre la partie vocale.
 
-import type { VoiceCall } from '@shared/types'
+import type { PartyInvite, VoiceParty } from '@shared/types'
 import ControlHints from './ControlHints'
+import { ICON_MIC_OFF, ICON_PARTY } from '../party/partyIcons'
 
 interface Props {
-  call: VoiceCall
-  /** Ouvre la fenêtre « Amis et vocal ». */
+  party: VoiceParty | null
+  invite: PartyInvite | null
+  /** Ouvre le menu sur le côté, sur la partie vocale. */
   onOpen: () => void
 }
 
-export default function VoiceBadge({ call, onOpen }: Props) {
-  if (call.phase === 'ringing') {
+export default function VoiceBadge({ party, invite, onOpen }: Props) {
+  if (invite) {
     return (
       <div className="voice-badge voice-badge-ringing glass" role="alert">
-        <span className="voice-badge-text">🎧 {call.friendName} t'invite en partie vocale</span>
+        <span className="voice-badge-text">
+          <span className="voice-badge-icon">{ICON_PARTY}</span>
+          {invite.fromName} t'invite en partie vocale
+        </span>
         <div className="voice-badge-buttons">
           <button className="btn btn-primary" tabIndex={-1} onClick={() => void window.api.answerVoiceInvite(true)}>
-            Accepter
+            Rejoindre
           </button>
           <button className="btn btn-ghost" tabIndex={-1} onClick={() => void window.api.answerVoiceInvite(false)}>
             Refuser
@@ -29,21 +34,25 @@ export default function VoiceBadge({ call, onOpen }: Props) {
       </div>
     )
   }
+  if (!party) return null
+  const connected = party.members.filter((m) => m.state === 'connected')
   const text =
-    call.phase === 'calling'
-      ? `Invitation envoyée à ${call.friendName}…`
-      : call.phase === 'connecting'
-        ? `Connexion avec ${call.friendName}…`
-        : call.friendName
+    connected.length > 0
+      ? connected.map((m) => m.name).join(', ')
+      : party.invited.length > 0
+        ? `Invitation envoyée à ${party.invited[0].name}…`
+        : 'Connexion à la partie vocale…'
+  const speaking = connected.some((m) => m.speaking)
   return (
     <button
-      className={`voice-badge glass${call.friendSpeaking ? ' voice-speaking' : ''}`}
+      className={`voice-badge glass${speaking ? ' voice-speaking' : ''}`}
       tabIndex={-1}
       onClick={onOpen}
-      title="Ouvrir « Amis et vocal »"
+      title="Ouvrir la partie vocale"
     >
       <span className="voice-badge-text">
-        {call.muted ? '🔇' : '🎧'} {text}
+        <span className="voice-badge-icon">{party.muted ? ICON_MIC_OFF : ICON_PARTY}</span>
+        {text}
       </span>
     </button>
   )

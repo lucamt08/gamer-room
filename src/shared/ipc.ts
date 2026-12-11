@@ -78,6 +78,7 @@ export const IPC = {
   // Menu en jeu (appui long sur le bouton Guide / PS)
   overlayOpened: 'overlay:opened', // main → menu (le menu vient de s'ouvrir, avec les infos du jeu)
   overlayAction: 'overlay:action',
+  overlayOpenParty: 'overlay:open-party', // hub → main : ouvrir ce menu directement sur la partie vocale
 
   // Menu « Nouveautés » (promos, jeux gratuits, sorties, actus ; voir main/news/)
   newsGet: 'news:get',
@@ -115,18 +116,27 @@ export const IPC = {
   musicTrailerAudible: 'music:trailer-audible',
   // Amis et partie vocale (main/social/)
   socialGetState: 'social:get-state',
-  socialState: 'social:state', // main → interface (liste d'amis, demandes, appel en cours)
-  socialNotice: 'social:notice', // main → interface : petit message (« Luca a refusé », « Connexion impossible »…)
+  socialState: 'social:state', // main → interface (amis, demandes, partie vocale, invitation, code d'invitation)
+  socialNotice: 'social:notice', // main → interface : petit message (« Luca a rejoint la partie vocale »…)
   socialSetName: 'social:set-name',
-  socialAddFriend: 'social:add-friend',
   socialAnswerRequest: 'social:answer-request',
   socialRemoveFriend: 'social:remove-friend',
-  voiceInvite: 'voice:invite',
+  socialAddMember: 'social:add-member', // demander en ami quelqu'un de la partie vocale (l'ami d'un ami)
+  socialCreateCode: 'social:create-code', // code d'invitation à 6 chiffres (main/social/inviteCode.ts)
+  socialCancelCode: 'social:cancel-code',
+  socialRedeemCode: 'social:redeem-code', // taper le code d'un ami
+  socialCopy: 'social:copy', // copier notre code (court ou permanent) dans le presse-papiers
+  socialAddFromClipboard: 'social:add-from-clipboard', // ajouter l'ami dont le code permanent a été copié
+  voiceInvite: 'voice:invite', // inviter un ami dans notre partie vocale (créée si besoin)
+  voiceJoin: 'voice:join', // rejoindre la partie vocale d'un ami, sans invitation
   voiceAnswer: 'voice:answer', // accepter / refuser une invitation reçue
-  voiceHangUp: 'voice:hang-up', // raccrocher (ou annuler l'invitation envoyée)
+  voiceHangUp: 'voice:hang-up', // quitter la partie vocale
   voiceMute: 'voice:mute',
+  voiceVolume: 'voice:volume', // volume d'un membre de la partie, chez nous
   voiceCommand: 'voice:command', // main → fenêtre cachée de la voix
   voiceEvent: 'voice:event', // fenêtre cachée de la voix → main
+  partyToast: 'party-toast:content', // main → notification par-dessus le jeu (main/social/partyToast.ts)
+  partyToastClick: 'party-toast:click', // clic sur la notification : ouvre la partie vocale
 
   getVersion: 'app:version'
 } as const

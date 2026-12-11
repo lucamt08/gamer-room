@@ -35,7 +35,7 @@ import { closeRadioPlayer, setOnRadioStart, stopRadio } from './radio'
 import { startMusicVolume, stopMusicVolume } from './musicVolume'
 import { listMediaApps } from './mediaApps'
 import { pauseYtMusic, setOnYtMusicStart } from './ytMusic'
-import { noteGameChanged, startSocial, stopSocial } from './social/friends'
+import { hasPendingInvite, noteGameChanged, startSocial, stopSocial } from './social/friends'
 
 // Une seule instance du hub à la fois : si on le relance, on remet l'existant au premier plan.
 if (!app.requestSingleInstanceLock()) {
@@ -138,11 +138,12 @@ app.whenReady().then(() => {
         showHubFullscreen()
       }
     },
-    // Appui long : ouvre (ou ferme) le menu sur le côté. Hors jeu, il ne propose que le son (volume, sortie).
+    // Appui long : ouvre (ou ferme) le menu sur le côté. Hors jeu, il propose la partie vocale et le son.
+    // Une invitation en partie vocale attend : il s'ouvre directement dessus, pour répondre.
     // (Pendant l'écran de chargement, on ne fait rien.)
     onLongPress: () => {
       if (!getSettings().guideButton) return
-      if (getPlayingGame() || !isGameRunning()) toggleOverlay()
+      if (getPlayingGame() || !isGameRunning()) toggleOverlay(hasPendingInvite() ? 'party' : undefined)
     }
   })
 

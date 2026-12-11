@@ -1,5 +1,7 @@
 // Menu en jeu : un panneau sur le côté droit de l'écran, par-dessus le jeu.
 // Il s'ouvre avec un appui long sur le bouton Guide / PS (voir guideButton.ts).
+// Le même menu s'ouvre par-dessus le hub (appui long hors jeu, ou « Partie vocale » du menu rapide) : il n'a
+// alors que la partie vocale et le son, et rend la main au hub en se fermant.
 //
 // C'est une 2e fenêtre Electron, transparente, sans bordure et « toujours au-dessus », qui couvre
 // l'écran du jeu : à gauche le jeu reste visible (assombri), à droite le menu. Elle charge la même
@@ -13,7 +15,7 @@
 import { app, BrowserWindow, desktopCapturer, ipcMain, screen, type Display } from 'electron'
 import { join } from 'node:path'
 import { IPC } from '@shared/ipc'
-import type { OverlayAction, OverlayInfo } from '@shared/types'
+import type { OverlayAction, OverlayInfo, OverlayView } from '@shared/types'
 import * as wm from './windowManager'
 import { bringHubToFront, getHub } from './hub'
 import { watchRenderer } from './rendererWatch'
@@ -104,6 +106,18 @@ export function isOverlayOpen(): boolean {
   return !!overlay && !overlay.isDestroyed() && overlay.isVisible()
 }
 
+/** Envoie un message à l'interface du menu (ex. l'état de la partie vocale). Ignoré si elle n'est pas chargée. */
+export function sendToOverlay(channel: string, payload: unknown): void {
+  if (overlay && !overlay.isDestroyed() && ready) overlay.webContents.send(channel, payload)
+}
+
+const shownListeners: (() => void)[] = []
+
+/** Prévient chaque fois que le menu s'ouvre (la notification de la partie vocale s'en va, voir social/partyToast.ts). */
+export function onOverlayShown(listener: () => void): void {
+  shownListeners.push(listener)
+}
+
 /**
  * Capture de l'écran où se trouve le jeu (sa dernière image), en JPEG. null si la capture échoue.
  * Prise AVANT d'ouvrir le menu : ensuite, certains jeux deviennent noirs ou se réduisent (Hades II).
@@ -127,20 +141,28 @@ async function captureScreen(display: Display): Promise<string | null> {
 /** Le menu est en train de s'ouvrir (capture en cours) : on ignore un 2e appui. */
 let opening = false
 
-/** Le menu ouvert est celui d'une partie (sinon : menu « hors jeu », seulement le son). */
+/** Le menu ouvert est celui d'une partie (sinon : menu du hub, seulement la partie vocale et le son). */
 let inGameMode = true
+/** Un jeu tournait-il à l'ouverture du menu ? (s'il se lance ou se ferme ensuite, le menu se ferme) */
+let openedWhileRunning = false
 
 /**
- * Ouvre le menu : par-dessus le jeu en cours, ou hors jeu (seulement le volume et la sortie du son, par-dessus le
- * hub). Ne fait rien pendant un lancement (écran de chargement).
+ * Ouvre le menu : par-dessus le jeu en cours, ou par-dessus le hub (la partie vocale, le volume et la sortie du
+ * son). `view` : la page à montrer tout de suite ('party' = la partie vocale). Ne fait rien pendant un lancement
+ * (écran de chargement).
  */
-export async function showOverlay(): Promise<void> {
-  const playing = getPlayingGame()
-  if ((!playing && isGameRunning()) || opening) return
+export async function showOverlay(view?: OverlayView): Promise<void> {
+  if (isOverlayOpen() || opening) return
+  // Le hub est devant (hors jeu, ou ouvert par un appui court pendant la partie, jeu figé derrière) : c'est le
+  // menu du hub, même si un jeu tourne. Il ne touche pas au jeu et rend la main au hub en se fermant.
+  const hub = getHub()
+  const overHub = !!hub && hub.isVisible() && !hub.isMinimized() && hub.isFocused()
+  const playing = overHub ? null : getPlayingGame()
+  if (!playing && !overHub && isGameRunning()) return
   opening = true
 
   // On couvre l'écran où se trouve le jeu (Windows compte en pixels réels, Electron en pixels « logiques »).
-  // Hors jeu : l'écran où est la souris.
+  // Par-dessus le hub : son écran. Sinon (Gamer Room près de l'horloge) : l'écran où est la souris.
   const monitor = playing?.gameWindow ? wm.getMonitorRectForWindow(playing.gameWindow) : null
   const display = monitor
     ? screen.getDisplayNearestPoint(
@@ -148,15 +170,18 @@ export async function showOverlay(): Promise<void> {
       )
     : playing
       ? screen.getPrimaryDisplay()
-      : screen.getDisplayNearestPoint(screen.getCursorScreenPoint())
+      : overHub
+        ? screen.getDisplayMatching(hub.getBounds())
+        : screen.getDisplayNearestPoint(screen.getCursorScreenPoint())
 
   // La dernière image du jeu, prise avant que le menu lui prenne la main (hors jeu : rien à photographier,
   // le hub reste visible derrière le menu)
   const background = playing ? await captureScreen(display) : null
   opening = false
   if (playing && !getPlayingGame()) return // jeu fermé pendant la capture
-  if (!playing && isGameRunning()) return // un jeu s'est lancé pendant ce temps
+  if (!playing && !overHub && isGameRunning()) return // un jeu s'est lancé pendant ce temps
   inGameMode = !!playing
+  openedWhileRunning = isGameRunning()
 
   const window = overlay && !overlay.isDestroyed() ? overlay : createOverlay()
   window.setBounds(display.bounds)
@@ -171,7 +196,8 @@ export async function showOverlay(): Promise<void> {
     game: playing?.game,
     startedAt: playing?.startedAt,
     background: background ?? undefined,
-    paintId: painted.id
+    paintId: painted.id,
+    view
   }
 
   openedAt = Date.now()
@@ -184,11 +210,12 @@ export async function showOverlay(): Promise<void> {
   // (envoyé une fois la fenêtre affichée : cachée, elle ne dessinerait rien et ne pourrait pas confirmer)
   if (ready) window.webContents.send(IPC.overlayOpened, info)
   else pendingInfo = info
+  for (const listener of shownListeners) listener()
   await painted.done
   if (!window.isDestroyed() && window.isVisible()) window.setOpacity(1)
   // Le jeu est figé tant que le menu est ouvert : la manette ne pilote que le menu (voir setGamePaused).
   // Un court délai d'abord, pour qu'il ait le temps de réagir à la perte de la main.
-  if (!playing) return // hors jeu : rien à figer
+  if (!playing) return // par-dessus le hub : rien à figer
   setTimeout(() => {
     if (isOverlayOpen()) setGamePaused(true)
   }, PAUSE_DELAY)
@@ -196,32 +223,36 @@ export async function showOverlay(): Promise<void> {
 
 /** Le jeu se lance ou se ferme : le menu ouvert ne correspond plus à la situation, on le ferme. */
 export function closeOverlayOnStateChange(running: boolean): void {
-  if (running === inGameMode) return
+  if (running === openedWhileRunning) return
   hideOverlay(false)
 }
 
 /** Ferme le menu. `refocusGame` : redonner le focus au jeu (sinon on laisse Windows faire). */
 export function hideOverlay(refocusGame = true): void {
   if (!isOverlayOpen()) return
-  setGamePaused(false) // le jeu repart
+  // (menu du hub ouvert pendant une partie, hub devant : le jeu reste figé derrière, voir openHubDuringGame)
+  if (inGameMode) setGamePaused(false) // le jeu repart
   overlay!.hide()
-  const playing = getPlayingGame()
+  const playing = inGameMode ? getPlayingGame() : null
   if (refocusGame && playing?.gameWindow && wm.windowExists(playing.gameWindow)) wm.bringToFront(playing.gameWindow)
-  // Menu ouvert hors jeu : la main revient au hub (sinon la manette ne marche plus : une page sans le focus
+  // Menu du hub : la main revient au hub (sinon la manette ne marche plus : une page sans le focus
   // ne reçoit pas la manette, il fallait cliquer dessus à la souris). Seulement s'il est affiché.
   if (!inGameMode && getHub()?.isVisible()) bringHubToFront()
 }
 
-export function toggleOverlay(): void {
+export function toggleOverlay(view?: OverlayView): void {
   if (isOverlayOpen()) hideOverlay()
-  else void showOverlay()
+  else void showOverlay(view)
 }
 
 /** Branche les choix du menu. Seule la fenêtre du menu a le droit de les envoyer. */
 export function registerOverlayIpc(): void {
+  // « Partie vocale » du hub (menu rapide, carte en haut à droite) : le menu s'ouvre directement dessus
+  ipcMain.handle(IPC.overlayOpenParty, () => showOverlay('party'))
   ipcMain.handle(IPC.overlayAction, (event, action: OverlayAction) => {
     if (!overlay || event.sender !== overlay.webContents) return
     console.log(`[menu en jeu] Choix : ${action}`)
+    if (!inGameMode && action !== 'resume') return // (menu du hub : pas de jeu à remettre en plein écran ni à quitter)
     const playing = getPlayingGame()
     switch (action) {
       case 'resume':

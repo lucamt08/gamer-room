@@ -203,9 +203,23 @@ Un réseau public et gratuit de **relais** : des serveurs tenus par des bénévo
 signés d'une identité à une autre. Gamer Room s'en sert comme boîte aux lettres pour les amis (messages chiffrés).
 Voir [Amis et partie vocale](./fonctionnalites/amis-et-partie-vocale.md). *Code : [nostrLink.ts](../src/main/social/nostrLink.ts)*
 
-### Clé publique / clé secrète (code ami)
+### Partie vocale (maillage)
+Un groupe de joueurs (6 au plus) qui se parlent. Il n'y a pas de serveur : chaque PC est relié **en direct à chacun
+des autres**, comme les fils d'un filet (un « maillage »). Voir la
+[décision 0023](./decisions/0023-parties-vocales-en-maillage.md). *Code : [party.ts](../src/main/social/party.ts)*
+
+### Code à 6 chiffres (code d'invitation)
+Six chiffres, valables 10 minutes, qu'un joueur dit à un ami pour devenir amis. Ils servent de lieu de rendez-vous
+sur Nostr. Voir la [décision 0022](./decisions/0022-code-d-invitation-a-6-chiffres.md).
+*Code : [inviteCode.ts](../src/main/social/inviteCode.ts)*
+
+### scrypt
+Un calcul volontairement **lent et gourmand en mémoire** qui transforme un petit secret (ici le code à 6 chiffres)
+en une grande clé. Sa lenteur décourage celui qui voudrait essayer tous les codes.
+
+### Clé publique / clé secrète (code permanent)
 Deux nombres liés : la clé **secrète** reste sur le PC et sert à signer et chiffrer ; la clé **publique** se
-montre à tout le monde et sert d'identité. Écrite en « npub1… », c'est le **code ami** de Gamer Room.
+montre à tout le monde et sert d'identité. Écrite en « npub1… », c'est le **code permanent** de Gamer Room (trop long à dicter : d'où le code à 6 chiffres).
 *Code : [identity.ts](../src/main/social/identity.ts)*
 
 ### Chiffrement

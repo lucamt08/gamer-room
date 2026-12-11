@@ -1,6 +1,8 @@
 // La liste d'amis, rangée dans userData/friends.json (sur ce PC seulement).
 // On n'y garde que ce qui doit survivre à une fermeture : qui sont nos amis (identité + pseudo + confirmé ou non)
 // et les demandes reçues pas encore répondues. « En ligne » et « joue à » ne sont jamais enregistrés.
+// On y garde aussi le volume choisi pour chaque personne en partie vocale (un ami qui parle trop fort le reste
+// d'une partie à l'autre).
 
 import { readJson, writeJson } from '../jsonStore'
 
@@ -15,6 +17,8 @@ export interface StoredFriend {
 interface StoredFriends {
   friends: StoredFriend[]
   requests: { id: string; name: string }[]
+  /** Volume de chaque personne en partie vocale (identité → 0 à 100). Absent : 100. */
+  volumes: Record<string, number>
 }
 
 let data: StoredFriends | null = null
@@ -24,7 +28,8 @@ function load(): StoredFriends {
     const read = readJson<Partial<StoredFriends>>(FILE, {})
     data = {
       friends: Array.isArray(read.friends) ? read.friends.filter((f) => /^[0-9a-f]{64}$/.test(f?.id ?? '')) : [],
-      requests: Array.isArray(read.requests) ? read.requests.filter((r) => /^[0-9a-f]{64}$/.test(r?.id ?? '')) : []
+      requests: Array.isArray(read.requests) ? read.requests.filter((r) => /^[0-9a-f]{64}$/.test(r?.id ?? '')) : [],
+      volumes: read.volumes && typeof read.volumes === 'object' ? read.volumes : {}
     }
   }
   return data
@@ -84,5 +89,22 @@ export function putRequest(id: string, name: string): boolean {
 export function dropRequest(id: string): void {
   const store = load()
   store.requests = store.requests.filter((r) => r.id !== id)
+  save()
+}
+
+/** Volume d'une personne en partie vocale, chez nous (0 à 100 ; 100 si on n'y a jamais touché). */
+export function getVolume(id: string): number {
+  const level = load().volumes[id]
+  return typeof level === 'number' && Number.isFinite(level) ? Math.min(100, Math.max(0, Math.round(level))) : 100
+}
+
+export function setVolume(id: string, level: number): void {
+  const store = load()
+  const clamped = Math.min(100, Math.max(0, Math.round(level)))
+  if (clamped === 100) delete store.volumes[id]
+  else store.volumes[id] = clamped
+  // Garde-fou : au plus 200 réglages gardés (les plus anciens partent)
+  const ids = Object.keys(store.volumes)
+  for (const old of ids.slice(0, Math.max(0, ids.length - 200))) delete store.volumes[old]
   save()
 }

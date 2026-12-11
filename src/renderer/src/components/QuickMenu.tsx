@@ -20,7 +20,7 @@ const CLOSE_MS = 260
 const ITEMS: Record<MenuItem, { label: string; icon: ReactNode; danger?: boolean; hint?: string }> = {
   search: { label: 'Rechercher un jeu', icon: '⌕', hint: 'Chercher un jeu par son nom, même mal orthographié (Ctrl+F, clic du stick gauche à la manette)' },
   news: { label: 'Nouveautés', icon: '✦', hint: 'Promos Steam, jeux gratuits Epic, sorties à venir et actus du jeu vidéo' },
-  friends: { label: 'Amis et vocal', icon: '🎧', hint: 'Ta liste d’amis Gamer Room, et les inviter en partie vocale' },
+  friends: { label: 'Partie vocale', icon: '🎧', hint: 'Tes amis Gamer Room, et parler avec eux (aussi : maintenir le bouton central de la manette)' },
   media: { label: 'Musique et vocal', icon: '♫', hint: 'Spotify, Deezer, Apple Music, Discord… ouverts dans Gamer Room' },
   add: { label: 'Ajouter un jeu (.exe)', icon: '+' },
   pc: { label: 'Jeux de ce PC', icon: '⌂', hint: 'Ajouter tous les jeux de ce PC : Steam, Epic Games, Battle.net, GOG, Riot Games et jeux sans launcher' },
