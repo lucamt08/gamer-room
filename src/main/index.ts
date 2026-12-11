@@ -35,6 +35,7 @@ import { closeRadioPlayer, setOnRadioStart, stopRadio } from './radio'
 import { startMusicVolume, stopMusicVolume } from './musicVolume'
 import { listMediaApps } from './mediaApps'
 import { pauseYtMusic, setOnYtMusicStart } from './ytMusic'
+import { hasPendingInvite, noteGameChanged, startSocial, stopSocial } from './social/friends'
 
 // Une seule instance du hub à la fois : si on le relance, on remet l'existant au premier plan.
 if (!app.requestSingleInstanceLock()) {
@@ -75,8 +76,11 @@ app.whenReady().then(() => {
     sendToHub(IPC.runningState, state)
     sendToCurtain(IPC.runningState, state)
     closeOverlayOnStateChange(state.running) // jeu fermé (ou lancé, si le menu était ouvert hors jeu) : on ferme le menu
+    noteGameChanged() // les amis voient à quoi on joue (social/friends.ts)
   })
   initUpdater((status) => sendToHub(IPC.updateStatus, status))
+  // Amis et partie vocale : identité, présence auprès des amis, invitations (social/friends.ts)
+  startSocial()
 
   // Jeux qui portent encore le nom de leur launcher : on cherche leur vrai nom une fois l'interface prête.
   // Ensuite (pas en même temps : même recherche), les jaquettes encore manquantes (coverCatchUp.ts).
@@ -134,11 +138,12 @@ app.whenReady().then(() => {
         showHubFullscreen()
       }
     },
-    // Appui long : ouvre (ou ferme) le menu sur le côté. Hors jeu, il ne propose que le son (volume, sortie).
+    // Appui long : ouvre (ou ferme) le menu sur le côté. Hors jeu, il propose la partie vocale et le son.
+    // Une invitation en partie vocale attend : il s'ouvre directement dessus, pour répondre.
     // (Pendant l'écran de chargement, on ne fait rien.)
     onLongPress: () => {
       if (!getSettings().guideButton) return
-      if (getPlayingGame() || !isGameRunning()) toggleOverlay()
+      if (getPlayingGame() || !isGameRunning()) toggleOverlay(hasPendingInvite() ? 'party' : undefined)
     }
   })
 
@@ -178,3 +183,5 @@ app.on('will-quit', () => globalShortcut.unregisterAll())
 app.on('will-quit', () => stopNowPlaying())
 app.on('will-quit', () => closeRadioPlayer())
 app.on('will-quit', () => stopMusicVolume())
+// On raccroche et on prévient les amis qu'on part
+app.on('before-quit', () => stopSocial())

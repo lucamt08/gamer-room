@@ -18,6 +18,7 @@ import FlawlessSettings from './FlawlessSettings'
 import LibrarySettings from './LibrarySettings'
 import { WHEEL_LEVELS } from '../input/useWheelScroll'
 import { playTick } from '../sound'
+import { playConfirm, setUiSoundVolume } from '../uiSounds'
 
 interface Props {
   onClose: () => void
@@ -178,6 +179,35 @@ const SettingsPanel = forwardRef<HTMLDivElement, Props>(function SettingsPanel({
               minLabel="Doux"
               maxLabel="Fort"
               disabled={!settings.scrollSound}
+            />
+            <label className="checkbox">
+              <input
+                type="checkbox"
+                checked={settings.uiSound}
+                onChange={(e) => {
+                  update({ uiSound: e.target.checked })
+                  if (e.target.checked) {
+                    setUiSoundVolume(settings.uiSoundVolume / 10) // (le réglage n'est relu qu'après l'enregistrement)
+                    playConfirm()
+                  }
+                }}
+              />
+              Sons de l'interface (valider, retour, lancement d'un jeu, notifications)
+            </label>
+            <SettingSlider
+              label="Volume des sons de l'interface"
+              min={1}
+              max={10}
+              value={settings.uiSoundVolume}
+              onChange={(uiSoundVolume) => {
+                update({ uiSoundVolume })
+                setUiSoundVolume(uiSoundVolume / 10)
+                playConfirm() // on fait écouter le nouveau volume
+              }}
+              valueText={`${settings.uiSoundVolume} / 10`}
+              minLabel="Doux"
+              maxLabel="Fort"
+              disabled={!settings.uiSound}
             />
 
             <h3 className="form-section">Temps de jeu</h3>

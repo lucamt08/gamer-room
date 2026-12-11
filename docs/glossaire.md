@@ -228,6 +228,43 @@ qualités : le lecteur choisit la qualité selon la vitesse de la connexion. Les
 ### SteamGridDB
 Un site communautaire de jaquettes de jeux. Gamer Room utilise son API, avec une clé personnelle (jamais dans Git).
 
+### Nostr (relais)
+Un réseau public et gratuit de **relais** : des serveurs tenus par des bénévoles qui font passer des messages
+signés d'une identité à une autre. Gamer Room s'en sert comme boîte aux lettres pour les amis (messages chiffrés).
+Voir [Amis et partie vocale](./fonctionnalites/amis-et-partie-vocale.md). *Code : [nostrLink.ts](../src/main/social/nostrLink.ts)*
+
+### Partie vocale (maillage)
+Un groupe de joueurs (6 au plus) qui se parlent. Il n'y a pas de serveur : chaque PC est relié **en direct à chacun
+des autres**, comme les fils d'un filet (un « maillage »). Voir la
+[décision 0023](./decisions/0023-parties-vocales-en-maillage.md). *Code : [party.ts](../src/main/social/party.ts)*
+
+### Code à 6 chiffres (code d'invitation)
+Six chiffres, valables 10 minutes, qu'un joueur dit à un ami pour devenir amis. Ils servent de lieu de rendez-vous
+sur Nostr. Voir la [décision 0022](./decisions/0022-code-d-invitation-a-6-chiffres.md).
+*Code : [inviteCode.ts](../src/main/social/inviteCode.ts)*
+
+### scrypt
+Un calcul volontairement **lent et gourmand en mémoire** qui transforme un petit secret (ici le code à 6 chiffres)
+en une grande clé. Sa lenteur décourage celui qui voudrait essayer tous les codes.
+
+### Clé publique / clé secrète (code permanent)
+Deux nombres liés : la clé **secrète** reste sur le PC et sert à signer et chiffrer ; la clé **publique** se
+montre à tout le monde et sert d'identité. Écrite en « npub1… », c'est le **code permanent** de Gamer Room (trop long à dicter : d'où le code à 6 chiffres).
+*Code : [identity.ts](../src/main/social/identity.ts)*
+
+### Chiffrement
+Transformer un message en charabia que seul le destinataire peut relire. Les messages entre amis (NIP-44) et la
+voix (WebRTC) sont chiffrés.
+
+### WebRTC
+La technologie de Chromium qui envoie du son (ou de la vidéo) **en direct** d'un ordinateur à un autre, sans passer
+par un serveur. Utilisée pour la partie vocale. *Code : [voiceEngine.ts](../src/renderer/src/voice/voiceEngine.ts)*
+
+### STUN / TURN
+**STUN** : un serveur public qui dit à un PC son adresse vue d'Internet (derrière la box), pour que l'ami puisse le
+joindre ; aucune voix n'y passe. **TURN** : un serveur qui fait passer la voix quand la connexion directe est
+bloquée (pas encore utilisé par Gamer Room).
+
 ### API
 Une « porte d'entrée » qu'un programme ou un site ouvre aux autres programmes pour leur répondre
 (ex. l'API de SteamGridDB répond « voici les jaquettes de ce jeu »).

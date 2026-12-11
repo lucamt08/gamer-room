@@ -112,6 +112,7 @@ export default withMermaid(
             { text: 'Panneau des fenêtres', link: '/fonctionnalites/panneau-des-fenetres' },
             { text: 'Nouveautés', link: '/fonctionnalites/nouveautes' },
             { text: 'Musique et vocal', link: '/fonctionnalites/musique-et-vocal' },
+            { text: 'Amis et partie vocale', link: '/fonctionnalites/amis-et-partie-vocale' },
             { text: 'Bouton Xbox / PS et menu en jeu', link: '/fonctionnalites/bouton-xbox-ps-et-menu-en-jeu' },
             { text: 'Son : volume et sortie', link: '/fonctionnalites/sortie-du-son' },
             { text: 'Flawless Widescreen', link: '/fonctionnalites/flawless-widescreen' }
@@ -153,6 +154,10 @@ export default withMermaid(
             { text: '0016 · La vitrine du panneau', link: '/decisions/0016-vitrine-masque-et-photo' },
             { text: '0017 · Plein écran du hub fait maison', link: '/decisions/0017-plein-ecran-du-hub-fait-maison' },
             { text: '0018 · Menu rapide à la manette', link: '/decisions/0018-menu-rapide-a-la-manette' },
+            { text: '0019 · Un seul bouton Menu, même à la souris', link: '/decisions/0019-menu-unique-a-la-souris' },
+            { text: '0020 · Amis sans serveur, par Nostr', link: '/decisions/0020-amis-sans-serveur-par-nostr' },
+            { text: '0022 · Code d\'invitation à 6 chiffres', link: '/decisions/0022-code-d-invitation-a-6-chiffres' },
+            { text: '0023 · Parties vocales en maillage', link: '/decisions/0023-parties-vocales-en-maillage' },
             { text: '0024 · DA inspirées des consoles', link: '/decisions/0024-da-inspirees-des-consoles' },
             { text: '0025 · Rideau et fonds par DA', link: '/decisions/0025-rideau-et-fond-par-da' },
             { text: '0026 · Étagère et lave liées', link: '/decisions/0026-etagere-et-lave-liees' },

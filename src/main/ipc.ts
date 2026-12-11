@@ -43,6 +43,7 @@ import { fillMissingCovers } from './coverCatchUp'
 import { isHubFullscreen, sendToHub, setHubFullscreen } from './hub'
 import { isAlreadyInLibrary } from '@shared/duplicates'
 import { getAudioVolume, listAudioOutputs, setAudioMuted, setAudioOutput, setAudioVolume } from './audioDevices'
+import * as social from './social/friends'
 
 /** La fenêtre qui a fait la demande (le hub). */
 function windowOf(event: IpcMainInvokeEvent): BrowserWindow {
@@ -348,6 +349,40 @@ export function registerIpcHandlers(): void {
   })
   ipcMain.handle(IPC.mediaWatch, (_event, on: boolean) => {
     watchNowPlaying(on === true ? (state) => sendToHub(IPC.mediaNowPlaying, state) : null)
+  })
+
+  // --- Amis et partie vocale (social/friends.ts) : demandés par le hub et par le menu sur le côté ---
+  ipcMain.handle(IPC.socialGetState, () => social.getSocialState())
+  ipcMain.handle(IPC.socialSetName, (_event, name: unknown) => {
+    if (typeof name === 'string') social.changeMyName(name)
+  })
+  ipcMain.handle(IPC.socialAnswerRequest, (_event, id: unknown, accept: unknown) => {
+    if (typeof id === 'string') social.answerRequest(id, accept === true)
+  })
+  ipcMain.handle(IPC.socialRemoveFriend, (_event, id: unknown) => {
+    if (typeof id === 'string') social.removeFriendById(id)
+  })
+  ipcMain.handle(IPC.socialAddMember, (_event, id: unknown) => {
+    if (typeof id === 'string') social.addPartyMember(id)
+  })
+  ipcMain.handle(IPC.socialCreateCode, () => social.createCode())
+  ipcMain.handle(IPC.socialCancelCode, () => social.cancelCode())
+  ipcMain.handle(IPC.socialRedeemCode, (_event, code: unknown) =>
+    typeof code === 'string' ? social.redeemCode(code.slice(0, 40)) : { ok: false, error: 'Le code fait 6 chiffres.' }
+  )
+  ipcMain.handle(IPC.socialCopy, (_event, kind: unknown) => social.copyMyCode(kind === 'permanent' ? 'permanent' : 'invite'))
+  ipcMain.handle(IPC.socialAddFromClipboard, () => social.addFriendFromClipboard())
+  ipcMain.handle(IPC.voiceInvite, (_event, id: unknown) => {
+    if (typeof id === 'string') social.inviteFriend(id)
+  })
+  ipcMain.handle(IPC.voiceJoin, (_event, id: unknown) => {
+    if (typeof id === 'string') social.joinFriend(id)
+  })
+  ipcMain.handle(IPC.voiceAnswer, (_event, accept: unknown) => social.answerInvite(accept === true))
+  ipcMain.handle(IPC.voiceHangUp, () => social.hangUp())
+  ipcMain.handle(IPC.voiceMute, (_event, muted: unknown) => social.setMuted(muted === true))
+  ipcMain.handle(IPC.voiceVolume, (_event, id: unknown, level: unknown) => {
+    if (typeof id === 'string' && typeof level === 'number') social.setMemberVolume(id, level)
   })
 
   ipcMain.handle(IPC.getVersion, () => app.getVersion())

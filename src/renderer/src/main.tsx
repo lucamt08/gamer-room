@@ -3,7 +3,9 @@
 //  - le hub (adresse normale) ;
 //  - le menu en jeu (adresse qui finit par « #overlay », voir main/gameOverlay.ts) ;
 //  - le rideau des transitions (« #curtain », voir main/curtain.ts) ;
-//  - le masque posé sur la fenêtre du panneau des fenêtres (« #panel-mask », voir main/panelMask.ts).
+//  - le masque posé sur la fenêtre du panneau des fenêtres (« #panel-mask », voir main/panelMask.ts) ;
+//  - la fenêtre cachée de la partie vocale (« #voice », voir main/social/voiceWindow.ts) : aucun affichage, juste le son ;
+//  - la notification de la partie vocale par-dessus le jeu (« #toast », voir main/social/partyToast.ts).
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
@@ -12,6 +14,7 @@ import type { HubVariant } from './home/homeProps'
 import GameOverlay from './components/GameOverlay'
 import CurtainApp from './components/CurtainApp'
 import PanelMask from './components/PanelMask'
+import PartyToast from './components/PartyToast'
 import '@fontsource-variable/outfit' // police de l'interface, rangée dans l'appli (marche sans Internet)
 import './theme/theme' // pose tout de suite les couleurs de la dernière palette choisie
 import { applyLook, lookOf } from './theme/look' // …et la DA choisie, avec son fond (classes sur <html>)
@@ -25,6 +28,7 @@ import './theme/da-windows.css'
 import './theme/da-curtain.css'
 import './theme/da-transitions.css'
 import { introStarted } from './intro/introBoot'
+import { startVoiceEngine } from './voice/voiceEngine'
 
 watchMorphTriggers()
 // Souris cachée à la manette, dans toutes les fenêtres à la fois (voir input/pointerVisibility.ts)
@@ -37,9 +41,15 @@ if (isOverlay) document.documentElement.classList.add('overlay-window')
 const isCurtain = window.location.hash === '#curtain'
 // Le masque aussi a un fond transparent : on voit la fenêtre du launcher dans son « trou »
 const isPanelMask = window.location.hash === '#panel-mask'
-if (isPanelMask) document.documentElement.classList.add('overlay-window')
+// La notification aussi : seule sa petite carte se voit
+const isToast = window.location.hash === '#toast'
+if (isPanelMask || isToast) document.documentElement.classList.add('overlay-window')
 
-const isHub = !isOverlay && !isCurtain && !isPanelMask
+// Fenêtre de la voix : rien à afficher, seulement le moteur du son
+const isVoice = window.location.hash === '#voice'
+if (isVoice) startVoiceEngine()
+
+const isHub = !isOverlay && !isCurtain && !isPanelMask && !isToast && !isVoice
 
 /** Les styles du hub affichés par AppConsole.tsx (les autres valeurs, ou une valeur inconnue : App.tsx). */
 const CONSOLE_STYLES: readonly HubVariant[] = ['console', 'cinema', 'pop']
@@ -66,7 +76,8 @@ void Promise.all([introStarted, hubStyle()]).then(([, style]) => {
   // Pour les styles propres à ces DA (home/home.css, cinema/cinema.css, pop/pop.css)
   if (style !== 'classic') document.documentElement.classList.add('hub-console')
   const hub = style === 'classic' ? <App /> : <AppConsole variant={style} />
+  if (isVoice) return
   createRoot(document.getElementById('root')!).render(
-    <StrictMode>{isOverlay ? <GameOverlay /> : isCurtain ? <CurtainApp /> : isPanelMask ? <PanelMask /> : hub}</StrictMode>
+    <StrictMode>{isOverlay ? <GameOverlay /> : isCurtain ? <CurtainApp /> : isPanelMask ? <PanelMask /> : isToast ? <PartyToast /> : hub}</StrictMode>
   )
 })

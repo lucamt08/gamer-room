@@ -43,6 +43,8 @@ src/main/          Processus principal (Node). Un fichier = une responsabilité.
   steam*.ts          Steam : bibliothèque, temps de jeu, succès, installations, fiches
   news/              Menu « Nouveautés » : promos Steam, jeux gratuits Epic, sorties, actus (+ lecteur d'articles)
   pcGames/           « + Jeux de ce PC » : un fichier par launcher (Epic, Battle.net, Riot, GOG) + détection générale
+  social/            « Partie vocale » : identité, amis (code à 6 chiffres : inviteCode.ts), messages par Nostr, parties à
+                     plusieurs (party.ts), fenêtre cachée de la voix (WebRTC), notification en jeu (partyToast.ts)
 src/preload/       contextBridge → window.api (fonctions IPC explicites uniquement)
 src/renderer/      Interface React : App.tsx, components/, input/ (clavier + manette), shelf3d/ (étagère three.js), lava/ (fond lampe à lave), theme/ (palettes)
 src/shared/        Types et règles communs au main et à l'interface (types.ts, ipc.ts, launch.ts, libraries.ts…)
@@ -262,4 +264,13 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   Bash / PowerShell / preview. Claude du Microsoft Store redirige %APPDATA% de ses outils vers une copie cachée
   (`%LOCALAPPDATA%\Packages\Claude_…\LocalCache\Roaming`) : deux bibliothèques différentes. Ses outils LISENT aussi la
   copie : pour les vraies données, lire depuis l'onglet Terminal (`docs/vue-d-ensemble.md`, « Où sont rangées les données »).
+- **Amis et partie vocale** (`main/social/`, `docs/decisions/0020-…`) : pas de serveur à nous. Messages chiffrés et
+  éphémères par des relais Nostr publics ; voix en direct (WebRTC) dans une fenêtre CACHÉE à part (`#voice`), la seule
+  où le micro est autorisé (partition `voice`). La clé secrète (`social-identity.json`) ne quitte JAMAIS le PC. On
+  n'écoute que les amis, sauf : « bonjour » (demande d'ami), code à 6 chiffres, et les messages d'une partie de qui
+  en connaît le numéro (ami d'un ami) ; une INVITATION ne vient que d'un ami. Partie = maillage, 6 au plus, la plus
+  petite clé publique écrit l'offre (`party.ts`, `docs/decisions/0023-…`). Code à 6 chiffres : ne pas alléger scrypt
+  ni retirer la tranche de 10 min (`docs/decisions/0022-…`). Tout se règle dans le menu sur le côté (appui long, en
+  jeu ET dans le hub ; en mode hub il ne touche jamais à la pause d'un jeu). Notification en jeu (`partyToast.ts`) :
+  `focusable: false` + `showInactive()`, jamais la main prise au jeu.
 - Pas encore supporté : les raccourcis `.lnk` vers des URL (`steam://…`). Appli non signée → avertissement SmartScreen.

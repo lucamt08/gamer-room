@@ -17,6 +17,9 @@ import { usePaintAck } from './usePaintAck'
 import PcImport from './components/PcImport'
 import NewsPanel from './components/NewsPanel'
 import MediaPanel from './components/MediaPanel'
+import { useSocialState } from './social/useSocialState'
+import { useInviteChime } from './party/chime'
+import VoiceBadge from './components/VoiceBadge'
 import GameDetails from './components/GameDetails'
 import LibraryManager from './components/LibraryManager'
 import FpsCounter from './components/FpsCounter'
@@ -37,6 +40,7 @@ import { useInputMode } from './input/inputMode'
 import { handleModalNav } from './input/focusNav'
 import { cleanError } from './utils'
 import { playTick } from './sound'
+import { playBack, playConfirm, playDeny, playLaunch, playReturn, setUiSoundVolume } from './uiSounds'
 import LavaBackground from './lava/LavaBackground'
 import FilmGrain, { setFilmGrain } from './lava/FilmGrain'
 import LaunchBlack, { useLaunchSteps, type LaunchKind } from './components/LaunchBlack'
@@ -199,6 +203,13 @@ export default function App() {
     }
   }, [])
 
+  // Amis et partie vocale (main/social/) : la partie en cours s'affiche en haut à droite (VoiceBadge.tsx), et les
+  // petits messages (« Luca a refusé l'invitation »…) dans le toast. Tout le reste se passe dans le menu sur le
+  // côté (appui long sur le bouton Xbox / PS, ou « Partie vocale » du menu rapide : window.api.openPartyMenu).
+  const social = useSocialState()
+  useInviteChime(social?.invite)
+  useEffect(() => window.api.onSocialNotice((text) => showToast(text)), [])
+
   // Le toast disparaît tout seul après 4 s
   useEffect(() => {
     if (!toast) return
@@ -211,6 +222,7 @@ export default function App() {
   /** Paramètres lus au démarrage ou enregistrés : défilement, bibliothèques et apparence. */
   function applySettings(settings: Settings): void {
     setScroll(settings)
+    setUiSoundVolume(settings.uiSound ? settings.uiSoundVolume / 10 : 0) // sons de l'interface (uiSounds.ts)
     setLibraryIds(settings.libraries)
     applyPalette(settings.palette)
     setLavaMotion(settings.backgroundMotion)
@@ -394,8 +406,10 @@ export default function App() {
           else await window.api.installGame(game.id)
           return
         }
+        playLaunch()
         await window.api.launchGame(game.id)
       } catch (e) {
+        playDeny()
         showToast(cleanError(e), true)
       }
     },
@@ -501,6 +515,9 @@ export default function App() {
         break
       case 'media':
         setModal({ kind: 'media' })
+        break
+      case 'friends':
+        void window.api.openPartyMenu()
         break
       case 'grid':
         setGrid(!gridMode)
@@ -627,8 +644,13 @@ export default function App() {
       return
     }
 
-    // Bouton Menu ☰ : ouvre le menu rapide, sur sa première ligne (pas en mode sélection : il a sa propre barre)
+    // Bouton Menu ☰ : ouvre le menu rapide, sur sa première ligne (pas en mode sélection : il a sa propre barre).
+    // Un ami nous invite en partie vocale (VoiceBadge.tsx) : il ouvre plutôt la partie vocale, pour répondre.
     if (action === 'menu') {
+      if (social?.invite) {
+        void window.api.openPartyMenu()
+        return
+      }
       if (!shelfChecked) {
         setTopFocus(null)
         setFooterFocus(null)
@@ -845,6 +867,19 @@ export default function App() {
     }
   }
 
+  // Sons d'ouverture / de fermeture : une fenêtre (modale), la fiche d'un jeu ou le menu rapide qui s'ouvre =
+  // « valider » ; qui se ferme = « retour ». Si l'un s'ouvre pendant que l'autre se ferme (le menu rapide qui
+  // ouvre les Paramètres), un seul son : « valider ».
+  const layers = [!!modal, detailsOpen, menuFocus !== null]
+  const lastLayers = useRef(layers)
+  useEffect(() => {
+    const before = lastLayers.current
+    lastLayers.current = layers
+    if (layers.some((open, i) => open && !before[i])) playConfirm()
+    else if (layers.some((open, i) => !open && before[i])) playBack()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [!!modal, detailsOpen, menuFocus !== null])
+
   // Fenêtre fermée (ou remplacée) : le clavier virtuel qui la remplissait se ferme aussi
   useEffect(() => {
     closeVirtualKeyboard()
@@ -914,6 +949,7 @@ export default function App() {
   useEffect(() => {
     const lifted = lastCovered.current === true && running.covered === false
     lastCovered.current = running.covered
+    if (lifted) playReturn() // retour au hub après une partie : petit « ding » qui descend
     if (loadingNow) setCardsOut(true)
     else if (lifted) setCardsOut(false)
     else if (resuming) setCardsOut(true) // (« Reprendre » : le retour des cartes à l'envers, voir launchMirror)
@@ -1297,6 +1333,10 @@ export default function App() {
       {dragging && <div className="drop-overlay">Dépose ton .exe ou raccourci ici</div>}
 
       {toast && <div className={`toast${toast.error ? ' toast-error' : ''}`}>{toast.text}</div>}
+
+      {(social?.party || social?.invite) && (
+        <VoiceBadge party={social.party} invite={social.invite} onOpen={() => void window.api.openPartyMenu()} />
+      )}
 
       {/* --- Fenêtres modales --- */}
       {modal?.kind === 'edit' && modalGame && (

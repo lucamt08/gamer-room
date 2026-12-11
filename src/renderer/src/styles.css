@@ -4646,3 +4646,556 @@ html.window-open .details {
 .audio-modal .music-volume {
   margin: 0;
 }
+
+/* ===== Partie vocale : page du menu sur le côté (party/PartyPanel.tsx), carte du hub (VoiceBadge.tsx),
+   notification par-dessus le jeu (PartyToast.tsx) ===== */
+
+/* Le panneau du menu, quand il montre la partie vocale : la page prend toute la hauteur et défile */
+.game-overlay-panel.with-party {
+  gap: 16px;
+  max-height: calc(100vh - 2 * var(--overlay-gap));
+}
+.party {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow-y: auto;
+  /* (place pour les anneaux lumineux des éléments choisis, coupés sinon par le défilement) */
+  margin: 0 -10px;
+  padding: 4px 10px;
+  scrollbar-width: none;
+  animation: overlay-fade 0.3s var(--ease-soft);
+}
+.party::-webkit-scrollbar {
+  display: none;
+}
+.party-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.party-header h3 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 500;
+}
+.party-back {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--muted);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.party-back:hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.14);
+}
+.party svg {
+  width: 16px;
+  height: 16px;
+}
+.party-section,
+.party-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.party-title {
+  margin: 4px 6px 0;
+  display: flex;
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.party-title span {
+  letter-spacing: 0;
+  text-transform: none;
+}
+.party-hint {
+  margin: 0 6px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.party-message {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: var(--radius-card);
+  background: color-mix(in srgb, var(--success) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--success) 45%, transparent);
+  font-size: 14px;
+  line-height: 1.4;
+}
+.party-message.error {
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
+  border-color: color-mix(in srgb, var(--danger) 45%, transparent);
+}
+
+/* Une ligne : une personne, ou une action. Carte de verre ; choisie = l'anneau blanc lumineux du menu */
+.party-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 9px 14px 9px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: var(--radius-card);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02));
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  outline: none;
+  transition:
+    background 0.3s var(--ease-soft),
+    box-shadow 0.3s var(--ease-soft),
+    transform 0.3s var(--ease-soft);
+}
+.party-row.static {
+  cursor: default;
+  background: transparent;
+  border-color: transparent;
+}
+.party-row.offline .party-name {
+  color: var(--muted);
+}
+.party-row:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.party-row:focus,
+.party-pill:focus,
+.party-key:focus {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.05));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    0 0 0 2px rgba(255, 255, 255, 0.85),
+    0 0 30px rgba(var(--accent-rgb), 0.45);
+  transform: scale(1.015);
+}
+.party-row.danger:focus,
+.party-pill.danger:focus {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    0 0 0 2px rgba(255, 255, 255, 0.85),
+    0 0 30px color-mix(in srgb, var(--danger) 55%, transparent);
+}
+.party-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.party-name {
+  font-size: 16px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.party-status {
+  color: var(--muted);
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.party-chevron {
+  flex: none;
+  display: grid;
+  color: var(--muted);
+  opacity: 0.6;
+}
+.party-icon {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--muted);
+  transition:
+    background 0.3s var(--ease-soft),
+    color 0.3s var(--ease-soft);
+}
+.party-row:focus .party-icon {
+  background: linear-gradient(135deg, rgb(var(--accent-rgb)), var(--accent-2));
+  color: #fff;
+}
+.party-row.danger:focus .party-icon {
+  background: var(--danger);
+}
+/* Petite pastille à droite d'une ligne (en partie vocale, micro coupé) */
+.party-badge {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: rgba(var(--accent-rgb), 0.22);
+  color: var(--accent);
+}
+.party-badge svg {
+  width: 13px;
+  height: 13px;
+}
+.party-badge.muted {
+  background: color-mix(in srgb, var(--danger) 20%, transparent);
+  color: var(--danger);
+}
+
+/* Rond avec l'initiale. Halo quand la personne parle ; terne quand elle est hors ligne ou pas encore reliée */
+.party-avatar {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-size: 17px;
+  font-weight: 600;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  transition:
+    box-shadow 0.15s,
+    filter 0.3s,
+    opacity 0.3s;
+}
+.party-avatar.dim {
+  filter: saturate(0.25);
+  opacity: 0.55;
+}
+.party-avatar.speaking {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 0 0 2px rgba(var(--glass-rgb), 0.9),
+    0 0 0 4px var(--success),
+    0 0 18px var(--success);
+}
+.party-cover {
+  flex: none;
+  width: 30px;
+  height: 45px;
+  border-radius: 6px;
+  object-fit: cover;
+  border: 1px solid var(--border);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+.party-person {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 2px 6px;
+}
+.party-person .party-avatar {
+  width: 52px;
+  height: 52px;
+  font-size: 22px;
+}
+
+/* Invitation reçue, demande d'ami : une carte mise en avant, avec ses deux réponses */
+.party-invite {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border-radius: var(--radius-card);
+  background: rgba(var(--accent-rgb), 0.12);
+  border: 1px solid rgba(var(--accent-rgb), 0.45);
+}
+.party-buttons {
+  display: flex;
+  gap: 10px;
+}
+.party-pill {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.02));
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+  outline: none;
+  white-space: nowrap;
+  transition:
+    background 0.3s var(--ease-soft),
+    box-shadow 0.3s var(--ease-soft),
+    transform 0.3s var(--ease-soft);
+}
+.party-pill.primary,
+.party-pill.primary:focus {
+  background: linear-gradient(135deg, rgba(var(--accent-rgb), 0.9), color-mix(in srgb, var(--accent-2) 85%, transparent));
+  color: #fff;
+  font-weight: 500;
+}
+.party-pill.on {
+  border-color: color-mix(in srgb, var(--danger) 60%, transparent);
+  color: var(--danger);
+}
+.party-pill.danger {
+  flex: 0 1 auto;
+  color: var(--danger);
+}
+.party-pill-icon {
+  display: grid;
+}
+
+/* Volume d'un membre */
+.party-volume {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border-radius: var(--radius-card);
+  background: var(--panel);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 15px;
+}
+.party-volume input[type='range'] {
+  min-width: 0;
+}
+.party-volume-value {
+  flex: none;
+  width: 48px;
+  text-align: right;
+  color: var(--muted);
+}
+.party input[type='text'] {
+  width: 100%;
+  font-size: 16px;
+}
+.party input[type='text']:focus {
+  outline: none;
+  box-shadow:
+    0 0 0 2px rgba(255, 255, 255, 0.85),
+    0 0 30px rgba(var(--accent-rgb), 0.45);
+}
+
+/* Code d'invitation : les 6 chiffres en grand */
+.party-code-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 18px 14px;
+  border-radius: var(--radius-card);
+  background: rgba(var(--accent-rgb), 0.12);
+  border: 1px solid rgba(var(--accent-rgb), 0.45);
+  text-align: center;
+}
+.party-code {
+  font-size: 44px;
+  font-weight: 300;
+  letter-spacing: 0.12em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+.party-code-card .party-hint {
+  margin-top: 6px;
+}
+/* Taper un code : six cases, puis le pavé de chiffres */
+.party-digits {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  transition: opacity 0.3s;
+}
+.party-digits.checking {
+  opacity: 0.5;
+}
+.party-digit {
+  width: 42px;
+  height: 54px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  font-size: 26px;
+  font-variant-numeric: tabular-nums;
+}
+.party-digit.gap {
+  margin-right: 12px;
+}
+.party-digit.current {
+  border-color: var(--accent);
+  box-shadow: 0 0 16px rgba(var(--accent-rgb), 0.45);
+}
+.party-keypad {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  padding: 0 14px;
+}
+.party-key {
+  height: 54px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: var(--radius-card);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.02));
+  color: var(--text);
+  font: inherit;
+  font-size: 22px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  outline: none;
+  transition:
+    background 0.3s var(--ease-soft),
+    box-shadow 0.3s var(--ease-soft),
+    transform 0.3s var(--ease-soft);
+}
+.party-key:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* Petit message de la partie vocale en haut du menu (« Luca a rejoint la partie vocale ») */
+.party-notice {
+  margin: -8px 0 0;
+  padding: 10px 14px;
+  border-radius: var(--radius-card);
+  background: rgba(var(--accent-rgb), 0.16);
+  border: 1px solid rgba(var(--accent-rgb), 0.45);
+  font-size: 14px;
+  line-height: 1.4;
+  animation: overlay-fade 0.3s var(--ease-soft);
+}
+/* « Partie vocale » du menu : sa bulle s'allume quand une partie ou une invitation est en cours */
+.game-overlay-icon.live {
+  background: rgba(var(--accent-rgb), 0.3);
+  color: var(--text);
+  box-shadow: 0 0 16px rgba(var(--accent-rgb), 0.5);
+}
+
+/* Notification par-dessus le jeu : une carte de verre en haut à droite de sa petite fenêtre transparente */
+.party-toast {
+  position: fixed;
+  top: 24px;
+  right: 24px;
+  max-width: calc(100vw - 48px);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 20px 12px 12px;
+  border-radius: var(--radius-card);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background:
+    linear-gradient(155deg, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.02) 40%, transparent 60%),
+    rgba(var(--glass-rgb), 0.86);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 10px 30px rgba(0, 0, 0, 0.5),
+    0 0 30px rgba(var(--accent-rgb), 0.2);
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+  text-align: left;
+  cursor: pointer;
+  animation: party-toast-in 0.5s var(--ease-soft);
+}
+.party-toast.invite {
+  border-color: rgba(var(--accent-rgb), 0.65);
+}
+.party-toast.leaving {
+  opacity: 0;
+  transform: translateX(30px);
+  transition:
+    opacity 0.3s ease-in,
+    transform 0.3s ease-in;
+}
+.party-toast-icon {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, rgb(var(--accent-rgb)), var(--accent-2));
+  color: #fff;
+}
+.party-toast-icon svg {
+  width: 18px;
+  height: 18px;
+}
+.party-toast-text {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  line-height: 1.35;
+}
+.party-toast .control-hints {
+  justify-content: flex-start;
+  font-size: 12px;
+  color: var(--muted);
+}
+@keyframes party-toast-in {
+  from {
+    opacity: 0;
+    transform: translateX(40px);
+  }
+}
+
+/* Voyant « parle » : un halo de la couleur d'accent */
+.voice-speaking {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px rgba(var(--accent-rgb), 0.5), 0 0 18px rgba(var(--accent-rgb), 0.55);
+}
+
+/* Carte en haut à droite du hub (invitation reçue, partie en cours), à gauche du bouton plein écran */
+.voice-badge {
+  position: fixed;
+  top: 22px;
+  right: 108px;
+  z-index: 45;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 18px;
+  border-radius: var(--radius-card);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  animation: toast-in 0.5s var(--ease-soft);
+}
+button.voice-badge {
+  border-radius: 999px;
+}
+.voice-badge-ringing {
+  cursor: default;
+  border-color: rgba(var(--accent-rgb), 0.6);
+}
+.voice-badge-text {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.voice-badge-icon {
+  display: grid;
+  color: var(--accent);
+}
+.voice-badge-icon svg {
+  width: 16px;
+  height: 16px;
+}
+.voice-badge-buttons {
+  display: flex;
+  gap: 10px;
+}
