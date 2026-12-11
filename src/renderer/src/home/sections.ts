@@ -51,6 +51,8 @@ export interface SectionActions {
   openNews: (first?: { game?: NewsGame; article?: NewsArticle }) => void
   openMedia: (view: MediaView) => void
   openMediaApp: (app: MediaApp) => void
+  /** Menu de la partie vocale (sur le côté, voir main/social/). */
+  openParty: () => void
   openSound: () => void
   openSettings: (tab: SettingsTab) => void
   toggleFullscreen: () => void
@@ -198,6 +200,7 @@ export function useHomeSections(
         })),
         { id: 'radios', label: 'Radios', icon: 'radio' as const, run: () => actions.current.openMedia('radios') },
         { id: 'youtube', label: 'YouTube Music', icon: 'play' as const, run: () => actions.current.openMedia('youtube') },
+        { id: 'party', label: 'Partie vocale', icon: 'headset' as const, run: () => actions.current.openParty() },
         { id: 'media', label: 'Musique et vocal', icon: 'note' as const, run: () => actions.current.openMedia('home') },
         { id: 'sound', label: 'Sortie du son', icon: 'speaker' as const, run: () => actions.current.openSound() }
       ]

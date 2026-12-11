@@ -55,6 +55,9 @@ import HomeCinema from './cinema/HomeCinema'
 import CinemaDust from './cinema/CinemaDust'
 import { cinemaSounds } from './cinema/cinemaSounds'
 import { setAmbience } from './cinema/ambience'
+import { useSocialState } from './social/useSocialState'
+import { useInviteChime } from './party/chime'
+import VoiceBadge from './components/VoiceBadge'
 import HomePop from './pop/HomePop'
 import { usePopDock } from './pop/dockItems'
 import { popSounds } from './pop/popSounds'
@@ -247,6 +250,12 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
   }, [toast])
 
   const showToast = (text: string, error = false): void => setToast({ text, error })
+
+  // Amis et partie vocale (main/social/) : la partie en cours s'affiche en haut à droite (VoiceBadge.tsx), les petits
+  // messages (« Luca a refusé l'invitation »…) dans le toast ; le reste se passe dans le menu sur le côté.
+  const social = useSocialState()
+  useInviteChime(social?.invite)
+  useEffect(() => window.api.onSocialNotice((text) => showToast(text)), [])
 
   /** Paramètres lus au démarrage ou enregistrés : défilement, bibliothèques et apparence. */
   function applySettings(settings: Settings): void {
@@ -515,6 +524,7 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
     openNews: (first) => setModal({ kind: 'news', first }),
     openMedia: (mediaView) => setModal({ kind: 'media', view: mediaView }),
     openMediaApp,
+    openParty: () => void window.api.openPartyMenu(),
     openSound: () => setModal({ kind: 'sound' }),
     openSettings: (tab) => setModal({ kind: 'settings', tab }),
     toggleFullscreen: () => window.api.toggleFullscreen(),
@@ -881,6 +891,11 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
     //    (CurtainApp.tsx). Le hub ne fait rien : sinon le A qui lance le jeu déclenchait aussi « Afficher le
     //    launcher », et les launchers n'étaient plus cachés pendant ce lancement.
     if (loadingNow) return
+    // 0 ter bis. Un ami nous invite en partie vocale (VoiceBadge.tsx) : le bouton Menu ☰ ouvre la partie vocale, pour répondre
+    if (action === 'menu' && social?.invite && !modal) {
+      void window.api.openPartyMenu()
+      return
+    }
     // 0 bis. Panneau du launcher ouvert : seul « retour » (Échap / B) compte, il referme le panneau
     if (launcherPanel) {
       if (action === 'back') window.api.closeLauncherPanel()
@@ -1372,6 +1387,10 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
       {dragging && <div className="drop-overlay">Dépose ton .exe ou raccourci ici</div>}
 
       {toast && <div className={`toast${toast.error ? ' toast-error' : ''}`}>{toast.text}</div>}
+
+      {(social?.party || social?.invite) && (
+        <VoiceBadge party={social.party} invite={social.invite} onOpen={() => void window.api.openPartyMenu()} />
+      )}
 
       {/* --- Fenêtres modales --- */}
       {modal?.kind === 'edit' && modalGame && (

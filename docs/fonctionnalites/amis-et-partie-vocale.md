@@ -26,7 +26,7 @@ relais, WebRTC, STUN, clé publique, clé secrète, npub, chiffrement, NIP-44, p
 [gameOverlay.ts](../../src/main/gameOverlay.ts) ·
 [QuickMenu.tsx](../../src/renderer/src/components/QuickMenu.tsx) ·
 [TopBar.tsx](../../src/renderer/src/components/TopBar.tsx) ·
-[App.tsx](../../src/renderer/src/App.tsx) ·
+[App.tsx](../../src/renderer/src/App.tsx) · [AppConsole.tsx](../../src/renderer/src/AppConsole.tsx) (les DA de test : tuile « Partie vocale » dans « Musique » et dans le menu de Pop, badge, bouton Menu ☰ pour répondre) ·
 [main.tsx](../../src/renderer/src/main.tsx)
 
 ## En une phrase
