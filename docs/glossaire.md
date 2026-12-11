@@ -17,6 +17,15 @@ L'endroit où sont rangées les boîtes de jeux, dessiné en 3D avec [WebGL](#we
 Un onglet au-dessus de l'étagère qui ne montre qu'une partie des jeux (« Joués récemment », « Steam »…).
 Voir [Bibliothèques](./fonctionnalites/bibliotheques.md). *Code : [libraries.ts](../src/shared/libraries.ts)*
 
+### Section (accueil)
+Un onglet sous la rangée « Jeux récents » de l'accueil (Nouveautés, Bibliothèque, Musique, Paramètres), qu'on change
+avec LB / RB ; chacun montre une rangée de tuiles. Voir [L'accueil](./fonctionnalites/accueil.md).
+*Code : [sections.ts](../src/renderer/src/home/sections.ts)*
+
+### Image « hero » et logo d'un jeu
+La grande image en largeur d'un jeu (celle du haut de sa page dans la bibliothèque Steam), et son titre dessiné sur
+fond transparent. L'accueil les met en fond et en haut à gauche. *Code : [gameArt.ts](../src/main/gameArt.ts)*
+
 ### Mur de jaquettes (vue d'ensemble)
 L'étagère « dézoomée » : toutes les boîtes rangées en grille, avec une colonne de lettres A → Z.
 Voir [Mur de jaquettes](./fonctionnalites/mur-de-jaquettes.md).

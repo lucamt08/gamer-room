@@ -1,0 +1,1218 @@
+// Hub « nouvelle DA » (style console, réglage Apparence → Style du hub, voir main.tsx) : l'accueil (rangée de jeux
+// + sections), la page « Tous les jeux », la fiche du jeu, les fenêtres modales et la navigation (clavier + manette).
+// L'ancienne DA (étagère 3D, mur de jaquettes, menu rapide) est dans App.tsx.
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { Game, InstallProgress, MediaApp, NewsArticle, NewsGame, RunningState, SgdbGame, Settings } from '@shared/types'
+import { formatPlaytime, formatSize, totalPlaytimeSeconds } from '@shared/playtime'
+import { DEFAULT_SCROLL_SETTINGS, type ScrollSettings } from '@shared/scroll'
+import { LAUNCH_TIMELINE, RESUME_TIMELINE } from '@shared/launchTimeline'
+import { groupDuplicates } from '@shared/duplicates'
+import { DEFAULT_LIBRARIES, visibleLibraries } from '@shared/libraries'
+import GameEditor from './components/GameEditor'
+import CoverPicker from './components/CoverPicker'
+import SettingsPanel, { type SettingsTab } from './components/SettingsPanel'
+import AudioPicker from './components/AudioPicker'
+import UpdateBanner from './components/UpdateBanner'
+import { usePaintAck } from './usePaintAck'
+import PcImport from './components/PcImport'
+import NewsPanel from './components/NewsPanel'
+import MediaPanel, { type MediaView } from './components/MediaPanel'
+import GameDetails from './components/GameDetails'
+import GameCard from './home/GameCard'
+import LibraryManager from './components/LibraryManager'
+import FpsCounter from './components/FpsCounter'
+import LaunchIntro from './intro/LaunchIntro'
+import LauncherPanel, { useLauncherPanel } from './components/LauncherPanel'
+import ControlHints, { type ControlHint } from './components/ControlHints'
+import SearchPanel from './components/SearchPanel'
+import VirtualKeyboard, { virtualKeyboardAction } from './components/VirtualKeyboard'
+import { closeVirtualKeyboard, keyboardTarget, openVirtualKeyboard } from './input/virtualKeyboard'
+import type { NavAction } from './input/actions'
+import { useKeyboard } from './input/useKeyboard'
+import { useGamepad } from './input/useGamepad'
+import { useInputMode } from './input/inputMode'
+import { handleModalNav } from './input/focusNav'
+import { cleanError, countColumns } from './utils'
+import { playTick } from './sound'
+import ConsoleBackground from './home/ConsoleBackground'
+import LaunchBlack, { useLaunchSteps, type LaunchKind } from './components/LaunchBlack'
+import { applyPalette } from './theme/theme'
+import Home from './home/Home'
+import HomeBackdrop from './home/HomeBackdrop'
+import LibraryPage, { TOOLBAR, type ToolbarItem } from './home/LibraryPage'
+import { useShowcase } from './home/useShowcase'
+import { useHomeSections, type SectionActions } from './home/sections'
+import {
+  DEFAULT_CHOICES,
+  FILTER_ORDER,
+  SORT_ORDER,
+  applyChoices,
+  nextOf,
+  type LibraryChoices
+} from './home/libraryView'
+
+/**
+ * Transforme la date du dernier lancement en texte lisible :
+ * "Jamais joué", "Joué aujourd'hui", "Joué hier" ou "Joué il y a X jours".
+ * On compte en jours "calendaires" (minuit à minuit), pas en tranches de 24 h.
+ */
+function formatLastPlayed(lastPlayedAt: string | null): string {
+  if (!lastPlayedAt) return 'Jamais joué'
+  const startOfDay = (date: Date): number => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime()
+  const days = Math.round((startOfDay(new Date()) - startOfDay(new Date(lastPlayedAt))) / 86_400_000)
+  if (days <= 0) return "Joué aujourd'hui"
+  if (days === 1) return 'Joué hier'
+  return `Joué il y a ${days} jours`
+}
+
+/**
+ * Ligne de la fiche du jeu : temps de jeu total, dernière partie et taille.
+ * Ex. "12 h 30 de jeu · Joué hier · 48,2 Go", "Jamais joué · ⬇ Non installé · ≈ 65 Go",
+ * ou "98 h 32 de jeu · Installation… 42 %" pendant un téléchargement Steam.
+ */
+function formatGameStats(game: Game, installPercent: number | undefined): string {
+  const parts: string[] = []
+  const playtime = formatPlaytime(totalPlaytimeSeconds(game))
+  if (playtime) parts.push(`${playtime} de jeu`)
+  // Temps de départ saisi à la main mais jamais lancé : pas de "Jamais joué" à côté
+  if (game.lastPlayedAt || !playtime) parts.push(formatLastPlayed(game.lastPlayedAt))
+  const size = formatSize(game.sizeBytes)
+  if (game.installed === false) {
+    if (installPercent !== undefined) parts.push(`Installation… ${installPercent} %`)
+    else parts.push(size ? `⬇ Non installé · ≈ ${size}` : '⬇ Non installé')
+  } else if (size) {
+    parts.push(size)
+  }
+  return parts.join(' · ')
+}
+
+/**
+ * Texte du gros bouton : « Jouer », « Installer », ou « Installation… 42 % » pendant un téléchargement
+ * Steam (un clic ouvre alors la page des téléchargements de Steam).
+ */
+function playButtonLabel(game: Game, installPercent: number | undefined): string {
+  if (game.installed !== false) return 'Jouer'
+  return installPercent !== undefined ? `Installation… ${installPercent} %` : 'Installer'
+}
+
+/** Temps laissé à l'accueil pour charger ses jaquettes, sous l'écran de lancement (ms après le chargement des jeux). */
+const SPLASH_TIME = 900
+
+/** Nombre de jeux dans la rangée « Jeux récents » de l'accueil. */
+const RECENT_COUNT = 24
+
+/** Quelle fenêtre modale est ouverte (au plus une à la fois). */
+type ModalState =
+  | null
+  | { kind: 'edit'; gameId: string }
+  | { kind: 'cover'; gameId: string; results?: SgdbGame[] }
+  | { kind: 'settings'; tab?: SettingsTab }
+  | { kind: 'sound' } // « Sortie du son » (casque, enceintes…)
+  | { kind: 'pc' }
+  | { kind: 'media'; view?: MediaView } // « Musique et vocal » : Spotify, Deezer, Discord… (MediaPanel.tsx)
+  | { kind: 'news'; first?: { game?: NewsGame; article?: NewsArticle } } // « Nouveautés » (NewsPanel.tsx)
+  | { kind: 'manage'; initialChecked?: string[] } // « Gérer la bibliothèque » (suppression en masse)
+  | { kind: 'search'; withKeyboard: boolean } // « Rechercher un jeu » (clavier virtuel tout de suite à la manette)
+
+/** Où est le cadre sur la page « Tous les jeux » : dans la grille, ou sur la barre au-dessus (recherche, tri…). */
+type PageZone = 'grid' | 'toolbar'
+
+export default function AppConsole() {
+  const [games, setGames] = useState<Game[]>([])
+  const [modal, setModal] = useState<ModalState>(null)
+  const [running, setRunning] = useState<RunningState>({ running: false, gameId: null })
+  const [toast, setToast] = useState<{ text: string; error?: boolean } | null>(null)
+  const [dragging, setDragging] = useState(false)
+  // Téléchargements Steam en cours (id du jeu → pourcentage)
+  const [installProgress, setInstallProgress] = useState<InstallProgress>({})
+  // Réglages de défilement (molette, glisser, manette), mis à jour quand on enregistre les Paramètres
+  const [scroll, setScroll] = useState<ScrollSettings>(DEFAULT_SCROLL_SETTINGS)
+  // Bibliothèques cochées dans les Paramètres (onglets de la page « Tous les jeux »), et celle affichée.
+  // La bibliothèque affichée est retenue d'une fois sur l'autre (localStorage de l'interface).
+  const [libraryIds, setLibraryIds] = useState<string[]>(DEFAULT_LIBRARIES)
+  const [libraryId, setLibraryId] = useState<string>(() => localStorage.getItem('library') ?? 'all')
+  // Panneau où s'affiche la vraie fenêtre du launcher (connexion, installation) : voir LauncherPanel.tsx
+  // (pendant son fondu de fermeture, il ne bloque déjà plus la navigation)
+  const shownPanel = useLauncherPanel()
+  const launcherPanel = shownPanel && !shownPanel.closing ? shownPanel.state : null
+
+  // --- Où on est : l'accueil (rangée de jeux, ou sections en dessous) ou la page « Tous les jeux » ---
+  const [view, setView] = useState<'home' | 'library'>('home')
+  const [zone, setZone] = useState<'row' | 'sections'>('row')
+  const [rowIndex, setRowIndex] = useState(0)
+  const [sectionIndex, setSectionIndex] = useState(0)
+  const [tileIndex, setTileIndex] = useState(0)
+  // Page « Tous les jeux » : jeu choisi, cadre sur la grille ou sur la barre, recherche / tri / filtre
+  const [pageIndex, setPageIndex] = useState(0)
+  const [pageZone, setPageZone] = useState<PageZone>('grid')
+  const [toolbarIndex, setToolbarIndex] = useState(0)
+  const [choices, setChoices] = useState<LibraryChoices>(DEFAULT_CHOICES)
+  // Les sections ne se remplissent (Nouveautés : Internet) qu'une fois qu'on y descend
+  const [sectionsSeen, setSectionsSeen] = useState(false)
+
+  // Panneau de détails ouvert (A sur un jeu, clic, touche I, bouton View) : voir GameDetails.tsx
+  const [detailsOpen, setDetailsOpen] = useState(false)
+  // Dans la fiche (GameCard.tsx), « Fiche complète » ouvre l'ancien panneau de détails (GameDetails.tsx)
+  const [fullDetails, setFullDetails] = useState(false)
+  useEffect(() => {
+    if (!detailsOpen) setFullDetails(false)
+  }, [detailsOpen])
+  // À la manette, les légendes ne montrent que la manette (input/inputMode.ts)
+  const padUi = useInputMode() === 'pad'
+
+  const modalRef = useRef<HTMLDivElement>(null)
+  const gridRef = useRef<HTMLDivElement>(null)
+  const searchRef = useRef<HTMLInputElement>(null)
+  // La fenêtre Nouveautés reçoit les actions avant la navigation normale (son lecteur d'articles : voir NewsPanel.tsx)
+  const newsActionRef = useRef<((action: NavAction) => boolean) | null>(null)
+  // Pareil pour la fenêtre Musique et vocal (MediaPanel.tsx)
+  const mediaActionRef = useRef<((action: NavAction) => boolean) | null>(null)
+  const detailsRef = useRef<HTMLDivElement>(null)
+  /** Navigation dans la fiche d'un jeu (manette / flèches), remplie par GameDetails.tsx. */
+  const detailsNavRef = useRef<((action: NavAction) => boolean) | null>(null)
+
+  // Écran de lancement (LaunchIntro.tsx) : l'animation de l'ouverture du hub. Il couvre aussi le temps que la
+  // bibliothèque et l'accueil soient prêts (`introReady`). « leaving » : il s'ouvre sur le hub.
+  const [intro, setIntro] = useState<'playing' | 'leaving' | 'done'>('playing')
+  const [introReady, setIntroReady] = useState(false)
+  const lastRunning = useRef<RunningState>({ running: false, gameId: null })
+
+  // --- Chargement initial + écoute de l'état "jeu en cours" ---
+  useEffect(() => {
+    window.api.getGames().then((list) => {
+      setGames(list)
+      // (on laisse à l'accueil le temps de charger ses jaquettes, sous l'écran de lancement)
+      window.setTimeout(() => setIntroReady(true), SPLASH_TIME)
+    })
+    window.api.getSettings().then(applySettings)
+    // Un jeu corrigé en arrière-plan au démarrage (ex. "Longshot" → son vrai nom et sa jaquette)
+    const stopGameUpdates = window.api.onGameUpdated(replaceGame)
+    const stopInstallProgress = window.api.onInstallProgress(setInstallProgress)
+    // Téléchargements déjà en cours à l'ouverture (l'avancement n'est envoyé que quand il change)
+    window.api.getInstallProgress().then(setInstallProgress)
+    const stopRunning = window.api.onRunningState((state) => {
+      // (Fin d'une partie : plus d'écran « Retour à Gamer Room… » dans le hub. Le rideau attend que le hub soit
+      // dessiné avant de se lever, voir paintAck.ts, et la lave du hub, qui descend, doit se voir.)
+      lastRunning.current = state
+      setRunning(state)
+      if (state.message) showToast(state.message)
+      // Le lancement a appris quelque chose (vrai nom, jaquette…) : on met le jeu à jour
+      if (state.game) replaceGame(state.game)
+      // Quand un jeu se ferme, on recharge la liste pour avoir la date de dernier lancement à jour
+      if (!state.running) window.api.getGames().then(setGames)
+    })
+    return () => {
+      stopGameUpdates()
+      stopInstallProgress()
+      stopRunning()
+    }
+  }, [])
+
+  // Le toast disparaît tout seul après 4 s
+  useEffect(() => {
+    if (!toast) return
+    const timer = setTimeout(() => setToast(null), 4000)
+    return () => clearTimeout(timer)
+  }, [toast])
+
+  const showToast = (text: string, error = false): void => setToast({ text, error })
+
+  /** Paramètres lus au démarrage ou enregistrés : défilement, bibliothèques et apparence. */
+  function applySettings(settings: Settings): void {
+    setScroll(settings)
+    setLibraryIds(settings.libraries)
+    applyPalette(settings.palette)
+  }
+
+  /** Remplace un jeu dans la liste (après modification). */
+  const replaceGame = (game: Game): void => setGames((list) => list.map((g) => (g.id === game.id ? game : g)))
+
+  // Les autres exemplaires de chaque jeu (ex. Rocket League sur Steam ET Epic), voir shared/duplicates.ts :
+  // id d'un exemplaire → tous les autres. Pour TOUS les exemplaires (dans « Epic Games », c'est l'exemplaire
+  // Epic qui est affiché : « Aussi : Steam » doit quand même apparaître).
+  const otherCopies = useMemo(() => {
+    const map = new Map<string, Game[]>()
+    const { visible, otherCopies: hidden } = groupDuplicates(games)
+    for (const best of visible) {
+      const group = [best, ...(hidden.get(best.id) ?? [])]
+      if (group.length < 2) continue
+      for (const copy of group) map.set(copy.id, group.filter((g) => g !== copy))
+    }
+    return map
+  }, [games])
+
+  // La rangée « Jeux récents » de l'accueil : les derniers jeux lancés (tous exemplaires confondus), puis les
+  // derniers ajoutés, un seul exemplaire par jeu
+  const recentGames = useMemo(() => {
+    const { visible, otherCopies: hidden } = groupDuplicates(games)
+    const time = (iso: string | null | undefined): number => (iso ? new Date(iso).getTime() || 0 : 0)
+    const copies = (game: Game): Game[] => [game, ...(hidden.get(game.id) ?? [])]
+    const played = (game: Game): number => Math.max(...copies(game).map((g) => time(g.lastPlayedAt)))
+    return [...visible]
+      .sort((a, b) => played(b) - played(a) || time(b.addedAt) - time(a.addedAt))
+      .slice(0, RECENT_COUNT)
+  }, [games])
+
+  // Les bibliothèques (onglets de la page « Tous les jeux », voir shared/libraries.ts) et celle choisie
+  const libraries = useMemo(() => visibleLibraries(libraryIds, games), [libraryIds, games])
+  const libraryIndex = Math.max(
+    0,
+    libraries.findIndex((l) => l.def.id === libraryId)
+  )
+  const library = libraries[libraryIndex]
+  // La page « Tous les jeux » : la bibliothèque choisie, cherchée / filtrée / triée (home/libraryView.ts)
+  const pageGames = useMemo(() => applyChoices(library.content.visible, choices), [library, choices])
+
+  // Le jeu choisi : celui de la rangée (accueil) ou celui de la grille (page « Tous les jeux »)
+  const selectedGame: Game | undefined = view === 'library' ? pageGames[pageIndex] : recentGames[rowIndex]
+  const showcase = useShowcase(view === 'home' ? recentGames[rowIndex] : undefined)
+
+  /** Ce jeu est-il `gameId`, ou un autre exemplaire du même jeu ? */
+  const isSameGame = (game: Game, gameId: string): boolean =>
+    game.id === gameId || !!otherCopies.get(game.id)?.some((c) => c.id === gameId)
+
+  /** Affiche la bibliothèque n° `index` sur la page « Tous les jeux ». On reste sur le même jeu s'il y est. */
+  const showLibrary = (index: number): void => {
+    const next = libraries[index]
+    if (!next) return
+    const list = applyChoices(next.content.visible, choices)
+    const position = selectedGame ? list.findIndex((g) => isSameGame(g, selectedGame.id)) : -1
+    setLibraryId(next.def.id)
+    localStorage.setItem('library', next.def.id)
+    setPageIndex(Math.max(0, position))
+  }
+
+  /** Ouvre la page « Tous les jeux » sur la bibliothèque n° `index`, sur sa première jaquette. */
+  const openLibraryPage = (index: number): void => {
+    const next = libraries[index] ?? libraries[0]
+    setLibraryId(next.def.id)
+    localStorage.setItem('library', next.def.id)
+    setPageIndex(0)
+    setPageZone('grid')
+    setDetailsOpen(false)
+    setView('library')
+  }
+
+  /** Retour de la page « Tous les jeux » à l'accueil, sur la section Bibliothèque (là d'où on vient). */
+  const backToHome = (): void => {
+    closeVirtualKeyboard()
+    searchRef.current?.blur()
+    setView('home')
+  }
+
+  /**
+   * Va sur un jeu : dans la rangée de l'accueil s'il y est, sinon sur la page « Tous les jeux » (toute la
+   * bibliothèque, sans recherche ni filtre). Renvoie false si le jeu n'existe pas.
+   */
+  const goToGame = (gameId: string): boolean => {
+    const inRow = recentGames.findIndex((g) => isSameGame(g, gameId))
+    if (inRow >= 0) {
+      setRowIndex(inRow)
+      setZone('row')
+      setView('home')
+      return true
+    }
+    const all = libraries.find((l) => l.def.id === 'all') ?? libraries[0]
+    const list = applyChoices(all.content.visible, DEFAULT_CHOICES)
+    const position = list.findIndex((g) => isSameGame(g, gameId))
+    if (position < 0) return false
+    setLibraryId(all.def.id)
+    setChoices(DEFAULT_CHOICES)
+    setPageIndex(position)
+    setPageZone('grid')
+    setView('library')
+    return true
+  }
+
+  // Jeu à choisir dès qu'il apparaît (après un ajout)
+  const [selectId, setSelectId] = useState<string | null>(null)
+  useEffect(() => {
+    if (!selectId) return
+    // Le jeu ajouté peut être caché derrière un autre exemplaire : on choisit alors celui affiché
+    if (games.some((g) => g.id === selectId)) {
+      goToGame(selectId)
+      setSelectId(null)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [games, selectId])
+
+  // --- Actions principales ---
+  /** Ce jeu est-il celui en cours de partie ? (ou un autre exemplaire du même jeu, voir duplicates.ts) */
+  const isPlaying = (game: Game | undefined): boolean =>
+    !!game &&
+    running.running &&
+    running.phase === 'playing' &&
+    (game.id === running.gameId || !!otherCopies.get(game.id)?.some((c) => c.id === running.gameId))
+
+  /**
+   * « Reprendre le jeu » : l'interface s'efface, la lave prend la couleur de la jaquette puis se disperse, et
+   * tout finit en noir absolu (RESUME_TIMELINE, voir useLaunchSteps) pendant que le processus principal attend ;
+   * puis le rideau prend la suite sur le même noir (gameLauncher.ts, resumeGame).
+   */
+  const [resuming, setResuming] = useState(false)
+  const resumeFromHub = (): void => {
+    setResuming(true)
+    window.api.resumeGame()
+  }
+
+  const launch = useCallback(
+    async (game: Game | undefined) => {
+      if (!game) return
+      // Hub ouvert en pleine partie (bouton Xbox / PS) : « Reprendre le jeu »
+      if (isPlaying(game)) {
+        resumeFromHub()
+        return
+      }
+      if (running.running) return
+      try {
+        // Jeu Steam, Epic ou Riot pas installé : « Jouer » devient « Installer » (le magasin ouvre sa fenêtre
+        // d'installation, affichée dans un panneau de Gamer Room : voir LauncherPanel.tsx)
+        if (game.installed === false) {
+          // Téléchargement déjà en cours (« Installation… 42 % ») : la page des téléchargements de Steam
+          if (installProgress[game.id] !== undefined) await window.api.openDownloads()
+          else await window.api.installGame(game.id)
+          return
+        }
+        await window.api.launchGame(game.id)
+      } catch (e) {
+        showToast(cleanError(e), true)
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [running, otherCopies, installProgress]
+  )
+
+  /** Ajoute des jeux à partir de chemins de fichiers, puis cherche leurs jaquettes. */
+  const addPaths = async (paths: string[]): Promise<void> => {
+    for (const path of paths) {
+      try {
+        const game = await window.api.addGame(path)
+        setGames((list) => [...list, game])
+        setSelectId(game.id) // on choisit le nouveau jeu
+        showToast(`${game.name} ajouté`)
+        await findCover(game)
+      } catch (e) {
+        showToast(cleanError(e), true)
+      }
+    }
+  }
+
+  /**
+   * Recherche automatique de jaquette après un ajout.
+   * `askIfUnsure` : ouvrir la fenêtre Jaquette quand plusieurs jeux correspondent
+   * (désactivé quand on importe plusieurs jeux d'un coup).
+   */
+  const findCover = async (game: Game, askIfUnsure = true): Promise<void> => {
+    const result = await window.api.sgdbAutoCover(game.id)
+    switch (result.status) {
+      case 'applied':
+        replaceGame(result.game)
+        break
+      case 'multiple':
+        if (askIfUnsure) setModal({ kind: 'cover', gameId: game.id, results: result.results })
+        break
+      case 'no-key':
+        showToast('Astuce : ajoute ta clé SteamGridDB dans les Paramètres pour avoir les jaquettes.')
+        break
+      case 'error':
+        showToast(result.message, true)
+        break
+      case 'none':
+        break
+    }
+  }
+
+  const pickAndAdd = async (): Promise<void> => {
+    const path = await window.api.pickExecutable()
+    if (path) await addPaths([path])
+  }
+
+  /** Jeux ajoutés depuis la fenêtre « Jeux de ce PC » : on les affiche, puis on cherche leurs jaquettes. */
+  const onImported = async (added: Game[]): Promise<void> => {
+    setModal(null)
+    if (added.length === 0) return
+    setGames((list) => [...list, ...added])
+    showToast(`${added.length} jeu${added.length > 1 ? 'x' : ''} ajouté${added.length > 1 ? 's' : ''}`)
+    for (const game of added) await findCover(game, added.length === 1)
+  }
+
+  /** Ouvre « Rechercher un jeu ». `withKeyboard` : ouverte à la manette, le clavier virtuel s'affiche tout de suite. */
+  const openSearch = (withKeyboard: boolean): void => setModal({ kind: 'search', withKeyboard })
+
+  /** Ouvre une appli de musique / vocal (comme dans la fenêtre Musique et vocal). */
+  const openMediaApp = (app: MediaApp): void => {
+    void window.api.openMediaApp(app.id).then((result) => {
+      if (!result) showToast(`Impossible d'ouvrir ${app.name}.`)
+      else if (result === 'store') showToast(`${app.name} n'est pas installé : voici sa page du Microsoft Store.`)
+    })
+  }
+
+  /** Résultat de recherche choisi : on ferme la fenêtre et on va sur ce jeu. */
+  const pickFromSearch = (game: Game): void => {
+    setModal(null)
+    setDetailsOpen(false)
+    if (!goToGame(game.id)) showToast(`« ${game.name} » n'est dans aucune des bibliothèques affichées.`)
+  }
+
+  // --- Les sections de l'accueil (home/sections.ts) ---
+  const playingNow = running.running && running.phase === 'playing'
+  const playingGame = playingNow ? games.find((g) => g.id === running.gameId) : undefined
+  const sectionActions = useRef<SectionActions>(null as unknown as SectionActions)
+  sectionActions.current = {
+    openLibraryPage,
+    openSearch: () => openSearch(padUi),
+    addGame: () => void pickAndAdd(),
+    openPcImport: () => setModal({ kind: 'pc' }),
+    openManage: () => setModal({ kind: 'manage' }),
+    openNews: (first) => setModal({ kind: 'news', first }),
+    openMedia: (mediaView) => setModal({ kind: 'media', view: mediaView }),
+    openMediaApp,
+    openSound: () => setModal({ kind: 'sound' }),
+    openSettings: (tab) => setModal({ kind: 'settings', tab }),
+    toggleFullscreen: () => window.api.toggleFullscreen(),
+    resumeGame: resumeFromHub,
+    killGame: () => window.api.killGame()
+  }
+  const librarySummaries = useMemo(
+    () => libraries.map(({ def, content }) => ({ label: def.label, count: content.visible.length })),
+    [libraries]
+  )
+  const sections = useHomeSections(sectionsSeen, librarySummaries, playingGame?.name ?? null, sectionActions)
+  const section = sections[Math.min(sectionIndex, sections.length - 1)]
+
+  /** Descend dans les sections (true) ou remonte à la rangée de jeux (false). */
+  const scrollHome = (down: boolean): void => {
+    if (down) {
+      setSectionsSeen(true)
+      setZone('sections')
+    } else {
+      setZone('row')
+    }
+  }
+
+  /** Change de section (on fait le tour), sur sa première tuile. */
+  const stepSection = (step: 1 | -1): void => {
+    setSectionIndex((index) => (index + step + sections.length) % sections.length)
+    setTileIndex(0)
+  }
+
+  /** Une tuile choisie (A, Entrée ou clic). */
+  const runTile = (index: number): void => {
+    setTileIndex(index)
+    section?.tiles[index]?.run()
+  }
+
+  /** Un bouton de la barre de la page « Tous les jeux » (A, Entrée ou clic). */
+  const runToolbar = (item: ToolbarItem, viaPad: boolean): void => {
+    setPageZone('toolbar')
+    setToolbarIndex(TOOLBAR.indexOf(item))
+    switch (item) {
+      case 'search':
+        if (searchRef.current) {
+          if (viaPad) openVirtualKeyboard(searchRef.current)
+          else searchRef.current.focus()
+        }
+        break
+      case 'installedFirst':
+        setChoices((c) => ({ ...c, installedFirst: !c.installedFirst }))
+        setPageIndex(0)
+        break
+      case 'sort':
+        setChoices((c) => ({ ...c, sort: nextOf(SORT_ORDER, c.sort) }))
+        setPageIndex(0)
+        break
+      case 'filter':
+        setChoices((c) => ({ ...c, filter: nextOf(FILTER_ORDER, c.filter) }))
+        setPageIndex(0)
+        break
+    }
+  }
+
+  /** Ouvre la fiche du jeu choisi. */
+  const openDetails = (): void => {
+    if (selectedGame) setDetailsOpen(true)
+  }
+
+  // --- Navigation (clavier + manette) ---
+  /** Un jeu se lance (l'écran de chargement est sur le rideau, voir CurtainApp.tsx : le hub est caché). */
+  const loadingNow = running.running && running.phase !== 'playing'
+  // Le processus principal attend que le hub ait dessiné son nouvel état avant de lever le rideau
+  usePaintAck(running.paintId)
+  // Animation de lancement : l'interface s'estompe pour laisser voir la lave qui s'embrase (styles.css, « launching »)
+  const igniting = loadingNow || resuming
+  // Fin de l'animation du hub, étape par étape (voir shared/launchTimeline.ts) : la lave se disperse, puis un noir
+  // absolu. Le rideau prend la suite sur ce noir. (Pas pour « Quitter » : phase 'closing'.)
+  const launchKind: LaunchKind = resuming
+    ? 'resume'
+    : loadingNow && running.phase !== 'closing'
+      ? 'launch'
+      : null
+  const launchSteps = useLaunchSteps(launchKind)
+
+  /** Page « Tous les jeux » : la manette et le clavier. */
+  const onLibraryAction = (action: NavAction, fromPad: boolean): void => {
+    const last = pageGames.length - 1
+    const columns = countColumns(gridRef.current)
+
+    // LB / RB : bibliothèque précédente / suivante (on fait le tour)
+    if (action === 'prevLibrary' || action === 'nextLibrary') {
+      const step = action === 'nextLibrary' ? 1 : -1
+      showLibrary((libraryIndex + step + libraries.length) % libraries.length)
+      setPageZone('grid')
+      return
+    }
+    if (action === 'search') {
+      runToolbar('search', fromPad)
+      return
+    }
+
+    // La barre au-dessus de la grille : recherche, installés en premier, tri, filtre
+    if (pageZone === 'toolbar') {
+      switch (action) {
+        case 'left':
+          setToolbarIndex((i) => Math.max(0, i - 1))
+          return
+        case 'right':
+          setToolbarIndex((i) => Math.min(TOOLBAR.length - 1, i + 1))
+          return
+        case 'down':
+          searchRef.current?.blur()
+          if (pageGames.length) setPageZone('grid')
+          return
+        case 'confirm':
+          runToolbar(TOOLBAR[toolbarIndex], fromPad)
+          return
+        case 'back':
+          if (document.activeElement === searchRef.current) {
+            searchRef.current?.blur()
+            return
+          }
+          backToHome()
+          return
+      }
+      return
+    }
+
+    // La grille
+    switch (action) {
+      case 'left':
+        setPageIndex((i) => Math.max(0, i - 1))
+        break
+      case 'right':
+        setPageIndex((i) => Math.min(last, i + 1))
+        break
+      case 'up':
+        // Première rangée : on monte sur la barre (recherche)
+        if (pageIndex - columns >= 0) setPageIndex(pageIndex - columns)
+        else {
+          setPageZone('toolbar')
+          setToolbarIndex(0)
+        }
+        break
+      case 'down': {
+        const next = pageIndex + columns
+        // Dernière rangée incomplète : « bas » va sur le dernier jeu
+        if (next <= last) setPageIndex(next)
+        else if (Math.floor(pageIndex / columns) < Math.floor(last / columns)) setPageIndex(last)
+        break
+      }
+      case 'confirm':
+      case 'details':
+        openDetails()
+        break
+      case 'menu':
+        launch(selectedGame)
+        break
+      case 'edit':
+        if (selectedGame) setModal({ kind: 'edit', gameId: selectedGame.id })
+        break
+      case 'cover':
+        if (selectedGame) setModal({ kind: 'cover', gameId: selectedGame.id })
+        break
+      case 'settings':
+        setModal({ kind: 'settings' })
+        break
+      case 'back':
+      case 'zoomIn':
+        backToHome()
+        break
+    }
+  }
+
+  /** Accueil : la manette et le clavier. */
+  const onHomeAction = (action: NavAction): void => {
+    // LB / RB : section précédente / suivante. Depuis la rangée, on descend d'abord dans les sections.
+    if (action === 'prevLibrary' || action === 'nextLibrary') {
+      if (zone === 'row') scrollHome(true)
+      else stepSection(action === 'nextLibrary' ? 1 : -1)
+      return
+    }
+    // LT : la page « Tous les jeux », directement
+    if (action === 'zoomOut' || action === 'zoom') {
+      openLibraryPage(libraryIndex)
+      return
+    }
+    if (action === 'settings') {
+      setModal({ kind: 'settings' })
+      return
+    }
+
+    if (zone === 'sections') {
+      const count = section?.tiles.length ?? 0
+      switch (action) {
+        case 'left':
+          setTileIndex((i) => Math.max(0, i - 1))
+          break
+        case 'right':
+          setTileIndex((i) => Math.min(count - 1, i + 1))
+          break
+        case 'up':
+        case 'back':
+          scrollHome(false)
+          break
+        case 'confirm':
+          runTile(tileIndex)
+          break
+      }
+      return
+    }
+
+    // La rangée « Jeux récents »
+    const last = recentGames.length - 1
+    switch (action) {
+      case 'left':
+        setRowIndex((i) => Math.max(0, i - 1))
+        break
+      case 'right':
+        setRowIndex((i) => Math.min(last, i + 1))
+        break
+      case 'down':
+        scrollHome(true)
+        break
+      case 'confirm':
+      case 'details':
+        openDetails()
+        break
+      case 'menu':
+        launch(selectedGame)
+        break
+      case 'edit':
+        if (selectedGame) setModal({ kind: 'edit', gameId: selectedGame.id })
+        break
+      case 'cover':
+        if (selectedGame) setModal({ kind: 'cover', gameId: selectedGame.id })
+        break
+      case 'add':
+        void pickAndAdd()
+        break
+      case 'back':
+        // Hub ouvert en pleine partie : B ramène au jeu
+        if (playingNow) resumeFromHub()
+        break
+    }
+  }
+
+  // Renvoie false quand l'action n'est pas utilisée (la touche garde alors son effet normal, voir useKeyboard.ts)
+  const onAction = (action: NavAction, key?: string): boolean | void => {
+    // 0. Un jeu se lance : l'écran de chargement est sur le rideau, c'est lui qui écoute les boutons
+    //    (CurtainApp.tsx). Le hub ne fait rien : sinon le A qui lance le jeu déclenchait aussi « Afficher le
+    //    launcher », et les launchers n'étaient plus cachés pendant ce lancement.
+    if (loadingNow) return
+    // 0 bis. Panneau du launcher ouvert : seul « retour » (Échap / B) compte, il referme le panneau
+    if (launcherPanel) {
+      if (action === 'back') window.api.closeLauncherPanel()
+      return
+    }
+    // 0 ter. Clavier virtuel ouvert (champ de texte rempli à la manette) : c'est lui qui écoute
+    if (keyboardTarget()) return virtualKeyboardAction(action, key)
+    // Lettre tapée au clavier : on la laisse (elle écrit dans un champ de texte, s'il y en a un)
+    if (action === 'letter') return false
+
+    // 1. Une modale est ouverte : la navigation se fait dedans
+    if (modal) {
+      // Nouveautés : son lecteur d'articles prend d'abord les actions (haut / bas défilent, B revient à la liste)
+      if (modal.kind === 'news' && newsActionRef.current?.(action)) return
+      // Musique et vocal : B dans Radios / YouTube Music revient à l'accueil de la fenêtre (MediaPanel.tsx)
+      if (modal.kind === 'media' && mediaActionRef.current?.(action)) return
+      // Tab : champ suivant (effet normal). LB / RB, Page préc. / suiv. : onglet précédent / suivant (Paramètres)
+      if ((action === 'prevLibrary' || action === 'nextLibrary') && key === 'Tab') return false
+      if (action === 'search' || action === 'menu') return
+      if (action === 'back') setModal(null)
+      else handleModalNav(modalRef.current, action)
+      return
+    }
+
+    const fromPad = key === undefined
+
+    // 2. Fiche d'un jeu ouverte : les directions et A se déplacent DANS la fiche (GameCard.tsx, ou GameDetails.tsx
+    // pour la fiche complète)
+    if (detailsOpen) {
+      // (B aussi : pendant « Voir l'extrait », il ramène les infos au lieu de fermer la fiche)
+      if (action !== 'details' && detailsNavRef.current?.(action)) return
+      switch (action) {
+        case 'back':
+        case 'details':
+          // La fiche complète se referme sur la carte du jeu ; la carte, sur l'accueil
+          if (fullDetails) setFullDetails(false)
+          else setDetailsOpen(false)
+          break
+        case 'up':
+        case 'down':
+          detailsRef.current?.scrollBy({ top: action === 'up' ? -200 : 200, behavior: 'smooth' })
+          break
+        case 'confirm':
+        case 'menu':
+          launch(selectedGame)
+          break
+        case 'edit':
+          if (selectedGame) setModal({ kind: 'edit', gameId: selectedGame.id })
+          break
+        case 'cover':
+          if (selectedGame) setModal({ kind: 'cover', gameId: selectedGame.id })
+          break
+        case 'settings':
+          setModal({ kind: 'settings' })
+          break
+      }
+      return
+    }
+
+    // Ctrl+F / L3 : Rechercher un jeu (sur la page « Tous les jeux » : son champ de recherche)
+    if (action === 'search' && view === 'home') {
+      openSearch(fromPad)
+      return
+    }
+
+    if (view === 'library') onLibraryAction(action, fromPad)
+    else onHomeAction(action)
+  }
+
+  // Fenêtre fermée (ou remplacée) : le clavier virtuel qui la remplissait se ferme aussi
+  useEffect(() => {
+    closeVirtualKeyboard()
+  }, [modal?.kind])
+
+  // Plus de jeu choisi (bibliothèque vide) : on referme la fiche
+  useEffect(() => {
+    if (!selectedGame) setDetailsOpen(false)
+  }, [selectedGame])
+
+  // Le hub est-il au premier plan ? Pendant une partie, il reste juste derrière le jeu (voir gameLauncher.ts) :
+  // la manette ne doit pas le piloter en douce pendant qu'on joue
+  const isActive = (): boolean => document.visibilityState === 'visible' && document.hasFocus()
+  const [hubVisible, setHubVisible] = useState(isActive)
+  useEffect(() => {
+    const onChange = (): void => setHubVisible(isActive())
+    // La fenêtre a pu prendre le focus entre le premier affichage et ce moment (aucun événement ne le dira) :
+    // on vérifie tout de suite
+    onChange()
+    document.addEventListener('visibilitychange', onChange)
+    window.addEventListener('focus', onChange)
+    window.addEventListener('blur', onChange)
+    return () => {
+      document.removeEventListener('visibilitychange', onChange)
+      window.removeEventListener('focus', onChange)
+      window.removeEventListener('blur', onChange)
+    }
+  }, [])
+
+  // Hub rouvert pendant la partie (bouton Xbox / PS) : on se place sur le jeu en cours, dans la rangée
+  useEffect(() => {
+    if (!playingNow || !hubVisible) return
+    if (running.gameId) goToGame(running.gameId)
+    setDetailsOpen(false)
+    setZone('row')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playingNow, hubVisible])
+
+  // « Reprendre » terminé (le hub est caché derrière le jeu) : on remet la lave au calme
+  useEffect(() => {
+    if (!playingNow || !hubVisible) setResuming(false)
+  }, [playingNow, hubVisible])
+
+  // L'interface reste EFFACÉE depuis le clic sur Jouer, pendant tout le chargement et toute la partie, jusqu'à ce
+  // que le hub redevienne visible (menu PS, fin de partie) : elle revient alors en fondu, pendant que la lave
+  // redescend. Après une partie, elle ne revient que quand le processus principal dit « rideau levé »
+  // (running.covered passe de true à false), pas dès que le hub a la main : il l'a parfois avant de savoir qu'il
+  // est sous le rideau. (« Rideau levé » une seule fois : un hub qui reprend la main en douce pendant la partie,
+  // derrière le jeu, ne fait pas revenir l'interface.)
+  const [cardsOut, setCardsOut] = useState(false)
+  const lastCovered = useRef(running.covered)
+  useEffect(() => {
+    const lifted = lastCovered.current === true && running.covered === false
+    lastCovered.current = running.covered
+    if (loadingNow) setCardsOut(true)
+    else if (lifted) setCardsOut(false)
+    else if (resuming) setCardsOut(true)
+    else if (running.covered || (playingNow && !hubVisible)) setCardsOut(true)
+    else if (hubVisible && !running.running && running.covered === undefined) setCardsOut(false) // (sans partie)
+  }, [loadingNow, resuming, hubVisible, playingNow, running.covered, running.running])
+  // Interface effacée tant que les cartes sont parties ; elle revient en fondu (classe « launch-return », styles.css)
+  const cardsWereOut = useRef(false)
+  useEffect(() => {
+    const root = document.documentElement
+    // (« Reprendre le jeu » : l'interface s'efface en miroir de son retour, sans flou : classe « resume-out »)
+    root.classList.toggle('launching', cardsOut && !resuming)
+    root.classList.toggle('resume-out', cardsOut && resuming)
+    let timer = 0
+    if (cardsWereOut.current && !cardsOut) {
+      root.classList.add('launch-return')
+      timer = window.setTimeout(() => root.classList.remove('launch-return'), 1100)
+    }
+    cardsWereOut.current = cardsOut
+    return () => clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cardsOut])
+
+  // Pendant le chargement : seulement le bouton A (« Afficher le launcher », voir onAction).
+  // En pleine partie : seulement quand le hub est à l'écran.
+  const inputEnabled = !running.running || loadingNow || (playingNow && hubVisible)
+  useKeyboard(onAction, inputEnabled)
+  useGamepad(onAction, inputEnabled, { speed: scroll.gamepadSpeed, acceleration: scroll.gamepadAcceleration })
+
+  /**
+   * Légende du coin (ControlHints.tsx) : seulement les contrôles utiles à ce qu'on regarde, quelques-uns.
+   * Chaque ligne a sa version manette (`pad`) et clavier / souris (`keys`) ; la légende ne montre que l'une des deux.
+   */
+  const hubHints = (): ControlHint[] => {
+    const close: ControlHint = { pad: 'face-right', keys: ['Échap'], label: 'Retour' }
+    if (detailsOpen && !fullDetails) {
+      // Comme la vidéo d'exemple : Options de lancement · Fermer · Sélectionner
+      return [
+        { pad: 'face-left', keys: ['C'], label: 'Options de lancement' },
+        { ...close, label: 'Fermer' },
+        { pad: 'face-down', keys: ['Entrée'], label: 'Sélectionner' }
+      ]
+    }
+    if (detailsOpen) {
+      return [
+        { pad: 'dpad', keys: ['↑↓←→'], label: 'Parcourir' },
+        { pad: 'face-down', keys: ['Entrée'], label: 'Valider' },
+        { ...close, label: 'Fermer' }
+      ]
+    }
+    const play: ControlHint | null = selectedGame
+      ? {
+          pad: 'menu',
+          label: isPlaying(selectedGame) ? 'Reprendre' : playButtonLabel(selectedGame, installProgress[selectedGame.id])
+        }
+      : null
+    if (view === 'library') {
+      if (pageZone === 'toolbar') {
+        return [
+          { pad: 'dpad-h', keys: ['←→'], label: 'Choisir' },
+          { pad: 'face-down', keys: ['Entrée'], label: 'Changer' },
+          { pad: 'dpad-down', keys: ['↓'], label: 'Jeux' },
+          close
+        ]
+      }
+      return [
+        play,
+        { pad: 'stick-left-click', keys: ['Ctrl+F'], label: 'Rechercher' },
+        { pad: 'lb-rb', keys: ['Tab'], label: 'Bibliothèques' },
+        close,
+        { pad: 'face-down', keys: ['Entrée'], label: 'Sélectionner' }
+      ].filter((hint): hint is ControlHint => !!hint)
+    }
+    if (zone === 'sections') {
+      return [
+        { pad: 'lb-rb', keys: ['Tab'], label: 'Sections' },
+        { pad: 'dpad-up', keys: ['↑'], label: 'Jeux récents' },
+        { pad: 'face-down', keys: ['Entrée'], label: 'Sélectionner' }
+      ]
+    }
+    if (!selectedGame) return [{ pad: 'dpad-down', keys: ['↓'], label: 'Sections' }]
+    return [
+      play,
+      { pad: 'stick-left-click', keys: ['Ctrl+F'], label: 'Rechercher' },
+      playingNow ? { ...close, label: 'Retour au jeu' } : { pad: 'dpad-down', keys: ['↓'], label: 'Sections' },
+      { pad: 'face-down', keys: ['Entrée'], label: 'Sélectionner' }
+    ].filter((hint): hint is ControlHint => !!hint)
+  }
+
+  // F11 = plein écran du hub (fonctionne même quand une modale est ouverte)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key === 'F11') {
+        e.preventDefault()
+        window.api.toggleFullscreen()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  // Petit "clic" à chaque déplacement du cadre (jaquette, tuile, onglet)
+  const cursor = `${view}|${zone}|${rowIndex}|${sectionIndex}|${tileIndex}|${pageZone}|${pageIndex}|${toolbarIndex}|${libraryId}`
+  const previousCursor = useRef(cursor)
+  useEffect(() => {
+    if (previousCursor.current === cursor) return
+    previousCursor.current = cursor
+    if (!scroll.scrollSound) return
+    playTick(scroll.scrollSoundVolume / 10)
+  }, [cursor, scroll.scrollSound, scroll.scrollSoundVolume])
+
+  // Si une liste rétrécit (suppression, filtre), on garde un choix valide
+  useEffect(() => {
+    if (rowIndex > recentGames.length - 1) setRowIndex(Math.max(0, recentGames.length - 1))
+  }, [recentGames.length, rowIndex])
+  useEffect(() => {
+    if (pageIndex > pageGames.length - 1) setPageIndex(Math.max(0, pageGames.length - 1))
+  }, [pageGames.length, pageIndex])
+  useEffect(() => {
+    const count = section?.tiles.length ?? 0
+    if (tileIndex > count - 1) setTileIndex(Math.max(0, count - 1))
+  }, [section, tileIndex])
+  useEffect(() => {
+    if (sectionIndex > sections.length - 1) setSectionIndex(0)
+  }, [sections.length, sectionIndex])
+
+  // --- Glisser-déposer ---
+  // Sécurité : le cadre « Dépose ton .exe » se cache dès qu'un glisser se termine
+  // (lâché ailleurs, annulé avec Échap) ou au moindre clic, pour ne jamais rester bloqué
+  useEffect(() => {
+    const hide = (): void => setDragging(false)
+    window.addEventListener('dragend', hide)
+    window.addEventListener('drop', hide)
+    window.addEventListener('mousedown', hide)
+    return () => {
+      window.removeEventListener('dragend', hide)
+      window.removeEventListener('drop', hide)
+      window.removeEventListener('mousedown', hide)
+    }
+  }, [])
+
+  const onDrop = (event: React.DragEvent): void => {
+    event.preventDefault()
+    setDragging(false)
+    const paths = Array.from(event.dataTransfer.files).map((file) => window.api.getPathForFile(file))
+    if (paths.length > 0) addPaths(paths)
+  }
+
+  const modalGame = modal && 'gameId' in modal ? games.find((g) => g.id === modal.gameId) : undefined
+
+  return (
+    <div
+      className={`app home-app${detailsOpen ? ' card-open' : ''}`}
+      onDragOver={(e) => {
+        // Seulement pour des fichiers venus de Windows : glisser une image ou un texte
+        // de l'appli (souris qui bouge pendant un clic) ne doit pas afficher le cadre
+        if (!e.dataTransfer.types.includes('Files')) return
+        e.preventDefault()
+        setDragging(true)
+      }}
+      onDragLeave={(e) => {
+        // relatedTarget vide = la souris est sortie de la fenêtre
+        if (e.relatedTarget === null || !e.currentTarget.contains(e.relatedTarget as Node)) setDragging(false)
+      }}
+      onDrop={onDrop}
+    >
+      {/* Le fond : un dégradé sombre aux couleurs de la palette (pas de lampe à lave dans cette DA) */}
+      <ConsoleBackground />
+      {/* La grande image du jeu choisi (accueil, sur la rangée seulement) */}
+      <HomeBackdrop
+        hero={showcase.hero}
+        loading={!!recentGames[rowIndex] && showcase.gameId !== recentGames[rowIndex].id}
+        show={view === 'home' && zone === 'row' && !detailsOpen && !!recentGames[rowIndex]}
+      />
+      {launchSteps.black && (
+        <LaunchBlack durationMs={launchKind === 'resume' ? RESUME_TIMELINE.BLACK_MS : LAUNCH_TIMELINE.BLACK_MS} />
+      )}
+      <UpdateBanner />
+      <FpsCounter />
+
+      {view === 'home' ? (
+        <Home
+          games={recentGames}
+          rowIndex={rowIndex}
+          zone={zone}
+          showcase={showcase}
+          game={recentGames[rowIndex]}
+          sections={sections}
+          sectionIndex={Math.min(sectionIndex, sections.length - 1)}
+          tileIndex={tileIndex}
+          padUi={padUi}
+          playingId={playingGame?.id ?? null}
+          installProgress={installProgress}
+          onPickGame={(index) => {
+            setZone('row')
+            if (index === rowIndex) setDetailsOpen(true)
+            else setRowIndex(index)
+          }}
+          onPickSection={(index) => {
+            scrollHome(true)
+            setSectionIndex(index)
+            setTileIndex(0)
+          }}
+          onPickTile={(index) => {
+            setZone('sections')
+            runTile(index)
+          }}
+          onScrollTo={scrollHome}
+          onSearch={() => openSearch(false)}
+          onSound={() => setModal({ kind: 'sound' })}
+          onFullscreen={() => window.api.toggleFullscreen()}
+        />
+      ) : (
+        <LibraryPage
+          libraryLabels={libraries.map((l) => l.def.label)}
+          libraryIndex={libraryIndex}
+          onLibrary={(index) => {
+            showLibrary(index)
+            setPageZone('grid')
+          }}
+          games={pageGames}
+          choices={choices}
+          onQuery={(query) => {
+            setChoices((c) => ({ ...c, query }))
+            setPageIndex(0)
+          }}
+          onToolbar={(item) => runToolbar(item, false)}
+          focus={pageZone === 'grid' ? { zone: 'grid', index: pageIndex } : { zone: 'toolbar', index: toolbarIndex }}
+          onPickGame={(index) => {
+            setPageZone('grid')
+            if (index === pageIndex) setDetailsOpen(true)
+            else setPageIndex(index)
+          }}
+          playingId={playingGame?.id ?? null}
+          installProgress={installProgress}
+          padUi={padUi}
+          gridRef={gridRef}
+          searchRef={searchRef}
+        />
+      )}
+
+      {/* Légende des contrôles, dans le coin en bas à droite (seulement ceux de la manette OU du clavier) */}
+      {!modal && !launcherPanel && <ControlHints hints={hubHints()} />}
+
+      {/* Fiche du jeu : une carte au milieu (comme la vidéo d'exemple) */}
+      {detailsOpen && !fullDetails && selectedGame && (
+        <GameCard
+          game={selectedGame}
+          playLabel={
+            isPlaying(selectedGame) ? 'Reprendre' : playButtonLabel(selectedGame, installProgress[selectedGame.id])
+          }
+          navRef={detailsNavRef}
+          onClose={() => setDetailsOpen(false)}
+          onPlay={() => launch(selectedGame)}
+          onEdit={() => setModal({ kind: 'edit', gameId: selectedGame.id })}
+          onCover={() => setModal({ kind: 'cover', gameId: selectedGame.id })}
+          onFull={() => setFullDetails(true)}
+        />
+      )}
+
+      {/* Fiche complète (l'ancien panneau de détails) : le jeu à gauche, ses infos (succès, fiche Steam…) à droite */}
+      {detailsOpen && fullDetails && selectedGame && (
+        <GameDetails
+          ref={detailsRef}
+          game={selectedGame}
+          otherCopies={otherCopies.get(selectedGame.id) ?? []}
+          stats={formatGameStats(selectedGame, installProgress[selectedGame.id])}
+          playLabel={playButtonLabel(selectedGame, installProgress[selectedGame.id])}
+          running={running.running}
+          active={hubVisible && !cardsOut}
+          navRef={detailsNavRef}
+          onClose={() => setFullDetails(false)}
+          onPlay={() => launch(selectedGame)}
+          onEdit={() => setModal({ kind: 'edit', gameId: selectedGame.id })}
+          onCover={() => setModal({ kind: 'cover', gameId: selectedGame.id })}
+        />
+      )}
+
+      {/* Écran de lancement : l'animation de l'ouverture du hub (lancée avant React par intro/introBoot.ts) */}
+      {intro !== 'done' && (
+        <LaunchIntro ready={introReady} onLeave={() => setIntro('leaving')} onDone={() => setIntro('done')} />
+      )}
+
+      {shownPanel && <LauncherPanel state={shownPanel.state} closing={shownPanel.closing} />}
+
+      {dragging && <div className="drop-overlay">Dépose ton .exe ou raccourci ici</div>}
+
+      {toast && <div className={`toast${toast.error ? ' toast-error' : ''}`}>{toast.text}</div>}
+
+      {/* --- Fenêtres modales --- */}
+      {modal?.kind === 'edit' && modalGame && (
+        <GameEditor
+          ref={modalRef}
+          game={modalGame}
+          onClose={() => setModal(null)}
+          onSaved={(game) => {
+            replaceGame(game)
+            setModal(null)
+          }}
+          onRemoved={(id) => {
+            setGames((list) => list.filter((g) => g.id !== id))
+            setModal(null)
+          }}
+          onChangeCover={() => setModal({ kind: 'cover', gameId: modalGame.id })}
+        />
+      )}
+      {modal?.kind === 'cover' && modalGame && (
+        <CoverPicker
+          ref={modalRef}
+          game={modalGame}
+          initialResults={modal.results}
+          onClose={() => setModal(null)}
+          onApplied={(game) => {
+            replaceGame(game)
+            setModal(null)
+          }}
+        />
+      )}
+      {modal?.kind === 'settings' && (
+        <SettingsPanel ref={modalRef} initialTab={modal.tab} onClose={() => setModal(null)} onSaved={applySettings} />
+      )}
+      {modal?.kind === 'sound' && (
+        <AudioPicker
+          ref={modalRef}
+          onClose={() => setModal(null)}
+          onChanged={(device) => showToast(`Le son sort maintenant par : ${device.name}`)}
+        />
+      )}
+      {modal?.kind === 'pc' && <PcImport ref={modalRef} onClose={() => setModal(null)} onAdded={onImported} />}
+      {modal?.kind === 'media' && (
+        <MediaPanel
+          ref={modalRef}
+          initialView={modal.view}
+          onClose={() => setModal(null)}
+          onMessage={(text) => showToast(text)}
+          actionRef={mediaActionRef}
+        />
+      )}
+      {modal?.kind === 'news' && (
+        <NewsPanel ref={modalRef} openFirst={modal.first} onClose={() => setModal(null)} actionRef={newsActionRef} />
+      )}
+      {modal?.kind === 'search' && (
+        <SearchPanel
+          ref={modalRef}
+          games={games}
+          withKeyboard={modal.withKeyboard}
+          running={running.running}
+          onClose={() => setModal(null)}
+          onPick={pickFromSearch}
+          onPlay={(game) => {
+            pickFromSearch(game)
+            launch(game)
+          }}
+        />
+      )}
+      {modal?.kind === 'manage' && (
+        <LibraryManager
+          ref={modalRef}
+          games={games}
+          initialChecked={modal.initialChecked}
+          onClose={() => setModal(null)}
+          onRemoved={(ids) => {
+            const removed = new Set(ids)
+            setGames((list) => list.filter((g) => !removed.has(g.id)))
+            setModal(null)
+            showToast(`${ids.length} jeu${ids.length > 1 ? 'x' : ''} retiré${ids.length > 1 ? 's' : ''} de Gamer Room`)
+          }}
+        />
+      )}
+
+      {/* Clavier virtuel de la manette (au-dessus de tout, quand on remplit un champ de texte à la manette) */}
+      <VirtualKeyboard />
+    </div>
+  )
+}

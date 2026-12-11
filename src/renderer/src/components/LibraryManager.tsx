@@ -23,8 +23,8 @@ interface Props {
   onClose: () => void
   /** Appelé avec les identifiants des jeux supprimés. */
   onRemoved: (ids: string[]) => void
-  /** Ferme la fenêtre et passe en mode sélection sur l'étagère. */
-  onPickOnShelf: () => void
+  /** Ferme la fenêtre et passe en mode sélection sur l'étagère. Absent = pas de bouton (accueil sans étagère). */
+  onPickOnShelf?: () => void
 }
 
 /** Petit texte sous le nom : origine, installé ou non, temps de jeu, doublon. */
@@ -189,9 +189,11 @@ const LibraryManager = forwardRef<HTMLDivElement, Props>(function LibraryManager
 
       {error && <p className="error">{error}</p>}
       <div className="form-actions">
-        <button className="btn btn-ghost" onClick={onPickOnShelf} title="Cocher les jeux directement sur l'étagère">
-          Choisir sur l'étagère
-        </button>
+        {onPickOnShelf && (
+          <button className="btn btn-ghost" onClick={onPickOnShelf} title="Cocher les jeux directement sur l'étagère">
+            Choisir sur l'étagère
+          </button>
+        )}
         <span className="spacer" />
         <span className="hint">
           {count} coché{count > 1 ? 's' : ''}

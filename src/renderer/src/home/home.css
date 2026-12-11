@@ -1,0 +1,930 @@
+/* ---------- Accueil (home/Home.tsx) et page « Tous les jeux » (home/LibraryPage.tsx) ----------
+   Les tailles suivent la hauteur de l'écran (vh) : même allure sur un écran de PC et sur une télé.
+   Couleurs : uniquement celles de la palette (var(--accent), rgba(var(--accent-rgb), …), verre). */
+
+.app.home-app {
+  --cover-h: 33vh;
+  --cover-w: calc(var(--cover-h) * 2 / 3); /* format jaquette 600x900 */
+  --cover-gap: 1.6vh;
+  --home-x: 3.4vw; /* marge à gauche de l'accueil */
+}
+
+/* Le fond (ConsoleBackground.tsx) : sombre, éclairé en bas à gauche et à droite par les couleurs de la palette.
+   Opaque et immobile : jamais de lave visible derrière la grande image du jeu. */
+.console-background {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(70% 85% at 0% 100%, rgba(var(--accent-rgb), 0.32), transparent 70%),
+    radial-gradient(60% 80% at 100% 65%, rgba(var(--accent-2-rgb), 0.3), transparent 70%),
+    linear-gradient(180deg, rgba(0, 0, 0, 0.35), transparent 45%),
+    var(--bg);
+}
+
+/* La grande image du jeu choisi (HomeBackdrop.tsx) : au-dessus du fond, sous l'interface */
+.home-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  transition: opacity 0.7s var(--ease-soft);
+}
+.home-backdrop-hidden {
+  opacity: 0;
+}
+.home-backdrop-image {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center 30%;
+  animation: home-backdrop-in 0.8s var(--ease-soft) both;
+}
+@keyframes home-backdrop-in {
+  from {
+    opacity: 0;
+    transform: scale(1.03);
+  }
+}
+/* Dégradé sombre à gauche (le logo et la ligne d'infos) et en bas (les jaquettes), teinté par la palette */
+.home-backdrop-shade {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, rgba(0, 0, 0, 0.55) 0%, rgba(0, 0, 0, 0.15) 45%, transparent 70%),
+    linear-gradient(0deg, rgba(var(--glass-rgb), 0.85) 0%, rgba(var(--glass-rgb), 0.25) 45%, transparent 70%);
+}
+
+/* L'accueil remplit l'écran ; tout ce qui bouge est en position absolue (pas de saut de mise en page) */
+.home {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+}
+
+/* --- Pastille en haut à droite (StatusPill.tsx) --- */
+.status-pill {
+  position: absolute;
+  top: 3.4vh;
+  right: 2vw;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 16px 6px 8px;
+  border-radius: 999px;
+  overflow: hidden;
+}
+.status-pill-btn {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  transition: background 0.2s;
+}
+.status-pill-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+.status-pill-sep {
+  width: 1px;
+  height: 20px;
+  margin: 0 8px;
+  background: rgba(255, 255, 255, 0.2);
+}
+.status-pill-time {
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- Le jeu choisi : logo (ou nom) et ligne d'infos, en haut à gauche --- */
+.home-showcase {
+  position: absolute;
+  left: var(--home-x);
+  top: 6vh;
+  max-width: 42vw;
+  transition:
+    opacity 0.45s var(--ease-soft),
+    transform 0.6s var(--ease-soft);
+  animation: home-showcase-in 0.5s var(--ease-soft) both;
+}
+@keyframes home-showcase-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.home-down .home-showcase {
+  opacity: 0;
+  transform: translateY(-4vh);
+  pointer-events: none;
+}
+.home-logo {
+  display: block;
+  max-width: 30vw;
+  max-height: 20vh;
+  object-fit: contain;
+  object-position: left bottom;
+  filter: drop-shadow(0 4px 18px rgba(0, 0, 0, 0.55));
+}
+.home-name {
+  margin: 0;
+  font-size: clamp(28px, 6vh, 72px);
+  font-weight: 700;
+  line-height: 1.05;
+  text-shadow: 0 4px 24px rgba(0, 0, 0, 0.6);
+}
+.home-meta {
+  margin: 1.6vh 0 0;
+  font-size: clamp(13px, 1.7vh, 20px);
+  color: rgba(255, 255, 255, 0.82);
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.7);
+}
+
+/* --- Ce qui glisse vers le haut quand on descend dans les sections --- */
+.home-slide {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 44vh;
+  transition: transform 0.6s var(--ease-soft);
+}
+.home-down .home-slide {
+  transform: translateY(-38vh);
+}
+.home-row-title {
+  margin: 0 0 1.8vh var(--home-x);
+  font-size: clamp(15px, 2.2vh, 26px);
+  font-weight: 650;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.6);
+}
+.home-empty,
+.tile-row-empty {
+  margin: 0 var(--home-x);
+  color: var(--muted);
+  font-size: clamp(13px, 1.8vh, 20px);
+}
+
+/* --- Rangée de jaquettes (CoverRow.tsx) --- */
+.cover-row {
+  /* (on laisse de la place au-dessus et dessous pour le grossissement de la jaquette choisie) */
+  padding: 1.2vh var(--home-x);
+  margin: -1.2vh 0;
+  overflow: visible;
+}
+.cover-row-track {
+  display: flex;
+  column-gap: var(--cover-gap);
+  transition: transform 0.45s var(--ease-soft);
+}
+
+/* --- Une jaquette plate (CoverCard.tsx) --- */
+.cover-card {
+  position: relative;
+  flex: none;
+  width: var(--cover-w);
+  height: var(--cover-h);
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  overflow: hidden;
+  background: rgba(var(--glass-rgb), 0.6);
+  color: var(--text);
+  cursor: pointer;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  transition:
+    transform 0.3s var(--ease-soft),
+    box-shadow 0.3s var(--ease-soft),
+    filter 0.3s;
+}
+.cover-card:hover {
+  filter: brightness(1.08);
+}
+/* Le cadre de la jaquette choisie : aux couleurs de la palette, avec un halo */
+.cover-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border: 3px solid transparent;
+  transition: border-color 0.25s;
+  pointer-events: none;
+}
+.cover-card-focus {
+  transform: scale(1.07);
+  z-index: 1;
+  box-shadow:
+    0 0 0 1px rgba(var(--accent-rgb), 0.4),
+    0 0 34px rgba(var(--accent-rgb), 0.45),
+    0 16px 40px rgba(0, 0, 0, 0.55);
+}
+.cover-card-focus::after {
+  border-color: var(--accent);
+}
+.cover-card-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.cover-card-name {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  padding: 12px;
+  font-size: clamp(13px, 1.9vh, 20px);
+  font-weight: 600;
+  text-align: center;
+}
+.cover-card-missing .cover-card-image {
+  filter: saturate(0.55) brightness(0.72);
+}
+.cover-card-badge {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  background: rgba(0, 0, 0, 0.55);
+  color: rgba(255, 255, 255, 0.9);
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+.cover-card-focus .cover-card-badge,
+.cover-card:hover .cover-card-badge {
+  opacity: 1;
+}
+.cover-card-state {
+  position: absolute;
+  left: 6px;
+  top: 6px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  background: rgba(var(--accent-rgb), 0.9);
+  color: #fff;
+}
+
+/* --- Sections : onglets et tuiles --- */
+.home-sections {
+  margin-top: 6vh;
+  transition: opacity 0.5s var(--ease-soft);
+}
+/* Sur la rangée : les sections se devinent à peine (la flèche ⌄ invite à descendre) */
+.home:not(.home-down) .home-sections {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Onglets (TabStrip.tsx) */
+.tab-strip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+}
+.tab-strip-row {
+  position: relative;
+  display: flex;
+  gap: 6px;
+}
+.tab-strip-tab {
+  padding: 8px 16px 14px;
+  border: 0;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.72);
+  font: inherit;
+  font-size: clamp(14px, 2vh, 22px);
+  cursor: pointer;
+  transition: color 0.2s;
+}
+.tab-strip-tab:hover {
+  color: var(--text);
+}
+.tab-strip-active {
+  color: var(--text);
+  font-weight: 650;
+}
+.tab-strip-bar {
+  position: absolute;
+  bottom: 2px;
+  height: 4px;
+  border-radius: 4px;
+  background: var(--accent);
+  box-shadow: 0 0 12px rgba(var(--accent-rgb), 0.7);
+  transition:
+    left 0.35s var(--ease-soft),
+    width 0.35s var(--ease-soft);
+}
+.tab-strip-dim .tab-strip-bar {
+  opacity: 0.5;
+}
+.tab-strip-key {
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+
+/* Rangée de tuiles (TileRow.tsx) */
+.tile-row {
+  margin-top: 3vh;
+  padding: 1.4vh var(--home-x);
+  overflow: visible;
+  animation: tile-row-in 0.35s var(--ease-soft);
+}
+@keyframes tile-row-in {
+  from {
+    opacity: 0;
+    transform: translateX(14px);
+  }
+}
+.tile-row-empty {
+  margin-top: 4vh;
+}
+.tile-row-track {
+  display: flex;
+  gap: 1.6vh;
+  transition: transform 0.45s var(--ease-soft);
+}
+.home-tile {
+  position: relative;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.4vh;
+  width: 34vh;
+  height: 20vh;
+  padding: 1.6vh;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 16px;
+  background: rgba(var(--glass-rgb), 0.55);
+  backdrop-filter: blur(var(--glass-blur)) saturate(1.3);
+  box-shadow: var(--glass-edge), 0 14px 34px rgba(0, 0, 0, 0.35);
+  color: rgba(255, 255, 255, 0.86);
+  font: inherit;
+  cursor: pointer;
+  overflow: hidden;
+  transition:
+    transform 0.3s var(--ease-soft),
+    box-shadow 0.3s var(--ease-soft),
+    border-color 0.25s,
+    background 0.25s;
+}
+.home-tile:hover {
+  background: rgba(var(--glass-rgb), 0.7);
+}
+.home-tile-focus {
+  transform: scale(1.05);
+  z-index: 1;
+  border-color: var(--accent);
+  color: var(--text);
+  background: rgba(var(--accent-rgb), 0.16);
+  box-shadow:
+    var(--glass-edge),
+    0 0 0 2px var(--accent),
+    0 0 30px rgba(var(--accent-rgb), 0.4),
+    0 16px 40px rgba(0, 0, 0, 0.45);
+}
+.home-tile-muted {
+  opacity: 0.6;
+}
+.home-tile .tile-icon {
+  width: 7vh;
+  height: 7vh;
+  opacity: 0.9;
+}
+.home-tile-label {
+  font-size: clamp(13px, 1.9vh, 21px);
+  text-align: center;
+  line-height: 1.2;
+}
+.home-tile-count {
+  margin-top: -1vh;
+  font-size: clamp(11px, 1.45vh, 16px);
+  color: var(--muted);
+}
+
+/* Tuile avec image (carte des Nouveautés) : image en haut, site et titre en dessous */
+.home-tile-card {
+  width: 44vh;
+  height: 25vh;
+  padding: 0;
+  gap: 0;
+  justify-content: flex-start;
+  align-items: stretch;
+}
+.home-tile-picture {
+  display: block;
+  height: 58%;
+  background: rgba(var(--accent-rgb), 0.12);
+}
+.home-tile-picture img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.home-tile-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6vh;
+  padding: 1.2vh 1.6vh;
+  text-align: left;
+}
+.home-tile-sub {
+  font-size: clamp(10px, 1.3vh, 14px);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+.home-tile-title {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: clamp(12px, 1.7vh, 19px);
+  line-height: 1.3;
+}
+
+/* Flèche ⌄ en bas : il y a une suite (disparaît une fois en bas) */
+.home-chevron {
+  position: absolute;
+  left: 50%;
+  bottom: 2.6vh;
+  transform: translateX(-50%);
+  border: 0;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 26px;
+  line-height: 1;
+  cursor: pointer;
+  animation: home-chevron 2.4s ease-in-out infinite;
+  transition: opacity 0.3s;
+}
+.home-down .home-chevron {
+  opacity: 0;
+  pointer-events: none;
+}
+@keyframes home-chevron {
+  50% {
+    transform: translate(-50%, 5px);
+  }
+}
+
+/* ---------- Page « Tous les jeux » (LibraryPage.tsx) ---------- */
+.library-page {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  animation: library-page-in 0.45s var(--ease-soft);
+}
+@keyframes library-page-in {
+  from {
+    opacity: 0;
+    transform: translateY(3vh);
+  }
+}
+.library-page-band {
+  position: relative;
+  padding: 2vh 2vw 1vh;
+  border-width: 0 0 1px;
+  border-radius: 0;
+}
+.library-page-scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0 2vw 12vh;
+  scrollbar-width: none;
+}
+.library-page-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 3.2vh 0 2.6vh;
+  /* (les jaquettes passent dessous en défilant : un fond qui s'efface vers le bas les cache) */
+  background: linear-gradient(rgba(var(--glass-rgb), 0.92) 70%, transparent);
+  margin: 0 -2vw;
+  padding-inline: 2vw;
+}
+.library-page-title {
+  margin: 0;
+  font-size: clamp(18px, 2.8vh, 30px);
+  font-weight: 650;
+}
+.library-page-count {
+  color: var(--muted);
+  white-space: nowrap;
+}
+.library-search {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 160px;
+  padding: 0 18px;
+  height: 46px;
+  border-radius: 999px;
+  color: var(--muted);
+}
+.library-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+}
+.library-search input::-webkit-search-cancel-button {
+  filter: invert(1);
+}
+.library-choice {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 46px;
+  padding: 0 18px;
+  border-radius: 14px;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.library-choice-arrow {
+  margin-top: -6px;
+  color: var(--muted);
+}
+.library-search.pad-focus,
+.library-choice.pad-focus,
+.library-search:focus-within {
+  border-color: var(--accent);
+  box-shadow:
+    var(--glass-edge),
+    0 0 0 2px var(--accent),
+    0 0 22px rgba(var(--accent-rgb), 0.4);
+}
+.library-page-empty {
+  margin-top: 8vh;
+  text-align: center;
+  color: var(--muted);
+}
+.library-grid {
+  --cover-h: 30vh;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, var(--cover-w));
+  justify-content: center;
+  gap: 3vh 1.8vh;
+  padding: 1vh 0;
+}
+.library-grid .cover-card {
+  scroll-margin: 16vh 0 10vh;
+}
+
+/* Une fenêtre ouverte (Paramètres, fiche du jeu…) : l'accueil ne bouge PAS (pas de recul comme dans l'ancienne DA :
+   la grande image rétrécie laissait voir le fond tout autour). La fenêtre se pose simplement par-dessus. */
+
+/* ---------- Fiche du jeu (GameCard.tsx) : une grande carte au milieu, par-dessus l'accueil ----------
+   Mesures prises sur la vidéo d'exemple, en vh (la carte garde la même allure sur tous les écrans). */
+.game-card-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+}
+.game-card {
+  position: absolute;
+  top: 11.2vh;
+  left: 50%;
+  width: min(94vw, 156vh);
+  height: 77.6vh;
+  transform: translateX(-50%);
+  overflow: hidden;
+  border-radius: 2.2vh;
+  background: rgb(var(--glass-rgb));
+  box-shadow:
+    0 3vh 8vh rgba(0, 0, 0, 0.55),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  animation: game-card-in 0.42s var(--ease-soft) both;
+}
+@keyframes game-card-in {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(1.5vh) scale(0.97);
+  }
+}
+.game-card-hero {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center 25%;
+  animation: home-backdrop-in 0.8s var(--ease-soft) both;
+}
+.game-card-hero-blur {
+  inset: -4vh;
+  filter: blur(4vh) saturate(1.2);
+  opacity: 0.7;
+}
+/* Assombri à gauche (description) et en bas (la barre) pour que le texte reste lisible */
+.game-card-shade {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, rgba(0, 0, 0, 0.62) 0%, rgba(0, 0, 0, 0.3) 42%, transparent 65%),
+    linear-gradient(0deg, rgba(var(--glass-rgb), 0.92) 0%, rgba(var(--glass-rgb), 0.45) 28%, transparent 55%);
+}
+
+.game-card-top {
+  position: absolute;
+  top: 4.6vh;
+  left: 5.6vh;
+  right: 5.6vh;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+.game-card-logo {
+  max-height: 9vh;
+  max-width: 28vh;
+  object-fit: contain;
+  object-position: left top;
+  filter: drop-shadow(0 0.4vh 1.2vh rgba(0, 0, 0, 0.6));
+}
+.game-card-title {
+  margin: 0;
+  max-width: 60%;
+  font-size: 4.4vh;
+  font-weight: 700;
+  line-height: 1.1;
+  text-shadow: 0 0.3vh 1.2vh rgba(0, 0, 0, 0.6);
+}
+.game-card-corner {
+  display: flex;
+  align-items: center;
+  gap: 1.3vh;
+}
+.game-card-store {
+  display: inline-flex;
+  align-items: center;
+  gap: 1vh;
+  height: 4.9vh;
+  padding: 0 2.2vh 0 1.8vh;
+  border-radius: 999px;
+  font-size: 2vh;
+  background: rgba(var(--glass-rgb), 0.6);
+  backdrop-filter: blur(1.5vh);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+}
+
+/* Les petits boutons ronds (croix, Modifier, Jaquette, Fiche complète) */
+.game-card-round {
+  display: grid;
+  place-items: center;
+  width: 4.9vh;
+  height: 4.9vh;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  color: inherit;
+  background: rgba(var(--glass-rgb), 0.6);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+  cursor: pointer;
+  transition:
+    background 0.2s,
+    box-shadow 0.2s,
+    transform 0.2s var(--ease-soft);
+}
+.game-card-round:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+.game-card-round .tile-icon {
+  stroke-width: 2;
+}
+
+/* Le texte en bas à gauche */
+.game-card-about {
+  position: absolute;
+  left: 6.7vh;
+  bottom: 17.5vh;
+  width: min(66vh, 52%);
+}
+.game-card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1vh;
+  margin-bottom: 1.8vh;
+}
+.game-card-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.8vh;
+  height: 3.7vh;
+  padding: 0 1.6vh;
+  border-radius: 999px;
+  font-size: 1.85vh;
+  background: rgba(var(--glass-rgb), 0.55);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+}
+.game-card-text {
+  margin: 0 0 1.4vh;
+  font-size: 2.1vh;
+  line-height: 1.45;
+  color: rgba(255, 255, 255, 0.88);
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.game-card-release {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 4vh;
+  margin: 0;
+  font-size: 1.85vh;
+  color: rgba(255, 255, 255, 0.6);
+}
+.game-card-release b {
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.92);
+}
+
+/* La barre du bas */
+.game-card-bar {
+  position: absolute;
+  left: 3.4vh;
+  right: 3.4vh;
+  bottom: 3.2vh;
+  height: 12.5vh;
+  display: flex;
+  align-items: center;
+  gap: 3.6vh;
+  padding: 0 3.2vh;
+  border-radius: 2.2vh;
+  background: rgba(var(--glass-rgb), 0.62);
+  backdrop-filter: blur(2.5vh);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+.game-card-play {
+  position: relative;
+  display: flex;
+  height: 7vh;
+  margin-right: 0.6vh;
+}
+.game-card-play-main,
+.game-card-play-more {
+  border: none;
+  color: inherit;
+  background: rgba(var(--glass-rgb), 0.85);
+  cursor: pointer;
+  box-shadow: inset 0 0 0 0.25vh rgba(var(--accent-rgb), 0.85);
+  transition:
+    background 0.2s,
+    box-shadow 0.2s;
+}
+.game-card-play-main {
+  min-width: 16vh;
+  padding: 0 3vh;
+  border-radius: 1.5vh 0 0 1.5vh;
+  font: inherit;
+  font-size: 2.4vh;
+  font-weight: 600;
+}
+.game-card-play-more {
+  display: grid;
+  place-items: center;
+  width: 4.8vh;
+  padding: 0;
+  border-radius: 0 1.5vh 1.5vh 0;
+  border-left: 1px solid rgba(var(--accent-rgb), 0.45);
+}
+.game-card-play-main:hover,
+.game-card-play-more:hover {
+  background: rgba(var(--accent-rgb), 0.18);
+}
+/* Le choix de la manette / du clavier : fond aux couleurs de la palette */
+.game-card-play-main.game-card-focus,
+.game-card-play-more.game-card-focus {
+  background: rgba(var(--accent-rgb), 0.28);
+  box-shadow:
+    inset 0 0 0 0.3vh var(--accent),
+    0 0 2.4vh rgba(var(--accent-rgb), 0.45);
+}
+.game-card-round.game-card-focus {
+  background: rgba(var(--accent-rgb), 0.3);
+  box-shadow:
+    inset 0 0 0 0.25vh var(--accent),
+    0 0 2vh rgba(var(--accent-rgb), 0.45);
+  transform: scale(1.1);
+}
+
+.game-card-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7vh;
+  white-space: nowrap;
+}
+.game-card-stat-label {
+  font-size: 1.6vh;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.6);
+}
+.game-card-stat-value {
+  font-size: 2.6vh;
+  font-weight: 500;
+}
+.game-card-divider {
+  width: 1px;
+  height: 4.6vh;
+  background: rgba(255, 255, 255, 0.18);
+}
+.game-card-tools {
+  display: flex;
+  gap: 2.2vh;
+  margin-left: auto;
+}
+
+/* Menu « Options de lancement » (le ⌄ à côté de Jouer) : s'ouvre au-dessus du bouton */
+.game-card-menu {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 1.4vh);
+  display: flex;
+  flex-direction: column;
+  z-index: 2;
+  min-width: 44vh;
+  padding: 0.8vh;
+  border-radius: 1.8vh;
+  background: rgba(var(--glass-rgb), 0.96);
+  backdrop-filter: blur(2vh);
+  box-shadow:
+    0 2vh 5vh rgba(0, 0, 0, 0.5),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+  animation: game-card-menu-in 0.22s var(--ease-soft) both;
+}
+@keyframes game-card-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(1vh);
+  }
+}
+.game-card-menu-item {
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: 1.4vh;
+  padding: 1.3vh 1.6vh;
+  border: none;
+  border-radius: 1.2vh;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  font-size: 2vh;
+  text-align: left;
+  cursor: pointer;
+}
+.game-card-menu-item.game-card-focus {
+  background: rgba(var(--accent-rgb), 0.25);
+  box-shadow: inset 0 0 0 0.2vh var(--accent);
+}
+
+/* Fiche ouverte : le logo et la ligne d'infos de l'accueil s'effacent (la carte a les siens) */
+.app.home-app.card-open .home-showcase {
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+/* Icônes de la fiche : à la taille de l'écran (vh), comme le reste de la carte */
+.game-card-round .tile-icon {
+  width: 2.3vh;
+  height: 2.3vh;
+}
+.game-card-store .tile-icon,
+.game-card-play-more .tile-icon {
+  width: 2.4vh;
+  height: 2.4vh;
+}
+.game-card-tag .tile-icon {
+  width: 2vh;
+  height: 2vh;
+}
+.game-card-menu-item .tile-icon {
+  width: 2.8vh;
+  height: 2.8vh;
+}
