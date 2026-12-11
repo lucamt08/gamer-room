@@ -275,6 +275,10 @@ export interface Settings {
   scrollSound: boolean
   /** Volume de ce clic, de 1 (très doux) à 10 (fort). */
   scrollSoundVolume: number
+  /** Jouer les sons de l'interface (valider, retour, refus, lancement d'un jeu, notification) ? */
+  uiSound: boolean
+  /** Volume de ces sons, de 1 (très doux) à 10 (fort). */
+  uiSoundVolume: number
   /** Volume des bandes-annonces dans la fiche d'un jeu, de 0 (coupé) à 100. Réglé avec la barre de la fiche. */
   trailerVolume: number
   /** Bande-annonce en fond dans la fiche d'un jeu ? (décochée : l'image du jeu, sans vidéo ni son) */
