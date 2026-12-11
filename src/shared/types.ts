@@ -312,6 +312,11 @@ export interface Settings {
   palette: string
   /** Fond lampe à lave : animé normalement, ralenti, ou fixe (pour les PC moins puissants). */
   backgroundMotion: 'normal' | 'slow' | 'still'
+  /**
+   * Style du hub : 'classic' = la DA d'origine de Gamer Room (étagère 3D, lampe à lave, menu rapide) ;
+   * 'console' = la nouvelle DA de test (accueil en sections, jaquettes plates : home/). Changer recharge le hub.
+   */
+  homeStyle: 'classic' | 'console'
 }
 
 /** Ce que le menu en jeu affiche (envoyé par le main à chaque ouverture du menu). */
@@ -632,6 +637,15 @@ export interface GameNews {
   url: string
   /** Date de publication (format ISO). */
   date: string
+}
+
+/**
+ * Les grandes images d'un jeu pour l'accueil (voir main/gameArt.ts) : l'image de fond en largeur et le logo
+ * (titre du jeu dessiné, fond transparent). null = pas trouvé (l'accueil affiche alors le nom en texte).
+ */
+export interface GameArt {
+  hero: string | null
+  logo: string | null
 }
 
 /** Ce que le panneau de détails affiche en plus des infos du PC. */

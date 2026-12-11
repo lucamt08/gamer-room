@@ -23,6 +23,7 @@ import type {
   Settings,
   SteamGameEntry,
   GameInfo,
+  GameArt,
   InstallProgress,
   LauncherPanelState,
   PanelMaskState,
@@ -84,6 +85,8 @@ const api = {
   onPanelMask: (cb: (state: PanelMaskState) => void) => listen(IPC.panelMaskState, cb),
   /** Panneau de détails : fiche du jeu (page Steam ou Wikipédia) et succès Steam. */
   gameInfo: (id: string): Promise<GameInfo> => ipcRenderer.invoke(IPC.gameInfo, id),
+  /** Accueil : grande image de fond et logo du jeu choisi (null = pas trouvé). */
+  gameArt: (id: string): Promise<GameArt> => ipcRenderer.invoke(IPC.gameArt, id),
   /** Panneau de détails : avis, joueurs en ligne, âge (PEGI…) et actualités Steam (demandés après la fiche). */
   gameExtras: (id: string): Promise<GameExtras> => ipcRenderer.invoke(IPC.gameExtras, id),
   /** Avancement des téléchargements Steam en cours (id du jeu → pourcentage). */

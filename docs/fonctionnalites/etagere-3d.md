@@ -1,5 +1,8 @@
 # L'étagère 3D
 
+> **Branche `accueil-en-sections` :** cet écran est remplacé par [l'accueil](./accueil.md) (jaquettes plates,
+> sections, page « Tous les jeux »). Cette page décrit l'ancienne version.
+
 **Mots-clés :** carrousel, boîtes, cartes en verre, jaquettes, shelf, WebGL, three.js, 3D, reflet, lueur, badges, nouveau, animation,
 performances, ça rame, FPS, F3, carte graphique, son du défilement, clic
 

@@ -6,6 +6,7 @@ Ctrl+Alt+F4, démarrer en plein écran, son, volume, molette, manette, onglets, 
 **Fichiers :**
 [settings.ts](../../src/main/settings.ts) ·
 [SettingsPanel.tsx](../../src/renderer/src/components/SettingsPanel.tsx) ·
+[AppearanceSettings.tsx](../../src/renderer/src/components/AppearanceSettings.tsx) ·
 [SettingSlider.tsx](../../src/renderer/src/components/SettingSlider.tsx) ·
 [LibrarySettings.tsx](../../src/renderer/src/components/LibrarySettings.tsx) ·
 [FlawlessSettings.tsx](../../src/renderer/src/components/FlawlessSettings.tsx) ·
@@ -23,7 +24,7 @@ Menu ☰ de la manette puis « Paramètres ») les montre en cinq onglets, avec 
 | Onglet | Réglages |
 | --- | --- |
 | **Général** | Clé API SteamGridDB · raccourci pour forcer la fermeture du jeu · démarrer le hub en plein écran · « clic » du défilement et son volume · sons de l'interface (valider, retour, lancement…) et leur volume, voir [Son](./sortie-du-son.md) · compter le temps de jeu hors de Gamer Room · Flawless Widescreen |
-| **Apparence** | Palette de couleurs (visible tout de suite, gardée avec « Enregistrer ») · fond lampe à lave : Animé, Ralenti ou Fixe (voir [Apparence](./apparence.md)) |
+| **Apparence** | Style du hub : Gamer Room (original) ou Nouvelle DA (test), le hub se recharge en enregistrant (voir [L'accueil](./accueil.md)) · palette de couleurs (visible tout de suite, gardée avec « Enregistrer ») · fond lampe à lave : Animé, Ralenti ou Fixe (voir [Apparence](./apparence.md)) |
 | **Clavier / Souris** | Vitesse et accélération de la molette · glisser à la souris et sa sensibilité |
 | **Manette** | Vitesse et accélération quand on maintient une direction · bouton Xbox / PS · priorité de ce bouton sur la Game Bar et Steam |
 | **Bibliothèques** | Les onglets à afficher au-dessus de l'étagère, et leur ordre (voir [Bibliothèques](./bibliotheques.md)) |
