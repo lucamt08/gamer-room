@@ -11,11 +11,16 @@ fond animé, ralenti, fixe, performances, carte graphique
 [LavaRenderer.ts](../../src/renderer/src/lava/LavaRenderer.ts) ·
 [lavaShader.ts](../../src/renderer/src/lava/lavaShader.ts) ·
 [coverColor.ts](../../src/renderer/src/lava/coverColor.ts) ·
+[lavaLink.ts](../../src/renderer/src/lava/lavaLink.ts) ·
+[FilmGrain.tsx](../../src/renderer/src/lava/FilmGrain.tsx) ·
 [morph.ts](../../src/renderer/src/components/morph.ts) ·
 [Modal.tsx](../../src/renderer/src/components/Modal.tsx) ·
 [AppearanceSettings.tsx](../../src/renderer/src/components/AppearanceSettings.tsx) ·
 [styles.css](../../src/renderer/src/styles.css) ·
 [main.tsx](../../src/renderer/src/main.tsx)
+
+(Le fond, les fenêtres et le rideau des DA de test ont leurs fichiers à eux : voir
+[Les DA « Cinéma » et « Pop »](./da-cinema-et-pop.md).)
 
 ## En une phrase
 
@@ -42,6 +47,9 @@ lave en 3D**, des fenêtres et des menus en **verre** à travers lesquels on voi
   particules y montent.
 - **La lave réagit doucement**, sans jamais casser le calme :
   - elle prend une légère teinte de la jaquette du jeu choisi ;
+  - derrière la carte du jeu choisi, le liquide s'éclaire aux couleurs de sa jaquette, et les gouttes qui passent
+    par là prennent cette couleur : c'est la « lueur » du carrousel, faite par la lave elle-même. En retour, la
+    lave éclaire les cartes (voir [L'étagère 3D](./etagere-3d.md#l-etagere-et-la-lave-ne-font-qu-une-image)) ;
   - quand on lance un jeu, elle prend les couleurs de la jaquette, s'illumine et accélère, puis **se disperse**
     vers les bords jusqu'au noir (voir [Le rideau](./rideau.md#l-animation-de-lancement-du-hub-au-rideau-sur-du-noir)) ;
   - au retour dans le hub (fin de partie, bouton Xbox / PS), elle arrive embrasée puis se calme en ~1,5 s.
@@ -55,10 +63,15 @@ lave en 3D**, des fenêtres et des menus en **verre** à travers lesquels on voi
 - **Les boutons** sont des pilules de verre avec un reflet clair en bas. Le gros bouton « Jouer » s'éclaire de la
   couleur de la palette au survol. À la manette, le bouton choisi a un anneau blanc lumineux.
 - **Paramètres → Apparence** :
-  - le **style du hub** : « Gamer Room (original) » (étagère 3D, lampe à lave) ou « Nouvelle DA (test) » (accueil
-    de console, fond dégradé sans lave, voir [L'accueil](./accueil.md)). Le hub se recharge à l'enregistrement ;
+  - le **style du hub** : « Gamer Room (original) » (étagère 3D, lampe à lave), « Nouvelle DA (test) » (accueil
+    de console, fond dégradé sans lave, voir [L'accueil](./accueil.md)), « Cinéma (test) » ou « Pop (test) » (voir
+    [Les DA « Cinéma » et « Pop »](./da-cinema-et-pop.md)). Le hub se recharge à l'enregistrement ;
   - la **palette** (Braise, Aurore, Ambre, Ardoise), visible tout de suite et gardée avec « Enregistrer » ;
-  - le **fond lampe à lave** : Animé, Ralenti, ou Fixe (une image immobile, pour les PC moins puissants).
+  - le **fond lampe à lave** : Animé, Ralenti, ou Fixe (une image immobile, pour les PC moins puissants). Dans la
+    DA « Cinéma », ce réglage règle les poussières de lumière ;
+  - avec la DA d'origine, une case **Grain** (cochée au départ) : un grain très léger et des coins d'écran un peu
+    assombris par-dessus la lave et les jeux, visible tout de suite et gardé avec « Enregistrer » (réglage
+    `filmGrain`, voir [L'étagère 3D](./etagere-3d.md)).
 - La police est **Outfit**, rangée dans l'appli (elle marche sans Internet).
 
 ## Comment ça marche
@@ -73,6 +86,7 @@ lave en 3D**, des fenêtres et des menus en **verre** à travers lesquels on voi
 | [LavaRenderer.ts](../../src/renderer/src/lava/LavaRenderer.ts) | La boucle d'animation (WebGL2) : tout glisse en douceur, arrêt quand le hub n'est pas à l'écran |
 | [lavaShader.ts](../../src/renderer/src/lava/lavaShader.ts) | Le dessin de la lave, exécuté par la carte graphique pour chaque pixel |
 | [coverColor.ts](../../src/renderer/src/lava/coverColor.ts) | La couleur dominante d'une jaquette (pour teinter la lave) |
+| [lavaLink.ts](../../src/renderer/src/lava/lavaLink.ts) | Le lien avec l'étagère : la lave lui donne une petite photo d'elle-même et son horloge, l'étagère lui dit où est la carte du jeu choisi |
 | [morph.ts](../../src/renderer/src/components/morph.ts) | Les fenêtres qui naissent de leur bouton et s'y rétractent |
 | [styles.css](../../src/renderer/src/styles.css) | Le verre (`.glass`), les boutons, la police, les réglages communs (flou, rayons, courbe d'animation) |
 

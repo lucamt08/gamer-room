@@ -22,6 +22,7 @@ style du hub, fiche du jeu, carte, options de lancement, fond dégradé
 [gameArt.ts](../../src/main/gameArt.ts) ·
 [GameCard.tsx](../../src/renderer/src/home/GameCard.tsx) ·
 [ConsoleBackground.tsx](../../src/renderer/src/home/ConsoleBackground.tsx) ·
+[homeProps.ts](../../src/renderer/src/home/homeProps.ts) ·
 [AppConsole.tsx](../../src/renderer/src/AppConsole.tsx) ·
 [main.tsx](../../src/renderer/src/main.tsx)
 
@@ -54,9 +55,12 @@ Cet accueil est la **nouvelle DA, en test** : on l'allume dans **Paramètres →
    bibliothèques en onglets en haut (LB / RB), une recherche, et trois boutons : « Installés en premier », le tri
    (A – Z, joués récemment, les plus joués, ajoutés récemment) et le filtre (installés, pas installés, jamais lancés).
    Chaque appui sur un bouton passe au choix suivant : pas de liste déroulante à ouvrir à la manette.
-6. **En haut à droite**, une pastille de verre : rechercher, son, plein écran, et l'heure (pour la souris).
-7. **Le fond** : un dégradé sombre éclairé dans les coins par les deux couleurs de la palette. Pas de lampe à lave
-   dans cette DA : rien ne bouge autour de la grande image du jeu.
+6. **En haut à droite**, une pastille de verre : rechercher, son, plein écran, et l'heure. À la manette, « haut »
+   depuis la rangée de jeux y monte (un anneau clair entoure le bouton choisi).
+7. **Le fond** : un dégradé sombre éclairé dans les coins par les deux couleurs de la palette, ou un fond presque
+   noir (« Sombre »), au choix dans Paramètres → Apparence. Pas de lampe à lave dans cette DA : rien ne bouge autour
+   de la grande image du jeu, ni sur l'écran de chargement (voir
+   [Lancer un jeu, le quitter, revenir](./da-cinema-et-pop.md#lancer-un-jeu-le-quitter-revenir)).
 8. **La fiche du jeu** (A sur un jeu) : une grande carte au milieu de l'écran, par-dessus la rangée. En fond, la
    grande image du jeu ; en haut son logo, le magasin et la croix ✕ ; en bas à gauche les genres, les joueurs en ce
    moment (Steam), la description, la date de sortie, le développeur et l'éditeur. Tout en bas, une barre : **Jouer**
@@ -76,6 +80,8 @@ Cet accueil est la **nouvelle DA, en test** : on l'allume dans **Paramètres →
 | Fiche | B | Échap | Fermer (depuis la fiche complète : revenir à la carte) |
 | Rangée, grille | Menu ☰ | – | Jouer directement |
 | Rangée | ↓, LB, RB | ↓, Tab | Descendre aux sections |
+| Rangée | ↑ | ↑ | Monter sur la pastille du haut (rechercher, son, plein écran) |
+| Pastille du haut | ← → puis A | ← → puis Entrée | Choisir un bouton et l'utiliser (↓ ou B : redescendre) |
 | Sections | LB / RB | Maj+Tab / Tab | Section précédente / suivante |
 | Sections | ← → puis A | ← → puis Entrée | Choisir et ouvrir une tuile |
 | Sections | ↑ ou B | ↑ ou Échap | Remonter à la rangée |
@@ -86,9 +92,12 @@ Cet accueil est la **nouvelle DA, en test** : on l'allume dans **Paramètres →
 
 ## Comment ça marche
 
-- **Deux DA, deux fichiers** : `main.tsx` lit le réglage `homeStyle` avant d'afficher le hub, puis montre
+- **Deux fichiers pour le hub** : `main.tsx` lit le réglage `homeStyle` avant d'afficher le hub, puis montre
   `App.tsx` (DA d'origine, inchangée) ou `AppConsole.tsx` (cette DA). Changer le réglage recharge le hub
   (`SettingsPanel.tsx`) : passer de l'une à l'autre sans recharger demanderait de tout remettre à zéro à la main.
+- `AppConsole.tsx` sert aussi aux DA **« Cinéma » et « Pop »** (il reçoit `variant`) : même navigation, mêmes
+  fenêtres, un autre accueil. Voir [Les DA « Cinéma » et « Pop »](./da-cinema-et-pop.md). Ce que reçoit un accueil
+  est décrit une seule fois, dans `homeProps.ts`.
 - **Les images du jeu** viennent de `gameArt.ts` (processus principal). D'abord les images de la bibliothèque Steam du
   jeu (`library_hero.jpg` et `logo.png`), même pour un jeu Epic ou GOG qui existe sur Steam sous le même nom ; puis
   SteamGridDB (« heroes », « logos ») si le joueur a mis sa clé. On vérifie qu'une image existe avant de la donner

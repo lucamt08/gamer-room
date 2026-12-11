@@ -1,7 +1,7 @@
 // Écran "Paramètres", en cinq onglets :
 //  - Général         : clé SteamGridDB, raccourci de fermeture, plein écran, son du défilement, temps de jeu,
 //                      Flawless Widescreen ;
-//  - Apparence       : palette de couleurs et fond lampe à lave, voir AppearanceSettings.tsx ;
+//  - Apparence       : style du hub, fond de la DA choisie, palette de couleurs, voir AppearanceSettings.tsx ;
 //  - Clavier / Souris : vitesse et accélération de la molette, glisser à la souris ;
 //  - Manette         : vitesse et accélération quand on maintient une direction ;
 //  - Bibliothèques   : les onglets au-dessus de l'étagère (« Joués récemment », « Steam »…), voir LibrarySettings.tsx.
@@ -11,6 +11,8 @@ import type { Settings } from '@shared/types'
 import Modal from './Modal'
 import AppearanceSettings from './AppearanceSettings'
 import { applyPalette } from '../theme/theme'
+import { lookOf, previewLook } from '../theme/look'
+import { previewFilmGrain } from '../lava/FilmGrain'
 import SettingSlider from './SettingSlider'
 import FlawlessSettings from './FlawlessSettings'
 import LibrarySettings from './LibrarySettings'
@@ -56,8 +58,25 @@ const SettingsPanel = forwardRef<HTMLDivElement, Props>(function SettingsPanel({
     window.api.getVersion().then(setVersion)
     return () => {
       if (savedPalette.current) applyPalette(savedPalette.current)
+      previewLook(null) // (fermé sans enregistrer : le fond retenu revient)
+      previewFilmGrain(null) // (pareil pour le grain)
     }
   }, [])
+
+  // Le grain de la DA d'origine se voit tout de suite quand on coche / décoche (gardé seulement avec « Enregistrer »)
+  const grain = settings?.filmGrain
+  useEffect(() => {
+    if (grain !== undefined) previewFilmGrain(grain)
+  }, [grain])
+
+  // Le fond de la DA affichée change tout de suite, pour le voir en vrai (comme la palette). Seulement si la DA
+  // choisie dans la fenêtre est celle qui est à l'écran : une autre DA demande de recharger le hub (« Enregistrer »).
+  const background = settings ? lookOf(settings) : null
+  useEffect(() => {
+    if (!background || !savedStyle.current) return
+    previewLook(background.style === savedStyle.current ? background : null)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [background?.style, background?.background])
 
   if (!settings) return null
 
@@ -211,12 +230,7 @@ const SettingsPanel = forwardRef<HTMLDivElement, Props>(function SettingsPanel({
         )}
 
         {tab === 'appearance' && (
-          <AppearanceSettings
-            palette={settings.palette}
-            motion={settings.backgroundMotion}
-            homeStyle={settings.homeStyle}
-            onChange={update}
-          />
+          <AppearanceSettings settings={settings} onChange={update} />
         )}
 
         {tab === 'mouse' && (

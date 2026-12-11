@@ -22,6 +22,27 @@ Un onglet sous la rangée « Jeux récents » de l'accueil (Nouveautés, Bibliot
 avec LB / RB ; chacun montre une rangée de tuiles. Voir [L'accueil](./fonctionnalites/accueil.md).
 *Code : [sections.ts](../src/renderer/src/home/sections.ts)*
 
+### DA (direction artistique) et style du hub
+L'« habillage » du hub : ce qu'on voit, comment ça bouge et quels sons ça fait. Gamer Room en a plusieurs, au choix
+dans Paramètres → Apparence → Style du hub : l'originale (étagère 3D), la « Nouvelle DA », « Cinéma » et « Pop ».
+Voir [Les DA « Cinéma » et « Pop »](./fonctionnalites/da-cinema-et-pop.md). *Code :
+[main.tsx](../src/renderer/src/main.tsx)*
+
+### Allure (« look ») et fond de la DA
+La DA choisie ET son fond (chaque DA de test en propose plusieurs : dégradé, affiche floue, blanc…). Elle est posée
+en deux classes sur la page (`da-pop`, `bg-light`…) et notée pour le rideau, qui prend la même. Voir
+[Les DA « Cinéma » et « Pop »](./fonctionnalites/da-cinema-et-pop.md#le-fond-de-chaque-da). *Code :
+[look.ts](../src/renderer/src/theme/look.ts)*
+
+### Barre d'icônes (DA « Pop »)
+La ligne de boutons ronds sous la rangée de jeux de la DA « Pop » (Nouveautés, Musique, Paramètres…). Elle remplace
+les sections. *Code : [dockItems.ts](../src/renderer/src/pop/dockItems.ts)*
+
+### Web Audio
+L'outil du navigateur qui FABRIQUE des sons par calcul (une note, un souffle), sans fichier audio. Tous les sons de
+l'interface sont faits comme ça. *Code : [sound.ts](../src/renderer/src/sound.ts),
+[synth.ts](../src/renderer/src/home/synth.ts)*
+
 ### Image « hero » et logo d'un jeu
 La grande image en largeur d'un jeu (celle du haut de sa page dans la bibliothèque Steam), et son titre dessiné sur
 fond transparent. L'accueil les met en fond et en haut à gauche. *Code : [gameArt.ts](../src/main/gameArt.ts)*

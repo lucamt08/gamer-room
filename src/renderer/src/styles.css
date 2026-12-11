@@ -83,6 +83,27 @@
   pointer-events: none;
 }
 
+/* Grain et coins assombris communs (lava/FilmGrain.tsx) : posés par-dessus la lave ET l'étagère (z-index 2), sous
+   les textes et les boutons (z-index 5). Les deux dessins passent ainsi à travers le même « filtre » : ils ont la
+   même matière. Image fixe, sans mélange spécial (mix-blend-mode) : presque rien à faire pour la carte graphique.
+   C'est une option : il ne se voit que si <html> porte « film-grain » (Paramètres → Apparence, case « Grain »). */
+.hub-grain {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background-image:
+    radial-gradient(ellipse at 50% 46%, transparent 50%, color-mix(in srgb, var(--bg) 46%, transparent) 100%), var(--grain);
+  background-size:
+    100% 100%,
+    192px 192px;
+}
+
+html.film-grain .hub-grain {
+  display: block;
+}
+
 * {
   box-sizing: border-box;
 }
@@ -905,6 +926,15 @@ input[type='checkbox'] {
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.12),
     0 2px 10px rgba(0, 0, 0, 0.3);
+}
+
+/* Beaucoup de choix dans une même rangée (« Style du hub ») : sur deux lignes, deux par ligne */
+.tabs.tabs-wrap {
+  flex-wrap: wrap;
+  border-radius: 24px;
+}
+.tabs-wrap .tab {
+  flex: 1 1 40%;
 }
 
 /* Petit titre de section dans un onglet ("Molette", "Glisser à la souris") */

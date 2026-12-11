@@ -1,6 +1,7 @@
 // Le fond de Gamer Room : une lampe à lave en 3D (voir LavaRenderer.ts et lavaShader.ts), tout derrière l'interface.
 // Elle réagit doucement à ce que fait le joueur :
-//  - le jeu choisi → les gouttes prennent une légère teinte de sa jaquette ;
+//  - le jeu choisi → les gouttes prennent une légère teinte de sa jaquette, et le liquide s'éclaire à ses couleurs
+//    derrière sa carte (la « lueur » de l'étagère, faite par la lave elle-même : voir lavaLink.ts) ;
 //  - on lance un jeu → la lave prend les couleurs de sa jaquette, s'illumine, accélère et grossit jusqu'à tout
 //    envahir, pendant le fondu au noir.
 import { useEffect, useRef, useState } from 'react'
@@ -96,11 +97,17 @@ export default function LavaBackground({ active, motion, game, launching: launch
   useEffect(() => {
     if (!coverFile) {
       rendererRef.current?.setTint(null)
+      rendererRef.current?.setHaloColor(null)
       return
     }
     let cancelled = false
     const timer = window.setTimeout(() => {
-      coverColor(coverFile).then((rgb) => !cancelled && rendererRef.current?.setTint(rgb))
+      coverColor(coverFile).then((rgb) => {
+        if (cancelled) return
+        rendererRef.current?.setTint(rgb)
+        // La même couleur sert à la lueur derrière la carte du jeu (dans le hub, voir lavaLink.ts)
+        rendererRef.current?.setHaloColor(rgb)
+      })
     }, 250)
     return () => {
       cancelled = true

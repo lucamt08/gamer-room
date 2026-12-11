@@ -42,13 +42,13 @@ const OPTIONS: { id: 'edit' | 'cover' | 'full'; label: string; icon: TileIconNam
 ]
 
 /** « 61,3 heures » (une décimale, comme la vidéo d'exemple). */
-function hoursText(seconds: number): string {
+export function hoursText(seconds: number): string {
   const hours = Math.round((seconds / 3600) * 10) / 10
   return `${hours.toLocaleString('fr-FR')} heure${hours >= 2 ? 's' : ''}`
 }
 
 /** « Aujourd'hui », « Hier », « Il y a 12 jours », « Jamais ». */
-function lastPlayedText(lastPlayedAt: string | null): string {
+export function lastPlayedText(lastPlayedAt: string | null): string {
   if (!lastPlayedAt) return 'Jamais'
   const startOfDay = (date: Date): number => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime()
   const days = Math.round((startOfDay(new Date()) - startOfDay(new Date(lastPlayedAt))) / 86_400_000)

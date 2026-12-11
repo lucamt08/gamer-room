@@ -11,6 +11,9 @@
 // Une fenêtre d'un autre programme à montrer pendant le lancement (le launcher, une question qui bloque le
 // lancement) s'affiche dans le même panneau que dans le hub (LauncherPanel.tsx, voir main/launcherEmbed.ts).
 // B / Échap le referme (s'il peut l'être : une question, il faut y répondre).
+//
+// Le rideau suit la DA choisie (theme/look.ts) : DA d'origine = la lampe à lave et LoadingScreen.tsx ; DA de test
+// (« Nouvelle DA », « Cinéma », « Pop ») = leur propre fond, sans lave, et DaLoadingScreen.tsx.
 import { useEffect, useRef, useState } from 'react'
 import type { CurtainContent, Game, InstallProgress, RunningState } from '@shared/types'
 import { storeName } from '@shared/launch'
@@ -22,7 +25,9 @@ import { usePaintAck } from '../usePaintAck'
 import LoadingScreen from './LoadingScreen'
 import LavaBackground from '../lava/LavaBackground'
 import { useBlurredCover } from './LaunchBackdrop'
-import LaunchSlit from './LaunchSlit'
+import LaunchSlit, { LaunchIris } from './LaunchSlit'
+import DaLoadingScreen from './DaLoadingScreen'
+import { useLook } from '../theme/look'
 import { prepareBlurredCover } from '../blurredCover'
 import LauncherPanel, { useLauncherPanel } from './LauncherPanel'
 
@@ -41,6 +46,9 @@ export default function CurtainApp() {
   const [content, setContent] = useState<CurtainContent | null>(null)
   const [running, setRunning] = useState<RunningState>({ running: false, gameId: null })
   const [installProgress, setInstallProgress] = useState<InstallProgress>({})
+  // La DA choisie et son fond (le hub les retient, le rideau est prévenu : voir theme/look.ts)
+  const look = useLook()
+  const styled = look.style !== 'classic'
   const shownPanel = useLauncherPanel()
   const panel = shownPanel && !shownPanel.closing ? shownPanel.state : null
   // Dernière fois qu'un panneau était affiché (voir onAction : B juste après sa fermeture)
@@ -117,13 +125,16 @@ export default function CurtainApp() {
   useEffect(() => {
     if (launchCoverFile) void prepareBlurredCover(launchCoverFile)
   }, [launchCoverFile])
-  const backdropFile = (content?.mode === 'launch' && game?.coverFile) || undefined
+  const backdropFile = ((content?.mode === 'launch' || styled) && game?.coverFile) || undefined
   const backdropReady = !!useBlurredCover(backdropFile)
   // (sous la jaquette floutée, la lave ne se voit pas : elle ne se dessine pas, la carte graphique se repose)
   // « Reprendre le jeu » : le rideau est tout noir (voir plus bas), la lave ne se dessine pas non plus
   const resuming = content?.mode === 'resume'
   const lavaDrawing = visible && !!content && !content.still && !content.dark && !backdropReady && !resuming
-  const lava = (
+  // DA de test : pas de lampe à lave du tout, le fond de la DA (immobile, dessiné en CSS : theme/da-curtain.css)
+  const lava = styled ? (
+    <div className="curtain-da-background" aria-hidden="true" />
+  ) : (
     <div className="curtain-lava">
       <LavaBackground active={lavaDrawing} motion="normal" game={game} launching={!!content} instant warm />
     </div>
@@ -143,6 +154,22 @@ export default function CurtainApp() {
   return (
     <>
       {lava}
+      {styled ? (
+        <DaLoadingScreen
+          key={`da:${content.mode}:${content.game?.id ?? ''}`}
+          look={look}
+          opening={content.mode === 'launch'}
+          backdrop={backdropReady ? backdropFile : undefined}
+          game={game}
+          phase={phase}
+          waiting={live ? running.waiting : undefined}
+          downloadPercent={live && game ? installProgress[game.id] : undefined}
+          storeUpdating={live && !!running.storeUpdating}
+          text={curtainText(content, game)}
+          still={content.still}
+          onCancel={() => (content.mode === 'launcher' ? window.api.closeLauncherPanel() : window.api.killGame())}
+        />
+      ) : (
       <LoadingScreen
         // (nouvel écran à chaque lancement et à chaque retour). ⚠️ Clé DIFFÉRENTE de celle de LaunchSlit ci-dessous :
         // deux éléments voisins avec la même clé, React se trompe et garde l'ancien écran (on voyait « Lancement du
@@ -161,8 +188,15 @@ export default function CurtainApp() {
         onTop
         onCancel={() => (content.mode === 'launcher' ? window.api.closeLauncherPanel() : window.api.killGame())}
       />
-      {/* Lancement : l'écran commence noir, puis une fente s'ouvre au milieu (même clé : rejouée à chaque lancement) */}
-      {content.mode === 'launch' && <LaunchSlit key={`fente:${content.game?.id ?? ''}`} />}
+      )}
+      {/* Lancement : l'écran commence noir, puis une fente s'ouvre au milieu (même clé : rejouée à chaque lancement).
+          DA Pop : le noir s'ouvre en rond. */}
+      {content.mode === 'launch' &&
+        (look.style === 'pop' ? (
+          <LaunchIris key={`rond:${content.game?.id ?? ''}`} />
+        ) : (
+          <LaunchSlit key={`fente:${content.game?.id ?? ''}`} />
+        ))}
       {shownPanel && <LauncherPanel state={shownPanel.state} closing={shownPanel.closing} />}
       {/* Noir avant que le jeu passe devant (voir CurtainContent.dark) */}
       {content.dark && <div className="curtain-dark" />}

@@ -89,6 +89,7 @@ export default withMermaid(
           items: [
             { text: "L'écran de lancement", link: '/fonctionnalites/ecran-de-lancement' },
             { text: "L'accueil : jeux récents et sections", link: '/fonctionnalites/accueil' },
+            { text: 'Les DA « Cinéma » et « Pop »', link: '/fonctionnalites/da-cinema-et-pop' },
             { text: "L'étagère 3D", link: '/fonctionnalites/etagere-3d' },
             { text: 'Apparence : lampe à lave, verre, palettes', link: '/fonctionnalites/apparence' },
             { text: 'Bibliothèques (onglets)', link: '/fonctionnalites/bibliotheques' },
@@ -157,6 +158,9 @@ export default withMermaid(
             { text: '0020 · Amis sans serveur, par Nostr', link: '/decisions/0020-amis-sans-serveur-par-nostr' },
             { text: '0022 · Code d\'invitation à 6 chiffres', link: '/decisions/0022-code-d-invitation-a-6-chiffres' },
             { text: '0023 · Parties vocales en maillage', link: '/decisions/0023-parties-vocales-en-maillage' },
+            { text: '0024 · DA inspirées des consoles', link: '/decisions/0024-da-inspirees-des-consoles' },
+            { text: '0025 · Rideau et fonds par DA', link: '/decisions/0025-rideau-et-fond-par-da' },
+            { text: '0026 · Étagère et lave liées', link: '/decisions/0026-etagere-et-lave-liees' },
             { text: 'Modèle de fiche', link: '/decisions/modele' }
           ]
         },

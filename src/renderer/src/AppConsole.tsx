@@ -1,6 +1,11 @@
 // Hub « nouvelle DA » (style console, réglage Apparence → Style du hub, voir main.tsx) : l'accueil (rangée de jeux
 // + sections), la page « Tous les jeux », la fiche du jeu, les fenêtres modales et la navigation (clavier + manette).
 // L'ancienne DA (étagère 3D, mur de jaquettes, menu rapide) est dans App.tsx.
+//
+// Ce fichier sert à TROIS DA (`variant`) : la « Nouvelle DA » (home/), « Cinéma » (cinema/) et « Pop » (pop/).
+// Elles ont la même navigation et les mêmes fenêtres ; seuls changent l'accueil affiché (HOMES), le fond et les
+// sons (HUB_SOUNDS). Dans « Pop », le menu du dessous est une barre d'icônes (pop/dockItems.ts) et la rangée a une
+// case de plus au bout : « Tous les jeux ».
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Game, InstallProgress, MediaApp, NewsArticle, NewsGame, RunningState, SgdbGame, Settings } from '@shared/types'
 import { formatPlaytime, formatSize, totalPlaytimeSeconds } from '@shared/playtime'
@@ -37,11 +42,22 @@ import { playTick } from './sound'
 import ConsoleBackground from './home/ConsoleBackground'
 import LaunchBlack, { useLaunchSteps, type LaunchKind } from './components/LaunchBlack'
 import { applyPalette } from './theme/theme'
+import { applyLook, lookOf, useLook } from './theme/look'
 import Home from './home/Home'
 import HomeBackdrop from './home/HomeBackdrop'
 import LibraryPage, { TOOLBAR, type ToolbarItem } from './home/LibraryPage'
 import { useShowcase } from './home/useShowcase'
 import { useHomeSections, type SectionActions } from './home/sections'
+import type { EdgeBump, HomeZone, HubVariant } from './home/homeProps'
+import { useBlurredCover } from './components/LaunchBackdrop'
+import { useHubSounds, type HubSounds } from './home/hubSounds'
+import HomeCinema from './cinema/HomeCinema'
+import CinemaDust from './cinema/CinemaDust'
+import { cinemaSounds } from './cinema/cinemaSounds'
+import { setAmbience } from './cinema/ambience'
+import HomePop from './pop/HomePop'
+import { usePopDock } from './pop/dockItems'
+import { popSounds } from './pop/popSounds'
 import {
   DEFAULT_CHOICES,
   FILTER_ORDER,
@@ -117,7 +133,14 @@ type ModalState =
 /** Où est le cadre sur la page « Tous les jeux » : dans la grille, ou sur la barre au-dessus (recherche, tri…). */
 type PageZone = 'grid' | 'toolbar'
 
-export default function AppConsole() {
+/** L'accueil de chaque DA (ils reçoivent tous la même chose : home/homeProps.ts). */
+const HOMES = { console: Home, cinema: HomeCinema, pop: HomePop }
+/** Les sons de chaque DA (home/hubSounds.ts). La « Nouvelle DA » n'a que le clic de défilement de sound.ts. */
+const HUB_SOUNDS: Record<HubVariant, HubSounds | null> = { console: null, cinema: cinemaSounds, pop: popSounds }
+
+export default function AppConsole({ variant = 'console' }: { variant?: HubVariant }) {
+  const HomeView = HOMES[variant]
+  const hubSounds = HUB_SOUNDS[variant]
   const [games, setGames] = useState<Game[]>([])
   const [modal, setModal] = useState<ModalState>(null)
   const [running, setRunning] = useState<RunningState>({ running: false, gameId: null })
@@ -127,6 +150,11 @@ export default function AppConsole() {
   const [installProgress, setInstallProgress] = useState<InstallProgress>({})
   // Réglages de défilement (molette, glisser, manette), mis à jour quand on enregistre les Paramètres
   const [scroll, setScroll] = useState<ScrollSettings>(DEFAULT_SCROLL_SETTINGS)
+  // Réglages d'apparence utiles ici : le fond animé / ralenti / fixe, et l'ambiance sonore de la DA Cinéma
+  const [look, setLook] = useState<Pick<Settings, 'backgroundMotion' | 'homeAmbience'>>({
+    backgroundMotion: 'normal',
+    homeAmbience: false
+  })
   // Bibliothèques cochées dans les Paramètres (onglets de la page « Tous les jeux »), et celle affichée.
   // La bibliothèque affichée est retenue d'une fois sur l'autre (localStorage de l'interface).
   const [libraryIds, setLibraryIds] = useState<string[]>(DEFAULT_LIBRARIES)
@@ -138,7 +166,10 @@ export default function AppConsole() {
 
   // --- Où on est : l'accueil (rangée de jeux, ou sections en dessous) ou la page « Tous les jeux » ---
   const [view, setView] = useState<'home' | 'library'>('home')
-  const [zone, setZone] = useState<'row' | 'sections'>('row')
+  // Sur l'accueil, le cadre va de haut en bas : boutons du haut, rangée de jeux, boutons du jeu (Cinéma), menu
+  const [zone, setZone] = useState<HomeZone>('row')
+  const [topIndex, setTopIndex] = useState(0)
+  const [actionIndex, setActionIndex] = useState(0)
   const [rowIndex, setRowIndex] = useState(0)
   const [sectionIndex, setSectionIndex] = useState(0)
   const [tileIndex, setTileIndex] = useState(0)
@@ -220,8 +251,11 @@ export default function AppConsole() {
   /** Paramètres lus au démarrage ou enregistrés : défilement, bibliothèques et apparence. */
   function applySettings(settings: Settings): void {
     setScroll(settings)
+    setLook({ backgroundMotion: settings.backgroundMotion, homeAmbience: settings.homeAmbience })
     setLibraryIds(settings.libraries)
     applyPalette(settings.palette)
+    // (le fond de la DA : appliqué ici ET retenu pour le rideau, voir theme/look.ts)
+    if (settings.homeStyle === variant) applyLook(lookOf(settings))
   }
 
   /** Remplace un jeu dans la liste (après modification). */
@@ -260,12 +294,26 @@ export default function AppConsole() {
     libraries.findIndex((l) => l.def.id === libraryId)
   )
   const library = libraries[libraryIndex]
+  // (DA Pop : son bouton rond s'appelle « Tous les jeux », il ouvre donc cette bibliothèque-là, pas la dernière vue ;
+  //  si le joueur l'a retirée de ses onglets, c'est le premier onglet)
+  const allGamesIndex = Math.max(
+    0,
+    libraries.findIndex((l) => l.def.id === 'all')
+  )
   // La page « Tous les jeux » : la bibliothèque choisie, cherchée / filtrée / triée (home/libraryView.ts)
   const pageGames = useMemo(() => applyChoices(library.content.visible, choices), [library, choices])
 
   // Le jeu choisi : celui de la rangée (accueil) ou celui de la grille (page « Tous les jeux »)
   const selectedGame: Game | undefined = view === 'library' ? pageGames[pageIndex] : recentGames[rowIndex]
   const showcase = useShowcase(view === 'home' ? recentGames[rowIndex] : undefined)
+  // Le fond choisi pour cette DA (Paramètres → Apparence, voir theme/look.ts). DA Cinéma, fond « Affiche floue » :
+  // la grande image est la JAQUETTE du jeu, floutée (image préparée une fois par blurredCover.ts, pas un flou CSS
+  // recalculé à chaque image)
+  const daLook = useLook()
+  const blurredMode = variant === 'cinema' && daLook.background === 'blurred'
+  const blurredHero = useBlurredCover(
+    (blurredMode && view === 'home' && recentGames[rowIndex]?.coverFile) || undefined
+  )
 
   /** Ce jeu est-il `gameId`, ou un autre exemplaire du même jeu ? */
   const isSameGame = (game: Game, gameId: string): boolean =>
@@ -477,8 +525,41 @@ export default function AppConsole() {
     () => libraries.map(({ def, content }) => ({ label: def.label, count: content.visible.length })),
     [libraries]
   )
-  const sections = useHomeSections(sectionsSeen, librarySummaries, playingGame?.name ?? null, sectionActions)
+  // DA Pop : pas de sections, une barre d'icônes (une seule ligne, voir pop/dockItems.ts). Les sections ne sont
+  // alors jamais remplies (pas de Nouveautés demandées à Internet pour rien).
+  const homeSections = useHomeSections(
+    sectionsSeen && variant !== 'pop',
+    librarySummaries,
+    playingGame?.name ?? null,
+    sectionActions
+  )
+  // Les boutons du HAUT de l'écran, de gauche à droite, tels que chaque accueil les affiche : DA Cinéma, « Jeux »,
+  // « Bibliothèque » puis les quatre ronds (HomeCinema.tsx) ; les autres DA, la pastille (StatusPill.tsx).
+  // À la manette, « haut » depuis la rangée de jeux y monte : plus aucun bouton réservé à la souris.
+  const topButtons: (() => void)[] =
+    variant === 'cinema'
+      ? [
+          () => setZone('row'),
+          () => openLibraryPage(libraryIndex),
+          () => openSearch(padUi),
+          () => setModal({ kind: 'sound' }),
+          () => setModal({ kind: 'settings' }),
+          () => window.api.toggleFullscreen()
+        ]
+      : [() => openSearch(padUi), () => setModal({ kind: 'sound' }), () => window.api.toggleFullscreen()]
+  const dock = usePopDock(playingGame?.name ?? null, sectionActions)
+  const sections = variant === 'pop' ? dock : homeSections
   const section = sections[Math.min(sectionIndex, sections.length - 1)]
+  // DA Pop : au bout de la rangée, une case de plus (le bouton rond « Tous les jeux »)
+  const rowCount = recentGames.length + (variant === 'pop' ? 1 : 0)
+  const onAllGamesSlot = variant === 'pop' && view === 'home' && zone === 'row' && rowIndex === recentGames.length
+  // Dernière butée contre un bout de la rangée (son + petit rebond de la rangée, voir pop/PopRow.tsx)
+  const [edge, setEdge] = useState<EdgeBump | null>(null)
+  const volume = scroll.scrollSound ? scroll.scrollSoundVolume / 10 : 0
+  const bumpEdge = (side: EdgeBump['side']): void => {
+    setEdge((last) => ({ side, id: (last?.id ?? 0) + 1 }))
+    hubSounds?.edge(volume)
+  }
 
   /** Descend dans les sections (true) ou remonte à la rangée de jeux (false). */
   const scrollHome = (down: boolean): void => {
@@ -548,6 +629,21 @@ export default function AppConsole() {
       ? 'launch'
       : null
   const launchSteps = useLaunchSteps(launchKind)
+  // DA Pop : à la fin, le noir se referme en ROND sur la tuile du jeu (theme/da-transitions.css). On dit au style
+  // où est son milieu ; sans tuile à l'écran (jeu lancé depuis sa fiche, la page des jeux…) : le milieu de l'écran.
+  useEffect(() => {
+    if (variant !== 'pop' || !launchKind) return
+    const tile = document.querySelector('.home.pop .pop-tile.pop-focus')
+    if (!tile) return
+    const box = tile.getBoundingClientRect()
+    const root = document.documentElement
+    root.style.setProperty('--iris-x', `${Math.round(box.left + box.width / 2)}px`)
+    root.style.setProperty('--iris-y', `${Math.round(box.top + box.height / 2)}px`)
+    return () => {
+      root.style.removeProperty('--iris-x')
+      root.style.removeProperty('--iris-y')
+    }
+  }, [variant, launchKind])
 
   /** Page « Tous les jeux » : la manette et le clavier. */
   const onLibraryAction = (action: NavAction, fromPad: boolean): void => {
@@ -643,7 +739,7 @@ export default function AppConsole() {
   const onHomeAction = (action: NavAction): void => {
     // LB / RB : section précédente / suivante. Depuis la rangée, on descend d'abord dans les sections.
     if (action === 'prevLibrary' || action === 'nextLibrary') {
-      if (zone === 'row') scrollHome(true)
+      if (zone !== 'sections') scrollHome(true)
       else stepSection(action === 'nextLibrary' ? 1 : -1)
       return
     }
@@ -667,6 +763,10 @@ export default function AppConsole() {
           setTileIndex((i) => Math.min(count - 1, i + 1))
           break
         case 'up':
+          // (DA Cinéma : on repasse par les boutons du jeu, qui sont entre le menu et le bandeau)
+          if (variant === 'cinema' && selectedGame) setZone('actions')
+          else scrollHome(false)
+          break
         case 'back':
           scrollHome(false)
           break
@@ -677,21 +777,84 @@ export default function AppConsole() {
       return
     }
 
+    // Les boutons du haut de l'écran (on fait le tour : « gauche » sur le premier va au dernier)
+    if (zone === 'top') {
+      const count = topButtons.length
+      switch (action) {
+        case 'left':
+          setTopIndex((i) => (i - 1 + count) % count)
+          break
+        case 'right':
+          setTopIndex((i) => (i + 1) % count)
+          break
+        case 'down':
+        case 'back':
+          setZone('row')
+          break
+        case 'confirm':
+          topButtons[topIndex]?.()
+          break
+      }
+      return
+    }
+
+    // DA Cinéma : les boutons du jeu choisi (Jouer, « ⋯ »)
+    if (zone === 'actions') {
+      switch (action) {
+        case 'left':
+          setActionIndex(0)
+          break
+        case 'right':
+          setActionIndex(1)
+          break
+        case 'up':
+        case 'back':
+          setZone('row')
+          break
+        case 'down':
+          scrollHome(true)
+          break
+        case 'confirm':
+          if (actionIndex === 0) launch(selectedGame)
+          else openDetails()
+          break
+        case 'details':
+          openDetails()
+          break
+        case 'menu':
+          launch(selectedGame)
+          break
+      }
+      return
+    }
+
     // La rangée « Jeux récents »
-    const last = recentGames.length - 1
+    const last = rowCount - 1
     switch (action) {
       case 'left':
+        if (rowIndex <= 0) bumpEdge('left')
         setRowIndex((i) => Math.max(0, i - 1))
         break
       case 'right':
+        if (rowIndex >= last) bumpEdge('right')
         setRowIndex((i) => Math.min(last, i + 1))
         break
+      case 'up':
+        setTopIndex(0)
+        setZone('top')
+        break
       case 'down':
-        scrollHome(true)
+        // (DA Cinéma : d'abord Jouer et « ⋯ », sous le jeu ; les sections sont un cran plus bas)
+        if (variant === 'cinema' && selectedGame) {
+          setActionIndex(0)
+          setZone('actions')
+        } else scrollHome(true)
         break
       case 'confirm':
       case 'details':
-        openDetails()
+        // (DA Pop, sur le bouton rond du bout de la rangée : la page « Tous les jeux »)
+        if (onAllGamesSlot) openLibraryPage(allGamesIndex)
+        else openDetails()
         break
       case 'menu':
         launch(selectedGame)
@@ -914,18 +1077,43 @@ export default function AppConsole() {
         { pad: 'face-down', keys: ['Entrée'], label: 'Sélectionner' }
       ].filter((hint): hint is ControlHint => !!hint)
     }
-    if (zone === 'sections') {
+    // (DA Pop : pas de sections sous la rangée, mais une barre d'icônes : on l'appelle « Menu »)
+    const below = variant === 'pop' ? 'Menu' : 'Sections'
+    if (zone === 'top') {
       return [
-        { pad: 'lb-rb', keys: ['Tab'], label: 'Sections' },
-        { pad: 'dpad-up', keys: ['↑'], label: 'Jeux récents' },
+        { pad: 'dpad-h', keys: ['←→'], label: 'Choisir' },
+        { pad: 'dpad-down', keys: ['↓'], label: 'Jeux récents' },
         { pad: 'face-down', keys: ['Entrée'], label: 'Sélectionner' }
       ]
     }
-    if (!selectedGame) return [{ pad: 'dpad-down', keys: ['↓'], label: 'Sections' }]
+    if (zone === 'actions') {
+      return [
+        { pad: 'dpad-up', keys: ['↑'], label: 'Jeux récents' },
+        { pad: 'dpad-down', keys: ['↓'], label: below },
+        { pad: 'face-down', keys: ['Entrée'], label: actionIndex === 0 ? (play?.label ?? 'Jouer') : 'Fiche du jeu' }
+      ]
+    }
+    if (zone === 'sections') {
+      const hints: (ControlHint | false)[] = [
+        variant !== 'pop' && { pad: 'lb-rb', keys: ['Tab'], label: 'Sections' },
+        { pad: 'dpad-up', keys: ['↑'], label: 'Jeux récents' },
+        { pad: 'face-down', keys: ['Entrée'], label: 'Sélectionner' }
+      ]
+      return hints.filter((hint): hint is ControlHint => !!hint)
+    }
+    if (!selectedGame) {
+      const hints: (ControlHint | false)[] = [
+        onAllGamesSlot && { pad: 'face-down', keys: ['Entrée'], label: 'Tous les jeux' },
+        { pad: 'dpad-down', keys: ['↓'], label: below }
+      ]
+      return hints.filter((hint): hint is ControlHint => !!hint)
+    }
     return [
       play,
       { pad: 'stick-left-click', keys: ['Ctrl+F'], label: 'Rechercher' },
-      playingNow ? { ...close, label: 'Retour au jeu' } : { pad: 'dpad-down', keys: ['↓'], label: 'Sections' },
+      playingNow
+        ? { ...close, label: 'Retour au jeu' }
+        : { pad: 'dpad-down', keys: ['↓'], label: variant === 'cinema' ? 'Jouer' : below },
       { pad: 'face-down', keys: ['Entrée'], label: 'Sélectionner' }
     ].filter((hint): hint is ControlHint => !!hint)
   }
@@ -943,19 +1131,45 @@ export default function AppConsole() {
   }, [])
 
   // Petit "clic" à chaque déplacement du cadre (jaquette, tuile, onglet)
-  const cursor = `${view}|${zone}|${rowIndex}|${sectionIndex}|${tileIndex}|${pageZone}|${pageIndex}|${toolbarIndex}|${libraryId}`
+  const cursor = `${view}|${zone}|${rowIndex}|${sectionIndex}|${tileIndex}|${pageZone}|${pageIndex}|${toolbarIndex}|${libraryId}|${topIndex}|${actionIndex}`
   const previousCursor = useRef(cursor)
   useEffect(() => {
     if (previousCursor.current === cursor) return
     previousCursor.current = cursor
-    if (!scroll.scrollSound) return
+    // (les DA Cinéma et Pop ont leurs propres sons, juste en dessous)
+    if (!scroll.scrollSound || hubSounds) return
     playTick(scroll.scrollSoundVolume / 10)
-  }, [cursor, scroll.scrollSound, scroll.scrollSoundVolume])
+  }, [cursor, scroll.scrollSound, scroll.scrollSoundVolume, hubSounds])
+
+  // Les sons des DA Cinéma et Pop : se déplacer, changer d'étage, ouvrir, fermer, lancer (home/hubSounds.ts).
+  // Ils suivent le même réglage que le clic de défilement (Paramètres → Général → Son).
+  useHubSounds(hubSounds, volume, {
+    cursor,
+    zone: view === 'home' ? zone : 'page',
+    level: modal ? 4 : fullDetails ? 3 : detailsOpen ? 2 : view === 'library' ? 1 : 0,
+    launching: igniting
+  })
+
+  // DA Cinéma : la nappe d'ambiance, seulement quand on est vraiment sur le hub, au calme (cinema/ambience.ts).
+  // Coupée pendant un jeu, hub caché, écran d'ouverture, fiche complète (bande-annonce) et Musique et vocal.
+  const ambienceOn =
+    variant === 'cinema' &&
+    look.homeAmbience &&
+    hubVisible &&
+    intro === 'done' &&
+    !running.running &&
+    !fullDetails &&
+    !launcherPanel &&
+    modal?.kind !== 'media'
+  useEffect(() => {
+    setAmbience(ambienceOn, scroll.scrollSoundVolume / 10)
+  }, [ambienceOn, scroll.scrollSoundVolume])
+  useEffect(() => () => setAmbience(false), [])
 
   // Si une liste rétrécit (suppression, filtre), on garde un choix valide
   useEffect(() => {
-    if (rowIndex > recentGames.length - 1) setRowIndex(Math.max(0, recentGames.length - 1))
-  }, [recentGames.length, rowIndex])
+    if (rowIndex > rowCount - 1) setRowIndex(Math.max(0, rowCount - 1))
+  }, [rowCount, rowIndex])
   useEffect(() => {
     if (pageIndex > pageGames.length - 1) setPageIndex(Math.max(0, pageGames.length - 1))
   }, [pageGames.length, pageIndex])
@@ -993,7 +1207,7 @@ export default function AppConsole() {
 
   return (
     <div
-      className={`app home-app${detailsOpen ? ' card-open' : ''}`}
+      className={`app home-app da-${variant}${detailsOpen ? ' card-open' : ''}`}
       onDragOver={(e) => {
         // Seulement pour des fichiers venus de Windows : glisser une image ou un texte
         // de l'appli (souris qui bouge pendant un clic) ne doit pas afficher le cadre
@@ -1007,14 +1221,29 @@ export default function AppConsole() {
       }}
       onDrop={onDrop}
     >
-      {/* Le fond : un dégradé sombre aux couleurs de la palette (pas de lampe à lave dans cette DA) */}
-      <ConsoleBackground />
-      {/* La grande image du jeu choisi (accueil, sur la rangée seulement) */}
+      {/* Le fond (pas de lampe à lave dans ces DA) : un dégradé aux couleurs de la palette ; DA Cinéma : sombre,
+          avec un faisceau de lumière (cinema.css) ; DA Pop : une couleur unie (pop.css) */}
+      {variant === 'console' ? <ConsoleBackground /> : <div className={`${variant}-background`} aria-hidden="true" />}
+      {/* La grande image du jeu choisi : sur la rangée seulement ; DA Cinéma : elle reste (assombrie) dans les
+          sections ; DA Pop : jamais (fond uni) */}
       <HomeBackdrop
-        hero={showcase.hero}
-        loading={!!recentGames[rowIndex] && showcase.gameId !== recentGames[rowIndex].id}
-        show={view === 'home' && zone === 'row' && !detailsOpen && !!recentGames[rowIndex]}
+        hero={blurredMode ? (blurredHero ?? null) : showcase.hero}
+        loading={
+          blurredMode
+            ? !blurredHero && !!recentGames[rowIndex]?.coverFile
+            : !!recentGames[rowIndex] && showcase.gameId !== recentGames[rowIndex].id
+        }
+        show={
+          variant !== 'pop' &&
+          !(variant === 'cinema' && daLook.background === 'dark') &&
+          view === 'home' &&
+          (zone !== 'sections' || variant === 'cinema') &&
+          !detailsOpen &&
+          !!recentGames[rowIndex]
+        }
       />
+      {/* DA Cinéma : les poussières de lumière, par-dessus la grande image */}
+      {variant === 'cinema' && <CinemaDust motion={look.backgroundMotion} />}
       {launchSteps.black && (
         <LaunchBlack durationMs={launchKind === 'resume' ? RESUME_TIMELINE.BLACK_MS : LAUNCH_TIMELINE.BLACK_MS} />
       )}
@@ -1022,7 +1251,7 @@ export default function AppConsole() {
       <FpsCounter />
 
       {view === 'home' ? (
-        <Home
+        <HomeView
           games={recentGames}
           rowIndex={rowIndex}
           zone={zone}
@@ -1031,6 +1260,8 @@ export default function AppConsole() {
           sections={sections}
           sectionIndex={Math.min(sectionIndex, sections.length - 1)}
           tileIndex={tileIndex}
+          topIndex={topIndex}
+          actionIndex={actionIndex}
           padUi={padUi}
           playingId={playingGame?.id ?? null}
           installProgress={installProgress}
@@ -1052,6 +1283,18 @@ export default function AppConsole() {
           onSearch={() => openSearch(false)}
           onSound={() => setModal({ kind: 'sound' })}
           onFullscreen={() => window.api.toggleFullscreen()}
+          playLabel={
+            selectedGame
+              ? isPlaying(selectedGame)
+                ? 'Reprendre'
+                : playButtonLabel(selectedGame, installProgress[selectedGame.id])
+              : ''
+          }
+          onPlay={() => launch(selectedGame)}
+          onDetails={openDetails}
+          onOpenLibrary={() => openLibraryPage(variant === 'pop' ? allGamesIndex : libraryIndex)}
+          onSettings={() => setModal({ kind: 'settings' })}
+          edge={edge}
         />
       ) : (
         <LibraryPage

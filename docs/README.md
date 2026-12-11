@@ -32,6 +32,8 @@ La **recherche** (en haut, ou `Ctrl + K`) trouve une page avec un mot incomplet,
 - [L'écran de lancement](./fonctionnalites/ecran-de-lancement.md) : l'animation d'ouverture, son clic et son ding.
 - [L'accueil : jeux récents et sections](./fonctionnalites/accueil.md) : un seul écran à la manette (jeux récents,
   Nouveautés, Bibliothèque, Musique, Paramètres) et la page « Tous les jeux ».
+- [Les DA « Cinéma » et « Pop »](./fonctionnalites/da-cinema-et-pop.md) : deux autres habillages du hub, en test
+  (le jeu en plein écran ; fond uni et boutons ronds), avec leurs animations et leurs sons.
 - [L'étagère 3D](./fonctionnalites/etagere-3d.md) : les boîtes en WebGL.
 - [Apparence : lampe à lave, verre et palettes](./fonctionnalites/apparence.md) : le fond en 3D, les fenêtres en
   verre qui naissent de leur bouton, les palettes de couleurs.

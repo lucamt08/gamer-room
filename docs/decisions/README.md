@@ -35,6 +35,9 @@ déjà faite.
 | [0020](./0020-amis-sans-serveur-par-nostr.md) | Amis et partie vocale sans serveur à nous : Nostr pour les messages, WebRTC pour la voix | 06/12/2026 |
 | [0022](./0022-code-d-invitation-a-6-chiffres.md) | S'ajouter en amis avec un code à 6 chiffres (rendez-vous sur Nostr, sans serveur) | 11/12/2026 |
 | [0023](./0023-parties-vocales-en-maillage.md) | Parties vocales à plusieurs : chacun relié à chacun, dans le menu du bouton Xbox / PS | 11/12/2026 |
+| [0024](./0024-da-inspirees-des-consoles.md) | Des DA inspirées des menus de consoles (« Cinéma », « Pop »), pas copiées | 11/12/2026 |
+| [0025](./0025-rideau-et-fond-par-da.md) | Chaque DA de test a son rideau, ses transitions et ses fonds (sans thème clair complet) | 11/12/2026 |
+| [0026](./0026-etagere-et-lave-liees.md) | L'étagère et la lave liées par une petite photo de la lave (lumière, lueur, brume, rythme, grain en option) | 11/12/2026 |
 
 *Les fiches 0001 à 0008 ont été reconstituées le 29/11/2026 à partir du code, de ses commentaires et de l'historique
 Git. Les « alternatives écartées » sont celles qu'on peut déduire du code : relisez-les et corrigez-les si vous vous

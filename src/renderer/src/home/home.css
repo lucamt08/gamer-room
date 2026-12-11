@@ -16,11 +16,7 @@
   inset: 0;
   z-index: 0;
   pointer-events: none;
-  background:
-    radial-gradient(70% 85% at 0% 100%, rgba(var(--accent-rgb), 0.32), transparent 70%),
-    radial-gradient(60% 80% at 100% 65%, rgba(var(--accent-2-rgb), 0.3), transparent 70%),
-    linear-gradient(180deg, rgba(0, 0, 0, 0.35), transparent 45%),
-    var(--bg);
+  /* (le dessin du fond, selon le fond choisi dans les Paramètres : theme/da-backgrounds.css) */
 }
 
 /* La grande image du jeu choisi (HomeBackdrop.tsx) : au-dessus du fond, sous l'interface */
@@ -91,6 +87,11 @@
 }
 .status-pill-btn:hover {
   background: rgba(255, 255, 255, 0.1);
+}
+/* Bouton choisi à la manette (« haut » depuis la rangée de jeux) : un anneau clair */
+.status-pill-focus {
+  background: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 0 0 2px var(--text);
 }
 .status-pill-sep {
   width: 1px;

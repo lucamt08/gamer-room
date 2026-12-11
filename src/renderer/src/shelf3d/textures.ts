@@ -11,7 +11,7 @@ export const FRONT_H = 900
 /** Coins arrondis des cartes (px à l'écran), comme --radius-card dans styles.css. */
 export const CARD_RADIUS = 18
 /** Épaisseur du bord en verre autour de la jaquette (px à l'écran). */
-const CARD_RIM = 7
+export const CARD_RIM = 7
 
 /** Couleur r, g, b de 0 à 255. */
 export type Rgb = [number, number, number]

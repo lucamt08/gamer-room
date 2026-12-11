@@ -1,0 +1,415 @@
+/* ---------- Le rideau des DA de test (« Nouvelle DA », « Cinéma », « Pop ») ----------
+   Le rideau (components/CurtainApp.tsx) est l'écran qu'on voit entre le hub et le jeu : au lancement, en quittant,
+   au retour. Dans ces DA il n'y a PAS de lampe à lave : le fond est celui de la DA (theme/da-backgrounds.css), et
+   l'écran de chargement (components/DaLoadingScreen.tsx) est mis en scène ici, une fois par DA.
+   La DA arrive par les classes « da-… » et « bg-… » posées sur <html> (theme/look.ts).
+   Rappel : le passage du hub au rideau se fait toujours sur du NOIR ABSOLU (voir shared/launchTimeline.ts) ;
+   ici on ne règle que ce qui vient APRÈS ce noir. */
+
+/* Le fond de la DA, à la place de la lave (même dessin que dans le hub) */
+.curtain-da-background {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+}
+
+.da-loading {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  overflow: hidden;
+  color: var(--text);
+}
+.da-loading-content {
+  position: absolute;
+  z-index: 1;
+  display: flex;
+}
+.da-loading-cover {
+  position: relative;
+  flex: none;
+  display: grid;
+  /* (une seule case, de la taille du cadre : l'image la remplit au lieu de garder sa taille d'origine) */
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  overflow: hidden;
+  background: rgba(var(--glass-rgb), 0.6);
+  font-size: 8vh;
+  font-weight: 600;
+}
+.da-loading-cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.da-loading-info {
+  display: flex;
+  flex-direction: column;
+}
+.da-loading-title {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.da-loading-text {
+  margin: 0;
+  min-height: 1.4em;
+  color: var(--muted);
+  font-size: clamp(13px, 2vh, 22px);
+}
+.da-loading-actions {
+  display: flex;
+  gap: 1.2vh;
+}
+/* La barre d'attente : un trait de lumière qui va et vient ; pendant une mise à jour, le vrai avancement */
+.da-loading-bar {
+  position: relative;
+  overflow: hidden;
+  height: 0.35vh;
+  min-height: 2px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 16%, transparent);
+}
+.da-loading-bar-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 34%;
+  border-radius: inherit;
+  background: var(--text);
+  animation: da-loading-slide 1.5s cubic-bezier(0.5, 0, 0.5, 1) infinite alternate;
+}
+.da-loading-bar-progress {
+  animation: none;
+  transition: width 0.6s var(--ease-soft);
+}
+@keyframes da-loading-slide {
+  from {
+    transform: translateX(-30%);
+  }
+  to {
+    transform: translateX(225%);
+  }
+}
+/* Les trois points (DA Pop seulement) */
+.da-loading-dots {
+  display: none;
+}
+
+/* Rideau figé pendant la partie : texte et boutons invisibles mais à leur place (comme .loading-still) */
+.loading-still .da-loading-text,
+.loading-still .da-loading-actions {
+  visibility: hidden;
+}
+
+@keyframes da-loading-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes da-loading-rise {
+  from {
+    opacity: 0;
+    transform: translateY(2.4vh);
+  }
+}
+
+/* ---------- Nouvelle DA : la jaquette au milieu, sur le dégradé ---------- */
+html.da-console .da-loading-content {
+  inset: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3.4vh;
+}
+html.da-console .da-loading-cover {
+  height: 40vh;
+  aspect-ratio: 2 / 3;
+  border-radius: 1.4vh;
+  box-shadow:
+    0 0 0 0.35vh rgba(var(--accent-rgb), 0.55),
+    0 3vh 7vh rgba(0, 0, 0, 0.55);
+}
+html.da-console .da-loading-info {
+  align-items: center;
+  gap: 1.8vh;
+  text-align: center;
+}
+html.da-console .da-loading-title {
+  max-width: 70vw;
+  font-size: clamp(22px, 4vh, 46px);
+  font-weight: 650;
+}
+html.da-console .da-loading-bar {
+  width: 30vh;
+}
+html.da-console .da-loading-bar-fill {
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+}
+html.da-console .da-loading-opening .da-loading-cover {
+  animation: da-loading-rise 0.7s var(--ease-soft) 0.5s backwards;
+}
+html.da-console .da-loading-opening .da-loading-info {
+  animation: da-loading-fade 0.6s ease-out 0.85s backwards;
+}
+
+/* ---------- Cinéma : la jaquette floutée en grand, le titre en bas à gauche ---------- */
+/* (assombri à gauche et en bas, comme l'affiche de l'accueil : les textes restent lisibles) */
+html.da-cinema .da-loading::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, rgba(0, 0, 0, 0.6) 0%, rgba(0, 0, 0, 0.2) 45%, transparent 72%),
+    linear-gradient(0deg, rgba(0, 0, 0, 0.7) 0%, rgba(0, 0, 0, 0.15) 42%, transparent 66%);
+  pointer-events: none;
+}
+html.da-cinema .da-loading .cinema-dust {
+  z-index: 1;
+}
+html.da-cinema .da-loading-content {
+  z-index: 2;
+  left: 4.2vw;
+  right: 4.2vw;
+  bottom: 10vh;
+  align-items: flex-end;
+  gap: 3.4vh;
+}
+/* La jaquette : une vignette dans son cadre clair (le même que celui du bandeau de l'accueil) */
+html.da-cinema .da-loading-cover {
+  height: 24vh;
+  aspect-ratio: 2 / 3;
+  border-radius: 1vh;
+  box-shadow:
+    0 0 0 0.25vh rgb(var(--glass-rgb)),
+    0 0 0 0.52vh var(--text),
+    0 2vh 5vh rgba(0, 0, 0, 0.6);
+}
+html.da-cinema .da-loading-info {
+  min-width: 0;
+  flex: 1;
+  gap: 1.6vh;
+  padding-bottom: 0.4vh;
+}
+html.da-cinema .da-loading-title {
+  font-size: clamp(28px, 6.4vh, 76px);
+  font-weight: 650;
+  line-height: 1.05;
+  white-space: nowrap;
+  text-shadow: 0 4px 24px rgba(0, 0, 0, 0.65);
+}
+html.da-cinema .da-loading-text {
+  color: color-mix(in srgb, var(--text) 85%, transparent);
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.75);
+}
+html.da-cinema .da-loading-bar {
+  width: min(46vh, 60%);
+  height: 0.25vh;
+}
+html.da-cinema .da-loading-opening .da-loading-cover {
+  animation: da-loading-fade 0.6s ease-out 0.9s backwards;
+}
+html.da-cinema .da-loading-opening .da-loading-info {
+  animation: da-loading-rise 0.7s var(--ease-soft) 1.05s backwards;
+}
+
+/* ---------- Pop : la tuile du jeu au milieu, dans son cadre qui tourne ---------- */
+html.da-pop .da-loading {
+  --tile: 31vh;
+  --tile-radius: 2.6vh;
+  --ring-gap: 1.1vh;
+  --ring-width: 0.55vh;
+  --pop-ring: linear-gradient(90deg, var(--accent), var(--accent-2), var(--accent));
+}
+html.da-pop .da-loading-content {
+  inset: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2.2vh;
+}
+/* (le nom, la tuile, les points, le texte et les boutons sont rangés en UNE colonne : le bloc d'infos n'a pas de
+   boîte à lui, et le nom passe en premier, au-dessus de la tuile, comme sur l'accueil) */
+html.da-pop .da-loading-info {
+  display: contents;
+}
+/* (la tuile est carrée comme sur l'accueil : on garde le haut de la jaquette) */
+html.da-pop .da-loading-cover {
+  width: var(--tile);
+  height: var(--tile);
+  overflow: visible;
+  border-radius: var(--tile-radius);
+  margin: 2.6vh 0 3.2vh;
+  background: none;
+  animation: da-pop-breathe 1.4s ease-in-out infinite;
+}
+html.da-pop .da-loading-cover img,
+html.da-pop .da-loading-cover > span {
+  border-radius: var(--tile-radius);
+  box-shadow: 0 1vh 2.6vh rgba(var(--glass-rgb), 0.4);
+}
+html.da-pop .da-loading-cover img {
+  object-position: center 14%;
+}
+html.da-pop .da-loading-cover > span {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  background: rgba(var(--glass-rgb), 0.5);
+}
+/* Le cadre détaché aux couleurs qui tournent (le même que celui de la tuile choisie, pop/pop.css) */
+html.da-pop .da-loading-cover::after {
+  content: '';
+  position: absolute;
+  inset: calc(-1 * var(--ring-gap));
+  padding: var(--ring-width);
+  border-radius: calc(var(--tile-radius) + var(--ring-gap));
+  background: var(--pop-ring);
+  background-size: 200% 100%;
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  animation: pop-ring-colors 1.8s linear infinite;
+}
+@keyframes da-pop-breathe {
+  50% {
+    transform: scale(1.025);
+  }
+}
+/* Le nom, AU-DESSUS de la tuile comme sur l'accueil, aux couleurs de la palette */
+html.da-pop .da-loading-title {
+  order: -1;
+  max-width: 80vw;
+  white-space: nowrap;
+  font-size: clamp(17px, 3.2vh, 36px);
+  font-weight: 600;
+  color: var(--accent);
+}
+html.da-pop .da-loading-bar {
+  display: none;
+  width: 32vh;
+  height: 1.1vh;
+  background: rgba(var(--glass-rgb), 0.35);
+}
+html.da-pop .da-loading-bar-fill {
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+}
+html.da-pop .da-loading-progress .da-loading-bar {
+  display: block;
+}
+/* Trois points qui sautent l'un après l'autre */
+html.da-pop .da-loading-dots {
+  display: flex;
+  gap: 1.3vh;
+  height: 2.6vh;
+  align-items: flex-end;
+}
+html.da-pop .da-loading-progress .da-loading-dots {
+  display: none;
+}
+html.da-pop .da-loading-dots span {
+  width: 1.4vh;
+  height: 1.4vh;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: da-pop-dot 0.9s cubic-bezier(0.3, 0, 0.3, 1) infinite;
+}
+html.da-pop .da-loading-dots span:nth-child(2) {
+  background: color-mix(in srgb, var(--accent) 50%, var(--accent-2));
+  animation-delay: 0.12s;
+}
+html.da-pop .da-loading-dots span:nth-child(3) {
+  background: var(--accent-2);
+  animation-delay: 0.24s;
+}
+@keyframes da-pop-dot {
+  0%,
+  55%,
+  100% {
+    transform: translateY(0);
+  }
+  28% {
+    transform: translateY(-1.2vh);
+  }
+}
+/* Au lancement : la tuile arrive en « pop » quand le rond noir s'ouvre */
+html.da-pop .da-loading-opening .da-loading-cover {
+  animation:
+    da-pop-tile-in 0.55s cubic-bezier(0.3, 1.5, 0.5, 1) 0.45s backwards,
+    da-pop-breathe 1.4s ease-in-out 1s infinite;
+}
+@keyframes da-pop-tile-in {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+html.da-pop .da-loading-opening .da-loading-info > * {
+  animation: da-loading-fade 0.4s ease-out 0.9s backwards;
+}
+/* Fond coloré ou en dégradé : ce qui était coloré passe au clair du texte (il ne se verrait plus) */
+html.da-pop.bg-color .da-loading,
+html.da-pop.bg-gradient .da-loading {
+  --pop-ring: linear-gradient(90deg, var(--text), color-mix(in srgb, var(--text) 45%, transparent), var(--text));
+}
+html.da-pop.bg-color .da-loading-title,
+html.da-pop.bg-gradient .da-loading-title {
+  color: var(--text);
+}
+html.da-pop.bg-color .da-loading-dots span,
+html.da-pop.bg-gradient .da-loading-dots span,
+html.da-pop.bg-color .da-loading-bar-fill,
+html.da-pop.bg-gradient .da-loading-bar-fill {
+  background: var(--text);
+}
+/* Fond blanc : les textes à l'encre */
+html.da-pop.bg-light .da-loading {
+  --text: var(--da-ink);
+  --muted: color-mix(in srgb, var(--da-ink) 62%, transparent);
+  color: var(--da-ink);
+}
+html.da-pop.bg-light .da-loading-title {
+  color: color-mix(in srgb, var(--accent) 78%, var(--bg));
+}
+
+/* ---------- Pop : le noir du début s'ouvre en ROND (LaunchIris, components/LaunchSlit.tsx) ----------
+   --iris va de 0 (tout noir) à 1 (tout ouvert). Variable déclarée avec @property : sans ça, le navigateur ne
+   sait pas l'animer en douceur. Le même rond se REFERME dans le hub juste avant (theme/da-transitions.css). */
+@property --iris {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 1;
+}
+.launch-iris {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  pointer-events: none;
+  /* (60vmax : un rond parti du milieu de l'écran couvre tout l'écran à cette taille) */
+  background: radial-gradient(
+    circle at 50% 50%,
+    transparent calc(var(--iris) * 60vmax - 1px),
+    #000 calc(var(--iris) * 60vmax)
+  );
+  animation-name: da-iris-open;
+  animation-timing-function: cubic-bezier(0.6, 0, 0.3, 1);
+  animation-fill-mode: both;
+}
+@keyframes da-iris-open {
+  from {
+    --iris: 0;
+  }
+  to {
+    --iris: 1;
+  }
+}
+
+/* Cinéma : les boutons (sans fond) alignés sur le bord gauche du titre */
+html.da-cinema .da-loading-actions {
+  margin-left: -18px;
+}
