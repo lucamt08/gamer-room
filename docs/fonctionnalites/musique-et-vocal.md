@@ -94,5 +94,6 @@ Apple Music et Discord ouvertes dans Gamer Room (et téléchargées depuis le Mi
 
 ## Pour aller plus loin
 
+- Parler avec ses amis Gamer Room sans Discord : [Amis et partie vocale](./amis-et-partie-vocale.md).
 - À faire : la pochette d'album, la musique dans le menu en jeu (appui long sur le bouton Xbox / PS), le défilement
   de YouTube Music à la manette, les radios HLS (avec hls.js, déjà utilisé pour les bandes-annonces).

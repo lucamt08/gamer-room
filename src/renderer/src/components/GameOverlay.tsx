@@ -1,13 +1,15 @@
 // Menu en jeu : panneau sur le côté droit, ouvert par un appui long sur le bouton Xbox / PS.
-// Hors jeu (dans le hub), le même menu s'ouvre avec seulement le volume et la sortie du son.
+// Par-dessus le hub, le même menu s'ouvre avec seulement la partie vocale, le volume et la sortie du son.
+// « Partie vocale » ouvre sa page à la place du menu (party/PartyPanel.tsx) : amis, invitations, micro. Le hub
+// l'ouvre directement dessus (menu rapide → Partie vocale).
 // Il s'affiche dans sa propre fenêtre transparente par-dessus le jeu (voir main/gameOverlay.ts).
 // Navigation : haut/bas pour choisir, A (croix) pour valider, B (rond) ou le bouton Xbox / PS pour fermer.
 // « Volume » : gauche / droite règlent le son de Windows (5 % par cran), A le coupe ou le remet.
 // « Sortie du son » ouvre la liste des sorties (casque, enceintes…) à la place du menu : B y revient au menu.
 // Apparence : celle du hub (docs/fonctionnalites/apparence.md) : panneau de verre flottant, boutons en pilules de
 // verre, anneau blanc lumineux sur le bouton choisi à la manette, couleurs de la palette.
-import { useEffect, useState, type ReactElement } from 'react'
-import type { AudioDevice, AudioVolume, OverlayAction, OverlayInfo } from '@shared/types'
+import { useEffect, useRef, useState, type ReactElement } from 'react'
+import type { AudioDevice, AudioVolume, Game, OverlayAction, OverlayInfo, SocialState } from '@shared/types'
 import { ICON_MUTED, ICON_SOUND } from './soundIcons'
 import { VOLUME_STEP } from './AudioPicker'
 import type { NavAction } from '../input/actions'
@@ -16,9 +18,16 @@ import { useKeyboard } from '../input/useKeyboard'
 import ControlHints from './ControlHints'
 import { DEFAULT_SCROLL_SETTINGS } from '@shared/scroll'
 import { usePaintAck } from '../usePaintAck'
+import PartyPanel from '../party/PartyPanel'
+import { ICON_PARTY } from '../party/partyIcons'
+import { useInviteChime } from '../party/chime'
+import { useSocialState } from '../social/useSocialState'
+import VirtualKeyboard, { virtualKeyboardAction } from './VirtualKeyboard'
+import { closeVirtualKeyboard, keyboardTarget } from '../input/virtualKeyboard'
+
 interface MenuItem {
-  /** Envoyé au main, sauf 'volume' et 'sound' (réglés ici, dans le menu). */
-  action: OverlayAction | 'volume' | 'sound'
+  /** Envoyé au main, sauf 'party', 'volume' et 'sound' (réglés ici, dans le menu). */
+  action: OverlayAction | 'party' | 'volume' | 'sound'
   label: string
   icon: ReactElement
   danger?: boolean
@@ -37,20 +46,36 @@ const ICON_QUIT = svg(<path d="M6 6l12 12M18 6L6 18" />)
 const ICON_HEADPHONES = svg(<path d="M4 16v-4a8 8 0 0 1 16 0v4M4 15h3v5H4zM17 15h3v5h-3z" />)
 const ICON_CHECK = svg(<path d="M5 12.5l4.5 4.5L19 7.5" />)
 
+const ITEM_PARTY: MenuItem = { action: 'party', label: 'Partie vocale', icon: ICON_PARTY }
+const ITEM_VOLUME: MenuItem = { action: 'volume', label: 'Volume', icon: ICON_SOUND }
+const ITEM_SOUND: MenuItem = { action: 'sound', label: 'Sortie du son', icon: ICON_HEADPHONES }
+
 const ITEMS: MenuItem[] = [
   { action: 'resume', label: 'Reprendre le jeu', icon: ICON_PLAY },
   { action: 'fullscreen', label: 'Remettre en plein écran', icon: ICON_FULLSCREEN },
-  { action: 'volume', label: 'Volume', icon: ICON_SOUND },
-  { action: 'sound', label: 'Sortie du son', icon: ICON_HEADPHONES },
+  ITEM_PARTY,
+  ITEM_VOLUME,
+  ITEM_SOUND,
   { action: 'quit', label: 'Quitter le jeu', icon: ICON_QUIT, danger: true }
 ]
 
-/** Menu hors jeu (appui long sur le bouton Xbox / PS dans le hub) : seulement le son, et de quoi le fermer. */
-const ITEMS_OFF_GAME: MenuItem[] = [
-  ITEMS[2],
-  ITEMS[3],
-  { action: 'resume', label: 'Fermer le menu', icon: ICON_CHECK }
-]
+/** Menu par-dessus le hub : la partie vocale, le son, et de quoi le fermer. */
+const ITEMS_OFF_GAME: MenuItem[] = [ITEM_PARTY, ITEM_VOLUME, ITEM_SOUND, { action: 'resume', label: 'Fermer le menu', icon: ICON_CHECK }]
+
+/** Ce qui se passe côté partie vocale, en une ligne sous « Partie vocale ». */
+function partySummary(social: SocialState | null): string | null {
+  if (!social) return null
+  if (social.invite) return `${social.invite.fromName} t'invite`
+  if (social.party) {
+    const names = social.party.members.filter((m) => m.state === 'connected').map((m) => m.name)
+    if (names.length > 0) return `Avec ${names.join(', ')}${social.party.muted ? ' · micro coupé' : ''}`
+    return social.party.invited.length > 0 ? `Invitation envoyée à ${social.party.invited[0].name}…` : 'Connexion…'
+  }
+  if (social.requests.length > 0) return `${social.requests[0].name} veut devenir ton ami`
+  if (social.friends.length === 0) return 'Ajoute tes amis'
+  const online = social.friends.filter((f) => f.online).length
+  return online === 0 ? 'Aucun ami en ligne' : online === 1 ? '1 ami en ligne' : `${online} amis en ligne`
+}
 
 /** Durée écoulée lisible : "42 min", "1 h 05". */
 function formatDuration(ms: number): string {
@@ -75,6 +100,22 @@ export default function GameOverlay() {
   const [currentOutput, setCurrentOutput] = useState<string | null>(null)
   /** Volume de Windows (null : pas encore lu, ou aucune sortie). */
   const [volume, setVolume] = useState<AudioVolume | null>(null)
+  /** La page « Partie vocale » est affichée à la place du menu. */
+  const [partyOpen, setPartyOpen] = useState(false)
+  /** La page « Partie vocale » nous donne ici sa fonction qui réagit à la manette et au clavier. */
+  const partyAction = useRef<((action: NavAction, key?: string) => boolean | void) | null>(null)
+  /** Amis et partie vocale (main/social/) ; notre bibliothèque sert aux jaquettes des jeux des amis. */
+  const social = useSocialState()
+  const [games, setGames] = useState<Game[]>([])
+  /** Petit message de la partie vocale (« Luca a rejoint la partie vocale »), quelques secondes. */
+  const [notice, setNotice] = useState<string | null>(null)
+  useInviteChime(social?.invite)
+  useEffect(() => window.api.onSocialNotice(setNotice), [])
+  useEffect(() => {
+    if (!notice) return
+    const timer = setTimeout(() => setNotice(null), 4500)
+    return () => clearTimeout(timer)
+  }, [notice])
 
   /** Hors jeu : pas de jeu à reprendre ni à quitter, le menu ne propose que le son. */
   const offGame = !!info && !info.game
@@ -94,7 +135,11 @@ export default function GameOverlay() {
           setConfirmQuit(false)
           setOutputs(null)
           setNow(Date.now())
+          setNotice(null)
+          closeVirtualKeyboard()
+          setPartyOpen(opened.view === 'party')
         }
+        void window.api.getGames().then(setGames).catch(() => {})
         // Nom de la sortie du son actuelle (elle a pu changer depuis la dernière ouverture)
         window.api
           .audioOutputs()
@@ -150,6 +195,10 @@ export default function GameOverlay() {
   }
 
   const choose = (item: MenuItem): void => {
+    if (item.action === 'party') {
+      setPartyOpen(true)
+      return
+    }
     if (item.action === 'sound') {
       void openOutputs()
       return
@@ -172,7 +221,12 @@ export default function GameOverlay() {
     if (yes) window.api.overlayAction('quit')
   }
 
-  const onAction = (action: NavAction): void => {
+  const onAction = (action: NavAction, key?: string): boolean | void => {
+    // Clavier virtuel ouvert (pseudo rempli à la manette) : c'est lui qui écoute
+    if (keyboardTarget()) return virtualKeyboardAction(action, key)
+    // Page « Partie vocale » : elle gère sa navigation (B revient au menu)
+    if (partyOpen) return partyAction.current?.(action, key)
+    if (action === 'letter') return false
     // Liste des sorties du son : haut/bas pour choisir, A pour valider, B pour revenir au menu
     if (outputs) {
       switch (action) {
@@ -235,7 +289,7 @@ export default function GameOverlay() {
     }
   }
   useKeyboard(onAction, true)
-  useGamepad(onAction, true, {
+  useGamepad((action) => void onAction(action), true, {
     speed: DEFAULT_SCROLL_SETTINGS.gamepadSpeed,
     acceleration: DEFAULT_SCROLL_SETTINGS.gamepadAcceleration
   })
@@ -254,16 +308,25 @@ export default function GameOverlay() {
       <div key={`fond-${openCount}`} className="game-overlay-backdrop" onClick={() => window.api.overlayAction('resume')} />
 
       {/* Panneau en verre flottant : il floute la photo du jeu juste derrière lui (pas de lave ici : choix de Luca) */}
-      <aside key={`panneau-${openCount}`} className="game-overlay-panel">
+      <aside key={`panneau-${openCount}`} className={`game-overlay-panel${partyOpen ? ' with-party' : ''}`}>
         <div className="game-overlay-clock">{clock}</div>
+        {notice && (
+          <p key={notice} className="party-notice" role="status">
+            {notice}
+          </p>
+        )}
 
+        {partyOpen ? (
+          <PartyPanel state={social} games={games} actionRef={partyAction} onExit={() => setPartyOpen(false)} />
+        ) : (
+          <>
         <div className="game-overlay-game">
           <div className="game-overlay-cover">
             {coverUrl ? <img src={coverUrl} alt="" /> : <span>{offGame ? 'G' : (game?.name.charAt(0) ?? '?')}</span>}
           </div>
           <div>
             <h2>{offGame ? 'Gamer Room' : (game?.name ?? 'Jeu en cours')}</h2>
-            {offGame && <p className="hint">Réglages du son</p>}
+            {offGame && <p className="hint">Partie vocale et son</p>}
             {info?.startedAt && <p className="hint">En jeu depuis {formatDuration(now - info.startedAt)}</p>}
           </div>
         </div>
@@ -349,8 +412,15 @@ export default function GameOverlay() {
                   onMouseEnter={() => setSelected(index)}
                   onClick={() => choose(item)}
                 >
-                  <span className="game-overlay-icon">{item.icon}</span>
-                  {item.action === 'sound' && currentOutput ? (
+                  <span className={`game-overlay-icon${item.action === 'party' && (social?.invite || social?.party) ? ' live' : ''}`}>
+                    {item.icon}
+                  </span>
+                  {item.action === 'party' && partySummary(social) ? (
+                    <span className="game-overlay-label">
+                      {item.label}
+                      <small>{partySummary(social)}</small>
+                    </span>
+                  ) : item.action === 'sound' && currentOutput ? (
                     <span className="game-overlay-label">
                       {item.label}
                       <small>{currentOutput}</small>
@@ -375,7 +445,11 @@ export default function GameOverlay() {
             { pad: 'guide', label: 'Maintenir : fermer' }
           ]}
         />
+          </>
+        )}
       </aside>
+      {/* Clavier virtuel de la manette (pseudo de « Mon profil ») */}
+      <VirtualKeyboard />
     </div>
   )
 }

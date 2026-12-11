@@ -17,6 +17,9 @@ import { usePaintAck } from './usePaintAck'
 import PcImport from './components/PcImport'
 import NewsPanel from './components/NewsPanel'
 import MediaPanel from './components/MediaPanel'
+import { useSocialState } from './social/useSocialState'
+import { useInviteChime } from './party/chime'
+import VoiceBadge from './components/VoiceBadge'
 import GameDetails from './components/GameDetails'
 import LibraryManager from './components/LibraryManager'
 import FpsCounter from './components/FpsCounter'
@@ -198,6 +201,13 @@ export default function App() {
       stopRunning()
     }
   }, [])
+
+  // Amis et partie vocale (main/social/) : la partie en cours s'affiche en haut à droite (VoiceBadge.tsx), et les
+  // petits messages (« Luca a refusé l'invitation »…) dans le toast. Tout le reste se passe dans le menu sur le
+  // côté (appui long sur le bouton Xbox / PS, ou « Partie vocale » du menu rapide : window.api.openPartyMenu).
+  const social = useSocialState()
+  useInviteChime(social?.invite)
+  useEffect(() => window.api.onSocialNotice((text) => showToast(text)), [])
 
   // Le toast disparaît tout seul après 4 s
   useEffect(() => {
@@ -504,6 +514,9 @@ export default function App() {
       case 'media':
         setModal({ kind: 'media' })
         break
+      case 'friends':
+        void window.api.openPartyMenu()
+        break
       case 'grid':
         setGrid(!gridMode)
         break
@@ -629,8 +642,13 @@ export default function App() {
       return
     }
 
-    // Bouton Menu ☰ : ouvre le menu rapide, sur sa première ligne (pas en mode sélection : il a sa propre barre)
+    // Bouton Menu ☰ : ouvre le menu rapide, sur sa première ligne (pas en mode sélection : il a sa propre barre).
+    // Un ami nous invite en partie vocale (VoiceBadge.tsx) : il ouvre plutôt la partie vocale, pour répondre.
     if (action === 'menu') {
+      if (social?.invite) {
+        void window.api.openPartyMenu()
+        return
+      }
       if (!shelfChecked) {
         setTopFocus(null)
         setFooterFocus(null)
@@ -1310,6 +1328,10 @@ export default function App() {
       {dragging && <div className="drop-overlay">Dépose ton .exe ou raccourci ici</div>}
 
       {toast && <div className={`toast${toast.error ? ' toast-error' : ''}`}>{toast.text}</div>}
+
+      {(social?.party || social?.invite) && (
+        <VoiceBadge party={social.party} invite={social.invite} onOpen={() => void window.api.openPartyMenu()} />
+      )}
 
       {/* --- Fenêtres modales --- */}
       {modal?.kind === 'edit' && modalGame && (

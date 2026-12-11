@@ -321,7 +321,10 @@ export interface Settings {
 
 /** Ce que le menu en jeu affiche (envoyé par le main à chaque ouverture du menu). */
 export interface OverlayInfo {
-  /** Le jeu en cours. Absent hors jeu : le menu n'a alors que le volume et la sortie du son. */
+  /**
+   * Le jeu en cours. Absent hors jeu, ou quand le hub est devant le jeu (appui court) : le menu n'a alors que la
+   * partie vocale, le volume et la sortie du son.
+   */
   game?: Game
   /** Moment où le jeu a été lancé (millisecondes, comme Date.now()). Absent hors jeu. */
   startedAt?: number
@@ -332,7 +335,12 @@ export interface OverlayInfo {
   background?: string
   /** Numéro à renvoyer une fois le menu dessiné (voir main/paintAck.ts) : il n'est montré qu'ensuite. */
   paintId?: number
+  /** Page à montrer tout de suite à la place du menu (absent : le menu). */
+  view?: OverlayView
 }
+
+/** Les pages du menu qu'on peut ouvrir directement : 'party' = la partie vocale (amis, invitations). */
+export type OverlayView = 'party'
 
 /** Une sortie du son de Windows (casque, enceintes, écran…), voir main/audioDevices.ts. */
 export interface AudioDevice {
@@ -765,4 +773,133 @@ export interface RadioState {
   playing: boolean
   /** Le flux ne se lit pas (radio arrêtée, adresse changée…) */
   error?: boolean
+}
+
+// --- Amis et partie vocale (main/social/, voir docs/fonctionnalites/amis-et-partie-vocale.md) ---
+
+/** Un ami de la liste (menu « Partie vocale »). */
+export interface Friend {
+  /** Son identité (clé publique Nostr, 64 caractères hexadécimaux) : ne change jamais. */
+  id: string
+  /** Son pseudo (celui qu'il a choisi, reçu avec sa présence). */
+  name: string
+  /** 'pending' : on l'a ajouté, il n'a pas encore confirmé. 'ok' : ami des deux côtés. */
+  status: 'pending' | 'ok'
+  /** En ligne (Gamer Room ouverte) en ce moment ? */
+  online: boolean
+  /** Le jeu auquel il joue en ce moment (null : aucun). */
+  playing: string | null
+  /** Numéro Steam de ce jeu, s'il en a un (sa jaquette s'affiche même si on n'a pas le jeu). */
+  playingSteamAppId: number | null
+  /** La partie vocale où il se trouve en ce moment (null : aucune). On peut la rejoindre sans invitation. */
+  party: { id: string; count: number } | null
+}
+
+/** Une demande d'ami reçue (quelqu'un nous a ajoutés avec notre code permanent). */
+export interface FriendRequest {
+  id: string
+  name: string
+}
+
+/** Quelqu'un d'autre dans notre partie vocale (un ami, ou l'ami d'un ami). */
+export interface PartyMember {
+  id: string
+  name: string
+  /**
+   * 'connecting' : nos deux PC se cherchent ; 'connected' : on s'entend ; 'unreachable' : il est dans la partie,
+   * mais nos deux PC n'arrivent pas à se joindre (on ne s'entend pas, les autres l'entendent).
+   */
+  state: 'connecting' | 'connected' | 'unreachable'
+  /** Il a coupé son micro. */
+  muted: boolean
+  /** Il parle en ce moment (voyant). */
+  speaking: boolean
+  /** Son volume chez nous, de 0 à 100 (réglable pour chaque personne). */
+  volume: number
+  /** 'ok' : c'est un ami ; 'pending' : demande d'ami envoyée ; 'none' : pas dans nos amis (l'ami d'un ami). */
+  friend: 'ok' | 'pending' | 'none'
+}
+
+/** La partie vocale où on se trouve (une seule à la fois, 6 personnes au plus), voir main/social/party.ts. */
+export interface VoiceParty {
+  /** Numéro de la partie (tiré au hasard par celui qui l'a créée). */
+  id: string
+  /** Les autres (pas nous). */
+  members: PartyMember[]
+  /** Amis invités qui n'ont pas encore répondu. */
+  invited: { id: string; name: string }[]
+  /** On vient de demander à entrer : on attend la liste des membres. */
+  joining: boolean
+  /** Notre micro est coupé. */
+  muted: boolean
+  /** On parle en ce moment (voyant). */
+  meSpeaking: boolean
+}
+
+/** Une invitation en partie vocale reçue, pas encore répondue (une seule à la fois). */
+export interface PartyInvite {
+  partyId: string
+  fromId: string
+  fromName: string
+  /** Nombre de personnes déjà dans la partie (celui qui invite compris). */
+  count: number
+}
+
+/** Notre code d'invitation du moment : 6 chiffres à donner à un ami, valable quelques minutes (main/social/inviteCode.ts). */
+export interface InviteCode {
+  code: string
+  /** Moment où il s'arrête de marcher (millisecondes, comme Date.now()). */
+  expiresAt: number
+}
+
+/** Résultat d'un code d'invitation tapé : le pseudo du nouvel ami, ou pourquoi ça n'a pas marché. */
+export type RedeemResult = { ok: true; name: string } | { ok: false; error: string }
+
+/** Tout ce que le menu « Partie vocale » affiche (main → interface). */
+export interface SocialState {
+  /** Notre pseudo. */
+  myName: string
+  /** Notre code PERMANENT (« npub1… ») : long, mais il marche même si l'ami n'est pas connecté en même temps. */
+  myCode: string
+  friends: Friend[]
+  requests: FriendRequest[]
+  party: VoiceParty | null
+  invite: PartyInvite | null
+  inviteCode: InviteCode | null
+  /** Connecté à au moins un relais (sinon : pas d'Internet, personne ne nous voit). */
+  connected: boolean
+}
+
+/** Ordres du main à la fenêtre cachée de la voix (renderer/src/voice/voiceEngine.ts). `peer` = l'identité d'un membre. */
+export type VoiceCommand =
+  | { kind: 'start' } // prendre le micro
+  | { kind: 'peer'; peer: string; offer: boolean } // se connecter à ce membre (offer : c'est nous qui écrivons l'offre)
+  | { kind: 'signal'; peer: string; data: VoiceSignal }
+  | { kind: 'drop'; peer: string } // couper la connexion avec ce membre
+  | { kind: 'mute'; muted: boolean }
+  | { kind: 'volume'; peer: string; level: number } // volume de ce membre chez nous (0 à 1)
+  | { kind: 'stop' }
+
+/** Description de connexion WebRTC échangée entre deux PC (offre puis réponse, adresses comprises). */
+export interface VoiceSignal {
+  type: 'offer' | 'answer'
+  sdp: string
+}
+
+/** Nouvelles de la fenêtre cachée de la voix → main. */
+export type VoiceEvent =
+  | { kind: 'signal'; peer: string; data: VoiceSignal }
+  | { kind: 'state'; peer: string; state: 'connected' | 'failed' | 'closed' }
+  | { kind: 'speaking'; me: boolean; peers: string[] } // qui parle en ce moment (identités)
+  | { kind: 'error'; reason: 'microphone' | 'other'; message: string; peer?: string }
+
+/** Ce qu'affiche la petite notification par-dessus le jeu (main/social/partyToast.ts → PartyToast.tsx). */
+export interface PartyToastContent {
+  /** Numéro de la notification (change à chaque nouvelle : l'animation d'arrivée rejoue). */
+  id: number
+  text: string
+  /** 'invite' : invitation en partie vocale (petit son, « maintenir le bouton pour répondre »). */
+  kind: 'info' | 'invite'
+  /** Elle s'en va (animation de sortie). */
+  leaving?: boolean
 }

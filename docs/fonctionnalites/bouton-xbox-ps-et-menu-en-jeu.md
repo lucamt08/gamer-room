@@ -11,7 +11,8 @@ Steam Input, DualSense, XInput, HID, priorité de la manette
 [controllerPriority.ts](../../src/main/controllerPriority.ts) ·
 [gameLauncher.ts](../../src/main/gameLauncher.ts) ·
 [windowManager.ts](../../src/main/windowManager.ts) ·
-[hub.ts](../../src/main/hub.ts)
+[hub.ts](../../src/main/hub.ts) ·
+[PartyPanel.tsx](../../src/renderer/src/party/PartyPanel.tsx)
 
 ## En une phrase
 
@@ -31,8 +32,14 @@ et **figé** pendant que le menu est ouvert. Le menu suit l'[apparence](./appare
 **verre** flottant (il floute l'image du jeu derrière lui), des icônes dans des bulles, et le choix sélectionné mis en
 avant aux couleurs de la palette.
 
-**Hors jeu**, le même panneau s'ouvre par-dessus le hub avec seulement **Volume**, **Sortie du son** et **Fermer le
-menu** (il n'y a ni jeu à reprendre ni à quitter, et rien n'est figé). Ça sert à régler le son sans lancer de jeu.
+La ligne **Partie vocale** ouvre, dans ce même panneau, la page des amis et de la partie vocale (inviter,
+rejoindre, couper son micro, ajouter un ami…) : voir [Amis et partie vocale](./amis-et-partie-vocale.md). Si une
+invitation attend, l'appui long ouvre directement cette page.
+
+**Dans le hub**, le même panneau s'ouvre par-dessus le hub avec **Partie vocale**, **Volume**, **Sortie du son** et
+**Fermer le menu** (il n'y a ni jeu à reprendre ni à quitter, et rien n'est figé). C'est aussi vrai quand le hub a
+été ouvert PENDANT un jeu (appui court) : tant que le hub est à l'écran, c'est le menu du hub, et il ne touche pas
+au jeu ([décision 0023](../decisions/0023-parties-vocales-en-maillage.md)).
 Pendant l'écran de chargement d'un jeu, l'appui long ne fait rien ; si un jeu se lance ou se ferme, le menu se ferme.
 
 ## Comment ça marche
