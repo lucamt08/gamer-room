@@ -153,5 +153,5 @@ et on se parle dans une **partie vocale** jusqu'à 6, façon console. Tout ça *
 
 - À faire : appuyer sur un bouton pour parler, choisir son micro, sauvegarder son identité, un relais TURN de
   secours, répondre à une invitation directement depuis la notification.
-- Le choix de Nostr plutôt qu'un serveur à nous : [décision 0020](../decisions/0020-amis-sans-serveur-par-nostr.md).
+- Le choix de Nostr plutôt qu'un serveur à nous : [décision 0027](../decisions/0027-amis-sans-serveur-par-nostr.md).
 - Discord reste disponible dans [Musique et vocal](./musique-et-vocal.md).

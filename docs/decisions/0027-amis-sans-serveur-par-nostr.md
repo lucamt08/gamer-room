@@ -1,4 +1,4 @@
-# 0020. Amis et partie vocale sans serveur à nous : Nostr pour les messages, WebRTC pour la voix
+# 0027. Amis et partie vocale sans serveur à nous : Nostr pour les messages, WebRTC pour la voix
 
 - **Date :** 06/12/2026
 - **Statut :** Acceptée
