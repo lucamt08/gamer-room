@@ -26,6 +26,7 @@ function writeCssVariables(palette: Palette): void {
   style.setProperty('--accent', palette.accent)
   style.setProperty('--accent-2', palette.accent2)
   style.setProperty('--accent-rgb', hexToRgb(palette.accent).join(', '))
+  style.setProperty('--accent-2-rgb', hexToRgb(palette.accent2).join(', '))
   style.setProperty('--glass-rgb', hexToRgb(palette.glass).join(', '))
 }
 

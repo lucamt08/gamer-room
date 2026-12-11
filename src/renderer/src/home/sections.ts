@@ -1,0 +1,223 @@
+// Les SECTIONS de l'accueil : sous la rangée de jaquettes, des onglets (LB / RB) qui montrent chacun une rangée de
+// tuiles. Tout ce qui était rangé dans des fenêtres et dans le menu est ici, à un geste de la rangée de jeux :
+//  - Nouveautés   : les jeux gratuits Epic, les actus, les promos Steam (une tuile = une carte : elle s'ouvre
+//                   directement), puis « Toutes les nouveautés » ;
+//  - Bibliothèque : « Tous les jeux » et une tuile par bibliothèque (Steam, Installés…) : la page des jeux
+//                   (LibraryPage.tsx), puis rechercher, ajouter, jeux de ce PC, gérer ;
+//  - Musique      : les applis de musique et de vocal (Spotify, Discord…), les radios, YouTube Music, le son ;
+//  - Paramètres   : un onglet des Paramètres par tuile, le son, le plein écran.
+// Pendant une partie (hub ouvert avec le bouton Xbox / PS), une section « Jeu en cours » arrive en premier.
+//
+// Ce fichier dit QUOI afficher (useHomeSections) ; l'affichage est dans TileRow.tsx, la navigation dans App.tsx.
+
+import { useEffect, useMemo, useState, type MutableRefObject } from 'react'
+import type { MediaApp, NewsArticle, NewsFeed, NewsGame } from '@shared/types'
+import type { TileIconName } from './TileIcon'
+import type { SettingsTab } from '../components/SettingsPanel'
+import type { MediaView } from '../components/MediaPanel'
+
+/** Une tuile : une icône (ou une image) et un nom. */
+export interface Tile {
+  /** Unique dans sa section. */
+  id: string
+  label: string
+  /** Petit texte au-dessus du titre (site d'une actu, prix d'une promo…) ou nombre de jeux. */
+  sub?: string
+  icon?: TileIconName
+  /** Image (cartes des Nouveautés). Une tuile avec image est plus large. */
+  image?: string | null
+  /** Tuile éteinte (appli pas installée…) : elle marche quand même. */
+  muted?: boolean
+  run: () => void
+}
+
+export interface Section {
+  id: string
+  label: string
+  tiles: Tile[]
+  /** Texte à la place des tuiles quand il n'y en a pas (pas d'Internet…). */
+  emptyText?: string
+}
+
+/** Ce que les tuiles savent faire (fourni par App.tsx). */
+export interface SectionActions {
+  /** Page « Tous les jeux », sur cette bibliothèque (index dans `libraries`). */
+  openLibraryPage: (libraryIndex: number) => void
+  openSearch: () => void
+  addGame: () => void
+  openPcImport: () => void
+  openManage: () => void
+  /** Fenêtre Nouveautés ; `first` : la carte à ouvrir tout de suite. */
+  openNews: (first?: { game?: NewsGame; article?: NewsArticle }) => void
+  openMedia: (view: MediaView) => void
+  openMediaApp: (app: MediaApp) => void
+  openSound: () => void
+  openSettings: (tab: SettingsTab) => void
+  toggleFullscreen: () => void
+  resumeGame: () => void
+  killGame: () => void
+}
+
+/** Les bibliothèques affichées (nom et nombre de jeux), dans l'ordre des onglets. */
+export interface LibrarySummary {
+  label: string
+  count: number
+}
+
+/** Nombre de cartes de chaque sorte dans « Nouveautés » (la dernière tuile ouvre tout). */
+const NEWS_FREE = 4
+const NEWS_ARTICLES = 8
+const NEWS_DEALS = 6
+
+/** Choisit l'icône d'une bibliothèque d'après son nom. */
+function libraryIcon(index: number, label: string): TileIconName {
+  if (index === 0) return 'grid'
+  if (/récemment|joués|oubliés|jamais/i.test(label)) return 'clock'
+  if (/install/i.test(label)) return 'download'
+  if (/plus joués/i.test(label)) return 'trophy'
+  if (/sans launcher/i.test(label)) return 'pc'
+  return 'store'
+}
+
+/** Prix d'une promo, ex. « -75 % · 4,99€ ». */
+function dealText(game: NewsGame): string {
+  return [game.discountPercent ? `-${game.discountPercent} %` : '', game.price ?? ''].filter(Boolean).join(' · ')
+}
+
+/**
+ * Les sections de l'accueil. `ready` : on les remplit seulement une fois qu'on les regarde (les Nouveautés
+ * demandent Internet : pas au démarrage de l'appli, pendant que tout se charge).
+ */
+export function useHomeSections(
+  ready: boolean,
+  libraries: LibrarySummary[],
+  playing: string | null,
+  /** Ce que font les tuiles (toujours la dernière version, fournie par App.tsx). */
+  actions: MutableRefObject<SectionActions>
+): Section[] {
+  const [news, setNews] = useState<NewsFeed | null>(null)
+  const [newsFailed, setNewsFailed] = useState(false)
+  const [apps, setApps] = useState<MediaApp[]>([])
+
+  useEffect(() => {
+    if (!ready || news) return
+    window.api
+      .getNews(false)
+      .then(setNews)
+      .catch(() => setNewsFailed(true))
+    window.api
+      .mediaApps()
+      .then(setApps)
+      .catch(() => setApps([]))
+  }, [ready, news])
+
+  return useMemo(() => {
+    const sections: Section[] = []
+
+    if (playing) {
+      sections.push({
+        id: 'playing',
+        label: 'Jeu en cours',
+        tiles: [
+          { id: 'resume', label: 'Reprendre', sub: playing, icon: 'resume', run: () => actions.current.resumeGame() },
+          { id: 'kill', label: 'Forcer la fermeture', icon: 'stop', run: () => actions.current.killGame() }
+        ]
+      })
+    }
+
+    const newsTiles: Tile[] = []
+    if (news) {
+      for (const game of news.epicFree.slice(0, NEWS_FREE)) {
+        const now = game.startsAt === null || game.startsAt <= Date.now()
+        newsTiles.push({
+          id: game.id,
+          label: game.name,
+          sub: now ? 'Gratuit sur Epic' : 'Gratuit bientôt sur Epic',
+          image: game.image,
+          run: () => actions.current.openNews({ game })
+        })
+      }
+      for (const article of news.articles.slice(0, NEWS_ARTICLES)) {
+        newsTiles.push({
+          id: article.id,
+          label: article.title,
+          sub: article.source,
+          image: article.image,
+          run: () => actions.current.openNews({ article })
+        })
+      }
+      for (const game of news.steamDeals.slice(0, NEWS_DEALS)) {
+        newsTiles.push({
+          id: game.id,
+          label: game.name,
+          sub: `Promo Steam · ${dealText(game)}`,
+          image: game.image,
+          run: () => actions.current.openNews({ game })
+        })
+      }
+    }
+    if (news || newsFailed) {
+      newsTiles.push({ id: 'all-news', label: 'Toutes les nouveautés', icon: 'news', run: () => actions.current.openNews() })
+    }
+    sections.push({
+      id: 'news',
+      label: 'Nouveautés',
+      tiles: newsTiles,
+      emptyText: 'Chargement des nouveautés…'
+    })
+
+    sections.push({
+      id: 'library',
+      label: 'Bibliothèque',
+      tiles: [
+        ...libraries.map((library, index) => ({
+          id: `library-${index}`,
+          label: library.label,
+          sub: `${library.count} jeu${library.count > 1 ? 'x' : ''}`,
+          icon: libraryIcon(index, library.label),
+          run: () => actions.current.openLibraryPage(index)
+        })),
+        { id: 'search', label: 'Rechercher un jeu', icon: 'search' as const, run: () => actions.current.openSearch() },
+        { id: 'pc', label: 'Jeux de ce PC', icon: 'pc' as const, run: () => actions.current.openPcImport() },
+        { id: 'add', label: 'Ajouter un jeu (.exe)', icon: 'plus' as const, run: () => actions.current.addGame() },
+        { id: 'manage', label: 'Gérer la bibliothèque', icon: 'list' as const, run: () => actions.current.openManage() }
+      ]
+    })
+
+    sections.push({
+      id: 'media',
+      label: 'Musique',
+      tiles: [
+        ...apps.map((app) => ({
+          id: app.id,
+          label: app.name,
+          sub: app.installed ? undefined : 'Pas installé',
+          icon: (app.id === 'discord' ? 'headset' : 'note') as TileIconName,
+          muted: !app.installed,
+          run: () => actions.current.openMediaApp(app)
+        })),
+        { id: 'radios', label: 'Radios', icon: 'radio' as const, run: () => actions.current.openMedia('radios') },
+        { id: 'youtube', label: 'YouTube Music', icon: 'play' as const, run: () => actions.current.openMedia('youtube') },
+        { id: 'media', label: 'Musique et vocal', icon: 'note' as const, run: () => actions.current.openMedia('home') },
+        { id: 'sound', label: 'Sortie du son', icon: 'speaker' as const, run: () => actions.current.openSound() }
+      ]
+    })
+
+    sections.push({
+      id: 'settings',
+      label: 'Paramètres',
+      tiles: [
+        { id: 'general', label: 'Général', icon: 'gear', run: () => actions.current.openSettings('general') },
+        { id: 'appearance', label: 'Apparence', icon: 'palette', run: () => actions.current.openSettings('appearance') },
+        { id: 'gamepad', label: 'Manette', icon: 'pad', run: () => actions.current.openSettings('gamepad') },
+        { id: 'mouse', label: 'Clavier / Souris', icon: 'mouse', run: () => actions.current.openSettings('mouse') },
+        { id: 'libraries', label: 'Bibliothèques', icon: 'shelves', run: () => actions.current.openSettings('libraries') },
+        { id: 'sound', label: 'Sortie du son', icon: 'speaker', run: () => actions.current.openSound() },
+        { id: 'fullscreen', label: 'Plein écran', sub: 'F11', icon: 'fullscreen', run: () => actions.current.toggleFullscreen() }
+      ]
+    })
+
+    return sections
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [news, newsFailed, apps, libraries, playing])
+}

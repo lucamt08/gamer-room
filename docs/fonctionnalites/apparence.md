@@ -55,6 +55,8 @@ lave en 3D**, des fenêtres et des menus en **verre** à travers lesquels on voi
 - **Les boutons** sont des pilules de verre avec un reflet clair en bas. Le gros bouton « Jouer » s'éclaire de la
   couleur de la palette au survol. À la manette, le bouton choisi a un anneau blanc lumineux.
 - **Paramètres → Apparence** :
+  - le **style du hub** : « Gamer Room (original) » (étagère 3D, lampe à lave) ou « Nouvelle DA (test) » (accueil
+    de console, fond dégradé sans lave, voir [L'accueil](./accueil.md)). Le hub se recharge à l'enregistrement ;
   - la **palette** (Braise, Aurore, Ambre, Ardoise), visible tout de suite et gardée avec « Enregistrer » ;
   - le **fond lampe à lave** : Animé, Ralenti, ou Fixe (une image immobile, pour les PC moins puissants).
 - La police est **Outfit**, rangée dans l'appli (elle marche sans Internet).
@@ -138,7 +140,7 @@ l'animation pour se fermer.
 - **Les couleurs de lave doivent être vives** : ce sont elles qui éclairent tout l'écran (et, à travers le verre,
   les fenêtres). Une couleur sombre ou grise donne une lave terne.
 - **Ne jamais écrire une couleur en dur** dans `styles.css` ou un composant. Il faut utiliser `var(--accent)`,
-  `rgba(var(--accent-rgb), …)` ou `rgba(var(--glass-rgb), …)`, sinon la couleur ne suit pas la palette.
+  `rgba(var(--accent-rgb), …)`, `rgba(var(--accent-2-rgb), …)` ou `rgba(var(--glass-rgb), …)`, sinon la couleur ne suit pas la palette.
   Exceptions : les couleurs des marques (étiquettes Steam, Epic…) et le rouge / vert des erreurs et réussites.
 - **La lave coûte de la carte graphique.** Elle est dessinée au plus 60 fois par seconde (`MAX_FPS`), même sur un
   écran 144 / 174 Hz : elle bouge lentement, la différence ne se voit pas, et la carte graphique travaille ~3 fois

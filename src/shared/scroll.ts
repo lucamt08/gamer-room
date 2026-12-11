@@ -13,6 +13,8 @@ export type ScrollSettings = Pick<
   | 'gamepadAcceleration'
   | 'scrollSound'
   | 'scrollSoundVolume'
+  | 'uiSound'
+  | 'uiSoundVolume'
 >
 
 /** Par défaut : vitesse "Moyen" sans accélération (le comportement d'origine), petit clic à volume moyen. */
@@ -24,5 +26,7 @@ export const DEFAULT_SCROLL_SETTINGS: ScrollSettings = {
   gamepadSpeed: 5,
   gamepadAcceleration: false,
   scrollSound: true,
-  scrollSoundVolume: 5
+  scrollSoundVolume: 5,
+  uiSound: true,
+  uiSoundVolume: 5
 }

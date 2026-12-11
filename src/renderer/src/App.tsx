@@ -40,6 +40,7 @@ import { useInputMode } from './input/inputMode'
 import { handleModalNav } from './input/focusNav'
 import { cleanError } from './utils'
 import { playTick } from './sound'
+import { playBack, playConfirm, playDeny, playLaunch, playReturn, setUiSoundVolume } from './uiSounds'
 import LavaBackground from './lava/LavaBackground'
 import LaunchBlack, { useLaunchSteps, type LaunchKind } from './components/LaunchBlack'
 import type { LavaMotion } from './lava/LavaRenderer'
@@ -220,6 +221,7 @@ export default function App() {
   /** Paramètres lus au démarrage ou enregistrés : défilement, bibliothèques et apparence. */
   function applySettings(settings: Settings): void {
     setScroll(settings)
+    setUiSoundVolume(settings.uiSound ? settings.uiSoundVolume / 10 : 0) // sons de l'interface (uiSounds.ts)
     setLibraryIds(settings.libraries)
     applyPalette(settings.palette)
     setLavaMotion(settings.backgroundMotion)
@@ -402,8 +404,10 @@ export default function App() {
           else await window.api.installGame(game.id)
           return
         }
+        playLaunch()
         await window.api.launchGame(game.id)
       } catch (e) {
+        playDeny()
         showToast(cleanError(e), true)
       }
     },
@@ -861,6 +865,19 @@ export default function App() {
     }
   }
 
+  // Sons d'ouverture / de fermeture : une fenêtre (modale), la fiche d'un jeu ou le menu rapide qui s'ouvre =
+  // « valider » ; qui se ferme = « retour ». Si l'un s'ouvre pendant que l'autre se ferme (le menu rapide qui
+  // ouvre les Paramètres), un seul son : « valider ».
+  const layers = [!!modal, detailsOpen, menuFocus !== null]
+  const lastLayers = useRef(layers)
+  useEffect(() => {
+    const before = lastLayers.current
+    lastLayers.current = layers
+    if (layers.some((open, i) => open && !before[i])) playConfirm()
+    else if (layers.some((open, i) => !open && before[i])) playBack()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [!!modal, detailsOpen, menuFocus !== null])
+
   // Fenêtre fermée (ou remplacée) : le clavier virtuel qui la remplissait se ferme aussi
   useEffect(() => {
     closeVirtualKeyboard()
@@ -930,6 +947,7 @@ export default function App() {
   useEffect(() => {
     const lifted = lastCovered.current === true && running.covered === false
     lastCovered.current = running.covered
+    if (lifted) playReturn() // retour au hub après une partie : petit « ding » qui descend
     if (loadingNow) setCardsOut(true)
     else if (lifted) setCardsOut(false)
     else if (resuming) setCardsOut(true) // (« Reprendre » : le retour des cartes à l'envers, voir launchMirror)

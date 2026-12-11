@@ -88,6 +88,7 @@ export default withMermaid(
           text: 'Le hub',
           items: [
             { text: "L'écran de lancement", link: '/fonctionnalites/ecran-de-lancement' },
+            { text: "L'accueil : jeux récents et sections", link: '/fonctionnalites/accueil' },
             { text: "L'étagère 3D", link: '/fonctionnalites/etagere-3d' },
             { text: 'Apparence : lampe à lave, verre, palettes', link: '/fonctionnalites/apparence' },
             { text: 'Bibliothèques (onglets)', link: '/fonctionnalites/bibliotheques' },

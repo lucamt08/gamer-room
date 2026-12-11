@@ -16,12 +16,16 @@ import FlawlessSettings from './FlawlessSettings'
 import LibrarySettings from './LibrarySettings'
 import { WHEEL_LEVELS } from '../input/useWheelScroll'
 import { playTick } from '../sound'
+import { playConfirm, setUiSoundVolume } from '../uiSounds'
 
 interface Props {
   onClose: () => void
   onSaved: (settings: Settings) => void
+  /** Onglet ouvert au départ (tuiles « Paramètres » de l'accueil). Absent = Général. */
+  initialTab?: SettingsTab
 }
 
+export type SettingsTab = 'general' | 'appearance' | 'mouse' | 'gamepad' | 'libraries'
 type Tab = 'general' | 'appearance' | 'mouse' | 'gamepad' | 'libraries'
 
 const TABS: { id: Tab; label: string }[] = [
@@ -32,18 +36,21 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'libraries', label: 'Bibliothèques' }
 ]
 
-const SettingsPanel = forwardRef<HTMLDivElement, Props>(function SettingsPanel({ onClose, onSaved }, ref) {
+const SettingsPanel = forwardRef<HTMLDivElement, Props>(function SettingsPanel({ onClose, onSaved, initialTab }, ref) {
   const [settings, setSettings] = useState<Settings | null>(null)
   const [version, setVersion] = useState('')
-  const [tab, setTab] = useState<Tab>('general')
+  const [tab, setTab] = useState<Tab>(initialTab ?? 'general')
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null)
 
   // Palette enregistrée : remise en place si on ferme sans enregistrer (l'onglet Apparence montre les palettes en vrai)
   const savedPalette = useRef<string | null>(null)
+  // Style du hub enregistré : s'il change, le hub est rechargé pour passer à l'autre DA (voir main.tsx)
+  const savedStyle = useRef<Settings['homeStyle'] | null>(null)
 
   useEffect(() => {
     window.api.getSettings().then((loaded) => {
       savedPalette.current = loaded.palette
+      savedStyle.current = loaded.homeStyle
       setSettings(loaded)
     })
     window.api.getVersion().then(setVersion)
@@ -60,6 +67,10 @@ const SettingsPanel = forwardRef<HTMLDivElement, Props>(function SettingsPanel({
     try {
       const saved = await window.api.saveSettings(settings)
       savedPalette.current = saved.palette
+      if (savedStyle.current && saved.homeStyle !== savedStyle.current) {
+        window.location.reload()
+        return
+      }
       setMessage({ text: 'Paramètres enregistrés ✔' })
       onSaved(saved)
     } catch (e) {
@@ -150,6 +161,35 @@ const SettingsPanel = forwardRef<HTMLDivElement, Props>(function SettingsPanel({
               maxLabel="Fort"
               disabled={!settings.scrollSound}
             />
+            <label className="checkbox">
+              <input
+                type="checkbox"
+                checked={settings.uiSound}
+                onChange={(e) => {
+                  update({ uiSound: e.target.checked })
+                  if (e.target.checked) {
+                    setUiSoundVolume(settings.uiSoundVolume / 10) // (le réglage n'est relu qu'après l'enregistrement)
+                    playConfirm()
+                  }
+                }}
+              />
+              Sons de l'interface (valider, retour, lancement d'un jeu, notifications)
+            </label>
+            <SettingSlider
+              label="Volume des sons de l'interface"
+              min={1}
+              max={10}
+              value={settings.uiSoundVolume}
+              onChange={(uiSoundVolume) => {
+                update({ uiSoundVolume })
+                setUiSoundVolume(uiSoundVolume / 10)
+                playConfirm() // on fait écouter le nouveau volume
+              }}
+              valueText={`${settings.uiSoundVolume} / 10`}
+              minLabel="Doux"
+              maxLabel="Fort"
+              disabled={!settings.uiSound}
+            />
 
             <h3 className="form-section">Temps de jeu</h3>
             <label className="checkbox">
@@ -171,7 +211,12 @@ const SettingsPanel = forwardRef<HTMLDivElement, Props>(function SettingsPanel({
         )}
 
         {tab === 'appearance' && (
-          <AppearanceSettings palette={settings.palette} motion={settings.backgroundMotion} onChange={update} />
+          <AppearanceSettings
+            palette={settings.palette}
+            motion={settings.backgroundMotion}
+            homeStyle={settings.homeStyle}
+            onChange={update}
+          />
         )}
 
         {tab === 'mouse' && (
