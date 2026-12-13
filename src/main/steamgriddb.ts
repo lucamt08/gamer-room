@@ -78,6 +78,15 @@ export async function getGrids(sgdbGameId: number): Promise<SgdbGrid[]> {
 }
 
 /**
+ * La meilleure jaquette CARRÉE d'un jeu SteamGridDB (512x512 ou 1024x1024), ou null.
+ * Pour les tuiles carrées de la DA « Pop » (squareCover.ts).
+ */
+export async function getFirstSquareGrid(sgdbGameId: number): Promise<string | null> {
+  const data = await call<Array<{ url: string }>>(`/grids/game/${sgdbGameId}?dimensions=512x512,1024x1024&types=static`)
+  return data[0]?.url ?? null
+}
+
+/**
  * La première image d'un type (« heroes » = grande image de fond, « logos » = titre du jeu sur fond transparent)
  * d'un jeu SteamGridDB, ou null. Pour l'accueil (gameArt.ts).
  */
@@ -97,7 +106,7 @@ export async function setCover(gameId: string, gridUrl: string, sgdbGameId: numb
 }
 
 /** Cherche un jeu SteamGridDB par son numéro Steam. Renvoie null s'il est inconnu. */
-async function findBySteamId(appId: number): Promise<SgdbGame | null> {
+export async function findBySteamId(appId: number): Promise<SgdbGame | null> {
   try {
     const g = await call<{ id: number; name: string; release_date?: number }>(`/games/steam/${appId}`)
     return { id: g.id, name: g.name, year: g.release_date ? new Date(g.release_date * 1000).getFullYear() : null }

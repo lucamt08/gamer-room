@@ -107,7 +107,8 @@ Pas de base de données : de simples fichiers dans le dossier de l'appli sur cha
 | --- | --- |
 | `library.json` | La liste des jeux ajoutés (nom, .exe, jaquette, temps de jeu…) |
 | `settings.json` | Les paramètres, dont la **clé SteamGridDB** (⚠️ jamais dans Git) |
-| `covers/` | Les jaquettes téléchargées |
+| `covers/` | Les jaquettes téléchargées (et les jaquettes carrées de la DA Pop) |
+| `square-covers.json` | Quelle jaquette carrée va avec quel jeu (DA Pop, `squareCover.ts`) |
 | `game-info/` | Les fiches de jeux gardées 7 jours (Steam, Wikipédia) |
 
 ::: danger Piège : Claude installé depuis le Microsoft Store

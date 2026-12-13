@@ -7,7 +7,8 @@
 // theme/look.ts) :
 //  - Nouvelle DA : la jaquette au milieu, sur le dégradé de la palette ;
 //  - Cinéma : la jaquette floutée sur tout l'écran, les poussières, et le nom en grand en bas à gauche ;
-//  - Pop : le fond uni de la DA, la tuile carrée du jeu au milieu dans son cadre qui tourne, trois points qui sautent.
+//  - Pop : le fond uni de la DA, la tuile carrée du jeu au milieu dans son cadre qui tourne, trois points qui sautent
+//    (la même image que sur l'accueil : PopCover.tsx).
 // Les textes et les boutons sont ceux de LoadingScreen.tsx (phaseText) : mêmes étapes, mêmes mots.
 import type { Game, RunningState } from '@shared/types'
 import type { Look } from '../theme/look'
@@ -15,6 +16,7 @@ import CinemaDust from '../cinema/CinemaDust'
 import LaunchBackdrop from './LaunchBackdrop'
 import { ControlKey } from './ControlHints'
 import { phaseText } from './LoadingScreen'
+import PopCover from '../pop/PopCover'
 
 interface Props {
   look: Look
@@ -65,7 +67,13 @@ export default function DaLoadingScreen({
 
       <div className="da-loading-content">
         <div className="da-loading-cover">
-          {coverUrl ? <img src={coverUrl} alt="" draggable={false} /> : <span>{game?.name.charAt(0) ?? '?'}</span>}
+          {look.style === 'pop' && game?.coverFile ? (
+            <PopCover game={game} />
+          ) : coverUrl ? (
+            <img src={coverUrl} alt="" draggable={false} />
+          ) : (
+            <span>{game?.name.charAt(0) ?? '?'}</span>
+          )}
         </div>
         <div className="da-loading-info">
           <h2 className="da-loading-title">{game?.name ?? 'Gamer Room'}</h2>

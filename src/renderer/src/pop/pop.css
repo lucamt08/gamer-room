@@ -127,15 +127,8 @@
 .pop-tile:hover .pop-tile-face {
   filter: brightness(1.1);
 }
-.pop-tile-face img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  /* (une jaquette est en hauteur : on garde le haut, là où sont le titre et les visages) */
-  object-fit: cover;
-  object-position: center 14%;
-}
-.pop-tile-missing img {
+/* (l'image elle-même : PopCover.tsx et popCover.css) */
+.pop-tile-missing .pop-cover {
   filter: saturate(0.5) brightness(0.72);
 }
 .pop-tile-name {

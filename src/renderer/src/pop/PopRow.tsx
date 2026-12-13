@@ -1,4 +1,5 @@
 // La rangée de jeux de la DA « Pop » : de grandes tuiles carrées aux coins ronds, au milieu de l'écran.
+//  - l'image de chaque tuile : PopCover.tsx (jaquette carrée, ou jaquette entière sur fond flou) ;
 //  - le nom du jeu choisi s'écrit AU-DESSUS de sa tuile, et un cadre aux couleurs qui tournent l'entoure ;
 //  - c'est le CADRE qui se déplace de tuile en tuile : la rangée ne glisse que quand il arrive au bord, et elle
 //    dépasse un peu avant de se poser (un petit rebond, réglé dans pop.css) ;
@@ -10,7 +11,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Game, InstallProgress } from '@shared/types'
 import type { EdgeBump } from '../home/homeProps'
 import TileIcon from '../home/TileIcon'
-import { coverUrl } from '../home/useShowcase'
+import PopCover from './PopCover'
 
 /** En dessous de ce nombre de jeux, des cases vides complètent la rangée. */
 const MIN_TILES = 5
@@ -78,7 +79,6 @@ export default function PopRow({ games, focus, anchor, playingId, installProgres
     <div className="pop-row" ref={box}>
       <div ref={track} className="pop-row-track" style={{ transform: `translateX(${-shift}px)` }}>
         {games.map((game, index) => {
-          const url = coverUrl(game)
           const installPercent = installProgress[game.id]
           const state =
             game.id === playingId
@@ -102,11 +102,7 @@ export default function PopRow({ games, focus, anchor, playingId, installProgres
             >
               <span className="pop-tile-label">{game.name}</span>
               <span className="pop-tile-face">
-                {url ? (
-                  <img src={url} alt="" loading="lazy" draggable={false} />
-                ) : (
-                  <span className="pop-tile-name">{game.name}</span>
-                )}
+                <PopCover game={game} lazy />
               </span>
               {state && <span className="pop-tile-state">{state}</span>}
             </button>

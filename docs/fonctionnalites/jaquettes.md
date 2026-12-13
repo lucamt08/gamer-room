@@ -8,6 +8,7 @@ faute de frappe, abréviation, cover://, cache des images
 [coverCatchUp.ts](../../src/main/coverCatchUp.ts) ·
 [gameNames.ts](../../src/main/gameNames.ts) ·
 [covers.ts](../../src/main/covers.ts) ·
+[squareCover.ts](../../src/main/squareCover.ts) ·
 [CoverPicker.tsx](../../src/renderer/src/components/CoverPicker.tsx) ·
 [settings.ts](../../src/main/settings.ts)
 
@@ -94,6 +95,8 @@ Pour la sécurité, l'interface n'a pas le droit de lire les fichiers du disque 
 - **Clé refusée (erreur 401)** : la clé est fausse ou a été changée sur le site.
 - Un jeu qui porte le nom de son **launcher** (« Longshot ») est recherché avec les noms du vrai jeu d'abord.
 - Le nom officiel n'est appliqué que si le résultat est **sûr**. Sinon, c'est le joueur qui choisit.
+- **Jaquettes carrées** : la DA « Pop » a des tuiles carrées. Pour elles, `squareCover.ts` télécharge EN PLUS une
+  jaquette carrée du même jeu SteamGridDB, si elle existe (détails : [DA Cinéma et Pop](./da-cinema-et-pop.md)).
 
 ## Pour aller plus loin
 

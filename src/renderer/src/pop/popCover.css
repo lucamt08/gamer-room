@@ -1,0 +1,79 @@
+/* L'image d'une tuile carrée de la DA « Pop » (PopCover.tsx) : jaquette carrée, ou jaquette entière sur fond flou */
+
+.da-pop .pop-cover {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: inherit;
+}
+.da-pop .pop-cover img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  animation: pop-cover-in 0.25s ease-out;
+}
+@keyframes pop-cover-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* 1. La jaquette carrée remplit la tuile */
+.da-pop .pop-cover-square {
+  object-fit: cover;
+}
+
+/* 2. Pas de jaquette carrée : la grande image de fond du jeu (en largeur), recadrée en carré… */
+.da-pop .pop-cover-hero {
+  object-fit: cover;
+  object-position: center 30%;
+}
+/* … assombrie vers le bas, pour que le logo se détache sur n'importe quelle image… */
+.da-pop .pop-cover-poster::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, transparent 35%, rgba(0, 0, 0, 0.55));
+}
+/* … et le logo du jeu posé dessus, dans le bas de la tuile */
+.da-pop .pop-cover img.pop-cover-logo {
+  z-index: 1;
+  inset: 40% 10% 9%;
+  width: 80%;
+  height: 51%;
+  object-fit: contain;
+  object-position: center bottom;
+  filter: drop-shadow(0 0.4vh 1.2vh rgba(0, 0, 0, 0.6));
+}
+/* (pas de logo : le nom du jeu écrit à sa place) */
+.da-pop .pop-cover-title {
+  position: absolute;
+  z-index: 1;
+  left: 8%;
+  right: 8%;
+  bottom: 8%;
+  /* (blanc voulu : posé sur l'image assombrie, jamais sur le fond de la DA, même le fond blanc) */
+  color: #fff;
+  font-size: clamp(14px, 2.6vh, 28px);
+  font-weight: 700;
+  line-height: 1.15;
+  text-align: center;
+  text-shadow: 0 0.3vh 1vh rgba(0, 0, 0, 0.7);
+}
+
+/* 3. Pas d'image de fond non plus : la jaquette, agrandie et floutée, sert de fond… */
+.da-pop .pop-cover-blur {
+  object-fit: cover;
+  /* (agrandie un peu : sinon le flou laisse un bord transparent tout autour) */
+  transform: scale(1.25);
+  filter: blur(2.2vh) saturate(1.3) brightness(0.75);
+}
+/* … et la jaquette entière est posée au milieu, avec une petite ombre pour la détacher du fond */
+.da-pop .pop-cover-whole {
+  object-fit: contain;
+  filter: drop-shadow(0 0.6vh 1.6vh rgba(0, 0, 0, 0.45));
+}
