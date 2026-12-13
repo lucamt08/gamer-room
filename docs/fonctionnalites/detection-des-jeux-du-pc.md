@@ -8,6 +8,8 @@ Riot, jeux sans launcher, .exe, détective, note, à vérifier, dossier de jeux
 [pcGameDetect.ts](../../src/main/pcGames/pcGameDetect.ts) ·
 [mainExe.ts](../../src/main/pcGames/mainExe.ts) ·
 [epicGames.ts](../../src/main/pcGames/epicGames.ts) ·
+[epicSources.ts](../../src/main/pcGames/epicSources.ts) ·
+[epicInstalls.ts](../../src/main/pcGames/epicInstalls.ts) ·
 [battleNetGames.ts](../../src/main/pcGames/battleNetGames.ts) ·
 [gogGames.ts](../../src/main/pcGames/gogGames.ts) ·
 [riotGames.ts](../../src/main/pcGames/riotGames.ts) ·
@@ -81,7 +83,7 @@ et sans se connecter à aucun compte**. Chaque launcher a sa propre façon de ra
 | Launcher | Où il note ses jeux installés | Jeux pas installés | Fichier |
 | --- | --- | --- | --- |
 | **Steam** | Un fichier `appmanifest_<numéro>.acf` par jeu, dans chaque bibliothèque Steam | Le cache de Steam (`appinfo.vdf`, fichier binaire, + `librarycache`) | [steamLibrary.ts](../../src/main/steamLibrary.ts), [steamAppInfo.ts](../../src/main/steamAppInfo.ts) |
-| **Epic Games** | Un fichier `.item` (du JSON) par jeu dans `ProgramData\Epic\…\Manifests` | Le cache `catcache.bin` (du JSON caché en Base64) | [epicGames.ts](../../src/main/pcGames/epicGames.ts) |
+| **Epic Games** | Ancien launcher : un fichier `.item` (du JSON) par jeu dans `ProgramData\Epic\…\Manifests`. Nouveau launcher : `installations.jsonl` dans `%LOCALAPPDATA%\com.epicgames.eglv2`. Les deux sont lus | Ancien : `catcache.bin` (du JSON caché en Base64). Nouveau : `cache\prod\catalog-cache.json`. Les deux sont lus | [epicSources.ts](../../src/main/pcGames/epicSources.ts), [epicGames.ts](../../src/main/pcGames/epicGames.ts) |
 | **Battle.net** | `product.db`, un fichier binaire au format [protobuf](../glossaire.md#protobuf) | Une liste écrite à la main (`CATALOG`) : jeux gratuits et jeux déjà installés un jour | [battleNetGames.ts](../../src/main/pcGames/battleNetGames.ts) |
 | **GOG** | Le [registre Windows](../glossaire.md#registre-windows) (`HKLM\…\GOG.com\Games`) | — | [gogGames.ts](../../src/main/pcGames/gogGames.ts) |
 | **Riot Games** | Des fichiers `.yaml` dans `ProgramData\Riot Games\Metadata` + le registre | Tous (les jeux Riot sont gratuits) | [riotGames.ts](../../src/main/pcGames/riotGames.ts) |
@@ -175,6 +177,21 @@ leur dossier est calculée en arrière-plan et les jaquettes sont cherchées che
   attendant chaque réponse). Ce n'est pas grave pour une action ponctuelle lancée par le joueur, mais il ne faut
   **jamais** l'appeler dans un suivi qui tourne en boucle (voir `CLAUDE.md`, « Processus principal = souris et
   clavier »).
+- **Un launcher qui change l'endroit où il note ses jeux.** C'est arrivé avec le nouveau launcher d'Epic
+  (décembre 2026) : il a **vidé** le dossier `Manifests` et note tout ailleurs. Gamer Room ne lisait que l'ancien
+  endroit : tous les jeux Epic sont passés « Non installé » d'un coup, alors que rien n'avait été désinstallé. Deux
+  protections depuis :
+  1. [epicSources.ts](../../src/main/pcGames/epicSources.ts) lit **tous les endroits connus** et réunit ce qu'il y
+     trouve. Un endroit absent ou vide ne « vide » jamais la liste. Epic change encore ? On y ajoute une lecture.
+  2. **Filet de sécurité** ([epicInstalls.ts](../../src/main/pcGames/epicInstalls.ts), `stillOnDisk`) : un jeu
+     qu'Epic ne liste plus mais dont le **dossier et le .exe sont toujours sur le disque** reste « installé » (une
+     ligne dans le journal le signale). Un jeu vraiment désinstallé n'a plus son dossier : lui repasse bien en
+     « Non installé ».
+
+  Le nouveau fichier ne donne pas le **nom** du jeu ni s'il s'agit d'un jeu ou d'un logiciel : c'est le catalogue
+  qui le dit. Il indique aussi `FortniteBootstrapper.exe` au lieu de `FortniteLauncher.exe` : un petit programme
+  qui démarre le vrai jeu, jamais retenu comme « le jeu » (`STARTER_EXE`). Les fichiers du **compte** du nouveau
+  launcher (dossier `auth`) ne sont jamais lus.
 - **Epic, jeux pas installés** : la liste vient d'un cache qu'Epic met à jour quand on ouvre son launcher. Un jeu
   acheté récemment n'apparaît qu'après avoir ouvert Epic au moins une fois.
 - **Battle.net** ne garde pas sur le PC la liste des jeux achetés : seulement les jeux installés. D'où la liste

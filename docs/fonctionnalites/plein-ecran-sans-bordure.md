@@ -48,6 +48,23 @@ devant (15 s maximum).
 - Le jeu continue d'être surveillé 5 s : s'il remet sa bordure, on recommence.
 - Le menu en jeu a un bouton **« Remettre en plein écran »** pour les jeux qui se redimensionnent plus tard.
 
+### Laisser le jeu poser sa fenêtre d'abord
+
+Beaucoup de jeux ouvrent une fenêtre **provisoire** (petite, avec un bord), puis passent **eux-mêmes** en plein
+écran une ou deux secondes après. Gamer Room ne touche donc à la fenêtre d'un jeu qu'une fois qu'elle n'a **plus
+bougé** (place, taille, style) depuis 2,5 s (`WINDOW_SETTLE_MS`, [gameLauncher.ts](../../src/main/gameLauncher.ts) ;
+12 s au plus pour une fenêtre qui bouge sans arrêt). Pendant ce temps, l'écran de chargement reste devant.
+
+- Le jeu s'est mis en plein écran tout seul : il n'y a rien à faire, Gamer Room ne lui change rien.
+- Il est resté dans sa fenêtre : le plein écran sans bordure est appliqué, comme avant.
+
+::: warning Pourquoi (Metro 2033 Redux)
+Avant, le style de la fenêtre était changé dès son arrivée, en plein pendant que le jeu préparait son propre plein
+écran. Metro 2033 Redux plantait 10 à 20 secondes plus tard, à **chaque** lancement (erreur de `metro.exe` dans
+le journal de Windows), alors qu'il tournait bien lancé depuis Epic. Essai fait : option « plein écran forcé »
+décochée, plus de plantage. Et le joueur voyait la fenêtre provisoire grandir, avec un bord blanc en haut.
+:::
+
 ## Pièges et choses à savoir
 
 - **Ça dépend des jeux** : plein écran exclusif, anti-triche, jeux qui se redimensionnent eux-mêmes… Chaque jeu

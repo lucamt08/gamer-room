@@ -163,6 +163,7 @@ export default withMermaid(
             { text: '0025 · Rideau et fonds par DA', link: '/decisions/0025-rideau-et-fond-par-da' },
             { text: '0026 · Étagère et lave liées', link: '/decisions/0026-etagere-et-lave-liees' },
             { text: '0028 · Robot testeur et faux jeux', link: '/decisions/0028-robot-testeur-avec-de-faux-jeux' },
+            { text: '0029 · Emprunter les fenêtres appelées', link: '/decisions/0029-emprunter-les-fenetres-appelees' },
             { text: 'Modèle de fiche', link: '/decisions/modele' }
           ]
         },

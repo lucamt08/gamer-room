@@ -108,6 +108,15 @@ flowchart TD
     H -- non --> A
 ```
 
+### Et si le launcher appelle un autre programme ?
+
+Une page de connexion ouverte dans le **navigateur** (Epic déconnecté), l'appli d'un autre magasin… Pendant un
+lancement, Gamer Room verrouille la main : cette fenêtre s'ouvrait donc **derrière** l'écran de chargement, et on
+attendait sans rien voir. Windows la fait alors **clignoter** dans la barre des tâches : c'est ce signe que Gamer
+Room écoute (`showSummonedOnLoadingScreen`, appelé par `watchForBlockers`) pour la montrer dans le panneau de l'écran
+de chargement. Échap / B revient à l'écran de chargement ; la fenêtre est remise à sa place, jamais fermée.
+Détails : [Panneau des fenêtres](./panneau-des-fenetres.md) (« Une fenêtre appelée par le launcher »).
+
 ## Pièges et choses à savoir
 
 - Un jeu lancé **en administrateur** : Windows refuse de mettre sa boîte de dialogue « toujours au-dessus ».

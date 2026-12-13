@@ -128,6 +128,8 @@ export function analyse(allFrames, from = 0, to = Infinity) {
     jeu: episodes(frames, (f) => f.r > 0.02, (f) => f.r),
     launcher: episodes(frames, (f) => f.bl > 0.01, (f) => f.bl),
     accueil: episodes(frames, (f) => f.o > 0.005, (f) => f.o),
+    // (jaune : la fenêtre d'un autre programme, appelée par un faux launcher, voir « --page » de FauxJeu.cs)
+    page: episodes(frames, (f) => (f.pg ?? 0) > 0.02, (f) => f.pg ?? 0),
     // (écran presque tout blanc : la fenêtre d'un jeu qui n'a encore rien dessiné)
     blanc: episodes(frames, (f) => f.w > 0.9, (f) => f.w),
     noir: episodes(frames, (f) => f.n > 0.95, (f) => f.n),

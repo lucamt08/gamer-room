@@ -22,58 +22,15 @@ import {
   typeText
 } from '../input/virtualKeyboard'
 import { moveFocus } from '../input/focusNav'
-import PadGlyph, { type PadGlyphName } from './PadGlyph'
+import PadGlyph from './PadGlyph'
+import { keyAt, keyboardRows, keyCenter, type KeyboardKey, type KeyboardPage, type KeyboardShift } from '@shared/keyboardLayout'
 import ControlHints from './ControlHints'
 
-/** Une touche. `width` en « largeurs de touche » (chaque rangée fait 10). */
-interface Key {
-  label: string
-  /** Texte tapé (touches de lettres) ; sinon `action`. */
-  text?: string
-  action?: 'shift' | 'backspace' | 'space' | 'left' | 'right' | 'page' | 'ok'
-  width: number
-  /** Bouton de la manette qui fait la même chose, dessiné en petit sur la touche (ex. bouton de gauche sur ⌫). */
-  pad?: PadGlyphName
-}
-
-type Page = 'letters' | 'symbols'
-type Shift = 'off' | 'once' | 'locked'
-
-/** Transforme "abc" en touches de lettres. */
-const chars = (text: string): Key[] => [...text].map((c) => ({ label: c, text: c, width: 1 }))
-
-function rowsFor(page: Page): Key[][] {
-  const bottom: Key[] = [
-    { label: page === 'letters' ? '?123' : 'ABC', action: 'page', width: 1.5, pad: 'lt' },
-    { label: '←', action: 'left', width: 1, pad: 'lb' },
-    { label: 'Espace', action: 'space', width: 4, pad: 'face-up' },
-    { label: '→', action: 'right', width: 1, pad: 'rb' },
-    { label: 'OK', action: 'ok', width: 2.5, pad: 'menu' }
-  ]
-  const shift: Key = { label: '⇧', action: 'shift', width: 1.5, pad: 'rt' }
-  const erase: Key = { label: '⌫', action: 'backspace', width: 1.5, pad: 'face-left' }
-  if (page === 'letters') {
-    return [chars('1234567890'), chars('qwertyuiop'), chars("asdfghjkl'"), [shift, ...chars('zxcvbnm'), erase], bottom]
-  }
-  return [chars('1234567890'), chars('@#&_-+()/:'), chars('éèàçùê!?.,'), [shift, ...chars(';"%*=~€'), erase], bottom]
-}
-
-/** Centre d'une touche (en largeurs de touche depuis la gauche de sa rangée). */
-function keyCenter(row: Key[], col: number): number {
-  let x = 0
-  for (let i = 0; i < col; i++) x += row[i].width
-  return x + row[col].width / 2
-}
-
-/** La touche d'une rangée qui se trouve sous la position `x`. */
-function keyAt(row: Key[], x: number): number {
-  let left = 0
-  for (let i = 0; i < row.length; i++) {
-    if (x < left + row[i].width) return i
-    left += row[i].width
-  }
-  return row.length - 1
-}
+// (Les touches et leur disposition : shared/keyboardLayout.ts, communes avec le clavier du panneau des fenêtres)
+type Key = KeyboardKey
+type Page = KeyboardPage
+type Shift = KeyboardShift
+const rowsFor = (page: Page): Key[][] => keyboardRows(page, 'field')
 
 /** Ce qu'on affiche comme titre au-dessus du texte : le nom du champ. */
 function fieldLabel(input: HTMLInputElement): string {

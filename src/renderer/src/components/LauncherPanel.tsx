@@ -152,7 +152,10 @@ export default function LauncherPanel({ state, closing = false }: Props) {
                 <span className="launcher-waiting-icon">
                   <StoreIcon />
                 </span>
-                <p className="hint">Ouverture de {state.store}…</p>
+                {/* Le launcher s'est fermé pour se mettre à jour : on attend sa nouvelle fenêtre (launcherEmbed.ts) */}
+                <p className="hint">
+                  {state.restarting ? `${state.store} redémarre (une mise à jour, sûrement)…` : `Ouverture de ${state.store}…`}
+                </p>
               </div>
             )}
           </div>
@@ -172,12 +175,27 @@ const WAITING_HEADER_CSS = 50
  */
 const SLOT_MARGIN_CSS = 300
 
+/** « à Steam », « au magasin » : le nom du programme après « Revenir » (un nom qui commence par « Le » : « au »). */
+function backTo(store: string): string {
+  return /^le /i.test(store) ? `au ${store.slice(3)}` : `à ${store}`
+}
+
 /** L'icône « magasin » quand on n'a pas celle du programme */
 function StoreIcon() {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
       <path d="M4 7h16l-1.2 11.2a2 2 0 0 1-2 1.8H7.2a2 2 0 0 1-2-1.8L4 7z" />
       <path d="M9 7V5.5a3 3 0 0 1 6 0V7" />
+    </svg>
+  )
+}
+
+/** L'enveloppe de « Mes mails » */
+function MailIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="3" y="5" width="18" height="14" rx="3" />
+      <path d="M4 8l8 6 8-6" />
     </svg>
   )
 }
@@ -203,13 +221,16 @@ function TileIcon({ name }: { name: string }) {
 
 /**
  * Sous la fenêtre : ses boutons en grosses tuiles de verre (lus dans la fenêtre, voir main/panelGamepad.ts :
- * la croix en choisit un, A appuie, ou un clic), « Ouvrir à part », puis l'aide de la manette. Sans manette,
+ * la croix en choisit un, A appuie, ou un clic), « Mes mails », « Ouvrir à part », puis l'aide de la manette.
+ * Quand Gamer Room pose une question (« Où sont tes mails ? », `pad.choice`), les tuiles sont ses réponses. Sans manette,
  * le rappel que c'est la vraie fenêtre du programme. La rangée de tuiles a une hauteur fixe : la fenêtre ne
  * bouge pas quand des boutons apparaissent.
  */
 function PadFooter({ pad, state }: { pad: PanelPadState | null; state: LauncherPanelState }) {
   const choosing = !!pad && pad.connected && pad.mode === 'buttons'
   const buttons = pad?.buttons ?? []
+  /** Question de Gamer Room en cours (son titre) : les tuiles sont ses réponses, rien d'autre à côté */
+  const asking = pad?.choice ?? null
   return (
     <footer className="launcher-pad">
       <div className="launcher-pad-buttons">
@@ -219,12 +240,24 @@ function PadFooter({ pad, state }: { pad: PanelPadState | null; state: LauncherP
             className={`launcher-tile${choosing && index === pad!.selected ? ' selected' : ''}`}
             onClick={() => window.api.pressLauncherPanelButton(index)}
           >
-            <TileIcon name={name} />
+            {asking ? <MailIcon /> : <TileIcon name={name} />}
             <span>{name}</span>
             {choosing && index === pad!.selected && <PadGlyph name="face-down" size={16} />}
           </button>
         ))}
-        {state.canDetach && state.phase === 'embedded' && (
+        {/* « Mes mails » : un code reçu par mail pendant une connexion se lit ici, sans quitter Gamer Room
+            (main/panelMail.ts). La boîte mail s'ouvre dans le navigateur du joueur, montrée dans ce panneau. */}
+        {!asking && state.shown && (
+          <button
+            className="launcher-tile"
+            onClick={() => window.api.openLauncherPanelMail()}
+            title="Lire un code reçu par mail, sans quitter Gamer Room"
+          >
+            <MailIcon />
+            <span>Mes mails</span>
+          </button>
+        )}
+        {!asking && state.canDetach && state.phase === 'embedded' && (
           <button
             className="launcher-tile"
             onClick={() => window.api.closeLauncherPanel(true)}
@@ -238,7 +271,33 @@ function PadFooter({ pad, state }: { pad: PanelPadState | null; state: LauncherP
           </button>
         )}
       </div>
-      {pad?.connected ? (
+      {asking ? (
+        // Question de Gamer Room : la manette choisit une réponse (ou un clic sur une tuile)
+        <p className="launcher-pad-help">
+          <span className="active">{asking}</span>
+          {pad?.connected ? (
+            <>
+              <span>
+                <PadGlyph name="dpad" size={18} /> Choisir
+                <PadGlyph name="face-down" size={18} /> Valider
+              </span>
+              <span>
+                <PadGlyph name="face-right" size={18} /> Annuler
+              </span>
+            </>
+          ) : (
+            <span>Clique sur ta messagerie</span>
+          )}
+          <span>Ça se change dans Paramètres → Général. Gamer Room ne lit jamais tes mails.</span>
+        </p>
+      ) : pad?.connected && pad.keyboard ? (
+        // Clavier virtuel ouvert (main/panelKeyboard.ts) : la manette écrit, elle ne vise plus ; il a sa propre aide
+        <p className="launcher-pad-help">
+          <span className="active">
+            <PadGlyph name="face-right" size={18} /> Fermer le clavier pour viser à nouveau
+          </span>
+        </p>
+      ) : pad?.connected ? (
         <p className="launcher-pad-help">
           {/* (icônes de la manette, le bouton à presser allumé : PadGlyph.tsx) */}
           <span className={pad.mode === 'mouse' ? 'active' : ''}>
@@ -254,13 +313,31 @@ function PadFooter({ pad, state }: { pad: PanelPadState | null; state: LauncherP
             <PadGlyph name="stick-right" size={18} /> Défiler
           </span>
           <span>
-            <PadGlyph name="face-right" size={18} /> {pad.canClose ? 'Fermer' : 'Annuler'}
+            {/* Écrire dans la fenêtre (identifiant, code…) : cliquer dans la zone de texte, puis ce bouton */}
+            <PadGlyph name="face-up" size={18} /> Clavier
+          </span>
+          <span>
+            {/* Un code reçu par mail : la boîte mail s'ouvre dans le panneau, B ramène ici */}
+            <PadGlyph name="menu" size={18} /> Mes mails
+          </span>
+          <span>
+            <PadGlyph name="face-right" size={18} /> {state.summoned ? `Revenir ${backTo(state.store)}` : pad.canClose ? 'Fermer' : 'Annuler'}
           </span>
         </p>
       ) : (
         <p className="launcher-pad-help">
-          C'est la vraie fenêtre de {state.store} : ce que tu y tapes (identifiant, mot de passe) va directement à{' '}
-          {state.store}, Gamer Room ne le voit pas.
+          {state.summoned ? (
+            // (Fenêtre d'un autre programme, appelée par le launcher : main/summonedWindows.ts)
+            <>
+              {state.store} a ouvert cette fenêtre pour toi. Gamer Room ne voit pas ce que tu y tapes, et la remettra à
+              sa place sans la fermer. <ControlKey pad="face-right" keyName="Échap" /> Revenir {backTo(state.store)}
+            </>
+          ) : (
+            <>
+              C'est la vraie fenêtre de {state.store} : ce que tu y tapes (identifiant, mot de passe) va directement à{' '}
+              {state.store}, Gamer Room ne le voit pas. À la manette, un clavier s'ouvre pour y écrire.
+            </>
+          )}
         </p>
       )}
     </footer>

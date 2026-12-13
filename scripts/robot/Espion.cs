@@ -3,7 +3,7 @@
 // Il regarde l'écran environ 60 fois par seconde pendant un test et note, pour chaque image :
 //  - v  : part de VERT vif   = le fond témoin (FauxJeu --temoin) → on voit « derrière » Gamer Room (le bureau) ;
 //  - vv : part de vert voilé = le fond témoin vu à travers une fenêtre à moitié transparente ;
-//  - r  : part de ROSE vif   = la fenêtre d'un faux jeu ; bl : part de BLEU = un faux launcher ; o : CYAN = un faux
+//  - r  : part de ROSE vif   = la fenêtre d'un faux jeu ; bl : part de BLEU = un faux launcher ; pg : JAUNE = la fausse page d'un autre programme ; o : CYAN = un faux
 //         écran d'accueil ;
 //  - n  : part de noir ; l : lumière moyenne ; d : différence avec l'image d'avant (un saut = un flash) ;
 //  - b  : part de vert sur les 4 bords de l'écran (une ligne d'1 pixel ne se voit pas dans l'image réduite).
@@ -176,7 +176,7 @@ static class Espion
                     int row = ((y * 2 + 1) * screenH / (H * 2)) * screenW;
                     for (int x = 0; x < W; x++) pixels[y * W + x] = Marshal.ReadInt32(bits, (row + (x * 2 + 1) * screenW / (W * 2)) * 4);
                 }
-                int green = 0, veiled = 0, pink = 0, black = 0, blue = 0, cyan = 0, white = 0; long light = 0, diff = 0;
+                int green = 0, veiled = 0, pink = 0, black = 0, blue = 0, cyan = 0, white = 0, yellow = 0; long light = 0, diff = 0;
                 for (int i = 0; i < pixels.Length; i++)
                 {
                     int p = pixels[i];
@@ -186,6 +186,7 @@ static class Espion
                     if (r > 200 && b > 200 && g < 60) pink++;
                     if (r < 30 && g > 70 && g < 110 && b > 180) blue++;
                     if (r < 40 && g > 215 && b > 215) cyan++; // (cyan : le faux écran d'accueil)
+                    if (r > 235 && g > 225 && b < 50) yellow++; // (jaune : la fausse page d'un autre programme ; pas orange, la lave en contient)
                     if (r < 10 && g < 10 && b < 10) black++;
                     if (r > 250 && g > 250 && b > 250) white++; // (blanc pur : une fenêtre pas encore dessinée)
                     int lum = (r * 3 + g * 6 + b) / 10;
@@ -216,6 +217,7 @@ static class Espion
                     .Append(",\"vv\":").Append(vv.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture))
                     .Append(",\"r\":").Append((pink / total).ToString("0.####", System.Globalization.CultureInfo.InvariantCulture))
                     .Append(",\"bl\":").Append((blue / total).ToString("0.####", System.Globalization.CultureInfo.InvariantCulture))
+                    .Append(",\"pg\":").Append((yellow / total).ToString("0.####", System.Globalization.CultureInfo.InvariantCulture))
                     .Append(",\"o\":").Append((cyan / total).ToString("0.####", System.Globalization.CultureInfo.InvariantCulture))
                     .Append(",\"n\":").Append((black / total).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture))
                     .Append(",\"w\":").Append((white / total).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture))

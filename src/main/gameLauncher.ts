@@ -49,6 +49,7 @@ import {
   closeLauncherPanelOn,
   isPanelOpen,
   isPanelWindow,
+  showSummonedOnLoadingScreen,
   showWindowOnLoadingScreen
 } from './launcherEmbed'
 import { setGameTray } from './background'
@@ -77,6 +78,15 @@ const SEARCH_TIMEOUT = 30_000 // jeu "normal" : on cherche la fenêtre pendant 3
 const SEARCH_TIMEOUT_LONG = 5 * 60_000 // launcher ou Steam : 5 min (le temps de cliquer sur Jouer, des mises à jour…)
 const WINDOW_SEARCH_INTERVAL = 500 // toutes les 0,5 s
 const WINDOW_STABLE_DELAY = 5_000 // une fois en plein écran, on surveille encore 5 s
+/**
+ * Plein écran forcé : on ne touche à la fenêtre d'un jeu qu'une fois qu'elle n'a plus bougé (place, taille, style)
+ * depuis ce temps. Beaucoup de jeux ouvrent d'abord une fenêtre provisoire, puis passent EUX-MÊMES en plein écran
+ * une ou deux secondes après. Changer son style à ce moment-là fait planter certains jeux (Metro 2033 Redux :
+ * erreur de metro.exe 10 à 20 s plus tard, à chaque lancement), et le joueur voyait la fenêtre grandir.
+ */
+const WINDOW_SETTLE_MS = 2_500
+/** … mais jamais plus longtemps que ça (un jeu dont la fenêtre bouge sans arrêt) */
+const WINDOW_SETTLE_MAX = 12_000
 const PROCESS_CHECK_INTERVAL = 1_000 // on vérifie que le jeu tourne toutes les secondes
 const MIN_LOADING_TIME = 1_500 // l'écran de chargement reste au moins 1,5 s (évite un clignotement)
 const LAUNCHER_CLOSED_DELAY = 15 // launcher fermé sans lancer le jeu : on abandonne après 15 s
@@ -141,6 +151,8 @@ interface Session {
   searchDone: boolean
   startedAt: number
   phase: Phase
+  /** Plein écran forcé : la fenêtre du jeu est encore en train de se poser (voir WINDOW_SETTLE_MS) : le rideau attend */
+  windowSettling?: boolean
   /** Le rideau s'est-il déjà levé sur le jeu (voir revealGame) ? */
   gameRevealed: boolean
   /** Chemins des .exe déjà lus (lire le chemin d'un processus coûte un peu). */
@@ -981,6 +993,17 @@ function watchForBlockers(s: Session, processes: Map<number, wm.ProcessInfo>): v
     }
   }
 
+  // Un AUTRE programme demande le joueur (le launcher a ouvert une page dans le navigateur pour se connecter…) :
+  // sa fenêtre est montrée dans le panneau de l'écran de chargement (voir summonedWindows.ts). Sans ça, elle
+  // s'ouvrait derrière l'écran de chargement, et le joueur attendait sans rien voir.
+  if (hubShielded && !s.gameWindow && !launchersShownByUser && !isPanelOpen('curtain')) {
+    const store = s.game.launchKind === 'store' || s.game.launchKind === 'steam' ? storeName(s.game) : s.game.name
+    if (showSummonedOnLoadingScreen({ since: s.startedAt, store, belongs: (pid) => belongsToLaunch(s, pid) })) {
+      console.log("[launcher] Une fenêtre d'un autre programme demande le joueur : montrée sur l'écran de chargement")
+      s.activity.touch()
+    }
+  }
+
   // Ça bouge de nouveau (le joueur a répondu, s'est connecté…) : plus de message
   if (s.waiting && s.activity.lastActivityAt > s.waitingSince) setWaiting(s, undefined)
   if (!s.activity.isStuck()) return
@@ -1246,7 +1269,8 @@ const FULLSCREEN_WAIT_MAX = 15_000
  */
 function revealGameWhenReady(s: Session, since: number): void {
   if (session !== s || s.gameRevealed) return
-  const gameBusy = !!s.gameWindow && wm.isFullscreenInProgress(s.gameWindow)
+  // (fenêtre qui se pose encore : on verrait le jeu dans sa fenêtre provisoire, puis grandir)
+  const gameBusy = !!s.gameWindow && (wm.isFullscreenInProgress(s.gameWindow) || !!s.windowSettling)
   if (gameBusy && Date.now() - since < FULLSCREEN_WAIT_MAX) {
     s.timers.push(setTimeout(() => revealGameWhenReady(s, since), 250))
     return
@@ -1364,6 +1388,8 @@ function onGameWindowFound(s: Session, win: wm.WindowInfo): void {
   s.gameWindow = win.hwnd
   for (const pid of wm.getProcessTree(win.pid, undefined, launchTime(s))) s.gamePids.add(pid)
 
+  // (Plein écran forcé : la fenêtre vient d'arriver, elle n'est sûrement pas encore posée, voir WINDOW_SETTLE_MS)
+  s.windowSettling = !!s.game.forceFullscreen && !wm.isBorderlessFullscreen(win.hwnd)
   if (s.phase !== 'playing') {
     s.phase = 'playing'
     revealGameSoon(s)
@@ -1399,6 +1425,11 @@ function onGameWindowFound(s: Session, win: wm.WindowInfo): void {
 function startWindowSearch(s: Session): void {
   const timeout = isSlowStart(s.game) ? SEARCH_TIMEOUT_LONG : SEARCH_TIMEOUT
   let stableSince = 0
+  // La fenêtre du jeu « se pose » : sa forme (place, taille, style), depuis quand elle n'a plus changé, et depuis
+  // quand on la regarde (voir WINDOW_SETTLE_MS)
+  let shape = ''
+  let shapeSince = 0
+  let watchedSince = 0
 
   const timer = setInterval(() => {
     if (session !== s) return clearInterval(timer)
@@ -1437,6 +1468,8 @@ function startWindowSearch(s: Session): void {
           console.log(`[launcher] Fenêtre du jeu trouvée : "${title}" pid ${pid}`)
           onGameWindowFound(s, found.game)
           stableSince = 0
+          shape = ''
+          watchedSince = Date.now()
         }
 
         if (!s.game.forceFullscreen) {
@@ -1445,8 +1478,20 @@ function startWindowSearch(s: Session): void {
           clearInterval(timer)
           return
         }
+        // Le jeu pose-t-il encore sa fenêtre ? (elle a bougé il y a moins de WINDOW_SETTLE_MS)
+        const now = Date.now()
+        const current = wm.windowShape(hwnd)
+        if (current !== shape) {
+          shape = current
+          shapeSince = now
+        }
+        const settling = now - shapeSince < WINDOW_SETTLE_MS && now - watchedSince < WINDOW_SETTLE_MAX
+        s.windowSettling = settling && !wm.isBorderlessFullscreen(hwnd)
         if (wm.isFullscreenInProgress(hwnd)) {
           // Le jeu n'a pas encore répondu (il charge) : on attend, sans bloquer Gamer Room (voir makeBorderlessFullscreen)
+          stableSince = 0
+        } else if (s.windowSettling) {
+          // On le laisse finir : s'il passe en plein écran tout seul, on n'aura rien à lui faire
           stableSince = 0
         } else if (!wm.isBorderlessFullscreen(hwnd)) {
           const askedAt = Date.now()

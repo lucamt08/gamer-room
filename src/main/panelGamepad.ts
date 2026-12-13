@@ -14,6 +14,11 @@
 //
 // B ferme le panneau (comme Échap) ; quand on ne peut pas le fermer (question qui bloque un lancement),
 // B = Échap dans la fenêtre (en général « Annuler »).
+// Y ouvre le clavier virtuel, pour écrire dans la fenêtre (identifiant, code…) : tant qu'il est ouvert, la
+// manette ne pilote que lui (panelKeyboard.ts).
+// Menu ☰ ouvre la boîte mail du joueur (« Mes mails », panelMail.ts), pour lire un code reçu par mail.
+// Gamer Room peut aussi poser une question (« Où sont tes mails ? ») : ses réponses s'affichent en grosses tuiles
+// à la place des boutons de la fenêtre (startPanelChoice) ; la croix choisit, A valide, B annule.
 //
 // Seulement pendant que le panneau montre une fenêtre et que le joueur est dans Gamer Room : jamais en jeu,
 // jamais quand il est allé dans un autre programme. Le code Windows est dans windowManager.ts (section 11).
@@ -22,12 +27,14 @@ import type { PanelPadState } from '@shared/types'
 import * as wm from './windowManager'
 import { isPadConnected, readMergedPad, readSonyLeftStick, startGamepads } from './gamepads'
 import { cursorMovedRecently, setCursorMoverTarget, setSonyStick, startCursorMover } from './cursorMover'
-import { closeLauncherPanel, getPanelTarget, sendPanelPadState } from './launcherEmbed'
+import { dismissLauncherPanel, getPanelTarget, sendPanelPadState, setDismissGuard } from './launcherEmbed'
 import { listWindowButtons, pressWindowButton, type WindowButton } from './windowButtons'
 import { hidePadCursor, showPadCursor } from './padCursor'
 import { hideHighlight, showHighlight, showPointDot } from './highlight'
 import { findSnapTargets, pickInDirection, type SnapRect } from './snapTargets'
 import { maskedTopOf } from './panelMask'
+import { closePanelKeyboard, isPanelKeyboardOpen, openPanelKeyboard, panelKeyboardPad } from './panelKeyboard'
+import { openPanelMail } from './panelMail'
 import { screen } from 'electron'
 
 const TICK = 16 // ms (boutons, croix, molette ; le curseur, lui, a son propre fil plus rapide : cursorWorker.ts)
@@ -48,7 +55,13 @@ const BUTTONS_REFRESH_AFTER_ACTION = 700
 
 interface Target {
   hwnd: wm.Hwnd
+  /** Le nom du programme de la fenêtre (« Steam », « Epic Games »…) */
+  store: string
   canClose: boolean
+  /** Fenêtre d'un autre programme, appelée par le launcher (navigateur…) : B ramène au launcher */
+  summoned: boolean
+  /** Fenêtre empruntée à un autre programme (même en train d'être rendue) : on n'y lit jamais les boutons */
+  borrowed: boolean
 }
 
 let target: Target | null = null
@@ -69,6 +82,37 @@ let buttonsLoading = false
 /** Dernier état envoyé à l'interface (pour n'envoyer que les changements) */
 let lastSent = ''
 
+/** Question posée par Gamer Room (ses réponses remplacent les boutons de la fenêtre), ou null */
+let choice: { title: string; names: string[]; pick: (index: number) => void } | null = null
+
+/**
+ * Pose une question au joueur dans le panneau : `names` s'affichent en grosses tuiles sous la fenêtre. `pick`
+ * reçoit le numéro de la réponse choisie (manette ou clic). Sans fenêtre dans le panneau, rien n'est demandé.
+ */
+export function startPanelChoice(title: string, names: string[], pick: (index: number) => void): void {
+  if (!target) return
+  closePanelKeyboard()
+  releaseHeld()
+  choice = { title, names, pick }
+  selected = 0
+  sendState()
+}
+
+/** Abandonne la question en cours (B, panneau fermé, autre fenêtre). */
+function endChoice(): void {
+  if (!choice) return
+  choice = null
+  selected = 0
+}
+
+// Échap (ou « Fermer ») pendant une question : elle est annulée, le panneau reste ouvert
+setDismissGuard(() => {
+  if (!choice) return false
+  endChoice()
+  sendState()
+  return true
+})
+
 let started = false
 
 /** Démarre la surveillance (une seule fois, au démarrage de l'appli). */
@@ -88,6 +132,15 @@ export function startPanelGamepad(): void {
 
 /** Appuie sur un bouton de la fenêtre (numéro dans la liste affichée) : manette (Y) ou clic dans l'interface. */
 export async function pressPanelButton(index: number): Promise<void> {
+  // Une question de Gamer Room : la tuile est une réponse, pas un bouton de la fenêtre
+  if (choice) {
+    const asked = choice
+    if (!asked.names[index]) return
+    endChoice()
+    asked.pick(index)
+    sendState()
+    return
+  }
   const t = target
   const button = buttons[index]
   if (!t || !button) return
@@ -130,23 +183,42 @@ function tick(): void {
   }
 
   const pad = readMergedPad()
-  handleMouse(pad)
-  handleWheel(pad, dt)
-  handleButtons(pad, now)
-  handleDirections(pad, now)
+  if (choice) {
+    // Question de Gamer Room : la manette ne fait que choisir une réponse (le stick ne bouge plus le curseur)
+    setCursorMoverTarget(null)
+    setSonyStick(0, 0)
+    handleChoice(pad, now)
+  } else if (isPanelKeyboardOpen()) {
+    // Clavier virtuel ouvert : la manette n'écrit que dedans (le stick ne bouge plus le curseur)
+    setCursorMoverTarget(null)
+    setSonyStick(0, 0)
+    releaseHeld()
+    panelKeyboardPad(pad, previous, now)
+    // (le clavier vient d'être fermé : la fenêtre a sans doute changé, nouvelle photo pour la croix)
+    if (!isPanelKeyboardOpen()) snapDirtyAt = now + AFTER_CLICK_MS
+  } else {
+    handleMouse(pad)
+    handleWheel(pad, dt)
+    handleButtons(pad, now)
+    handleDirections(pad, now)
+  }
   previous = pad
 
   // Curseur piloté à la manette : le cadre lumineux le suit (sauf quand on choisit parmi les gros boutons)
   if (cursorShownAt && mode === 'mouse') updatePointerHighlight(next)
   else clearHighlight()
 
-  if (now >= buttonsDueAt) void refreshButtons(next.hwnd)
+  // (Pas dans une fenêtre empruntée : un navigateur a des dizaines de boutons, onglets, menus, extensions… sans
+  // intérêt ici, et leurs noms n'ont rien à faire dans le journal)
+  if (now >= buttonsDueAt && !next.borrowed) void refreshButtons(next.hwnd)
   sendState()
 }
 
 /** Une nouvelle fenêtre dans le panneau. */
 function start(next: Target): void {
   console.log('[manette-panneau] Fenêtre pilotable à la manette')
+  closePanelKeyboard() // (il écrivait dans la fenêtre d'avant)
+  endChoice()
   releaseHeld()
   target = next
   buttons = []
@@ -164,6 +236,8 @@ function start(next: Target): void {
 
 /** Plus de fenêtre à piloter (panneau fermé, joueur parti ailleurs). */
 function stop(): void {
+  closePanelKeyboard()
+  endChoice()
   setCursorMoverTarget(null)
   releaseHeld()
   hideCursor()
@@ -304,16 +378,51 @@ function handleButtons(pad: wm.PadState, now: number): void {
   // B : fermer le panneau, ou Échap dans la fenêtre (question à laquelle il faut répondre)
   if (pressed(pad, 'b')) {
     noteUse()
-    if (t.canClose) {
-      console.log('[manette-panneau] B : panneau fermé')
+    if (t.canClose || t.summoned) {
+      console.log(t.summoned ? '[manette-panneau] B : retour au launcher' : '[manette-panneau] B : panneau fermé')
       releaseHeld()
-      closeLauncherPanel()
+      dismissLauncherPanel()
       return
     }
     focusTarget(t)
     wm.tapKey(wm.VK.escape)
   }
 
+  // Menu : « Mes mails », pour lire un code reçu par mail sans quitter Gamer Room
+  if (pressed(pad, 'start')) {
+    noteUse()
+    releaseHeld()
+    openPanelMail()
+  }
+
+  // Y : le clavier virtuel, pour écrire dans la fenêtre (là où le joueur a cliqué)
+  if (pressed(pad, 'y')) {
+    noteUse()
+    releaseHeld()
+    openPanelKeyboard(t.hwnd, t.store, cursorShownAt ? wm.getCursorPos() : null)
+  }
+}
+
+/** La manette pendant une question de Gamer Room : croix (ou stick) = choisir, A = valider, B = annuler. */
+function handleChoice(pad: wm.PadState, now: number): void {
+  const asked = choice
+  if (!asked) return
+  const wants = {
+    left: pad.left || pad.up || pad.lx < -0.6,
+    right: pad.right || pad.down || pad.lx > 0.6
+  }
+  for (const direction of ['left', 'right'] as const) {
+    if (!wants[direction]) {
+      nextRepeat.delete(direction)
+      continue
+    }
+    const due = nextRepeat.get(direction)
+    if (due !== undefined && now < due) continue
+    nextRepeat.set(direction, now + (due === undefined ? REPEAT_DELAY : REPEAT_RATE * 2))
+    selected = (selected + (direction === 'right' ? 1 : -1) + asked.names.length) % asked.names.length
+  }
+  if (pressed(pad, 'a')) void pressPanelButton(selected)
+  else if (pressed(pad, 'b')) endChoice()
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -527,11 +636,13 @@ function sendState(): void {
   if (!t) return
   const state: PanelPadState = {
     connected: isPadConnected(),
-    mode,
+    mode: choice ? 'buttons' : mode,
     aimed: cursorShownAt !== null,
-    buttons: buttons.map((b) => b.name),
+    buttons: choice ? choice.names : buttons.map((b) => b.name),
     selected,
-    canClose: t.canClose
+    canClose: t.canClose || t.summoned,
+    keyboard: isPanelKeyboardOpen(),
+    choice: choice?.title ?? null
   }
   const text = JSON.stringify(state)
   if (text === lastSent) return

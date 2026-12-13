@@ -5,7 +5,8 @@
 //  - le rideau des transitions (« #curtain », voir main/curtain.ts) ;
 //  - le masque posé sur la fenêtre du panneau des fenêtres (« #panel-mask », voir main/panelMask.ts) ;
 //  - la fenêtre cachée de la partie vocale (« #voice », voir main/social/voiceWindow.ts) : aucun affichage, juste le son ;
-//  - la notification de la partie vocale par-dessus le jeu (« #toast », voir main/social/partyToast.ts).
+//  - la notification de la partie vocale par-dessus le jeu (« #toast », voir main/social/partyToast.ts) ;
+//  - le clavier virtuel de la manette pour la fenêtre du panneau (« #panel-keyboard », voir main/panelKeyboard.ts).
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
@@ -15,6 +16,7 @@ import GameOverlay from './components/GameOverlay'
 import CurtainApp from './components/CurtainApp'
 import PanelMask from './components/PanelMask'
 import PartyToast from './components/PartyToast'
+import PanelKeyboard from './components/PanelKeyboard'
 import '@fontsource-variable/outfit' // police de l'interface, rangée dans l'appli (marche sans Internet)
 import './theme/theme' // pose tout de suite les couleurs de la dernière palette choisie
 import { applyLook, lookOf } from './theme/look' // …et la DA choisie, avec son fond (classes sur <html>)
@@ -43,13 +45,15 @@ const isCurtain = window.location.hash === '#curtain'
 const isPanelMask = window.location.hash === '#panel-mask'
 // La notification aussi : seule sa petite carte se voit
 const isToast = window.location.hash === '#toast'
-if (isPanelMask || isToast) document.documentElement.classList.add('overlay-window')
+// Le clavier du panneau aussi : seul le clavier se voit, posé par-dessus la fenêtre de l'autre programme
+const isPanelKeyboard = window.location.hash === '#panel-keyboard'
+if (isPanelMask || isToast || isPanelKeyboard) document.documentElement.classList.add('overlay-window')
 
 // Fenêtre de la voix : rien à afficher, seulement le moteur du son
 const isVoice = window.location.hash === '#voice'
 if (isVoice) startVoiceEngine()
 
-const isHub = !isOverlay && !isCurtain && !isPanelMask && !isToast && !isVoice
+const isHub = !isOverlay && !isCurtain && !isPanelMask && !isToast && !isVoice && !isPanelKeyboard
 
 /** Les styles du hub affichés par AppConsole.tsx (les autres valeurs, ou une valeur inconnue : App.tsx). */
 const CONSOLE_STYLES: readonly HubVariant[] = ['console', 'cinema', 'pop']
@@ -78,6 +82,6 @@ void Promise.all([introStarted, hubStyle()]).then(([, style]) => {
   const hub = style === 'classic' ? <App /> : <AppConsole variant={style} />
   if (isVoice) return
   createRoot(document.getElementById('root')!).render(
-    <StrictMode>{isOverlay ? <GameOverlay /> : isCurtain ? <CurtainApp /> : isPanelMask ? <PanelMask /> : isToast ? <PartyToast /> : hub}</StrictMode>
+    <StrictMode>{isOverlay ? <GameOverlay /> : isCurtain ? <CurtainApp /> : isPanelMask ? <PanelMask /> : isToast ? <PartyToast /> : isPanelKeyboard ? <PanelKeyboard /> : hub}</StrictMode>
   )
 })

@@ -38,8 +38,8 @@ const BRIDGE_PORT = 9356
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 /** Interroge la prise de test du processus principal (voir src/main/testBridge.ts). */
-async function bridge(path, method = 'GET') {
-  const response = await fetch(`http://127.0.0.1:${BRIDGE_PORT}${path}`, { method })
+async function bridge(path, method = 'GET', body) {
+  const response = await fetch(`http://127.0.0.1:${BRIDGE_PORT}${path}`, { method, body: body ? JSON.stringify(body) : undefined })
   return response.json()
 }
 
@@ -222,6 +222,40 @@ class Robot {
     const hub = await this.page('hub')
     this.step(label)
     await hub.eval(`void window.api.installGame(${JSON.stringify(this.game.id)}).catch((e) => { window.__robotInstallError = String(e) })`)
+  }
+
+  /**
+   * Ouvre le panneau du HUB sur un faux launcher (prise de test), comme le menu « Musique » ouvre une appli.
+   * `reste` : la fenêtre fermée, le panneau attend la suivante (comme pour une installation).
+   */
+  async openPanel(titre, exe, args, reste = false) {
+    this.step(`Panneau du hub : ${titre}`)
+    await bridge('/panneau', 'POST', { titre, exe, args, reste })
+  }
+
+  /**
+   * Le clavier virtuel de la manette dans le panneau (le robot n'a pas de manette : la prise de test fait comme
+   * si on avait appuyé). `order` : { ouvrir: true }, { touche: 'a' } ou { fermer: true }. Renvoie true si c'est fait.
+   */
+  async keyboard(order) {
+    return (await bridge('/clavier', 'POST', order)).ok === true
+  }
+
+  /**
+   * Prépare « Mes mails » pour un essai : `url` = la messagerie réglée ('' = pas encore choisie) ; `exe` + `args` =
+   * le programme que Gamer Room ouvrira À LA PLACE du vrai navigateur (jamais la vraie boîte mail du joueur).
+   * Renvoie la messagerie réglée.
+   */
+  async mails(order) {
+    return (await bridge('/mails', 'POST', order)).messagerie
+  }
+
+  /** Tape un texte touche par touche sur le clavier virtuel du panneau (comme A sur chaque touche). */
+  async typeOnKeyboard(text) {
+    for (const key of text) {
+      if (!(await this.keyboard({ touche: key }))) return this.fail(`Clavier virtuel : pas de touche « ${key} »`)
+      await sleep(120)
+    }
   }
 
   /** Un vrai appui sur Échap (clavier de Windows), comme le joueur. */
@@ -538,7 +572,8 @@ async function main() {
     return
   }
 
-  let wanted = SCENARIOS.filter((s) => filters.length === 0 || filters.some((f) => s.name.includes(f)))
+  // (Un scénario « onlyWhenAsked » touche à un vrai programme du joueur, son navigateur : seulement s'il est demandé par son nom)
+  let wanted = SCENARIOS.filter((s) => (filters.length === 0 ? !s.onlyWhenAsked : filters.some((f) => s.name.includes(f))))
   if (command === 'installer') {
     // Un VRAI jeu pas installé : node robot.mjs installer "brawlhalla" [filtres] [--fois=3]
     const [search = '', ...rest] = filters

@@ -4,7 +4,9 @@
 CLUF, page des téléchargements Steam, Ouvrir à part, Échap pour fermer, SetParent, Steam ferme Gamer Room,
 cadre vide, viser d'abord, A clique tout seul, programme qui lit la manette, Epic Annuler, chargement infini,
 fenêtre réduite, masque, coins arrondis, barre de titre cachée, vitrine de verre, photo de la fenêtre,
-flash noir, connexion Epic
+flash noir, connexion Epic, page de connexion, navigateur, fenêtre appelée, fenêtre empruntée, clignote dans la
+barre des tâches, launcher qui redémarre, mise à jour du launcher, clavier virtuel dans une fenêtre, écrire à la manette,
+code reçu par mail, Mes mails, boîte mail, messagerie, code de vérification, double authentification
 
 **Fichiers :**
 [launcherEmbed.ts](../../src/main/launcherEmbed.ts) ·
@@ -22,7 +24,13 @@ flash noir, connexion Epic
 [snapTargets.ts](../../src/main/snapTargets.ts) ·
 [epicCancelButton.ts](../../src/main/epicCancelButton.ts) ·
 [windowButtons.ts](../../src/main/windowButtons.ts) ·
-[cursorMover.ts](../../src/main/cursorMover.ts)
+[cursorMover.ts](../../src/main/cursorMover.ts) ·
+[summonedWindows.ts](../../src/main/summonedWindows.ts) ·
+[panelKeyboard.ts](../../src/main/panelKeyboard.ts) ·
+[PanelKeyboard.tsx](../../src/renderer/src/components/PanelKeyboard.tsx) ·
+[keyboardLayout.ts](../../src/shared/keyboardLayout.ts) ·
+[panelMail.ts](../../src/main/panelMail.ts) ·
+[mailProviders.ts](../../src/shared/mailProviders.ts)
 
 ## En une phrase
 
@@ -49,6 +57,7 @@ la fermeture. Un clic à côté de la vitrine = Échap. Il sert dans plusieurs c
 | « Afficher le launcher » pendant un lancement | Écran de chargement | `showWindowOnLoadingScreen` |
 | Steam sans compte connecté, question qui bloque le lancement | Écran de chargement | `showWindowOnLoadingScreen` |
 | Spotify, Deezer, Apple Music, Discord… (menu [Musique et vocal](./musique-et-vocal.md)) : l'appli reste ouverte quand le panneau se ferme | Hub | `openAppPanel` |
+| Le launcher ouvre la fenêtre d'un **autre** programme (page de connexion dans le navigateur…) | Les deux | `watchSummons`, `showSummonedOnLoadingScreen` |
 
 **Échap / B** ferme le panneau (sauf une question à laquelle il faut répondre).
 
@@ -106,6 +115,131 @@ Les fenêtres ouvertes pendant le panneau sont fermées avec lui (comme un clic 
 près de l'horloge **sans se quitter** : un téléchargement continue. Sinon, chaque « Installer » laissait des fenêtres
 en arrière-plan qui s'accumulaient.
 
+### Une fenêtre « appelée » par le launcher (navigateur…)
+
+Epic n'est plus connecté : il ouvre une **page de connexion dans le navigateur**. Avant, le navigateur passait
+devant Gamer Room (ou, pendant un lancement, s'ouvrait **derrière** l'écran de chargement : on attendait sans rien
+voir). Maintenant le panneau **emprunte** cette fenêtre : il la montre comme celle d'un launcher, puis la remet où
+elle était. Ça vaut pour n'importe quel launcher et n'importe quel programme appelé : rien n'est écrit « pour Epic »
+ni « pour Chrome ».
+
+Gamer Room ne lit pas le contenu des fenêtres. Il reconnaît une fenêtre appelée à deux **signes**
+([summonedWindows.ts](../../src/main/summonedWindows.ts)) :
+
+| Signe | Quand | Pourquoi c'est sûr |
+| --- | --- | --- |
+| Un autre programme **prend la main** sans que le joueur ait rien fait pour changer de programme (ni Alt+Tab, ni touche Windows, ni clic sur un autre écran) | Panneau ouvert | Windows ne laisse un programme prendre la main que si celui qui l'avait l'y autorise : c'est donc le launcher montré qui l'a appelé |
+| Sa fenêtre **clignote dans la barre des tâches** (Windows lui a refusé la main) | Pendant un lancement (Gamer Room verrouille la main), ou panneau ouvert | Seulement le navigateur par défaut, ou un programme démarré depuis le début : une messagerie qui clignote pour un message n'a rien à voir |
+
+Ensuite :
+
+- **Retour au launcher** tout seul quand il reprend la main ou ouvre une nouvelle fenêtre (connexion réussie), ou
+  avec **B / Échap** (« Revenir à Epic Games »). Un deuxième B ferme le panneau.
+- La fenêtre empruntée est **rendue** : remise à sa place et à sa taille d'avant, derrière Gamer Room. Elle n'est
+  **jamais fermée** (c'est le navigateur du joueur, avec ses onglets).
+- Une fenêtre qui était **agrandie** est rendue **réduite** dans la barre des tâches, « à rouvrir agrandie » :
+  Windows ne sait pas agrandir une fenêtre sans lui donner la main, elle passerait devant Gamer Room.
+- Son titre n'est jamais écrit dans le journal (ce peut être le nom d'une page privée) : seulement le nom de son programme.
+
+Le pourquoi et les options écartées : [décision 0029](../decisions/0029-emprunter-les-fenetres-appelees.md).
+
+::: warning Ce que Windows interdit
+Deux cas demandent encore la souris ou le clavier, Gamer Room n'y peut rien :
+- la question **« Voulez-vous autoriser cette application à apporter des modifications ? »** : Windows l'affiche sur
+  un écran à part où aucune appli n'a le droit d'aller ;
+- la fenêtre d'un programme lancé **en administrateur** : Windows refuse qu'on la déplace et qu'on y clique à sa
+  place. Gamer Room la laisse passer devant, comme avant.
+:::
+
+#### Le troisième signe : une page arrive dans un navigateur déjà ouvert
+
+Un navigateur **déjà ouvert** ajoute un onglet sans passer devant, et souvent sans clignoter : les deux signes
+ci-dessus n'arrivent pas. C'est arrivé à Isaac avec un jeu Epic qui demandait « autoriser l'accès à ton compte » :
+la page s'est ouverte dans Edge, derrière l'écran de chargement, et le lancement n'avançait plus.
+
+Troisième signe, donc : une fenêtre d'un **navigateur du PC** qui **apparaît** ou **change de titre** (le titre est
+celui du nouvel onglet). Gamer Room note les titres au début, et compare. Seulement dans deux cas, où le joueur
+n'est pas en train de se servir de son navigateur :
+
+- **pendant un lancement** sans panneau (il ne voit que l'écran de chargement) ;
+- quand Gamer Room vient d'ouvrir **lui-même** une page (« Mes mails »).
+
+« Un navigateur du PC » = **tous** ceux que Windows connaît (sa liste des navigateurs installés, plus les
+programmes choisis pour les liens), pas seulement « le navigateur par défaut » : sur le même PC, un lien ouvert
+par Gamer Room allait dans Chrome et la page du jeu dans Edge.
+
+Limite connue : un onglet resté au premier plan dans le navigateur et qui change de titre tout seul pendant un
+lancement (une vidéo qui passe à la suivante, un compteur de mails) est montré à tort ; B ramène au chargement.
+
+### Un launcher qui se ferme pour se mettre à jour
+
+Un launcher qui se met à jour **ferme sa fenêtre, s'arrête et redémarre**. Avant, le panneau voyait « plus de
+fenêtre » et se fermait au bout de 2 secondes. Maintenant (`storeIsRestarting`) : si la fenêtre s'est fermée toute
+seule, que son programme s'est arrêté et que le **même programme redémarre**, le panneau reste ouvert, affiche
+« … redémarre (une mise à jour, sûrement)… » et montre la nouvelle fenêtre dès qu'elle arrive (5 minutes au plus).
+Une grande fenêtre de launcher qui se ferme toute seule laisse aussi 6 secondes au lieu de 2 à la suivante.
+
+### Écrire dans la fenêtre à la manette (clavier virtuel)
+
+Le [clavier virtuel du hub](./recherche-et-clavier-virtuel.md) écrit dans les champs de Gamer Room. Ici la zone de
+texte est dans la fenêtre d'un autre programme : [panelKeyboard.ts](../../src/main/panelKeyboard.ts) fait donc comme
+si le joueur tapait sur un vrai clavier (Windows envoie les lettres à la fenêtre qui a la main).
+
+1. Le joueur vise la zone de texte au stick et **clique** (A) : c'est là que les lettres iront.
+2. **Y** ouvre le clavier. Mêmes boutons que celui du hub : A tape, B ferme, X efface, Y = espace, RT = majuscule,
+   LT = symboles et accents, LB / RB déplacent le curseur de texte, Menu = Entrée. La touche **Tab** passe à la zone
+   suivante (identifiant → mot de passe).
+3. Tant qu'il est ouvert, la manette ne pilote que lui ; B le ferme et on vise à nouveau.
+
+Le clavier est une **petite fenêtre à part**, posée par-dessus tout, en bas de l'écran (en haut si la zone visée est
+en bas : il ne se pose pas dessus). Elle ne prend **jamais la main** (`focusable: false`) : sinon les lettres iraient
+à elle, pas au programme.
+
+::: warning Ce qui est tapé n'est jamais gardé
+Ce peut être un mot de passe. Chaque lettre part tout de suite vers Windows : Gamer Room ne la garde pas, ne
+l'affiche pas (d'où l'absence de la ligne « ce que tu écris » du clavier du hub) et ne l'écrit **jamais** dans le
+journal. Les lettres sont envoyées telles quelles (« Unicode ») : pas besoin de connaître la disposition du clavier
+du joueur, et les accents marchent.
+:::
+
+### Lire un code reçu par mail (« Mes mails »)
+
+Pendant une connexion, un launcher envoie parfois un **code par mail**. Sans quitter Gamer Room :
+
+1. sous la fenêtre, la tuile **« Mes mails »** (à la manette : bouton **Menu ☰**) ouvre la boîte mail du joueur dans
+   **son navigateur** ; comme toute fenêtre appelée, elle est montrée dans le panneau ;
+2. le joueur lit le code ; **B** (ou Échap) le ramène au launcher ;
+3. il clique dans la zone du code et le tape avec le clavier virtuel (**Y**).
+
+La première fois, Gamer Room demande **où sont les mails** : les tuiles sous la fenêtre deviennent Gmail, Outlook,
+Yahoo Mail, iCloud Mail, Proton Mail (croix + A, ou un clic ; B ou Échap annule la question, le panneau reste
+ouvert). Le choix est retenu (réglage `mailUrl`) et se change dans **Paramètres → Général → Messagerie**, où l'on
+peut aussi donner une autre adresse (la liste est dans [mailProviders.ts](../../src/shared/mailProviders.ts)).
+
+[panelMail.ts](../../src/main/panelMail.ts) ne fait qu'**ouvrir une page** (`shell.openExternal`), puis prévient
+[summonedWindows.ts](../../src/main/summonedWindows.ts) qu'une fenêtre est attendue (`expectSummon`) : pendant 20 s,
+une fenêtre qui clignote est prise quel que soit son programme, et une fenêtre du **navigateur par défaut** qui
+apparaît ou **change de titre** aussi.
+
+::: tip Pourquoi ce troisième signe
+Au premier essai d'Isaac, rien ne s'affichait : sa boîte s'ouvrait bien, mais dans un Chrome déjà ouvert, resté
+dans la barre des tâches. À la manette, c'est la fenêtre du launcher qui a la main, pas Gamer Room : Windows ne
+laisse donc pas le navigateur la prendre, et un navigateur déjà ouvert ajoute son onglet **sans clignoter**. Aucun
+des deux signes habituels n'arrivait. Le seul signe sûr : le titre de sa fenêtre change (c'est celui du nouvel
+onglet). Gamer Room note donc les titres juste avant d'ouvrir la page, et compare.
+
+Au passage : Windows 11 récent note le navigateur par défaut dans `UserChoiceLatest` et laisse l'ancien
+`UserChoice` périmé (il disait Edge, les liens s'ouvraient dans Chrome). Le plus récent est lu d'abord.
+:::
+
+::: warning Gamer Room ne lit jamais les mails
+L'idée de lire la boîte du joueur pour recopier le code tout seul a été écartée : il faudrait son mot de passe ou
+une autorisation sur son compte, bien trop risqué pour ce que ça apporte. Gamer Room ouvre la page, c'est tout ;
+le navigateur du joueur est en général déjà connecté à sa boîte. Seule une adresse de site en `https://` est
+acceptée comme messagerie (jamais un programme ni un fichier), et une adresse personnelle n'est pas écrite dans le
+journal.
+:::
+
 ### La manette dans le panneau
 
 Les fenêtres des autres programmes ne savent pas lire une manette. Pire : la fenêtre « Installer » de Steam
@@ -140,6 +274,17 @@ Chaque clic de la manette est noté dans le journal (`[manette-panneau] A : clic
   donne d'abord la main à `explorer.exe`, puis à la nouvelle fenêtre. Le hub se rangeait derrière ce « programme
   étranger », et on voyait Apple Music toute nue AVANT le cadre. Tant que la première fenêtre se prépare, et
   quand la fenêtre au premier plan est une de celles attendues, le hub garde le dessus (`keepHubAboveProgram`).
+
+- **Une page quittée revenait toute seule** (trouvé par le [robot testeur](../robot-testeur.md)) : tant qu'une
+  fenêtre « clignote » dans la barre des tâches, Windows re-prévient chaque fois qu'elle se redessine. Juste après
+  Échap, la page était donc ré-empruntée. Gamer Room **arrête le clignotement** dès qu'il emprunte une fenêtre
+  (`stopFlashing`) et ignore ses clignotements pendant 2,5 s après l'avoir rendue : un clignotement plus tard veut
+  dire un **nouvel** appel.
+- **Alt qui n'est pas le joueur** : pour donner la main à une fenêtre, Gamer Room imite lui-même un appui sur Alt
+  (`bringToFront`). Il ne faut pas le prendre pour un Alt+Tab du joueur (`noteSyntheticAlt`), sinon plus aucune
+  fenêtre appelée n'était reconnue juste après.
+- **Une fenêtre empruntée n'a pas de gros boutons** : un navigateur a des dizaines de boutons, d'onglets, de menus.
+  On n'y lit rien, le joueur vise au stick.
 
 - **Le curseur de Windows est remplacé pour TOUT le PC** (`SetSystemCursor`), pas seulement dans Gamer Room. Il faut
   toujours le remettre (`restoreSystemCursors`) : à la vraie souris, à la fermeture du panneau, de l'appli, et au

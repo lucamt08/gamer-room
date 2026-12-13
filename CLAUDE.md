@@ -103,6 +103,16 @@ exposition dans `preload/index.ts` → utilisation via `window.api.xxx()`.
   A ne clique qu'après avoir visé au stick (jamais de curseur posé tout seul au milieu) ; un bouton déjà enfoncé à
   l'arrivée d'une fenêtre ne compte pas. Sur l'écran de chargement, c'est le RIDEAU qui se range sous la fenêtre
   montrée (`keepCurrentAboveCurtain`), jamais la fenêtre forcée au-dessus (`docs/decisions/0011-…`).
+  Y = clavier virtuel pour écrire dans la fenêtre (`panelKeyboard.ts`, fenêtre à part `focusable: false`) : ce qui
+  est tapé n'est JAMAIS gardé, affiché ni écrit dans le journal (ce peut être un mot de passe).
+- **Fenêtre appelée par un launcher** (navigateur pour se connecter…, `summonedWindows.ts`, `docs/decisions/0029-…`) :
+  empruntée par le panneau, puis remise à sa place, JAMAIS fermée, son titre jamais dans le journal. Reconnue à des
+  signes seulement (prend la main sans geste du joueur ; clignote dans la barre des tâches ; pendant un lancement ou
+  après « Mes mails », fenêtre d'un navigateur du PC qui apparaît ou change de titre), jamais à un nom de magasin ou
+  de navigateur (TOUS les navigateurs que Windows connaît, pas « le navigateur par défaut »). Arrêter son clignotement en l'empruntant (`forgetFlash`), sinon elle revient toute seule.
+  Launcher qui se ferme pour se mettre à jour : le panneau attend sa nouvelle fenêtre (`storeIsRestarting`).
+  Code reçu par mail : « Mes mails » (Menu ☰, `panelMail.ts`) OUVRE la boîte du joueur dans son navigateur, montrée
+  dans le panneau. Gamer Room ne lit JAMAIS les mails et ne se connecte à aucune boîte.
 
 ### Documentation (`docs/`)
 - **À la fin d'une tâche, avant le commit** (une seule fois, pas après chaque petite modification) : mettre à jour
@@ -183,7 +193,9 @@ Publier une version (`main` est protégée, PR obligatoire) : sur une branche, `
 Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dans la page de doc indiquée.
 
 - **Plein écran forcé** : dépend des jeux (plein écran exclusif, anti-triche, launchers qui lancent le jeu via un
-  autre processus, jeux qui se redimensionnent). Une option par jeu le désactive. `makeBorderlessFullscreen` tourne
+  autre processus, jeux qui se redimensionnent). Une option par jeu le désactive. Ne JAMAIS toucher à la fenêtre d'un
+  jeu tant qu'elle bouge encore (`WINDOW_SETTLE_MS` : 2,5 s sans changement ; sinon Metro 2033 Redux plante, et s'il
+  passe en plein écran tout seul il n'y a rien à lui faire, `docs/fonctionnalites/plein-ecran-sans-bordure.md`). `makeBorderlessFullscreen` tourne
   dans un autre fil (`.async` de koffi) : un jeu qui charge ne répond pas à Windows (`docs/decisions/0007-…`).
 - **Rideau des transitions** (`curtain.ts`, `docs/fonctionnalites/rideau.md`) : TOUTE transition hub ↔ jeu passe par
   lui. Il couvre l'écran en fondu (`coverScreen`) et ne se lève (`liftCurtain`) qu'une fois la suite prête ET
@@ -262,7 +274,9 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   une manette peut apparaître deux fois : `useGamepad.ts` n'écoute que les manettes « standard » s'il y en a.
 - **Riot** (`docs/decisions/0005-…`) : lancement seulement par `riotLaunch.ts` (lockfile du Riot Client +
   `POST /product-launcher/v1/products/<produit>/patchlines/<version>`). Ne JAMAIS rien utiliser d'autre de cette
-  interface (rien qui touche au compte). **Epic** : pas de temps de jeu sur le PC. **Battle.net** : pas de liste des
+  interface (rien qui touche au compte). **Epic** : pas de temps de jeu sur le PC ; ses jeux installés
+  sont lus à TOUS les endroits connus (`pcGames/epicSources.ts` : l'ancien et le nouveau launcher), et un jeu qu'Epic
+  ne liste plus mais qui est toujours sur le disque reste « installé » (`stillOnDisk`, `epicInstalls.ts`). **Battle.net** : pas de liste des
   jeux achetés (d'où `CATALOG`).
 - **Fiches de jeux** : recherche Steam (`storesearch`) seulement avec un pays (`cc`), nom identique seulement
   (`gameKey`). Wikidata : noms souvent en langue `mul`, numéro Steam (P1733) pas fiable. Garder l'adresse du projet

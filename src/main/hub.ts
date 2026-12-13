@@ -10,6 +10,7 @@ import { join } from 'node:path'
 import { getSettings } from './settings'
 import * as wm from './windowManager'
 import { watchRenderer } from './rendererWatch'
+import { listenForFlashes } from './summonedWindows'
 
 let hub: BrowserWindow | null = null
 
@@ -89,6 +90,8 @@ export function createHub(fullscreen = false): BrowserWindow {
     closedListeners.forEach((listener) => listener())
   })
   watchRenderer(window, 'hub')
+  // Windows prévient le hub quand une fenêtre clignote dans la barre des tâches (voir summonedWindows.ts)
+  listenForFlashes(window)
   hub = window
   return window
 }

@@ -16,12 +16,25 @@
 //   GET  /programmes/<id du jeu> → les programmes de ce jeu qui tournent (ceux de son dossier, ou son vrai .exe)
 //   POST /oublier/<id du jeu>    → oublie le vrai .exe appris et « sauter le launcher » : le prochain lancement
 //                                  se passe comme le tout premier (launcher de l'éditeur compris)
+// Pour le panneau du HUB avec un faux launcher (fenêtre appelée, launcher qui redémarre…) :
+//   POST /mails    { url, exe, args } → « Mes mails » : `url` = la messagerie réglée ('' = pas choisie) ; `exe` + `args` =
+//                                  le programme ouvert À LA PLACE du vrai navigateur (jamais la vraie boîte du joueur) ;
+//                                  { reel: true } remet le vrai navigateur (avec une `url` d'essai, jamais une boîte mail)
+//   POST /clavier  { ouvrir } / { touche } / { fermer } → le clavier virtuel de la manette dans le panneau
+//                                  (le robot n'a pas de manette : il fait comme si on avait appuyé)
+//   POST /panneau  { titre, exe, args, reste } → ouvre le panneau sur ce programme, comme le menu « Musique »
+//                                  (`reste` : le panneau attend la fenêtre suivante, comme pour une installation)
 
 import { createServer } from 'node:http'
 import { bringHubToFront, getHub, isHubFullscreen } from './hub'
 import { getCurtainWindow, isCurtainCovering } from './curtain'
 import { isOverlayOpen } from './gameOverlay'
-import { describePanel, isPanelOpen } from './launcherEmbed'
+import { spawn } from 'node:child_process'
+import { dirname } from 'node:path'
+import { describePanel, getPanelTarget, isPanelOpen, openAppPanel } from './launcherEmbed'
+import { closePanelKeyboard, describePanelKeyboard, openPanelKeyboard, testPanelKeyboard } from './panelKeyboard'
+import { openPanelMail, setMailOpenerForTests } from './panelMail'
+import { getSettings, saveSettings } from './settings'
 import { getPlayingGame, isGameRunning } from './gameLauncher'
 import { getGame, updateGame } from './library'
 import { isInside, samePath } from './launchLearning'
@@ -52,7 +65,8 @@ function readState(): Record<string, unknown> {
       : null,
     rideau: { visible: !!curtain, couvre: isCurtainCovering(), opacite: curtain?.getOpacity() ?? 0 },
     menuEnJeu: isOverlayOpen(),
-    panneau: { hub: isPanelOpen('hub'), rideau: isPanelOpen('curtain'), ...describePanel() }
+    panneau: { hub: isPanelOpen('hub'), rideau: isPanelOpen('curtain'), ...describePanel() },
+    clavier: describePanelKeyboard()
   }
 }
 
@@ -92,6 +106,74 @@ export function startTestBridge(guide: GuideHandlers): void {
       if (request.method === 'POST' && request.url === '/hub-devant') {
         bringHubToFront()
         return reply(200, { ok: true })
+      }
+      if (request.method === 'POST' && request.url === '/mails') {
+        let body = ''
+        request.on('data', (chunk) => (body += chunk))
+        request.on('end', () => {
+          try {
+            const { url, exe, args, reel, ouvrir } = JSON.parse(body) as {
+              url?: string
+              exe?: string
+              args?: string[]
+              reel?: boolean
+              ouvrir?: boolean
+            }
+            if (url !== undefined) saveSettings({ mailUrl: url })
+            if (reel) setMailOpenerForTests(null) // (le vrai navigateur du joueur, pour « mes-mails-navigateur-reel »)
+            if (exe) {
+              setMailOpenerForTests(() => {
+                spawn(exe, args ?? [], { cwd: dirname(exe), detached: true, stdio: 'ignore' }).unref()
+              })
+            }
+            // (comme le bouton Menu de la manette : la fenêtre du launcher garde la main, pas le hub)
+            if (ouvrir) openPanelMail()
+            reply(200, { ok: true, messagerie: getSettings().mailUrl })
+          } catch (error) {
+            reply(500, { erreur: String(error) })
+          }
+        })
+        return
+      }
+      if (request.method === 'POST' && request.url === '/clavier') {
+        let body = ''
+        request.on('data', (chunk) => (body += chunk))
+        request.on('end', () => {
+          try {
+            const { ouvrir, touche, fermer } = JSON.parse(body) as { ouvrir?: boolean; touche?: string; fermer?: boolean }
+            const target = getPanelTarget()
+            if (ouvrir) {
+              if (!target) return reply(200, { ok: false, erreur: 'aucune fenêtre pilotable dans le panneau' })
+              openPanelKeyboard(target.hwnd, target.store, null)
+            }
+            if (fermer) closePanelKeyboard()
+            reply(200, { ok: touche === undefined ? true : testPanelKeyboard(touche) })
+          } catch (error) {
+            reply(500, { erreur: String(error) })
+          }
+        })
+        return
+      }
+      if (request.method === 'POST' && request.url === '/panneau') {
+        let body = ''
+        request.on('data', (chunk) => (body += chunk))
+        request.on('end', () => {
+          try {
+            const { titre, exe, args, reste } = JSON.parse(body) as { titre: string; exe: string; args: string[]; reste?: boolean }
+            void openAppPanel(
+              titre,
+              (path) => samePath(path, exe),
+              async () => {
+                spawn(exe, args, { cwd: dirname(exe), detached: true, stdio: 'ignore' }).unref()
+              },
+              { staysOpen: reste === true }
+            )
+            reply(200, { ok: true })
+          } catch (error) {
+            reply(500, { erreur: String(error) })
+          }
+        })
+        return
       }
       const [, action, id] = decodeURIComponent(request.url ?? '').split('/')
       if (request.method === 'GET' && action === 'programmes' && id) return reply(200, gameProcesses(id))

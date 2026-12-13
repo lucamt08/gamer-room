@@ -11,6 +11,7 @@ const FILE = 'settings.json'
 
 export const DEFAULT_SETTINGS: Settings = {
   steamGridDbApiKey: '',
+  mailUrl: '', // boîte mail du joueur pour « Mes mails » du panneau ('' = demandée au premier appui)
   killShortcut: 'Ctrl+Alt+F4',
   startFullscreen: false,
   trackOutsideApp: true, // compter le temps de jeu même hors de Gamer Room (démarre avec Windows)

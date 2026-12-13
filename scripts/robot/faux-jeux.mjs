@@ -20,6 +20,28 @@ const exe = (folder, name = folder) => join(GAMES_DIR, folder, `Robot${name}.exe
 const child = (...options) => options.join(';')
 
 /**
+ * La fausse PAGE : la fenêtre d'un AUTRE programme qu'un launcher ouvre pour le joueur (comme Epic qui ouvre une
+ * page de connexion dans le navigateur). Rangée à part : elle ne fait partie d'aucun jeu.
+ */
+export const PAGE_EXE = exe('PageAppelee', 'Page')
+/** Où la page s'ouvre (gauche,haut,largeur,hauteur) : le robot vérifie qu'elle y est remise après l'emprunt. */
+export const PAGE_PLACE = '140,100,1000,640'
+const page = (...more) => child('--page', '--titre', 'PageDeConnexion', '--place', PAGE_PLACE, ...more)
+
+/** Faux launcher ouvert dans le panneau du HUB par la prise de test (voir Robot.openPanel), pas par un lancement. */
+export const SHOP_EXE = exe('Boutique', 'Boutique')
+/** Ses options : il ouvre la page après 5 s / il redémarre tout seul (comme pour se mettre à jour). */
+export const SHOP_ARGS = {
+  page: ['--launcher', '--launcher-reste', '--titre', 'Boutique', '--journal', JOURNAL, '--detache', '--apres', '5000', '--lance', PAGE_EXE, '--lance-args', `--journal;${JOURNAL};${page()}`],
+  pageAgrandie: ['--launcher', '--launcher-reste', '--titre', 'Boutique', '--journal', JOURNAL, '--detache', '--apres', '5000', '--lance', PAGE_EXE, '--lance-args', `--journal;${JOURNAL};${page('--agrandie')}`],
+  redemarre: ['--launcher', '--launcher-reste', '--titre', 'Boutique', '--journal', JOURNAL, '--redemarre', '5000'],
+  // (il ne fait rien : il attend, comme un launcher qui demande un code reçu par mail)
+  attend: ['--launcher', '--launcher-reste', '--titre', 'Boutique', '--journal', JOURNAL]
+}
+/** Les options de la fausse page quand c'est Gamer Room qui l'ouvre (« Mes mails »), à la place du navigateur. */
+export const PAGE_ARGS = ['--journal', JOURNAL, ...page().split(';')]
+
+/**
  * Les faux jeux. `kind` = ce que Gamer Room croit lancer (voir LaunchKind dans src/shared/types.ts).
  * `extra` : les autres champs du jeu (dossier du jeu pour un magasin…).
  */
@@ -100,6 +122,47 @@ export const FAKE_GAMES = [
     args: '--magasin --fenetre --erreur --titre MagasinErreur',
     copies: [exe('MagasinErreurJeu', 'LeJeu')],
     extra: { gameFolder: join(GAMES_DIR, 'MagasinErreurJeu') }
+  },
+  {
+    // Launcher qui ouvre la fenêtre d'un AUTRE programme 7 s après (comme Epic qui ouvre une page de connexion
+    // dans le navigateur), et ne démarre jamais le jeu tout seul
+    id: 'launcher-appelle',
+    name: 'Jeu avec launcher qui ouvre une page',
+    exe: exe('LauncherAppelle', 'Launcher'),
+    kind: 'launcher',
+    args: `--launcher --launcher-reste --detache --apres 7000 --lance ${PAGE_EXE} --lance-args ${page()}`,
+    copies: [PAGE_EXE]
+  },
+  {
+    // Magasin sans fenêtre qui ouvre la page 3,5 s après l'ordre (le joueur ne voit que l'écran de chargement)
+    id: 'magasin-appelle',
+    name: 'Jeu de magasin qui ouvre une page',
+    exe: exe('MagasinAppelle', 'Magasin'),
+    kind: 'store',
+    args: `--magasin --detache --apres 3500 --lance ${PAGE_EXE} --lance-args ${page()}`,
+    copies: [exe('MagasinAppelleJeu', 'LeJeu'), SHOP_EXE],
+    extra: { gameFolder: join(GAMES_DIR, 'MagasinAppelleJeu') }
+  },
+  {
+    // Magasin sans fenêtre qui ouvre une page dans le VRAI navigateur du joueur 3,5 s après l'ordre, comme un jeu
+    // Epic qui demande « autoriser l'accès à ton compte » (https://example.com : une page d'essai publique).
+    // Seulement pour le scénario « magasin-ouvre-navigateur-reel », joué à la demande.
+    id: 'magasin-navigateur',
+    name: 'Jeu de magasin qui ouvre le navigateur',
+    exe: exe('MagasinNavigateur', 'Magasin'),
+    kind: 'store',
+    args: '--magasin --apres 3500 --ouvre https://example.com/',
+    copies: [exe('MagasinNavigateurJeu', 'LeJeu'), SHOP_EXE],
+    extra: { gameFolder: join(GAMES_DIR, 'MagasinNavigateurJeu') }
+  },
+  {
+    // Launcher qui se ferme et se relance tout seul (comme un launcher qui se met à jour) : sa nouvelle fenêtre
+    // arrive 5 s après
+    id: 'launcher-redemarre',
+    name: 'Jeu avec launcher qui redémarre',
+    exe: exe('LauncherRedemarre', 'Launcher'),
+    kind: 'launcher',
+    args: '--launcher --launcher-reste --redemarre 5000'
   },
   {
     // Magasin lent : le jeu ne démarre que 12 s après l'ordre (comme Steam qui synchronise ou met à jour)

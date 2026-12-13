@@ -134,6 +134,38 @@ Pour ça, la prise de test a trois portes de plus : `/programmes/<id>` (les prog
 Chaque scénario ajoute ce qui lui est propre : « après Annuler, le jeu n'apparaît jamais », « le launcher ne se voit
 jamais », « le jeu n'est jamais vu dans une petite fenêtre », « le hub revient en moins de 12 s »…
 
+### Les fenêtres appelées, le launcher qui redémarre, le clavier
+
+Sept scénarios vérifient [la règle des fenêtres appelées](./fonctionnalites/panneau-des-fenetres.md) :
+
+- une fausse **page** (jaune, `FauxJeu.exe --page`, programme `RobotPage.exe`) joue le navigateur : le faux launcher
+  l'ouvre après quelques secondes. Le robot vérifie qu'elle est montrée dans le panneau, qu'Échap ramène au
+  launcher, qu'elle n'est **jamais fermée** et qu'elle retrouve **sa place** (elle note chaque déplacement dans son
+  journal : `page-place gauche,haut,largeur,hauteur,état`) ;
+- un faux launcher qui **redémarre** (`--redemarre`) : le panneau ne doit jamais se fermer en attendant sa nouvelle
+  fenêtre ;
+- le **clavier virtuel** : le robot n'a pas de manette, la prise de test « appuie » sur les touches (`POST /clavier`),
+  et la page note ce qu'elle reçoit (`page-texte …`). Le texte tapé est un texte d'essai, jamais un vrai mot de passe.
+
+Le panneau du **hub** s'ouvre sur un faux launcher par `POST /panneau` (comme le menu « Musique » ouvre une appli).
+
+Deux scénarios vérifient **« Mes mails »** (`hub-panneau-mes-mails`, `mes-mails-pendant-un-lancement`) : la question
+« Où sont tes mails ? » la première fois (et Échap qui l'annule sans fermer le panneau), le choix retenu, la boîte
+montrée dans le panneau puis rendue. Le robot n'ouvre **jamais la vraie boîte mail** : `POST /mails` fait ouvrir la
+fausse page à la place du navigateur.
+
+`mes-mails-navigateur-reel` (seulement s'il est demandé) refait « Mes mails » **comme à la manette** avec le vrai
+navigateur, sur `https://example.com` (jamais une boîte mail) : c'est le cas du navigateur déjà ouvert qui ne
+prend pas la main et ne clignote pas.
+
+`magasin-ouvre-navigateur-reel` (à la demande aussi) : un faux magasin ouvre `https://example.com` **pendant un
+lancement**, comme un jeu qui demande une permission dans le navigateur (`FauxJeu.exe --ouvre <lien>`).
+
+Un autre scénario, `navigateur-reel`, fait la même chose avec le **vrai navigateur** du joueur (une page d'essai
+rangée dans `.robot/`). Il n'est joué que si on le demande (`tester navigateur-reel`) : il laisse un onglet ouvert
+dans le navigateur (le robot ne ferme que ses faux programmes), et une fenêtre qui était agrandie se retrouve
+réduite dans la barre des tâches.
+
 ## La campagne « menus »
 
 `menus` ([menus.mjs](../scripts/robot/menus.mjs)) ouvre une par une les fenêtres du hub (Rechercher, Nouveautés,
@@ -223,7 +255,7 @@ provoque ?), puis corriger : le scénario reste, et le bug ne reviendra pas sans
   rideau, à l'instant où il le devient) rend le témoin pareil : il passait devant le jeu, et le robot annonçait
   « bureau visible 0,35 s, 100 % de l'écran » alors que rien de tel n'arrivait. Il vérifie donc avant et après s'être
   rangé, et redescend tout en bas si ça lui arrive (ligne `temoin-plus-au-dessus` dans le rapport).
-- Le faux écran d'accueil est **cyan**, pas orange : la lave du hub contient un peu d'orange, que l'espion prenait
+- Le faux écran d'accueil est **cyan** et la fausse page **jaune**, pas orange : la lave du hub contient un peu d'orange, que l'espion prenait
   pour lui.
 - Les faux launchers ont `skipLauncher: false` : sinon Gamer Room retient le vrai jeu au premier lancement et le
   lance directement ensuite. Le même scénario ne faisait plus la même chose la deuxième fois.
@@ -241,6 +273,10 @@ provoque ?), puis corriger : le scénario reste, et le bug ne reviendra pas sans
   fondu. Une règle « jamais le jeu après Quitter » commence donc 1,5 s après.
 - Dans un faux jeu, ne pas utiliser la propriété `TopMost` de Windows Forms pour « toujours au-dessus » : elle
   **active** la fenêtre au passage, et le faux jeu notait « a la main » à tort. `SetWindowPos` avec « sans activer ».
+- **Préparer avec l'appli fermée** : en se fermant, l'appli réécrit sa bibliothèque. Un `preparer` lancé pendant
+  qu'elle tourne est donc effacé à sa fermeture, et le robot dit « Jeu introuvable » pour les nouveaux faux jeux.
+- **Ne pas toucher au PC pendant `tester`** : une vidéo ouverte à côté suffit à prendre la main au hub, et tous les
+  scénarios suivants échouent sur « Retour au hub : toujours pas ».
 - Les noms des faux programmes commencent tous par « Robot » : le robot ferme ce qui traîne avec ce seul critère,
   sans risquer de fermer autre chose.
 

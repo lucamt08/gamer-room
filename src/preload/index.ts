@@ -4,6 +4,7 @@
 
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import { IPC } from '@shared/ipc'
+import type { PanelKeyboardState } from '@shared/keyboardLayout'
 import type {
   AudioDevice,
   AudioVolume,
@@ -87,8 +88,17 @@ const api = {
   onLauncherPanelPad: (cb: (state: PanelPadState | null) => void) => listen(IPC.launcherPanelPad, cb),
   /** Appuie sur un bouton de la fenêtre du panneau (son numéro dans PanelPadState.buttons). */
   pressLauncherPanelButton: (index: number): Promise<void> => ipcRenderer.invoke(IPC.launcherPanelPress, index),
+  /** « Mes mails » : la boîte mail du joueur, ouverte dans son navigateur et montrée dans le panneau (main/panelMail.ts). */
+  openLauncherPanelMail: (): Promise<void> => ipcRenderer.invoke(IPC.launcherPanelMail),
   /** Le masque posé sur la fenêtre du panneau (sa bande du haut cache la barre de titre, voir main/panelMask.ts). */
   onPanelMask: (cb: (state: PanelMaskState) => void) => listen(IPC.panelMaskState, cb),
+  /**
+   * Le clavier virtuel de la manette pour la fenêtre du panneau (fenêtre à part, voir main/panelKeyboard.ts) :
+   * ce qu'il doit montrer, « je suis prêt », et le clic sur une touche. Aucun texte ne passe par ici.
+   */
+  onPanelKeyboard: (cb: (state: PanelKeyboardState) => void) => listen(IPC.panelKeyboard, cb),
+  panelKeyboardReady: (): void => ipcRenderer.send(IPC.panelKeyboardReady),
+  pressPanelKey: (row: number, col: number): void => ipcRenderer.send(IPC.panelKeyboardPress, row, col),
   /** Panneau de détails : fiche du jeu (page Steam ou Wikipédia) et succès Steam. */
   gameInfo: (id: string): Promise<GameInfo> => ipcRenderer.invoke(IPC.gameInfo, id),
   /** Accueil : grande image de fond et logo du jeu choisi (null = pas trouvé). */

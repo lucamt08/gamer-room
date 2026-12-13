@@ -560,6 +560,21 @@ export function listAppWindows(includeOwned = false): WindowInfo[] {
 }
 
 /**
+ * Les fenêtres principales qui ont un titre, RÉDUITES COMPRISES (listAppWindows les écarte : réduite, une fenêtre
+ * est minuscule). Sert à voir laquelle a changé de titre ou vient d'apparaître (summonedWindows.ts).
+ */
+export function listTitledWindows(): { hwnd: Hwnd; pid: number; title: string }[] {
+  const windows: { hwnd: Hwnd; pid: number; title: string }[] = []
+  for (const hwnd of listAllWindowHandles()) {
+    if (!IsWindowVisible(hwnd) || GetWindow(hwnd, GW_OWNER)) continue
+    if (getExStyle(hwnd) & WS_EX_TOOLWINDOW) continue
+    const title = getWindowTitle(hwnd)
+    if (title) windows.push({ hwnd, pid: getWindowPid(hwnd), title })
+  }
+  return windows
+}
+
+/**
  * Que contient une boîte de dialogue ? On regarde le type (« classe ») de ses éléments, sans rien demander au
  * programme (ça ne bloque jamais, même si le jeu ne répond pas) :
  *  - 'progress' : une barre d'avancement (« Compilation des shaders… », « Chargement… ») : elle n'attend rien
@@ -795,6 +810,15 @@ export function isBorderlessFullscreen(hwnd: Hwnd): boolean {
 }
 
 /**
+ * La « forme » d'une fenêtre : sa place, sa taille et son style, en un texte à comparer. Sert à savoir si le jeu
+ * est encore en train de poser sa fenêtre (voir startWindowSearch, gameLauncher.ts). Ne demande rien au jeu.
+ */
+export function windowShape(hwnd: Hwnd): string {
+  const rect = getWindowRect(hwnd)
+  return `${rect.left},${rect.top},${rect.right},${rect.bottom},${getStyle(hwnd)},${IsIconic(hwnd) ? 1 : 0}`
+}
+
+/**
  * Met une fenêtre au premier plan.
  *
  * Windows empêche normalement une appli de "voler" le focus. L'astuce classique :
@@ -812,6 +836,7 @@ export function bringToFront(window: Hwnd): boolean {
   // sinon elle reste réduite dans la barre des tâches même « au premier plan »
   if (IsIconic(hwnd)) ShowWindow(hwnd, SW_RESTORE)
   if (SetForegroundWindow(hwnd)) return true
+  noteSyntheticAlt() // (cet Alt vient de nous, pas du joueur : voir isSwitchKeyDown)
   keybd_event(VK_MENU, 0, 0, 0)
   keybd_event(VK_MENU, 0, KEYEVENTF_KEYUP, 0)
   BringWindowToTop(hwnd)
@@ -1440,6 +1465,9 @@ export interface PadState {
   y: boolean
   lb: boolean
   rb: boolean
+  /** Gâchettes (LT / L2, RT / R2), enfoncées franchement */
+  lt: boolean
+  rt: boolean
   start: boolean
   guide: boolean
   up: boolean
@@ -1455,7 +1483,7 @@ export interface PadState {
 /** Une manette au repos (rien d'enfoncé). */
 export function emptyPadState(): PadState {
   return {
-    a: false, b: false, x: false, y: false, lb: false, rb: false, start: false, guide: false,
+    a: false, b: false, x: false, y: false, lb: false, rb: false, lt: false, rt: false, start: false, guide: false,
     up: false, down: false, left: false, right: false, lx: 0, ly: 0, rx: 0, ry: 0
   }
 }
@@ -1470,6 +1498,9 @@ const XINPUT_BITS: [PadButton, number][] = [
   ['a', 0x1000], ['b', 0x2000], ['x', 0x4000], ['y', 0x8000]
 ]
 
+/** Une gâchette (0 à 255) compte comme enfoncée au-delà de cette valeur */
+const TRIGGER_PRESSED = 90
+
 /** Les manettes Xbox branchées (XInput, 4 emplacements) et leur état. */
 export function readXboxPads(): PadState[] {
   const now = Date.now()
@@ -1477,7 +1508,15 @@ export function readXboxPads(): PadState[] {
   for (let slot = 0; slot < 4; slot++) {
     if (now < xinputEmptyUntil[slot]) continue
     const state: {
-      Gamepad?: { wButtons: number; sThumbLX: number; sThumbLY: number; sThumbRX: number; sThumbRY: number }
+      Gamepad?: {
+        wButtons: number
+        bLeftTrigger: number
+        bRightTrigger: number
+        sThumbLX: number
+        sThumbLY: number
+        sThumbRX: number
+        sThumbRY: number
+      }
     } = {}
     if (XInputGetStateEx(slot, state) !== ERROR_SUCCESS || !state.Gamepad) {
       xinputEmptyUntil[slot] = now + XINPUT_RETRY_DELAY
@@ -1486,6 +1525,9 @@ export function readXboxPads(): PadState[] {
     const g = state.Gamepad
     const pad = emptyPadState()
     for (const [name, bit] of XINPUT_BITS) pad[name] = (g.wButtons & bit) !== 0
+    // (une gâchette va de 0 à 255 : enfoncée au-delà du tiers)
+    pad.lt = g.bLeftTrigger > TRIGGER_PRESSED
+    pad.rt = g.bRightTrigger > TRIGGER_PRESSED
     pad.lx = g.sThumbLX / 32767
     pad.ly = g.sThumbLY / 32767
     pad.rx = g.sThumbRX / 32767
@@ -1619,6 +1661,8 @@ function padStateFromReport(pad: SonyPad, report: Buffer): PadState | null {
   const shoulders = report[layout.buttons + 1]
   state.lb = (shoulders & 0x01) !== 0
   state.rb = (shoulders & 0x02) !== 0
+  state.lt = (shoulders & 0x04) !== 0 // L2
+  state.rt = (shoulders & 0x08) !== 0 // R2
   state.start = (shoulders & 0x20) !== 0 // Options
   state.guide = (report[layout.buttons + 2] & 0x01) !== 0
   return state
@@ -1673,6 +1717,7 @@ const KEYEVENTF_EXTENDEDKEY = 0x1
 
 /** Touches du clavier qu'on sait imiter (codes « VK » de Windows). */
 export const VK = {
+  backspace: 0x08,
   tab: 0x09,
   enter: 0x0d,
   shift: 0x10,
@@ -2061,4 +2106,151 @@ export function isOwnedBy(hwnd: Hwnd, owner: Hwnd): boolean {
     current = GetWindow(current, GW_OWNER) as Hwnd | null
   }
   return false
+}
+
+// ----------------------------------------------------------------------------
+//  16. Fenêtres « appelées » par un autre programme (voir summonedWindows.ts)
+// ----------------------------------------------------------------------------
+//  Un launcher ouvre parfois la fenêtre d'un AUTRE programme pour que le joueur y fasse quelque chose (page de
+//  connexion dans le navigateur…). Gamer Room l'EMPRUNTE pour la montrer dans son panneau, puis la remet comme
+//  elle était. Il faut pour ça : retenir sa place, savoir qu'elle « demande l'attention » (son bouton clignote
+//  dans la barre des tâches quand Windows lui refuse la main), et savoir si le joueur est parti exprès.
+
+const WINDOWPLACEMENT = koffi.struct('WINDOWPLACEMENT', {
+  length: 'uint32',
+  flags: 'uint32',
+  showCmd: 'uint32',
+  ptMinPosition: POINT,
+  ptMaxPosition: POINT,
+  rcNormalPosition: RECT
+})
+const GetWindowPlacement = user32.func('bool __stdcall GetWindowPlacement(void *hwnd, _Inout_ WINDOWPLACEMENT *placement)')
+const SetWindowPlacement = user32.func('bool __stdcall SetWindowPlacement(void *hwnd, WINDOWPLACEMENT *placement)')
+const WPF_RESTORETOMAXIMIZED = 0x0002 // « réduite, mais agrandie quand on la rouvrira »
+const WPF_ASYNCWINDOWPLACEMENT = 0x0004 // ne pas attendre le programme (il peut être occupé)
+
+/** La place d'une fenêtre telle que le joueur l'avait laissée (voir saveWindowPlacement). */
+export interface SavedPlacement {
+  minimized: boolean
+  maximized: boolean
+  /** Sa place en taille normale (coordonnées « de travail » de Windows : à rendre telles quelles) */
+  normal: Rect
+}
+
+/** Retient la place d'une fenêtre : réduite ? agrandie ? et où elle est en taille normale. null si refusé. */
+export function saveWindowPlacement(hwnd: Hwnd): SavedPlacement | null {
+  const placement = {
+    length: koffi.sizeof(WINDOWPLACEMENT),
+    flags: 0,
+    showCmd: 0,
+    ptMinPosition: { x: 0, y: 0 },
+    ptMaxPosition: { x: 0, y: 0 },
+    rcNormalPosition: { left: 0, top: 0, right: 0, bottom: 0 }
+  }
+  if (!GetWindowPlacement(hwnd, placement)) return null
+  return {
+    minimized: Boolean(IsIconic(hwnd)),
+    maximized: Boolean(IsZoomed(hwnd)) || (Boolean(IsIconic(hwnd)) && (placement.flags & WPF_RESTORETOMAXIMIZED) !== 0),
+    normal: { ...placement.rcNormalPosition }
+  }
+}
+
+/**
+ * Remet une fenêtre comme elle était (voir saveWindowPlacement), SANS lui donner la main.
+ * Une fenêtre qui était agrandie est rendue RÉDUITE dans la barre des tâches, « à rouvrir agrandie » : Windows ne
+ * sait pas agrandir une fenêtre sans lui donner la main (elle passerait devant Gamer Room). Un clic sur son
+ * bouton de la barre des tâches la rouvre agrandie, comme avant.
+ */
+export function restoreWindowPlacement(hwnd: Hwnd, saved: SavedPlacement): void {
+  if (!IsWindow(hwnd)) return
+  SetWindowPlacement(hwnd, {
+    length: koffi.sizeof(WINDOWPLACEMENT),
+    flags: WPF_ASYNCWINDOWPLACEMENT | (saved.maximized ? WPF_RESTORETOMAXIMIZED : 0),
+    showCmd: saved.minimized || saved.maximized ? SW_SHOWMINNOACTIVE : SW_SHOWNOACTIVATE,
+    ptMinPosition: { x: -1, y: -1 },
+    ptMaxPosition: { x: -1, y: -1 },
+    rcNormalPosition: { ...saved.normal }
+  })
+}
+
+const FLASHWINFO = koffi.struct('FLASHWINFO', {
+  cbSize: 'uint32',
+  hwnd: 'void *',
+  dwFlags: 'uint32',
+  uCount: 'uint32',
+  dwTimeout: 'uint32'
+})
+const FlashWindowEx = user32.func('bool __stdcall FlashWindowEx(FLASHWINFO *info)')
+const FLASHW_STOP = 0
+
+/**
+ * Arrête le clignotement d'une fenêtre dans la barre des tâches (elle « demandait l'attention »). Tant qu'elle
+ * clignote, Windows re-prévient à chaque fois qu'elle se redessine : une fois que le joueur l'a vue, on arrête,
+ * pour qu'un NOUVEAU clignotement veuille dire un nouvel appel (voir summonedWindows.ts).
+ */
+export function stopFlashing(hwnd: Hwnd): void {
+  if (!IsWindow(hwnd)) return
+  FlashWindowEx({ cbSize: koffi.sizeof(FLASHWINFO), hwnd, dwFlags: FLASHW_STOP, uCount: 0, dwTimeout: 0 })
+}
+
+const RegisterWindowMessageW = user32.func('uint32 __stdcall RegisterWindowMessageW(str16 name)')
+const RegisterShellHookWindow = user32.func('bool __stdcall RegisterShellHookWindow(void *hwnd)')
+/** Code « cette fenêtre clignote dans la barre des tâches » des messages de la barre des tâches (HSHELL_FLASH) */
+export const SHELL_FLASH = 0x8006
+
+/**
+ * Demande à Windows de prévenir une de NOS fenêtres de ce qui se passe dans la barre des tâches (fenêtre qui
+ * clignote…). Renvoie le numéro du message que la fenêtre recevra (à écouter avec hookWindowMessage d'Electron :
+ * premier nombre = le code, ex. SHELL_FLASH ; deuxième = la fenêtre concernée). 0 si Windows refuse.
+ */
+export function registerShellMessages(hwnd: Hwnd): number {
+  const message = RegisterWindowMessageW('SHELLHOOK')
+  return message && RegisterShellHookWindow(hwnd) ? message : 0
+}
+
+const VK_MENU_KEY = 0x12 // Alt
+const VK_LWIN = 0x5b
+const VK_RWIN = 0x5c
+/** Quand Gamer Room a lui-même « tapé » Alt (voir bringToFront) : ce n'est pas le joueur */
+let syntheticAltAt = 0
+
+/** À appeler quand Gamer Room imite un appui sur Alt (pour ne pas le prendre pour le joueur). */
+function noteSyntheticAlt(): void {
+  syntheticAltAt = Date.now()
+}
+
+/**
+ * Le joueur tient-il une touche qui sert à CHANGER de programme (Alt, pour Alt+Tab ; touche Windows) ?
+ * Sert à distinguer « le joueur est allé dans un autre programme » de « un programme a ouvert une fenêtre ».
+ */
+export function isSwitchKeyDown(): boolean {
+  if (Date.now() - syntheticAltAt < 120) return false
+  const down = (vk: number): boolean => (GetAsyncKeyState(vk) & 0x8000) !== 0
+  return down(VK_MENU_KEY) || down(VK_LWIN) || down(VK_RWIN)
+}
+
+const KEYEVENTF_UNICODE = 0x4
+
+/**
+ * Tape un texte dans la fenêtre qui a la main, comme au clavier (clavier virtuel de la manette, voir
+ * panelKeyboard.ts). Chaque caractère est envoyé tel quel (« Unicode ») : pas besoin de connaître la disposition
+ * du clavier du joueur (AZERTY, QWERTY…), et les accents marchent.
+ * ⚠️ Ne JAMAIS écrire ce texte dans le journal : ce peut être un mot de passe.
+ */
+export function typeText(text: string): void {
+  for (let i = 0; i < text.length; i++) {
+    for (const up of [false, true]) {
+      const input = {
+        type: INPUT_KEYBOARD_TYPE,
+        ki: { wVk: 0, wScan: text.charCodeAt(i), dwFlags: KEYEVENTF_UNICODE | (up ? KEYEVENTF_KEYUP : 0), time: 0, dwExtraInfo: 0 },
+        pad: [0, 0, 0, 0, 0, 0, 0, 0]
+      }
+      SendKeyboardInput(1, input, INPUT_SIZE)
+    }
+  }
+}
+
+/** La fenêtre est-elle une fenêtre « outil » (jamais dans la barre des tâches : infobulle, palette…) ? */
+export function isToolWindow(hwnd: Hwnd): boolean {
+  return (getExStyle(hwnd) & WS_EX_TOOLWINDOW) !== 0
 }

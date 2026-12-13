@@ -106,6 +106,16 @@ Une fenêtre transparente de Gamer Room posée juste au-dessus de la fenêtre mo
 cache la barre de titre (« Fermer » à la place), son cadre arrondit les coins. Le milieu est vide, les clics y
 passent. *Code : [panelMask.ts](../src/main/panelMask.ts)*
 
+### Fenêtre appelée (ou empruntée)
+La fenêtre d'un **autre** programme qu'un launcher ouvre pour le joueur : le plus souvent une page de connexion dans
+le navigateur. Le panneau l'« emprunte » (il la montre), puis la remet à sa place sans la fermer.
+Voir [Panneau des fenêtres](./fonctionnalites/panneau-des-fenetres.md). *Code : [summonedWindows.ts](../src/main/summonedWindows.ts)*
+
+### Clignoter dans la barre des tâches
+Ce que fait Windows quand une fenêtre veut passer devant mais n'en a pas le droit : son bouton clignote en orange
+dans la barre des tâches (« elle demande l'attention »). Gamer Room écoute ce signe pour savoir qu'un launcher a
+appelé une fenêtre pendant un lancement. *Code : `listenForFlashes` dans [summonedWindows.ts](../src/main/summonedWindows.ts)*
+
 ### Photo de la fenêtre (PrintWindow)
 Une image de la fenêtre d'un autre programme, prise par Windows même quand elle est cachée. Le panneau l'affiche
 pendant qu'il s'ouvre et se ferme, pour que la vraie fenêtre arrive et parte sans trou.

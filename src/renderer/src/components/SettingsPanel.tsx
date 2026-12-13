@@ -7,6 +7,7 @@
 //  - Bibliothèques   : les onglets au-dessus de l'étagère (« Joués récemment », « Steam »…), voir LibrarySettings.tsx.
 // Un seul bouton "Enregistrer" pour tous les onglets.
 import { forwardRef, useEffect, useRef, useState } from 'react'
+import { MAIL_PROVIDERS } from '@shared/mailProviders'
 import type { FwsStatus, Settings } from '@shared/types'
 import Modal from './Modal'
 import AppearanceSettings from './AppearanceSettings'
@@ -37,6 +38,9 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'gamepad', label: 'Manette' },
   { id: 'libraries', label: 'Bibliothèques' }
 ]
+
+/** Valeur de la liste « Messagerie » pour « Une autre adresse… » (le joueur tape alors l'adresse) */
+const OTHER_MAIL = 'autre'
 
 const SettingsPanel = forwardRef<HTMLDivElement, Props>(function SettingsPanel({ onClose, onSaved, initialTab }, ref) {
   const [settings, setSettings] = useState<Settings | null>(null)
@@ -143,6 +147,35 @@ const SettingsPanel = forwardRef<HTMLDivElement, Props>(function SettingsPanel({
                   steamgriddb.com → Préférences → API
                 </a>
                 . Elle est stockée uniquement sur ce PC.
+              </span>
+            </label>
+
+            <label>
+              Messagerie (bouton « Mes mails »)
+              <select
+                value={MAIL_PROVIDERS.some((p) => p.url === settings.mailUrl) || !settings.mailUrl ? settings.mailUrl : OTHER_MAIL}
+                onChange={(e) => update({ mailUrl: e.target.value === OTHER_MAIL ? 'https://' : e.target.value })}
+              >
+                <option value="">Pas encore choisie (demandée au premier appui)</option>
+                {MAIL_PROVIDERS.map((p) => (
+                  <option key={p.url} value={p.url}>
+                    {p.name}
+                  </option>
+                ))}
+                <option value={OTHER_MAIL}>Une autre adresse…</option>
+              </select>
+              {!!settings.mailUrl && !MAIL_PROVIDERS.some((p) => p.url === settings.mailUrl) && (
+                <input
+                  value={settings.mailUrl}
+                  onChange={(e) => update({ mailUrl: e.target.value })}
+                  placeholder="https://… (la page de ta boîte mail)"
+                  autoComplete="off"
+                  data-vk-label="Adresse de ta messagerie"
+                />
+              )}
+              <span className="hint">
+                Quand un launcher t'envoie un code par mail pendant une connexion, « Mes mails » (sous sa fenêtre) ouvre
+                cette page dans ton navigateur, sans quitter Gamer Room. Gamer Room ne lit jamais tes mails.
               </span>
             </label>
 

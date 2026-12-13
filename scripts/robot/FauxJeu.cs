@@ -25,7 +25,8 @@ static class FauxJeu
     /// Les options qui attendent une valeur (les autres sont de simples « oui »).
     static readonly string[] WithValue = {
         "titre", "delai", "couleur", "taille", "accueil", "meurt", "quitte-apres", "redimensionne",
-        "fermeture-lente", "fermeture-figee", "blanc", "fige", "journal", "lance", "lance-args", "apres"
+        "fermeture-lente", "fermeture-figee", "blanc", "fige", "journal", "lance", "lance-args", "apres", "ouvre",
+        "demarre-apres", "redemarre", "place"
     };
 
     static Dictionary<string, string> options = new Dictionary<string, string>();
@@ -68,6 +69,13 @@ static class FauxJeu
         journal = Text("journal", null);
         Application.EnableVisualStyles();
         Log("demarre " + string.Join(" ", args));
+
+        // « --demarre-apres 5000 » : le programme met du temps à démarrer (launcher qui vient de se mettre à jour)
+        if (Has("demarre-apres")) Thread.Sleep(Number("demarre-apres", 1000));
+
+        // Page : la fenêtre d'un AUTRE programme qu'un launcher ouvre pour le joueur (comme une page de connexion
+        // dans le navigateur). Elle a un champ de texte, et note sa place et ce qu'on y tape.
+        if (Has("page")) { Application.Run(new PageWindow()); return 0; }
 
         // Fond témoin : une fenêtre verte qui couvre l'écran, rangée derrière Gamer Room. Si l'espion voit du
         // vert, c'est qu'on voit « derrière » Gamer Room (comme si le bureau apparaissait).
@@ -131,8 +139,22 @@ static class FauxJeu
     /// Démarre le programme donné par « --lance » avec les options de « --lance-args » (séparées par des « ; »).
     /// « --detache » : par l'intermédiaire de cmd, pour que le jeu ne soit PAS un enfant de ce programme
     /// (comme un jeu démarré par Steam : Gamer Room ne peut pas le suivre par sa « famille »).
+    /// « --ouvre <lien> » : à la place, ouvre un lien comme le fait un vrai jeu (Windows choisit le navigateur).
     public static void StartOther()
     {
+        string link = Text("ouvre", null);
+        if (link != null)
+        {
+            try
+            {
+                ProcessStartInfo open = new ProcessStartInfo(link);
+                open.UseShellExecute = true;
+                Process.Start(open);
+                Log("ouvre");
+            }
+            catch (Exception error) { Log("ouvre-rate " + error.Message); }
+            return;
+        }
         string exe = Text("lance", null);
         if (exe == null) return;
         string[] parts = Text("lance-args", "").Split(new char[] { ';' }, StringSplitOptions.RemoveEmptyEntries);
@@ -164,6 +186,23 @@ static class FauxJeu
     {
         try { return ColorTranslator.FromHtml("#" + Text("couleur", "FF00FF")); }
         catch (Exception) { return Color.Magenta; }
+    }
+
+    /// Le launcher se relance lui-même (même .exe) et s'arrête : comme un launcher qui se met à jour. Sa nouvelle
+    /// fenêtre n'arrive qu'après « --redemarre <ms> ».
+    public static void Restart()
+    {
+        try
+        {
+            ProcessStartInfo info = new ProcessStartInfo();
+            info.FileName = Application.ExecutablePath;
+            info.Arguments = "--launcher --launcher-reste --titre \"" + Title() + "\" --demarre-apres " + Number("redemarre", 5000)
+                + (journal != null ? " --journal \"" + journal + "\"" : "");
+            info.UseShellExecute = false;
+            Process.Start(info);
+            Log("redemarre");
+        }
+        catch (Exception error) { Log("redemarre-rate " + error.Message); }
     }
 
     public static string Title() { return Text("titre", "Faux jeu"); }
@@ -310,6 +349,14 @@ class LauncherWindow : Form
         play.Click += start;
         Shown += delegate { FauxJeu.Log("launcher-visible"); };
         FormClosed += delegate { FauxJeu.Log("launcher-ferme"); };
+        // « --redemarre 5000 » : 6 s après s'être affiché, le launcher se ferme et se relance (mise à jour)
+        if (FauxJeu.Option("redemarre"))
+        {
+            System.Windows.Forms.Timer update = new System.Windows.Forms.Timer();
+            update.Interval = 6000;
+            update.Tick += delegate { update.Stop(); FauxJeu.Restart(); Close(); };
+            update.Start();
+        }
         if (closesAfterPlay && FauxJeu.Option("apres"))
         {
             System.Windows.Forms.Timer auto = new System.Windows.Forms.Timer();
@@ -317,6 +364,51 @@ class LauncherWindow : Form
             auto.Tick += delegate(object sender, EventArgs e) { auto.Stop(); start(sender, e); };
             auto.Start();
         }
+    }
+}
+
+/// La fenêtre d'un AUTRE programme, ouverte par un launcher pour le joueur (comme une page de connexion dans le
+/// navigateur). Jaune vif (pas orange : la lave du hub en contient). Elle demande la main en s'ouvrant, comme un navigateur. Elle note sa place à chaque
+/// changement (« page-place gauche,haut,largeur,hauteur,état ») et ce qui est tapé dans son champ (« page-texte … » :
+/// seulement un texte d'essai du robot, jamais un vrai mot de passe).
+class PageWindow : Form
+{
+    string lastPlace = "";
+
+    public PageWindow()
+    {
+        Text = FauxJeu.Title();
+        BackColor = Color.FromArgb(255, 240, 0);
+        StartPosition = FormStartPosition.Manual;
+        string[] place = FauxJeu.OptionText("place", "140,100,1000,640").Split(',');
+        SetBounds(int.Parse(place[0]), int.Parse(place[1]), int.Parse(place[2]), int.Parse(place[3]));
+        if (FauxJeu.Option("agrandie")) WindowState = FormWindowState.Maximized;
+        Label label = new Label();
+        label.Text = "Connecte-toi pour continuer";
+        label.Font = new Font("Segoe UI", 22, FontStyle.Bold);
+        label.AutoSize = true;
+        label.Location = new Point(60, 60);
+        Controls.Add(label);
+        TextBox field = new TextBox();
+        field.Font = new Font("Segoe UI", 18);
+        field.SetBounds(60, 140, 520, 44);
+        field.TextChanged += delegate { FauxJeu.Log("page-texte " + field.Text); };
+        Controls.Add(field);
+        Shown += delegate { FauxJeu.Log("page-visible"); NotePlace(); Activate(); field.Focus(); };
+        FormClosed += delegate { FauxJeu.Log("page-fermee"); };
+        System.Windows.Forms.Timer watch = new System.Windows.Forms.Timer();
+        watch.Interval = 200;
+        watch.Tick += delegate { NotePlace(); };
+        watch.Start();
+    }
+
+    void NotePlace()
+    {
+        Rectangle b = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
+        string place = b.Left + "," + b.Top + "," + b.Width + "," + b.Height + "," + WindowState;
+        if (place == lastPlace) return;
+        lastPlace = place;
+        FauxJeu.Log("page-place " + place);
     }
 }
 
