@@ -160,6 +160,20 @@ Pendant la partie, le rideau ne devient **jamais** transparent
    C'est un fondu **dans** le rideau : la fenêtre, elle, reste opaque. Elle reste aussi derrière : si le jeu
    rouvre une fenêtre, celle-ci passe devant (et le rideau redevient noir et figé).
 
+**Avant l'étape 1 : la fenêtre du jeu est-elle dessinée ?** Certains jeux ouvrent leur fenêtre bien avant d'y
+dessiner quoi que ce soit : celle d'Elden Ring reste **toute blanche** 3 à 4 secondes. On passait donc de l'écran
+de chargement à un grand écran blanc, puis au noir du jeu. Maintenant, tant que la fenêtre du jeu est blanche,
+l'écran de chargement reste (`gameWindowStillBlank`, [gameLauncher.ts](../../src/main/gameLauncher.ts)) :
+
+- Gamer Room demande à Windows une « photo » de la fenêtre du jeu, même cachée derrière le rideau
+  (`wm.isWindowBlankWhite`), et regarde quelques centaines de points : tous blancs = pas encore dessinée ;
+- la photo est prise **dans un autre fil** : un jeu occupé à charger la fait attendre (2,6 à 3,1 s mesurées avec
+  Elden Ring), et le processus principal ne doit jamais rester bloqué ;
+- on attend la **première** réponse jusqu'à 4 s (premier essai avec 0,7 s : la réponse arrivait après, et le blanc
+  se voyait encore), puis 8 s au plus au total. Passé ce délai, le jeu est montré quand même : un jeu ne reste
+  jamais caché à cause de cette vérification ;
+- un jeu qui dessine tout de suite n'attend rien (Divinity 2 : réponse en 0,05 s).
+
 **Pourquoi ne pas attendre la fin de la partie ?** Gamer Room considère la partie finie quand **tous** les
 programmes du jeu sont fermés. Un jeu met souvent quelques secondes à se fermer après sa fenêtre (il sauvegarde…).
 Avant `syncBackdrop`, le rideau restait figé (animation en pause, pas de texte) pendant ces secondes, puis
@@ -190,6 +204,10 @@ redevient à la fermeture du panneau. Voir [la décision](../decisions/0011-ride
 Certains launchers ouvrent d'abord un petit écran « toujours au-dessus », sans barre de titre (ex. le logo du Riot
 Client pendant 2-3 s). Plus récent que le rideau, il passait **devant**. Windows prévient Gamer Room dès qu'une
 fenêtre apparaît : tant que le rideau couvre l'écran, ces écrans d'accueil sont aussitôt renvoyés derrière.
+
+Pareil pour l'écran d'accueil **du jeu lui-même** (un programme du lancement en cours), mais seulement s'il est
+petit (moins de 60 % de l'écran) : la vraie fenêtre d'un jeu en plein écran est souvent, elle aussi, « toujours
+au-dessus » et sans bords, et celle-là ne doit surtout pas être rangée derrière.
 
 ### Le rideau dans les DA de test
 
@@ -228,6 +246,13 @@ terminent tous avant l'heure du noir.
 - Pour mettre le rideau « toujours au-dessus », on passe par Windows directement (`wm.setTopmost`), **pas** par
   `setAlwaysOnTop` d'Electron : celui-ci faisait apparaître toutes les fenêtres du PC une seconde.
 - Le « Retour à Gamer Room… » du hub (dans `App.tsx`) est **identique** à celui du rideau : le fondu ne se voit pas.
+- **Un flash d'une seule image** au retour d'une partie : dans `CurtainApp.tsx`, le fondu « depuis le noir » était
+  décidé dans un `useEffect`, qui passe **après** le dessin. Une image partait donc à l'écran avec « Retour à Gamer
+  Room… » en pleine lumière, puis l'écran redevenait noir pour son fondu. `useLayoutEffect` passe **avant** le
+  dessin. Invisible à l'œil nu image par image, mais ça se sentait ; c'est l'espion du
+  [robot testeur](../robot-testeur.md) qui l'a mesuré (saut de lumière pendant 18 ms).
+- **Le rideau ne se lève jamais sur rien** : si le jeu n'a ouvert aucune fenêtre, on reste sur l'écran de
+  chargement ou on revient au hub (voir [Lancement d'un jeu](./lancement-d-un-jeu.md#un-jeu-qui-ne-demarre-pas)).
 - **Une ligne d'1 pixel en haut de l'écran** pendant le chargement (et 8 pixels de bordure invisible autour) :
   c'était le « cadre épais » qu'Electron garde aux fenêtres sans cadre sous Windows. Le rideau est donc créé avec
   `thickFrame: false`, et Windows 11 ne lui dessine ni coins arrondis ni bordure (`wm.removeWindowDecorations`).

@@ -14,7 +14,7 @@
 //
 // Le rideau suit la DA choisie (theme/look.ts) : DA d'origine = la lampe à lave et LoadingScreen.tsx ; DA de test
 // (« Nouvelle DA », « Cinéma », « Pop ») = leur propre fond, sans lave, et DaLoadingScreen.tsx.
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CurtainContent, Game, InstallProgress, RunningState } from '@shared/types'
 import { storeName } from '@shared/launch'
 import { DEFAULT_SCROLL_SETTINGS } from '@shared/scroll'
@@ -74,7 +74,10 @@ export default function CurtainApp() {
   const dark = !!content?.dark
   const [darkLeaving, setDarkLeaving] = useState(false)
   const wasDark = useRef(false)
-  useEffect(() => {
+  // useLayoutEffect, PAS useEffect : il passe AVANT que l'écran soit redessiné. Avec useEffect, une image partait à
+  // l'écran entre « le noir est enlevé » et « le fondu de sortie démarre » : l'écran « Retour à Gamer Room… »
+  // apparaissait en pleine lumière pendant 1/60 s, puis redevenait noir pour son fondu (flash vu par le robot testeur).
+  useLayoutEffect(() => {
     const leaving = wasDark.current && !dark
     wasDark.current = dark
     setDarkLeaving(leaving)
@@ -100,7 +103,8 @@ export default function CurtainApp() {
     // Pas dans la seconde qui suit la fermeture du panneau : le B qui l'a fermé (lu aussi par le processus
     // principal, voir panelGamepad.ts) ne doit pas annuler le lancement en plus
     const justClosedPanel = Date.now() - panelSeenAt.current < 1_000
-    if (action === 'back' && !justClosedPanel && (phase === 'launcher' || running.waiting === 'launcher')) {
+    const waitingForPlayer = running.waiting === 'launcher' || running.waiting === 'slow'
+    if (action === 'back' && !justClosedPanel && (phase === 'launcher' || waitingForPlayer)) {
       window.api.killGame()
     }
   }

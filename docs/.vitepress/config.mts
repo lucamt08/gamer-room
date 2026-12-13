@@ -129,6 +129,7 @@ export default withMermaid(
           text: 'Coulisses',
           items: [
             { text: 'Filets de sécurité', link: '/fonctionnalites/filets-de-securite' },
+            { text: 'Le robot testeur', link: '/robot-testeur' },
             { text: 'Mises à jour et publication', link: '/fonctionnalites/mises-a-jour-et-publication' }
           ]
         },
@@ -161,6 +162,7 @@ export default withMermaid(
             { text: '0024 · DA inspirées des consoles', link: '/decisions/0024-da-inspirees-des-consoles' },
             { text: '0025 · Rideau et fonds par DA', link: '/decisions/0025-rideau-et-fond-par-da' },
             { text: '0026 · Étagère et lave liées', link: '/decisions/0026-etagere-et-lave-liees' },
+            { text: '0028 · Robot testeur et faux jeux', link: '/decisions/0028-robot-testeur-avec-de-faux-jeux' },
             { text: 'Modèle de fiche', link: '/decisions/modele' }
           ]
         },

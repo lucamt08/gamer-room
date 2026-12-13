@@ -175,6 +175,13 @@ La fenêtre reste donc une fenêtre normale de l'autre programme : Gamer Room ne
   Epic **empile** ses boîtes : chaque « Installer » laissé sans réponse en ajoutait une. Gamer Room annule donc
   jusqu'à 10 boîtes, une par une, puis ferme la fenêtre. Si ça rate quand même, la fenêtre est réduite après
   1,5 s.
+  - **Quand « Annuler » n'obéit pas du tout.** Vu chez Isaac, Epic en attente de sa propre mise à jour (« Un
+    nouveau lanceur Epic Games est prêt ») : la boîte restait là après 30 clics normaux à la souris, panneau ouvert.
+    Gamer Room, lui, cliquait ses 10 fois en cachette : **8 secondes** pendant lesquelles le clavier était à la
+    fenêtre invisible d'Epic (une touche appuyée dans le hub n'arrivait nulle part). Maintenant il compare l'image
+    de la boîte avant chaque clic : après **2 clics qui n'ont rien changé**, il n'insiste pas et réduit la
+    fenêtre (1,7 s en tout). Des boîtes empilées *différentes* (un autre jeu, donc un autre dossier affiché) ne
+    sont pas concernées : l'image change à chaque clic.
   - Tout ça se fait **en cachette** : la fenêtre d'Epic devient invisible, et la souris aussi, mais **seulement
     le temps de chaque clic**. Entre deux clics, la souris revient où le joueur l'avait, et ses clics passent
     *à travers* la fenêtre invisible d'Epic. Avant, la souris restait invisible du début à la fin (plusieurs
@@ -185,8 +192,11 @@ La fenêtre reste donc une fenêtre normale de l'autre programme : Gamer Room ne
     (chargement infini).
 - **Fenêtre réduite = introuvable.** Une fenêtre réduite ne compte plus dans la liste des fenêtres, et le lien
   d'installation d'Epic ne la rouvre pas toujours : le panneau l'attendait sans fin (chargement infini au 2e
-  « Installer »). Maintenant, « Installer » rouvre d'abord les fenêtres réduites du launcher (sous le rideau), et
-  une fenêtre n'est jamais réduite pendant qu'un panneau s'ouvre.
+  « Installer »). Maintenant, « Installer » rouvre les fenêtres réduites du launcher, et une fenêtre n'est jamais
+  réduite pendant qu'un panneau s'ouvre. Elles sont rouvertes **après** l'ouverture du panneau, une fois le hub
+  « toujours au-dessus » : rouverte juste avant, la fenêtre d'Epic se voyait un dixième de seconde par-dessus le
+  hub (trouvé par le [robot testeur](../robot-testeur.md)). Pour la même raison, le hub passe au-dessus même à
+  l'instant où « personne n'a la main » (c'est justement l'instant où le magasin la prend).
 - Les **écrans d'accueil** des launchers (« toujours au-dessus », sans barre de titre) ne sont jamais montrés
   dans le panneau.
 - **Sécurité** : Gamer Room ne lit rien de ce qui est tapé dans la fenêtre (mot de passe…). Il change seulement sa place.

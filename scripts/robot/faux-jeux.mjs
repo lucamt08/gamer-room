@@ -1,0 +1,154 @@
+// Les FAUX JEUX du robot testeur, et le profil de test (une bibliothèque Gamer Room qui ne contient qu'eux).
+//
+// Chaque faux jeu est une copie de FauxJeu.exe (voir FauxJeu.cs) rangée dans son propre dossier, avec des options
+// qui lui donnent un comportement difficile : fenêtre qui arrive tard, launcher, question, plantage…
+// Pour ajouter un cas : une ligne dans FAKE_GAMES, puis un scénario dans scenarios.mjs.
+
+import { copyFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { ROBOT_DIR, compileTools } from './compiler.mjs'
+
+export const GAMES_DIR = join(ROBOT_DIR, 'jeux')
+export const PROFILE_DIR = join(ROBOT_DIR, 'profil')
+/** Journal commun des faux jeux (voir FauxJeu.Log). */
+export const JOURNAL = join(ROBOT_DIR, 'journal.txt')
+
+/** Chemin du .exe d'un faux programme : .robot/jeux/<dossier>/<nom>.exe (tous les noms commencent par « Robot »). */
+const exe = (folder, name = folder) => join(GAMES_DIR, folder, `Robot${name}.exe`)
+
+/** Options à passer à un programme démarré par un autre (« --lance-args » : séparées par des « ; »). */
+const child = (...options) => options.join(';')
+
+/**
+ * Les faux jeux. `kind` = ce que Gamer Room croit lancer (voir LaunchKind dans src/shared/types.ts).
+ * `extra` : les autres champs du jeu (dossier du jeu pour un magasin…).
+ */
+export const FAKE_GAMES = [
+  { id: 'normal', name: 'Jeu normal', exe: exe('Normal'), args: '--delai 1500' },
+  { id: 'lent', name: 'Jeu lent', exe: exe('Lent'), args: '--delai 9000' },
+  { id: 'plein-ecran', name: 'Jeu plein écran', exe: exe('PleinEcran'), args: '--delai 1500 --plein-ecran' },
+  { id: 'fenetre', name: 'Jeu en fenêtre', exe: exe('Fenetre'), args: '--delai 1500', extra: { forceFullscreen: false } },
+  { id: 'accueil', name: 'Jeu avec écran d’accueil', exe: exe('Accueil'), args: '--accueil 2500 --delai 500' },
+  { id: 'question', name: 'Jeu qui pose une question', exe: exe('Question'), args: '--question --delai 500' },
+  { id: 'plante', name: 'Jeu qui plante', exe: exe('Plante'), args: '--meurt 2500' },
+  { id: 'ephemere', name: 'Jeu qui se ferme seul', exe: exe('Ephemere'), args: '--delai 1000 --quitte-apres 4000' },
+  { id: 'redimensionne', name: 'Jeu qui se redimensionne', exe: exe('Redimensionne'), args: '--delai 1000 --redimensionne 2500' },
+  { id: 'fige', name: 'Jeu qui charge longtemps', exe: exe('Fige'), args: '--delai 1000 --fige 4000' },
+  { id: 'confirme', name: 'Jeu qui demande confirmation', exe: exe('Confirme'), args: '--delai 1000 --refuse-fermeture' },
+  { id: 'tetu', name: 'Jeu têtu', exe: exe('Tetu'), args: '--delai 1000 --ignore-fermeture' },
+  { id: 'traine', name: 'Jeu qui traîne à la fermeture', exe: exe('Traine'), args: '--delai 1000 --fermeture-lente 5000' },
+  // (comme Elden Ring : fenêtre toute blanche et figée au démarrage ; fenêtre figée 12 s à la fermeture)
+  { id: 'blanc', name: 'Jeu à fenêtre blanche', exe: exe('Blanc'), args: '--delai 1000 --plein-ecran --fige 2000 --blanc 1500' },
+  { id: 'ferme-lentement', name: 'Jeu lent à se fermer', exe: exe('FermeLentement'), args: '--delai 1000 --fermeture-figee 12000' },
+  {
+    // Launcher qui démarre le jeu tout seul après 1,5 s, puis se ferme. (Moins de 2 s : au-delà, Gamer Room pense
+    // qu'il attend le joueur et le montre dans le panneau, voir WAITING_WINDOW_DELAY dans gameLauncher.ts.)
+    id: 'launcher',
+    name: 'Jeu avec launcher',
+    exe: exe('Launcher', 'Launcher'),
+    kind: 'launcher',
+    args: `--launcher --apres 1500 --lance ${exe('Launcher', 'LeJeu')} --lance-args ${child('--titre', 'JeuDuLauncher', '--delai', '1500')}`,
+    copies: [exe('Launcher', 'LeJeu')]
+  },
+  {
+    // Launcher lent : il démarre le jeu tout seul, mais après 3 s. Gamer Room l'a montré dans le panneau entre-temps.
+    id: 'launcher-lent',
+    name: 'Jeu avec launcher lent',
+    exe: exe('LauncherLent', 'Launcher'),
+    kind: 'launcher',
+    args: `--launcher --apres 3000 --lance ${exe('LauncherLent', 'LeJeu')} --lance-args ${child('--titre', 'JeuDuLauncherLent', '--delai', '1500')}`,
+    copies: [exe('LauncherLent', 'LeJeu')]
+  },
+  {
+    // Launcher qui attend un clic sur « Jouer » : Gamer Room doit le montrer au joueur
+    id: 'launcher-attend',
+    name: 'Jeu avec launcher qui attend',
+    exe: exe('LauncherAttend', 'Launcher'),
+    kind: 'launcher',
+    args: `--launcher --lance ${exe('LauncherAttend', 'LeJeu')} --lance-args ${child('--titre', 'JeuApresClic', '--delai', '1000')}`,
+    copies: [exe('LauncherAttend', 'LeJeu')]
+  },
+  {
+    // Relais : un .exe sans fenêtre qui démarre le vrai jeu et se ferme aussitôt
+    id: 'relais',
+    name: 'Jeu avec relais',
+    exe: exe('Relais', 'Relais'),
+    kind: 'relay',
+    args: `--relais --lance ${exe('Relais', 'LeJeu')} --lance-args ${child('--titre', 'JeuDuRelais', '--delai', '6000')}`,
+    copies: [exe('Relais', 'LeJeu')]
+  },
+  {
+    // Magasin (façon Steam / Epic) : il reste ouvert et démarre le jeu 4 s plus tard, sans lien de famille
+    id: 'magasin',
+    name: 'Jeu de magasin',
+    exe: exe('Magasin', 'Magasin'),
+    kind: 'store',
+    args: `--magasin --detache --apres 4000 --lance ${exe('MagasinJeu', 'LeJeu')} --lance-args ${child('--titre', 'JeuDuMagasin', '--delai', '1500')}`,
+    copies: [exe('MagasinJeu', 'LeJeu')],
+    extra: { gameFolder: join(GAMES_DIR, 'MagasinJeu') }
+  },
+  {
+    // Magasin en erreur (façon Battle.net déconnecté) : sa grande fenêtre, une boîte de message, et jamais de jeu
+    id: 'magasin-erreur',
+    name: 'Jeu de magasin en erreur',
+    exe: exe('MagasinErreur', 'Magasin'),
+    kind: 'store',
+    args: '--magasin --fenetre --erreur --titre MagasinErreur',
+    copies: [exe('MagasinErreurJeu', 'LeJeu')],
+    extra: { gameFolder: join(GAMES_DIR, 'MagasinErreurJeu') }
+  },
+  {
+    // Magasin lent : le jeu ne démarre que 12 s après l'ordre (comme Steam qui synchronise ou met à jour)
+    id: 'magasin-lent',
+    name: 'Jeu de magasin lent',
+    exe: exe('MagasinLent', 'Magasin'),
+    kind: 'store',
+    args: `--magasin --detache --apres 12000 --lance ${exe('MagasinLentJeu', 'LeJeu')} --lance-args ${child('--titre', 'JeuTardif', '--delai', '1000')}`,
+    copies: [exe('MagasinLentJeu', 'LeJeu')],
+    extra: { gameFolder: join(GAMES_DIR, 'MagasinLentJeu') }
+  }
+]
+
+/** Le jeu tel que Gamer Room le range dans library.json (voir Game dans src/shared/types.ts). */
+function libraryEntry(game) {
+  const folder = join(game.exe, '..')
+  return {
+    id: `robot-${game.id}`,
+    name: game.name,
+    exePath: game.exe,
+    args: `--titre "${game.name}" --journal ${JOURNAL} ${game.args.replaceAll('--lance-args ', `--lance-args --journal;${JOURNAL};`)}`,
+    workingDir: folder,
+    coverFile: null,
+    steamGridDbId: null,
+    forceFullscreen: true,
+    addedAt: '2026-01-01T00:00:00.000Z',
+    lastPlayedAt: null,
+    launchKind: game.kind ?? 'game',
+    realExePath: null,
+    gameFolder: game.kind ? null : folder,
+    // Launcher : jamais sauté. Sinon Gamer Room retient le vrai jeu au 1er lancement et le lance directement
+    // ensuite : le même scénario ne ferait plus la même chose la 2e fois.
+    ...(game.kind === 'launcher' ? { skipLauncher: false } : {}),
+    ...game.extra
+  }
+}
+
+/**
+ * Prépare tout : compile les outils, copie FauxJeu.exe sous chaque nom, écrit la bibliothèque et les réglages
+ * du profil de test. Renvoie les chemins utiles.
+ */
+export function prepare() {
+  const tools = compileTools()
+  for (const game of FAKE_GAMES) {
+    for (const target of [game.exe, ...(game.copies ?? [])]) {
+      mkdirSync(join(target, '..'), { recursive: true })
+      copyFileSync(tools.fakeGame, target)
+    }
+  }
+  mkdirSync(PROFILE_DIR, { recursive: true })
+  writeFileSync(join(PROFILE_DIR, 'library.json'), JSON.stringify({ games: FAKE_GAMES.map(libraryEntry) }, null, 2))
+  // Réglages : hub en plein écran dès le départ (comme sur une console). Le reste garde les valeurs par défaut.
+  const settings = join(PROFILE_DIR, 'settings.json')
+  if (!existsSync(settings)) writeFileSync(settings, JSON.stringify({ startFullscreen: true }, null, 2))
+  return tools
+}

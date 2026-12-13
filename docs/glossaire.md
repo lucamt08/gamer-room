@@ -86,6 +86,17 @@ chargement. *Code : [curtain.ts](../src/main/curtain.ts)*
 Le rideau en mode « toujours au-dessus » pendant un lancement : les launchers s'ouvrent derrière lui au lieu de
 passer devant.
 
+### Garde d'après annulation
+Pendant la minute qui suit « Annuler », Gamer Room ferme tout programme du jeu qu'un magasin ou un launcher
+démarrerait quand même. Sans elle, le jeu surgissait par-dessus le hub quelques secondes après l'annulation. Voir
+[Lancement d'un jeu](./fonctionnalites/lancement-d-un-jeu.md).
+
+### Robot testeur, faux jeu, fond témoin, espion
+Le robot joue à la place du joueur avec de **faux jeux** (petits programmes à la fenêtre rose, au comportement
+réglable : lent, launcher, question, plantage…). Le **fond témoin** est une fenêtre verte rangée derrière Gamer
+Room : du vert à l'écran = on a vu « le bureau ». L'**espion** lit l'écran 58 fois par seconde et note les couleurs.
+Voir [Le robot testeur](./robot-testeur.md).
+
 ### Panneau des fenêtres
 Le cadre au milieu de Gamer Room qui montre la fenêtre d'un autre programme (Steam, Epic, une question
 « Voulez-vous… ? ») sans quitter Gamer Room. *Code : [launcherEmbed.ts](../src/main/launcherEmbed.ts)*

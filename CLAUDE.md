@@ -38,7 +38,9 @@ src/main/          Processus principal (Node). Un fichier = une responsabilité.
   launcherEmbed.ts   Panneau qui montre la fenêtre d'un autre programme (panelGamepad.ts : la manette dedans ;
                      panelMask.ts : le masque arrondi posé dessus)
   audioDevices.ts    Son de Windows (COM via koffi) : volume, sorties (hub + menu en jeu)
+  cancelGuard.ts     Après « Annuler » : ferme le jeu si un magasin le démarre quand même (60 s)
   knownLaunchers.ts  Les .exe des launchers et des anti-triche (jamais « le jeu »)
+  testProfile.ts, testBridge.ts  Robot testeur : profil à part et prise de test (seulement par lancer-appli.cmd)
   library.ts, settings.ts  library.json et settings.json (clé API SteamGridDB)
   steam*.ts          Steam : bibliothèque, temps de jeu, succès, installations, fiches
   news/              Menu « Nouveautés » : promos Steam, jeux gratuits Epic, sorties, actus (+ lecteur d'articles)
@@ -50,6 +52,7 @@ src/renderer/      Interface React : App.tsx, components/, input/ (clavier + man
 src/shared/        Types et règles communs au main et à l'interface (types.ts, ipc.ts, launch.ts, libraries.ts…)
 docs/              Doc pour les humains (VitePress) : fonctionnalites/, decisions/ (le « pourquoi »), glossaire.md
 scripts/docs-check.mjs  Pages de docs/ à relire pour des fichiers modifiés
+scripts/robot/     Robot testeur : faux jeux, espion d'écran, scénarios rejoués tout seuls (docs/robot-testeur.md)
 .github/           workflows/ (release.yml : publication ; docs-check.yml : rappel doc sur les PR), modèles de PR et de ticket
 .claude/skills/    Commandes du projet : /doc, /explique, /verifie-docs, /tickets
 ```
@@ -87,10 +90,12 @@ exposition dans `preload/index.ts` → utilisation via `window.api.xxx()`.
   - Panneau fermé (Échap, ou clic sur la croix de la fenêtre) = fenêtres fermées ; le launcher reste près de
     l'horloge, le téléchargement continue. Epic ignore la fermeture (et Échap) avec sa boîte « Installer » :
     Gamer Room clique sur son « Annuler », repéré sur une photo (`epicCancelButton.ts` ; souris posée PUIS clic),
-    boîtes empilées comprises ; sinon réduite après 1,5 s. Une fenêtre réduite est rouverte au « Installer »
-    suivant (réduite, elle est invisible pour le panneau : chargement infini).
+    boîtes empilées comprises ; 2 clics sans effet → il n'insiste pas (le clavier est à Epic pendant ces clics) ;
+    sinon réduite après 1,5 s. Une fenêtre réduite est rouverte au « Installer »
+    suivant (réduite, elle est invisible pour le panneau : chargement infini), APRÈS l'ouverture du panneau (hub
+    déjà « toujours au-dessus », sinon elle se voit un instant par-dessus lui).
   - Écrans d'accueil (« toujours au-dessus », sans barre de titre, ex. Riot) : jamais montrés ni devant le rideau
-    (`splashGuard.ts`). Fenêtre trop grande ou agrandie : rétrécie pour tenir. Hub « toujours au-dessus » pendant le panneau.
+    (`splashGuard.ts` ; aussi celui du JEU lancé, s'il est petit). Fenêtre trop grande ou agrandie : rétrécie pour tenir. Hub « toujours au-dessus » pendant le panneau.
 - **Manette dans le panneau** (`panelGamepad.ts`) : la fenêtre « Installer » de Steam ignore le clavier et ne laisse
   pas lire ses boutons, d'où le curseur au stick et la croix qui s'accroche (`snapTargets.ts`). Le curseur de Windows
   est remplacé pour tout le PC (`SetSystemCursor`) : **toujours le remettre** (`restoreSystemCursors`). Curseur
@@ -155,6 +160,7 @@ Chaque bug trouvé en testant devient un ticket (issue) sur GitHub, pour le corr
 | `npm run dist` | Crée l'installateur local dans `release/` (sans publier) |
 | `npm run docs` | Ouvre le site de la documentation (`docs/`, VitePress) sur http://localhost:5199 ; `/doc` dans Claude Code |
 | `npm run docs:build` | Construit le site de la doc et signale les liens cassés |
+| `node scripts/robot/robot.mjs tester` | Robot testeur : rejoue les scénarios de lancement (~15 min, prend tout l'écran) ; `menus` : les fenêtres du hub. D'abord `preparer`, puis `scripts\robot\lancer-appli.cmd` dans l'onglet Terminal |
 
 Publier une version (`main` est protégée, PR obligatoire) : sur une branche, `npm version X.Y.Z --no-git-tag-version`
 → commit → PR → merge ; puis sur `main` à jour, `git tag vX.Y.Z` et `git push origin vX.Y.Z`. La GitHub Action
@@ -209,6 +215,28 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   (`showWaitingWindowSoon`, pas pour `launchKind: 'store'`). Sinon, 6 s sans signe de vie → « Afficher le launcher »
   mis en avant. Gamer Room ne lit pas le contenu des fenêtres : seulement ces signes. B annule tant qu'un launcher
   attend ; annuler ferme les fenêtres ouvertes pendant le lancement (`closeLaunchWindows`), jamais Steam, Epic…
+- **Annulé veut dire annulé** (`docs/fonctionnalites/lancement-d-un-jeu.md`) : `launchGame` regarde `cancelled`
+  après CHAQUE attente (une annulation pendant l'animation ou au démarrage du .exe se perdait) ; puis
+  `cancelGuard.ts` ferme pendant 60 s tout programme du jeu qu'un magasin / launcher démarre quand même (plus
+  longtemps pendant une mise à jour), jamais Steam, Epic… **Le rideau ne se lève jamais sur rien** : jeu planté sans
+  fenêtre → retour au hub avec un message ; délai de recherche dépassé → l'écran de chargement reste, B annule
+  (`waiting: 'slow'`). Barre des tâches cachée aussi tant que le rideau est à l'écran (`taskbar.ts`).
+  La garde ferme par `wm.terminateProcess` après avoir caché les fenêtres (`taskkill` met 0,3 s : fenêtre de
+  l'anti-triche visible), rend la main au hub, et le tient « toujours au-dessus » tant qu'il est seul (Steam qui
+  finit de démarrer ouvrait sa fenêtre par-dessus) ; elle le lâche dès que le joueur va dans un autre programme.
+- **Fenêtre du jeu toute blanche** (Elden Ring, 3 à 4 s) : l'écran de chargement reste (`gameWindowStillBlank`,
+  8 s au plus). La « photo » (`wm.isWindowBlankWhite`) se prend dans un autre fil, et on attend sa PREMIÈRE
+  réponse jusqu'à 4 s (un jeu occupé la retarde ; 0,7 s ne suffisait pas). **Jeu lent à se fermer** après
+  « Quitter » : fenêtre qui ne répond plus = on attend (45 s au plus), on ne la remet pas devant (`rideau.md`,
+  `bouton-xbox-ps-et-menu-en-jeu.md`). Panneau : la fenêtre DEMANDÉE passe avant « la plus grande » (`pickWindow`).
+  « Afficher le launcher » : la petite boîte de message du programme passe avant sa grande fenêtre (`messageBoxOf`,
+  Battle.net déconnecté, `lancement-bloque.md`).
+- **Robot testeur** (`scripts/robot/`, `docs/robot-testeur.md`) : un bug de lancement se reproduit d'abord avec un
+  FAUX jeu (`faux-jeux.mjs` + scénario), puis se corrige ; rejouer la série avant de toucher à `gameLauncher.ts`,
+  `curtain.ts`, `taskbar.ts`, `splashGuard.ts`. Fenêtre du hub : sa taille ne change pas après l'ouverture (place
+  réservée pour ce qui arrive d'Internet, vérifié par `robot.mjs menus`). Vrais jeux : `lancer-appli.cmd vrais` puis
+  `robot.mjs vrais "<jeu>"` (`--oublier` = comme un premier lancement) et `robot.mjs installer "<jeu>"` (ouvre et
+  ferme la fenêtre « Installer », ne clique JAMAIS dans le magasin).
 - **Launcher de l'éditeur** (jeu Steam, ex. REDlauncher, `SupportTool.exe` « LariLauncher » de Larian) : reconnu à
   son nom ou au titre de sa fenêtre ; vu au 1er lancement → `skipLauncher: true` + vrai .exe appris (`realExePath`) ;
   ensuite lancement direct, seulement si Steam est déjà ouvert. Retour à Steam si le jeu refuse. Le vrai jeu n'est

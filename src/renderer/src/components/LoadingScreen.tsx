@@ -59,6 +59,7 @@ export function phaseText(
   if (waiting === 'steam-login') return 'Connecte-toi à Steam : le jeu démarrera ensuite'
   if (downloadPercent !== undefined) return `Steam met le jeu à jour… ${downloadPercent} %`
   if (storeUpdating && game) return `${storeName(game)} met sûrement le jeu à jour…`
+  if (waiting === 'slow') return 'Le jeu met longtemps à démarrer…'
   if (waiting === 'launcher') {
     // Jeu Epic / Battle.net / Riot : on sait de quel launcher il s'agit
     const who = game?.launchKind === 'store' ? storeName(game) : 'Le launcher'

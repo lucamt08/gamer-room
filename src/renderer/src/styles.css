@@ -1473,6 +1473,30 @@ input[type='range']:focus-visible {
   border-radius: 8px;
 }
 
+/* « Jeux de ce PC » (PcImport.tsx) : hauteur FIXE. La recherche des jeux prend plusieurs secondes : avec une hauteur
+   qui suit le contenu, la fenêtre s'ouvrait toute petite puis prenait d'un coup presque tout l'écran. Le message
+   d'attente est au milieu, les boutons restent en bas. */
+.pc-modal {
+  height: 88vh;
+}
+.pc-modal .modal-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.pc-modal .modal-body > * {
+  flex-shrink: 0;
+}
+.pc-modal .pc-loading {
+  margin: auto;
+  font-size: 15px;
+}
+.pc-modal .modal-body > .form-actions:last-child {
+  margin-top: auto;
+  padding-top: 12px;
+}
+
 .steam-list li + li {
   border-top: 1px solid var(--border);
 }
@@ -3094,13 +3118,19 @@ html.overlay-window body {
   padding: 6px 14px;
   font-size: 14px;
 }
+/* Hauteur FIXE (pas « au plus ») : la liste arrive d'Internet une demi-seconde après l'ouverture. Avec une hauteur
+   qui suit le contenu, la fenêtre s'ouvrait petite (« Recherche des radios… ») puis grandissait d'un coup. */
 .radio-list {
   display: grid;
   grid-template-columns: 1fr 1fr;
+  align-content: start;
   gap: 8px;
-  max-height: 48vh;
+  height: 48vh;
   overflow-y: auto;
   padding-right: 4px;
+}
+.radio-list > .hint {
+  grid-column: 1 / -1;
 }
 .radio-row {
   display: flex;

@@ -1,0 +1,241 @@
+# Le robot testeur
+
+**Mots-clés :** tests automatiques, robot, faux jeu, espion, fond témoin, flash du bureau, annulation, scénario,
+rapport, profil de test, prise de test, non-régression, vérifier sans le joueur, vrais jeux, Steam, Epic, Battle.net,
+fenêtre « Installer », premier lancement, launcher de l'éditeur
+
+**Fichiers :**
+[robot.mjs](../scripts/robot/robot.mjs) ·
+[scenarios.mjs](../scripts/robot/scenarios.mjs) ·
+[vrais-jeux.mjs](../scripts/robot/vrais-jeux.mjs) ·
+[installer.mjs](../scripts/robot/installer.mjs) ·
+[faux-jeux.mjs](../scripts/robot/faux-jeux.mjs) ·
+[analyse.mjs](../scripts/robot/analyse.mjs) ·
+[menus.mjs](../scripts/robot/menus.mjs) ·
+[cdp.mjs](../scripts/robot/cdp.mjs) ·
+[compiler.mjs](../scripts/robot/compiler.mjs) ·
+[FauxJeu.cs](../scripts/robot/FauxJeu.cs) ·
+[Espion.cs](../scripts/robot/Espion.cs) ·
+[lancer-appli.cmd](../scripts/robot/lancer-appli.cmd) ·
+[testBridge.ts](../src/main/testBridge.ts) ·
+[testProfile.ts](../src/main/testProfile.ts)
+
+## En une phrase
+
+Un programme qui joue à la place du joueur : il lance de **faux jeux** au comportement difficile, annule, quitte,
+appuie sur le bouton Xbox… pendant qu'un **espion** regarde l'écran image par image, puis il écrit un rapport de tout
+ce qui ne s'est pas passé proprement.
+
+## Pourquoi
+
+Les bugs de lancement se corrigeaient un par un, quand un vrai jeu les montrait : il fallait le bon jeu, le bon
+moment, et quelqu'un devant l'écran. Or chaque jeu et chaque launcher invente sa propre situation. Le robot remplace
+« attendre de tomber dessus » par « provoquer exprès » :
+
+- les situations sont **fabriquées** par de faux jeux (fenêtre qui arrive tard, launcher, question, plantage…),
+  donc rejouables à l'identique, autant de fois qu'on veut ;
+- ce qu'on **voit** est mesuré par l'espion, pas jugé à l'œil : un flash d'un cinquantième de seconde est noté ;
+- les **règles** sont vérifiées après chaque scénario, toujours les mêmes (voir plus bas).
+
+## Les trois pièces
+
+| Pièce | Ce que c'est | Fichier |
+| --- | --- | --- |
+| **Faux jeu** | Un petit programme Windows dont la fenêtre est **rose vif**. Ses options lui donnent un comportement : `--delai 9000` (fenêtre après 9 s), `--launcher`, `--magasin`, `--question`, `--meurt`, `--ignore-fermeture`… Il note ce qui lui arrive dans un journal. | [FauxJeu.cs](../scripts/robot/FauxJeu.cs) |
+| **Fond témoin** | Le même programme avec `--temoin` : une fenêtre **vert vif** qui couvre l'écran, rangée juste derrière Gamer Room. Du vert à l'écran = on voit « derrière » Gamer Room, comme si le bureau apparaissait. | [FauxJeu.cs](../scripts/robot/FauxJeu.cs) |
+| **Espion** | Il lit l'écran environ 58 fois par seconde et note la part de vert (bureau), de rose (jeu), de bleu (faux launcher), de cyan (faux écran d'accueil), qui a la main, et l'ordre des fenêtres. Il garde une photo quand du vert apparaît. | [Espion.cs](../scripts/robot/Espion.cs) |
+
+Le robot lui-même ([robot.mjs](../scripts/robot/robot.mjs)) pilote l'appli par deux portes, ouvertes **seulement**
+quand l'appli est lancée par [lancer-appli.cmd](../scripts/robot/lancer-appli.cmd) :
+
+- le **port de débogage** de l'interface (celui de l'outil « Inspecter » d'un navigateur) : appeler `window.api`,
+  cliquer sur « Annuler », envoyer une touche ([cdp.mjs](../scripts/robot/cdp.mjs)) ;
+- la **prise de test** du processus principal ([testBridge.ts](../src/main/testBridge.ts)) : lire l'état des
+  fenêtres (hub caché ? rideau levé ?) et « appuyer » sur le bouton Xbox / PS, impossible à imiter sans manette.
+
+Le **profil de test** ([testProfile.ts](../src/main/testProfile.ts)) range les données dans `.robot/profil` : la
+bibliothèque ne contient que les faux jeux, celle du joueur n'est jamais touchée.
+
+## S'en servir
+
+```
+node scripts/robot/robot.mjs preparer        (une fois : compile les outils, crée les faux jeux)
+scripts\robot\lancer-appli.cmd               (dans l'onglet Terminal : l'appli en mode test)
+node scripts/robot/robot.mjs tester          (tous les scénarios, ~15 minutes)
+node scripts/robot/robot.mjs tester annuler  (seulement ceux dont le nom contient « annuler »)
+node scripts/robot/robot.mjs liste           (la liste des scénarios)
+node scripts/robot/robot.mjs menus           (les fenêtres du hub : ouverture, taille, fermeture ; ~1 minute)
+```
+
+Pendant `tester`, le robot prend **tout l'écran** : on ne peut pas utiliser le PC. Le rapport est écrit dans
+`.robot/rapports/<date>/rapport.md` (dossier ignoré par Git), avec pour chaque scénario la liste des problèmes et
+le déroulé à la milliseconde : étapes du robot, état de l'appli, journal du faux jeu, ce que l'espion a vu.
+
+Rien à installer : les deux programmes sont compilés avec le compilateur C# livré avec Windows.
+
+## Avec de vrais jeux
+
+Les faux jeux imitent le **principe** d'un magasin. Les vrais ont leurs manies : Steam qui démarre et ouvre sa
+grande fenêtre, un anti-triche, le launcher de l'éditeur, une fenêtre toute blanche… Le robot sait donc aussi
+piloter les jeux de la **vraie bibliothèque** :
+
+```
+scripts\robot\lancer-appli.cmd vrais                       (l'appli avec la VRAIE bibliothèque + les portes du robot)
+node scripts/robot/robot.mjs vrais "elden ring"            (les 5 scénarios, ~8 minutes)
+node scripts/robot/robot.mjs vrais "divinity" annuler      (seulement ceux dont le nom contient « annuler »)
+node scripts/robot/robot.mjs vrais "divinity" --oublier --magasin-ferme --jouer=0.36,0.84
+node scripts/robot/robot.mjs installer "brawlhalla" --fois=3
+```
+
+Les cinq scénarios de `vrais` ([vrais-jeux.mjs](../scripts/robot/vrais-jeux.mjs)) : annuler tout de suite, annuler
+après 8 s, annuler juste après le démarrage du premier programme du jeu, lancer puis quitter par le menu en jeu,
+et « hub, Reprendre, fermeture forcée ». Après chaque annulation, le robot regarde l'écran **75 secondes** : le jeu
+ne revient pas, aucune fenêtre d'un autre programme ne passe au-dessus du hub, le hub garde la main.
+
+Un sixième, **à la demande** (il faut le nommer) : `vrais "hearthstone" afficher`, pour un jeu qui ne démarre pas
+(magasin déconnecté, erreur…). Il clique « Afficher le launcher », note quelle fenêtre le panneau montre, la
+photographie, Échap, recommence, puis annule.
+
+| Option | Ce qu'elle fait |
+| --- | --- |
+| `--oublier` | Avant chaque scénario, Gamer Room **oublie** le vrai `.exe` du jeu et « launcher sauté » : comme un premier lancement (le launcher de l'éditeur s'ouvre). |
+| `--magasin-ferme` | Ferme Steam avant chaque scénario (`steam.exe -shutdown`) : le cas où le magasin doit d'abord démarrer. |
+| `--jouer=x,y` | Où cliquer dans la fenêtre montrée dans le panneau, en part de sa largeur et de sa hauteur (le bouton « Jouer » d'un launcher). Sans elle, le robot prend une photo du launcher et s'arrête. |
+| `--fois=3` | Pour `installer` : nombre d'ouvertures / fermetures à la suite. |
+
+`installer` ([installer.mjs](../scripts/robot/installer.mjs)) ouvre la fenêtre « Installer » d'un jeu **non
+installé** et la referme avec Échap, plusieurs fois, en la malmenant : Échap avant que la fenêtre arrive, Échap à son
+arrivée, rouvrir aussitôt, deux appuis sur « Installer ». Il vérifie qu'aucune fenêtre du magasin ne se voit avant
+celle du panneau, qu'il n'y en a qu'**une** à la fois, qu'il n'en reste aucune après, et compare les durées d'un
+essai à l'autre (est-ce régulier ?), et que le **clavier** revient au hub après la fermeture (un magasin qui le
+garde plus de 2,5 s = les touches du joueur ne vont nulle part). **Le robot ne clique jamais dans la fenêtre du
+magasin** : rien n'est téléchargé. Seule exception, à la demande et pour enquêter : `installer "…" a-la-main
+--annuler=x,y --clics=30` fait des clics normaux sur le bouton **« Annuler »** du magasin (jamais un autre), tant
+que sa boîte est à l'écran, pour savoir s'il obéit encore.
+
+Pour ça, la prise de test a trois portes de plus : `/programmes/<id>` (les programmes du jeu qui tournent),
+`/oublier/<id>`, et `panneau` dans `/etat` (quelle fenêtre le panneau montre, et où). L'espion note aussi la
+**pile** des fenêtres : c'est elle qui dit si une fenêtre étrangère est passée au-dessus du hub, même une image.
+
+::: warning À savoir avant de lancer `vrais`
+- De **vrais** jeux démarrent : ils se connectent, comptent du temps de jeu, et sont fermés brutalement.
+- `--oublier` efface ce que Gamer Room avait appris du jeu ; il le réapprend au lancement réussi suivant.
+- Fermer l'onglet Terminal de l'appli ferme aussi Steam, s'il a été démarré par elle.
+:::
+
+## Les règles vérifiées après chaque scénario
+
+1. **Jamais le bureau** : pas de vert à l'écran, même sur une seule image, même sur une ligne d'1 pixel au bord.
+2. **Jamais la barre des tâches**.
+3. **Le hub revient** : visible, avec la main (sinon la manette ne répond plus), rideau levé, menu fermé.
+4. **Plus aucun programme du jeu** ne tourne à la fin.
+5. **Aucune erreur** dans les pages de l'appli.
+
+Chaque scénario ajoute ce qui lui est propre : « après Annuler, le jeu n'apparaît jamais », « le launcher ne se voit
+jamais », « le jeu n'est jamais vu dans une petite fenêtre », « le hub revient en moins de 12 s »…
+
+## La campagne « menus »
+
+`menus` ([menus.mjs](../scripts/robot/menus.mjs)) ouvre une par une les fenêtres du hub (Rechercher, Nouveautés,
+Musique et vocal, Radios, Jeux de ce PC, Gérer la bibliothèque, Son, Paramètres) et vérifie que chacune s'ouvre, se
+ferme avec Échap, et surtout **ne change pas de taille après son ouverture**. Une fenêtre qui s'ouvre petite puis
+grandit d'un coup quand son contenu arrive (la liste des radios mettait une demi-seconde à venir d'Internet) fait
+« pas fini » : la place doit être réservée dès le début. La taille est lue dans la page à chaque image.
+
+## Ce qu'il a trouvé à sa première utilisation
+
+| Défaut | Correction |
+| --- | --- |
+| Lancement annulé, mais le jeu démarre quand même (annulation pendant l'animation, à l'instant du `.exe`, ou jeu démarré plus tard par un magasin / un launcher) | `cancelled` relu après chaque attente + garde d'après annulation ([cancelGuard.ts](../src/main/cancelGuard.ts)) |
+| Jeu qui plante au démarrage : 30 s d'écran de chargement figé, puis le **bureau** pendant 1,2 s | Retour au hub après 10 s avec un message ; le rideau ne se lève plus jamais sur rien |
+| Fermeture forcée en pleine partie : le bureau pendant un quart de seconde | Le rideau couvre l'écran **avant** que le jeu soit fermé |
+| L'écran d'accueil d'un jeu (« toujours au-dessus ») visible 3 s devant l'écran de chargement | [splashGuard.ts](../src/main/splashGuard.ts) le range aussi derrière le rideau |
+| « Voulez-vous vraiment quitter ? » : la question du jeu n'avait pas la main (ni clavier ni manette) | `bringToFront` donne la main à la boîte de dialogue |
+| La barre des tâches sortait un instant au retour au hub | Cachée aussi tant que le rideau est à l'écran |
+| Une image de « Retour à Gamer Room… » en pleine lumière avant son fondu | `useLayoutEffect` dans `CurtainApp.tsx` |
+| Fenêtres Radios, Jeux de ce PC, Paramètres : petites, puis plus grandes | Place réservée dès l'ouverture |
+
+Le détail de chacun est dans [Lancement d'un jeu](./fonctionnalites/lancement-d-un-jeu.md),
+[Le rideau](./fonctionnalites/rideau.md) et [Apparence](./fonctionnalites/apparence.md).
+
+### Et avec de vrais jeux
+
+| Défaut | Vu avec | Correction |
+| --- | --- | --- |
+| Lancement annulé : la fenêtre de l'anti-triche reste une demi-seconde devant le hub, puis plus personne n'a la main | Elden Ring | Fenêtres cachées puis programme fermé directement par Windows ; le hub reprend la main |
+| Steam était fermé, lancement annulé : Steam ouvre sa grande fenêtre par-dessus le hub, qui ne revient jamais | Divinity 2 | Hub « toujours au-dessus » pendant la garde, sauf si le joueur change lui-même de programme |
+| Premier lancement : le panneau montre la grande fenêtre de Steam, le launcher de l'éditeur posé dessus | Divinity 2 | La fenêtre demandée passe avant « la plus grande » (`pickWindow`) |
+| Écran tout blanc 3 s entre l'écran de chargement et le jeu | Elden Ring | L'écran de chargement reste tant que la fenêtre du jeu est blanche |
+| « Quitter le jeu » : fenêtre figée remise devant, écran noir, puis « Retour à Gamer Room… » une deuxième fois | Elden Ring (20 s pour se fermer) | Un jeu dont la fenêtre ne répond plus est attendu, pas remis devant |
+
+| « Afficher le launcher » montre la grande fenêtre du magasin au lieu de son message d'erreur | Hearthstone (Battle.net déconnecté) | La petite boîte de message du même programme passe avant sa grande fenêtre |
+| « Installer » : la fenêtre du magasin, rouverte, se voit 0,1 s par-dessus le hub avant d'être dans le panneau | A Short Hike (Epic) | Hub « toujours au-dessus » **avant** de rouvrir la fenêtre réduite |
+| « Installer » fermé : le clavier reste 8 s à la fenêtre invisible d'Epic (10 clics sur un « Annuler » qui n'obéit pas) | A Short Hike (Epic en attente de sa mise à jour) | Arrêt après 2 clics sans effet (1,7 s) |
+
+Les deux d'Elden Ring et celui de Battle.net ont maintenant leur faux jeu (`blanc`, `ferme-lentement`,
+`magasin-erreur`) : ils sont rejoués par `tester`.
+
+Régularité des fenêtres « Installer » (3 ouvertures à la suite, le 13 décembre 2026, chez Isaac) : Steam 1,9 à
+2,9 s (540 × 480), Epic 3,0 à 3,4 s (1301 × 581), Battle.net 3,4 à 3,5 s (1301 × 640) ; fermeture en 0,1 à 0,7 s ;
+même taille à chaque fois, une seule fenêtre à la fois.
+
+## Ajouter un cas
+
+1. Un faux jeu avec le bon comportement : une ligne dans `FAKE_GAMES` de
+   [faux-jeux.mjs](../scripts/robot/faux-jeux.mjs) (et une option de plus dans `FauxJeu.cs` s'il n'existe pas encore).
+2. Un scénario dans [scenarios.mjs](../scripts/robot/scenarios.mjs) : ce que fait le joueur, puis ce qu'on attend.
+3. `node scripts/robot/robot.mjs preparer`, relancer l'appli, `tester <nom>`.
+
+Un bug trouvé avec un vrai jeu ? D'abord le **reproduire avec un faux jeu** (quel comportement du vrai jeu le
+provoque ?), puis corriger : le scénario reste, et le bug ne reviendra pas sans qu'on le voie.
+
+## Ce que le robot ne sait pas faire
+
+- Provoquer les situations des **vrais** magasins : une mise à jour, un compte déconnecté ne se commandent pas. Avec
+  `vrais`, il joue ce qui se présente ce jour-là ; les faux jeux imitent le reste.
+- **Cliquer** dans un launcher sans qu'on lui dise où (`--jouer=x,y`), ni lire ce qu'une fenêtre affiche.
+- Tester une **installation** jusqu'au bout : il ouvre et ferme la fenêtre, il ne télécharge jamais rien.
+- La **vraie manette** : le bouton Xbox / PS passe par la prise de test, les autres boutons par le clavier.
+- Les jeux en **plein écran exclusif** et les anti-triche.
+- Juger si c'est **beau** : il mesure des couleurs et des fenêtres, pas le goût.
+- Réparer un magasin : un jeu qui n'ouvre jamais de fenêtre même lancé sans Gamer Room (Metro 2033 Redux chez
+  Isaac), un compte déconnecté, un lanceur qui réclame sa mise à jour. Il le constate, c'est tout.
+
+## Pièges connus
+
+- L'espion lit l'écran par une lecture « à l'ancienne » de Windows : **une** lecture coûte environ une image d'écran
+  (17 ms) quelle que soit sa taille. Il fait donc une seule lecture par image et pioche dedans ; plusieurs petites
+  lectures le rendaient deux fois plus lent, et il ratait des flashs.
+- Le fond témoin ne prend jamais la main (`WS_EX_NOACTIVATE`) : sinon c'est lui que Windows activerait quand le hub
+  se cache, et les tests ne ressembleraient plus à la vraie vie.
+- Le fond témoin doit rester **juste derrière Gamer Room**. Une autre fenêtre du PC (celle de Claude, d'un
+  navigateur) passée entre les deux cache le vert : le robot ne voit plus les flashs et dit « rien à signaler » à
+  tort. Le témoin se replace donc tout seul, 30 fois par seconde, au-dessus de toute fenêtre étrangère.
+- Le fond témoin ne doit **jamais devenir « toujours au-dessus »**. Se ranger sous une fenêtre qui l'est (le
+  rideau, à l'instant où il le devient) rend le témoin pareil : il passait devant le jeu, et le robot annonçait
+  « bureau visible 0,35 s, 100 % de l'écran » alors que rien de tel n'arrivait. Il vérifie donc avant et après s'être
+  rangé, et redescend tout en bas si ça lui arrive (ligne `temoin-plus-au-dessus` dans le rapport).
+- Le faux écran d'accueil est **cyan**, pas orange : la lave du hub contient un peu d'orange, que l'espion prenait
+  pour lui.
+- Les faux launchers ont `skipLauncher: false` : sinon Gamer Room retient le vrai jeu au premier lancement et le
+  lance directement ensuite. Le même scénario ne faisait plus la même chose la deuxième fois.
+- **Annuler quand le panneau montre un launcher** : le bouton « Annuler » de l'écran de chargement est sous le
+  panneau. Le robot ferme d'abord le panneau avec Échap, comme le joueur ; au début il cliquait « à travers » et
+  croyait avoir annulé.
+- Un faux launcher qui démarre le jeu tout seul le fait en **1,5 s** : au-delà de 2 s d'immobilité, Gamer Room pense
+  (à raison) qu'il attend le joueur et le montre dans le panneau (`launcher-lent` sert à tester ce cas).
+- Une fenêtre rendue **invisible** par Gamer Room (transparence 1 sur 255, voir Epic dans
+  [Le panneau des fenêtres](./fonctionnalites/panneau-des-fenetres.md)) est « au-dessus du hub » pour Windows, mais
+  personne ne la voit : la règle « fenêtre étrangère au-dessus du hub » l'ignore, sinon fausses alertes en série.
+- L'**écran d'accueil** d'un jeu peut se voir une ou deux images (0,04 s, une fois sur cinq) : Gamer Room ne peut
+  que réagir à son ouverture. Le robot le note en remarque, et ne compte un défaut qu'au-delà de 0,1 s.
+- « Quitter » par le menu en jeu : à l'instant du choix le jeu est encore à l'écran, sous le menu, le temps du
+  fondu. Une règle « jamais le jeu après Quitter » commence donc 1,5 s après.
+- Les noms des faux programmes commencent tous par « Robot » : le robot ferme ce qui traîne avec ce seul critère,
+  sans risquer de fermer autre chose.
+
+## Voir aussi
+
+- [Lancement d'un jeu](./fonctionnalites/lancement-d-un-jeu.md) · [Le rideau des transitions](./fonctionnalites/rideau.md)
+- [Décision 0028 : pourquoi un robot et de faux jeux](./decisions/0028-robot-testeur-avec-de-faux-jeux.md)
+- [Filets de sécurité](./fonctionnalites/filets-de-securite.md)

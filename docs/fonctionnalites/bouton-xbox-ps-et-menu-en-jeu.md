@@ -87,6 +87,12 @@ calmait lentement : ça traînait ~4 s.
 Si le jeu est encore là après 6 s, il demande sûrement « Voulez-vous vraiment quitter ? » : on le remet devant. Si le
 joueur redemande « Quitter », c'est que le jeu ignore la demande : on le ferme de force.
 
+**Sauf si le jeu est simplement lent à se fermer.** Elden Ring met une vingtaine de secondes : sa fenêtre reste là,
+mais elle **ne répond plus** à Windows (ou elle est déjà cachée). Ce n'est pas une question posée au joueur : le
+remettre devant montrait une fenêtre figée, puis un écran noir, puis de nouveau « Retour à Gamer Room… ». Dans ce
+cas (`wm.isWindowHung`, ou fenêtre plus visible), « Retour à Gamer Room… » reste affiché et on attend encore,
+45 s au plus (`QUIT_WAIT_MAX`). Une fenêtre qui pose une vraie question, elle, répond à Windows.
+
 ### La priorité du bouton ([controllerPriority.ts](../../src/main/controllerPriority.ts))
 
 Windows ne laisse pas une appli « réserver » un bouton. Gamer Room, Steam et la Xbox Game Bar réagissent tous au

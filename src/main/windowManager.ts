@@ -102,6 +102,7 @@ const ShowWindow = user32.func('bool __stdcall ShowWindow(void *hwnd, int cmd)')
 const SetForegroundWindow = user32.func('bool __stdcall SetForegroundWindow(void *hwnd)')
 const GetForegroundWindow = user32.func('void * __stdcall GetForegroundWindow()')
 const BringWindowToTop = user32.func('bool __stdcall BringWindowToTop(void *hwnd)')
+const GetLastActivePopup = user32.func('void * __stdcall GetLastActivePopup(void *hwnd)') // sa boîte de dialogue ouverte
 const LockSetForegroundWindow = user32.func('bool __stdcall LockSetForegroundWindow(uint32 code)')
 const keybd_event = user32.func('void __stdcall keybd_event(uint8 vk, uint8 scan, uint32 flags, uintptr_t extra)')
 const PostMessageW = user32.func('bool __stdcall PostMessageW(void *hwnd, uint32 msg, uintptr_t wParam, intptr_t lParam)')
@@ -133,6 +134,7 @@ const Process32FirstW = kernel32.func('bool __stdcall Process32FirstW(void *snap
 const Process32NextW = kernel32.func('bool __stdcall Process32NextW(void *snap, _Inout_ PROCESSENTRY32W *entry)')
 const CloseHandle = kernel32.func('bool __stdcall CloseHandle(void *handle)')
 const OpenProcess = kernel32.func('void * __stdcall OpenProcess(uint32 access, bool inherit, uint32 pid)')
+const TerminateProcess = kernel32.func('bool __stdcall TerminateProcess(void *process, uint32 exitCode)')
 const GetProcessTimes = kernel32.func(
   'bool __stdcall GetProcessTimes(void *process, _Out_ uint64 *creation, _Out_ uint64 *exit, _Out_ uint64 *kernel, _Out_ uint64 *user)'
 )
@@ -336,6 +338,28 @@ export function getProcessStartTime(pid: number): number | null {
   } finally {
     CloseHandle(handle)
   }
+}
+
+const PROCESS_TERMINATE = 0x0001
+
+/**
+ * Ferme un programme de force, TOUT DE SUITE (comme « Fin de tâche »). Renvoie false si Windows refuse (programme
+ * protégé, déjà fermé). Bien plus rapide que la commande taskkill, qui met 0,3 s à démarrer : assez pour qu'une
+ * fenêtre ait le temps de se montrer (voir cancelGuard.ts).
+ */
+export function terminateProcess(pid: number): boolean {
+  const handle = OpenProcess(PROCESS_TERMINATE, false, pid)
+  if (!handle) return false
+  try {
+    return Boolean(TerminateProcess(handle, 1))
+  } finally {
+    CloseHandle(handle)
+  }
+}
+
+/** Cache une fenêtre sans rien lui demander (elle ne se voit plus, son programme tourne encore). */
+export function hideWindow(hwnd: Hwnd): void {
+  ShowWindow(hwnd, 0) // (SW_HIDE)
 }
 
 /**
@@ -605,6 +629,19 @@ function hasCaption(style: number): boolean {
 }
 
 /**
+ * Cette fenêtre a-t-elle l'allure d'une boîte de message : affichée, avec une barre de titre, et de taille FIXE
+ * (ni bordure à étirer, ni bouton « agrandir ») ? C'est le cas des messages d'erreur et des questions des launchers
+ * (« Une connexion à votre compte a eu lieu depuis un autre appareil » de Battle.net), même quand ils ne sont pas
+ * des boîtes de dialogue standard de Windows et n'ont pas de fenêtre propriétaire. La grande fenêtre d'un launcher,
+ * elle, s'étire et s'agrandit.
+ */
+export function isFixedDialog(hwnd: Hwnd): boolean {
+  if (!windowExists(hwnd) || !IsWindowVisible(hwnd) || IsIconic(hwnd)) return false
+  const style = getStyle(hwnd)
+  return hasCaption(style) && (style & (WS_THICKFRAME | WS_MAXIMIZEBOX)) === 0
+}
+
+/**
  * Est-ce que cette fenêtre ressemble à la fenêtre PRINCIPALE d'un jeu,
  * et pas à un écran de démarrage (splash) ?
  *
@@ -624,6 +661,21 @@ export function looksLikeMainWindow(win: WindowInfo): boolean {
 }
 
 /** Vrai si la fenêtre existe encore. */
+const IsHungAppWindow = user32.func('bool __stdcall IsHungAppWindow(void *hwnd)')
+
+/**
+ * La fenêtre ne répond plus à Windows (« Ne répond pas ») ? Un jeu en train de se fermer est souvent dans cet état :
+ * il range ses affaires et ne s'occupe plus de sa fenêtre. Un jeu qui pose une question, lui, répond.
+ */
+export function isWindowHung(hwnd: Hwnd): boolean {
+  return Boolean(IsHungAppWindow(hwnd))
+}
+
+/** La fenêtre est-elle affichée ? (pas « devant » : simplement pas cachée par son programme) */
+export function isWindowVisible(hwnd: Hwnd): boolean {
+  return Boolean(IsWindowVisible(hwnd))
+}
+
 export function windowExists(hwnd: Hwnd): boolean {
   return Boolean(IsWindow(hwnd))
 }
@@ -750,7 +802,12 @@ export function isBorderlessFullscreen(hwnd: Hwnd): boolean {
  * SetForegroundWindow. Comme c'est notre appli qui vient de lancer le jeu,
  * ça marche dans la grande majorité des cas.
  */
-export function bringToFront(hwnd: Hwnd): boolean {
+export function bringToFront(window: Hwnd): boolean {
+  // Fenêtre bloquée par sa propre boîte de dialogue (« Voulez-vous vraiment quitter ? ») : Windows la désactive
+  // tant que la boîte est ouverte. Lui donner la main ne sert à rien (ni clavier ni manette n'y répondent, et
+  // la boîte, elle, ne l'a pas) : c'est la boîte qui passe devant et prend la main.
+  const popup = IsWindowEnabled(window) ? null : (GetLastActivePopup(window) as Hwnd | null)
+  const hwnd = popup && popup !== window && IsWindowVisible(popup) ? popup : window
   // Fenêtre réduite (ex. un jeu qui se réduit quand il perd la main) : on la rouvre d'abord,
   // sinon elle reste réduite dans la barre des tâches même « au premier plan »
   if (IsIconic(hwnd)) ShowWindow(hwnd, SW_RESTORE)
@@ -1823,6 +1880,49 @@ export function captureWindow(hwnd: Hwnd): { width: number; height: number; pixe
   return captureInto(rect.right - rect.left, rect.bottom - rect.top, (memoryDc) =>
     PrintWindow(hwnd, memoryDc, PW_RENDERFULLCONTENT)
   )
+}
+
+/**
+ * La fenêtre est-elle encore TOUTE BLANCHE ? C'est l'allure d'une fenêtre que son programme n'a pas encore dessinée
+ * (Elden Ring : 3 à 4 s de blanc pur au démarrage). true / false, ou null si on ne peut pas le savoir.
+ *
+ * Windows lui demande de se dessiner dans une image (PrintWindow), même cachée derrière le rideau, puis on regarde
+ * quelques centaines de points répartis dans l'image. ⚠️ Dans un autre fil (.async) : un jeu occupé à charger fait
+ * parfois attendre PrintWindow plusieurs secondes (mesuré : jusqu'à 2,7 s), et le processus principal ne doit
+ * jamais rester bloqué.
+ */
+export async function isWindowBlankWhite(hwnd: Hwnd): Promise<boolean | null> {
+  if (!windowExists(hwnd)) return null
+  const rect = getWindowRect(hwnd)
+  const width = rect.right - rect.left
+  const height = rect.bottom - rect.top
+  if (width < 200 || height < 200) return null
+  const screenDc = GetDC(null)
+  if (!screenDc) return null
+  const memoryDc = CreateCompatibleDC(screenDc)
+  const bitmap = CreateCompatibleBitmap(screenDc, width, height)
+  try {
+    if (!memoryDc || !bitmap) return null
+    const old = SelectObject(memoryDc, bitmap)
+    const drawn = await callInBackground<boolean>(PrintWindow, hwnd, memoryDc, PW_RENDERFULLCONTENT)
+    SelectObject(memoryDc, old)
+    if (!drawn) return null
+    // 12 lignes réparties sur la hauteur, un point tous les 16 pixels (les bords sont laissés de côté)
+    const line = Buffer.alloc(width * 4)
+    for (let i = 1; i <= 12; i++) {
+      const info = { biSize: 40, biWidth: width, biHeight: height, biPlanes: 1, biBitCount: 32, biCompression: 0,
+        biSizeImage: 0, biXPelsPerMeter: 0, biYPelsPerMeter: 0, biClrUsed: 0, biClrImportant: 0 }
+      if (GetDIBits(memoryDc, bitmap, Math.floor((height * i) / 13), 1, line, info, 0) !== 1) return null
+      for (let x = Math.floor(width * 0.03); x < width * 0.97; x += 16) {
+        if (line[x * 4] < 250 || line[x * 4 + 1] < 250 || line[x * 4 + 2] < 250) return false
+      }
+    }
+    return true
+  } finally {
+    if (bitmap) DeleteObject(bitmap)
+    if (memoryDc) DeleteDC(memoryDc)
+    ReleaseDC(null, screenDc)
+  }
 }
 
 /** Prépare une image vide de cette taille, la fait remplir par `draw`, et renvoie ses pixels. */

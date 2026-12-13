@@ -482,9 +482,11 @@ export interface RunningState {
    * Le lancement semble attendre le joueur (voir launchActivity.ts) :
    *  - 'launcher'    : plus rien ne bouge depuis quelques secondes, une fenêtre attend sûrement une réponse
    *                    (connexion, mise à jour, question…) : « Afficher le launcher » est mis en avant ;
-   *  - 'steam-login' : Steam est ouvert mais personne n'y est connecté : sa fenêtre est affichée.
+   *  - 'steam-login' : Steam est ouvert mais personne n'y est connecté : sa fenêtre est affichée ;
+   *  - 'slow'        : la recherche de la fenêtre du jeu a dépassé son délai, ses programmes tournent mais rien
+   *                    n'est à montrer : l'écran de chargement reste (jamais le bureau), B peut annuler.
    */
-  waiting?: 'launcher' | 'steam-login'
+  waiting?: 'launcher' | 'steam-login' | 'slow'
   /**
    * Jeu Epic / Battle.net / Riot : le magasin télécharge en ce moment, sûrement une mise à jour du jeu
    * (Steam, lui, donne un pourcentage : voir InstallProgress). Voir StoreDownloadWatch (main/launchActivity.ts).

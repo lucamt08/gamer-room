@@ -7,7 +7,7 @@
 //  - Bibliothèques   : les onglets au-dessus de l'étagère (« Joués récemment », « Steam »…), voir LibrarySettings.tsx.
 // Un seul bouton "Enregistrer" pour tous les onglets.
 import { forwardRef, useEffect, useRef, useState } from 'react'
-import type { Settings } from '@shared/types'
+import type { FwsStatus, Settings } from '@shared/types'
 import Modal from './Modal'
 import AppearanceSettings from './AppearanceSettings'
 import { applyPalette } from '../theme/theme'
@@ -40,6 +40,8 @@ const TABS: { id: Tab; label: string }[] = [
 
 const SettingsPanel = forwardRef<HTMLDivElement, Props>(function SettingsPanel({ onClose, onSaved, initialTab }, ref) {
   const [settings, setSettings] = useState<Settings | null>(null)
+  /** État de Flawless Widescreen, lu AVANT d'ouvrir la fenêtre : tout son contenu est là dès la première image. */
+  const [fws, setFws] = useState<FwsStatus | null>(null)
   const [version, setVersion] = useState('')
   const [tab, setTab] = useState<Tab>(initialTab ?? 'general')
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null)
@@ -50,9 +52,11 @@ const SettingsPanel = forwardRef<HTMLDivElement, Props>(function SettingsPanel({
   const savedStyle = useRef<Settings['homeStyle'] | null>(null)
 
   useEffect(() => {
-    window.api.getSettings().then((loaded) => {
+    // (les deux lectures ensemble : la fenêtre ne s'ouvre qu'une fois complète, sinon elle changeait de taille)
+    void Promise.all([window.api.getSettings(), window.api.fwsStatus().catch(() => null)]).then(([loaded, flawless]) => {
       savedPalette.current = loaded.palette
       savedStyle.current = loaded.homeStyle
+      setFws(flawless)
       setSettings(loaded)
     })
     window.api.getVersion().then(setVersion)
@@ -225,7 +229,7 @@ const SettingsPanel = forwardRef<HTMLDivElement, Props>(function SettingsPanel({
               à jour (leur temps vient de Steam).
             </p>
 
-            <FlawlessSettings />
+            <FlawlessSettings initial={fws} />
           </>
         )}
 

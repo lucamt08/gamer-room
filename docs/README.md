@@ -66,6 +66,7 @@ La **recherche** (en haut, ou `Ctrl + K`) trouve une page avec un mot incomplet,
 
 ### Coulisses
 - [Filets de sécurité](./fonctionnalites/filets-de-securite.md) : plantages, sécurité d'Electron.
+- [Le robot testeur](./robot-testeur.md) : de faux jeux et un espion qui testent les lancements à notre place.
 - [Mises à jour et publication d'une version](./fonctionnalites/mises-a-jour-et-publication.md)
 
 ## Comment lire cette doc ?

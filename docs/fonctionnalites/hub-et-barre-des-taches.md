@@ -41,6 +41,9 @@ Gamer Room, comme sur une console. Seule la touche Windows la fait revenir.
 - Windows prévient Gamer Room quand la fenêtre au premier plan change ; une vérification toutes les 0,5 s sert de
   filet de sécurité.
 - La touche Windows est reconnue aux programmes qu'elle ouvre (menu Démarrer, recherche, centre de notifications).
+- La barre reste cachée tant que le hub est affiché, qu'une partie est en cours **ou que le rideau est à l'écran**.
+  Sans cette dernière condition, elle sortait une fraction de seconde par-dessus « Retour à Gamer Room… » : la
+  partie était finie, le hub pas encore réaffiché (vu par le [robot testeur](../robot-testeur.md)).
 - Le code qui cache et remontre la barre est dans [windowManager.ts](../../src/main/windowManager.ts) (`setTaskbarVisible`).
 
 ## Pièges et choses à savoir

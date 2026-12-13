@@ -36,3 +36,6 @@ desktop.ini
 .vscode/*
 !.vscode/extensions.json
 .idea/
+
+# --- Dossier de travail du robot testeur (faux jeux compilés, profil de test, rapports) ---
+.robot/

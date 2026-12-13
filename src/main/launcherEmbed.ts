@@ -243,8 +243,8 @@ export async function openInstallPanel(game: Game): Promise<void> {
   }
   // Epic, Battle.net, Riot : leur grande fenêtre a pu être réduite (voir minimizeIfStillOpen). Réduite, elle
   // n'est plus dans la liste des fenêtres, et le lien d'installation ne la rouvre pas toujours : le panneau
-  // l'attendait sans fin. On la rouvre (derrière le hub).
-  if (!steam) restoreMinimizedWindows(store)
+  // l'attendait sans fin. On la rouvre (derrière le hub) : APRÈS l'ouverture du panneau, qui met le hub « toujours
+  // au-dessus ». Rouverte avant, elle se voyait un dixième de seconde par-dessus le hub (vu avec Epic).
   openPanel({
     host: 'hub',
     title: `${store} · ${game.name}`,
@@ -265,6 +265,7 @@ export async function openInstallPanel(game: Game): Promise<void> {
     waitNext: 2_000,
     minCoveredMs: steam ? 0 : 2_500
   })
+  if (!steam) restoreMinimizedWindows(store)
 }
 
 /**
@@ -383,6 +384,23 @@ export function sendPanelPadState(state: PanelPadState | null): void {
   if (!s) return
   if (s.host === 'hub') sendToHub(IPC.launcherPanelPad, state)
   else sendToCurtain(IPC.launcherPanelPad, state)
+}
+
+/**
+ * Pour le robot testeur (testBridge.ts) : où en est le panneau. `montree` : une fenêtre d'un autre programme
+ * est à l'écran, dans le panneau (pas en train de se préparer derrière).
+ */
+export function describePanel(): { titre: string; magasin: string; montree: boolean; fenetre: string | null; place: number[] | null } | null {
+  const s = session
+  if (!s) return null
+  const rect = s.current && wm.windowExists(s.current.hwnd) ? wm.getWindowScreenRect(s.current.hwnd) : null
+  return {
+    titre: s.title,
+    magasin: s.store,
+    montree: !!s.current && !s.covered,
+    fenetre: s.current ? s.current.title : null,
+    place: rect ? [rect.left, rect.top, rect.right, rect.bottom] : null
+  }
 }
 
 /** Un panneau est-il ouvert sur cet hôte ? */
@@ -1020,6 +1038,15 @@ function pickWindow(s: PanelSession, windows: wm.WindowInfo[]): wm.WindowInfo | 
   const area = (w: wm.WindowInfo): number => (w.rect.right - w.rect.left) * (w.rect.bottom - w.rect.top)
   const namesGame = (w: wm.WindowInfo): boolean => isHelperWindow(s, w) && titleNamesGame(s, w)
   const current = s.current ? BigInt(s.current.hwnd) : null
+  // La fenêtre demandée (le launcher qui attend le joueur, une question) passe AVANT TOUT tant que rien n'a été
+  // montré. Sans ça, une fenêtre plus grande du même lancement, déjà ouverte, lui était préférée (« en même temps »,
+  // donc la plus grande) : la grande fenêtre de Steam, qui venait de démarrer, s'affichait dans le panneau avec le
+  // launcher de Larian posé dessus. Une fois la fenêtre demandée montrée, celles qui étaient déjà là ne peuvent
+  // plus la remplacer (elles ne sont pas « apparues après »).
+  if (!s.lastShownAt && s.initial) {
+    const asked = windows.find((w) => BigInt(w.hwnd) === BigInt(s.initial!))
+    if (asked) return asked
+  }
   let best: { w: wm.WindowInfo; seen: number; game: boolean } | null = null
   for (const w of windows) {
     const h = BigInt(w.hwnd)
@@ -1200,8 +1227,16 @@ function keepHubAboveProgram(s: PanelSession): void {
   if (s.host !== 'hub') return
   const foreground = wm.getForegroundWindow()
   const pid = foreground !== null ? wm.getWindowPid(foreground) : 0
-  // (Pas de fenêtre au premier plan, ex. juste après une fermeture : on ne change rien)
-  if (foreground === null) return
+  // (Pas de fenêtre au premier plan, ex. juste après une fermeture : on ne change rien… sauf tant que la première
+  //  fenêtre se prépare : le hub doit être au-dessus AVANT qu'elle arrive. La main est justement « à personne »
+  //  à l'instant où le magasin la prend, et sa fenêtre se voyait alors nue jusqu'à la vérification suivante.)
+  if (foreground === null) {
+    if (s.covered && !s.ready && !s.hubTopmost) {
+      wm.setTopmost(hostHwnd(s), true)
+      s.hubTopmost = true
+    }
+    return
+  }
   // Gamer Room garde le dessus aussi :
   //  - tant que la première fenêtre se prépare (cachée derrière le hub) : en l'ouvrant, Windows donne d'abord la
   //    main à un programme intermédiaire (explorer.exe pour une appli du menu Démarrer), puis à la nouvelle
@@ -1355,10 +1390,18 @@ function minimizeIfStillOpen(hwnd: bigint): void {
  * Epic EMPILE ses boîtes « Installer » : une boîte d'avant (« Installer » cliqué pour un autre jeu, panneau
  * fermé sans réponse) réapparaît quand on annule celle du dessus. Après chaque clic, on regarde de nouveau
  * et on annule la suivante, jusqu'à MAX_EPIC_DIALOGS fois. Renvoie le nombre de clics.
+ *
+ * Il arrive que « Annuler » n'obéisse pas du tout (vu chez Isaac, Epic en attente de sa propre mise à jour : 30
+ * clics normaux à la souris, panneau ouvert, sans effet). On s'arrête donc après EPIC_USELESS_CLICKS clics qui
+ * n'ont RIEN changé à l'image : avant, les 10 clics duraient 8 s, pendant lesquelles le clavier était à la
+ * fenêtre invisible d'Epic (les touches du joueur n'arrivaient plus au hub).
  */
 const MAX_EPIC_DIALOGS = 10
+const EPIC_USELESS_CLICKS = 2
 async function cancelEpicDialogs(hwnd: wm.Hwnd): Promise<number> {
   let clicks = 0
+  let lastLook = ''
+  let useless = 0
   // Le joueur ne doit RIEN voir (comme avec Steam) : la fenêtre d'Epic devient invisible (elle reçoit
   // toujours les clics, voir wm.setWindowInvisible), la souris aussi le temps d'aller cliquer (curseur
   // transparent, comme à la manette), et elle revient ensuite où elle était. Sinon on voyait la souris aller
@@ -1381,13 +1424,15 @@ async function cancelEpicDialogs(hwnd: wm.Hwnd): Promise<number> {
     while (clicks < MAX_EPIC_DIALOGS && wm.isWindowShown(hwnd)) {
       const point = findEpicCancel(hwnd)
       if (!point) break
-      const r = wm.getWindowScreenRect(hwnd)
-      const fg = wm.getForegroundWindow()
-      console.log(
-        `[launcher-panel] Epic : clic sur « Annuler » de sa boîte « Installer » (en cachette) — DEBUG fenêtre ` +
-          `${r.left},${r.top} ${r.right - r.left}x${r.bottom - r.top}, clic ${point.x},${point.y}, ` +
-          `main à Epic : ${fg !== null && BigInt(fg) === BigInt(hwnd)}`
-      )
+      // La même image qu'avant le clic précédent : il n'a rien fait (ou une boîte identique était dessous)
+      if (clicks > 0 && point.look === lastLook) useless++
+      else useless = 0
+      if (useless >= EPIC_USELESS_CLICKS) {
+        console.log(`[launcher-panel] Epic : « Annuler » n'obéit pas (${clicks} clics sans effet), on n'insiste pas`)
+        break
+      }
+      lastLook = point.look
+      console.log('[launcher-panel] Epic : clic sur « Annuler » de sa boîte « Installer » (en cachette)')
       // Comme une vraie main : la souris arrive sur le bouton, puis on l'enfonce, puis on le relâche. Epic
       // ignore un clic « téléporté » (souris posée et bouton cliqué au même instant), et les clics envoyés
       // par message (PostMessage) : il lui faut la vraie souris.
@@ -1438,13 +1483,24 @@ async function clickInvisibly(
  * Où cliquer sur « Annuler » d'Epic (pixels de l'écran), ou null s'il n'y a pas de boîte « Installer ». On
  * photographie la fenêtre elle-même (wm.captureWindow) : ça marche même quand elle est invisible.
  */
-function findEpicCancel(hwnd: wm.Hwnd): { x: number; y: number } | null {
+function findEpicCancel(hwnd: wm.Hwnd): { x: number; y: number; look: string } | null {
   const rect = wm.getWindowScreenRect(hwnd)
   const image = wm.captureWindow(hwnd)
   if (!image) return null
   const scale = screen.getDisplayNearestPoint(screen.screenToDipPoint({ x: rect.left, y: rect.top })).scaleFactor || 1
   const point = findEpicCancelButton(image, scale)
-  return point ? { x: rect.left + point.x, y: rect.top + point.y } : null
+  if (!point) return null
+  // « L'allure » de la boîte : un résumé de l'image au-dessus des boutons (titre, dossier d'installation). Deux
+  // photos de la même boîte donnent le même résumé ; la boîte d'un autre jeu, un autre.
+  let look = 0
+  const rows = Math.max(0, Math.min(image.height, Math.round(point.y - 20 * scale)))
+  for (let y = 0; y < rows; y += 4) {
+    for (let x = 0; x < image.width; x += 4) {
+      const i = (y * image.width + x) * 4
+      look = (Math.imul(look, 31) + image.pixels[i] + image.pixels[i + 1] * 3 + image.pixels[i + 2] * 7) | 0
+    }
+  }
+  return { x: rect.left + point.x, y: rect.top + point.y, look: `${image.width}x${image.height}:${look}` }
 }
 
 /** Peut-on cliquer dans la fenêtre d'Epic montrée (visible, devant Gamer Room) ? */
