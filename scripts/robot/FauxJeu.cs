@@ -176,6 +176,18 @@ static class FauxJeu
 class GameWindow : Form
 {
     bool closingConfirmed;
+    /// « Toujours au-dessus » en ce moment ? (voir « --exclusif »)
+    bool above;
+
+    [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int w, int h, uint flags);
+
+    /// Met la fenêtre « toujours au-dessus » ou l'enlève, SANS l'activer (la propriété TopMost de Windows Forms
+    /// l'active au passage : le faux jeu croyait avoir repris la main).
+    void SetAbove(bool on)
+    {
+        above = on;
+        SetWindowPos(Handle, new IntPtr(on ? -1 : -2), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010); // NOSIZE | NOMOVE | NOACTIVATE
+    }
 
     public GameWindow()
     {
@@ -215,6 +227,19 @@ class GameWindow : Form
         };
         Activated += delegate { FauxJeu.Log("a-la-main"); };
         Deactivate += delegate { FauxJeu.Log("perd-la-main"); };
+        // « --exclusif » : comme un jeu en plein écran EXCLUSIF (Divinity: Original Sin 2). Tant qu'il a la main, sa
+        // fenêtre est « toujours au-dessus » ; il la range LUI-MÊME un instant après avoir perdu la main. S'il est
+        // figé par Gamer Room avant, il ne la range jamais : sa dernière image reste par-dessus tout.
+        // « --exclusif-tetu » : il ne la range jamais (le pire cas).
+        if (FauxJeu.Option("exclusif") || FauxJeu.Option("exclusif-tetu"))
+        {
+            System.Windows.Forms.Timer lower = new System.Windows.Forms.Timer();
+            lower.Interval = 150;
+            lower.Tick += delegate { lower.Stop(); if (above) { SetAbove(false); FauxJeu.Log("plus-au-dessus"); } };
+            // (la main revenue avant la fin du délai : la fenêtre reste « toujours au-dessus »)
+            Activated += delegate { lower.Stop(); if (!above) { SetAbove(true); FauxJeu.Log("au-dessus"); } };
+            if (FauxJeu.Option("exclusif")) Deactivate += delegate { lower.Stop(); lower.Start(); };
+        }
         ResizeEnd += delegate { FauxJeu.Log("taille " + Width + "x" + Height); };
         VisibleChanged += delegate { if (!Visible) FauxJeu.Log("fenetre-cachee"); };
         FormClosing += OnClosing;

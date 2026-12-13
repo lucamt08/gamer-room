@@ -245,6 +245,10 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   jeu) : Windows la donne à tous, impossible à empêcher.
 - **Anti-triche** (BattlEye, EasyAntiCheat…, `isAntiCheatExe`, `docs/fonctionnalites/lancement-d-un-jeu.md`) : jamais « le jeu » (pas de plein écran, jamais appris
   comme `realExePath`), sa fenêtre reste derrière l'écran de chargement, et on ne le saute JAMAIS.
+- **Jeu figé** (`setGamePaused`) : JAMAIS tant que sa fenêtre est devant celles de Gamer Room. Un jeu en plein écran
+  exclusif (fenêtre « toujours au-dessus ») figé trop tôt reste par-dessus tout, Gestionnaire des tâches compris
+  (Divinity 2 : PC redémarré). Appui court : le hub prend la main D'ABORD, le jeu n'est figé qu'une fois derrière
+  lui (`waitGameBehindHub`) ; garde-fou `watchPausedGame`. Histoire : `bouton-xbox-ps-et-menu-en-jeu.md`.
 - **Bouton Xbox / PS** (`docs/fonctionnalites/bouton-xbox-ps-et-menu-en-jeu.md`) : appui court = hub avec « Reprendre »
   (`openHubDuringGame` / `resumeGame`, toujours sous le rideau) ; appui long = menu sur le côté (jeu figé par
   `setGamePaused`, jamais pour Riot). « Quitter » (`quitGameFromMenu`) : rideau « Retour à Gamer Room… » d'abord,

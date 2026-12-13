@@ -196,6 +196,8 @@ let pausedPid: number | null = null
  */
 export function setGamePaused(paused: boolean): void {
   if (!paused) {
+    if (pauseWatch) clearInterval(pauseWatch)
+    pauseWatch = null
     if (pausedPid === null) return
     if (!wm.setProcessPaused(pausedPid, false)) console.warn(`[launcher] Impossible de relancer le jeu (pid ${pausedPid})`)
     else console.log('[launcher] Jeu relancé')
@@ -208,6 +210,112 @@ export function setGamePaused(paused: boolean): void {
   if (!pid || !wm.setProcessPaused(pid, true)) return
   pausedPid = pid
   console.log(`[launcher] Jeu mis en pause (pid ${pid})`)
+  watchPausedGame(s)
+}
+
+/** Garde-fou d'un jeu figé (voir watchPausedGame). */
+let pauseWatch: NodeJS.Timeout | null = null
+/** Écart entre deux coups d'œil du garde-fou (ms). Il réagit au 2e de suite : un passage d'une fenêtre à l'autre ne compte pas. */
+const PAUSE_WATCH_EVERY = 300
+
+/**
+ * Garde-fou : un jeu figé doit TOUJOURS être sous une grande fenêtre de Gamer Room (hub, rideau, menu en jeu).
+ * Figé, il ne peut plus rien faire, même pas ranger sa fenêtre : si elle est par-dessus tout (jeu en plein écran
+ * exclusif, fenêtre « toujours au-dessus »), l'écran reste sur sa dernière image, Gamer Room est derrière, et même
+ * le Gestionnaire des tâches ne passe pas devant. C'est arrivé avec Divinity: Original Sin 2 : il a fallu redémarrer
+ * le PC (docs/fonctionnalites/bouton-xbox-ps-et-menu-en-jeu.md).
+ * Donc : jeu figé vu deux fois de suite devant toutes nos fenêtres → il est relancé tout de suite. Une fois relancé,
+ * il apprend qu'il n'a plus la main et range sa fenêtre ; s'il ne le fait pas, c'est le hub qui passe au-dessus
+ * (voir raiseHubOverGame).
+ */
+function watchPausedGame(s: Session): void {
+  let exposed = 0
+  pauseWatch = setInterval(() => {
+    const game = session === s ? s.gameWindow : null
+    if (!game || !wm.windowExists(game)) return
+    const shown = wm.isWindowVisible(game) && !wm.isMinimized(game)
+    exposed = shown && !wm.hasOwnWindowAbove(game) ? exposed + 1 : 0
+    if (exposed < 2) return
+    console.warn('[launcher] Le jeu figé est devant toutes les fenêtres de Gamer Room : il est relancé')
+    setGamePaused(false)
+    const timer = setTimeout(() => {
+      if (session === s && isHubOpenOverGame(s)) putHubAboveGame(s, true)
+    }, HUB_RESCUE_DELAY)
+    s.timers.push(timer)
+  }, PAUSE_WATCH_EVERY)
+}
+
+/** Temps laissé au jeu pour passer derrière le hub avant qu'on le fige (voir openHubDuringGame) (ms). */
+const BEHIND_HUB_MAX = 1_200
+/** Temps laissé à un jeu qu'on vient de relancer pour ranger sa fenêtre, avant de passer le hub au-dessus (ms). */
+const HUB_RESCUE_DELAY = 700
+
+/** Le hub est-il ouvert pendant la partie (appui court), à l'écran et avec la main ? */
+function isHubOpenOverGame(s: Session): boolean {
+  const hub = getHub()
+  return s.phase === 'playing' && !!hub && hub.isVisible() && hub.isFocused()
+}
+
+/**
+ * La fenêtre du jeu est-elle affichée PAR-DESSUS le hub (sur le même écran) ? C'est le cas d'un jeu en plein écran
+ * exclusif tant qu'il n'a pas réagi à la perte de la main : sa fenêtre est « toujours au-dessus ».
+ */
+function gameHidesHub(s: Session): boolean {
+  const hub = getHub()
+  if (!hub || !s.gameWindow || !wm.windowExists(s.gameWindow)) return false
+  const hubHwnd = wm.hwndFromBuffer(hub.getNativeWindowHandle())
+  const a = wm.getMonitorRectForWindow(s.gameWindow)
+  const b = wm.getMonitorRectForWindow(hubHwnd)
+  if (a && b && (a.left !== b.left || a.top !== b.top)) return false // (pas le même écran : il ne cache rien)
+  return wm.isShownAbove(s.gameWindow, hubHwnd)
+}
+
+/**
+ * Remet le hub devant le jeu qui le cache. Jeu qui a rangé sa fenêtre (plus « toujours au-dessus ») : elle est
+ * retombée en haut des fenêtres normales, donc encore devant le hub ; le hub se range juste au-dessus d'elle.
+ * Jeu encore « toujours au-dessus » : rien, sauf si `force` (dernier recours, voir raiseHubOverGame).
+ */
+function putHubAboveGame(s: Session, force = false): void {
+  const hub = getHub()
+  if (!hub || !s.gameWindow || !gameHidesHub(s)) return
+  if (!wm.isTopmost(s.gameWindow)) wm.placeJustAbove(wm.hwndFromBuffer(hub.getNativeWindowHandle()), s.gameWindow)
+  else if (force) raiseHubOverGame()
+}
+
+/**
+ * Attend que le jeu soit passé derrière le hub (en l'y aidant dès qu'il a rangé sa fenêtre, voir putHubAboveGame).
+ * false s'il est toujours devant après BEHIND_HUB_MAX.
+ */
+async function waitGameBehindHub(s: Session): Promise<boolean> {
+  const start = Date.now()
+  while (session === s && gameHidesHub(s)) {
+    if (Date.now() - start > BEHIND_HUB_MAX) return false
+    putHubAboveGame(s)
+    await new Promise((resolve) => setTimeout(resolve, 30))
+  }
+  return true
+}
+
+/** Le hub mis « toujours au-dessus » parce que le jeu refusait de passer derrière lui (voir raiseHubOverGame). */
+let raisedHub: wm.Hwnd | null = null
+
+/**
+ * Dernier recours : le jeu reste devant le hub (il ne range pas sa fenêtre « toujours au-dessus »). Le hub passe
+ * lui-même « toujours au-dessus » : de deux fenêtres « toujours au-dessus », c'est la dernière montée qui est devant.
+ * Windows l'accepte toujours (on ne bouge que NOTRE fenêtre). Défait par lowerRaisedHub (« Reprendre », fin de partie).
+ */
+function raiseHubOverGame(): void {
+  const hub = getHub()
+  if (!hub) return
+  const hwnd = wm.hwndFromBuffer(hub.getNativeWindowHandle())
+  console.warn('[launcher] Le jeu reste devant le hub : le hub passe « toujours au-dessus »')
+  wm.setTopmost(hwnd, true)
+  raisedHub = hwnd
+}
+
+function lowerRaisedHub(): void {
+  if (raisedHub !== null && wm.windowExists(raisedHub)) wm.setTopmost(raisedHub, false)
+  raisedHub = null
 }
 
 /**
@@ -1095,11 +1203,17 @@ export function openHubDuringGame(): void {
     try {
       await coverScreen({ mode: 'return', game: s.game })
       if (session !== s) return
-      // Le jeu est figé DÈS que le rideau le cache, avant que le hub se dessine : sinon il tournait encore à pleine
-      // vitesse pendant le retour des cartes du carrousel, et la carte graphique, partagée, faisait ramer le hub
-      setGamePaused(true)
       await transferLava(getCurtainWindow(), getHub()) // le hub arrive avec la lave du rideau, puis elle se calme
       showHubFullscreen(true)
+      // Le jeu est figé sous le rideau, avant le retour des cartes du carrousel : sinon il tourne à pleine vitesse
+      // et la carte graphique, partagée, fait ramer le hub. Mais SEULEMENT une fois passé derrière le hub : un jeu
+      // en plein écran exclusif a une fenêtre « toujours au-dessus », qu'il range lui-même en apprenant qu'il n'a
+      // plus la main (le hub vient de la prendre). Figé avant, il ne la range jamais : sa dernière image reste
+      // par-dessus tout, hub et Gestionnaire des tâches compris (voir watchPausedGame).
+      const behind = await waitGameBehindHub(s)
+      if (session !== s) return
+      if (behind) setGamePaused(true)
+      else raiseHubOverGame() // (il ne se range pas : jamais figé, et c'est le hub qui passe au-dessus)
       const painted = newPaintRequest(1_000)
       sendState(s, { paintId: painted.id, covered: true })
       await painted.done
@@ -1487,6 +1601,7 @@ export function resumeGame(): void {
     if (fromHub) await new Promise((resolve) => setTimeout(resolve, RESUME_HANDOVER_MS))
     if (session !== s) return
     setGamePaused(false) // le jeu avait été figé pendant que le carrousel était par-dessus
+    lowerRaisedHub()
     await coverScreen({ mode: 'resume', game: s.game }, false, fromHub)
     if (session !== s) return
     // Jeu en plein écran fenêtré forcé : il a pu reprendre sa taille en se réduisant, on le remet
@@ -1500,6 +1615,7 @@ export function resumeGame(): void {
 /** Termine la session : arrête les minuteurs et revient au hub sous le rideau (voir returnToHub). */
 function endSession(message?: string): void {
   setGamePaused(false) // (sécurité : un jeu ne doit jamais rester figé)
+  lowerRaisedHub()
   const game = session?.game ?? null
   if (session) {
     session.timers.forEach((t) => clearInterval(t))

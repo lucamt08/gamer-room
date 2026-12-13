@@ -56,8 +56,9 @@ quand le hub est affiché et a la main.
 ### Appui court en jeu (`openHubDuringGame`)
 
 Même principe que les autres transitions (voir [le rideau](./rideau.md)) : le rideau couvre le jeu, le hub apparaît
-dessous et se dessine, le rideau se lève, puis les cartes reviennent. Le jeu est **figé** dès que le rideau le cache
-(sinon certains jeux recevaient aussi les boutons de la manette, et il ralentissait le retour des cartes).
+dessous et se dessine, le rideau se lève, puis les cartes reviennent. Le jeu est **figé** sous le rideau, avant le
+retour des cartes (sinon certains jeux recevaient aussi les boutons de la manette, et il ralentissait le retour des
+cartes), mais **seulement une fois passé derrière le hub** (voir « Un jeu figé ne doit jamais être devant » plus bas).
 « Reprendre le jeu » (`resumeGame`) fait l'inverse : les cartes repartent (le retour joué à l'envers), tout
 passe au noir absolu, le rideau prend la suite sur ce noir et le jeu repart (voir
 [le rideau](./rideau.md#reprendre-le-jeu-aussi-sur-du-noir-en-plus-court)).
@@ -117,6 +118,23 @@ après un plantage.
   l'overlay pour ce jeu).
 - Avec Steam Input, Gamer Room ne voit souvent pas la manette PS directement, seulement la manette Xbox virtuelle de Steam.
 - **Plein écran exclusif** : le jeu passe au-dessus de tout, le menu ne peut pas s'afficher par-dessus.
+- **Un jeu figé ne doit jamais être devant.** Un jeu en plein écran exclusif garde sa fenêtre « toujours
+  au-dessus » tant qu'il a la main, et la range **lui-même** quand il apprend qu'il ne l'a plus. Figé, il n'apprend
+  plus rien. Avec Divinity: Original Sin 2 (réglé en plein écran exclusif), le jeu était figé dès que le rideau le
+  cachait, donc **avant** que le hub prenne la main : sa fenêtre restait « toujours au-dessus », par-dessus le hub.
+  Résultat : la dernière image du jeu sur tout l'écran, les sons de Gamer Room derrière, plus rien d'accessible,
+  même le Gestionnaire des tâches restait dessous. Il a fallu redémarrer le PC. Trois protections depuis
+  (`gameLauncher.ts`) :
+  1. le hub prend la main **d'abord**, puis Gamer Room attend que le jeu soit passé derrière lui (1,2 s au plus,
+     `waitGameBehindHub`) ; il n'est figé qu'à ce moment-là. Un jeu qui a rangé sa fenêtre retombe en haut des
+     fenêtres normales, donc encore devant le hub : le hub se range juste au-dessus (`putHubAboveGame`) ;
+  2. un jeu qui ne se range pas n'est **pas figé**, et c'est le hub qui passe « toujours au-dessus »
+     (`raiseHubOverGame`, défait à « Reprendre » et à la fin de la partie) ;
+  3. un **garde-fou** tourne tant qu'un jeu est figé (`watchPausedGame`, toutes les 0,3 s) : il doit être sous une
+     grande fenêtre de Gamer Room (hub, rideau, menu en jeu). Vu deux fois de suite devant toutes, il est relancé
+     tout de suite, puis le hub repasse devant.
+  En cas de blocage, **Ctrl+Alt+F4** (la fermeture forcée) relance le jeu figé puis le ferme : pas besoin de
+  redémarrer. Le [robot testeur](../robot-testeur.md) rejoue ce cas avec ses faux jeux `exclusif` et `exclusif-tetu`.
 - **Le menu s'affichait deux fois** (une image, un trou, puis le vrai menu) : quand une fenêtre cachée réapparaît,
   Windows remontre d'abord sa **dernière image**, ici l'ancien menu (autre choix sélectionné). D'où l'opacité 0 en
   attendant que le nouveau menu soit dessiné (voir plus haut).

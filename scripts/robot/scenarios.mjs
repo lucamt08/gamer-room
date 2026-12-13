@@ -260,6 +260,52 @@ export const SCENARIOS = [
       })
     }
   },
+  // Jeu en plein écran EXCLUSIF (fenêtre « toujours au-dessus », comme Divinity: Original Sin 2) : figé trop tôt par
+  // Gamer Room, il restait PAR-DESSUS le hub (image figée sur tout l'écran, plus rien d'accessible, PC à redémarrer).
+  // Le « têtu » ne range jamais sa fenêtre : c'est le hub qui doit passer au-dessus.
+  ...['exclusif', 'exclusif-tetu'].map((id) => ({
+    name: `bouton-court-jeu-${id}`,
+    title: `En jeu (${id === 'exclusif' ? 'plein écran exclusif' : 'exclusif qui ne se range jamais'}) : appui court, le hub doit être DEVANT le jeu, puis reprise`,
+    async run(r) {
+      await r.launch(id)
+      if (!(await inGame(r))) return
+      await r.sleep(2_500)
+      await r.shortPress()
+      await r.until('Hub ouvert pendant la partie', (s) => s.hub?.visible && s.hub.aLaMain && !s.rideau.couvre, 15_000)
+      r.step('Hub à l’écran')
+      await r.sleep(4_000)
+      await r.resume()
+      await r.until('Jeu repris', (s) => s.enJeu && !s.hub?.visible && !s.rideau.couvre, 15_000)
+      r.step('Jeu repris')
+      await r.sleep(2_000)
+      await quitFromMenu(r)
+      r.afterwards((seen) => {
+        // (1,2 s de marge : le temps laissé au jeu têtu avant que le hub passe au-dessus de lui)
+        const onHub = seen({ from: 'Hub à l’écran', to: '« Reprendre', after: 1_200 })
+        for (const e of onHub.jeu) r.fail(`Le jeu est resté PAR-DESSUS le hub ouvert pendant ${(e.duration / 1000).toFixed(1)} s (image figée, hub inaccessible)`)
+        const resumed = seen({ from: 'Jeu repris', to: 'appui long', after: 500 })
+        r.expect(resumed.jeu.some((e) => e.max >= 0.9), 'Après « Reprendre », le jeu n’est pas revenu en plein écran')
+      })
+    }
+  })),
+  {
+    name: 'menu-en-jeu-jeu-exclusif',
+    title: 'En jeu (plein écran exclusif) : ouvrir le menu (appui long), le refermer, le jeu reprend la main',
+    async run(r) {
+      await r.launch('exclusif')
+      if (!(await inGame(r))) return
+      await r.sleep(2_500)
+      await r.longPress()
+      await r.until('Menu en jeu ouvert', (s) => s.menuEnJeu, 8_000)
+      await r.sleep(2_500)
+      await r.overlayChoice('resume')
+      await r.until('Menu en jeu fermé', (s) => !s.menuEnJeu, 8_000)
+      await r.sleep(1_500)
+      const focus = r.journal().filter((e) => e.what === 'a-la-main')
+      r.expect(focus.at(-1)?.t > r.timeOf('Menu en jeu : resume'), 'Après la fermeture du menu, le jeu n’a pas repris la main')
+      await quitFromMenu(r)
+    }
+  },
   {
     name: 'menu-en-jeu-ouvrir-fermer',
     title: 'En jeu : ouvrir le menu (appui long), le refermer, le jeu reprend la main',

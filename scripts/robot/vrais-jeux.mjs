@@ -202,11 +202,23 @@ export function realScenarios(game, { forget = false, play = null, storeClosed =
         await r.sleep(8_000)
         await r.shortPress()
         await r.until('Hub affiché pendant la partie', (s) => s.hub?.visible && s.hub.aLaMain && !s.rideau.couvre, 20_000)
-        await r.sleep(3_000)
+        r.step('Hub à l’écran')
+        await r.sleep(2_000)
+        r.photo('hub-pendant-la-partie')
+        await r.sleep(2_000)
         await r.resume()
         await r.until('Jeu de retour à l’écran', (s) => s.enJeu && !s.hub?.visible && !s.rideau.couvre, 30_000)
         await r.sleep(5_000)
         await r.kill()
+        // Le hub « ouvert et avec la main » ne suffit pas : la fenêtre du jeu (plein écran exclusif, « toujours
+        // au-dessus ») peut être restée PAR-DESSUS lui. Divinity: Original Sin 2, figé trop tôt : image figée du
+        // jeu sur tout l'écran, hub derrière, PC à redémarrer. On regarde donc l'ordre des fenêtres.
+        r.afterwards((seen) => {
+          const onHub = seen({ from: 'Hub à l’écran', to: '« Reprendre', after: 1_200 })
+          const shown = new Map()
+          for (const e of onHub.dessus) for (const w of e.fenetres) shown.set(`${w.exe} « ${w.titre} »`, (shown.get(`${w.exe} « ${w.titre} »`) ?? 0) + e.fin - e.t)
+          for (const [name, time] of shown) if (time >= 300) r.fail(`Fenêtre restée PAR-DESSUS le hub ouvert pendant la partie, ${(time / 1000).toFixed(1)} s : ${name}`)
+        })
       }
     },
     {

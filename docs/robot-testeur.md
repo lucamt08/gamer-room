@@ -171,9 +171,16 @@ Le détail de chacun est dans [Lancement d'un jeu](./fonctionnalites/lancement-d
 | « Afficher le launcher » montre la grande fenêtre du magasin au lieu de son message d'erreur | Hearthstone (Battle.net déconnecté) | La petite boîte de message du même programme passe avant sa grande fenêtre |
 | « Installer » : la fenêtre du magasin, rouverte, se voit 0,1 s par-dessus le hub avant d'être dans le panneau | A Short Hike (Epic) | Hub « toujours au-dessus » **avant** de rouvrir la fenêtre réduite |
 | « Installer » fermé : le clavier reste 8 s à la fenêtre invisible d'Epic (10 clics sur un « Annuler » qui n'obéit pas) | A Short Hike (Epic en attente de sa mise à jour) | Arrêt après 2 clics sans effet (1,7 s) |
+| Appui court en jeu : la dernière image du jeu reste sur tout l'écran, le hub est derrière, plus rien d'accessible (PC redémarré) | Divinity 2 (plein écran exclusif) | Le jeu n'est figé qu'une fois passé derrière le hub ; garde-fou qui relance un jeu figé resté devant |
 
-Les deux d'Elden Ring et celui de Battle.net ont maintenant leur faux jeu (`blanc`, `ferme-lentement`,
-`magasin-erreur`) : ils sont rejoués par `tester`.
+Les deux d'Elden Ring, celui de Battle.net et celui de Divinity 2 ont maintenant leur faux jeu (`blanc`,
+`ferme-lentement`, `magasin-erreur`, `exclusif` et `exclusif-tetu`) : ils sont rejoués par `tester`.
+
+Le blocage de Divinity 2 est **passé sous le nez du robot** la première fois (5 passages « sans problème ») : il
+vérifiait que le hub était « affiché et avec la main », ce qui était vrai… sous la fenêtre figée du jeu. Isaac l'a
+trouvé en jouant. Depuis, le scénario regarde aussi **l'ordre des fenêtres** : rien d'un autre programme par-dessus
+le hub ouvert pendant la partie. La leçon : une règle doit regarder ce que le joueur **voit**, pas ce que l'appli
+croit.
 
 Régularité des fenêtres « Installer » (3 ouvertures à la suite, le 13 décembre 2026, chez Isaac) : Steam 1,9 à
 2,9 s (540 × 480), Epic 3,0 à 3,4 s (1301 × 581), Battle.net 3,4 à 3,5 s (1301 × 640) ; fermeture en 0,1 à 0,7 s ;
@@ -196,7 +203,8 @@ provoque ?), puis corriger : le scénario reste, et le bug ne reviendra pas sans
 - **Cliquer** dans un launcher sans qu'on lui dise où (`--jouer=x,y`), ni lire ce qu'une fenêtre affiche.
 - Tester une **installation** jusqu'au bout : il ouvre et ferme la fenêtre, il ne télécharge jamais rien.
 - La **vraie manette** : le bouton Xbox / PS passe par la prise de test, les autres boutons par le clavier.
-- Les jeux en **plein écran exclusif** et les anti-triche.
+- Les anti-triche, et le **vrai** plein écran exclusif (l'espion ne peut pas lire un écran pris par un jeu). Les
+  faux jeux `exclusif` en imitent le principe : une fenêtre « toujours au-dessus » tant que le jeu a la main.
 - Juger si c'est **beau** : il mesure des couleurs et des fenêtres, pas le goût.
 - Réparer un magasin : un jeu qui n'ouvre jamais de fenêtre même lancé sans Gamer Room (Metro 2033 Redux chez
   Isaac), un compte déconnecté, un lanceur qui réclame sa mise à jour. Il le constate, c'est tout.
@@ -231,6 +239,8 @@ provoque ?), puis corriger : le scénario reste, et le bug ne reviendra pas sans
   que réagir à son ouverture. Le robot le note en remarque, et ne compte un défaut qu'au-delà de 0,1 s.
 - « Quitter » par le menu en jeu : à l'instant du choix le jeu est encore à l'écran, sous le menu, le temps du
   fondu. Une règle « jamais le jeu après Quitter » commence donc 1,5 s après.
+- Dans un faux jeu, ne pas utiliser la propriété `TopMost` de Windows Forms pour « toujours au-dessus » : elle
+  **active** la fenêtre au passage, et le faux jeu notait « a la main » à tort. `SetWindowPos` avec « sans activer ».
 - Les noms des faux programmes commencent tous par « Robot » : le robot ferme ce qui traîne avec ce seul critère,
   sans risquer de fermer autre chose.
 

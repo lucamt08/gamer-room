@@ -40,6 +40,10 @@ export const FAKE_GAMES = [
   // (comme Elden Ring : fenêtre toute blanche et figée au démarrage ; fenêtre figée 12 s à la fermeture)
   { id: 'blanc', name: 'Jeu à fenêtre blanche', exe: exe('Blanc'), args: '--delai 1000 --plein-ecran --fige 2000 --blanc 1500' },
   { id: 'ferme-lentement', name: 'Jeu lent à se fermer', exe: exe('FermeLentement'), args: '--delai 1000 --fermeture-figee 12000' },
+  // (comme Divinity: Original Sin 2 en plein écran exclusif : fenêtre « toujours au-dessus » tant qu'il a la main.
+  //  Le « têtu » ne la range jamais, même après avoir perdu la main.)
+  { id: 'exclusif', name: 'Jeu en plein écran exclusif', exe: exe('Exclusif'), args: '--delai 1500 --plein-ecran --exclusif' },
+  { id: 'exclusif-tetu', name: 'Jeu exclusif têtu', exe: exe('ExclusifTetu'), args: '--delai 1500 --plein-ecran --exclusif-tetu' },
   {
     // Launcher qui démarre le jeu tout seul après 1,5 s, puis se ferme. (Moins de 2 s : au-delà, Gamer Room pense
     // qu'il attend le joueur et le montre dans le panneau, voir WAITING_WINDOW_DELAY dans gameLauncher.ts.)

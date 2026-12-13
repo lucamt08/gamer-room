@@ -872,6 +872,51 @@ export function isFullyCovered(hwnd: Hwnd): boolean {
 }
 
 /**
+ * La fenêtre `hwnd` est-elle affichée PAR-DESSUS `other` ? (visible, pas réduite, et plus haute dans la pile des
+ * fenêtres). Sert pour un jeu en plein écran exclusif : sa fenêtre est « toujours au-dessus » et reste devant le hub
+ * tant que le jeu ne l'a pas rangée lui-même (voir openHubDuringGame dans gameLauncher.ts).
+ * Ne demande rien au programme de la fenêtre : marche même s'il est figé.
+ */
+export function isShownAbove(hwnd: Hwnd, other: Hwnd): boolean {
+  if (!IsWindow(hwnd) || !IsWindowVisible(hwnd) || IsIconic(hwnd)) return false
+  const wanted = BigInt(hwnd)
+  let above: Hwnd | null = GetWindow(other, GW_HWNDPREV)
+  while (above) {
+    if (BigInt(above) === wanted) return true
+    above = GetWindow(above, GW_HWNDPREV)
+  }
+  return false
+}
+
+/**
+ * Une grande fenêtre de Gamer Room (hub, rideau, menu en jeu) est-elle posée AU-DESSUS de celle-ci, sur tout son
+ * écran ? Sert au garde-fou d'un jeu figé : figé, il doit toujours être SOUS une de nos fenêtres, sinon le joueur
+ * ne voit que sa dernière image et ne peut plus rien faire (voir watchPausedGame dans gameLauncher.ts).
+ */
+export function hasOwnWindowAbove(hwnd: Hwnd): boolean {
+  const monitor = getMonitorRectForWindow(hwnd)
+  if (!monitor) return false
+  let above: Hwnd | null = GetWindow(hwnd, GW_HWNDPREV)
+  while (above) {
+    if (IsWindowVisible(above) && !IsIconic(above) && getWindowPid(above) === process.pid) {
+      // (à quelques pixels près : avec un écran « à 125 % », une fenêtre d'Electron tombe parfois 1 pixel à côté)
+      const r = getWindowRect(above)
+      const slack = 16
+      if (
+        r.left <= monitor.left + slack &&
+        r.top <= monitor.top + slack &&
+        r.right >= monitor.right - slack &&
+        r.bottom >= monitor.bottom - slack
+      ) {
+        return true
+      }
+    }
+    above = GetWindow(above, GW_HWNDPREV)
+  }
+  return false
+}
+
+/**
  * Windows 11 arrondit les coins des fenêtres et leur dessine une fine bordure d'1 pixel, sauf en vrai plein écran.
  * Une fenêtre qui doit couvrir l'écran comme une image (le rideau des transitions) les perd ici : coins carrés,
  * aucune bordure. Sans ça, on voyait une ligne grise en haut de l'écran et un coin arrondi pendant le chargement.
