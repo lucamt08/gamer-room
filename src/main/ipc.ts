@@ -23,6 +23,7 @@ import { sendMediaKey } from './windowManager'
 import { pressPanelButton } from './panelGamepad'
 import { getGameExtras, getGameInfo } from './gameInfo'
 import { getGameArt } from './gameArt'
+import { getSquareCover } from './squareCover'
 import { IPC } from '@shared/ipc'
 import * as library from './library'
 import * as sgdb from './steamgriddb'
@@ -190,6 +191,11 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(IPC.gameArt, async (_event, id: string): Promise<GameArt> => {
     const game = library.getGame(id)
     return game ? getGameArt(game) : { hero: null, logo: null }
+  })
+  // DA Pop : jaquette carrée du jeu (voir squareCover.ts)
+  ipcMain.handle(IPC.squareCover, async (_event, id: string): Promise<string | null> => {
+    const game = library.getGame(id)
+    return game ? getSquareCover(game) : null
   })
   // … puis ce qui change souvent : avis, joueurs en ligne, âge, actualités (voir steamExtras.ts)
   ipcMain.handle(IPC.gameExtras, async (_event, id: string): Promise<GameExtras> => {

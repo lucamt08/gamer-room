@@ -1,7 +1,7 @@
 # Les DA « Cinéma » et « Pop » (en test)
 
 **Mots-clés :** DA, direction artistique, style du hub, Cinéma, Pop, accueil, bandeau, vignettes, affiche, plein écran,
-poussières, faisceau, tuiles carrées, fond uni, barre d'icônes, dock, boutons ronds, cadre, dégradé, rebond, butée,
+poussières, faisceau, tuiles carrées, jaquette carrée, logo, image de fond, fond uni, barre d'icônes, dock, boutons ronds, cadre, dégradé, rebond, butée,
 sons, son de l'interface, tic, souffle, ambiance, nappe, Web Audio, variante, variant, inspiré des consoles,
 fond de la DA, fond blanc, fond clair, affiche floue, salle obscure, rideau, écran de chargement, bandes noires,
 rond, iris, fenêtres, boutons du haut, manette, allure, look
@@ -18,6 +18,9 @@ rond, iris, fenêtres, boutons du haut, manette, allure, look
 [PopDock.tsx](../../src/renderer/src/pop/PopDock.tsx) ·
 [dockItems.ts](../../src/renderer/src/pop/dockItems.ts) ·
 [pop.css](../../src/renderer/src/pop/pop.css) ·
+[PopCover.tsx](../../src/renderer/src/pop/PopCover.tsx) ·
+[popCover.css](../../src/renderer/src/pop/popCover.css) ·
+[squareCover.ts](../../src/main/squareCover.ts) ·
 [popSounds.ts](../../src/renderer/src/pop/popSounds.ts) ·
 [homeProps.ts](../../src/renderer/src/home/homeProps.ts) ·
 [hubSounds.ts](../../src/renderer/src/home/hubSounds.ts) ·
@@ -65,6 +68,9 @@ qu'on voit quand on lance ou qu'on quitte un jeu.
 1. **Un fond uni**, sans image : une seule couleur (sombre au départ ; blanc, couleur ou dégradé au choix).
 2. **Au milieu, une rangée de grandes tuiles carrées** aux coins ronds. Le nom du jeu choisi s'écrit **au-dessus** de
    sa tuile, et un **cadre aux couleurs qui tournent** l'entoure.
+   Dans la tuile, **une jaquette carrée** quand SteamGridDB en a une ; sinon **la grande image de fond du jeu**
+   recadrée en carré, avec **le logo du jeu** posé dans le bas (ou son nom écrit, s'il n'a pas de logo). La tuile de
+   l'écran de chargement montre la même image.
 3. Le cadre passe de tuile en tuile ; la rangée ne glisse que quand il arrive au bord, et elle **dépasse un peu avant
    de se poser** (un petit rebond). Au bout de la rangée, on bute : la rangée fait un petit à-coup.
 4. **Au bout de la rangée**, un bouton rond : « Tous les jeux ». Il ouvre la page des jeux sur l'onglet « Tous les jeux »
@@ -215,7 +221,18 @@ Tous les boutons de l'accueil sont donc atteignables à la manette : aucun n'est
   leur donne le dernier mot sur les règles de base.
 - **Tester l'écran de chargement sans lancer de jeu** : poser les classes `launching` puis `launch-return` à la
   main sur `<html>` (outils de développement) rejoue la sortie et le retour du hub.
-- Les jaquettes sont en hauteur et les vignettes sont carrées : on n'en montre que le haut (titre et visages).
+- Les jaquettes sont en hauteur et les vignettes de Cinéma sont carrées : on n'en montre que le haut (titre et
+  visages).
+- **Tuiles de Pop : jamais de jaquette coupée.** Avant, l'image en hauteur remplissait le carré, et le haut et le
+  bas étaient coupés (titres tronqués). Maintenant, `PopCover.tsx` demande au main une **jaquette carrée**
+  (`squareCover.ts` : SteamGridDB, formats 512x512 et 1024x1024). Elle est **téléchargée** dans `covers/` comme les
+  autres (affichée tout de suite ensuite, même sans Internet) et retenue dans `square-covers.json`. Pas de carré
+  (ou pas de clé SteamGridDB) : l'image de fond et le logo de l'accueil (`gameArt.ts`, Steam puis SteamGridDB),
+  assombris vers le bas pour que le logo se lise. Essayé avant, puis écarté par Isaac : la jaquette entière au
+  milieu sur la même image floutée. Elle ne reste que pour un jeu sans image de fond.
+  Le temps de la réponse, la tuile reste vide (au plus 1,2 s), pour ne pas voir l'image changer sous nos yeux.
+  Un jeu sans carré est redemandé au bout de 7 jours ; une coupure d'Internet n'est jamais retenue comme « pas de
+  carré ».
 - Les sons « valider / retour » de la PR « sons de l'interface » ne sont pas branchés ici : quand elle sera
   fusionnée, donner à ces DA son réglage de volume (`setUiSoundVolume`) à la place de celui du clic.
 - **Ne suivent pas encore la DA** : l'animation d'ouverture de l'appli et le menu en jeu.

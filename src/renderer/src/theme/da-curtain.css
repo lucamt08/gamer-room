@@ -235,7 +235,7 @@ html.da-pop .da-loading-content {
 html.da-pop .da-loading-info {
   display: contents;
 }
-/* (la tuile est carrée comme sur l'accueil : on garde le haut de la jaquette) */
+/* (la tuile est carrée comme sur l'accueil, avec la même image : pop/PopCover.tsx) */
 html.da-pop .da-loading-cover {
   width: var(--tile);
   height: var(--tile);
@@ -245,13 +245,9 @@ html.da-pop .da-loading-cover {
   background: none;
   animation: da-pop-breathe 1.4s ease-in-out infinite;
 }
-html.da-pop .da-loading-cover img,
 html.da-pop .da-loading-cover > span {
   border-radius: var(--tile-radius);
   box-shadow: 0 1vh 2.6vh rgba(var(--glass-rgb), 0.4);
-}
-html.da-pop .da-loading-cover img {
-  object-position: center 14%;
 }
 html.da-pop .da-loading-cover > span {
   display: grid;
