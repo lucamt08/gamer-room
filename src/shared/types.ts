@@ -176,6 +176,13 @@ export interface LauncherPanelState {
    * passage (sinon, un cadre vide et sombre apparaissait un instant, comme un petit flash noir). null sinon.
    */
   snapshot: PanelSnapshot | null
+  /**
+   * La fenêtre montrée est celle d'un AUTRE programme, que le launcher a appelée (page de connexion dans le
+   * navigateur…) : Gamer Room l'a empruntée et la rendra (main/summonedWindows.ts). B / Échap ramènent au launcher.
+   */
+  summoned: boolean
+  /** Le launcher redémarre (il se met à jour) : le panneau attend sa nouvelle fenêtre */
+  restarting: boolean
 }
 
 /** Photo de la fenêtre du panneau : où la poser dans le cadre (pixels réels, depuis son coin en haut à gauche) */
@@ -228,6 +235,13 @@ export interface PanelPadState {
   selected: number
   /** B ferme le panneau (sinon B = Échap dans la fenêtre : il faut répondre à la question) */
   canClose: boolean
+  /** Le clavier virtuel est ouvert (main/panelKeyboard.ts) : la manette écrit, elle ne vise plus */
+  keyboard: boolean
+  /**
+   * Gamer Room pose une question au joueur (« Où sont tes mails ? », main/panelMail.ts) : son titre. `buttons`
+   * contient alors les réponses possibles, à la place des boutons de la fenêtre. null = pas de question.
+   */
+  choice: string | null
 }
 
 /** Emplacement de la fenêtre du launcher dans l'interface (pixels CSS, depuis le coin haut gauche de la page). */
@@ -245,6 +259,11 @@ export type GamePatch = Partial<Pick<Game, 'name' | 'args' | 'forceFullscreen' |
 export interface Settings {
   /** Clé API SteamGridDB personnelle (vide = pas de jaquettes automatiques). */
   steamGridDbApiKey: string
+  /**
+   * Adresse de la boîte mail du joueur (« https://mail.google.com/ »…), pour le bouton « Mes mails » du panneau
+   * des fenêtres (code reçu par mail pendant une connexion). '' = pas encore choisie. Voir shared/mailProviders.ts.
+   */
+  mailUrl: string
   /** Raccourci global pour forcer la fermeture du jeu en cours (format Electron). */
   killShortcut: string
   /** Démarrer le hub en plein écran (façon Big Picture) ? */
@@ -482,9 +501,11 @@ export interface RunningState {
    * Le lancement semble attendre le joueur (voir launchActivity.ts) :
    *  - 'launcher'    : plus rien ne bouge depuis quelques secondes, une fenêtre attend sûrement une réponse
    *                    (connexion, mise à jour, question…) : « Afficher le launcher » est mis en avant ;
-   *  - 'steam-login' : Steam est ouvert mais personne n'y est connecté : sa fenêtre est affichée.
+   *  - 'steam-login' : Steam est ouvert mais personne n'y est connecté : sa fenêtre est affichée ;
+   *  - 'slow'        : la recherche de la fenêtre du jeu a dépassé son délai, ses programmes tournent mais rien
+   *                    n'est à montrer : l'écran de chargement reste (jamais le bureau), B peut annuler.
    */
-  waiting?: 'launcher' | 'steam-login'
+  waiting?: 'launcher' | 'steam-login' | 'slow'
   /**
    * Jeu Epic / Battle.net / Riot : le magasin télécharge en ce moment, sûrement une mise à jour du jeu
    * (Steam, lui, donne un pourcentage : voir InstallProgress). Voir StoreDownloadWatch (main/launchActivity.ts).

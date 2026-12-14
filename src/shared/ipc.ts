@@ -23,7 +23,11 @@ export const IPC = {
   launcherPanelClose: 'launcher-panel:close', // fermer le panneau (fenêtre rangée derrière ou ouverte à part)
   launcherPanelPad: 'launcher-panel:pad', // main → renderer : la manette dans le panneau (aide, boutons de la fenêtre)
   launcherPanelPress: 'launcher-panel:press', // appuyer sur un bouton de la fenêtre (son numéro dans la liste)
+  launcherPanelMail: 'launcher-panel:mail', // « Mes mails » : ouvrir la boîte mail du joueur dans le panneau
   panelMaskState: 'panel-mask:state', // main → masque posé sur la fenêtre du panneau (titre, tailles)
+  panelKeyboard: 'panel-keyboard:state', // main → clavier virtuel du panneau (main/panelKeyboard.ts) : ce qu'il montre
+  panelKeyboardReady: 'panel-keyboard:ready', // la page du clavier est prête à dessiner
+  panelKeyboardPress: 'panel-keyboard:press', // clic de souris sur une touche (rangée, colonne)
 
   // Jeux du PC hors Steam (Epic, Battle.net, GOG, jeux sans launcher)
   pcListGames: 'pc:list',

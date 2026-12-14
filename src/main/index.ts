@@ -1,6 +1,7 @@
 // Point d'entrée du processus principal (main) : c'est le premier code exécuté.
 // Il crée la fenêtre du hub et branche tous les modules.
 
+import './testProfile' // (en tout premier : choisit le dossier des données pendant les tests du robot)
 import { app, globalShortcut } from 'electron'
 import { IPC } from '@shared/ipc'
 import { registerCoverSchemeAsPrivileged, handleCoverProtocol } from './covers'
@@ -36,6 +37,7 @@ import { startMusicVolume, stopMusicVolume } from './musicVolume'
 import { listMediaApps } from './mediaApps'
 import { pauseYtMusic, setOnYtMusicStart } from './ytMusic'
 import { hasPendingInvite, noteGameChanged, startSocial, stopSocial } from './social/friends'
+import { startTestBridge } from './testBridge'
 
 // Une seule instance du hub à la fois : si on le relance, on remet l'existant au premier plan.
 if (!app.requestSingleInstanceLock()) {
@@ -121,7 +123,7 @@ app.whenReady().then(() => {
   // La manette dans les fenêtres des autres programmes montrées dans le panneau (souris, croix, boutons)
   restoreCursorsAtStartup() // (curseur façon console laissé par une session qui aurait planté)
   startPanelGamepad()
-  startGuideButton({
+  const guideHandlers = {
     // Appui court : menu en jeu ouvert, on le ferme ; sinon on ouvre Gamer Room en plein écran.
     // En pleine partie, le hub affiche alors « Reprendre le jeu » à la place de « Jouer » (voir App.tsx).
     // (Pendant l'écran de chargement, on ne fait rien : le hub est déjà affiché.)
@@ -145,7 +147,10 @@ app.whenReady().then(() => {
       if (!getSettings().guideButton) return
       if (getPlayingGame() || !isGameRunning()) toggleOverlay(hasPendingInvite() ? 'party' : undefined)
     }
-  })
+  }
+  startGuideButton(guideHandlers)
+  // Robot testeur : il « appuie » sur ce bouton par la prise de test (ne fait rien hors des tests, voir testBridge.ts)
+  startTestBridge(guideHandlers)
 
   if (!registerKillShortcut(getSettings().killShortcut)) {
     console.warn(`[main] Raccourci "${getSettings().killShortcut}" indisponible`)

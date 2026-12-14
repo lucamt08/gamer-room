@@ -1,0 +1,975 @@
+// Les SCÉNARIOS du robot testeur : ce qu'un joueur peut faire (ou subir) autour du lancement d'un jeu.
+//
+// Un scénario = un nom, un titre, et `run(r)` qui pilote l'appli avec le robot `r` (voir la classe Robot de
+// robot.mjs). Les règles communes sont vérifiées toutes seules après CHAQUE scénario :
+//  - on ne voit jamais le bureau (le fond témoin vert), ni la barre des tâches ;
+//  - à la fin, le hub est revenu (visible, avec la main, rideau levé) ;
+//  - à la fin, plus aucun programme du jeu ne tourne ;
+//  - aucune erreur dans les pages de l'appli.
+// Un scénario n'ajoute que ce qui lui est propre, avec r.expect(…) et r.afterwards(…).
+//
+// Ajouter un cas : un faux jeu dans faux-jeux.mjs (si besoin), puis un bloc ici.
+
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { JOURNAL, PAGE_ARGS, PAGE_EXE, PAGE_PLACE, SHOP_ARGS, SHOP_EXE } from './faux-jeux.mjs'
+
+/** Clique sur une grosse tuile sous la fenêtre du panneau (« Mes mails », « Gmail »…), dans la page `where`. */
+async function clickTile(r, where, label) {
+  const page = await r.page(where)
+  const done = await page.click(`[...document.querySelectorAll('.launcher-tile')].find((b) => b.textContent.trim() === ${JSON.stringify(label)})`)
+  r.expect(done, `Pas de tuile « ${label} » sous la fenêtre du panneau`)
+  r.step(`Clic sur la tuile « ${label} »`)
+  return done
+}
+
+/**
+ * Une page d'essai, à ouvrir dans le VRAI navigateur par défaut du joueur (scénario « navigateur-reel »). Renvoie
+ * les options du faux launcher qui l'ouvre après 5 s, comme Windows ouvre un lien (jamais explorer.exe).
+ */
+function realBrowserArgs() {
+  const folder = join(dirname(JOURNAL), 'essai-navigateur')
+  mkdirSync(folder, { recursive: true })
+  const file = join(folder, 'page.html')
+  writeFileSync(
+    file,
+    '<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Essai Gamer Room</title></head>' +
+      '<body style="margin:0;padding:60px;background:#fff000;font:22px sans-serif"><h1>Page d\'essai du robot de Gamer Room</h1>' +
+      '<p>Ouverte par un faux launcher pour un essai. Tu peux fermer cet onglet.</p><input autofocus placeholder="zone de texte d\'essai"></body></html>'
+  )
+  const rundll = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'rundll32.exe')
+  return ['--launcher', '--launcher-reste', '--titre', 'Boutique', '--journal', JOURNAL, '--detache', '--apres', '5000', '--lance', rundll, '--lance-args', `url.dll,FileProtocolHandler;${pathToFileURL(file).href}`]
+}
+
+/** Les places notées par la fausse page (voir PageWindow dans FauxJeu.cs) : « gauche,haut,largeur,hauteur,état ». */
+const pagePlaces = (r) => r.journal().filter((e) => /^page-place /.test(e.what)).map((e) => e.what.slice('page-place '.length))
+
+/**
+ * La fausse page a été EMPRUNTÉE puis RENDUE : son programme tourne toujours (jamais fermée), et elle a retrouvé la
+ * place que « le joueur » lui avait donnée. `state` : l'état attendu à la fin (Normal, ou Minimized pour une
+ * fenêtre qui était agrandie : rendue réduite, « à rouvrir agrandie »).
+ */
+function pageGivenBack(r, state = 'Normal') {
+  r.expect(r.fakeProcesses().some((p) => /RobotPage/.test(p.name)), 'La page a été FERMÉE : elle devait seulement être rendue')
+  const places = pagePlaces(r)
+  r.expect(places.length > 1, 'La page n’a jamais bougé : elle n’a pas été montrée dans le panneau')
+  r.expect(places.at(-1) === `${PAGE_PLACE},${state}`, `La page n’a pas retrouvé sa place : ${PAGE_PLACE},${state} attendu, ${places.at(-1)} à la fin`)
+}
+
+/** Après le scénario : la page n'a plus JAMAIS été visible à partir de cette étape (elle est derrière Gamer Room). */
+const neverPageAfter = (label) => (seen, r) => {
+  for (const e of seen({ from: label, after: 600 }).page) {
+    r.fail(`La page est restée visible (ou est repassée devant) pendant ${(e.duration / 1000).toFixed(1)} s après « ${label} »`)
+  }
+}
+
+/** Après le scénario : la page (jaune) a bien été vue à l'écran entre ces deux étapes. */
+const pageSeenBetween = (from, to) => (seen, r) => {
+  r.expect(seen({ from, to }).page.length > 0, `La page n’a jamais été vue à l’écran entre « ${from} » et « ${to} »`)
+}
+
+/** Attend que le jeu soit à l'écran : trouvé par Gamer Room, rideau levé, hub caché. */
+async function inGame(r, timeout = 30_000) {
+  await r.until('Jeu trouvé par Gamer Room', (s) => s.enJeu, timeout)
+  const ok = await r.until('Rideau levé sur le jeu', (s) => s.enJeu && !s.rideau.couvre && !s.hub?.visible, 30_000)
+  r.step('Jeu à l’écran')
+  return ok
+}
+
+/** Ouvre le menu en jeu (appui long) et choisit « Quitter le jeu ». */
+async function quitFromMenu(r) {
+  await r.longPress()
+  await r.until('Menu en jeu ouvert', (s) => s.menuEnJeu, 8_000)
+  await r.sleep(1_200) // (un choix fait juste après l'ouverture est ignoré, exprès)
+  await r.overlayChoice('quit')
+}
+
+/** Après le scénario : la fenêtre du jeu n'a JAMAIS été visible à partir de cette étape. */
+const neverGameAfter = (label) => (seen, r) => {
+  for (const e of seen({ from: label }).jeu) {
+    r.fail(`Le jeu est apparu à l'écran ${((e.start - r.timeOf(label)) / 1000).toFixed(1)} s après « ${label} » (pendant ${(e.duration / 1000).toFixed(1)} s)`)
+  }
+}
+
+/** Après le scénario : le jeu a bien été vu en plein écran, et jamais dans une petite fenêtre. */
+const gameSeenFullscreen = (seen, r) => {
+  const all = seen()
+  r.expect(all.jeu.some((e) => e.max >= 0.9), 'Le jeu n’a jamais été vu en plein écran')
+  const small = all.jeu.filter((e) => e.max < 0.85 && e.duration >= 60)
+  for (const e of small) r.fail(`Jeu vu dans une petite fenêtre (${(e.max * 100).toFixed(0)} % de l'écran) pendant ${(e.duration / 1000).toFixed(2)} s`)
+}
+
+/** Après le scénario : le faux jeu n'a jamais ouvert sa fenêtre (d'après son propre journal). */
+const windowNeverOpened = (r) => {
+  const opened = r.journal().filter((e) => /^fenetre-visible/.test(e.what))
+  r.expect(opened.length === 0, `Le jeu a quand même ouvert sa fenêtre (${opened.map((e) => e.exe).join(', ')})`)
+}
+
+export const SCENARIOS = [
+  {
+    name: 'lancer-puis-quitter',
+    title: 'Lancer un jeu, jouer, quitter par le menu en jeu',
+    async run(r) {
+      await r.launch('normal')
+      if (!(await inGame(r))) return
+      await r.sleep(2_500)
+      await quitFromMenu(r)
+      r.afterwards(gameSeenFullscreen)
+      r.afterwards((seen) => {
+        // Entre « Jeu à l'écran » et l'appui long, le jeu doit couvrir tout l'écran, sans trou
+        const playing = seen({ from: 'Jeu à l’écran', to: 'appui long', after: 800 })
+        r.expect(playing.jeu.length === 1, `Pendant la partie, le jeu a disparu ou clignoté (${playing.jeu.length} apparition(s))`)
+      })
+    }
+  },
+  {
+    name: 'annuler-pendant-chargement',
+    title: 'Annuler sur l’écran de chargement (le jeu n’a pas encore ouvert sa fenêtre)',
+    async run(r) {
+      await r.launch('lent')
+      await r.until('Écran de chargement', (s) => s.rideau.couvre && !s.hub?.visible)
+      await r.sleep(1_500)
+      await r.cancel()
+      await r.untilHubBack()
+      await r.sleep(11_000) // (sans annulation, la fenêtre du jeu serait arrivée 9 s après le lancement)
+      windowNeverOpened(r)
+      r.afterwards(neverGameAfter('Annuler'))
+    }
+  },
+  {
+    name: 'annuler-pendant-animation',
+    title: 'Fermeture forcée pendant l’animation de lancement du hub (avant l’écran de chargement)',
+    async run(r) {
+      await r.launch('lent')
+      await r.sleep(400)
+      await r.kill()
+      await r.untilHubBack()
+      await r.sleep(12_000)
+      windowNeverOpened(r)
+      r.afterwards(neverGameAfter('Fermeture forcée'))
+    }
+  },
+  {
+    name: 'annuler-au-demarrage',
+    title: 'Annuler à l’instant où l’écran de chargement arrive (le .exe démarre à ce moment)',
+    async run(r) {
+      await r.launch('lent')
+      await r.until('Écran de chargement', (s) => s.rideau.couvre)
+      await r.kill()
+      await r.untilHubBack()
+      await r.sleep(12_000)
+      windowNeverOpened(r)
+      r.afterwards(neverGameAfter('Fermeture forcée'))
+    }
+  },
+  {
+    name: 'annuler-magasin',
+    title: 'Annuler un jeu de magasin : le magasin démarre quand même le jeu 9 s plus tard',
+    mayRemain: /Magasin/,
+    async run(r) {
+      await r.launch('magasin-lent')
+      await r.until('Écran de chargement', (s) => s.rideau.couvre && !s.hub?.visible)
+      await r.sleep(3_000)
+      await r.cancel()
+      await r.untilHubBack()
+      await r.sleep(14_000) // (le magasin démarre le jeu 12 s après l'ordre)
+      windowNeverOpened(r)
+      r.afterwards(neverGameAfter('Annuler'))
+    }
+  },
+  {
+    name: 'annuler-relais',
+    title: 'Annuler un jeu lancé par un relais (le .exe lancé s’est déjà fermé)',
+    async run(r) {
+      await r.launch('relais')
+      await r.until('Écran de chargement', (s) => s.rideau.couvre && !s.hub?.visible)
+      await r.sleep(2_500)
+      await r.cancel()
+      await r.untilHubBack()
+      await r.sleep(8_000)
+      windowNeverOpened(r)
+      r.afterwards(neverGameAfter('Annuler'))
+    }
+  },
+  {
+    name: 'annuler-quand-le-launcher-demarre-le-jeu',
+    title: 'Annuler pile au moment où le launcher démarre le jeu',
+    async run(r) {
+      await r.launch('launcher')
+      await r.untilJournal(/^launcher-visible/)
+      await r.sleep(1_350) // (le launcher démarre le jeu 1,5 s après son ouverture)
+      await r.cancel()
+      await r.untilHubBack()
+      await r.sleep(8_000)
+      windowNeverOpened(r)
+      r.afterwards(neverGameAfter('Annuler'))
+    }
+  },
+  {
+    name: 'annuler-depuis-le-panneau-du-launcher',
+    title: 'Launcher montré dans le panneau : fermer le panneau puis annuler, pile quand il démarre le jeu',
+    async run(r) {
+      await r.launch('launcher-lent')
+      await r.until('Launcher montré dans le panneau', (s) => s.panneau.rideau, 15_000)
+      const shown = await r.untilJournal(/^launcher-visible/)
+      // (le launcher démarre le jeu 3 s après son ouverture : on vise cet instant)
+      if (shown) await r.sleep(Math.max(0, shown.t + 2_850 - Date.now()))
+      await r.cancel()
+      await r.untilHubBack()
+      await r.sleep(8_000)
+      windowNeverOpened(r)
+      r.afterwards(neverGameAfter('Annuler'))
+    }
+  },
+  {
+    name: 'relancer-apres-annulation',
+    title: 'Annuler un jeu, puis en lancer un autre aussitôt',
+    async run(r) {
+      await r.launch('lent')
+      await r.until('Écran de chargement', (s) => s.rideau.couvre && !s.hub?.visible)
+      await r.sleep(1_500)
+      await r.cancel()
+      await r.untilHubBack()
+      await r.launch('normal')
+      if (!(await inGame(r))) return
+      await r.sleep(2_000)
+      await quitFromMenu(r)
+    }
+  },
+  {
+    name: 'relancer-le-meme-jeu-apres-annulation',
+    title: 'Annuler un jeu, puis relancer LE MÊME : il doit démarrer normalement',
+    async run(r) {
+      await r.launch('lent')
+      await r.until('Écran de chargement', (s) => s.rideau.couvre && !s.hub?.visible)
+      await r.sleep(1_500)
+      await r.cancel()
+      await r.untilHubBack()
+      await r.sleep(500)
+      await r.launch('lent')
+      if (!(await inGame(r))) return
+      await r.sleep(2_000)
+      await quitFromMenu(r)
+      r.afterwards(gameSeenFullscreen)
+    }
+  },
+  {
+    name: 'double-lancement',
+    title: 'Deux demandes de lancement coup sur coup : un seul jeu doit s’ouvrir',
+    async run(r) {
+      await r.launch('normal')
+      await r.sleep(120)
+      await r.launch('normal')
+      if (!(await inGame(r))) return
+      await r.sleep(2_000)
+      const opened = r.journal().filter((e) => /^fenetre-visible/.test(e.what))
+      r.expect(opened.length === 1, `${opened.length} fenêtres de jeu ouvertes au lieu d'une`)
+      await quitFromMenu(r)
+    }
+  },
+  {
+    name: 'jeu-qui-plante',
+    title: 'Le jeu plante au démarrage, sans jamais ouvrir de fenêtre',
+    async run(r) {
+      await r.launch('plante')
+      await r.untilJournal(/^meurt/)
+      r.step('Le jeu a planté')
+      const back = await r.untilHubBack(45_000)
+      const waited = Date.now() - r.timeOf('Le jeu a planté')
+      r.expect(!back || waited < 15_000, `Le hub a mis ${(waited / 1000).toFixed(0)} s à revenir après le plantage du jeu (écran de chargement figé)`)
+    }
+  },
+  {
+    name: 'jeu-qui-se-ferme-seul',
+    title: 'Le jeu se ferme tout seul en pleine partie',
+    async run(r) {
+      await r.launch('ephemere')
+      if (!(await inGame(r))) return
+      await r.untilJournal(/^fenetre-fermee/)
+      r.step('Le jeu s’est fermé')
+      const back = await r.untilHubBack()
+      const waited = Date.now() - r.timeOf('Le jeu s’est fermé')
+      r.expect(!back || waited < 8_000, `Le hub a mis ${(waited / 1000).toFixed(0)} s à revenir après la fermeture du jeu`)
+    }
+  },
+  {
+    name: 'bouton-court-puis-reprendre',
+    title: 'En jeu : appui court (hub avec « Reprendre »), puis reprise du jeu',
+    async run(r) {
+      await r.launch('normal')
+      if (!(await inGame(r))) return
+      await r.sleep(2_500)
+      await r.shortPress()
+      await r.until('Hub ouvert pendant la partie', (s) => s.hub?.visible && s.hub.aLaMain && !s.rideau.couvre, 15_000)
+      r.step('Hub à l’écran')
+      await r.sleep(2_000)
+      await r.resume()
+      await r.until('Jeu repris', (s) => s.enJeu && !s.hub?.visible && !s.rideau.couvre, 15_000)
+      r.step('Jeu repris')
+      await r.sleep(2_000)
+      const focus = r.journal().filter((e) => e.what === 'a-la-main')
+      r.expect(focus.at(-1)?.t > r.timeOf('« Reprendre'), 'Après « Reprendre », le jeu n’a pas repris la main (clavier / manette)')
+      await quitFromMenu(r)
+      r.afterwards((seen) => {
+        const onHub = seen({ from: 'Hub à l’écran', to: '« Reprendre', after: 300 })
+        r.expect(onHub.jeu.length === 0, 'Le jeu est resté visible alors que le hub était ouvert')
+        const resumed = seen({ from: 'Jeu repris', to: 'appui long', after: 500 })
+        r.expect(resumed.jeu.some((e) => e.max >= 0.9), 'Après « Reprendre », le jeu n’est pas revenu en plein écran')
+      })
+    }
+  },
+  // Jeu en plein écran EXCLUSIF (fenêtre « toujours au-dessus », comme Divinity: Original Sin 2) : figé trop tôt par
+  // Gamer Room, il restait PAR-DESSUS le hub (image figée sur tout l'écran, plus rien d'accessible, PC à redémarrer).
+  // Le « têtu » ne range jamais sa fenêtre : c'est le hub qui doit passer au-dessus.
+  ...['exclusif', 'exclusif-tetu'].map((id) => ({
+    name: `bouton-court-jeu-${id}`,
+    title: `En jeu (${id === 'exclusif' ? 'plein écran exclusif' : 'exclusif qui ne se range jamais'}) : appui court, le hub doit être DEVANT le jeu, puis reprise`,
+    async run(r) {
+      await r.launch(id)
+      if (!(await inGame(r))) return
+      await r.sleep(2_500)
+      await r.shortPress()
+      await r.until('Hub ouvert pendant la partie', (s) => s.hub?.visible && s.hub.aLaMain && !s.rideau.couvre, 15_000)
+      r.step('Hub à l’écran')
+      await r.sleep(4_000)
+      await r.resume()
+      await r.until('Jeu repris', (s) => s.enJeu && !s.hub?.visible && !s.rideau.couvre, 15_000)
+      r.step('Jeu repris')
+      await r.sleep(2_000)
+      await quitFromMenu(r)
+      r.afterwards((seen) => {
+        // (1,2 s de marge : le temps laissé au jeu têtu avant que le hub passe au-dessus de lui)
+        const onHub = seen({ from: 'Hub à l’écran', to: '« Reprendre', after: 1_200 })
+        for (const e of onHub.jeu) r.fail(`Le jeu est resté PAR-DESSUS le hub ouvert pendant ${(e.duration / 1000).toFixed(1)} s (image figée, hub inaccessible)`)
+        const resumed = seen({ from: 'Jeu repris', to: 'appui long', after: 500 })
+        r.expect(resumed.jeu.some((e) => e.max >= 0.9), 'Après « Reprendre », le jeu n’est pas revenu en plein écran')
+      })
+    }
+  })),
+  {
+    name: 'menu-en-jeu-jeu-exclusif',
+    title: 'En jeu (plein écran exclusif) : ouvrir le menu (appui long), le refermer, le jeu reprend la main',
+    async run(r) {
+      await r.launch('exclusif')
+      if (!(await inGame(r))) return
+      await r.sleep(2_500)
+      await r.longPress()
+      await r.until('Menu en jeu ouvert', (s) => s.menuEnJeu, 8_000)
+      await r.sleep(2_500)
+      await r.overlayChoice('resume')
+      await r.until('Menu en jeu fermé', (s) => !s.menuEnJeu, 8_000)
+      await r.sleep(1_500)
+      const focus = r.journal().filter((e) => e.what === 'a-la-main')
+      r.expect(focus.at(-1)?.t > r.timeOf('Menu en jeu : resume'), 'Après la fermeture du menu, le jeu n’a pas repris la main')
+      await quitFromMenu(r)
+    }
+  },
+  {
+    name: 'menu-en-jeu-ouvrir-fermer',
+    title: 'En jeu : ouvrir le menu (appui long), le refermer, le jeu reprend la main',
+    async run(r) {
+      await r.launch('normal')
+      if (!(await inGame(r))) return
+      await r.sleep(2_500)
+      await r.longPress()
+      await r.until('Menu en jeu ouvert', (s) => s.menuEnJeu, 8_000)
+      await r.sleep(1_500)
+      await r.overlayChoice('resume')
+      await r.until('Menu en jeu fermé', (s) => !s.menuEnJeu, 8_000)
+      await r.sleep(1_500)
+      const focus = r.journal().filter((e) => e.what === 'a-la-main')
+      r.expect(focus.at(-1)?.t > r.timeOf('Menu en jeu : resume'), 'Après la fermeture du menu, le jeu n’a pas repris la main')
+      await quitFromMenu(r)
+    }
+  },
+  {
+    name: 'fermeture-forcee-en-jeu',
+    title: 'En jeu : fermeture forcée (Ctrl+Alt+F4)',
+    async run(r) {
+      await r.launch('normal')
+      if (!(await inGame(r))) return
+      await r.sleep(2_500)
+      await r.kill()
+    }
+  },
+  {
+    name: 'launcher-automatique',
+    title: 'Jeu avec launcher qui démarre le jeu tout seul : le launcher ne doit jamais se voir',
+    async run(r) {
+      await r.launch('launcher')
+      if (!(await inGame(r, 40_000))) return
+      await r.sleep(2_500)
+      await quitFromMenu(r)
+      r.afterwards((seen) => {
+        for (const e of seen().launcher) r.fail(`Le launcher s'est vu à l'écran pendant ${(e.duration / 1000).toFixed(2)} s`)
+      })
+      r.afterwards(gameSeenFullscreen)
+    }
+  },
+  {
+    name: 'launcher-qui-attend',
+    title: 'Launcher qui attend un clic sur « Jouer » : montré dans le panneau, puis lancement annulé',
+    async run(r) {
+      await r.launch('launcher-attend')
+      const shown = await r.until('Launcher montré dans le panneau', (s) => s.panneau.rideau, 20_000)
+      if (!shown) return
+      r.step('Panneau ouvert')
+      await r.sleep(2_500)
+      const curtain = await r.page('curtain')
+      await curtain.key('Escape')
+      r.step('Échap : fermer le panneau')
+      await r.until('Panneau fermé', (s) => !s.panneau.rideau, 8_000)
+      await r.sleep(1_500)
+      await r.cancel()
+      r.afterwards((seen) => {
+        const inPanel = seen({ from: 'Panneau ouvert', to: 'Échap' })
+        r.expect(inPanel.launcher.length > 0, 'Le launcher n’était pas visible dans le panneau')
+      })
+    }
+  },
+  {
+    name: 'question-avant-le-jeu',
+    title: 'Le jeu pose une question avant de démarrer (boîte de dialogue) : elle doit passer devant',
+    async run(r) {
+      await r.launch('question')
+      await r.untilJournal(/^question-affichee/)
+      await r.sleep(3_500)
+      r.step('Question attendue devant')
+      r.pressEnterOnForeground()
+      const answered = await r.untilJournal(/^question-repondue/, 5_000)
+      if (!answered) return
+      if (!(await inGame(r))) return
+      await r.sleep(2_000)
+      await quitFromMenu(r)
+    }
+  },
+  {
+    name: 'ecran-d-accueil',
+    title: 'Jeu avec écran d’accueil « toujours au-dessus » : il ne doit jamais se voir devant l’écran de chargement',
+    async run(r) {
+      await r.launch('accueil')
+      if (!(await inGame(r))) return
+      await r.sleep(2_000)
+      await quitFromMenu(r)
+      r.afterwards((seen) => {
+        // Gamer Room ne peut que RÉAGIR à l'ouverture de cette fenêtre (Windows le prévient, voir splashGuard.ts) : une
+        // ou deux images peuvent passer (vu : 0,04 s, une fois sur cinq). Au-delà, c'est un défaut.
+        for (const e of seen().accueil) {
+          const text = `L'écran d'accueil du jeu s'est vu pendant ${(e.duration / 1000).toFixed(2)} s`
+          if (e.duration > 100) r.fail(text)
+          else r.warn(`${text} (le temps que Gamer Room réagisse)`)
+        }
+      })
+    }
+  },
+  {
+    name: 'jeu-qui-se-redimensionne',
+    title: 'Le jeu reprend sa bordure et sa taille juste après le démarrage',
+    async run(r) {
+      await r.launch('redimensionne')
+      if (!(await inGame(r))) return
+      await r.sleep(7_000)
+      r.step('Fin de l’observation')
+      await quitFromMenu(r)
+      r.afterwards((seen) => {
+        const end = seen({ from: 'Jeu à l’écran', to: 'Fin de l’observation', after: 5_500 })
+        r.expect(end.jeu.some((e) => e.max >= 0.9), 'Le jeu n’a pas été remis en plein écran après s’être redimensionné')
+      })
+    }
+  },
+  {
+    name: 'jeu-qui-charge-longtemps',
+    title: 'Le jeu ne répond pas à Windows pendant 4 s après avoir ouvert sa fenêtre',
+    async run(r) {
+      await r.launch('fige')
+      if (!(await inGame(r))) return
+      await r.sleep(3_000)
+      await quitFromMenu(r)
+      r.afterwards(gameSeenFullscreen)
+    }
+  },
+  {
+    name: 'quitter-avec-confirmation',
+    title: '« Quitter le jeu » : le jeu demande « Voulez-vous vraiment quitter ? »',
+    async run(r) {
+      await r.launch('confirme')
+      if (!(await inGame(r))) return
+      await r.sleep(2_000)
+      await quitFromMenu(r)
+      await r.untilJournal(/^demande-confirmation/, 10_000)
+      // Gamer Room attend 6 s, puis remet le jeu (et sa question) devant
+      await r.until('Jeu remis devant avec sa question', (s) => s.enJeu && !s.rideau.couvre, 15_000)
+      await r.sleep(1_500)
+      r.pressEnterOnForeground() // « Oui »
+      await r.untilJournal(/^fenetre-fermee/, 8_000)
+    }
+  },
+  {
+    name: 'quitter-jeu-tetu',
+    title: '« Quitter le jeu » ignoré par le jeu : la 2e demande le ferme de force',
+    async run(r) {
+      await r.launch('tetu')
+      if (!(await inGame(r))) return
+      await r.sleep(2_000)
+      await quitFromMenu(r)
+      await r.sleep(2_000)
+      await r.until('Jeu remis devant (il a ignoré la demande)', (s) => s.enJeu && !s.rideau.couvre, 15_000)
+      await r.sleep(1_500)
+      await quitFromMenu(r)
+    }
+  },
+  {
+    name: 'magasin-en-erreur',
+    title: 'Le magasin affiche un message d’erreur et ne démarre pas le jeu : « Afficher le launcher » montre le MESSAGE',
+    mayRemain: /Magasin/,
+    async run(r) {
+      await r.launch('magasin-erreur')
+      await r.until('Écran de chargement', (s) => s.rideau.couvre && !s.hub?.visible)
+      for (const n of [1, 2]) {
+        await r.sleep(n === 1 ? 8_000 : 2_000)
+        const curtain = await r.page('curtain')
+        const clicked = await curtain.click(`[...document.querySelectorAll('button')].find((b) => b.textContent.includes('Afficher le launcher'))`)
+        if (!clicked) return r.fail('Pas de bouton « Afficher le launcher » sur l’écran de chargement')
+        r.step(`Afficher le launcher n°${n}`)
+        const s = await r.until(`Fenêtre montrée dans le panneau (n°${n})`, (s) => s.panneau.rideau && s.panneau.montree, 20_000)
+        if (!s) break
+        // La boîte de message (celle qui explique le blocage), pas la grande fenêtre du magasin, et à chaque fois
+        r.expect(/^Erreur/.test(s.panneau.fenetre ?? ''), `n°${n} : le panneau montre « ${s.panneau.fenetre} » au lieu du message d'erreur du magasin`)
+        await r.sleep(2_000)
+        await curtain.key('Escape')
+        await r.until(`Panneau fermé (n°${n})`, (s) => !s.panneau.rideau, 10_000)
+      }
+      await r.sleep(1_000)
+      await r.cancel()
+      await r.untilHubBack()
+    }
+  },
+  {
+    name: 'jeu-fenetre-blanche',
+    title: 'La fenêtre du jeu reste toute blanche 3,5 s (pas encore dessinée) : on ne doit jamais voir ce blanc',
+    async run(r) {
+      await r.launch('blanc')
+      if (!(await inGame(r))) return
+      await r.sleep(3_000)
+      await quitFromMenu(r)
+      r.afterwards(gameSeenFullscreen)
+      r.afterwards((seen) => {
+        for (const e of seen().blanc.filter((e) => e.duration > 100)) {
+          r.fail(`Écran tout blanc pendant ${(e.duration / 1000).toFixed(2)} s (la fenêtre du jeu, pas encore dessinée, a été montrée)`)
+        }
+      })
+    }
+  },
+  {
+    name: 'quitter-jeu-lent-a-se-fermer',
+    title: '« Quitter le jeu » : la fenêtre reste figée 12 s avant de se fermer (ce n’est pas une question)',
+    async run(r) {
+      await r.launch('ferme-lentement')
+      if (!(await inGame(r))) return
+      await r.sleep(2_000)
+      await quitFromMenu(r)
+      await r.untilJournal(/^fermeture-figee-finie/, 20_000)
+      // Pendant toute l'attente : l'écran « Retour à Gamer Room… », jamais le jeu remis devant ni un écran noir
+      // (1,5 s après « Quitter » : à l'instant du choix, le jeu est encore sous le menu, le temps du fondu)
+      r.afterwards((seen) => {
+        for (const e of seen({ from: 'Menu en jeu : quit', after: 1_500 }).jeu) {
+          r.fail(`Le jeu est revenu à l'écran pendant ${(e.duration / 1000).toFixed(1)} s alors qu'il était en train de se fermer`)
+        }
+        for (const e of seen({ from: 'Menu en jeu : quit', after: 1_500 }).noir.filter((e) => e.duration > 300)) {
+          r.fail(`Écran noir pendant ${(e.duration / 1000).toFixed(2)} s pendant que le jeu se fermait (Gamer Room l'a cru bloqué par une question)`)
+        }
+      })
+    }
+  },
+  {
+    name: 'jeu-qui-traine',
+    title: '« Quitter le jeu » : la fenêtre se ferme mais le programme traîne 5 s',
+    async run(r) {
+      await r.launch('traine')
+      if (!(await inGame(r))) return
+      await r.sleep(2_000)
+      await quitFromMenu(r)
+    }
+  },
+  {
+    name: 'magasin',
+    title: 'Jeu de magasin : le magasin démarre le jeu 4 s plus tard, et reste ouvert après',
+    mayRemain: /Magasin/,
+    async run(r) {
+      await r.launch('magasin')
+      if (!(await inGame(r, 40_000))) return
+      await r.sleep(2_500)
+      await quitFromMenu(r)
+      r.afterwards(gameSeenFullscreen)
+    }
+  },
+  {
+    name: 'jeu-en-fenetre',
+    title: 'Jeu sans plein écran forcé (option décochée)',
+    desktopAllowed: true, // (le jeu ne couvre pas l'écran : le rideau se lève, on voit ce qu'il y a derrière)
+    async run(r) {
+      await r.launch('fenetre')
+      if (!(await inGame(r))) return
+      await r.sleep(2_500)
+      await quitFromMenu(r)
+    }
+  },
+  // --- Un launcher qui APPELLE la fenêtre d'un autre programme, ou qui redémarre (voir summonedWindows.ts) ---
+  {
+    name: 'launcher-ouvre-une-page',
+    title: 'Le launcher montré dans le panneau ouvre la fenêtre d’un autre programme : empruntée, puis rendue',
+    mayRemain: /RobotPage/,
+    async run(r) {
+      await r.launch('launcher-appelle')
+      if (!(await r.until('Launcher montré dans le panneau', (s) => s.panneau.rideau && s.panneau.montree, 20_000))) return
+      r.step('Launcher dans le panneau')
+      if (!(await r.untilJournal(/^page-visible/, 15_000))) return
+      if (!(await r.until('Page empruntée et montrée', (s) => s.panneau.rideau && s.panneau.appelee && s.panneau.montree, 10_000))) return
+      r.step('Page dans le panneau')
+      await r.sleep(2_000)
+      r.photo('page-dans-le-panneau')
+      const curtain = await r.page('curtain')
+      await curtain.key('Escape')
+      r.step('Échap : revenir au launcher')
+      const back = await r.until('Retour au launcher', (s) => s.panneau.rideau && !s.panneau.appelee && s.panneau.montree && /Launcher/.test(s.panneau.fenetre ?? ''), 8_000)
+      if (back) r.expect(/Launcher/.test(back.panneau.fenetre ?? ''), `Après Échap, le panneau montre « ${back.panneau.fenetre} » au lieu du launcher`)
+      await r.sleep(1_500)
+      pageGivenBack(r)
+      await r.cancel()
+      r.afterwards(pageSeenBetween('Page dans le panneau', 'Échap : revenir'))
+    }
+  },
+  {
+    name: 'magasin-ouvre-une-page',
+    title: 'Pendant le chargement, le magasin ouvre la fenêtre d’un autre programme : montrée, pas cachée derrière',
+    mayRemain: /Magasin|RobotPage/,
+    async run(r) {
+      await r.launch('magasin-appelle')
+      await r.until('Écran de chargement', (s) => s.rideau.couvre && !s.hub?.visible)
+      if (!(await r.untilJournal(/^page-visible/, 15_000))) return
+      if (!(await r.until('Page montrée sur l’écran de chargement', (s) => s.panneau.rideau && s.panneau.appelee && s.panneau.montree, 10_000))) return
+      r.step('Page dans le panneau')
+      await r.sleep(2_000)
+      r.photo('page-sur-le-chargement')
+      const curtain = await r.page('curtain')
+      await curtain.key('Escape')
+      r.step('Échap : revenir au chargement')
+      await r.until('Panneau fermé', (s) => !s.panneau.rideau, 8_000)
+      await r.sleep(4_000)
+      // (La même page ne doit pas être reprise toute seule : le joueur vient d'en revenir)
+      r.expect(!(await r.state()).panneau.rideau, 'Le panneau s’est rouvert tout seul sur la page que le joueur venait de quitter')
+      pageGivenBack(r)
+      await r.cancel()
+      await r.untilHubBack()
+      r.afterwards(pageSeenBetween('Page dans le panneau', 'Échap : revenir'))
+    }
+  },
+  {
+    // ⚠️ Ouvre un onglet (https://example.com) dans le VRAI navigateur du joueur et le laisse ouvert. Joué seulement
+    // s'il est demandé. Le cas d'Isaac : un jeu Epic ouvre « autoriser l'accès à ton compte » dans un navigateur
+    // déjà ouvert, qui ne prend pas la main et ne clignote pas : la page restait derrière l'écran de chargement.
+    name: 'magasin-ouvre-navigateur-reel',
+    title: 'Pendant le chargement, une page s’ouvre dans le VRAI navigateur déjà ouvert : montrée sur l’écran de chargement',
+    onlyWhenAsked: true,
+    mayRemain: /Magasin/,
+    async run(r) {
+      await r.launch('magasin-navigateur')
+      await r.until('Écran de chargement', (s) => s.rideau.couvre && !s.hub?.visible)
+      if (!(await r.until('Navigateur montré sur l’écran de chargement', (s) => s.panneau.rideau && s.panneau.appelee && s.panneau.montree, 25_000))) return
+      r.step('Navigateur dans le panneau')
+      await r.sleep(3_000)
+      r.photo('navigateur-sur-le-chargement')
+      r.expect((await r.state()).panneau.appelee, 'Le navigateur a quitté le panneau tout seul')
+      const curtain = await r.page('curtain')
+      await curtain.key('Escape')
+      r.step('Échap : revenir au chargement')
+      await r.until('Panneau fermé', (s) => !s.panneau.rideau, 8_000)
+      await r.sleep(5_000)
+      r.expect(!(await r.state()).panneau.rideau, 'Le panneau s’est rouvert tout seul sur la page que le joueur venait de quitter')
+      await r.cancel()
+      await r.untilHubBack()
+    }
+  },
+  {
+    name: 'launcher-redemarre',
+    title: 'Le launcher montré dans le panneau se ferme et redémarre (mise à jour) : le panneau attend sa nouvelle fenêtre',
+    async run(r) {
+      await r.launch('launcher-redemarre')
+      if (!(await r.until('Launcher montré dans le panneau', (s) => s.panneau.rideau && s.panneau.montree, 20_000))) return
+      r.step('Launcher dans le panneau')
+      if (!(await r.untilJournal(/^redemarre/, 15_000))) return
+      r.step('Le launcher redémarre')
+      await r.until('Panneau en attente du launcher', (s) => s.panneau.rideau && s.panneau.redemarre, 10_000)
+      // Jusqu'à la nouvelle fenêtre, le panneau ne doit jamais se fermer
+      const start = Date.now()
+      let again = null
+      while (Date.now() - start < 20_000 && !again) {
+        const s = await r.state()
+        if (!s.panneau.rideau) return r.fail(`Le panneau s’est fermé ${((Date.now() - start) / 1000).toFixed(1)} s après le redémarrage, sans attendre la nouvelle fenêtre`)
+        if (s.panneau.montree && !s.panneau.redemarre && Date.now() - start > 3_000) again = s
+        await r.sleep(150)
+      }
+      r.expect(!!again, 'La nouvelle fenêtre du launcher n’a jamais été montrée dans le panneau')
+      r.step('Nouvelle fenêtre du launcher')
+      await r.sleep(1_500)
+      await r.cancel()
+      r.afterwards((seen) => {
+        r.expect(seen({ from: 'Nouvelle fenêtre du launcher' }).launcher.length > 0, 'Le launcher redémarré n’était pas visible dans le panneau')
+      })
+    }
+  },
+  {
+    name: 'hub-panneau-ouvre-une-page',
+    title: 'Panneau du hub : le launcher ouvre la fenêtre d’un autre programme (comme une page de connexion)',
+    mayRemain: /RobotPage/,
+    async run(r) {
+      await r.openPanel('Boutique', SHOP_EXE, SHOP_ARGS.page)
+      if (!(await r.until('Launcher montré dans le panneau', (s) => s.panneau.hub && s.panneau.montree, 20_000))) return
+      r.step('Launcher dans le panneau')
+      if (!(await r.untilJournal(/^page-visible/, 15_000))) return
+      if (!(await r.until('Page empruntée et montrée', (s) => s.panneau.hub && s.panneau.appelee && s.panneau.montree, 10_000))) return
+      r.step('Page dans le panneau')
+      await r.sleep(2_000)
+      r.photo('page-dans-le-panneau')
+      r.escape('Échap : revenir au launcher')
+      const back = await r.until('Retour au launcher', (s) => s.panneau.hub && !s.panneau.appelee && s.panneau.montree && /Boutique/.test(s.panneau.fenetre ?? ''), 8_000)
+      if (back) r.expect(/Boutique/.test(back.panneau.fenetre ?? ''), `Après Échap, le panneau montre « ${back.panneau.fenetre} » au lieu du launcher`)
+      await r.sleep(1_500)
+      pageGivenBack(r)
+      r.escape('Échap : fermer le panneau')
+      await r.until('Panneau fermé', (s) => !s.panneau.hub, 8_000)
+      r.afterwards(pageSeenBetween('Page dans le panneau', 'Échap : revenir'))
+      r.afterwards(neverPageAfter('Échap : fermer le panneau'))
+    }
+  },
+  {
+    name: 'hub-panneau-clavier-manette',
+    title: 'Panneau du hub : écrire dans la fenêtre d’un autre programme avec le clavier virtuel de la manette',
+    mayRemain: /RobotPage/,
+    async run(r) {
+      await r.openPanel('Boutique', SHOP_EXE, SHOP_ARGS.page)
+      if (!(await r.until('Launcher montré dans le panneau', (s) => s.panneau.hub && s.panneau.montree, 20_000))) return
+      if (!(await r.untilJournal(/^page-visible/, 15_000))) return
+      if (!(await r.until('Page empruntée et montrée', (s) => s.panneau.hub && s.panneau.appelee && s.panneau.montree, 10_000))) return
+      await r.sleep(1_500)
+      r.step('Ouvrir le clavier')
+      r.expect(await r.keyboard({ ouvrir: true }), 'Le clavier virtuel ne s’ouvre pas (aucune fenêtre pilotable dans le panneau)')
+      await r.until('Clavier à l’écran', (s) => s.clavier.ouvert && s.clavier.visible, 6_000)
+      await r.sleep(600)
+      // Lettres, majuscule (une fois), chiffre, symbole de l'autre page, effacer : tout doit arriver dans la page
+      await r.typeOnKeyboard('ro')
+      await r.keyboard({ touche: '⇧' })
+      await r.typeOnKeyboard('b')
+      await r.typeOnKeyboard('ot7x')
+      await r.keyboard({ touche: '⌫' })
+      await r.typeOnKeyboard('@é')
+      await r.sleep(500)
+      r.photo('clavier-de-la-manette')
+      const texts = r.journal().filter((e) => /^page-texte /.test(e.what)).map((e) => e.what.slice('page-texte '.length))
+      r.expect(texts.at(-1) === 'roBot7@é', `La page devait recevoir « roBot7@é », elle a reçu « ${texts.at(-1) ?? ''} »`)
+      // Le clavier ne doit jamais prendre la main à la page (sinon les lettres iraient à Gamer Room)
+      const s = await r.state()
+      r.expect(s.panneau.hub && s.panneau.appelee && s.panneau.montree, 'Le panneau a changé pendant qu’on écrivait')
+      r.step('Fermer le clavier')
+      await r.keyboard({ fermer: true })
+      await r.until('Clavier fermé', (s) => !s.clavier.ouvert && !s.clavier.visible, 4_000)
+      r.escape('Échap : revenir au launcher')
+      await r.until('Retour au launcher', (s) => s.panneau.hub && !s.panneau.appelee && s.panneau.montree && /Boutique/.test(s.panneau.fenetre ?? ''), 8_000)
+      r.escape('Échap : fermer le panneau')
+      await r.until('Panneau fermé', (s) => !s.panneau.hub, 8_000)
+    }
+  },
+  {
+    name: 'hub-panneau-mes-mails',
+    title: 'Panneau du hub : « Mes mails » demande la messagerie une fois, puis ouvre la boîte mail dans le panneau',
+    mayRemain: /RobotPage/,
+    async run(r) {
+      // Messagerie pas encore choisie ; la fausse page joue le navigateur (jamais la vraie boîte mail)
+      await r.mails({ url: '', exe: PAGE_EXE, args: PAGE_ARGS })
+      await r.openPanel('Boutique', SHOP_EXE, SHOP_ARGS.attend)
+      if (!(await r.until('Launcher montré dans le panneau', (s) => s.panneau.hub && s.panneau.montree, 20_000))) return
+      await r.sleep(1_500)
+      if (!(await clickTile(r, 'hub', 'Mes mails'))) return
+      // Première fois : Gamer Room demande où sont les mails (tuiles), rien ne s'ouvre encore
+      const hub = await r.page('hub')
+      const tiles = async () => hub.eval(`[...document.querySelectorAll('.launcher-tile')].map((b) => b.textContent.trim()).join('|')`)
+      let shown = ''
+      for (let i = 0; i < 20 && !/Gmail/.test(shown); i++) {
+        await r.sleep(150)
+        shown = await tiles()
+      }
+      r.expect(/^Gmail\|Outlook\|/.test(shown), `Le choix de la messagerie n’est pas affiché (tuiles : ${shown})`)
+      r.expect(!r.journal().some((e) => /^page-visible/.test(e.what)), 'Une page s’est ouverte avant que la messagerie soit choisie')
+      r.photo('choix-de-la-messagerie')
+      // Échap annule la question : le panneau reste ouvert sur le launcher, rien n'est retenu
+      r.escape('Échap : annuler la question')
+      for (let i = 0; i < 20 && /Gmail/.test(shown); i++) {
+        await r.sleep(150)
+        shown = await tiles()
+      }
+      r.expect(!/Gmail/.test(shown), 'Échap n’a pas annulé le choix de la messagerie')
+      const after = await r.state()
+      r.expect(after.panneau.hub && after.panneau.montree, 'Échap pendant la question a fermé le panneau')
+      r.expect((await r.mails({})) === '', 'Une messagerie a été retenue alors que la question a été annulée')
+      if (!(await clickTile(r, 'hub', 'Mes mails'))) return
+      for (let i = 0; i < 20 && !/Gmail/.test(shown); i++) {
+        await r.sleep(150)
+        shown = await tiles()
+      }
+      if (!(await clickTile(r, 'hub', 'Gmail'))) return
+      if (!(await r.until('Boîte mail montrée dans le panneau', (s) => s.panneau.hub && s.panneau.appelee && s.panneau.montree, 15_000))) return
+      r.step('Boîte mail dans le panneau')
+      r.expect((await r.mails({})) === 'https://mail.google.com/', 'La messagerie choisie n’a pas été retenue dans les réglages')
+      await r.sleep(2_000)
+      r.escape('Échap : revenir au launcher')
+      if (!(await r.until('Retour au launcher', (s) => s.panneau.hub && !s.panneau.appelee && s.panneau.montree && /Boutique/.test(s.panneau.fenetre ?? ''), 8_000))) return
+      await r.sleep(3_000)
+      // Deuxième fois : plus de question, la boîte mail s'ouvre directement
+      if (!(await clickTile(r, 'hub', 'Mes mails'))) return
+      if (!(await r.until('Boîte mail montrée directement', (s) => s.panneau.hub && s.panneau.appelee && s.panneau.montree, 15_000))) return
+      await r.sleep(1_500)
+      r.escape('Échap : revenir au launcher (2)')
+      await r.until('Retour au launcher (2)', (s) => s.panneau.hub && !s.panneau.appelee && s.panneau.montree && /Boutique/.test(s.panneau.fenetre ?? ''), 8_000)
+      await r.sleep(1_000)
+      pageGivenBack(r)
+      r.escape('Échap : fermer le panneau')
+      await r.until('Panneau fermé', (s) => !s.panneau.hub, 8_000)
+      r.afterwards(pageSeenBetween('Boîte mail dans le panneau', 'Échap : revenir au launcher'))
+    }
+  },
+  {
+    name: 'mes-mails-pendant-un-lancement',
+    title: 'Pendant un lancement, le launcher attend un code : « Mes mails » ouvre la boîte mail sur l’écran de chargement',
+    mayRemain: /RobotPage/,
+    async run(r) {
+      await r.mails({ url: 'https://mail.google.com/', exe: PAGE_EXE, args: PAGE_ARGS })
+      await r.launch('launcher-attend')
+      if (!(await r.until('Launcher montré dans le panneau', (s) => s.panneau.rideau && s.panneau.montree, 20_000))) return
+      await r.sleep(1_500)
+      if (!(await clickTile(r, 'curtain', 'Mes mails'))) return
+      if (!(await r.until('Boîte mail montrée dans le panneau', (s) => s.panneau.rideau && s.panneau.appelee && s.panneau.montree, 15_000))) return
+      r.step('Boîte mail dans le panneau')
+      await r.sleep(2_000)
+      r.photo('mes-mails-sur-le-chargement')
+      const curtain = await r.page('curtain')
+      await curtain.key('Escape')
+      r.step('Échap : revenir au launcher')
+      await r.until('Retour au launcher', (s) => s.panneau.rideau && !s.panneau.appelee && s.panneau.montree && /Launcher/.test(s.panneau.fenetre ?? ''), 8_000)
+      await r.sleep(1_500)
+      pageGivenBack(r)
+      await r.cancel()
+      r.afterwards(pageSeenBetween('Boîte mail dans le panneau', 'Échap : revenir'))
+    }
+  },
+  {
+    // ⚠️ Ouvre un onglet dans le VRAI navigateur du joueur (et le laisse ouvert : le robot ne ferme que ses faux
+    // programmes). Joué seulement s'il est demandé : « tester navigateur-reel ».
+    name: 'navigateur-reel',
+    title: 'Panneau du hub : le launcher ouvre une page dans le VRAI navigateur par défaut (comme la connexion d’Epic)',
+    onlyWhenAsked: true,
+    async run(r) {
+      await r.openPanel('Boutique', SHOP_EXE, realBrowserArgs())
+      if (!(await r.until('Launcher montré dans le panneau', (s) => s.panneau.hub && s.panneau.montree, 20_000))) return
+      r.step('Launcher dans le panneau')
+      if (!(await r.until('Navigateur emprunté et montré', (s) => s.panneau.hub && s.panneau.appelee && s.panneau.montree, 25_000))) return
+      r.step('Navigateur dans le panneau')
+      // Il doit y RESTER (pas de va-et-vient, pas de retour tout seul au launcher)
+      const start = Date.now()
+      while (Date.now() - start < 4_000) {
+        const s = await r.state()
+        if (!(s.panneau.hub && s.panneau.appelee)) return r.fail(`Le navigateur a quitté le panneau tout seul après ${((Date.now() - start) / 1000).toFixed(1)} s`)
+        await r.sleep(200)
+      }
+      r.escape('Échap : revenir au launcher')
+      await r.until('Retour au launcher', (s) => s.panneau.hub && !s.panneau.appelee && s.panneau.montree && /Boutique/.test(s.panneau.fenetre ?? ''), 8_000)
+      await r.sleep(3_500)
+      // (Le navigateur ne doit pas revenir tout seul une fois quitté)
+      const s = await r.state()
+      r.expect(s.panneau.hub && !s.panneau.appelee, 'Le navigateur est revenu tout seul dans le panneau après Échap')
+      r.escape('Échap : fermer le panneau')
+      await r.until('Panneau fermé', (s) => !s.panneau.hub, 8_000)
+    }
+  },
+  {
+    // ⚠️ Ouvre un onglet (https://example.com, une page d'essai publique : JAMAIS une boîte mail) dans le VRAI
+    // navigateur du joueur, et le laisse ouvert. Joué seulement s'il est demandé : « tester mes-mails-navigateur-reel ».
+    // Le cas qui ne marchait pas chez Isaac : navigateur déjà ouvert (ou réduit), l'onglet s'ouvre sans prendre la
+    // main ni clignoter. À jouer navigateur ouvert, puis navigateur réduit dans la barre des tâches.
+    name: 'mes-mails-navigateur-reel',
+    title: 'Panneau du hub : « Mes mails » ouvre la page dans le VRAI navigateur, déjà ouvert : montrée dans le panneau',
+    onlyWhenAsked: true,
+    async run(r) {
+      await r.mails({ url: 'https://example.com/', reel: true })
+      await r.openPanel('Boutique', SHOP_EXE, SHOP_ARGS.attend)
+      if (!(await r.until('Launcher montré dans le panneau', (s) => s.panneau.hub && s.panneau.montree, 20_000))) return
+      await r.sleep(1_500)
+      // Comme le bouton Menu de la manette : la fenêtre du launcher garde la main (un clic sur la tuile la donnerait
+      // au hub, et le navigateur pourrait alors la prendre : ce n'est pas le cas difficile)
+      await r.mails({ ouvrir: true })
+      r.step('« Mes mails » demandé comme à la manette')
+      if (!(await r.until('Navigateur emprunté et montré', (s) => s.panneau.hub && s.panneau.appelee && s.panneau.montree, 20_000))) return
+      r.step('Navigateur dans le panneau')
+      await r.sleep(2_500)
+      r.photo('mes-mails-vrai-navigateur')
+      const shown = await r.state()
+      r.expect(shown.panneau.hub && shown.panneau.appelee, 'Le navigateur a quitté le panneau tout seul')
+      r.escape('Échap : revenir au launcher')
+      await r.until('Retour au launcher', (s) => s.panneau.hub && !s.panneau.appelee && s.panneau.montree && /Boutique/.test(s.panneau.fenetre ?? ''), 8_000)
+      await r.sleep(3_500)
+      const s = await r.state()
+      r.expect(s.panneau.hub && !s.panneau.appelee, 'Le navigateur est revenu tout seul dans le panneau après Échap')
+      r.escape('Échap : fermer le panneau')
+      await r.until('Panneau fermé', (s) => !s.panneau.hub, 8_000)
+      await r.mails({ url: '' })
+    }
+  },
+  {
+    name: 'hub-panneau-page-agrandie',
+    title: 'Panneau du hub : la fenêtre appelée était AGRANDIE (plein écran) : rétrécie pour le panneau, puis rendue',
+    mayRemain: /RobotPage/,
+    async run(r) {
+      await r.openPanel('Boutique', SHOP_EXE, SHOP_ARGS.pageAgrandie)
+      if (!(await r.until('Launcher montré dans le panneau', (s) => s.panneau.hub && s.panneau.montree, 20_000))) return
+      if (!(await r.untilJournal(/^page-visible/, 15_000))) return
+      if (!(await r.until('Page empruntée et montrée', (s) => s.panneau.hub && s.panneau.appelee && s.panneau.montree, 10_000))) return
+      r.step('Page dans le panneau')
+      await r.sleep(2_000)
+      r.photo('page-agrandie-dans-le-panneau')
+      // Le joueur ferme tout d'un coup : deux Échap (retour au launcher, puis fermeture)
+      r.escape('Échap : revenir au launcher')
+      await r.until('Retour au launcher', (s) => s.panneau.hub && !s.panneau.appelee && s.panneau.montree && /Boutique/.test(s.panneau.fenetre ?? ''), 8_000)
+      r.escape('Échap : fermer le panneau')
+      await r.until('Panneau fermé', (s) => !s.panneau.hub, 8_000)
+      await r.sleep(1_000)
+      // (Rendue réduite dans la barre des tâches, « à rouvrir agrandie » : voir wm.restoreWindowPlacement)
+      pageGivenBack(r, 'Minimized')
+      r.afterwards(neverPageAfter('Échap : fermer le panneau'))
+    }
+  },
+  {
+    name: 'hub-panneau-launcher-redemarre',
+    title: 'Panneau du hub : le launcher se ferme et redémarre (mise à jour) : le panneau attend sa nouvelle fenêtre',
+    async run(r) {
+      await r.openPanel('Boutique', SHOP_EXE, SHOP_ARGS.redemarre, true)
+      if (!(await r.until('Launcher montré dans le panneau', (s) => s.panneau.hub && s.panneau.montree, 20_000))) return
+      r.step('Launcher dans le panneau')
+      if (!(await r.untilJournal(/^redemarre/, 15_000))) return
+      r.step('Le launcher redémarre')
+      await r.until('Panneau en attente du launcher', (s) => s.panneau.hub && s.panneau.redemarre, 10_000)
+      const start = Date.now()
+      let again = null
+      while (Date.now() - start < 20_000 && !again) {
+        const s = await r.state()
+        if (!s.panneau.hub) return r.fail(`Le panneau s’est fermé ${((Date.now() - start) / 1000).toFixed(1)} s après le redémarrage, sans attendre la nouvelle fenêtre`)
+        if (s.panneau.montree && !s.panneau.redemarre && Date.now() - start > 3_000) again = s
+        await r.sleep(150)
+      }
+      r.expect(!!again, 'La nouvelle fenêtre du launcher n’a jamais été montrée dans le panneau')
+      r.step('Nouvelle fenêtre du launcher')
+      await r.sleep(1_500)
+      r.escape('Échap : fermer le panneau')
+      await r.until('Panneau fermé', (s) => !s.panneau.hub, 8_000)
+    }
+  }
+]

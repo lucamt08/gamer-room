@@ -151,6 +151,12 @@ l'animation pour se fermer.
 
 ## Pièges et choses à savoir
 
+- **Une fenêtre ne change pas de taille après son ouverture.** Quand une partie du contenu arrive plus tard (liste
+  venue d'Internet, recherche sur le disque, réglage lu dans le processus principal), la place est **réservée** dès
+  le début : hauteur fixe pour la liste des radios (`.radio-list`) et pour « Jeux de ce PC » (`.pc-modal`) ; la
+  fenêtre des paramètres attend d'avoir tout lu avant de s'ouvrir. Sinon la fenêtre s'ouvre petite puis grandit
+  d'un coup, ce qui fait « pas fini ». Le [robot testeur](../robot-testeur.md) le vérifie (`robot.mjs menus`).
+
 - **Les couleurs de lave doivent être vives** : ce sont elles qui éclairent tout l'écran (et, à travers le verre,
   les fenêtres). Une couleur sombre ou grise donne une lave terne.
 - **Ne jamais écrire une couleur en dur** dans `styles.css` ou un composant. Il faut utiliser `var(--accent)`,

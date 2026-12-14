@@ -2,10 +2,12 @@
 
 **Mots-clés :** Jouer, lancer, démarrer, écran de chargement, launcher, Steam, Epic, Battle.net, Riot, Valorant,
 trouver la fenêtre du jeu, vrai .exe, sauter le launcher, REDlauncher, anti-triche, BattlEye, EasyAntiCheat,
-fin de partie, retour au hub, fermeture forcée, bouclier, installateur, .NET, Larian, LariLauncher, deviner le jeu
+fin de partie, retour au hub, fermeture forcée, bouclier, installateur, .NET, Larian, LariLauncher, deviner le jeu,
+annuler un lancement, garde d'après annulation, jeu qui plante au démarrage, jeu qui ne démarre pas
 
 **Fichiers :**
 [gameLauncher.ts](../../src/main/gameLauncher.ts) ·
+[cancelGuard.ts](../../src/main/cancelGuard.ts) ·
 [launch.ts](../../src/shared/launch.ts) ·
 [launchLearning.ts](../../src/main/launchLearning.ts) ·
 [steamLauncherSkip.ts](../../src/main/steamLauncherSkip.ts) ·
@@ -131,7 +133,57 @@ le nom du `.exe`), ou au **titre de sa fenêtre** (« LariLauncher », dessinée
 
 - **Normalement** : le joueur quitte le jeu ; Gamer Room voit qu'il ne tourne plus et revient au hub.
 - **Depuis le menu en jeu** : voir [Bouton Xbox / PS et menu en jeu](./bouton-xbox-ps-et-menu-en-jeu.md).
-- **De force** : le raccourci `Ctrl+Alt+F4` (voir [Paramètres](./parametres.md)).
+- **De force** : le raccourci `Ctrl+Alt+F4` (voir [Paramètres](./parametres.md)). Si le jeu est à l'écran, le
+  rideau couvre **d'abord** l'écran, **puis** le jeu est fermé derrière lui (comme « Quitter le jeu »). Avant, le jeu
+  était fermé tout de suite : le rideau, rangé derrière lui, repartait de transparent pour son fondu, et on voyait
+  le bureau un quart de seconde.
+
+### Annuler un lancement : annulé veut dire annulé ([cancelGuard.ts](../../src/main/cancelGuard.ts))
+
+Le joueur annule (bouton « Annuler » de l'écran de chargement, B, ou `Ctrl+Alt+F4`) : le hub revient, et **le jeu ne
+doit plus jamais apparaître**. Ça paraît évident, mais trois situations le faisaient revenir « tout seul » :
+
+| Situation | Ce qui se passait |
+| --- | --- |
+| Annuler **pendant l'animation** du hub, avant l'écran de chargement | L'annulation était oubliée : le jeu démarrait quand même, quelques instants plus tard. |
+| Annuler **à l'instant** où le `.exe` démarre | Ni « préparation », ni « partie en cours » pendant quelques millisecondes : l'annulation tombait dans le vide. |
+| Jeu démarré **par quelqu'un d'autre** (Steam, Epic, un launcher, un relais) | Gamer Room fermait ce qu'il connaissait, mais le magasin démarrait le jeu 5 ou 10 secondes **après**. Le jeu surgissait par-dessus le hub. |
+
+Deux parades :
+
+1. `launchGame` regarde `cancelled` **après chaque attente** (animation, rideau, préparation, démarrage du `.exe`) :
+   une annulation ne se perd plus, quel que soit le moment.
+2. La **garde d'après annulation** : pendant 60 secondes après « Annuler », Gamer Room continue de surveiller. Tout
+   programme **du jeu** qui démarre quand même (son vrai `.exe`, un programme de son dossier, un enfant du programme
+   lancé) est fermé aussitôt, avant d'avoir pu ouvrir sa fenêtre. Si le magasin est en train de **mettre le jeu à
+   jour**, la garde attend la fin (30 minutes au plus) : c'est après la mise à jour qu'il démarrerait le jeu.
+
+La garde ne ferme **jamais** Steam, Epic, un autre magasin, ni un programme qui tournait avant le lancement. Elle
+s'arrête dès que le joueur relance un jeu (sinon elle fermerait celui qu'il vient de demander).
+
+Trois détails, trouvés en annulant de **vrais** jeux Steam (Elden Ring, Divinity: Original Sin 2) :
+
+- **Fermer tout de suite.** Le programme est fermé par Windows directement (`wm.terminateProcess`), et ses fenêtres
+  sont cachées juste avant. La commande `taskkill` met 0,3 s à démarrer : la fenêtre de l'anti-triche d'Elden Ring
+  restait une demi-seconde par-dessus le hub. `taskkill` ne sert plus que de secours.
+- **Rendre la main au hub.** Le programme fermé avait pris la main : Windows ne la rend à personne, le clavier et la
+  manette partaient dans le vide (`hubTakesBackFocus`).
+- **Le magasin s'ouvre quand même.** Steam était fermé, le joueur lance un jeu puis annule : Steam finit de démarrer
+  et ouvre sa grande fenêtre (puis « Offres spéciales ») **par-dessus le hub**, qui ne revenait jamais. Pendant la
+  garde, le hub est donc « toujours au-dessus » tant qu'il est seul à l'écran, et reprend la main si une fenêtre
+  **du lancement** la lui prend (`keepHubInFront`). Si le joueur va lui-même dans un autre programme, la garde
+  lâche le hub : on ne le retient jamais contre son gré. Si le panneau des fenêtres s'ouvre, c'est lui qui gère.
+
+### Un jeu qui ne démarre pas
+
+- **Il plante avant d'ouvrir sa fenêtre** (jeu lancé directement ou par un relais) : plus aucun de ses programmes
+  depuis 10 secondes et plus aucun signe de vie → retour au hub avec le message « Le jeu s'est fermé sans ouvrir de
+  fenêtre ». Avant, l'écran de chargement restait figé 30 secondes.
+- **La recherche de la fenêtre dépasse son délai** (30 s, 5 min pour un jeu de magasin) : le rideau ne se lève
+  **jamais sur rien**. Une fenêtre ouverte par ce lancement mais pas reconnue (`unrecognizedWindow`) est prise pour
+  le jeu ; sinon l'écran de chargement reste, dit « Le jeu met longtemps à démarrer… », la recherche continue et
+  **B annule**. Avant, le rideau se levait dans tous les cas : hub caché, pas de jeu, on voyait le **bureau** plus
+  d'une seconde.
 
 ## Pièges et choses à savoir
 
@@ -152,8 +204,16 @@ jeu (`isInstallerExe`, [knownLaunchers.ts](../../src/main/knownLaunchers.ts)) : 
 - **Certains launchers lisent la manette eux-mêmes** (ex. le launcher Larian) : Windows donne la manette à tous les
   programmes en même temps, Gamer Room ne peut pas l'empêcher. A y agit aussi (chez Larian : ouvre le site du jeu).
   Ça n'arrive qu'au premier lancement, ensuite le launcher est sauté.
+- **Une fenêtre toute blanche** au démarrage (Elden Ring : 3 à 4 s) : le jeu a ouvert sa fenêtre mais n'a encore
+  rien dessiné. L'écran de chargement reste devant tant qu'elle est blanche (`gameWindowStillBlank`), 8 s au plus ;
+  le détail est dans [Le rideau](./rideau.md).
 - **Annuler** un lancement ferme aussi les fenêtres ouvertes pendant ce lancement (le launcher d'un éditeur, lancé
   par Steam : pas un « enfant » de Gamer Room). Jamais Steam, Epic… ni ce qui tournait avant.
+- **Une fenêtre bloquée par sa propre question** (« Voulez-vous vraiment quitter ? ») : Windows la désactive tant
+  que la boîte est ouverte. Quand Gamer Room remet le jeu devant, c'est donc la **boîte** qui prend la main
+  (`bringToFront` vise `GetLastActivePopup`), sinon ni le clavier ni la manette ne pouvaient y répondre.
+- Tout ça est rejoué par le [robot testeur](../robot-testeur.md) : un bug de lancement se reproduit d'abord avec un
+  faux jeu, puis se corrige.
 - Les fenêtres de **Steam** appartiennent à `steamwebhelper.exe`, celles d'**Epic** à `EpicWebHelper.exe` : c'est
   pour ça qu'ils sont dans la liste des launchers connus ([knownLaunchers.ts](../../src/main/knownLaunchers.ts)).
 - Pendant le lancement, un launcher qui passe devant est remis derrière **une fois par fenêtre** : si le joueur va

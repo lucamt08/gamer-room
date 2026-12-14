@@ -165,8 +165,8 @@ const PcImport = forwardRef<HTMLDivElement, Props>(function PcImport({ onClose, 
     )
 
   return (
-    <Modal title="Jeux de ce PC" onClose={onClose} ref={ref}>
-      {loading && !error && <p className="hint">Recherche des jeux sur ton PC (Steam, Epic, Battle.net…)…</p>}
+    <Modal title="Jeux de ce PC" onClose={onClose} ref={ref} className="pc-modal">
+      {loading && !error && <p className="hint pc-loading">Recherche des jeux sur ton PC (Steam, Epic, Battle.net…)…</p>}
 
       {!loading && (
         <>

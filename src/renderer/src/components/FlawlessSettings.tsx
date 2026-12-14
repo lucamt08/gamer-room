@@ -5,13 +5,18 @@ import { useEffect, useState } from 'react'
 import type { FwsStatus } from '@shared/types'
 import { cleanError } from '../utils'
 
-export default function FlawlessSettings() {
-  const [status, setStatus] = useState<FwsStatus | null>(null)
+/**
+ * `initial` : l'état déjà lu par la fenêtre des paramètres avant de s'ouvrir. Sans lui, cette section arrivait
+ * un instant APRÈS la fenêtre, qui grandissait alors d'un coup de 200 pixels.
+ */
+export default function FlawlessSettings({ initial = null }: { initial?: FwsStatus | null }) {
+  const [status, setStatus] = useState<FwsStatus | null>(initial)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    window.api.fwsStatus().then(setStatus)
+    if (!initial) window.api.fwsStatus().then(setStatus)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   /** Lance une action (choisir le dossier, autoriser) et affiche le nouvel état. */

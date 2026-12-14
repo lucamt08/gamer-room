@@ -7,7 +7,8 @@
 //  - Bibliothèques   : les onglets au-dessus de l'étagère (« Joués récemment », « Steam »…), voir LibrarySettings.tsx.
 // Un seul bouton "Enregistrer" pour tous les onglets.
 import { forwardRef, useEffect, useRef, useState } from 'react'
-import type { Settings } from '@shared/types'
+import { MAIL_PROVIDERS } from '@shared/mailProviders'
+import type { FwsStatus, Settings } from '@shared/types'
 import Modal from './Modal'
 import AppearanceSettings from './AppearanceSettings'
 import { applyPalette } from '../theme/theme'
@@ -38,8 +39,13 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'libraries', label: 'Bibliothèques' }
 ]
 
+/** Valeur de la liste « Messagerie » pour « Une autre adresse… » (le joueur tape alors l'adresse) */
+const OTHER_MAIL = 'autre'
+
 const SettingsPanel = forwardRef<HTMLDivElement, Props>(function SettingsPanel({ onClose, onSaved, initialTab }, ref) {
   const [settings, setSettings] = useState<Settings | null>(null)
+  /** État de Flawless Widescreen, lu AVANT d'ouvrir la fenêtre : tout son contenu est là dès la première image. */
+  const [fws, setFws] = useState<FwsStatus | null>(null)
   const [version, setVersion] = useState('')
   const [tab, setTab] = useState<Tab>(initialTab ?? 'general')
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null)
@@ -50,9 +56,11 @@ const SettingsPanel = forwardRef<HTMLDivElement, Props>(function SettingsPanel({
   const savedStyle = useRef<Settings['homeStyle'] | null>(null)
 
   useEffect(() => {
-    window.api.getSettings().then((loaded) => {
+    // (les deux lectures ensemble : la fenêtre ne s'ouvre qu'une fois complète, sinon elle changeait de taille)
+    void Promise.all([window.api.getSettings(), window.api.fwsStatus().catch(() => null)]).then(([loaded, flawless]) => {
       savedPalette.current = loaded.palette
       savedStyle.current = loaded.homeStyle
+      setFws(flawless)
       setSettings(loaded)
     })
     window.api.getVersion().then(setVersion)
@@ -143,6 +151,35 @@ const SettingsPanel = forwardRef<HTMLDivElement, Props>(function SettingsPanel({
             </label>
 
             <label>
+              Messagerie (bouton « Mes mails »)
+              <select
+                value={MAIL_PROVIDERS.some((p) => p.url === settings.mailUrl) || !settings.mailUrl ? settings.mailUrl : OTHER_MAIL}
+                onChange={(e) => update({ mailUrl: e.target.value === OTHER_MAIL ? 'https://' : e.target.value })}
+              >
+                <option value="">Pas encore choisie (demandée au premier appui)</option>
+                {MAIL_PROVIDERS.map((p) => (
+                  <option key={p.url} value={p.url}>
+                    {p.name}
+                  </option>
+                ))}
+                <option value={OTHER_MAIL}>Une autre adresse…</option>
+              </select>
+              {!!settings.mailUrl && !MAIL_PROVIDERS.some((p) => p.url === settings.mailUrl) && (
+                <input
+                  value={settings.mailUrl}
+                  onChange={(e) => update({ mailUrl: e.target.value })}
+                  placeholder="https://… (la page de ta boîte mail)"
+                  autoComplete="off"
+                  data-vk-label="Adresse de ta messagerie"
+                />
+              )}
+              <span className="hint">
+                Quand un launcher t'envoie un code par mail pendant une connexion, « Mes mails » (sous sa fenêtre) ouvre
+                cette page dans ton navigateur, sans quitter Gamer Room. Gamer Room ne lit jamais tes mails.
+              </span>
+            </label>
+
+            <label>
               Raccourci pour forcer la fermeture du jeu
               <input value={settings.killShortcut} onChange={(e) => update({ killShortcut: e.target.value })} />
               <span className="hint">Format Electron, ex. Ctrl+Alt+F4, Ctrl+Shift+Q</span>
@@ -225,7 +262,7 @@ const SettingsPanel = forwardRef<HTMLDivElement, Props>(function SettingsPanel({
               à jour (leur temps vient de Steam).
             </p>
 
-            <FlawlessSettings />
+            <FlawlessSettings initial={fws} />
           </>
         )}
 

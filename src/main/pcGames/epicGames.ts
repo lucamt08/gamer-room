@@ -1,9 +1,8 @@
 // Jeux Epic Games installés.
 //
-// Le launcher Epic écrit un fichier JSON par jeu installé dans :
-//   C:\ProgramData\Epic\EpicGamesLauncher\Data\Manifests\<…>.item
-// On y lit : DisplayName (nom), InstallLocation (dossier), LaunchExecutable (le .exe, relatif au dossier),
-// AppName / CatalogNamespace / CatalogItemId (pour lancer le jeu par le lien officiel d'Epic).
+// Ce que le launcher Epic note sur le PC est lu par epicSources.ts (l'endroit a changé avec le nouveau launcher :
+// tous les endroits connus y sont lus ensemble). Ici on en fait des jeux pour Gamer Room : nom, dossier, .exe,
+// et le lien officiel d'Epic pour lancer le jeu.
 //
 // Les jeux Epic se lancent PAR le launcher (connexion au compte, anti-triche…) :
 //   com.epicgames.launcher://apps/<namespace>%3A<item>%3A<appName>?action=launch&silent=true
@@ -11,10 +10,11 @@
 // d'ouvrir un lien de programme), puis reconnaît le jeu à son dossier (launchKind 'store').
 // ⚠️ Pas avec explorer.exe : lancé par un programme, il ignore le lien et ouvre le dossier Documents.
 
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { join, normalize } from 'node:path'
+import { existsSync } from 'node:fs'
+import { basename, join } from 'node:path'
 import type { DetectedGame } from '@shared/types'
 import { findMainExe } from './mainExe'
+import { readEpicCatalog, readEpicInstalls } from './epicSources'
 
 /** Ce qu'il faut pour ajouter et lancer un jeu Epic. */
 export interface EpicGame extends DetectedGame {
@@ -24,54 +24,34 @@ export interface EpicGame extends DetectedGame {
   appName: string
 }
 
-/** Dossier des fichiers de jeux installés d'Epic. */
-function manifestsFolder(): string {
-  return join(process.env['ProgramData'] ?? 'C:\\ProgramData', 'Epic', 'EpicGamesLauncher', 'Data', 'Manifests')
-}
-
 /** Tous les jeux Epic installés (liste vide si Epic n'est pas installé). */
 export function listEpicGames(): EpicGame[] {
-  const folder = manifestsFolder()
-  let files: string[]
-  try {
-    files = readdirSync(folder).filter((f) => f.toLowerCase().endsWith('.item'))
-  } catch {
-    return [] // Epic n'est pas installé
-  }
-
+  const catalog = new Map(readEpicCatalog().map((item) => [item.appName, item]))
   const games: EpicGame[] = []
-  for (const file of files) {
-    try {
-      const item = JSON.parse(readFileSync(join(folder, file), 'utf8')) as Record<string, unknown>
-      const text = (key: string): string => (typeof item[key] === 'string' ? (item[key] as string) : '')
-      const name = text('DisplayName').replace(/[®™©]/g, '').trim()
-      const installDir = text('InstallLocation') ? normalize(text('InstallLocation')) : ''
-      const appName = text('AppName')
-      // Pas un jeu (moteur Unreal, outils…) ou pas lançable
-      const categories = Array.isArray(item['AppCategories']) ? (item['AppCategories'] as string[]) : []
-      if (!name || !installDir || !appName || !categories.includes('games') || !existsSync(installDir)) continue
-      // Téléchargement pas fini : le jeu n'est pas encore installé
-      if (item['bIsIncompleteInstall'] === true) continue
-
-      // Le .exe indiqué par Epic, sinon le .exe principal du dossier
-      const declared = text('LaunchExecutable') ? join(installDir, text('LaunchExecutable')) : ''
-      const exePath = declared && existsSync(declared) ? declared : findMainExe(installDir)
-      if (!exePath) continue
-      games.push({
-        key: `epic:${appName}`,
-        source: 'epic',
-        name,
-        folder: installDir,
-        exePath,
-        sizeBytes: Number(item['InstallSize']) || null,
-        confidence: 'high',
-        reasons: ['Epic Games'],
-        appName,
-        launchUrl: epicUrl(text('CatalogNamespace'), text('CatalogItemId'), appName, 'launch')
-      })
-    } catch {
-      // fichier illisible : on passe au suivant
-    }
+  for (const install of readEpicInstalls()) {
+    const known = catalog.get(install.appName)
+    // Pas un jeu (moteur Unreal, logiciels…). Epic ne le dit nulle part : on le garde (mieux qu'un jeu qui manque)
+    if ((install.isGame ?? known?.isGame ?? true) === false) continue
+    // Téléchargement pas fini, ou dossier disparu : le jeu n'est pas installé
+    if (!install.complete || !existsSync(install.folder)) continue
+    // Le nom : celui du fichier d'Epic, sinon celui du catalogue, sinon le nom du dossier
+    const name = (install.name || known?.title || basename(install.folder)).replace(/[®™©]/g, '').trim()
+    // Le .exe indiqué par Epic, sinon le .exe principal du dossier
+    const declared = install.exe ? join(install.folder, install.exe) : ''
+    const exePath = declared && existsSync(declared) ? declared : findMainExe(install.folder)
+    if (!name || !exePath) continue
+    games.push({
+      key: `epic:${install.appName}`,
+      source: 'epic',
+      name,
+      folder: install.folder,
+      exePath,
+      sizeBytes: install.sizeBytes,
+      confidence: 'high',
+      reasons: ['Epic Games'],
+      appName: install.appName,
+      launchUrl: epicUrl(install.namespace || known?.namespace || '', install.itemId || known?.itemId || '', install.appName, 'launch')
+    })
   }
   return games
 }
@@ -110,48 +90,26 @@ export function epicLaunchCommand(launchUrl: string): { exePath: string; args: s
 const NOT_GAMES = /test branch|audience|dedicated server|offline installers|\bdemo\b/i
 
 /**
- * Jeux de la bibliothèque Epic PAS installés.
- * Le launcher Epic garde un cache de la bibliothèque du compte dans
- *   C:\ProgramData\Epic\EpicGamesLauncher\Data\Catalog\catcache.bin
- * (du JSON encodé en Base64 : une liste de produits avec titre, catégories, et releaseInfo[].appId = AppName).
- * On garde ceux de la catégorie "games" qui ont un AppName, et qui ne sont pas déjà installés.
- * Le cache est mis à jour par Epic à chaque ouverture du launcher.
+ * Jeux de la bibliothèque Epic PAS installés : le catalogue du compte (epicSources.ts, mis à jour par Epic à
+ * chaque ouverture du launcher), moins les logiciels, les démos… et les jeux déjà installés.
  */
 export function listEpicNotInstalled(installedAppNames: Set<string>): EpicGame[] {
-  const file = join(process.env['ProgramData'] ?? 'C:\ProgramData', 'Epic', 'EpicGamesLauncher', 'Data', 'Catalog', 'catcache.bin')
-  let items: Record<string, unknown>[]
-  try {
-    const decoded = Buffer.from(readFileSync(file, 'utf8').trim(), 'base64').toString('utf8')
-    items = JSON.parse(decoded) as Record<string, unknown>[]
-    if (!Array.isArray(items)) return []
-  } catch {
-    return [] // Epic pas installé, ou cache illisible
-  }
-
   const games = new Map<string, EpicGame>()
-  for (const item of items) {
-    const title = typeof item['title'] === 'string' ? item['title'].replace(/[®™©]/g, '').trim() : ''
-    const namespace = typeof item['namespace'] === 'string' ? item['namespace'] : ''
-    const itemId = typeof item['id'] === 'string' ? item['id'] : ''
-    const categories = Array.isArray(item['categories']) ? (item['categories'] as { path?: string }[]).map((c) => c.path) : []
-    const releases = Array.isArray(item['releaseInfo']) ? (item['releaseInfo'] as { appId?: string; platform?: string[] }[]) : []
-    // La version Windows du jeu (son AppName sert à le lancer et à l'installer)
-    const release = releases.find((r) => r.appId && (!r.platform || r.platform.includes('Windows')))
-    const appName = release?.appId ?? ''
-    if (!title || !namespace || !itemId || !appName || !categories.includes('games') || NOT_GAMES.test(title)) continue
-    if (installedAppNames.has(appName) || games.has(appName)) continue
-    games.set(appName, {
-      key: `epic:${appName}`,
+  for (const item of readEpicCatalog()) {
+    if (!item.isGame || NOT_GAMES.test(item.title)) continue
+    if (installedAppNames.has(item.appName) || games.has(item.appName)) continue
+    games.set(item.appName, {
+      key: `epic:${item.appName}`,
       source: 'epic',
-      name: title,
+      name: item.title,
       folder: '',
       exePath: '',
       sizeBytes: null,
       confidence: 'high',
       reasons: ['Epic Games'],
       installed: false,
-      appName,
-      launchUrl: epicUrl(namespace, itemId, appName, 'launch')
+      appName: item.appName,
+      launchUrl: epicUrl(item.namespace, item.itemId, item.appName, 'launch')
     })
   }
   return [...games.values()]

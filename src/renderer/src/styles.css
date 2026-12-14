@@ -1473,6 +1473,30 @@ input[type='range']:focus-visible {
   border-radius: 8px;
 }
 
+/* « Jeux de ce PC » (PcImport.tsx) : hauteur FIXE. La recherche des jeux prend plusieurs secondes : avec une hauteur
+   qui suit le contenu, la fenêtre s'ouvrait toute petite puis prenait d'un coup presque tout l'écran. Le message
+   d'attente est au milieu, les boutons restent en bas. */
+.pc-modal {
+  height: 88vh;
+}
+.pc-modal .modal-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.pc-modal .modal-body > * {
+  flex-shrink: 0;
+}
+.pc-modal .pc-loading {
+  margin: auto;
+  font-size: 15px;
+}
+.pc-modal .modal-body > .form-actions:last-child {
+  margin-top: auto;
+  padding-top: 12px;
+}
+
 .steam-list li + li {
   border-top: 1px solid var(--border);
 }
@@ -3094,13 +3118,19 @@ html.overlay-window body {
   padding: 6px 14px;
   font-size: 14px;
 }
+/* Hauteur FIXE (pas « au plus ») : la liste arrive d'Internet une demi-seconde après l'ouverture. Avec une hauteur
+   qui suit le contenu, la fenêtre s'ouvrait petite (« Recherche des radios… ») puis grandissait d'un coup. */
 .radio-list {
   display: grid;
   grid-template-columns: 1fr 1fr;
+  align-content: start;
   gap: 8px;
-  max-height: 48vh;
+  height: 48vh;
   overflow-y: auto;
   padding-right: 4px;
+}
+.radio-list > .hint {
+  grid-column: 1 / -1;
 }
 .radio-row {
   display: flex;
@@ -3929,6 +3959,53 @@ html.vkb-open .modal {
   font-size: 12px;
   color: var(--muted);
   text-align: center;
+}
+
+/* Le clavier du panneau des fenêtres (PanelKeyboard.tsx) : seul dans sa petite fenêtre transparente, posée par
+   main/panelKeyboard.ts par-dessus la fenêtre de l'autre programme. Il la remplit (c'est la FENÊTRE qui est
+   placée en bas ou en haut de l'écran). */
+.vkb.vkb-window {
+  --vkb-key: 46px; /* (hauteur fixe : ici « vh » serait la hauteur de la petite fenêtre, pas de l'écran) */
+  position: absolute;
+  inset: 8px;
+  bottom: 8px;
+  left: 8px;
+  width: auto;
+  transform: none;
+  /* (pas de grande ombre : elle serait coupée au bord de la petite fenêtre) */
+  box-shadow: var(--glass-edge), 0 2px 8px rgba(0, 0, 0, 0.35);
+  /* Fenêtre transparente posée sur un autre programme : pas de flou possible derrière, fond presque plein */
+  background: rgba(var(--glass-rgb), 0.94);
+  backdrop-filter: none;
+  animation: vkb-window-in 0.18s ease-out;
+  transition: opacity 0.16s ease-in;
+}
+.vkb.vkb-window.leaving {
+  opacity: 0;
+}
+@keyframes vkb-window-in {
+  from {
+    opacity: 0;
+  }
+}
+.vkb-note {
+  margin: 0 0 10px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--muted);
+  text-align: center;
+}
+.vkb-window-help {
+  --glyph-cut: rgb(var(--glass-rgb));
+  display: flex;
+  justify-content: center;
+  gap: 18px;
+  margin-bottom: 0;
+}
+.vkb-window-help > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
 /* ---------- Paramètres → Apparence : choix de la palette (AppearanceSettings.tsx) ---------- */

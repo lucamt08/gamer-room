@@ -20,6 +20,10 @@
 //  4. Ouverture « sous le rideau » (hub) : le rideau couvre l'écran pendant que le programme se met en place,
 //     et ne se lève (fondu) qu'une fois la fenêtre posée et immobile : on ne voit rien bouger.
 //  5. La fenêtre se ferme : on attend un peu une suivante, sinon le panneau se ferme.
+//  6. Le programme montré APPELLE la fenêtre d'un autre programme (Epic ouvre une page de connexion dans le
+//     navigateur) : le panneau l'EMPRUNTE (summonedWindows.ts), la montre, puis la remet où elle était, sans jamais
+//     la fermer. Retour au launcher : tout seul quand il reprend la main ou ouvre une fenêtre, ou avec B / Échap.
+//  7. Le launcher se ferme pour se METTRE À JOUR et redémarre : le panneau attend sa nouvelle fenêtre.
 //
 // Sécurité : Gamer Room ne lit rien de ce qui est tapé dans la fenêtre (mot de passe…) ; elle change
 // seulement sa place.
@@ -53,6 +57,16 @@ import {
   type MaskTarget
 } from './panelMask'
 import { hidePadCursor, showPadCursor } from './padCursor'
+import { destroyPanelKeyboard } from './panelKeyboard'
+import {
+  findSummonedWindow,
+  flashedSince,
+  forgetFlash,
+  noteLeavingGesture,
+  refreshDefaultBrowser,
+  snapshotTitles,
+  watchSwitchKeys
+} from './summonedWindows'
 
 const TICK = 300 // on regarde les fenêtres toutes les 300 ms
 /**
@@ -195,6 +209,30 @@ interface PanelSession extends PanelRequest {
   hubTopmost: boolean
   /** Les processus du programme montré (ses fenêtres à la dernière vérification) */
   programPids: Set<number>
+  /** Les .exe de ces programmes (chemins en minuscules), pour reconnaître le launcher qui redémarre */
+  programExes: Set<string>
+  /** Quand le panneau s'est ouvert */
+  openedAt: number
+  /** Fenêtres APPELÉES par le programme montré, en ce moment dans le panneau (voir summonedWindows.ts) */
+  summoned: Set<bigint>
+  /** La place d'origine de chaque fenêtre empruntée (rendue quand elle quitte le panneau) */
+  placements: Map<bigint, wm.SavedPlacement>
+  /** La fenêtre du launcher montrée juste avant une fenêtre appelée : on y revient (null = aucune) */
+  beforeSummon: bigint | null
+  /** Fenêtres appelées dont le joueur est revenu : pas reprises tant qu'elles ont encore la main */
+  dismissed: Set<bigint>
+  /** Les clignotements d'avant cette heure ne comptent plus */
+  flashesAfter: number
+  /** Toutes les fenêtres empruntées depuis l'ouverture (jamais fermées par le panneau) */
+  borrowed: Set<bigint>
+  /** Le joueur était-il dans Gamer Room à la vérification précédente ? (sinon il est parti : on n'emprunte rien) */
+  wasInside: boolean
+  /** La dernière fenêtre du launcher qui s'est fermée toute seule : son programme, et quand */
+  gone: { pid: number; exe: string; at: number } | null
+  /** Le launcher redémarre (mise à jour) : on attend sa nouvelle fenêtre. Heure du début (0 = non) */
+  restartingSince: number
+  /** Dernière fois qu'on a regardé les programmes qui tournent (pas à chaque vérification : c'est coûteux) */
+  processesCheckedAt: number
   /** Quand le joueur a cliqué dans le coin de la croix de la fenêtre montrée (0 = jamais), voir watchCrossClicks */
   crossClickAt: number
   /** Le bouton de la souris était enfoncé à la vérification précédente */
@@ -243,8 +281,8 @@ export async function openInstallPanel(game: Game): Promise<void> {
   }
   // Epic, Battle.net, Riot : leur grande fenêtre a pu être réduite (voir minimizeIfStillOpen). Réduite, elle
   // n'est plus dans la liste des fenêtres, et le lien d'installation ne la rouvre pas toujours : le panneau
-  // l'attendait sans fin. On la rouvre (derrière le hub).
-  if (!steam) restoreMinimizedWindows(store)
+  // l'attendait sans fin. On la rouvre (derrière le hub) : APRÈS l'ouverture du panneau, qui met le hub « toujours
+  // au-dessus ». Rouverte avant, elle se voyait un dixième de seconde par-dessus le hub (vu avec Epic).
   openPanel({
     host: 'hub',
     title: `${store} · ${game.name}`,
@@ -265,6 +303,7 @@ export async function openInstallPanel(game: Game): Promise<void> {
     waitNext: 2_000,
     minCoveredMs: steam ? 0 : 2_500
   })
+  if (!steam) restoreMinimizedWindows(store)
 }
 
 /**
@@ -300,7 +339,9 @@ export async function openStorePagePanel(title: string, openLink: () => Promise<
 export async function openAppPanel(
   title: string,
   isOwnWindow: (path: string | null, windowTitle: string) => boolean,
-  start: () => Promise<void>
+  start: () => Promise<void>,
+  /** `staysOpen` : la fenêtre fermée, le panneau attend la suivante (essais du robot : launcher qui redémarre) */
+  options: { staysOpen?: boolean } = {}
 ): Promise<void> {
   openPanel({
     host: 'hub',
@@ -313,7 +354,7 @@ export async function openAppPanel(
     covered: true,
     canClose: true,
     canDetach: true,
-    closeWhenGone: true,
+    closeWhenGone: !options.staysOpen,
     // Panneau fermé = fenêtre de l'appli fermée aussi (rien ne reste derrière Gamer Room). Les applis qui
     // vivent près de l'horloge (Discord, Spotify selon son réglage) y retournent : appel et musique continuent.
     closeWindowsOnDismiss: true,
@@ -362,6 +403,72 @@ export function showWindowOnLoadingScreen(
   })
 }
 
+/** Les clignotements d'avant cette heure ont déjà été traités par un panneau (voir showSummonedOnLoadingScreen) */
+let flashesHandledAt = 0
+/**
+ * Les titres des fenêtres pendant le lancement en cours (`since` = son début), pour voir une page arriver dans un
+ * navigateur déjà ouvert (signe 3 de summonedWindows.ts).
+ */
+let launchTitles: { since: number; titles: Map<bigint, string> } | null = null
+
+/**
+ * Pendant un lancement, écran de chargement SANS panneau : la fenêtre d'un autre programme demande-t-elle le joueur
+ * (elle clignote dans la barre des tâches : une page que le launcher a ouverte dans le navigateur pour se connecter…) ?
+ * Si oui, elle est empruntée et montrée dans le panneau de l'écran de chargement ; B / Échap ramènent au chargement.
+ * Pendant un lancement, Gamer Room verrouille la main : sans ça, la page s'ouvrait DERRIÈRE l'écran de chargement et
+ * le joueur attendait sans rien voir. `belongs` : les programmes du lancement (ils ont leurs propres règles).
+ * Renvoie true si une fenêtre a été montrée.
+ */
+export function showSummonedOnLoadingScreen(options: {
+  since: number
+  store: string
+  belongs: (pid: number, path: string | null) => boolean
+}): boolean {
+  if (session) return false
+  // Nouveau lancement, ou le joueur revient juste d'une page (son titre a changé pendant qu'il la regardait) :
+  // on reprend les titres, rien n'est « nouveau » pour l'instant
+  if (launchTitles?.since !== options.since || Date.now() < flashesHandledAt) {
+    void refreshDefaultBrowser()
+    launchTitles = { since: options.since, titles: snapshotTitles() }
+    if (Date.now() < flashesHandledAt) return false
+  }
+  const found = findSummonedWindow({
+    since: options.since,
+    titlesBefore: launchTitles.titles,
+    flashesAfter: Math.max(options.since, flashesHandledAt),
+    skip: (h) => {
+      const pid = wm.getWindowPid(h)
+      return options.belongs(pid, pathOf(pid))
+    },
+    pathOf: (pid) => pathOf(pid),
+    foreground: false
+  })
+  if (!found || !wm.setTopmost(found.hwnd, true)) return false
+  const opened = openPanel({
+    host: 'curtain',
+    title: options.store,
+    store: options.store,
+    candidates: () => wm.listAppWindows(true).filter((w) => w.pid !== process.pid && options.belongs(w.pid, pathOf(w.pid))),
+    // (Seulement les fenêtres du launcher qui arrivent APRÈS : celles d'avant restent derrière l'écran de chargement)
+    onlyNewWindows: true,
+    prefer: 'large',
+    initial: found.hwnd,
+    covered: false,
+    canClose: true,
+    canDetach: false,
+    closeWhenGone: false,
+    closeWindowsOnDismiss: false,
+    waitFirst: 5_000,
+    waitNext: 3_000
+  })
+  if (!opened || !session || !summon(session, found.hwnd, found.why === 'page' ? 'page' : 'lancement')) {
+    wm.setTopmost(found.hwnd, false)
+    closeLauncherPanel(true, false, false)
+    return false
+  }
+  return true
+}
+
 /** Cette fenêtre est-elle celle montrée dans le panneau ? (gameLauncher.ts ne doit pas la remettre derrière) */
 export function isPanelWindow(hwnd: wm.Hwnd | null): boolean {
   return !!hwnd && !!session?.current && BigInt(session.current.hwnd) === BigInt(hwnd)
@@ -371,10 +478,12 @@ export function isPanelWindow(hwnd: wm.Hwnd | null): boolean {
  * La fenêtre que la manette peut piloter (voir panelGamepad.ts) : celle montrée dans le panneau, une fois le
  * rideau levé, et seulement quand le joueur est dans Gamer Room (jamais s'il est allé dans un autre programme).
  */
-export function getPanelTarget(): { hwnd: wm.Hwnd; canClose: boolean } | null {
+export function getPanelTarget(): { hwnd: wm.Hwnd; canClose: boolean; summoned: boolean; borrowed: boolean; store: string } | null {
   const s = session
   if (!s || !s.current || s.covered || !inGamerRoom(s)) return null
-  return { hwnd: s.current.hwnd, canClose: s.canClose }
+  const h = BigInt(s.current.hwnd)
+  // (`borrowed` reste vrai pendant le fondu du retour au launcher, quand la fenêtre n'est déjà plus « appelée »)
+  return { hwnd: s.current.hwnd, canClose: s.canClose, summoned: s.summoned.has(h), borrowed: s.borrowed.has(h), store: s.store }
 }
 
 /** Envoie l'état de la manette du panneau à l'interface qui l'affiche (hub ou rideau). null = rien à afficher. */
@@ -383,6 +492,33 @@ export function sendPanelPadState(state: PanelPadState | null): void {
   if (!s) return
   if (s.host === 'hub') sendToHub(IPC.launcherPanelPad, state)
   else sendToCurtain(IPC.launcherPanelPad, state)
+}
+
+/**
+ * Pour le robot testeur (testBridge.ts) : où en est le panneau. `montree` : une fenêtre d'un autre programme
+ * est à l'écran, dans le panneau (pas en train de se préparer derrière).
+ */
+export function describePanel(): {
+  titre: string
+  magasin: string
+  montree: boolean
+  fenetre: string | null
+  place: number[] | null
+  appelee: boolean
+  redemarre: boolean
+} | null {
+  const s = session
+  if (!s) return null
+  const rect = s.current && wm.windowExists(s.current.hwnd) ? wm.getWindowScreenRect(s.current.hwnd) : null
+  return {
+    titre: s.title,
+    magasin: s.store,
+    montree: !!s.current && !s.covered,
+    fenetre: s.current ? s.current.title : null,
+    place: rect ? [rect.left, rect.top, rect.right, rect.bottom] : null,
+    appelee: !!s.current && s.summoned.has(BigInt(s.current.hwnd)),
+    redemarre: s.restartingSince !== 0
+  }
 }
 
 /** Un panneau est-il ouvert sur cet hôte ? */
@@ -455,6 +591,18 @@ function openPanel(request: PanelRequest): boolean {
     curtainWasTopmost: false,
     hubTopmost: false,
     programPids: new Set(),
+    programExes: new Set(),
+    openedAt: now,
+    summoned: new Set(),
+    placements: new Map(),
+    beforeSummon: null,
+    dismissed: new Set(),
+    flashesAfter: now,
+    borrowed: new Set(),
+    wasInside: true,
+    gone: null,
+    restartingSince: 0,
+    processesCheckedAt: 0,
     crossClickAt: 0,
     mouseWasDown: false,
     clickTimer: setInterval(() => watchCrossClicks(s), CLICK_TICK),
@@ -471,6 +619,7 @@ function openPanel(request: PanelRequest): boolean {
   if (request.initial) s.firstSeen.set(BigInt(request.initial), now + 1)
   hostWindow.on('close', s.onHostClose)
   session = s
+  void refreshDefaultBrowser() // (pour reconnaître une page que le launcher ouvrirait dans le navigateur)
   // Hub : « toujours au-dessus » tout de suite. Les fenêtres du launcher s'ouvrent et se préparent DERRIÈRE
   // lui, sans jamais passer devant (le panneau affiche son attente), puis apparaissent en fondu (revealWindow)
   keepHubAboveProgram(s)
@@ -514,6 +663,9 @@ const PHOTO_PAINT_MS = 90
 
 /** La suite de closeLauncherPanel : on range les fenêtres et le panneau disparaît. */
 function finishClose(s: PanelSession, behind: boolean, refocusHost: boolean, photo: boolean): void {
+  flashesHandledAt = Date.now() + AFTER_LEAVING_MS
+  destroyPanelKeyboard() // (le clavier virtuel de la manette, s'il était ouvert)
+  for (const h of s.borrowed) forgetFlash(h)
   hidePanelMask(photo)
   if (!s.hostWindow.isDestroyed()) s.hostWindow.removeListener('close', s.onHostClose)
   // Le hub n'est plus « toujours au-dessus » (il reste devant les fenêtres normales : rien ne passe devant lui)
@@ -549,6 +701,7 @@ function finishClose(s: PanelSession, behind: boolean, refocusHost: boolean, pho
   // Les fenêtres ouvertes pour l'occasion sont fermées (pas avec « Ouvrir à part » : `behind` = false)
   if (behind && s.closeWindowsOnDismiss) {
     for (const h of new Set([...s.appeared, ...s.shown])) {
+      if (s.borrowed.has(h)) continue // (empruntée : rendue plus bas, jamais fermée)
       later(() => {
         if (!wm.isWindowShown(h)) return
         // (Un installateur continue tout seul, derrière Gamer Room : le fermer annulerait l'installation)
@@ -562,6 +715,11 @@ function finishClose(s: PanelSession, behind: boolean, refocusHost: boolean, pho
         setTimeout(() => minimizeIfStillOpen(h), CLOSE_CHECK_MS)
       })
     }
+  }
+  // Les fenêtres empruntées (navigateur du joueur…) retrouvent leur place, derrière Gamer Room
+  for (const h of [...s.placements.keys()]) {
+    if (s.current && BigInt(s.current.hwnd) === h) continue // (celle montrée : rendue juste au-dessus)
+    releaseWindow(s, h, true)
   }
   console.log('[launcher-panel] Panneau fermé')
   // (Un autre panneau a pu s'ouvrir sur le même écran pendant l'affichage de la photo : on n'y touche pas)
@@ -606,9 +764,23 @@ function tick(s: PanelSession): void {
     if (s.hostWindow.isDestroyed() || !s.hostWindow.isVisible()) return closeLauncherPanel(true, false)
     // Les écrans d'accueil des launchers (Riot) ne sont jamais montrés : on attend leur vraie fenêtre
     // (sinon : panneau sur l'accueil, rideau levé, puis tout à refaire quand la vraie fenêtre la remplace)
-    const windows = s.candidates().filter((w) => !isLauncherSplash(s, w))
-    for (const w of windows) s.programPids.add(w.pid)
+    const own = s.candidates().filter((w) => !isLauncherSplash(s, w))
+    for (const w of own) {
+      s.programPids.add(w.pid)
+      const path = pathOf(w.pid)
+      if (path) s.programExes.add(path.toLowerCase())
+    }
+    // 0. Le programme montré a-t-il APPELÉ la fenêtre d'un autre programme (page de connexion dans le navigateur…) ?
+    //    Elle est empruntée et compte comme une de ses fenêtres. Et le retour, quand le launcher reprend la main.
+    watchSummons(s, own)
+    const windows = withSummoned(s, own)
     rememberAppearances(s, windows)
+
+    // 0 bis. La fenêtre appelée s'est fermée (ou a été réduite) : retour au launcher
+    if (s.current && s.summoned.has(BigInt(s.current.hwnd)) && (!wm.isWindowShown(s.current.hwnd) || wm.isMinimized(s.current.hwnd))) {
+      console.log("[launcher-panel] La fenêtre appelée s'est fermée : retour au launcher")
+      leaveSummoned(s, null, false)
+    }
 
     // 1. La fenêtre montrée s'est fermée ou CACHÉE (Steam cache « Installer » après le clic)
     if (s.current && !wm.isWindowShown(s.current.hwnd)) {
@@ -622,10 +794,14 @@ function tick(s: PanelSession): void {
         return closeLauncherPanel(true)
       }
       if (s.host === 'curtain' && wm.windowExists(s.current.hwnd)) wm.setTopmost(s.current.hwnd, false)
+      // (Son programme : s'il s'arrête lui aussi, le launcher redémarre sûrement, voir storeIsRestarting)
+      s.gone = { pid: s.current.pid, exe: (pathOf(s.current.pid) ?? '').toLowerCase(), at: Date.now() }
       s.current = null
       s.expected = null
       s.waitingSince = Date.now()
-      s.waitLimit = s.waitNext
+      // (La GRANDE fenêtre d'un launcher qui se ferme toute seule, ce n'est pas normal : il redémarre peut-être pour
+      //  se mettre à jour. On lui laisse le temps de s'arrêter, voir storeIsRestarting.)
+      s.waitLimit = s.prefer === 'large' ? Math.max(s.waitNext, MAIN_WINDOW_GONE_MS) : s.waitNext
       sendState(s)
       // Hub : jamais de cadre vide pendant qu'on attend la suite (le CLUF, ou le début du téléchargement).
       // Le rideau couvre l'écran en fondu ; il se lève sur la fenêtre suivante, ou sur l'étagère.
@@ -645,13 +821,15 @@ function tick(s: PanelSession): void {
     // fenêtre, puis « Installation de For Honor ») : le rideau redescend d'abord, et ne se relève que sur la
     // dernière fenêtre, une fois tout calme. Le joueur ne voit pas les fenêtres intermédiaires défiler.
     if (changing && s.current && !s.covered && !sameProgram(s.current, next!)) {
-      console.log(`[launcher-panel] "${next!.title}" (autre programme) prend le relais : rideau baissé pendant le changement`)
+      console.log(`[launcher-panel] Fenêtre ${labelOf(s, next!)} (autre programme) prend le relais : rideau baissé pendant le changement`)
       recover(s)
     }
     if (next && changing && s.slot && !s.recovering) {
       if (s.current) releaseWindow(s, s.current.hwnd, true)
       if (s.host === 'curtain') wm.setTopmost(next.hwnd, true) // (au-dessus de l'écran de chargement)
-      console.log(`[launcher-panel] Fenêtre "${next.title}" montrée dans Gamer Room`)
+      console.log(`[launcher-panel] Fenêtre ${labelOf(s, next)} montrée dans Gamer Room`)
+      s.gone = null
+      if (s.restartingSince) s.restartingSince = 0
       fitInPanel(s, next.hwnd)
       s.shown.add(BigInt(next.hwnd))
       s.current = next
@@ -710,7 +888,8 @@ function tick(s: PanelSession): void {
       void revealWindow(s)
     }
 
-    // 6. Aucune fenêtre depuis trop longtemps : on referme le panneau
+    // 6. Aucune fenêtre depuis trop longtemps : on referme le panneau… sauf si le launcher redémarre (mise à jour)
+    if (!s.current && storeIsRestarting(s)) s.waitingSince = Date.now()
     if (!s.current && Date.now() - s.waitingSince > s.waitLimit) {
       console.log('[launcher-panel] Plus de fenêtre à montrer : panneau fermé')
       closeLauncherPanel(true)
@@ -874,6 +1053,7 @@ function titleNamesGame(s: PanelSession, w: wm.WindowInfo): boolean {
  * Filet de sécurité : le rideau se lève quand même au bout de MAX_COVERED_MS (HELPER_MAX_COVERED_MS).
  */
 function isWorthShowing(s: PanelSession, w: wm.WindowInfo): boolean {
+  if (s.summoned.has(BigInt(w.hwnd))) return true // (appelée par le launcher : le joueur doit la voir)
   if (isHelperWindow(s, w)) return titleNamesGame(s, w)
   if (!s.installGameId || s.store !== 'Epic Games') return true
   if (findEpicCancel(w.hwnd)) return true
@@ -912,6 +1092,16 @@ function watchCrossClicks(s: PanelSession): void {
   if (session !== s) return
   try {
     const down = wm.isLeftMouseDown()
+    // Le joueur change de programme exprès (Alt+Tab, touche Windows, clic sur un autre écran) : la fenêtre qui
+    // prend la main ensuite n'a pas été « appelée » par le launcher (voir summonedWindows.ts)
+    watchSwitchKeys()
+    if (down && !s.mouseWasDown && !s.hostWindow.isDestroyed()) {
+      const cursor = wm.getCursorPos()
+      const screenRect = wm.getMonitorRectForWindow(hostHwnd(s))
+      const onHostScreen =
+        !screenRect || (cursor.x >= screenRect.left && cursor.x < screenRect.right && cursor.y >= screenRect.top && cursor.y < screenRect.bottom)
+      if (!onHostScreen) noteLeavingGesture()
+    }
     if (down && !s.mouseWasDown && s.current && wm.isWindowShown(s.current.hwnd)) {
       const cursor = wm.getCursorPos()
       const rect = wm.getWindowScreenRect(s.current.hwnd)
@@ -1020,6 +1210,15 @@ function pickWindow(s: PanelSession, windows: wm.WindowInfo[]): wm.WindowInfo | 
   const area = (w: wm.WindowInfo): number => (w.rect.right - w.rect.left) * (w.rect.bottom - w.rect.top)
   const namesGame = (w: wm.WindowInfo): boolean => isHelperWindow(s, w) && titleNamesGame(s, w)
   const current = s.current ? BigInt(s.current.hwnd) : null
+  // La fenêtre demandée (le launcher qui attend le joueur, une question) passe AVANT TOUT tant que rien n'a été
+  // montré. Sans ça, une fenêtre plus grande du même lancement, déjà ouverte, lui était préférée (« en même temps »,
+  // donc la plus grande) : la grande fenêtre de Steam, qui venait de démarrer, s'affichait dans le panneau avec le
+  // launcher de Larian posé dessus. Une fois la fenêtre demandée montrée, celles qui étaient déjà là ne peuvent
+  // plus la remplacer (elles ne sont pas « apparues après »).
+  if (!s.lastShownAt && s.initial) {
+    const asked = windows.find((w) => BigInt(w.hwnd) === BigInt(s.initial!))
+    if (asked) return asked
+  }
   let best: { w: wm.WindowInfo; seen: number; game: boolean } | null = null
   for (const w of windows) {
     const h = BigInt(w.hwnd)
@@ -1200,8 +1399,16 @@ function keepHubAboveProgram(s: PanelSession): void {
   if (s.host !== 'hub') return
   const foreground = wm.getForegroundWindow()
   const pid = foreground !== null ? wm.getWindowPid(foreground) : 0
-  // (Pas de fenêtre au premier plan, ex. juste après une fermeture : on ne change rien)
-  if (foreground === null) return
+  // (Pas de fenêtre au premier plan, ex. juste après une fermeture : on ne change rien… sauf tant que la première
+  //  fenêtre se prépare : le hub doit être au-dessus AVANT qu'elle arrive. La main est justement « à personne »
+  //  à l'instant où le magasin la prend, et sa fenêtre se voyait alors nue jusqu'à la vérification suivante.)
+  if (foreground === null) {
+    if (s.covered && !s.ready && !s.hubTopmost) {
+      wm.setTopmost(hostHwnd(s), true)
+      s.hubTopmost = true
+    }
+    return
+  }
   // Gamer Room garde le dessus aussi :
   //  - tant que la première fenêtre se prépare (cachée derrière le hub) : en l'ouvrant, Windows donne d'abord la
   //    main à un programme intermédiaire (explorer.exe pour une appli du menu Démarrer), puis à la nouvelle
@@ -1211,6 +1418,7 @@ function keepHubAboveProgram(s: PanelSession): void {
     pid === process.pid ||
     s.programPids.has(pid) ||
     (s.covered && !s.ready) ||
+    s.summoned.has(BigInt(foreground)) ||
     s.candidates().some((w) => BigInt(w.hwnd) === BigInt(foreground))
   if (wanted === s.hubTopmost) return
   const hub = hostHwnd(s)
@@ -1242,7 +1450,7 @@ let escapeRegistered = false
 function updateEscapeShortcut(s: PanelSession | null): void {
   const wanted = !!s && s.canClose && inGamerRoom(s)
   if (wanted === escapeRegistered) return
-  if (wanted) escapeRegistered = globalShortcut.register('Escape', () => closeLauncherPanel())
+  if (wanted) escapeRegistered = globalShortcut.register('Escape', () => dismissLauncherPanel())
   else {
     globalShortcut.unregister('Escape')
     escapeRegistered = false
@@ -1317,11 +1525,259 @@ function maskTargetOf(s: PanelSession, w: wm.WindowInfo): MaskTarget {
 
 /** La fenêtre quitte le panneau : plus « toujours au-dessus » (rideau), rangée derrière ou laissée devant. */
 function releaseWindow(s: PanelSession, hwnd: wm.Hwnd, behind: boolean): void {
-  if (s.topmost === BigInt(hwnd)) s.topmost = null
+  const h = BigInt(hwnd)
+  if (s.topmost === h) s.topmost = null
+  const saved = s.placements.get(h)
+  s.placements.delete(h)
+  s.summoned.delete(h)
   if (!wm.isWindowShown(hwnd)) return
   wm.setTopmost(hwnd, false) // (plus « toujours au-dessus » : ni sur le rideau, ni sur le hub)
   if (behind) wm.sendToBack(hwnd)
   else wm.bringToFront(hwnd)
+  // Fenêtre empruntée : une fois derrière Gamer Room, elle retrouve la place et la taille que le joueur lui avait
+  // données (« Ouvrir à part » : elle reste devant, telle quelle)
+  if (saved && behind) {
+    console.log(`[launcher-panel] Fenêtre empruntée rendue (${exeLabel(wm.getWindowPid(hwnd))}), à sa place d'avant`)
+    wm.restoreWindowPlacement(hwnd, saved)
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------
+//  Fenêtres appelées par le programme montré (voir summonedWindows.ts)
+// ---------------------------------------------------------------------------------------------------------
+
+/** Nom du .exe d'un programme, pour le journal (jamais le titre d'une fenêtre empruntée : c'est l'onglet du joueur) */
+function exeLabel(pid: number): string {
+  const path = pathOf(pid)
+  return path ? path.slice(Math.max(path.lastIndexOf('\\'), path.lastIndexOf('/')) + 1) : `programme ${pid}`
+}
+
+function labelOf(s: PanelSession, w: wm.WindowInfo): string {
+  return s.borrowed.has(BigInt(w.hwnd)) ? `empruntée à ${exeLabel(w.pid)}` : `"${w.title}"`
+}
+
+/**
+ * Regarde si le programme montré vient d'appeler la fenêtre d'un autre programme (elle est alors empruntée), et
+ * si, pendant qu'on en montre une, le launcher a repris la main ou demande l'attention (on y revient).
+ */
+function watchSummons(s: PanelSession, own: wm.WindowInfo[]): void {
+  const ownSet = new Set(own.map((w) => BigInt(w.hwnd)))
+  const foreground = wm.getForegroundWindow()
+  const fg = foreground !== null ? BigInt(foreground) : null
+  // (Une fenêtre dont le joueur est revenu peut être rappelée plus tard, une fois qu'elle a perdu la main)
+  for (const h of [...s.dismissed]) if (h !== fg) s.dismissed.delete(h)
+
+  const current = s.current ? BigInt(s.current.hwnd) : null
+  // Le joueur est « dans Gamer Room » : la main est à Gamer Room, à une fenêtre du programme montré, ou à personne
+  const wasInside = s.wasInside
+  s.wasInside =
+    fg === null || fg === current || ownSet.has(fg) || s.summoned.has(fg) || wm.getWindowPid(foreground!) === process.pid
+  if (current !== null && s.summoned.has(current)) {
+    const back =
+      own.find((w) => BigInt(w.hwnd) === fg) ?? own.find((w) => flashedSince(w.hwnd, Math.max(s.lastShownAt, s.flashesAfter)))
+    if (back) {
+      console.log(`[launcher-panel] ${s.store} a repris la main ("${back.title}") : retour à sa fenêtre`)
+      leaveSummoned(s, back.hwnd, false)
+    }
+    return
+  }
+  // (Pas pendant un fondu, ni si le joueur est parti dans un autre programme : on ne lui prend pas ses fenêtres)
+  if (s.recovering || s.revealing || !wasInside) return
+  const found = findSummonedWindow({
+    since: s.openedAt,
+    flashesAfter: s.flashesAfter,
+    skip: (h) => ownSet.has(h) || s.summoned.has(h) || s.dismissed.has(h),
+    pathOf: (pid) => pathOf(pid),
+    foreground: true
+  })
+  if (found && summon(s, found.hwnd, found.why)) s.wasInside = true
+}
+
+/** Après le retour d'une fenêtre appelée, ses clignotements ne comptent pas pendant ce temps (ms) */
+const AFTER_LEAVING_MS = 2_500
+
+/** Emprunte une fenêtre appelée : sa place est retenue, et elle compte comme la fenêtre la plus récente du panneau. */
+function summon(s: PanelSession, hwnd: wm.Hwnd, why: 'main' | 'clignote' | 'attendue' | 'page' | 'lancement'): boolean {
+  const h = BigInt(hwnd)
+  const saved = wm.saveWindowPlacement(hwnd)
+  if (!saved) return false
+  if (!s.placements.has(h)) s.placements.set(h, saved)
+  if (saved.minimized) wm.restoreWithoutFocus(hwnd)
+  forgetFlash(hwnd) // (le joueur va la voir : un clignotement plus tard sera un NOUVEL appel)
+  s.summoned.add(h)
+  s.borrowed.add(h)
+  s.firstSeen.set(h, Date.now())
+  if (s.current && !s.summoned.has(BigInt(s.current.hwnd))) s.beforeSummon = BigInt(s.current.hwnd)
+  s.lastChange = Date.now()
+  const reason =
+    why === 'main' ? 'elle a pris la main'
+    : why === 'clignote' ? "elle demande l'attention"
+    : why === 'attendue' ? 'page ouverte par Gamer Room'
+    : why === 'page' ? 'une page est arrivée dans le navigateur'
+    : 'pendant le lancement'
+  console.log(`[launcher-panel] Fenêtre de ${exeLabel(wm.getWindowPid(hwnd))} appelée par ${s.store} (${reason}) : empruntée pour le panneau`)
+  return true
+}
+
+/** Les fenêtres du programme, plus les fenêtres empruntées encore affichées. */
+function withSummoned(s: PanelSession, own: wm.WindowInfo[]): wm.WindowInfo[] {
+  if (s.summoned.size === 0) return own
+  const list = [...own]
+  const current = s.current ? BigInt(s.current.hwnd) : null
+  for (const h of [...s.summoned]) {
+    if (own.some((w) => BigInt(w.hwnd) === h)) continue // (déjà dans la liste)
+    if (!wm.isWindowShown(h) || wm.isMinimized(h)) {
+      // (Fermée ou réduite par le joueur. Celle montrée : voir tick, étape 0 bis)
+      if (h !== current) {
+        s.summoned.delete(h)
+        s.placements.delete(h)
+      }
+      continue
+    }
+    list.push(wm.getWindowInfo(h))
+  }
+  return list
+}
+
+/**
+ * On quitte la fenêtre appelée qui est montrée. `backTo` : la fenêtre du launcher à remontrer (sinon celle d'avant).
+ * `byPlayer` : le joueur l'a demandé (B, Échap, « Fermer ») ; s'il n'y a pas de launcher à remontrer, le panneau se ferme.
+ */
+function leaveSummoned(s: PanelSession, backTo: wm.Hwnd | null, byPlayer: boolean): void {
+  const cur = s.current
+  if (!cur) return
+  const h = BigInt(cur.hwnd)
+  s.summoned.delete(h)
+  s.dismissed.add(h)
+  // Une fenêtre qu'on range « demande » parfois encore l'attention un instant : ces clignotements-là ne sont pas
+  // un nouvel appel (sinon elle revenait toute seule, juste après Échap)
+  forgetFlash(cur.hwnd)
+  s.flashesAfter = Date.now() + AFTER_LEAVING_MS
+  const target = backTo !== null ? BigInt(backTo) : s.beforeSummon
+  s.beforeSummon = null
+  const targetShown = target !== null && wm.isWindowShown(target) && !wm.isMinimized(target)
+  // « La plus récente » : c'est elle que pickWindow choisit, et le changement se fait en fondu (tick, étape 2)
+  if (targetShown) s.firstSeen.set(target, Date.now())
+  const stillShown = wm.isWindowShown(cur.hwnd) && !wm.isMinimized(cur.hwnd)
+  // La fenêtre appelée a la main : Gamer Room la reprend (sinon il croirait que le joueur est parti dans le navigateur)
+  const foreground = wm.getForegroundWindow()
+  if (foreground !== null && BigInt(foreground) === h) {
+    if (s.host === 'hub') bringHubToFront()
+    else bringCurtainToFront()
+  }
+  if (stillShown && targetShown) return
+  if (byPlayer && !targetShown) return closeLauncherPanel()
+  // Plus de fenêtre appelée (fermée), ou pas de launcher à remontrer : on attend la suite
+  if (stillShown) {
+    void coverThenRelease(s, cur.hwnd)
+  } else {
+    s.placements.delete(h)
+  }
+  s.current = null
+  s.expected = null
+  s.waitingSince = Date.now()
+  s.waitLimit = Math.max(s.waitNext, 3_000)
+  sendState(s)
+  if (!stillShown) recover(s)
+}
+
+/** Le masque recouvre la fenêtre (fondu), puis elle est rendue : rien ne disparaît d'un coup. */
+async function coverThenRelease(s: PanelSession, hwnd: wm.Hwnd): Promise<void> {
+  if (s.host === 'hub' && !s.covered) {
+    s.covered = true
+    s.coveredSince = Date.now()
+    s.recovering = true
+    sendState(s)
+    await coverPanelWindow()
+    hidePanelMask()
+    s.recovering = false
+  }
+  releaseWindow(s, hwnd, true)
+}
+
+/** Voir setDismissGuard */
+let dismissGuard: (() => boolean) | null = null
+
+/**
+ * Donne une fonction appelée AVANT de fermer : si elle renvoie vrai, elle a « consommé » la fermeture (elle a annulé
+ * une question affichée sous la fenêtre, panelGamepad.ts) et le panneau reste ouvert.
+ */
+export function setDismissGuard(guard: () => boolean): void {
+  dismissGuard = guard
+}
+
+/**
+ * Le joueur ferme (B, Échap, « Fermer », clic à côté). Devant une fenêtre APPELÉE, on revient d'abord à la fenêtre
+ * du launcher qui l'a appelée (elle est rendue, pas fermée) ; sinon le panneau se ferme.
+ */
+export function dismissLauncherPanel(): void {
+  const s = session
+  if (!s) return
+  // Une question de Gamer Room est affichée (« Où sont tes mails ? ») : Échap l'annule, le panneau reste
+  if (dismissGuard?.()) return
+  if (s.current && s.summoned.has(BigInt(s.current.hwnd))) {
+    console.log('[launcher-panel] Le joueur quitte la fenêtre appelée')
+    return leaveSummoned(s, null, true)
+  }
+  closeLauncherPanel()
+}
+
+/** La grande fenêtre du launcher s'est fermée toute seule : temps laissé avant de fermer le panneau (ms) */
+const MAIN_WINDOW_GONE_MS = 6_000
+/** Combien de temps on attend au plus la nouvelle fenêtre d'un launcher qui redémarre (ms) */
+const RESTART_MAX_MS = 5 * 60_000
+
+/**
+ * Le launcher est-il en train de REDÉMARRER (il se met à jour) ? Sa fenêtre vient de se fermer toute seule, son
+ * programme s'est ARRÊTÉ, et un programme du même launcher tourne : le même .exe relancé, ou (hub) un programme qu'il
+ * a démarré depuis l'ouverture du panneau (son outil de mise à jour).
+ * Le panneau reste alors ouvert (« … redémarre ») jusqu'à sa nouvelle fenêtre, au lieu de se fermer au bout de 2 s
+ * en laissant le joueur sans nouvelles. Rien de propre à un launcher : seulement ces signes.
+ * Pas quand la fenêtre se ferme simplement (« Annuler », croix, « Installer » de Steam) : son programme continue.
+ */
+function storeIsRestarting(s: PanelSession): boolean {
+  const gone = s.gone
+  if (!gone || s.closeWhenGone || s.installStarted) return false
+  const now = Date.now()
+  if (now - gone.at > RESTART_MAX_MS) return false
+  if (now - s.processesCheckedAt < 700) return s.restartingSince !== 0
+  s.processesCheckedAt = now
+  const processes = wm.snapshotProcesses()
+  // Son programme tourne toujours : il a juste fermé sa fenêtre (« Annuler », « Installer » de Steam…)
+  const stillRunning = processes.has(gone.pid) && (pathOfFresh(gone.pid) ?? '').toLowerCase() === gone.exe
+  let restarting = false
+  if (!stillRunning) {
+    // Le même .exe relancé (nouveau numéro de programme) ?
+    restarting = [...processes.keys()].some(
+      (pid) => pid !== gone.pid && pid !== process.pid && !s.programPids.has(pid) && s.programExes.has((pathOfFresh(pid) ?? '').toLowerCase())
+    )
+    // Hub : ou un programme qu'il a démarré depuis l'ouverture du panneau (son outil de mise à jour) ? Pas pendant
+    // un lancement : le programme démarré par le launcher, c'est le JEU.
+    if (!restarting && s.host === 'hub') {
+      for (const root of s.programPids) {
+        const family = wm.getProcessTree(root, processes, s.openedAt)
+        family.delete(root)
+        if ([...family].some((pid) => !s.programPids.has(pid))) restarting = true
+      }
+    }
+  }
+  if (restarting && !s.restartingSince) {
+    s.restartingSince = now
+    console.log(`[launcher-panel] ${s.store} redémarre (mise à jour ?) : le panneau attend sa nouvelle fenêtre`)
+    sendState(s)
+  } else if (!restarting && s.restartingSince) {
+    s.restartingSince = 0
+    console.log(`[launcher-panel] ${s.store} ne redémarre plus`)
+    sendState(s)
+  }
+  return restarting
+}
+
+/** Chemin du .exe d'un programme, relu à chaque fois (pathOf le garde en mémoire : faux si le numéro a été réutilisé). */
+function pathOfFresh(pid: number): string | null {
+  const path = wm.getProcessPath(pid)
+  exeOf.set(pid, path)
+  return path
 }
 
 /** « Installer » vient d'être cliqué : le rideau se met en place, le panneau va s'ouvrir */
@@ -1355,10 +1811,18 @@ function minimizeIfStillOpen(hwnd: bigint): void {
  * Epic EMPILE ses boîtes « Installer » : une boîte d'avant (« Installer » cliqué pour un autre jeu, panneau
  * fermé sans réponse) réapparaît quand on annule celle du dessus. Après chaque clic, on regarde de nouveau
  * et on annule la suivante, jusqu'à MAX_EPIC_DIALOGS fois. Renvoie le nombre de clics.
+ *
+ * Il arrive que « Annuler » n'obéisse pas du tout (vu chez Isaac, Epic en attente de sa propre mise à jour : 30
+ * clics normaux à la souris, panneau ouvert, sans effet). On s'arrête donc après EPIC_USELESS_CLICKS clics qui
+ * n'ont RIEN changé à l'image : avant, les 10 clics duraient 8 s, pendant lesquelles le clavier était à la
+ * fenêtre invisible d'Epic (les touches du joueur n'arrivaient plus au hub).
  */
 const MAX_EPIC_DIALOGS = 10
+const EPIC_USELESS_CLICKS = 2
 async function cancelEpicDialogs(hwnd: wm.Hwnd): Promise<number> {
   let clicks = 0
+  let lastLook = ''
+  let useless = 0
   // Le joueur ne doit RIEN voir (comme avec Steam) : la fenêtre d'Epic devient invisible (elle reçoit
   // toujours les clics, voir wm.setWindowInvisible), la souris aussi le temps d'aller cliquer (curseur
   // transparent, comme à la manette), et elle revient ensuite où elle était. Sinon on voyait la souris aller
@@ -1381,13 +1845,15 @@ async function cancelEpicDialogs(hwnd: wm.Hwnd): Promise<number> {
     while (clicks < MAX_EPIC_DIALOGS && wm.isWindowShown(hwnd)) {
       const point = findEpicCancel(hwnd)
       if (!point) break
-      const r = wm.getWindowScreenRect(hwnd)
-      const fg = wm.getForegroundWindow()
-      console.log(
-        `[launcher-panel] Epic : clic sur « Annuler » de sa boîte « Installer » (en cachette) — DEBUG fenêtre ` +
-          `${r.left},${r.top} ${r.right - r.left}x${r.bottom - r.top}, clic ${point.x},${point.y}, ` +
-          `main à Epic : ${fg !== null && BigInt(fg) === BigInt(hwnd)}`
-      )
+      // La même image qu'avant le clic précédent : il n'a rien fait (ou une boîte identique était dessous)
+      if (clicks > 0 && point.look === lastLook) useless++
+      else useless = 0
+      if (useless >= EPIC_USELESS_CLICKS) {
+        console.log(`[launcher-panel] Epic : « Annuler » n'obéit pas (${clicks} clics sans effet), on n'insiste pas`)
+        break
+      }
+      lastLook = point.look
+      console.log('[launcher-panel] Epic : clic sur « Annuler » de sa boîte « Installer » (en cachette)')
       // Comme une vraie main : la souris arrive sur le bouton, puis on l'enfonce, puis on le relâche. Epic
       // ignore un clic « téléporté » (souris posée et bouton cliqué au même instant), et les clics envoyés
       // par message (PostMessage) : il lui faut la vraie souris.
@@ -1438,13 +1904,24 @@ async function clickInvisibly(
  * Où cliquer sur « Annuler » d'Epic (pixels de l'écran), ou null s'il n'y a pas de boîte « Installer ». On
  * photographie la fenêtre elle-même (wm.captureWindow) : ça marche même quand elle est invisible.
  */
-function findEpicCancel(hwnd: wm.Hwnd): { x: number; y: number } | null {
+function findEpicCancel(hwnd: wm.Hwnd): { x: number; y: number; look: string } | null {
   const rect = wm.getWindowScreenRect(hwnd)
   const image = wm.captureWindow(hwnd)
   if (!image) return null
   const scale = screen.getDisplayNearestPoint(screen.screenToDipPoint({ x: rect.left, y: rect.top })).scaleFactor || 1
   const point = findEpicCancelButton(image, scale)
-  return point ? { x: rect.left + point.x, y: rect.top + point.y } : null
+  if (!point) return null
+  // « L'allure » de la boîte : un résumé de l'image au-dessus des boutons (titre, dossier d'installation). Deux
+  // photos de la même boîte donnent le même résumé ; la boîte d'un autre jeu, un autre.
+  let look = 0
+  const rows = Math.max(0, Math.min(image.height, Math.round(point.y - 20 * scale)))
+  for (let y = 0; y < rows; y += 4) {
+    for (let x = 0; x < image.width; x += 4) {
+      const i = (y * image.width + x) * 4
+      look = (Math.imul(look, 31) + image.pixels[i] + image.pixels[i + 1] * 3 + image.pixels[i + 2] * 7) | 0
+    }
+  }
+  return { x: rect.left + point.x, y: rect.top + point.y, look: `${image.width}x${image.height}:${look}` }
 }
 
 /** Peut-on cliquer dans la fenêtre d'Epic montrée (visible, devant Gamer Room) ? */
@@ -1570,10 +2047,12 @@ function sendState(s: PanelSession): void {
     titleBar: s.current ? maskTitleBar(s.current.hwnd) : 0,
     shown: !!s.current && !s.covered,
     ready: s.ready,
-    snapshot: s.snapshot
+    snapshot: s.snapshot,
+    summoned: !!s.current && s.summoned.has(BigInt(s.current.hwnd)),
+    restarting: s.restartingSince !== 0
   })
 }
 
 function closedState(): LauncherPanelState {
-  return { open: false, title: '', store: '', canClose: true, canDetach: false, phase: 'waiting', width: 0, height: 0, frameTop: 0, titleBar: 0, shown: false, ready: false, snapshot: null }
+  return { open: false, title: '', store: '', canClose: true, canDetach: false, phase: 'waiting', width: 0, height: 0, frameTop: 0, titleBar: 0, shown: false, ready: false, snapshot: null, summoned: false, restarting: false }
 }

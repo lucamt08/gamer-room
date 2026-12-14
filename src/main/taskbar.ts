@@ -18,6 +18,7 @@ import { basename } from 'node:path'
 import * as wm from './windowManager'
 import { getHub, keepHubFullSize } from './hub'
 import { isGameRunning } from './gameLauncher'
+import { getCurtainWindow } from './curtain'
 
 // Windows nous prévient tout de suite (wm.watchForegroundAndTaskbar) ; la vérification régulière n'est qu'un
 // filet de sécurité (ex. le hub qui se cache ou réapparaît, sans changement de premier plan)
@@ -70,7 +71,9 @@ function update(): void {
   }
 
   const hub = getHub()
-  const inUse = (hub !== null && hub.isVisible() && !hub.isMinimized()) || isGameRunning()
+  // (rideau à l'écran : entre la fin d'une partie et le retour du hub, ni partie ni hub pendant une demi-seconde,
+  // et la barre des tâches sortait par-dessus « Retour à Gamer Room… »)
+  const inUse = (hub !== null && hub.isVisible() && !hub.isMinimized()) || isGameRunning() || getCurtainWindow() !== null
   wm.setTaskbarVisible(!inUse || revealed)
   // Le hub couvre tout l'écran, même quand une autre fenêtre a la main (voir keepHubFullSize)
   keepHubFullSize()

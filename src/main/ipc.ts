@@ -5,7 +5,7 @@ import { app, BrowserWindow, dialog, ipcMain, shell, type IpcMainInvokeEvent } f
 import type { GameArt, GameExtras, GameInfo, GamePatch, NewsFeed, PanelSlot, RadioStation, Settings } from '@shared/types'
 import { getNews } from './news/news'
 import { closeNewsReader, newsReaderBack, openNewsReader, scrollNewsReader, setNewsReaderSlot } from './news/newsReader'
-import { closeLauncherPanel, openAppPanel, openInstallPanel, openStorePagePanel, setLauncherPanelSlot } from './launcherEmbed'
+import { closeLauncherPanel, dismissLauncherPanel, openAppPanel, openInstallPanel, openStorePagePanel, setLauncherPanelSlot } from './launcherEmbed'
 import {
   findMediaApp,
   forgetStartApps,
@@ -33,6 +33,8 @@ import { getInstallProgress, installGame } from './steamInstalls'
 import { addPcGames, listPcGames } from './pcGames/pcGames'
 import { updateGameSizes } from './gameSizes'
 import { getSettings, saveSettings } from './settings'
+import { isMailUrl } from '@shared/mailProviders'
+import { openPanelMail } from './panelMail'
 import { findSteamExe, listSteamGames } from './steamLibrary'
 import { registerKillShortcut } from './shortcuts'
 import { checkForUpdates, downloadUpdate, installUpdate } from './updater'
@@ -173,10 +175,11 @@ export function registerIpcHandlers(): void {
     const ok = [slot?.x, slot?.y, slot?.width, slot?.height].every((n) => typeof n === 'number' && Number.isFinite(n))
     if (ok && slot.width > 0 && slot.height > 0) setLauncherPanelSlot(slot)
   })
-  ipcMain.handle(IPC.launcherPanelClose, (_event, detach: boolean) => closeLauncherPanel(detach !== true))
+  ipcMain.handle(IPC.launcherPanelClose, (_event, detach: boolean) => (detach === true ? closeLauncherPanel(false) : dismissLauncherPanel()))
   ipcMain.handle(IPC.launcherPanelPress, (_event, index: number) => {
     if (Number.isInteger(index)) void pressPanelButton(index)
   })
+  ipcMain.handle(IPC.launcherPanelMail, () => openPanelMail())
 
   // Panneau de détails : fiche du jeu (page Steam ou Wikipédia, en cache) + succès Steam (voir gameInfo.ts)
   ipcMain.handle(IPC.gameInfo, async (_event, id: string): Promise<GameInfo> => {
@@ -210,6 +213,13 @@ export function registerIpcHandlers(): void {
       if (!registerKillShortcut(patch.killShortcut)) {
         registerKillShortcut(getSettings().killShortcut) // on remet l'ancien
         throw new Error(`Raccourci "${patch.killShortcut}" invalide ou déjà utilisé par une autre appli.`)
+      }
+    }
+    // Messagerie du bouton « Mes mails » : seulement une vraie adresse de site (ou rien)
+    if (patch.mailUrl !== undefined) {
+      patch.mailUrl = patch.mailUrl.trim()
+      if (patch.mailUrl && !isMailUrl(patch.mailUrl)) {
+        throw new Error('L\'adresse de ta messagerie doit être une adresse de site qui commence par https://')
       }
     }
     const keyChanged =

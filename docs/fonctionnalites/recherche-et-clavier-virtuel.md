@@ -10,6 +10,7 @@ Damerau-Levenshtein
 [fuzzySearch.ts](../../src/shared/fuzzySearch.ts) ·
 [VirtualKeyboard.tsx](../../src/renderer/src/components/VirtualKeyboard.tsx) ·
 [virtualKeyboard.ts](../../src/renderer/src/input/virtualKeyboard.ts) ·
+[keyboardLayout.ts](../../src/shared/keyboardLayout.ts) ·
 [focusNav.ts](../../src/renderer/src/input/focusNav.ts) ·
 [Modal.tsx](../../src/renderer/src/components/Modal.tsx)
 
@@ -81,6 +82,10 @@ ligne seulement ; s'il n'y a rien, l'élément précédent / suivant.
   directement dans le champ, et `Échap` ferme le clavier virtuel.
 - **Le choix de la touche « Tab »** : dans une fenêtre, `Tab` garde son effet normal (champ suivant) ; LB / RB et
   `Page↑` / `Page↓` changent d'onglet.
+- **Écrire dans la fenêtre d'un autre programme** (page de connexion d'un launcher montrée dans le panneau) : ce
+  clavier-ci ne le peut pas, il écrit dans les champs de Gamer Room. C'est un deuxième clavier, avec les mêmes
+  touches ([keyboardLayout.ts](../../src/shared/keyboardLayout.ts)) et les mêmes boutons, qui « tape » comme un vrai
+  clavier : voir [Panneau des fenêtres](./panneau-des-fenetres.md) (« Écrire dans la fenêtre à la manette »).
 - **Les fenêtres de Windows** (choisir un .exe avec « + Ajouter », « + Dossier de jeux… ») ne se pilotent pas à la
   manette : ce ne sont pas des pages de Gamer Room.
 - Une fenêtre ouverte met maintenant le focus sur son premier élément de contenu, pas sur la croix ✕
