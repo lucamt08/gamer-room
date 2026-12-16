@@ -187,6 +187,10 @@ Publier une version (`main` est protégée, PR obligatoire) : sur une branche, `
 3. **Tester avant de commiter** : `npm run typecheck` + vérifier dans `npm run dev` que la fonctionnalité marche.
 4. Demander confirmation avant toute action irréversible ou visible par l'autre (push, merge, tag, release, suppression).
 5. Messages de commit en français, courts et clairs (« Ajoute… », « Corrige… »).
+6. **Robot testeur** (`scripts/robot/`, `docs/robot-testeur.md`) : il prend TOUT l'écran et dure de 1 à 12 min.
+   **Toujours demander l'accord du joueur dans le chat avant de le lancer** (dire ce qu'il va tester et combien de
+   temps, et que le PC ne doit plus servir), puis ajouter `--accord` à la commande (sans lui, le robot refuse).
+   Ne lancer que les scénarios utiles à la modification (`tester <filtre>`), pas toute la série par défaut.
 
 ## Points fragiles à connaître
 
