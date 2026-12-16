@@ -37,6 +37,8 @@ src/main/          Processus principal (Node). Un fichier = une responsabilité.
   curtain.ts         Rideau des transitions hub ↔ jeu (paintAck.ts : « c'est dessiné »)
   launcherEmbed.ts   Panneau qui montre la fenêtre d'un autre programme (panelGamepad.ts : la manette dedans ;
                      panelMask.ts : le masque arrondi posé dessus)
+  gamepads.ts        Manettes lues par le main : Xbox, PlayStation en HID (padRelay.ts : les PS envoyées à
+                     l'interface ; padMotion.ts : leur gyroscope)
   audioDevices.ts    Son de Windows (COM via koffi) : volume, sorties (hub + menu en jeu)
   cancelGuard.ts     Après « Annuler » : ferme le jeu si un magasin le démarre quand même (60 s)
   knownLaunchers.ts  Les .exe des launchers et des anti-triche (jamais « le jeu »)
@@ -272,6 +274,11 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   Overlay Steam au bouton PS avec Steam Input : aucun réglage connu ne l'empêche.
 - **Manettes** : avec Steam Input, Gamer Room ne voit souvent que la manette Xbox virtuelle de Steam. Dans l'interface,
   une manette peut apparaître deux fois : `useGamepad.ts` n'écoute que les manettes « standard » s'il y en a.
+  L'interface lit les manettes par `readGamepads()` (`relayedPads.ts`), JAMAIS `navigator.getGamepads()` directement :
+  une DualSense / DS4 en Bluetooth « mode complet » (gyroscope, après Steam ou un jeu) est invisible pour Chromium,
+  le main la relaie (`padRelay.ts`, `docs/decisions/0030-…`). Rôle d'un bouton : toujours `actionFor(famille, bouton)`
+  (`padRemap.ts`, touches changées dans « Mes manettes »), jamais un numéro de bouton en dur ; « Valider » et « Retour »
+  restent toujours sur un bouton (`docs/fonctionnalites/mes-manettes.md`).
 - **Riot** (`docs/decisions/0005-…`) : lancement seulement par `riotLaunch.ts` (lockfile du Riot Client +
   `POST /product-launcher/v1/products/<produit>/patchlines/<version>`). Ne JAMAIS rien utiliser d'autre de cette
   interface (rien qui touche au compte). **Epic** : pas de temps de jeu sur le PC ; ses jeux installés
@@ -295,7 +302,8 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
 - **DA de test** (`docs/fonctionnalites/da-cinema-et-pop.md`) : `AppConsole.tsx` sert à trois DA (`variant` :
   « Nouvelle DA », « Cinéma », « Pop ») : tout changement s'y vérifie dans les trois. Les styles d'une DA commencent
   toujours par `.da-<nom>`. Inspirées de menus de consoles, JAMAIS copiées : aucun logo, icône, police ni son
-  d'origine, les sons sont calculés (`home/synth.ts`, `docs/decisions/0024-…`). Animation avec délai sur un élément
+  d'origine, les sons sont calculés (`home/synth.ts`, `docs/decisions/0024-…`). Seule exception : les logos Xbox / PS / Home
+  sur les DESSINS des manettes (`controllers/art/`), pour reconnaître le matériel (choix d'Isaac, 16/12/2026). Animation avec délai sur un élément
   qui doit pouvoir s'effacer ensuite : `backwards`, jamais `both`.
   La DA et son fond = deux classes sur `<html>` (`da-…`, `bg-…`, `theme/look.ts`), notées dans `localStorage` pour le
   RIDEAU (autre fenêtre) : jamais de lave dans une DA de test, écran de chargement `DaLoadingScreen.tsx`, à vérifier

@@ -19,6 +19,9 @@ export const DEFAULT_SETTINGS: Settings = {
   gameFolders: [], // dossiers de jeux choisis à la main (en plus des dossiers habituels comme D:\Games)
   guideButton: true, // bouton Guide / PS : ouvrir Gamer Room, appui long en jeu = menu sur le côté
   guideButtonPriority: true, // ce bouton n'ouvre plus la Xbox Game Bar ni Steam tant que Gamer Room tourne
+  gyroKeyboard: true, // clavier virtuel : viser les touches avec le gyroscope d'une manette PlayStation
+  gyroSensitivity: 5, // sensibilité de ce gyroscope (1 à 9)
+  padRemap: {}, // touches changées dans le menu « Mes manettes » (aucune au départ)
   libraries: DEFAULT_LIBRARIES, // onglets au-dessus de l'étagère (voir shared/libraries.ts)
   palette: 'braise', // couleurs de l'interface et de la lampe à lave (voir renderer theme/palettes.ts)
   backgroundMotion: 'normal', // lampe à lave : 'normal', 'slow' (ralenti) ou 'still' (fixe)

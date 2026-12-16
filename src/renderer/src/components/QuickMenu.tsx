@@ -27,6 +27,7 @@ const ITEMS: Record<MenuItem, { label: string; icon: ReactNode; danger?: boolean
   grid: { label: "Vue d'ensemble", icon: '▦', hint: "Voir beaucoup de jeux d'un coup (LT / RT à la manette, touche Z, Ctrl + molette)" },
   manage: { label: 'Gérer la bibliothèque', icon: '☰', hint: "Supprimer plusieurs jeux d'un coup" },
   sound: { label: 'Son', icon: ICON_SOUND, hint: 'Volume et sortie (casque, enceintes, écran…)' },
+  controllers: { label: 'Mes manettes', icon: '🎮', hint: 'Voir ta manette (le bon modèle) et changer ce que fait chaque bouton dans Gamer Room' },
   settings: { label: 'Paramètres', icon: '⚙' },
   kill: { label: 'Forcer la fermeture du jeu', icon: '✕', danger: true }
 }

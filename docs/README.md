@@ -42,6 +42,8 @@ La **recherche** (en haut, ou `Ctrl + K`) trouve une page avec un mot incomplet,
 - [Navigation : clavier, souris, manette](./fonctionnalites/navigation.md) : touches, molette, élan.
 - [Recherche et clavier virtuel](./fonctionnalites/recherche-et-clavier-virtuel.md) : chercher un jeu (même mal
   écrit), tous les menus à la manette.
+- [Mes manettes](./fonctionnalites/mes-manettes.md) : la manette dessinée (le bon modèle), ses boutons en direct,
+  changer ses touches.
 - [Panneau de détails](./fonctionnalites/panneau-de-details.md) : fiche du jeu, succès Steam.
 - [Gérer la bibliothèque](./fonctionnalites/gerer-la-bibliotheque.md) : Modifier, supprimer, doublons.
 - [Paramètres](./fonctionnalites/parametres.md)

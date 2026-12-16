@@ -3,12 +3,15 @@
 **Mots-clés :** touches, raccourcis clavier, boutons de la manette, Xbox, PlayStation, DualSense, molette,
 défilement, scroll, glisser, drag, élan, inertie, vitesse, accélération, flèches, Gamepad API, manette en double,
 LB, RB, LT, RT, gâchettes, Tab, stick droit, curseur caché, souris invisible, légende, aide des contrôles,
-icônes de boutons, menu rapide, bouton Menu, Start, Options, mode manette, lisibilité, contraste
+icônes de boutons, menu rapide, bouton Menu, Start, Options, mode manette, lisibilité, contraste,
+manette pas détectée, manette invisible, DualShock 4, Bluetooth, mode complet, rapport HID, relais des manettes
 
 **Fichiers :**
 [actions.ts](../../src/renderer/src/input/actions.ts) ·
 [useKeyboard.ts](../../src/renderer/src/input/useKeyboard.ts) ·
 [useGamepad.ts](../../src/renderer/src/input/useGamepad.ts) ·
+[relayedPads.ts](../../src/renderer/src/input/relayedPads.ts) ·
+[padRelay.ts](../../src/main/padRelay.ts) ·
 [pointerVisibility.ts](../../src/renderer/src/input/pointerVisibility.ts) ·
 [inputMode.ts](../../src/renderer/src/input/inputMode.ts) ·
 [ControlHints.tsx](../../src/renderer/src/components/ControlHints.tsx) ·
@@ -95,7 +98,9 @@ flowchart LR
 
 - **La manette** : Chromium ne prévient pas quand on appuie sur un bouton. [useGamepad.ts](../../src/renderer/src/input/useGamepad.ts)
   interroge donc les manettes environ 60 fois par seconde et repère les changements. Une direction maintenue se
-  répète après 350 ms, de plus en plus vite si l'accélération est activée.
+  répète après 350 ms, de plus en plus vite si l'accélération est activée. Les manettes ne sont jamais lues avec
+  `navigator.getGamepads()` directement, mais avec `readGamepads()` ([relayedPads.ts](../../src/renderer/src/input/relayedPads.ts)),
+  qui ajoute les manettes PlayStation lues par le processus principal (voir juste en dessous).
 - **Dans une fenêtre** (Modifier, Paramètres…) : [focusNav.ts](../../src/renderer/src/input/focusNav.ts) va à
   l'élément le plus proche dans la direction poussée (navigation spatiale) et « clique » sur celui qui a le focus.
   Sur un curseur ou une liste déroulante, gauche/droite changent sa valeur ; sur un champ de texte, A ouvre le
@@ -115,11 +120,49 @@ flowchart LR
 Les réglages de défilement (molette, glisser, manette, son) et leurs valeurs par défaut sont dans
 [scroll.ts](../../src/shared/scroll.ts).
 
+### Les manettes PlayStation passent par le processus principal
+
+L'interface (Chromium) lit les manettes avec la Gamepad API. Pour une DualSense ou une DualShock 4, ça ne suffit pas
+toujours, alors le **processus principal** les lit lui-même et les **relaie** à toutes les fenêtres de Gamer Room :
+
+```mermaid
+flowchart LR
+    PS["DualSense / DualShock 4"] --> GP["gamepads.ts + windowManager.ts<br/>(lecture HID)"]
+    GP --> RL["padRelay.ts<br/>canal IPC « sonyPads »"]
+    RL --> RP["relayedPads.ts<br/>readGamepads()"]
+    CH["Gamepad API de Chromium<br/>(Xbox, autres manettes)"] --> RP
+    RP --> UG["useGamepad.ts, écran de lancement…"]
+```
+
+- **Pourquoi ?** Une manette PlayStation envoie en continu des « rapports » (petits paquets de données, voir le
+  [glossaire](../glossaire.md#rapport-hid-et-mode-complet)). En Bluetooth, elle commence par des rapports « simples ».
+  Dès qu'un programme lui demande ses données d'étalonnage (Steam, un jeu comme Zelda, ou Gamer Room pour le
+  [gyroscope du clavier virtuel](./recherche-et-clavier-virtuel.md)), elle passe en rapports « complets »
+  (numéro 0x31 pour la DualSense, 0x11 pour la DualShock 4), avec le gyroscope. **Chromium ne les comprend pas** : la
+  manette disparaissait complètement du hub. Constaté le 16/12/2026 chez Isaac : après une partie de Zelda,
+  `navigator.getGamepads()` était vide alors que la manette envoyait bien ses appuis.
+- **Le processus principal**, lui, lisait déjà les manettes PlayStation en direct (pour le
+  [bouton PS](./bouton-xbox-ps-et-menu-en-jeu.md)), dans les deux « langues ».
+  [padRelay.ts](../../src/main/padRelay.ts) les envoie aux fenêtres environ 60 fois par seconde **seulement quand
+  quelque chose change** (sticks arrondis, pour ne pas envoyer chaque tremblement), et renvoie la liste chaque seconde
+  pour qu'une fenêtre tout juste ouverte la reçoive aussi.
+- Elles arrivent dans la disposition « standard » de la Gamepad API (type `RelayedPad` de
+  [types.ts](../../src/shared/types.ts) : 0 = Croix, 1 = Rond… comme une manette Xbox dans Chromium), avec en plus
+  Create / Share, L3, R3, le pavé tactile et les gâchettes progressives. Le reste de l'interface ne voit pas la
+  différence.
+- **Pas de double appui** : en USB, Chromium comprend la manette ET le main la relaie. Dès que le main en relaie au
+  moins une, `readGamepads()` ignore donc les manettes Sony de Chromium (celles dont le nom contient
+  « Vendor: 054c », le numéro de Sony).
+
+Pourquoi ce choix plutôt qu'un autre : [décision 0030](../decisions/0030-manettes-playstation-relayees-par-le-main.md).
+
 ## Pièges et choses à savoir
 
 - **Une manette qui compte double** : une manette PlayStation peut apparaître deux fois (lue directement + la
   manette Xbox « virtuelle » créée par Steam Input). `useGamepad.ts` n'écoute que les manettes de disposition
   « standard » quand il y en a.
+- **Toujours `readGamepads()`, jamais `navigator.getGamepads()`** dans un nouveau code de l'interface : sinon une
+  DualSense en Bluetooth passée en mode complet (après Steam ou un jeu) redevient invisible à cet endroit.
 - **Pas d'« Annuler » à la manette sur l'écran de chargement** : un appui par erreur sur B fermerait le jeu en plein
   démarrage (le bouton reste cliquable à la souris).
 - Pendant qu'on écrit dans une zone de texte, les touches du clavier ne déclenchent pas d'action.
@@ -130,4 +173,6 @@ Les réglages de défilement (molette, glisser, manette, son) et leurs valeurs p
 
 ## Pour aller plus loin
 
-- [L'étagère 3D](./etagere-3d.md) · [Paramètres](./parametres.md)
+- [L'étagère 3D](./etagere-3d.md) · [Paramètres](./parametres.md) ·
+  [Recherche et clavier virtuel](./recherche-et-clavier-virtuel.md) (gyroscope) ·
+  [Décision 0030 : manettes PlayStation relayées par le main](../decisions/0030-manettes-playstation-relayees-par-le-main.md)

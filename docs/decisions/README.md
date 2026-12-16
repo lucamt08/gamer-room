@@ -40,6 +40,7 @@ déjà faite.
 | [0027](./0027-amis-sans-serveur-par-nostr.md) | Amis et partie vocale sans serveur à nous : Nostr pour les messages, WebRTC pour la voix | 06/12/2026 |
 | [0028](./0028-robot-testeur-avec-de-faux-jeux.md) | Tester les lancements avec un robot, de faux jeux et un espion d'écran, plutôt qu'au cas par cas | 13/12/2026 |
 | [0029](./0029-emprunter-les-fenetres-appelees.md) | Emprunter la fenêtre qu'un launcher appelle (navigateur…) et la rendre, plutôt que la laisser passer devant | 13/12/2026 |
+| [0030](./0030-manettes-playstation-relayees-par-le-main.md) | Les manettes PlayStation lues par le processus principal et relayées à l'interface (Chromium ne comprend pas leur mode complet) | 16/12/2026 |
 
 *Les fiches 0001 à 0008 ont été reconstituées le 29/11/2026 à partir du code, de ses commentaires et de l'historique
 Git. Les « alternatives écartées » sont celles qu'on peut déduire du code : relisez-les et corrigez-les si vous vous

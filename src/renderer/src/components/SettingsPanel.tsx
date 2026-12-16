@@ -26,6 +26,8 @@ interface Props {
   onSaved: (settings: Settings) => void
   /** Onglet ouvert au départ (tuiles « Paramètres » de l'accueil). Absent = Général. */
   initialTab?: SettingsTab
+  /** Bouton « Mes manettes » de l'onglet Manette : ouvre la fenêtre de la manette dessinée (ControllerMenu.tsx). */
+  onOpenControllers?: () => void
 }
 
 export type SettingsTab = 'general' | 'appearance' | 'mouse' | 'gamepad' | 'libraries'
@@ -42,7 +44,7 @@ const TABS: { id: Tab; label: string }[] = [
 /** Valeur de la liste « Messagerie » pour « Une autre adresse… » (le joueur tape alors l'adresse) */
 const OTHER_MAIL = 'autre'
 
-const SettingsPanel = forwardRef<HTMLDivElement, Props>(function SettingsPanel({ onClose, onSaved, initialTab }, ref) {
+const SettingsPanel = forwardRef<HTMLDivElement, Props>(function SettingsPanel({ onClose, onSaved, initialTab, onOpenControllers }, ref) {
   const [settings, setSettings] = useState<Settings | null>(null)
   /** État de Flawless Widescreen, lu AVANT d'ouvrir la fenêtre : tout son contenu est là dès la première image. */
   const [fws, setFws] = useState<FwsStatus | null>(null)
@@ -314,6 +316,11 @@ const SettingsPanel = forwardRef<HTMLDivElement, Props>(function SettingsPanel({
 
         {tab === 'gamepad' && (
           <>
+            {onOpenControllers && (
+              <button type="button" className="btn" onClick={onOpenControllers}>
+                🎮 Mes manettes : voir ma manette et changer ses touches
+              </button>
+            )}
             <SettingSlider
               label="Vitesse de défilement"
               min={1}
@@ -331,6 +338,24 @@ const SettingsPanel = forwardRef<HTMLDivElement, Props>(function SettingsPanel({
               />
               Accélérer quand je maintiens la direction longtemps
             </label>
+            <label className="checkbox">
+              <input
+                type="checkbox"
+                checked={settings.gyroKeyboard}
+                onChange={(e) => update({ gyroKeyboard: e.target.checked })}
+              />
+              Clavier virtuel : viser les touches en bougeant la manette (gyroscope, manettes PlayStation)
+            </label>
+            <SettingSlider
+              label="Sensibilité du gyroscope"
+              min={1}
+              max={9}
+              value={settings.gyroSensitivity}
+              onChange={(gyroSensitivity) => update({ gyroSensitivity })}
+              valueText={settings.gyroSensitivity === 5 ? 'Moyen' : `${settings.gyroSensitivity} / 9`}
+              hint="5 = moyen : tourner la manette d'environ 30° traverse tout le clavier."
+              disabled={!settings.gyroKeyboard}
+            />
             <label className="checkbox">
               <input
                 type="checkbox"
