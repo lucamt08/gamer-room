@@ -1,6 +1,6 @@
 // Hub « nouvelle DA » (style console, réglage Apparence → Style du hub, voir main.tsx) : l'accueil (rangée de jeux
 // + sections), la page « Tous les jeux », la fiche du jeu, les fenêtres modales et la navigation (clavier + manette).
-// L'ancienne DA (étagère 3D, mur de jaquettes, menu rapide) est dans App.tsx.
+// L'ancienne DA (étagère 3D, mur de jaquettes, étages sous le carrousel) est dans App.tsx.
 //
 // Ce fichier sert à TROIS DA (`variant`) : la « Nouvelle DA » (home/), « Cinéma » (cinema/) et « Pop » (pop/).
 // Elles ont la même navigation et les mêmes fenêtres ; seuls changent l'accueil affiché (HOMES), le fond et les

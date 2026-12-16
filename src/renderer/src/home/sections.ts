@@ -26,6 +26,8 @@ export interface Tile {
   icon?: TileIconName
   /** Image (cartes des Nouveautés). Une tuile avec image est plus large. */
   image?: string | null
+  /** Quelques jaquettes (une bibliothèque, un jeu) : les étages du hub (floors/) les montrent en éventail. */
+  covers?: string[]
   /** Tuile éteinte (appli pas installée…) : elle marche quand même. */
   muted?: boolean
   run: () => void
@@ -37,6 +39,10 @@ export interface Section {
   tiles: Tile[]
   /** Texte à la place des tuiles quand il n'y en a pas (pas d'Internet…). */
   emptyText?: string
+  /** Résumé en quelques mots (« 2 jeux gratuits · 6 promos ») : à côté du titre de l'étage du hub (floors/). */
+  summary?: string
+  /** Encore plus court (« 2 gratuits ») : la pastille sur le raccourci du hub. */
+  badge?: string
 }
 
 /** Ce que les tuiles savent faire (fourni par App.tsx). */
@@ -66,6 +72,8 @@ export interface SectionActions {
 export interface LibrarySummary {
   label: string
   count: number
+  /** Ses premières jaquettes (adresses cover://), pour l'éventail des étages du hub. */
+  covers?: string[]
 }
 
 /** Nombre de cartes de chaque sorte dans « Nouveautés » (la dernière tuile ouvre tout). */
@@ -163,11 +171,20 @@ export function useHomeSections(
     if (news || newsFailed) {
       newsTiles.push({ id: 'all-news', label: 'Toutes les nouveautés', icon: 'news', run: () => actions.current.openNews() })
     }
+    // Résumé : les jeux gratuits tout de suite, puis les promos
+    const freeNow = news ? news.epicFree.filter((game) => game.startsAt === null || game.startsAt <= Date.now()).length : 0
+    const deals = news ? Math.min(NEWS_DEALS, news.steamDeals.length) : 0
     sections.push({
       id: 'news',
       label: 'Nouveautés',
       tiles: newsTiles,
-      emptyText: 'Chargement des nouveautés…'
+      emptyText: 'Chargement des nouveautés…',
+      summary: news
+        ? [freeNow && `${freeNow} jeu${freeNow > 1 ? 'x' : ''} gratuit${freeNow > 1 ? 's' : ''}`, deals && `${deals} promos`]
+            .filter(Boolean)
+            .join(' · ') || undefined
+        : undefined,
+      badge: freeNow ? `${freeNow} gratuit${freeNow > 1 ? 's' : ''}` : undefined
     })
 
     sections.push({
@@ -179,6 +196,7 @@ export function useHomeSections(
           label: library.label,
           sub: `${library.count} jeu${library.count > 1 ? 'x' : ''}`,
           icon: libraryIcon(index, library.label),
+          covers: library.covers,
           run: () => actions.current.openLibraryPage(index)
         })),
         { id: 'search', label: 'Rechercher un jeu', icon: 'search' as const, run: () => actions.current.openSearch() },

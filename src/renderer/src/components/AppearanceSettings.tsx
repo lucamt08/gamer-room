@@ -21,7 +21,7 @@ const MOTIONS: { id: Settings['backgroundMotion']; label: string; hint: string }
 ]
 
 const STYLES: { id: Settings['homeStyle']; label: string; hint: string }[] = [
-  { id: 'classic', label: 'Gamer Room (original)', hint: "L'étagère en 3D, son fond animé et le menu rapide." },
+  { id: 'classic', label: 'Gamer Room (original)', hint: "L'étagère en 3D, son fond animé et les étages en dessous." },
   { id: 'console', label: 'Nouvelle DA (test)', hint: 'Un accueil de console : jaquettes plates, sections, fiche en carte.' },
   {
     id: 'cinema',

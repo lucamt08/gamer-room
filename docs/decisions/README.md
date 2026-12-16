@@ -42,6 +42,9 @@ déjà faite.
 | [0029](./0029-emprunter-les-fenetres-appelees.md) | Emprunter la fenêtre qu'un launcher appelle (navigateur…) et la rendre, plutôt que la laisser passer devant | 13/12/2026 |
 | [0030](./0030-manettes-playstation-relayees-par-le-main.md) | Les manettes PlayStation lues par le processus principal et relayées à l'interface (Chromium ne comprend pas leur mode complet) | 16/12/2026 |
 | [0031](./0031-fonds-animes-interchangeables.md) | DA principale : plusieurs fonds animés au choix, un seul moteur, plutôt que remplacer la lampe à lave | 16/12/2026 |
+| [0032](./0032-hub-en-etages.md) | Des étages sous le carrousel (Raccourcis, Nouveautés…) au lieu du menu rapide en liste | 16/12/2026 |
+| [0033](./0033-confirmer-avant-de-lancer.md) | Un avant-lancement : A ouvre, un 2e A lance (plus de jeu lancé par erreur) | 16/12/2026 |
+| [0034](./0034-la-boite-devient-la-jaquette.md) | La boîte de l'étagère devient la jaquette de la fiche (une seule jaquette à l'écran) | 16/12/2026 |
 
 *Les fiches 0001 à 0008 ont été reconstituées le 29/11/2026 à partir du code, de ses commentaires et de l'historique
 Git. Les « alternatives écartées » sont celles qu'on peut déduire du code : relisez-les et corrigez-les si vous vous

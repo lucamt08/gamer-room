@@ -3,7 +3,7 @@
 **Mots-clés :** touches, raccourcis clavier, boutons de la manette, Xbox, PlayStation, DualSense, molette,
 défilement, scroll, glisser, drag, élan, inertie, vitesse, accélération, flèches, Gamepad API, manette en double,
 LB, RB, LT, RT, gâchettes, Tab, stick droit, curseur caché, souris invisible, légende, aide des contrôles,
-icônes de boutons, menu rapide, bouton Menu, Start, Options, mode manette, lisibilité, contraste,
+icônes de boutons, étages du hub, bouton Menu, Start, Options, mode manette, lisibilité, contraste,
 manette pas détectée, manette invisible, DualShock 4, Bluetooth, mode complet, rapport HID, relais des manettes
 
 **Fichiers :**
@@ -16,7 +16,7 @@ manette pas détectée, manette invisible, DualShock 4, Bluetooth, mode complet,
 [inputMode.ts](../../src/renderer/src/input/inputMode.ts) ·
 [ControlHints.tsx](../../src/renderer/src/components/ControlHints.tsx) ·
 [PadGlyph.tsx](../../src/renderer/src/components/PadGlyph.tsx) ·
-[QuickMenu.tsx](../../src/renderer/src/components/QuickMenu.tsx) ·
+[HubFloors.tsx](../../src/renderer/src/floors/HubFloors.tsx) ·
 [padMode.ts](../../src/main/padMode.ts) ·
 [focusNav.ts](../../src/renderer/src/input/focusNav.ts) ·
 [useWheelScroll.ts](../../src/renderer/src/input/useWheelScroll.ts) ·
@@ -35,7 +35,7 @@ le reste de l'interface ne réagit qu'à ces actions, sans savoir d'où elles vi
 | Action | Clavier | Manette Xbox | Manette PlayStation |
 | --- | --- | --- | --- |
 | Se déplacer | Flèches | Croix directionnelle / stick gauche | Croix directionnelle / stick gauche |
-| Confirmer (Jouer) | `Entrée` | A | Croix |
+| Confirmer (Jouer : 1er appui = [avant-lancement](./avant-lancement.md), 2e appui lance) | `Entrée` | A | Croix |
 | Retour / fermer | `Échap` | B | Rond |
 | Jaquette | `C` | X | Carré |
 | Modifier | `E` | Y | Triangle |
@@ -44,7 +44,7 @@ le reste de l'interface ne réagit qu'à ces actions, sans savoir d'où elles vi
 | Mur de jaquettes (dézoomer / rezoomer) | `Z` (ou `Ctrl` + molette) | LT / RT | L2 / R2 |
 | Lettre précédente / suivante (mur) | Taper la lettre | Stick droit haut / bas | Stick droit haut / bas |
 | Ajouter un jeu | `A` | — | — |
-| Menu rapide (Rechercher, Nouveautés, Paramètres…) | Clic sur « ☰ Menu » en haut à gauche | Menu ☰ (Start) | Options |
+| Étages du hub (Raccourcis, Nouveautés, Paramètres…) | `↓` deux fois, ou clic sur « ☰ Menu » en haut à gauche | Stick / croix vers le bas, ou Menu ☰ (Start) | Bas, ou Options |
 | Paramètres | `P` | Menu ☰ → Paramètres | Options → Paramètres |
 | Bouton « Menu » de la barre du haut | `↑` depuis l'étagère, puis `Entrée` | (caché : bouton Menu ☰) | (caché : bouton Menu ☰) |
 | Rechercher un jeu | `Ctrl+F` | Clic du stick gauche (L3) | L3 |
@@ -54,7 +54,7 @@ le reste de l'interface ne réagit qu'à ces actions, sans savoir d'où elles vi
 Les bibliothèques et le mur de jaquettes ont leur page : [Bibliothèques](./bibliotheques.md),
 [Mur de jaquettes](./mur-de-jaquettes.md).
 
-## Légende des contrôles et menu rapide
+## Légende des contrôles et étages du hub
 
 - **Une légende par appareil** ([inputMode.ts](../../src/renderer/src/input/inputMode.ts)) : un bouton de manette
   → on est « à la manette » ; la vraie souris ou une vraie touche → « au clavier ». La légende
@@ -65,21 +65,21 @@ Les bibliothèques et le mur de jaquettes ont leur page : [Bibliothèques](./bib
   dessine tout un groupe (4 boutons en losange, croix directionnelle, les deux sticks, boutons du dessus, boutons du
   milieu) et **allume** celui à presser. Le même dessin sert partout : hub, menu en jeu, panneau des fenêtres,
   clavier virtuel, Rechercher, lecteur d'articles.
-- **La barre du haut n'a qu'un bouton, « ☰ Menu »** (gros bouton de la couleur de la palette, à gauche, au-dessus du menu qui s'ouvre sur la gauche ; le bouton plein écran ⛶ reste seul à droite) : à la souris et au clavier, il ouvre le même **menu rapide**
-  que le bouton Menu de la manette. Plus de rangée de boutons éparpillés, et la même chose partout (décision
+- **La barre du haut n'a qu'un bouton, « ☰ Menu »** (gros bouton de la couleur de la palette, à gauche ; le bouton plein écran ⛶ reste seul à droite) : à la souris et au clavier, il descend dans les mêmes
+  **étages** que le bouton Menu de la manette. Plus de rangée de boutons éparpillés, et la même chose partout (décision
   [0019](../decisions/0019-menu-unique-a-la-souris.md)).
 - **À la manette, le hub se simplifie** : le bouton Menu du haut et Infos / Modifier / Jaquette s'effacent.
-  Tout passe par les boutons (voir le tableau) et par le **menu rapide** ([QuickMenu.tsx](../../src/renderer/src/components/QuickMenu.tsx)),
-  ouvert par le bouton Menu ☰ (ou « ☰ Menu » à la souris) : un panneau de verre à gauche avec Rechercher, Nouveautés, Ajouter, Jeux de ce PC,
-  Vue d'ensemble, Gérer, Son, Paramètres (et « Forcer la fermeture » pendant une partie). Haut / bas
-  pour choisir, A pour valider, B pour fermer. Ouvert à la souris, aucune ligne n'est allumée au départ ; un clic à côté
-  le referme. Dès qu'on reprend la souris, le bouton « ☰ Menu » réapparaît.
+  Tout passe par les boutons (voir le tableau) et par les **étages du hub** : un coup de stick vers le bas (ou le
+  bouton Menu ☰) fait remonter le carrousel et montre des rangées de tuiles (Raccourcis, Nouveautés, Bibliothèques,
+  Musique, Paramètres, et « Jeu en cours » pendant une partie). Voir [Les étages du hub](./etages-du-hub.md). Dès qu'on
+  reprend la souris, le bouton « ☰ Menu » réapparaît.
 - **Boutons sous le jeu** (Jouer, Infos, Modifier, Jaquette) : ils sont remontés (marge du bas d'environ 11 % de la
   hauteur de l'écran) pour ne pas être collés au bord.
 - **Lisibilité sur la lave** : la légende et les onglets des bibliothèques sont posés sur une pilule de verre sombre ;
   les petits textes (temps de jeu, nombre de jeux) sont plus clairs, avec un halo sombre.
 
-Pourquoi ce choix (et pas des onglets façon console) : [décision 0018](../decisions/0018-menu-rapide-a-la-manette.md).
+Pourquoi ce choix : [décision 0018](../decisions/0018-menu-rapide-a-la-manette.md) (icônes de boutons, légende) et
+[décision 0032](../decisions/0032-hub-en-etages.md) (les étages, qui remplacent le menu rapide).
 
 Le bouton **Xbox / PS** a un rôle à part (ouvrir le hub, menu en jeu) : voir
 [Bouton Xbox / PS et menu en jeu](./bouton-xbox-ps-et-menu-en-jeu.md).

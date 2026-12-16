@@ -24,9 +24,9 @@ Tout le hub s'utilise à la manette : la barre du haut (« haut » depuis l'éta
 
 ## Ce que voit le joueur
 
-- **Barre du haut** : elle n'a qu'un bouton « ☰ Menu ». Au clavier, `↑` depuis l'étagère y monte, `Entrée` ouvre le
-  menu rapide (Rechercher, + Ajouter, + Jeux de ce PC, Vue d'ensemble, Gérer, Paramètres…), `↓` ou
-  Échap redescendent. À la manette, il est caché : le bouton Menu ☰ ouvre le même menu. Dans le mur de jaquettes,
+- **Barre du haut** : elle n'a qu'un bouton « ☰ Menu ». Au clavier, `↑` depuis l'étagère y monte, `Entrée` descend dans
+  les [étages du hub](./etages-du-hub.md) (Raccourcis : Rechercher, Jeux de ce PC, Vue d'ensemble, Paramètres…), `↓` ou
+  Échap redescendent. À la manette, il est caché : le bouton Menu ☰ (ou le stick vers le bas) mène aux mêmes étages. Dans le mur de jaquettes,
   « haut » sur la première rangée monte aussi sur ce bouton.
 - **Dans les fenêtres** : la manette va à l'élément le plus proche dans la direction poussée (comme sur une
   console). A clique, coche une case ou ouvre le clavier virtuel sur un champ de texte. Gauche / droite changent

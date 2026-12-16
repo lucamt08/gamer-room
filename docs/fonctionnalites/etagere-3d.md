@@ -9,6 +9,7 @@ performances, ça rame, FPS, F3, carte graphique, son du défilement, clic
 **Fichiers :**
 [Shelf.tsx](../../src/renderer/src/components/Shelf.tsx) ·
 [ShelfScene.ts](../../src/renderer/src/shelf3d/ShelfScene.ts) ·
+[handoffMeasure.ts](../../src/renderer/src/shelf3d/handoffMeasure.ts) ·
 [textures.ts](../../src/renderer/src/shelf3d/textures.ts) ·
 [cardLight.ts](../../src/renderer/src/shelf3d/cardLight.ts) ·
 [FilmGrain.tsx](../../src/renderer/src/lava/FilmGrain.tsx) ·
@@ -100,6 +101,18 @@ flowchart LR
   `filmGrain` (settings.json) pose ou retire la classe `film-grain` sur `<html>` : sans elle, le calque est caché.
 
 Le pourquoi de ce choix : [décision 0026](../decisions/0026-etagere-et-lave-liees.md).
+
+- **Étages du hub** ([Les étages du hub](./etages-du-hub.md)) : quand on descend sous le carrousel, son cadre
+  remonte et rapetisse en CSS. `setDimmed` prévient l'étagère : elle replie ses cartes derrière celle du centre
+  (`fold`, une « vague » : chaque carte part de là où elle en est, une après l'autre en partant du centre, d'un seul
+  mouvement qui ralentit) et arrête la lueur dans la lave derrière la carte du centre. Animations réduites (réglage
+  de Windows) : pas de repli.
+- **Avant-lancement** ([L'avant-lancement](./avant-lancement.md)) : `setStaged` décale la boîte du centre à gauche
+  (un peu plus haut, plus grande, tournée vers ses infos) et écarte les autres cartes, avec la même sorte de vague.
+- **La boîte devient la jaquette de la fiche** ([Panneau de détails](./panneau-de-details.md)) : `snapshotSelected`
+  prend une photo de la boîte du centre telle qu'elle est dessinée (la scène redessinée avec elle seule, recopiée,
+  puis redessinée normalement), `setHandoffHidden` la cache sans arrêter de calculer sa place (sa photo vole, puis
+  revient en suivant sa vraie place), `setLiveSnapshot` reprend la photo à chaque image pendant le retour.
 
 ## Pièges et choses à savoir
 

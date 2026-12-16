@@ -1,0 +1,304 @@
+/* AVANT-LANCEMENT (LaunchStage.tsx) : A sur le carrousel. La boîte du jeu se décale à gauche (dans l'étagère 3D),
+   ce qu'il y a autour descend et s'efface, et les infos du jeu DESCENDENT d'en haut se poser à droite de la boîte
+   (l'inverse des étages du hub, qui arrivent par le bas).
+   Couleurs : celles de la palette (--accent, --accent-2, --glass-rgb, --text, --muted). Blanc et noir transparents
+   seulement pour les reflets et les ombres. Pas de flou sur tout l'écran (trop cher pendant que tout bouge). */
+
+/* --- Ce qui s'écarte : la barre du haut, les onglets des bibliothèques et le nom du jeu sous l'étagère descendent
+       un peu et s'effacent (on « monte » vers le jeu). Les cartes, elles, s'écartent dans l'étagère 3D. --- */
+.app .topbar,
+.app .library-tabs {
+  transition:
+    transform 0.7s var(--floor-ease-soft),
+    filter 0.6s var(--ease-soft),
+    opacity 0.45s var(--ease-soft);
+}
+.app.staging .topbar,
+.app.staging .library-tabs {
+  opacity: 0;
+  transform: translateY(3vh);
+  pointer-events: none;
+}
+.app.staging .details {
+  opacity: 0;
+  transform: translateY(8vh);
+  pointer-events: none;
+}
+/* La zone de l'étagère coupe net ce qui dépasse. Pendant l'avant-lancement, la boîte est plus grande et plus haute :
+   sa lueur et son reflet étaient coupés par un trait droit, en haut et en bas (16/12/2026). La coupe se fait donc avec
+   un clip-path (et plus overflow: hidden) : il peut s'ouvrir EN DOUCEUR (un overflow qui change se verrait d'un coup).
+   Fermé (inset(0)), il coupe exactement comme avant. (Transition : floors.css, avec celles du carrousel.) */
+.app .shelf-scroll {
+  overflow: visible;
+  clip-path: inset(0);
+}
+.app.staging .shelf-scroll {
+  clip-path: inset(-18vh -6vw -24vh -6vw);
+  /* (la boîte qui bouge ne prend pas les clics : un clic à côté des infos ramène aux jeux) */
+  pointer-events: none;
+}
+
+/* --- L'avant-lancement --- */
+.launch-stage {
+  position: fixed;
+  inset: 0;
+  /* au-dessus de l'étagère, sous la grande fiche du jeu (25) et les fenêtres (30) */
+  z-index: 20;
+  pointer-events: none;
+}
+
+/* Un voile léger sur les bords de l'écran : le regard va à la boîte et à ses infos */
+.launch-stage-backdrop {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+  background: radial-gradient(ellipse 80% 75% at 45% 48%, transparent 45%, rgba(var(--glass-rgb), 0.6) 100%);
+  animation: launch-stage-veil 0.8s var(--ease-soft) backwards;
+  transition: opacity 0.45s var(--ease-soft);
+}
+@keyframes launch-stage-veil {
+  from {
+    opacity: 0;
+  }
+}
+.launch-stage.is-leaving .launch-stage-backdrop {
+  opacity: 0;
+}
+
+/* Les infos : leur place exacte (juste à droite de la boîte) est posée par LaunchStage.tsx */
+.launch-stage-panel {
+  position: absolute;
+  left: 54vw;
+  top: 50%;
+  /* Une colonne, pas tout le reste de l'écran : un nom long passe à la ligne au lieu d'aller jusqu'au bord droit, où les
+     dernières cartes de la pile sont encore en train de partir quand les infos arrivent. */
+  max-width: 30vw;
+  transform: translateY(-50%);
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1.7vh;
+}
+
+/* Grande fiche ouverte par-dessus (Infos) : les infos s'effacent vite (la boîte devient la jaquette de la fiche) et
+   reviennent plus doucement quand la fiche se referme et que la jaquette retourne sur la boîte. (Pas de flou : le
+   verre de la fiche floute déjà tout ce qui est dessous) */
+.launch-stage-panel {
+  /* (transform aussi : A pendant que les infos s'en vont les rappelle, elles redescendent au lieu de sauter) */
+  transition:
+    opacity 0.5s var(--ease-soft) 0.12s,
+    transform 0.5s var(--floor-ease-soft);
+}
+.launch-stage.is-covered .launch-stage-panel {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease-out;
+}
+.launch-stage.is-covered .launch-stage-backdrop {
+  pointer-events: none;
+}
+
+/* Elles arrivent d'en haut, l'une après l'autre, avec la courbe « ressort » des étages (floors.css), seulement quand
+   leur place est LIBRE : la boîte, qui se décale à gauche, ne libère leur place qu'au bout de ~0,37 s (son ressort,
+   SETTLE dans ShelfScene.ts), et les cartes de droite sont sorties de leur bande à peu près au même moment. Avant
+   (16/12/2026), le titre arrivait à 0,18 s, par-dessus la boîte encore en route. */
+@keyframes launch-stage-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6vh);
+  }
+}
+.launch-stage-panel > * {
+  /* (`backwards` et pas `both` : rien ne reste figé une fois l'animation finie) */
+  animation: launch-stage-in 0.8s var(--floor-ease) backwards;
+}
+.launch-stage-panel > :nth-child(1) {
+  animation-delay: 0.36s;
+}
+.launch-stage-panel > :nth-child(2) {
+  animation-delay: 0.41s;
+}
+.launch-stage-panel > :nth-child(3) {
+  animation-delay: 0.47s;
+}
+.launch-stage-panel > :nth-child(4) {
+  animation-delay: 0.52s;
+}
+.launch-stage-panel > :nth-child(5) {
+  animation-delay: 0.58s;
+}
+
+/* B : les infos s'en vont TOUT DE SUITE et vite (0,16 s, en remontant un peu, d'où elles venaient), d'un seul bloc,
+   AVANT que quoi que ce soit revienne à leur place : la boîte attend un instant (STAGE_OUT_HOLD, ShelfScene.ts), le
+   nom du jeu sous l'étagère et la barre du haut attendent qu'elles soient parties (.stage-leaving plus bas).
+   Avant (16/12/2026), elles restaient presque entières 0,2 s, puis s'effaçaient pendant que le hub revenait dessous :
+   deux textes l'un sur l'autre. (Le bloc entier et pas chaque ligne : une ligne encore en train d'arriver s'efface
+   depuis là où elle en est, sans sauter.) */
+.launch-stage.is-leaving .launch-stage-panel {
+  opacity: 0;
+  transform: translateY(calc(-50% - 2.5vh));
+  transition:
+    opacity 0.16s cubic-bezier(0, 0, 0.4, 1),
+    transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+/* Ce qui revient avec le hub (barre du haut, onglets, nom du jeu sous l'étagère) attend que les infos soient parties.
+   (La classe reste le temps de la sortie ; l'enlever ensuite ne change pas un mouvement déjà parti.) */
+.app.stage-leaving .topbar,
+.app.stage-leaving .library-tabs,
+.app.stage-leaving .details {
+  transition-delay: 0.2s;
+}
+.launch-stage.is-leaving .launch-stage-panel,
+.launch-stage.is-launching,
+.launch-stage.is-launching * {
+  pointer-events: none;
+}
+
+/* Launcher + « Prêt à jouer » (avec un point qui respire) */
+.launch-stage-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.launch-stage-ready {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-size: clamp(11px, 1.35vh, 14px);
+  font-weight: 600;
+  letter-spacing: 0.26em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.launch-stage-ready::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 12px rgba(var(--accent-rgb), 0.9);
+  animation: launch-stage-breathe 2.4s ease-in-out infinite;
+}
+@keyframes launch-stage-breathe {
+  50% {
+    opacity: 0.45;
+    transform: scale(0.7);
+  }
+}
+
+.launch-stage-title {
+  margin: 0;
+  max-width: 100%;
+  font-size: clamp(30px, 6.4vh, 70px);
+  font-weight: 650;
+  line-height: 1.04;
+  letter-spacing: -0.015em;
+  color: var(--text);
+  text-shadow: 0 4px 30px rgba(0, 0, 0, 0.35);
+  overflow-wrap: anywhere;
+}
+
+/* Un trait de la couleur de la palette, qui se trace de gauche à droite */
+.launch-stage-rule {
+  width: min(26vw, 380px);
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--accent), var(--accent-2) 45%, rgba(var(--accent-rgb), 0));
+  transform-origin: 0 50%;
+}
+.launch-stage-panel > .launch-stage-rule {
+  animation-name: launch-stage-draw;
+  animation-timing-function: var(--ease-soft);
+}
+@keyframes launch-stage-draw {
+  from {
+    opacity: 0;
+    transform: scaleX(0);
+  }
+}
+
+.launch-stage-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.4vh 4.5vh;
+  margin: 0.4vh 0 0;
+}
+.launch-stage-fact {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5vh;
+}
+.launch-stage-fact dt {
+  font-size: clamp(10px, 1.25vh, 13px);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.launch-stage-fact dd {
+  margin: 0;
+  font-size: clamp(15px, 2.2vh, 22px);
+  font-weight: 500;
+  color: var(--text);
+}
+
+/* Les boutons : celui qui est choisi (manette, clavier, ou souris qui bouge dessus) s'allume */
+.launch-stage-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1.5vh;
+  margin-top: 2.6vh;
+}
+.launch-stage-play {
+  margin-right: 0;
+  font-size: 15px;
+}
+.launch-stage-play.is-focus {
+  transform: translateY(-2px) scale(1.04);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    inset 0 -1.5px 0 rgba(255, 255, 255, 0.75),
+    0 0 0 2px rgba(var(--accent-rgb), 0.85),
+    0 0 48px rgba(var(--accent-rgb), 0.5);
+}
+.launch-stage-play.is-focus .play-btn-icon {
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+}
+.launch-stage-btn {
+  padding: 13px 26px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  background: rgba(var(--glass-rgb), 0.38);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition:
+    transform 0.4s var(--floor-ease),
+    border-color 0.3s var(--ease-soft),
+    background 0.3s var(--ease-soft),
+    box-shadow 0.4s var(--ease-soft);
+}
+.launch-stage-btn.is-focus {
+  transform: translateY(-2px);
+  border-color: rgba(var(--accent-rgb), 0.85);
+  background: rgba(var(--accent-rgb), 0.18);
+  box-shadow: 0 0 30px rgba(var(--accent-rgb), 0.35);
+}
+.launch-stage-btn:active,
+.launch-stage-play:active {
+  transform: scale(0.96);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .launch-stage-backdrop,
+  .launch-stage-panel > *,
+  .launch-stage.is-leaving .launch-stage-panel > *,
+  .launch-stage-ready::before {
+    animation: none;
+  }
+}

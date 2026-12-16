@@ -24,8 +24,9 @@ changer ce que fait chaque bouton **dans Gamer Room**.
 
 ## Ce que voit le joueur
 
-- **Où la trouver** : Menu ☰ › « Mes manettes » (DA d'origine), tuile « Mes manettes » de l'accueil (Nouvelle DA,
-  Cinéma, Pop), ou le bouton en haut de Paramètres › Manette.
+- **Où la trouver** : tuile « Mes manettes » de l'étage Paramètres (DA d'origine : stick vers le bas ou Menu ☰,
+  voir [Les étages du hub](./etages-du-hub.md)) ou de l'accueil (Nouvelle DA, Cinéma, Pop), ou le bouton en haut de
+  Paramètres › Manette.
 - **Le dessin** : celui de la famille de la manette. Une manette d'une autre marque qui a les boutons d'une
   manette Xbox (ex. GameSir G7 Pro) est dessinée façon Xbox, avec son vrai nom écrit dessous et son type de
   connexion (USB ou Bluetooth).
@@ -33,7 +34,7 @@ changer ce que fait chaque bouton **dans Gamer Room**.
   et la ligne du bouton s'allume dans la liste.
 - **Plusieurs manettes** : un onglet par manette (LB / RB pour passer de l'une à l'autre).
 - **Changer une touche** : dans la liste, chaque bouton a une liste déroulante (gauche / droite à la manette) :
-  Valider, Retour, Menu rapide, Rechercher, Fiche du jeu… ou Rien. Le bouton choisi est mis en avant sur le dessin.
+  Valider, Retour, Menu (étages du hub), Rechercher, Fiche du jeu… ou Rien. Le bouton choisi est mis en avant sur le dessin.
   Un petit point devant son nom = il ne fait plus son rôle d'origine. « Remettre les touches d'origine » annule tout.
 - **Les légendes suivent** : si « Valider » est passé sur un autre bouton, les légendes en bas de l'écran
   dessinent CE bouton.

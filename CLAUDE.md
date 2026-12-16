@@ -50,7 +50,7 @@ src/main/          Processus principal (Node). Un fichier = une responsabilité.
   social/            « Partie vocale » : identité, amis (code à 6 chiffres : inviteCode.ts), messages par Nostr, parties à
                      plusieurs (party.ts), fenêtre cachée de la voix (WebRTC), notification en jeu (partyToast.ts)
 src/preload/       contextBridge → window.api (fonctions IPC explicites uniquement)
-src/renderer/      Interface React : App.tsx, components/, input/ (clavier + manette), shelf3d/ (étagère three.js), lava/ (fond animé au choix : lampe à lave, bulles, ondes, encre), theme/ (palettes)
+src/renderer/      Interface React : App.tsx, components/, input/ (clavier + manette), shelf3d/ (étagère three.js), floors/ (étages sous le carrousel), lava/ (fond animé au choix : lampe à lave, bulles, ondes, encre), theme/ (palettes)
 src/shared/        Types et règles communs au main et à l'interface (types.ts, ipc.ts, launch.ts, libraries.ts…)
 docs/              Doc pour les humains (VitePress) : fonctionnalites/, decisions/ (le « pourquoi »), glossaire.md
 scripts/docs-check.mjs  Pages de docs/ à relire pour des fichiers modifiés
@@ -71,8 +71,8 @@ exposition dans `preload/index.ts` → utilisation via `window.api.xxx()`.
 - Tout nouveau code Win32 va dans `windowManager.ts`.
 - **Légendes des contrôles** : toujours `ControlHints` (ou `ControlKey` dans un bouton) avec les deux versions,
   manette (`pad`, icône `PadGlyph`) et clavier (`keys`) ; seule celle de l'appareil utilisé s'affiche
-  (`inputMode.ts`). Jamais de « A », « B », « Croix » écrits en texte. À la manette, le hub passe par le menu
-  rapide (`QuickMenu.tsx`, bouton Menu ☰), `docs/decisions/0018-…`.
+  (`inputMode.ts`). Jamais de « A », « B », « Croix » écrits en texte. À la manette, le hub passe par les
+  étages sous le carrousel (`floors/`, stick vers le bas ou bouton Menu ☰), `docs/decisions/0032-…`.
 - **Couleurs** : jamais en dur. Elles viennent de la palette (`theme/palettes.ts`) via `var(--accent)`,
   `rgba(var(--accent-rgb), …)`, `rgba(var(--glass-rgb), …)`. Fenêtre ou menu = verre (`.glass`), ouverte depuis son
   bouton (`morph.ts`, déjà fait par `Modal.tsx`). Détails : `docs/fonctionnalites/apparence.md`.
@@ -303,6 +303,28 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   lueur du jeu choisi faite par la lave ; en fond « Fixe », prévenir la lave (`notifyLava`) quand la lueur change.
   Lumière volontairement DOUCE (plus forte = « discothèque ») ; grain commun (`FilmGrain.tsx`, option
   `filmGrain`) fixe et sans `mix-blend-mode` ; pas de lave DEVANT les cartes (essayée, refusée par Isaac).
+- **Fenêtres qui naissent de leur bouton** (`morph.ts`, `apparence.md`) : les fenêtres ouvertes = une LISTE, jamais un
+  compteur (en développement, StrictMode ouvre chaque fenêtre deux fois : hub resté assombri après la fermeture).
+- **Étages du hub** (`floors/`, `docs/fonctionnalites/etages-du-hub.md`) : leur contenu vient des sections
+  (`home/sections.ts`, une seule liste pour les deux accueils) ; seul le carrousel remonte (jamais la lave) ; pas de
+  `backdrop-filter` sur les tuiles. Jamais deux fichiers au même nom à la casse près (Windows les confond).
+  Tuile = carte (image), éventail (jaquettes) ou rond, jamais un grand carré vide. La souris ne choisit une tuile que
+  si elle BOUGE (`movementX`) : sinon une souris immobile vole le choix de la manette.
+- **Avant-lancement** (`LaunchStage.tsx`, `docs/fonctionnalites/avant-lancement.md`, `docs/decisions/0033-…`) : dans
+  l'accueil principal, A / Entrée sur le carrousel l'ouvre, un 2e A lance (pas avant 450 ms ; Entrée répétée ignorée).
+  Pendant une partie, A reprend le jeu sans lui. C'est la boîte 3D qui bouge (`ShelfScene.setStaged`) : JAMAIS de
+  copie de la jaquette qui vole par-dessus l'étagère (le raccord entre les deux se voit). La zone de l'étagère coupe
+  avec un `clip-path` (pas `overflow`), qui s'ouvre en douceur pendant l'avant-lancement. Cartes qui se replient /
+  s'écartent : une « vague » qui part de la valeur actuelle de chaque carte, sans rebond (un rebond par carte décalée
+  = tremblement). Rien ne démarre à pleine vitesse depuis une place visible (`SETTLE`, `LEAVE_EASE`) : sinon les
+  cartes disparaissent d'une image à l'autre. Un élément n'arrive que quand sa place est LIBRE ; un texte ne reste
+  jamais affiché sur le hub qui revient (il part d'abord, vite ; le hub attend : `STAGE_OUT_HOLD`, `stage-leaving`).
+- **Boîte ↔ jaquette de la fiche** (`coverHandoff.ts`, `docs/decisions/0034-…`) : JAMAIS deux jaquettes à l'écran.
+  La boîte est cachée (`setHandoffHidden`, pas `setSelectedHidden`) dans la MÊME tâche que sa photo apparaît
+  (`snapshotSelected`, photo du canvas, découpe et fondus de l'étagère compris) ; la copie de la jaquette est déformée
+  sur les 4 coins de la boîte (`quadWarp.ts`), jamais un fondu entre une boîte en perspective et une jaquette à plat
+  (deux logos). Tout ce qui referme la fiche rend la boîte (`release`). Infos ouvre la fiche PAR-DESSUS
+  l'avant-lancement ; B y ramène.
 - **Fond animé de la DA principale** (`lava/backgroundStyles.ts`, `docs/decisions/0031-…`) : un fond = seulement un
   dessin (shader) ; couleurs, lancement, lueur et étagère restent dans `LavaRenderer.ts`, communs à tous. Un nouveau
   dessin DOIT envahir l'écran quand `E` monte et finir au noir absolu quand `D` vaut 1 (`finish()` de

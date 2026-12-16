@@ -24,7 +24,7 @@ export const DEFAULT_BUTTON_ACTIONS: Partial<Record<number, NavAction>> = {
   6: 'zoomOut', // LT / L2 : dézoomer (mur de jaquettes)
   7: 'zoomIn', // RT / R2 : rezoomer (retour au carrousel)
   8: 'details', // View / Share : panneau de détails
-  9: 'menu', // Menu ☰ (Start / Options) : menu rapide (QuickMenu.tsx)
+  9: 'menu', // Menu ☰ (Start / Options) : étages du hub (floors/)
   10: 'search', // clic du stick gauche (L3) : Rechercher un jeu
   12: 'up',
   13: 'down',
@@ -47,7 +47,7 @@ export const ASSIGNABLE_ACTIONS: { action: NavAction | 'none'; label: string }[]
   { action: 'down', label: 'Bas' },
   { action: 'left', label: 'Gauche' },
   { action: 'right', label: 'Droite' },
-  { action: 'menu', label: 'Menu rapide' },
+  { action: 'menu', label: 'Menu (étages du hub)' },
   { action: 'details', label: 'Fiche du jeu' },
   { action: 'search', label: 'Rechercher un jeu' },
   { action: 'cover', label: 'Changer la jaquette' },

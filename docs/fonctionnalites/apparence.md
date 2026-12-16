@@ -241,6 +241,10 @@ l'animation pour se fermer.
   (lueurs, particules, grain) s'éteint : à 1, l'image est d'un noir absolu.
 - **En développement, React ouvre et ferme chaque fenêtre deux fois de suite** pour tester (StrictMode). `morph.ts`
   le détecte (la fenêtre est toujours dans la page) et ne joue pas l'animation en double.
+  Les fenêtres ouvertes sont rangées dans une **liste** (`openWindows`), pas comptées : avec un compteur, ce double
+  test comptait une fenêtre de trop, et le hub restait assombri et rétréci (`html.window-open`) après la fermeture de
+  la fenêtre, jusqu'au rechargement (vu le 16/12/2026 en `npm run dev` ; l'appli installée n'a pas ce double test).
+  Dans une liste, une fenêtre ajoutée deux fois n'y est qu'une fois.
 - **Le fantôme ne rejoue aucune animation CSS** (`.morph-ghost { animation: none }`) : une copie neuve rejouait
   l'apparition en fondu de la fenêtre et partait invisible (le panneau des fenêtres disparaissait d'un coup).
   Un fond flouté posé sur `::before` est effacé par le fantôme lui-même (`pseudoElement: '::before'`).

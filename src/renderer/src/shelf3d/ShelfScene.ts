@@ -25,6 +25,7 @@ import {
   Group,
   Mesh,
   MeshBasicMaterial,
+  Object3D,
   PerspectiveCamera,
   PlaneGeometry,
   Raycaster,
@@ -38,7 +39,7 @@ import {
 } from 'three'
 import type { Game } from '@shared/types'
 import { cubicBezier, EASE_IN_OUT, EASE_OUT, Tween } from './tween'
-import { LAUNCH_COVER_WIDTH, LAUNCH_OFFSET } from '../launchLayout'
+import { LAUNCH_COVER_WIDTH, LAUNCH_OFFSET, STAGE_LIFT, STAGE_OFFSET, STAGE_SCALE } from '../launchLayout'
 import { lavaClockRunning, lavaLink, notifyLava } from '../lava/lavaLink'
 import { CardLight } from './cardLight'
 import {
@@ -147,6 +148,130 @@ const RETURN_STAGGER_MS = 45
 const RETURN_STAGGER_MAX = 8
 const RETURN_MS = RETURN_CARD_MS + RETURN_STAGGER_MS * RETURN_STAGGER_MAX
 const LINEAR = (t: number): number => t
+/**
+ * Ressort amorti « juste ce qu'il faut » (sans rebond), comme les animations d'Apple : part de l'ARRÊT (vitesse
+ * nulle), prend vite de l'élan, puis se pose tout doucement. Pour ce qui part d'une place visible ET s'arrête à une
+ * place visible (la carte du jeu qui se décale, les cartes qui se replient). `stiffness` : plus grand = plus vif.
+ */
+function settleEase(stiffness: number): (t: number) => number {
+  const end = 1 - (1 + stiffness) * Math.exp(-stiffness)
+  return (t) => (t >= 1 ? 1 : t <= 0 ? 0 : (1 - (1 + stiffness * t) * Math.exp(-stiffness * t)) / end)
+}
+const SETTLE = settleEase(7)
+/**
+ * Départ d'une carte qui SORT de l'écran : elle part de l'arrêt et accélère, et le plus rapide se fait une fois sortie.
+ * (C'est le retour des cartes joué à l'envers : au retour, le plus rapide se fait aussi hors de l'écran, d'où sa
+ * douceur. L'ancien départ partait tout de suite à pleine vitesse : les cartes disparaissaient d'une image à l'autre.)
+ */
+const LEAVE_EASE = (t: number): number => Math.pow(Math.max(0, Math.min(1, t)), 2.2)
+
+/**
+ * Une « vague » de cartes (repli des étages, avant-lancement) : chaque carte va de SA valeur du moment (`from`)
+ * vers la cible, en UN seul mouvement qui ralentit en arrivant, avec un petit retard selon sa distance au centre (la
+ * vague part du centre). Comme pour le retour des cartes après une partie (RETURN_EASE) : deux courbes empilées, ou
+ * un rebond par carte, faisaient « trembler » l'étagère qui se reconstruit. Et repartir de la valeur du moment évite
+ * tout saut quand on change d'avis en plein mouvement (remonter avant la fin du repli).
+ */
+interface Wave {
+  target: number
+  start: number
+  /** Durée du trajet d'une carte (ms). */
+  cardMs: number
+  /** Retard d'une carte à la suivante (ms) ; au-delà de `maxRank` places, même retard. */
+  staggerMs: number
+  maxRank: number
+  ease: (t: number) => number
+  /** La carte du jeu choisi a sa propre durée et sa propre courbe (elle se pose, les autres s'en vont). */
+  selMs?: number
+  selEase?: (t: number) => number
+  /** Attente avant que la vague parte (ms), pour TOUTES les cartes (voir STAGE_OUT_HOLD). */
+  delayMs?: number
+}
+/** `sel` : c'est la carte du jeu choisi (pas de retard, et sa courbe à elle si la vague en a une). */
+function waveValue(wave: Wave, from: number, now: number, dist: number, sel = false): number {
+  const ms = sel && wave.selMs ? wave.selMs : wave.cardMs
+  const ease = sel && wave.selEase ? wave.selEase : wave.ease
+  const elapsed = now - wave.start - (wave.delayMs ?? 0) - (sel ? 0 : Math.min(dist, wave.maxRank) * wave.staggerMs)
+  return from + (wave.target - from) * ease(Math.max(0, Math.min(1, elapsed / ms)))
+}
+function waveDone(wave: Wave, now: number): boolean {
+  return now - wave.start >= (wave.delayMs ?? 0) + Math.max(wave.cardMs + wave.maxRank * wave.staggerMs, wave.selMs ?? 0)
+}
+
+// Étages du hub (setDimmed) : pendant que le carrousel remonte, les cartes se REPLIENT derrière celle du centre,
+// comme un jeu de cartes qu'on rassemble, l'une après l'autre en partant du centre ; au retour, elles se
+// redéploient en glissant jusqu'à leur place (sans rebond). Le repli part de l'arrêt en douceur (SETTLE) : avec
+// SMOOTH, qui démarre à pleine vitesse, les premières cartes « sautaient » derrière celle du centre (16/12/2026).
+const FOLD_IN = { cardMs: 720, staggerMs: 50, maxRank: 4, ease: SETTLE }
+const FOLD_OUT = { cardMs: 760, staggerMs: 45, maxRank: 6, ease: RETURN_EASE }
+/** Repliées : les cartes de côté se rapprochent du centre (part de leur écart), reculent et tournent un peu plus. */
+const FOLD_GATHER = 0.6
+const FOLD_DEPTH = 110
+const FOLD_TURN = 0.45
+const FOLD_SINK = 14
+/** La carte du centre « respire » pendant le mouvement (grandit un peu à mi-chemin). */
+const FOLD_BUMP = 0.05
+
+// Avant-lancement (setStaged, A sur le carrousel) : la carte du jeu se décale à gauche (sa place : launchLayout.ts),
+// grandit un peu et se tourne vers les infos ; les autres s'écartent de chaque côté, s'enfoncent et sortent de l'écran.
+// Départ : les autres partent de l'arrêt et accélèrent (LEAVE_EASE), la carte du jeu se pose comme un ressort
+// (SETTLE). Retour : les autres reviennent comme après une partie (RETURN_EASE : le plus rapide hors de l'écran),
+// la carte du jeu repart de l'arrêt (SETTLE). Règle : rien ne démarre à pleine vitesse depuis une place visible.
+// (Départ assez court pour que les cartes de droite soient sorties de l'écran AVANT l'arrivée des infos, ~0,4 s :
+// un titre long va jusqu'au bord droit, il ne doit jamais se poser sur une carte encore en train de partir.)
+const STAGE_IN = { cardMs: 540, staggerMs: 28, maxRank: 6, ease: LEAVE_EASE, selMs: 900, selEase: SETTLE, delayMs: 0 }
+const STAGE_OUT = { cardMs: 720, staggerMs: 38, maxRank: 6, ease: RETURN_EASE, selMs: 820, selEase: SETTLE, delayMs: 0 }
+/**
+ * Retour (B) depuis l'avant-lancement posé : l'étagère attend un court instant que les infos du jeu soient parties
+ * (elles s'effacent dès l'appui, launchStage.css). Sans ça, la boîte repartait vers le centre SOUS leur titre encore
+ * affiché, et les autres cartes revenaient sous le texte (16/12/2026 : « les informations écrites s'affichent pendant
+ * l'animation en superposition »). Pas d'attente si on change d'avis en plein mouvement : la boîte s'arrêterait net.
+ */
+const STAGE_OUT_HOLD = 90
+/** La carte du jeu se tourne un peu vers ses infos (on voit la tranche de la boîte). */
+const STAGE_TURN = 11 * DEG
+/** Les autres cartes : descente (px), recul (px), et rotation en plus en s'en allant. */
+const STAGE_SINK = 26
+const STAGE_BACK = 90
+const STAGE_SIDE_TURN = 14 * DEG
+
+/** Un rectangle en pixels (x, y = coin en haut à gauche). */
+export interface PlainRect {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+/** Photo de la carte du centre (snapshotSelected) : places en pixels CSS du canvas. */
+export interface ShelfShot {
+  canvas: HTMLCanvasElement
+  /** Ce que couvre la photo. */
+  crop: PlainRect
+  /** La carte (sa face, inclinaison comprise). */
+  card: PlainRect
+  /** Les 4 coins de sa face (en haut à gauche, en haut à droite, en bas à droite, en bas à gauche). */
+  quad: [[number, number], [number, number], [number, number], [number, number]]
+  gameId: string
+}
+
+/** Le rectangle qui contient des points. */
+function boxOf(points: Array<[number, number]>): PlainRect {
+  const xs = points.map((p) => p[0])
+  const ys = points.map((p) => p[1])
+  const x = Math.min(...xs)
+  const y = Math.min(...ys)
+  return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y }
+}
+
+/** Photo à chaque image (setLiveSnapshot). */
+export interface LiveShot {
+  sheen: boolean
+  /** La lueur de la lave se rallume derrière la carte (sa photo revient vers elle). */
+  halo: boolean
+  measure: () => { clip: PlainRect | null; edge: number }
+  sink: (shot: ShelfShot) => void
+}
 
 /** Une boîte de l'étagère et tout ce qui l'anime. */
 interface Item {
@@ -178,6 +303,9 @@ interface Item {
   selectedAt: number
   /** Début de l'animation d'apparition (au lancement de l'appli). */
   enterAt: number
+  /** Repli des étages et avant-lancement : valeur de la carte au début de la vague en cours (voir Wave). */
+  foldFrom: number
+  stageFrom: number
 }
 
 export class ShelfScene {
@@ -235,6 +363,19 @@ export class ShelfScene {
   private launchMove = { dx: 0, dy: 0, scale: 1 }
   /** La carte du centre est cachée (elle s'envole, voir setSelectedHidden). */
   private selectedHidden = false
+  /**
+   * La carte du centre est passée dans la fiche du jeu (components/coverHandoff.ts) : elle n'est plus dessinée, mais
+   * sa place est toujours calculée (sa photo vole jusqu'à la fiche, puis en revient en suivant sa vraie place).
+   */
+  private handoffHidden = false
+  /** Quand elle est revenue : l'éclat attend son prochain passage, le reflet de la souris revient en fondu. */
+  private shownAt = -Infinity
+  /** Rendu d'une photo (snapshotSelected) : seule la carte du centre est dessinée ; `sheen` : avec son éclat. */
+  private solo: { sheen: boolean } | null = null
+  /** Photo de la carte du centre à CHAQUE image (pendant son passage dans la fiche du jeu), voir setLiveSnapshot. */
+  private liveShot: LiveShot | null = null
+  /** La toile de ces photos (gardée d'une image à l'autre : pas une nouvelle à chaque image). */
+  private shotCanvas: HTMLCanvasElement | null = null
   private gridOn = false
   /** Place de chaque jeu dans le mur : slotOf[numéro du jeu] = numéro de sa case (0 = en haut à gauche). */
   private slotOf: number[] = []
@@ -269,6 +410,17 @@ export class ShelfScene {
   private clockOffset = 0
   private onLavaClock = false
   private measuredAt = -Infinity
+  /** Carrousel remonté en haut de l'écran (étages du hub, voir setDimmed). */
+  private dimmed = false
+  /** Repli des cartes (0 = déployées, 1 = repliées) : une vague, chaque carte a son retard (voir Wave). */
+  private foldWave: Wave = { target: 0, start: -Infinity, ...FOLD_OUT }
+  /** Avant-lancement (0 = étagère normale, 1 = carte du jeu à gauche, les autres parties), même principe. */
+  private stageWave: Wave = { target: 0, start: -Infinity, ...STAGE_IN }
+  /** Trajet de la carte du jeu vers sa place de l'avant-lancement, et cette place à l'écran (voir setStaged). */
+  private stageMove = { dx: 0, dy: 0 }
+  private stageRect: { left: number; top: number; width: number; height: number } | null = null
+  /** Où en est la carte du jeu dans l'avant-lancement (0 à 1), à l'image en cours. */
+  private stageSel = 0
 
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new WebGLRenderer({
@@ -390,11 +542,102 @@ export class ShelfScene {
     // (pas d'image tant que les programmes de la carte graphique se préparent : voir setGames)
     if (!this.compiling && (busy || now - this.lastRender >= IDLE_FRAME_MS)) {
       this.lastRender = now
-      this.render(now)
+      if (this.liveShot) {
+        // (la photo dessine aussi l'image normale, juste après : un seul dessin complet par image)
+        const { sheen, measure, sink } = this.liveShot
+        const { clip, edge } = measure()
+        const shot = this.snapshotSelected(sheen, clip, edge, now)
+        if (shot) sink(shot)
+        else this.render(now)
+      } else this.render(now)
     }
+    if (this.liveShot) this.wake(300)
     // Hub pas au premier plan et plus rien ne bouge : la boucle s'arrête (elle repart à la prochaine action)
     if (this.active || busy) this.frame = requestAnimationFrame(this.loop)
     else this.running = false
+  }
+
+  /**
+   * On est descendu dans les étages du hub (floors/) : le carrousel remonte en petit en haut de l'écran. La lave
+   * ne fait plus la lueur derrière sa carte (elle s'éteint en douceur) : sinon elle suivrait la carte par à-coups,
+   * à chaque nouvelle mesure de sa place (toutes les 250 ms).
+   */
+  setDimmed(dimmed: boolean): void {
+    if (dimmed === this.dimmed) return
+    this.dimmed = dimmed
+    // (animations réduites, réglage de Windows : les cartes restent en place, seul le carrousel remonte)
+    if (!this.reducedMotion) this.restartWave('fold', dimmed ? 1 : 0, dimmed ? FOLD_IN : FOLD_OUT)
+    this.wake(FOLD_OUT.cardMs + FOLD_OUT.staggerMs * FOLD_OUT.maxRank + 400)
+  }
+
+  /** Nouvelle vague : chaque carte part de sa valeur du moment (pas de saut si la vague d'avant n'était pas finie). */
+  private restartWave(kind: 'fold' | 'stage', target: number, timing: Omit<Wave, 'target' | 'start'>): void {
+    const now = performance.now()
+    const wave = kind === 'fold' ? this.foldWave : this.stageWave
+    this.items.forEach((item, index) => {
+      const dist = Math.abs(index - this.position)
+      if (kind === 'fold') item.foldFrom = waveValue(wave, item.foldFrom, now, dist)
+      else item.stageFrom = waveValue(wave, item.stageFrom, now, dist, index === this.selected)
+    })
+    Object.assign(wave, timing, { target, start: this.reducedMotion ? -Infinity : now })
+  }
+
+  /**
+   * Avant-lancement (A sur le carrousel, LaunchStage.tsx) : true = la carte du jeu se décale à gauche, grandit un peu
+   * et se tourne vers ses infos ; les autres cartes s'écartent et sortent de l'écran. false = tout revient.
+   * Pas de copie de la jaquette par-dessus : c'est la vraie boîte qui bouge (aucune « coupure » entre deux images).
+   */
+  setStaged(on: boolean): void {
+    if ((this.stageWave.target === 1) === on) return
+    // Le jeu se lance depuis l'avant-lancement : la carte est déjà partie vers l'écran de chargement (setLaunching).
+    // On range l'avant-lancement sans la faire bouger (voir dropStage).
+    if (!on && this.launch.target === 1) {
+      this.dropStage()
+      return
+    }
+    const selected = this.items[this.selected]
+    // (Mesurée seulement si la carte est à sa place : à mi-chemin, on garde le trajet déjà calculé)
+    if (on && selected && waveValue(this.stageWave, selected.stageFrom, performance.now(), 0, true) < 0.001) {
+      const rect = this.selectedRect()
+      if (!rect || this.gridOn) return
+      // (sans le flottement du moment : c'est la place « au repos » de la carte, comme pour setLaunching)
+      const floatScale = selected.wrap.scale.x
+      const restX = rect.left + rect.width / 2 - selected.float.position.x * floatScale
+      const restY = rect.top + rect.height / 2 + selected.float.position.y * floatScale
+      const targetX = window.innerWidth * (0.5 - STAGE_OFFSET)
+      const targetY = restY - STAGE_LIFT
+      // (1 unité 3D = 1 pixel d'écran ; en 3D, y monte)
+      this.stageMove = { dx: targetX - restX, dy: STAGE_LIFT }
+      const width = rect.width * STAGE_SCALE
+      const height = rect.height * STAGE_SCALE
+      this.stageRect = { left: targetX - width / 2, top: targetY - height / 2, width, height }
+    }
+    // (posé = l'arrivée de l'avant-lancement est finie : rien ne bouge, on peut attendre que ses infos s'en aillent)
+    const rested = !on && this.stageWave.target === 1 && waveDone(this.stageWave, performance.now())
+    this.restartWave('stage', on ? 1 : 0, on ? STAGE_IN : { ...STAGE_OUT, delayMs: rested ? STAGE_OUT_HOLD : 0 })
+    this.wake(STAGE_OUT_HOLD + Math.max(STAGE_IN.cardMs + STAGE_IN.staggerMs * STAGE_IN.maxRank, STAGE_IN.selMs) + 400)
+  }
+
+  /** Place de la carte du jeu pendant l'avant-lancement, à l'écran (pour poser ses infos juste à côté). */
+  stageTargetRect(): { left: number; top: number; width: number; height: number } | null {
+    return this.stageRect
+  }
+
+  /**
+   * Range l'avant-lancement sans rien faire bouger, pendant un lancement : la carte du jeu est sur (ou vers) l'écran de
+   * chargement, son décalage passe dans le trajet du lancement (launchMove) ; les autres sont hors de l'écran.
+   * Le retour des cartes après la partie part ensuite de l'étagère normale.
+   */
+  private dropStage(): void {
+    const selected = this.items[this.selected]
+    const s = selected ? waveValue(this.stageWave, selected.stageFrom, performance.now(), 0, true) : 0
+    this.launchMove.dx += s * this.stageMove.dx
+    this.launchMove.dy += s * this.stageMove.dy
+    this.launchMove.scale *= 1 + (STAGE_SCALE - 1) * s
+    for (const item of this.items) item.stageFrom = 0
+    Object.assign(this.stageWave, { target: 0, start: -Infinity })
+    this.stageSel = 0
+    this.wake()
   }
 
   /**
@@ -650,6 +893,8 @@ export class ShelfScene {
     // Retour (et départ « miroir ») : la valeur avance au rythme du temps (LINEAR), chaque carte a ensuite sa propre
     // courbe (voir returnLeave). Le départ miroir est le retour passé à l'envers : mêmes courbes, temps inversé.
     this.launchMirror = !on || mirror
+    // (retour après une partie lancée depuis l'avant-lancement : l'étagère revient à sa place normale)
+    if (!on && this.stageWave.target === 1) this.dropStage()
     if (!on) this.launch.set(0, now, RETURN_MS, LINEAR)
     else if (mirror) this.launch.set(1, now, RETURN_MS, LINEAR)
     else this.launch.set(1, now, 1000, SMOOTH)
@@ -680,6 +925,135 @@ export class ShelfScene {
     if (hidden === this.selectedHidden) return
     this.selectedHidden = hidden
     this.wake(300)
+  }
+
+  /**
+   * La carte du centre est celle de ce jeu, dans le carrousel, à l'écran : elle peut passer dans la fiche du jeu
+   * (pas dans le mur de jaquettes, ni pendant un lancement, ni quand elle s'envole déjà ailleurs).
+   */
+  handoffReady(gameId: string): boolean {
+    const item = this.items[this.selected]
+    return (
+      !!item && item.game.id === gameId && !this.disposed && !this.gridOn && this.zoom.target === 0 &&
+      this.launch.target === 0 && !this.selectedHidden
+    )
+  }
+
+  /**
+   * La carte du centre passe dans la fiche du jeu (true) ou en revient (false), voir coverHandoff.ts. Redessinée tout
+   * de suite : la carte disparaît (ou réapparaît) dans la MÊME image que sa photo apparaît (ou s'en va).
+   */
+  setHandoffHidden(hidden: boolean): void {
+    if (hidden === this.handoffHidden) return
+    this.handoffHidden = hidden
+    if (!hidden) this.shownAt = performance.now()
+    if (!this.disposed && !this.compiling) this.render(performance.now())
+    this.wake(800)
+  }
+
+  /**
+   * Photo de la carte du centre à chaque image (null = arrêt) : sa photo en vol suit exactement la carte, qui flotte
+   * et dont la lumière bouge avec la lave. `measure` donne la découpe et le fondu du bord du moment (voir snapshotSelected).
+   */
+  setLiveSnapshot(live: LiveShot | null): void {
+    this.liveShot = live
+    if (live) this.wake(300)
+  }
+
+  /** Place à l'écran de la carte du centre telle qu'elle est dessinée (inclinaison comprise), même cachée. */
+  selectedPlateRect(): { left: number; top: number; width: number; height: number } | null {
+    const item = this.items[this.selected]
+    if (!item) return null
+    item.mesh.updateWorldMatrix(true, false)
+    const box = this.localBox(item.mesh, this.boxW, this.boxH)
+    const canvas = this.renderer.domElement.getBoundingClientRect()
+    const sx = canvas.width / this.width
+    const sy = canvas.height / this.height
+    return { left: canvas.left + box.x * sx, top: canvas.top + box.y * sy, width: box.width * sx, height: box.height * sy }
+  }
+
+  /**
+   * PHOTO de la carte du centre telle qu'elle est dessinée en ce moment (lueur et lumière de la lave comprises), et
+   * rien d'autre : la scène est redessinée avec elle seule, recopiée, puis redessinée normalement, dans la même tâche
+   * (rien ne se voit à l'écran). Ce qui coupe ou estompe le dessin à l'écran est appliqué à la photo : la découpe de
+   * l'étagère (`clip`) et le fondu du bord du canvas (en haut sur 100 px, sur les côtés sur `edge` px, styles.css).
+   * `sheen` : avec l'éclat et le reflet de la souris du moment. Places en pixels CSS du canvas (sans les transformations
+   * CSS de l'étagère) : `crop` = la photo, `card` = la carte, dans la photo.
+   */
+  snapshotSelected(sheen: boolean, clip: PlainRect | null, edge: number, now = performance.now()): ShelfShot | null {
+    const item = this.items[this.selected]
+    if (!item || this.disposed || this.compiling) return null
+    this.solo = { sheen }
+    try {
+      this.render(now)
+      const quad = this.localQuad(item.mesh, this.boxW, this.boxH)
+      const card = boxOf(quad)
+      // La photo : la carte, sa lueur et son ombre (+ 2 px d'arrondi), seulement ce qui est dans le canvas et la découpe
+      const parts = [card, this.localBox(item.glow, this.boxW + 2 * SHADOW_MARGIN, this.boxH + 2 * SHADOW_MARGIN)]
+      if (item.ambient?.visible) parts.push(this.localBox(item.ambient, this.boxW * 0.92 + 220, this.boxH * 0.92 + 220))
+      let x0 = Math.min(...parts.map((r) => r.x)) - 2
+      let y0 = Math.min(...parts.map((r) => r.y)) - 2
+      let x1 = Math.max(...parts.map((r) => r.x + r.width)) + 2
+      let y1 = Math.max(...parts.map((r) => r.y + r.height)) + 2
+      x0 = Math.max(x0, 0, clip ? clip.x : 0)
+      y0 = Math.max(y0, 0, clip ? clip.y : 0)
+      x1 = Math.min(x1, this.width, clip ? clip.x + clip.width : Infinity)
+      y1 = Math.min(y1, this.height, clip ? clip.y + clip.height : Infinity)
+      if (x1 - x0 < 4 || y1 - y0 < 4) return null
+      const crop = { x: Math.floor(x0), y: Math.floor(y0), width: Math.ceil(x1 - Math.floor(x0)), height: Math.ceil(y1 - Math.floor(y0)) }
+      const ratio = this.renderer.getPixelRatio()
+      const out = this.shotCanvas ?? (this.shotCanvas = document.createElement('canvas'))
+      const outW = Math.max(1, Math.round(crop.width * ratio))
+      const outH = Math.max(1, Math.round(crop.height * ratio))
+      if (out.width !== outW || out.height !== outH) {
+        out.width = outW
+        out.height = outH
+      }
+      const ctx = out.getContext('2d')
+      if (!ctx) return null
+      ctx.setTransform(1, 0, 0, 1, 0, 0)
+      ctx.globalCompositeOperation = 'copy'
+      ctx.drawImage(this.renderer.domElement, crop.x * ratio, crop.y * ratio, out.width, out.height, 0, 0, out.width, out.height)
+      // Les fondus du bord du canvas (mêmes dégradés que son mask-image CSS), dessinés en pixels CSS du canvas
+      ctx.globalCompositeOperation = 'destination-in'
+      ctx.setTransform(ratio, 0, 0, ratio, -crop.x * ratio, -crop.y * ratio)
+      const top = ctx.createLinearGradient(0, 0, 0, 100)
+      top.addColorStop(0, 'rgba(0, 0, 0, 0)')
+      top.addColorStop(1, 'rgba(0, 0, 0, 1)')
+      ctx.fillStyle = top
+      ctx.fillRect(crop.x, crop.y, crop.width, crop.height)
+      const side = Math.min(edge, this.width / 2) / this.width
+      if (side > 0) {
+        const across = ctx.createLinearGradient(0, 0, this.width, 0)
+        across.addColorStop(0, 'rgba(0, 0, 0, 0)')
+        across.addColorStop(side, 'rgba(0, 0, 0, 1)')
+        across.addColorStop(1 - side, 'rgba(0, 0, 0, 1)')
+        across.addColorStop(1, 'rgba(0, 0, 0, 0)')
+        ctx.fillStyle = across
+        ctx.fillRect(crop.x, crop.y, crop.width, crop.height)
+      }
+      ctx.globalCompositeOperation = 'source-over'
+      return { canvas: out, crop, card, quad, gameId: item.game.id }
+    } finally {
+      // Dessin normal tout de suite après : c'est lui qui s'affichera
+      this.solo = null
+      this.render(now)
+    }
+  }
+
+  /** Rectangle (pixels CSS du canvas) que couvre à l'écran un plan de `width` × `height` posé sur `mesh`. */
+  private localBox(mesh: Object3D, width: number, height: number): PlainRect {
+    return boxOf(this.localQuad(mesh, width, height))
+  }
+
+  /** Les 4 coins à l'écran (pixels CSS du canvas) d'un plan de `width` × `height` posé sur `mesh` (ordre de ShelfShot). */
+  private localQuad(mesh: Object3D, width: number, height: number): ShelfShot['quad'] {
+    // (en 3D, y monte : le haut du plan est en +height/2)
+    const corner = (cx: number, cy: number): [number, number] => {
+      const p = new Vector3((cx * width) / 2, (cy * height) / 2, 0).applyMatrix4(mesh.matrixWorld).project(this.camera)
+      return [((p.x + 1) / 2) * this.width, ((1 - p.y) / 2) * this.height]
+    }
+    return [corner(-1, 1), corner(1, 1), corner(1, -1), corner(-1, -1)]
   }
 
   /** Passe au mur de jaquettes (true) ou revient au carrousel (false), avec l'animation. */
@@ -1029,7 +1403,9 @@ export class ShelfScene {
       focus: new Tween(index === this.selected ? 1 : 0, 220, SMOOTH),
       selectedAt: -1,
       // Apparition en cascade au lancement de l'appli (pas pour un jeu ajouté ensuite)
-      enterAt: this.firstGames && !this.reducedMotion ? now + dist * 45 : -Infinity
+      enterAt: this.firstGames && !this.reducedMotion ? now + dist * 45 : -Infinity,
+      foldFrom: 0,
+      stageFrom: 0
     }
     // (Préparée en arrière-plan : c'est `prepare` qui charge sa jaquette, une carte à la fois)
     if (!background) this.loadCover(item)
@@ -1203,8 +1579,10 @@ export class ShelfScene {
   }
 
   private render(now: number): void {
-    const dt = this.lastFrame ? (now - this.lastFrame) / 1000 : 0
-    this.lastFrame = now
+    // (jamais en arrière : une image dessinée hors de la boucle, ex. setHandoffHidden, a l'heure de performance.now(),
+    // qui peut dépasser celle de l'image suivante de requestAnimationFrame)
+    const dt = this.lastFrame ? Math.max(0, now - this.lastFrame) / 1000 : 0
+    this.lastFrame = Math.max(this.lastFrame, now)
     this.stepSpring(dt, now)
 
     const h = this.boxH
@@ -1218,6 +1596,11 @@ export class ShelfScene {
     const calm = 1 - launching
     const mix = (a: number, b: number): number => a + (b - a) * z
     const grid = this.gridLayout()
+    // Repli des étages et avant-lancement : des vagues de cartes (voir Wave), calculées seulement quand il le faut
+    const folding = !this.reducedMotion && (this.foldWave.target > 0 || !waveDone(this.foldWave, now))
+    const staging = this.stageWave.target > 0 || !waveDone(this.stageWave, now)
+    const stageItem = this.items[this.selected]
+    this.stageSel = staging && stageItem ? waveValue(this.stageWave, stageItem.stageFrom, now, 0, true) : 0
 
     // Lien avec la lave : l'horloge du flottement (celle de la lave quand elle bouge), la photo de la lave pour
     // la lumière des cartes, et la lueur derrière la carte du centre (pas dans le mur, ni pendant un lancement)
@@ -1229,8 +1612,11 @@ export class ShelfScene {
     this.onLavaClock = lavaMoving
     const clock = this.floatClock
     this.cardLight.update(clock)
-    if (now - this.measuredAt > MEASURE_EVERY_MS) this.measureScreen(now)
-    const halo = this.items.length > 0 ? carousel * calm : 0
+    // (pendant l'avant-lancement, la carte du jeu bouge : on la suit à chaque image, la lueur de la lave aussi)
+    if (now - this.measuredAt > MEASURE_EVERY_MS || !waveDone(this.stageWave, now)) this.measureScreen(now)
+    // (carte passée dans la fiche du jeu : la lueur s'éteint en douceur, elle se rallume à son retour)
+    const away = this.handoffHidden && !this.liveShot?.halo
+    const halo = this.items.length > 0 && !this.dimmed && !away ? carousel * calm : 0
     if (Math.abs(halo - lavaLink.halo) > 0.004 || (halo === 0) !== (lavaLink.halo === 0)) {
       lavaLink.halo = halo
       notifyLava()
@@ -1256,6 +1642,7 @@ export class ShelfScene {
       const inGrid = rowOnScreen > -1.2 && rowOnScreen < grid.visibleRows + 0.2
       item.root.visible = z <= 0.001 ? inCarousel : z >= 0.999 ? inGrid : inCarousel || inGrid
       if (this.selectedHidden && index === this.selected) item.root.visible = false
+      if (this.solo && index !== this.selected) item.root.visible = false
       if (!item.root.visible) return
       const selected = item.selectedAt >= 0
       // Entre le centre et la 1re place de côté (|écart| < 1), on passe en douceur de l'un à l'autre
@@ -1263,25 +1650,46 @@ export class ShelfScene {
       const centered = Math.max(0, 1 - dist) // 1 = pile au centre, 0 = sur le côté
       const hover = item.hover.value(now)
       const focus = item.focus.value(now)
+      // Repli des étages : la vague part du centre (la carte du centre d'abord, les plus lointaines en dernier)
+      const fold = folding ? waveValue(this.foldWave, item.foldFrom, now, dist) * carousel : 0 // (pas dans le mur)
+      // Avant-lancement : la carte du jeu se décale, les autres s'écartent (la même vague, partie du centre)
+      const stage = !staging
+        ? 0
+        : (index === this.selected ? this.stageSel : waveValue(this.stageWave, item.stageFrom, now, dist)) * carousel
+      const aside = Math.min(dist, 1) // 0 = la carte du centre, 1 = une carte de côté
 
       // Taille dans le mur (la boîte choisie est un peu plus grande, la boîte survolée aussi)
       const gridScale = GRID_SCALE * (1 + (GRID_FOCUS_SCALE - 1) * focus + 0.05 * hover)
       // Place dans le carrousel (mêmes formules que l'ancien CSS, mais avec un écart continu)
-      const x = dist <= 1 ? offset * w * 1.3 : Math.sign(offset) * (w * 1.3 + (dist - 1) * w * 0.34)
+      const spread = dist <= 1 ? offset * w * 1.3 : Math.sign(offset) * (w * 1.3 + (dist - 1) * w * 0.34)
+      const x = spread * (1 - FOLD_GATHER * fold)
       // Place dans le mur : centre de la case, de face (la boîte « pousse » depuis le bas de sa case)
       const gridX = grid.firstX + col * grid.cellW
       const gridBottom = grid.topY - rowOnScreen * grid.cellH - this.boxH * GRID_SCALE
       item.root.position.set(
         mix(x, gridX),
-        mix(h / 2, gridBottom + h / 2 - (this.boxH * (gridScale - GRID_SCALE)) / 2),
-        mix(Math.min(dist, 1) * -170 - dist * 4, 30 * focus)
+        mix(h / 2 - FOLD_SINK * fold * aside, gridBottom + h / 2 - (this.boxH * (gridScale - GRID_SCALE)) / 2),
+        mix(Math.min(dist, 1) * -170 - dist * 4 - FOLD_DEPTH * fold * aside, 30 * focus)
       )
-      item.root.rotation.y = mix(side * -40 * DEG, 0)
+      item.root.rotation.y = mix(side * -40 * DEG * (1 + FOLD_TURN * fold), 0)
+      if (stage > 0) {
+        if (index === this.selected) {
+          item.root.position.x += stage * this.stageMove.dx
+          item.root.position.y += stage * this.stageMove.dy
+        } else {
+          // (chacune sort par son côté : le bord du dessin s'efface en fondu, elle disparaît sans être coupée)
+          item.root.position.x += Math.sign(offset) * stage * (this.width * 0.5 + w * 1.3)
+          item.root.position.y -= stage * STAGE_SINK
+          item.root.position.z -= stage * STAGE_BACK
+          item.root.rotation.y -= Math.sign(offset) * STAGE_SIDE_TURN * stage
+        }
+      }
 
       // Agrandissement depuis le sol (+ légère pression au clic sur la boîte du centre)
       const pressed = selected ? this.pressed.value(now) : 1
       item.wrap.position.y = -h / 2
-      item.wrap.scale.setScalar(mix(1 + (FOCUS_SCALE - 1) * centered, gridScale) * pressed)
+      const bump = 1 + FOLD_BUMP * Math.sin(Math.PI * Math.max(0, Math.min(1, fold))) * centered
+      item.wrap.scale.setScalar(mix(1 + (FOCUS_SCALE - 1) * centered, gridScale) * pressed * bump)
       // Apparition au lancement : la boîte monte de 60 px en se redressant
       const enter = item.enterAt === -Infinity ? 1 : SMOOTH(Math.max(0, (now - item.enterAt) / 900))
       if (enter >= 1) item.enterAt = -Infinity
@@ -1323,11 +1731,13 @@ export class ShelfScene {
       item.float.position.set(mix(floatX, 0), mix(floatY, 0), 0)
       item.snap.position.y = h / 2
       item.snap.scale.setScalar(mix(snapScale, 1))
+      if (stage > 0 && index === this.selected) item.snap.scale.multiplyScalar(1 + (STAGE_SCALE - 1) * stage)
       if (launchL > 0 && index === this.selected) item.snap.scale.multiplyScalar(1 + (this.launchMove.scale - 1) * launchL)
 
       // Inclinaison qui suit la souris (boîte du centre)
       item.box.rotation.x = selected ? -this.tiltX.value(now) * carousel * calm : 0
-      item.box.rotation.y = (selected ? this.tiltY.value(now) : 0) * carousel * calm
+      item.box.rotation.y =
+        (selected ? this.tiltY.value(now) : 0) * carousel * calm + (index === this.selected ? STAGE_TURN * stage * calm : 0)
 
       // Voile sombre : plus une boîte est loin du centre, plus elle est sombre (sauf survolée).
       // Dans le mur : toutes un peu voilées, sauf la boîte choisie et celle sous la souris.
@@ -1352,6 +1762,8 @@ export class ShelfScene {
         ;(item.ambient.material as MeshBasicMaterial).opacity = opacity
         item.ambient.visible = opacity > 0.001
       }
+      // (passée dans la fiche du jeu : calculée comme d'habitude, mais pas dessinée)
+      if (this.handoffHidden && index === this.selected && !this.solo) item.root.visible = false
     })
 
     // Éclat de brillance : passe sur la jaquette du centre toutes les 4,5 s
@@ -1362,14 +1774,20 @@ export class ShelfScene {
       const since = now - current.selectedAt - 600
       if (since > 0) {
         const f = (since % 4500) / 4500
-        if (f < 0.35) {
+        // (revenue de la fiche du jeu pendant un passage de l'éclat : il attend le suivant, pas d'éclat qui surgit)
+        if (f < 0.35 && now - (since % 4500) > this.shownAt) {
           uniforms.uSheen.value = -0.7 + 1.4 * EASE_IN_OUT(f / 0.35)
           uniforms.uSheenAlpha.value = carousel * calm
         }
       }
     }
     uniforms.uGlare.value.copy(this.glare)
-    uniforms.uGlareAlpha.value = this.glareOpacity.value(now) * carousel * calm
+    uniforms.uGlareAlpha.value =
+      this.glareOpacity.value(now) * carousel * calm * Math.min(1, Math.max(0, (now - this.shownAt) / 400))
+    if (this.solo && !this.solo.sheen) {
+      uniforms.uSheenAlpha.value = 0
+      uniforms.uGlareAlpha.value = 0
+    }
 
     // L'étagère flotte devant la lampe à lave : plus de sol ni de reflet (choix de la DA, voir docs apparence.md)
     this.renderer.clear()
@@ -1392,7 +1810,15 @@ export class ShelfScene {
     const corner = new Vector3((this.boxW * s) / 2, this.floorY + this.boxH * s, this.boxD * s).project(this.camera)
     const x = rect.left + ((center.x + 1) / 2) * rect.width
     const y = rect.top + ((1 - center.y) / 2) * rect.height
-    const card = { x, y, width: (corner.x - center.x) * rect.width, height: (corner.y - center.y) * rect.height }
+    // (avant-lancement : la carte du jeu est décalée, et un peu plus grande)
+    const st = this.stageSel
+    const grow = 1 + (STAGE_SCALE - 1) * st
+    const card = {
+      x: x + st * this.stageMove.dx,
+      y: y - st * this.stageMove.dy,
+      width: (corner.x - center.x) * rect.width * grow,
+      height: (corner.y - center.y) * rect.height * grow
+    }
     const old = lavaLink.card
     const moved = !old || [old.x - card.x, old.y - card.y, old.width - card.width, old.height - card.height].some((d) => Math.abs(d) > 0.5)
     if (!moved || !Number.isFinite(x + y + card.width + card.height)) return

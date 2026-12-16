@@ -16,7 +16,7 @@ import type { AgeRating, Game, GameExtras, GameInfo, GameSheet, SteamAchievement
 import type { NavAction } from '../input/actions'
 import { gameOrigin, originLabel } from '@shared/duplicates'
 import { morphIn, morphOut } from './morph'
-import { flyIn, flyOut } from './coverFlight'
+import { handOffToDetails, handOffToShelf, release } from './coverHandoff'
 import TrailerBackground from './TrailerBackground'
 import TrailerVolume, { useTrailerVolume } from './TrailerVolume'
 import TrailerTimeline, { seekVideo, togglePlay } from './TrailerTimeline'
@@ -179,14 +179,17 @@ function grabTrailerFrame(overlay: HTMLElement): string | null {
   }
 }
 
-/** Durée du fondu de fermeture en « mode cinéma » : la même que le retour de la jaquette sur l'étagère. */
+/** Durée du fondu de fermeture en « mode cinéma » (la vidéo et son fond noir s'estompent doucement). */
 const CINEMA_CLOSE = 460
 
-/** Fermeture de la fiche : la jaquette retourne sur l'étagère pendant que le reste s'estompe (jouée sur la copie). */
-function closeFlight(ghost: HTMLElement, trailerFrame: string | null): Promise<void> {
-  const cover = ghost.querySelector<HTMLElement>('.gd-cover')
+/**
+ * Fermeture de la fiche : tout s'estompe (joué sur la copie de la fiche), et la jaquette redevient la boîte de
+ * l'étagère en y retournant (coverHandoff.ts). Sans boîte où retourner (autre jeu au centre, mur de jaquettes,
+ * lancement…), la jaquette s'estompe sur place.
+ */
+function closeFlight(ghost: HTMLElement, trailerFrame: string | null, gameId: string): Promise<void> {
   // Mode cinéma (bande-annonce en fond, lave cachée) : la dernière image de la vidéo et le fond noir s'estompent
-  // ENSEMBLE, doucement, pendant que la jaquette retourne sur l'étagère. Sinon le noir disparaissait d'un coup.
+  // ENSEMBLE, doucement. Sinon le noir disparaissait d'un coup.
   const cinema = ghost.classList.contains('cinema')
   const video = ghost.querySelector<HTMLElement>('video.gd-trailer')
   if (video && cinema && trailerFrame) {
@@ -208,8 +211,17 @@ function closeFlight(ghost: HTMLElement, trailerFrame: string | null): Promise<v
   for (const el of Array.from(ghost.querySelectorAll<HTMLElement>(quick))) {
     el.animate([{ opacity: 1 }, { opacity: 0, filter: 'blur(6px)' }], { duration: 180, fill: 'forwards' })
   }
-  if (cover) flyOut(cover)
-  const duration = Math.max(cover ? 460 : 200, cinema ? CINEMA_CLOSE : 0)
+  // La jaquette retourne sur sa boîte ; sinon elle redescend un peu en s'effaçant (le chemin inverse de son arrivée)
+  const cover = ghost.querySelector<HTMLElement>('.gd-cover')
+  const launching = document.documentElement.classList.contains('launching')
+  if (!handOffToShelf(cover, gameId, launching)) {
+    cover?.animate([{ opacity: 1 }, { opacity: 0, transform: 'translateY(3vh) scale(0.96)' }], {
+      duration: 260,
+      easing: 'cubic-bezier(0.5, 0, 0.75, 0)',
+      fill: 'forwards'
+    })
+  }
+  const duration = Math.max(260, cinema ? CINEMA_CLOSE : 0)
   return new Promise((resolve) => window.setTimeout(resolve, duration))
 }
 
@@ -306,22 +318,26 @@ const GameDetails = forwardRef<HTMLDivElement, Props>(function GameDetails(
   const playersNow = extras?.playersNow ?? null
   const news = extras?.news ?? []
 
-  // Ouverture : la fiche grandit depuis le bouton « Infos » (ou au centre) ; fermeture : elle s'y rétracte (morph.ts)
-  // (ici : pas de bulle. La jaquette voyage depuis la boîte de l'étagère, le reste apparaît en cascade : coverFlight.ts)
+  // Ouverture : pas de bulle (morphIn « plain »). La boîte de l'étagère devient la jaquette de la fiche
+  // (coverHandoff.ts) et le reste apparaît en cascade (styles.css) ; sans boîte (autre jeu au centre, mur…), la
+  // jaquette monte à sa place (gd-cover-in). Fermeture : le même chemin à l'envers, sur la copie de la fiche.
   const overlayRef = useRef<HTMLDivElement>(null)
-  const coverRef = useRef<HTMLDivElement>(null)
+  const gameIdRef = useRef(game.id)
+  gameIdRef.current = game.id
   useLayoutEffect(() => {
     const overlay = overlayRef.current!
     morphIn(overlay, true)
+    const cover = overlay.querySelector<HTMLElement>('.gd-cover')
+    if (cover) handOffToDetails(cover, gameIdRef.current)
     return () => {
+      // (animations réduites : morph.ts ne joue pas de fermeture, la boîte revient tout de suite)
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) release()
       // (photo prise AVANT la copie de la fiche par morphOut : la copie aurait une vidéo vide)
       const trailerFrame = grabTrailerFrame(overlay)
-      morphOut(overlay, overlay, (ghost) => closeFlight(ghost, trailerFrame))
+      const gameId = gameIdRef.current
+      morphOut(overlay, overlay, (ghost) => closeFlight(ghost, trailerFrame, gameId))
     }
   }, [])
-
-  // Ouverture : la jaquette part de la boîte de l'étagère. Quand on passe à un autre jeu (flèches), elle est
-  // remplacée par celle du nouveau jeu avec la cascade, sans voyage (la boîte de l'étagère bouge en même temps).
   // Défilement des captures d'écran avec les flèches : une capture et demie à chaque fois
   const shotsRef = useRef<HTMLDivElement>(null)
   const scrollShots = (direction: number): void => {
@@ -440,13 +456,6 @@ const GameDetails = forwardRef<HTMLDivElement, Props>(function GameDetails(
   }
   const focusClass = (target: PadFocus): string => (padFocus === target ? ' gd-pad-focus' : '')
 
-  const opened = useRef(false)
-  useLayoutEffect(() => {
-    const first = !opened.current
-    opened.current = true
-    if (first && coverRef.current) flyIn(coverRef.current)
-  }, [game.id])
-
   return (
     <div className={`gd-overlay${cinema ? ' cinema' : ''}${watching ? ' watching' : ''}`} ref={overlayRef}>
       {/* Fond : l'image de la page Steam, ou la jaquette floutée. PAS pour un jeu avec une bande-annonce : le fond
@@ -500,7 +509,7 @@ const GameDetails = forwardRef<HTMLDivElement, Props>(function GameDetails(
 
       {/* À gauche : le jeu */}
       <div className="gd-left" key={game.id}>
-        <div className="gd-cover" ref={coverRef}>
+        <div className="gd-cover">
           {coverUrl ? <img src={coverUrl} alt="" /> : <span>{game.name.charAt(0)}</span>}
         </div>
         <button className={`play-btn${focusClass('play')}`} onClick={onPlay} disabled={running}>

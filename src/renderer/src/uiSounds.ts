@@ -45,6 +45,19 @@ export function playBack(): void {
   blip(ctx, out, t, 1900, 1100, 0.4, 0.07)
 }
 
+/**
+ * Changer d'étage dans le hub (floors/) : un petit « fwip » qui descend quand on descend, qui monte quand on
+ * remonte. Plus discret que « valider » : on passe souvent d'un étage à l'autre.
+ */
+export function playFloor(down: boolean): void {
+  if (volume <= 0 || tooSoon('floor', 90)) return
+  const ctx = audioContext()
+  const t = ctx.currentTime
+  const out = masterGain(ctx, volume, 0.38)
+  snap(ctx, out, t, down ? 2400 : 3400, 0.004, 0.3)
+  blip(ctx, out, t, down ? 1350 : 900, down ? 820 : 1500, 0.28, 0.09)
+}
+
 /** Refus (action impossible) : un « bonk » grave et doux, sans agressivité. */
 export function playDeny(): void {
   if (volume <= 0 || tooSoon('deny', 200)) return

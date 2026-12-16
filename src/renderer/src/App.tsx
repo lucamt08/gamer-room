@@ -1,6 +1,6 @@
 // Composant principal : l'étagère + les fenêtres modales + la navigation.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { Game, InstallProgress, RunningState, SgdbGame, Settings } from '@shared/types'
+import type { Game, InstallProgress, MediaApp, NewsArticle, NewsGame, RunningState, SgdbGame, Settings } from '@shared/types'
 import { formatPlaytime, formatSize, playtimeFromSteam, totalPlaytimeSeconds } from '@shared/playtime'
 import { DEFAULT_SCROLL_SETTINGS, type ScrollSettings } from '@shared/scroll'
 import { storeName } from '@shared/launch'
@@ -8,16 +8,17 @@ import { LAUNCH_TIMELINE, RESUME_TIMELINE } from '@shared/launchTimeline'
 import { gameOrigin, groupDuplicates, originLabel } from '@shared/duplicates'
 import { DEFAULT_LIBRARIES, visibleLibraries } from '@shared/libraries'
 import Shelf from './components/Shelf'
+import LaunchStage, { STAGE_BUTTONS, type GameFact, type StageButton } from './components/LaunchStage'
 import GameEditor from './components/GameEditor'
 import CoverPicker from './components/CoverPicker'
-import SettingsPanel from './components/SettingsPanel'
+import SettingsPanel, { type SettingsTab } from './components/SettingsPanel'
 import ControllerMenu from './components/ControllerMenu'
 import AudioPicker from './components/AudioPicker'
 import UpdateBanner from './components/UpdateBanner'
 import { usePaintAck } from './usePaintAck'
 import PcImport from './components/PcImport'
 import NewsPanel from './components/NewsPanel'
-import MediaPanel from './components/MediaPanel'
+import MediaPanel, { type MediaView } from './components/MediaPanel'
 import { useSocialState } from './social/useSocialState'
 import { useInviteChime } from './party/chime'
 import VoiceBadge from './components/VoiceBadge'
@@ -27,8 +28,9 @@ import FpsCounter from './components/FpsCounter'
 import GridLetters, { gridLetter, LETTERS } from './components/GridLetters'
 import LaunchIntro from './intro/LaunchIntro'
 import LauncherPanel, { useLauncherPanel } from './components/LauncherPanel'
-import TopBar, { TOP_BUTTONS, type TopButton } from './components/TopBar'
-import QuickMenu, { type MenuItem } from './components/QuickMenu'
+import TopBar from './components/TopBar'
+import HubFloors from './floors/HubFloors'
+import { useHubFloors, type FloorActions } from './floors/floorList'
 import ControlHints, { type ControlHint } from './components/ControlHints'
 import PadGlyph from './components/PadGlyph'
 import SearchPanel from './components/SearchPanel'
@@ -41,7 +43,7 @@ import { useInputMode } from './input/inputMode'
 import { handleModalNav } from './input/focusNav'
 import { cleanError } from './utils'
 import { playTick } from './sound'
-import { playBack, playConfirm, playDeny, playLaunch, playReturn, setUiSoundVolume } from './uiSounds'
+import { playBack, playConfirm, playDeny, playFloor, playLaunch, playReturn, setUiSoundVolume } from './uiSounds'
 import LavaBackground from './lava/LavaBackground'
 import { applyLook, lookOf } from './theme/look'
 import FilmGrain, { setFilmGrain } from './lava/FilmGrain'
@@ -93,6 +95,30 @@ function playButtonLabel(game: Game, installPercent: number | undefined): string
   return installPercent !== undefined ? `Installation… ${installPercent} %` : 'Installer'
 }
 
+/**
+ * Avant-lancement : un A pressé moins de 450 ms après son ouverture ne lance rien (deux appuis trop rapprochés = sans
+ * doute une erreur ; la boîte du jeu n'est même pas encore arrivée à sa place).
+ */
+const STAGE_GRACE_MS = 450
+/** Durée de la fermeture de l'avant-lancement (les infos remontent, launchStage.css), avant de le retirer. */
+const STAGE_LEAVE_MS = 480
+/** Lancement demandé depuis l'avant-lancement mais qui n'arrive pas (refusé…) : on le referme au bout de ce temps. */
+const STAGE_LAUNCH_TIMEOUT_MS = 4000
+
+/** Les infos de l'avant-lancement (LaunchStage.tsx) : temps de jeu, dernière partie, taille… */
+function launchFacts(game: Game, installPercent: number | undefined): GameFact[] {
+  const facts: GameFact[] = []
+  const playtime = formatPlaytime(totalPlaytimeSeconds(game))
+  facts.push({ label: 'Temps de jeu', value: playtime || 'Jamais joué' })
+  if (game.lastPlayedAt) facts.push({ label: 'Dernière partie', value: formatLastPlayed(game.lastPlayedAt) })
+  const size = formatSize(game.sizeBytes)
+  if (size) facts.push({ label: 'Taille', value: size })
+  if (game.installed === false) {
+    facts.push({ label: 'État', value: installPercent !== undefined ? `Installation… ${installPercent} %` : 'Pas installé' })
+  }
+  return facts
+}
+
 /** Temps laissé à l'étagère 3D pour dessiner ses jaquettes, sous l'écran de lancement (ms après le chargement des jeux). */
 const SPLASH_TIME = 900
 
@@ -108,11 +134,11 @@ type ModalState =
   | null
   | { kind: 'edit'; gameId: string }
   | { kind: 'cover'; gameId: string; results?: SgdbGame[] }
-  | { kind: 'settings' }
+  | { kind: 'settings'; tab?: SettingsTab } // (tab : l'onglet à ouvrir, depuis une tuile des étages)
   | { kind: 'sound' } // « Sortie du son » (casque, enceintes…)
   | { kind: 'pc' }
-  | { kind: 'media' } // « Musique et vocal » : Spotify, Deezer, Discord… (MediaPanel.tsx)
-  | { kind: 'news' } // « Nouveautés » : promos, jeux gratuits, sorties, actus (NewsPanel.tsx)
+  | { kind: 'media'; view?: MediaView } // « Musique et vocal » : Spotify, Deezer, Discord… (MediaPanel.tsx)
+  | { kind: 'news'; first?: { game?: NewsGame; article?: NewsArticle } } // « Nouveautés » (NewsPanel.tsx)
   | { kind: 'manage'; initialChecked?: string[] } // « Gérer la bibliothèque » (suppression en masse)
   | { kind: 'search'; withKeyboard: boolean } // « Rechercher un jeu » (clavier virtuel tout de suite à la manette)
   | { kind: 'controllers' } // « Mes manettes » : la manette dessinée et ses touches (ControllerMenu.tsx)
@@ -145,11 +171,24 @@ export default function App() {
   const [footerFocus, setFooterFocus] = useState<number | null>(null)
   // Bouton « Menu » de la barre du haut choisi au clavier (0), ou null
   const [topFocus, setTopFocus] = useState<number | null>(null)
-  // Menu rapide (bouton Menu ☰ de la manette ou de la barre du haut, QuickMenu.tsx) : ligne choisie, ou null = fermé.
-  // -1 = ouvert à la souris, aucune ligne choisie
-  const [menuFocus, setMenuFocus] = useState<number | null>(null)
+  // Étages du hub (floors/) : l'étage où l'on est (0 = le carrousel), la tuile choisie dans chaque étage, et
+  // « on y est déjà descendu » (les étages ne se remplissent qu'à partir de là : les Nouveautés demandent Internet)
+  const [floor, setFloor] = useState(0)
+  const [floorFocus, setFloorFocus] = useState<number[]>([])
+  // Avant-lancement (A sur le carrousel, LaunchStage.tsx) : 'open' = ouvert ; 'leaving' = en train de se refermer
+  // (les infos remontent) ; 'launch' = le jeu se lance depuis lui : la boîte reste où elle est et part de là vers
+  // l'écran de chargement (ShelfScene.setStaged), jusqu'à la fin de la partie
+  const [stage, setStage] = useState<'off' | 'open' | 'leaving' | 'launch'>('off')
+  const [stageFocus, setStageFocus] = useState(0)
+  const stageOpenedAt = useRef(0)
+  /** Le jeu pour lequel il a été ouvert (s'il change, bibliothèque mise à jour…, il se referme). */
+  const stageGameId = useRef<string | null>(null)
+  /** Lancement parti de l'avant-lancement : la partie a bien commencé (on attend sa fin pour tout ranger). */
+  const stageLaunchSeen = useRef(false)
+  const staged = stage === 'open' || stage === 'launch'
+  const [floorsSeen, setFloorsSeen] = useState(false)
   // À la manette, le hub cache ce qui est fait pour la souris (boutons du haut, boutons sous le jeu) : tout se fait
-  // avec les boutons de la manette et le menu rapide. Les légendes ne montrent que la manette (input/inputMode.ts).
+  // avec les boutons de la manette et les étages. Les légendes ne montrent que la manette (input/inputMode.ts).
   const padUi = useInputMode() === 'pad'
   // Mode sélection sur l'étagère (suppression en masse) : null = mode normal, sinon les jeux cochés
   const [shelfChecked, setShelfChecked] = useState<Set<string> | null>(null)
@@ -208,7 +247,7 @@ export default function App() {
 
   // Amis et partie vocale (main/social/) : la partie en cours s'affiche en haut à droite (VoiceBadge.tsx), et les
   // petits messages (« Luca a refusé l'invitation »…) dans le toast. Tout le reste se passe dans le menu sur le
-  // côté (appui long sur le bouton Xbox / PS, ou « Partie vocale » du menu rapide : window.api.openPartyMenu).
+  // côté (appui long sur le bouton Xbox / PS, ou tuile « Partie vocale » des étages : window.api.openPartyMenu).
   const social = useSocialState()
   useInviteChime(social?.invite)
   useEffect(() => window.api.onSocialNotice((text) => showToast(text)), [])
@@ -503,56 +542,6 @@ export default function App() {
   /** Ouvre « Rechercher un jeu ». `withKeyboard` : ouverte à la manette, le clavier virtuel s'affiche tout de suite. */
   const openSearch = (withKeyboard: boolean): void => setModal({ kind: 'search', withKeyboard })
 
-  /** Un bouton de la barre du haut : clic à la souris, ou A / Entrée quand il est choisi. `viaPad` : à la manette. */
-  const runTopButton = (button: TopButton, viaPad = false): void => {
-    switch (button) {
-      case 'search':
-        openSearch(viaPad)
-        break
-      case 'add':
-        pickAndAdd()
-        break
-      case 'pc':
-        setModal({ kind: 'pc' })
-        break
-      case 'news':
-        setModal({ kind: 'news' })
-        break
-      case 'media':
-        setModal({ kind: 'media' })
-        break
-      case 'friends':
-        void window.api.openPartyMenu()
-        break
-      case 'grid':
-        setGrid(!gridMode)
-        break
-      case 'manage':
-        setModal({ kind: 'manage' })
-        break
-      case 'sound':
-        setModal({ kind: 'sound' })
-        break
-      case 'controllers':
-        setModal({ kind: 'controllers' })
-        break
-      case 'settings':
-        setModal({ kind: 'settings' })
-        break
-    }
-  }
-
-  // --- Menu rapide (bouton Menu ☰ de la manette) ---
-  /** Ses lignes : les boutons de la barre du haut, et « Forcer la fermeture » pendant une partie. */
-  const menuItems: MenuItem[] =
-    running.running && running.phase === 'playing' ? [...TOP_BUTTONS, 'kill'] : [...TOP_BUTTONS]
-  /** Une ligne du menu rapide choisie (A, Entrée ou clic) : le menu se ferme, et on fait comme le bouton du haut. */
-  const runMenuItem = (item: MenuItem, viaPad = true): void => {
-    setMenuFocus(null)
-    if (item === 'kill') window.api.killGame()
-    else runTopButton(item, viaPad)
-  }
-
   /** Résultat de recherche choisi : on ferme la fenêtre et l'étagère va sur ce jeu (carrousel). */
   const pickFromSearch = (game: Game): void => {
     setModal(null)
@@ -629,41 +618,85 @@ export default function App() {
       return
     }
 
-    // 1 bis. Menu rapide ouvert (QuickMenu.tsx) : haut / bas choisissent une ligne (on fait le tour), A la valide,
-    //        B, gauche ou Menu le referment. Les autres boutons ne font rien tant qu'il est ouvert.
-    if (menuFocus !== null) {
-      const count = menuItems.length
+    // 1 ter. Avant-lancement : gauche / droite choisissent un bouton, A le valide, View (I) ouvre la grande fiche,
+    //        B (Échap) ramène aux jeux. Pendant le lancement qui en part : plus rien. (Grande fiche ouverte par-dessus :
+    //        c'est elle qui répond, voir 2. ; B la referme et ramène à l'avant-lancement)
+    if (stage === 'launch') return
+    if (stage === 'open' && !detailsOpen) {
       switch (action) {
-        case 'up':
-          setMenuFocus(menuFocus < 0 ? count - 1 : (menuFocus - 1 + count) % count)
+        case 'left':
+        case 'right': {
+          const next = Math.max(0, Math.min(STAGE_BUTTONS.length - 1, stageFocus + (action === 'left' ? -1 : 1)))
+          if (next !== stageFocus) {
+            setStageFocus(next)
+            if (scroll.scrollSound) playTick(scroll.scrollSoundVolume / 10)
+          }
           break
-        case 'down':
-          setMenuFocus((menuFocus + 1) % count)
-          break
+        }
         case 'confirm':
-          if (menuFocus >= 0) runMenuItem(menuItems[menuFocus], key === undefined)
+          // (un 2e A trop rapproché du premier ne compte pas : c'est un double appui, pas un choix)
+          if (performance.now() - stageOpenedAt.current >= STAGE_GRACE_MS) chooseStage(STAGE_BUTTONS[stageFocus])
+          break
+        case 'details':
+          chooseStage('details')
           break
         case 'back':
-        case 'left':
-        case 'menu':
-          setMenuFocus(null)
+          chooseStage('back')
           break
       }
       return
     }
 
-    // Bouton Menu ☰ : ouvre le menu rapide, sur sa première ligne (pas en mode sélection : il a sa propre barre).
+    // 1 bis. On est descendu dans les étages (floors/) : haut / bas changent d'étage (tout en haut, on revient au
+    //        carrousel), gauche / droite choisissent une tuile, A l'ouvre, B ou Menu ramènent aux jeux.
+    //        Rechercher, LB / RB (bibliothèques) et les Paramètres gardent leur effet ; LT / RT remontent d'abord.
+    if (floor > 0) {
+      const tiles = floors[floor]?.tiles ?? []
+      const at = Math.min(floorFocus[floor] ?? 0, Math.max(0, tiles.length - 1))
+      switch (action) {
+        case 'up':
+        case 'down':
+          goToFloor(floor + (action === 'down' ? 1 : -1))
+          return
+        case 'left':
+        case 'right': {
+          const next = at + (action === 'right' ? 1 : -1)
+          if (next >= 0 && next < tiles.length) {
+            focusFloorTile(floor, next)
+            if (scroll.scrollSound) playTick(scroll.scrollSoundVolume / 10)
+          }
+          return
+        }
+        case 'confirm':
+          tiles[at]?.run()
+          return
+        case 'back':
+        case 'menu':
+          goToFloor(0)
+          return
+        case 'zoom':
+        case 'zoomOut':
+        case 'zoomIn':
+          goToFloor(0)
+          break
+        case 'search':
+        case 'prevLibrary':
+        case 'nextLibrary':
+        case 'settings':
+          break
+        default:
+          return
+      }
+    }
+
+    // Bouton Menu ☰ : descend dans les étages, sur les Raccourcis (pas en mode sélection : il a sa propre barre).
     // Un ami nous invite en partie vocale (VoiceBadge.tsx) : il ouvre plutôt la partie vocale, pour répondre.
     if (action === 'menu') {
       if (social?.invite) {
         void window.api.openPartyMenu()
         return
       }
-      if (!shelfChecked) {
-        setTopFocus(null)
-        setFooterFocus(null)
-        setMenuFocus(0)
-      }
+      if (!shelfChecked) goToFloor(shortcutsFloor)
       return
     }
 
@@ -707,8 +740,7 @@ export default function App() {
         case 'up':
           return
         case 'confirm':
-          setTopFocus(null)
-          setMenuFocus(0)
+          goToFloor(shortcutsFloor)
           return
       }
       // Les autres boutons (Start, View, Y…) : on quitte la barre et ils font la même chose que sur l'étagère
@@ -791,7 +823,7 @@ export default function App() {
           detailsRef.current?.scrollBy({ top: action === 'up' ? -200 : 200, behavior: 'smooth' })
           break
         case 'confirm':
-          launch(selectedGame)
+          playFromDetails()
           break
         case 'edit':
           if (selectedGame) setModal({ kind: 'edit', gameId: selectedGame.id })
@@ -826,6 +858,7 @@ export default function App() {
           runFooterButton(FOOTER_BUTTONS[footerFocus])
           return
         case 'down':
+          goToFloor(1) // encore plus bas : les étages
           return
       }
       // Les autres boutons (Y, X, Start, RB…) font la même chose que sur l'étagère
@@ -842,16 +875,21 @@ export default function App() {
         break
       case 'up':
         // L'étagère n'a qu'une rangée : on monte dans la barre du haut, sur le bouton « Menu »
-        // (au clavier seulement : à la manette, la barre est cachée, tout est dans le menu rapide)
+        // (au clavier seulement : à la manette, la barre est cachée, tout est dans les étages)
         if (!fromPad) setTopFocus(0)
         break
       case 'down':
-        // Pas de rangée en dessous (l'étagère n'en a qu'une) : on descend sur les boutons, sur « Infos »
+        // Pas de rangée en dessous (l'étagère n'en a qu'une) : à la manette, on descend dans les étages ; au
+        // clavier, d'abord sur les boutons sous le jeu (sur « Infos »), puis dans les étages
         if (selected + columns <= last) setSelected(selected + columns)
         else if (selectedGame && !fromPad) setFooterFocus(FOOTER_BUTTONS.indexOf('infos'))
+        else goToFloor(1)
         break
       case 'confirm':
-        launch(selectedGame)
+        // A (Entrée) ne lance pas le jeu tout de suite : l'avant-lancement d'abord, un 2e A lance.
+        // (Hub ouvert en pleine partie : A reprend le jeu, comme avant.)
+        if (selectedGame && !running.running) openStage()
+        else launch(selectedGame)
         break
       case 'edit':
         if (selectedGame) setModal({ kind: 'edit', gameId: selectedGame.id })
@@ -875,10 +913,10 @@ export default function App() {
     }
   }
 
-  // Sons d'ouverture / de fermeture : une fenêtre (modale), la fiche d'un jeu ou le menu rapide qui s'ouvre =
-  // « valider » ; qui se ferme = « retour ». Si l'un s'ouvre pendant que l'autre se ferme (le menu rapide qui
-  // ouvre les Paramètres), un seul son : « valider ».
-  const layers = [!!modal, detailsOpen, menuFocus !== null]
+  // Sons d'ouverture / de fermeture : une fenêtre (modale) ou la fiche d'un jeu qui s'ouvre = « valider » ; qui se
+  // ferme = « retour ». Si l'un s'ouvre pendant que l'autre se ferme, un seul son : « valider ».
+  // (Les étages ont leur propre son, playFloor : voir goToFloor.)
+  const layers = [!!modal, detailsOpen]
   const lastLayers = useRef(layers)
   useEffect(() => {
     const before = lastLayers.current
@@ -886,7 +924,86 @@ export default function App() {
     if (layers.some((open, i) => open && !before[i])) playConfirm()
     else if (layers.some((open, i) => !open && before[i])) playBack()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [!!modal, detailsOpen, menuFocus !== null])
+  }, [!!modal, detailsOpen])
+
+  /** Ouvre l'avant-lancement (A sur le carrousel) : la boîte du jeu se décale, ses infos descendent d'en haut. */
+  const openStage = (): void => {
+    stageOpenedAt.current = performance.now()
+    stageGameId.current = selectedGame?.id ?? null
+    setStageFocus(0)
+    setStage('open')
+    playFloor(false) // (le son des étages quand on remonte : on « monte » vers le jeu)
+  }
+  /** Referme l'avant-lancement : les infos remontent, la boîte et les autres cartes reprennent leur place. */
+  const closeStage = (sound = true): void => {
+    setStage('leaving')
+    if (sound) playBack()
+  }
+  /** Un bouton de l'avant-lancement (A, ou un clic). */
+  const chooseStage = (button: StageButton): void => {
+    const game = selectedGame
+    if (button === 'back' || !game) return closeStage()
+    // Infos : la grande fiche s'ouvre PAR-DESSUS l'avant-lancement (la boîte y devient sa jaquette, coverHandoff.ts) ;
+    // B la referme et la jaquette retourne sur la boîte, toujours à sa place d'avant-lancement
+    if (button === 'details') {
+      setDetailsOpen(true)
+      return
+    }
+    // Jouer : la boîte reste à sa place et part de là vers l'écran de chargement. (Jeu pas installé : « Installer »
+    // ouvre la fenêtre du magasin, l'avant-lancement se referme.)
+    if (game.installed === false) closeStage(false)
+    else {
+      stageLaunchSeen.current = false
+      setStage('launch')
+    }
+    launch(game)
+  }
+  // Fermeture : retiré une fois que ses infos sont remontées
+  useEffect(() => {
+    if (stage !== 'leaving') return
+    const timer = window.setTimeout(() => setStage((now) => (now === 'leaving' ? 'off' : now)), STAGE_LEAVE_MS)
+    return () => window.clearTimeout(timer)
+  }, [stage])
+  // Lancement parti de l'avant-lancement : tout reste en place pendant la partie (le hub est caché), et se range à la
+  // fin, sous le rideau. S'il n'a pas lieu (lancement refusé…), l'avant-lancement se referme.
+  useEffect(() => {
+    if (stage !== 'launch') return
+    if (running.running) {
+      stageLaunchSeen.current = true
+      return
+    }
+    if (stageLaunchSeen.current) {
+      setStage('off')
+      return
+    }
+    const timer = window.setTimeout(() => setStage('leaving'), STAGE_LAUNCH_TIMEOUT_MS)
+    return () => window.clearTimeout(timer)
+  }, [stage, running.running])
+  // Plus de jeu choisi (ou un autre), une fenêtre ou un jeu qui s'ouvre (autrement que par l'avant-lancement) : il se
+  // referme. (Une fenêtre ouverte depuis la grande fiche, ex. « Modifier », ne le referme pas : il attend dessous.)
+  useEffect(() => {
+    if (stage !== 'open') return
+    const otherGame = !selectedGame || selectedGame.id !== stageGameId.current
+    if (otherGame || running.running || floor > 0 || (!!modal && !detailsOpen) || gridMode) closeStage(false)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stage, selectedGame?.id, running.running, floor, !!modal, gridMode, detailsOpen])
+  /**
+   * « Jouer » dans la grande fiche. Un jeu qui se lance referme la fiche : sa jaquette retourne sur sa boîte, qui part
+   * de là vers l'écran de chargement (jamais deux jaquettes, coverHandoff.ts). « Installer » ou « Reprendre » : la
+   * fiche reste. Ouverte depuis l'avant-lancement : c'est lui qui se lance (comme son bouton Jouer).
+   */
+  const playFromDetails = (): void => {
+    const game = selectedGame
+    if (!game) return
+    if (game.installed !== false && !isPlaying(game) && !running.running) {
+      setDetailsOpen(false)
+      if (stage === 'open') {
+        stageLaunchSeen.current = false
+        setStage('launch')
+      }
+    }
+    launch(game)
+  }
 
   // Fenêtre fermée (ou remplacée) : le clavier virtuel qui la remplissait se ferme aussi
   useEffect(() => {
@@ -937,6 +1054,124 @@ export default function App() {
     setFooterFocus(FOOTER_BUTTONS.indexOf('play'))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playingNow, hubVisible])
+
+  // --- Étages du hub (floors/) : ce qu'il y a sous le carrousel ---
+  /** Ouvre une appli de musique / vocal (comme dans la fenêtre Musique et vocal). */
+  const openMediaApp = (app: MediaApp): void => {
+    void window.api.openMediaApp(app.id).then((result) => {
+      if (!result) showToast(`Impossible d'ouvrir ${app.name}.`)
+      else if (result === 'store') showToast(`${app.name} n'est pas installé : voici sa page du Microsoft Store.`)
+    })
+  }
+  const floorActions = useRef<FloorActions>(null as unknown as FloorActions)
+  floorActions.current = {
+    // Une bibliothèque : elle s'affiche dans le carrousel, et on y remonte
+    openLibraryPage: (index) => {
+      showLibrary(index)
+      goToFloor(0)
+    },
+    openSearch: () => openSearch(padUi),
+    addGame: () => void pickAndAdd(),
+    openPcImport: () => setModal({ kind: 'pc' }),
+    openManage: () => setModal({ kind: 'manage' }),
+    openNews: (first) => setModal({ kind: 'news', first }),
+    openMedia: (view) => setModal({ kind: 'media', view }),
+    openMediaApp,
+    openParty: () => void window.api.openPartyMenu(),
+    openSound: () => setModal({ kind: 'sound' }),
+    openSettings: (tab) => setModal({ kind: 'settings', tab }),
+    openControllers: () => setModal({ kind: 'controllers' }),
+    toggleFullscreen: () => window.api.toggleFullscreen(),
+    resumeGame: () => {
+      goToFloor(0)
+      resumeFromHub()
+    },
+    killGame: () => window.api.killGame(),
+    showGrid: () => {
+      goToFloor(0)
+      setGrid(true)
+    },
+    // Fiche du jeu : on remonte sur l'étagère (sans le son des étages : la fiche a déjà le sien) et elle s'ouvre
+    openGamePage: () => {
+      if (!selectedGame) return
+      setFloor(0)
+      setDetailsOpen(true)
+    },
+    editGame: () => {
+      if (selectedGame) setModal({ kind: 'edit', gameId: selectedGame.id })
+    },
+    changeCover: () => {
+      if (selectedGame) setModal({ kind: 'cover', gameId: selectedGame.id })
+    }
+  }
+  const librarySummaries = useMemo(
+    () =>
+      libraries.map(({ def, content }) => ({
+        label: def.label,
+        count: content.visible.length,
+        // (ses 3 premières jaquettes : l'étage des bibliothèques les montre en éventail)
+        covers: content.visible
+          .filter((game) => game.coverFile)
+          .slice(0, 3)
+          .map((game) => `cover://img/${encodeURIComponent(game.coverFile!)}`)
+      })),
+    [libraries]
+  )
+  const floorGame = useMemo(
+    () =>
+      selectedGame
+        ? {
+            name: selectedGame.name,
+            cover: selectedGame.coverFile ? `cover://img/${encodeURIComponent(selectedGame.coverFile)}` : null
+          }
+        : null,
+    [selectedGame]
+  )
+  const playingName = playingNow ? (games.find((g) => g.id === running.gameId)?.name ?? null) : null
+  const floors = useHubFloors(
+    floorsSeen,
+    librarySummaries,
+    playingName,
+    {
+      gamesCount: shelfGames.length,
+      friendsOnline: social?.friends.filter((f) => f.status === 'ok' && f.online).length ?? 0,
+      invited: !!social?.invite
+    },
+    floorGame,
+    floorActions
+  )
+  /** L'étage des Raccourcis (le bouton Menu ☰ y mène) : juste après « Jeu en cours » quand il y en a un. */
+  const shortcutsFloor = Math.max(1, floors.findIndex((f) => f.id === 'shortcuts'))
+
+  /** Va à l'étage `next` (0 = le carrousel), avec son petit son qui descend ou qui monte. */
+  const goToFloor = (next: number): void => {
+    const target = Math.max(0, Math.min(floors.length - 1, next))
+    if (target === floor) return
+    playFloor(target > floor)
+    if (target > 0) {
+      setFloorsSeen(true)
+      setTopFocus(null)
+      setFooterFocus(null)
+      setDetailsOpen(false)
+      if (gridMode) setGridMode(false)
+    }
+    setFloor(target)
+  }
+  /** Choisit la tuile `index` de l'étage `at`. */
+  const focusFloorTile = (at: number, index: number): void =>
+    setFloorFocus((list) => {
+      const next = [...list]
+      next[at] = index
+      return next
+    })
+  // Un jeu se lance ou reprend : on remonte sur le carrousel (la carte du jeu part de sa vraie place)
+  useEffect(() => {
+    if (igniting) setFloor(0)
+  }, [igniting])
+  // Moins d'étages qu'avant (fin de la partie : plus de « Jeu en cours ») : on ne reste pas dans le vide
+  useEffect(() => {
+    if (floor > floors.length - 1) setFloor(floors.length - 1)
+  }, [floor, floors.length])
 
   // « Reprendre » terminé (le hub est caché derrière le jeu) : on remet la lave au calme
   useEffect(() => {
@@ -994,6 +1229,24 @@ export default function App() {
   const hubHints = (): ControlHint[] => {
     const close: ControlHint = { pad: 'face-right', keys: ['Échap'], label: 'Retour' }
     const menu: ControlHint = { pad: 'menu', label: 'Menu' }
+    // Avant-lancement : choisir un bouton, le valider, la grande fiche, retour
+    if (stage === 'open' && !detailsOpen) {
+      return [
+        { pad: 'dpad-h', keys: ['←→'], label: 'Choisir' },
+        { pad: 'face-down', keys: ['Entrée'], label: 'Valider' },
+        { pad: 'view', keys: ['I'], label: 'Infos' },
+        close
+      ]
+    }
+    if (stage !== 'off' && !detailsOpen) return []
+    if (floor > 0) {
+      return [
+        { pad: 'dpad-h', keys: ['←→'], label: 'Choisir' },
+        { pad: 'dpad-v', keys: ['↑↓', 'molette'], label: 'Étages' },
+        { pad: 'face-down', keys: ['Entrée', 'clic'], label: 'Ouvrir' },
+        { pad: 'face-right', keys: ['Échap'], label: 'Retour aux jeux' }
+      ]
+    }
     if (shelfChecked) {
       return [
         { pad: 'face-down', keys: ['clic', 'Entrée'], label: 'Cocher' },
@@ -1033,7 +1286,7 @@ export default function App() {
       { pad: 'face-left', keys: ['C'], label: 'Jaquette' },
       { pad: 'lt', keys: ['Z'], label: "Vue d'ensemble" },
       { keys: ['Ctrl+F'], label: 'Rechercher' },
-      menu
+      { pad: 'dpad-down', label: 'Menu' }
     ]
   }
 
@@ -1101,7 +1354,9 @@ export default function App() {
 
   return (
     <div
-      className="app"
+      className={`app${floor > 0 ? ' floors-open' : ''}${staged ? ' staging' : ''}${stage === 'leaving' ? ' stage-leaving' : ''}`}
+      // (étage où l'on est : plus on descend, plus le carrousel s'éloigne en haut, floors.css)
+      style={{ '--floor': floor } as React.CSSProperties}
       onDragOver={(e) => {
         // Seulement pour des fichiers venus de Windows : glisser une image ou un texte
         // de l'appli (souris qui bouge pendant un clic) ne doit pas afficher le cadre
@@ -1137,7 +1392,7 @@ export default function App() {
       <UpdateBanner />
       <FpsCounter />
 
-      <TopBar count={shelfGames.length} focus={topFocus !== null} padUi={padUi} onOpenMenu={() => setMenuFocus(-1)} onToggleFullscreen={() => window.api.toggleFullscreen()} />
+      <TopBar count={shelfGames.length} focus={topFocus !== null} padUi={padUi} onOpenMenu={() => goToFloor(floor > 0 ? 0 : shortcutsFloor)} onToggleFullscreen={() => window.api.toggleFullscreen()} />
 
       {/* Les bibliothèques (Paramètres → Bibliothèques) : LB / RB à la manette, Tab / Maj+Tab, ou un clic.
           De chaque côté, le contrôle qui y mène (manette : le bouton du dessus allumé ; clavier : la touche) */}
@@ -1189,6 +1444,8 @@ export default function App() {
           cardExit={launchSteps.cardExit}
           onGridColumns={setGridColumns}
           entrance={entrance}
+          dimmed={floor > 0}
+          staged={staged}
         />
         {/* Mur de jaquettes : la colonne des lettres (pas pour les bibliothèques rangées par date, temps de jeu…) */}
         {gridMode && showLetters && shelfGames.length > 0 && (
@@ -1273,7 +1530,7 @@ export default function App() {
               </button>
             </div>
           </div>
-          {/* En pleine partie : rappel du jeu en cours, et fermeture forcée à la souris (à la manette : menu rapide) */}
+          {/* En pleine partie : rappel du jeu en cours, et fermeture forcée à la souris (à la manette : étage « Jeu en cours ») */}
           {playingNow && (
             <div className="details-help">
               Jeu en cours
@@ -1294,15 +1551,16 @@ export default function App() {
       )}
 
       {/* Légende des contrôles, dans le coin en bas à droite (seulement ceux de la manette OU du clavier) */}
-      {!modal && menuFocus === null && !launcherPanel && <ControlHints hints={hubHints()} />}
+      {!modal && !launcherPanel && <ControlHints hints={hubHints()} />}
 
-      {/* Menu rapide (bouton Menu ☰ de la manette) */}
-      <QuickMenu
-        items={menuItems}
-        focus={menuFocus}
-        gridMode={gridMode}
-        onRun={(item) => runMenuItem(item, false)}
-        onClose={() => setMenuFocus(null)}
+      {/* Les étages sous le carrousel (stick vers le bas, ou bouton Menu ☰) : voir floors/ */}
+      <HubFloors
+        floors={floors}
+        floor={floor}
+        focus={floorFocus}
+        onFloor={goToFloor}
+        onFocus={focusFloorTile}
+        onRun={(at, index) => floors[at]?.tiles[index]?.run()}
       />
 
       {/* Panneau de détails : le jeu à gauche, ses infos (succès, fiche Steam…) à droite */}
@@ -1317,9 +1575,27 @@ export default function App() {
           active={hubVisible && !cardsOut}
           navRef={detailsNavRef}
           onClose={() => setDetailsOpen(false)}
-          onPlay={() => launch(selectedGame)}
+          onPlay={playFromDetails}
           onEdit={() => setModal({ kind: 'edit', gameId: selectedGame.id })}
           onCover={() => setModal({ kind: 'cover', gameId: selectedGame.id })}
+        />
+      )}
+
+      {/* Avant-lancement : A sur le carrousel ; un 2e A lance le jeu (LaunchStage.tsx). Gardé pendant le lancement
+          qui en part : il s'efface avec le reste du hub (html.launching) */}
+      {stage !== 'off' && selectedGame && (
+        <LaunchStage
+          game={selectedGame}
+          origin={originLabel(selectedGame)}
+          originClass={`origin-${gameOrigin(selectedGame)}`}
+          facts={launchFacts(selectedGame, installProgress[selectedGame.id])}
+          playLabel={playButtonLabel(selectedGame, installProgress[selectedGame.id])}
+          focus={stageFocus}
+          leaving={stage === 'leaving'}
+          launching={stage === 'launch'}
+          covered={detailsOpen}
+          onFocus={setStageFocus}
+          onChoose={chooseStage}
         />
       )}
 
@@ -1378,6 +1654,7 @@ export default function App() {
       {modal?.kind === 'settings' && (
         <SettingsPanel
           ref={modalRef}
+          initialTab={modal.tab}
           onClose={() => setModal(null)}
           onSaved={applySettings}
           onOpenControllers={() => setModal({ kind: 'controllers' })}
@@ -1395,12 +1672,15 @@ export default function App() {
       {modal?.kind === 'media' && (
         <MediaPanel
           ref={modalRef}
+          initialView={modal.view}
           onClose={() => setModal(null)}
           onMessage={(text) => showToast(text)}
           actionRef={mediaActionRef}
         />
       )}
-      {modal?.kind === 'news' &&<NewsPanel ref={modalRef} onClose={() => setModal(null)} actionRef={newsActionRef} />}
+      {modal?.kind === 'news' && (
+        <NewsPanel ref={modalRef} openFirst={modal.first} onClose={() => setModal(null)} actionRef={newsActionRef} />
+      )}
       {modal?.kind === 'search' && (
         <SearchPanel
           ref={modalRef}

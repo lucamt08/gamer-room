@@ -386,7 +386,7 @@ export interface Settings {
    */
   filmGrain: boolean
   /**
-   * Style du hub : 'classic' = la DA d'origine de Gamer Room (étagère 3D, lampe à lave, menu rapide) ;
+   * Style du hub : 'classic' = la DA d'origine de Gamer Room (étagère 3D, lampe à lave, étages sous le carrousel) ;
    * 'console' = la nouvelle DA de test (accueil en sections, jaquettes plates : home/) ;
    * 'cinema' = la DA « Cinéma » (le jeu en plein écran, bandeau de vignettes : cinema/) ;
    * 'pop' = la DA « Pop » (fond uni, grandes tuiles, barre d'icônes rondes : pop/). Changer recharge le hub.

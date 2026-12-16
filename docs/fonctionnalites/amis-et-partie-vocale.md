@@ -24,7 +24,7 @@ relais, WebRTC, STUN, clé publique, clé secrète, npub, chiffrement, NIP-44, p
 [VoiceBadge.tsx](../../src/renderer/src/components/VoiceBadge.tsx) ·
 [GameOverlay.tsx](../../src/renderer/src/components/GameOverlay.tsx) ·
 [gameOverlay.ts](../../src/main/gameOverlay.ts) ·
-[QuickMenu.tsx](../../src/renderer/src/components/QuickMenu.tsx) ·
+[floorList.ts](../../src/renderer/src/floors/floorList.ts) ·
 [TopBar.tsx](../../src/renderer/src/components/TopBar.tsx) ·
 [App.tsx](../../src/renderer/src/App.tsx) · [AppConsole.tsx](../../src/renderer/src/AppConsole.tsx) (les DA de test : tuile « Partie vocale » dans « Musique » et dans le menu de Pop, badge, bouton Menu ☰ pour répondre) ·
 [main.tsx](../../src/renderer/src/main.tsx)
@@ -42,7 +42,7 @@ et on se parle dans une **partie vocale** jusqu'à 6, façon console. Tout ça *
 - **Appui long sur le bouton Xbox / PS** → menu sur le côté → **Partie vocale**. Pareil en jeu et dans le hub
   (voir [Bouton Xbox / PS et menu en jeu](./bouton-xbox-ps-et-menu-en-jeu.md)). Sous le nom de la ligne : « Avec
   Luca, Tom », « Luca t'invite », « 2 amis en ligne »…
-- Dans le hub, **Partie vocale** du menu rapide (bouton Menu ☰) ouvre ce même menu, directement sur la page.
+- Dans le hub, la tuile **Partie vocale** des [étages](./etages-du-hub.md) (Raccourcis : bouton Menu ☰) ouvre ce même menu, directement sur la page.
 - Si une invitation attend, l'appui long ouvre **directement** la page, pour répondre tout de suite.
 
 ### La page « Partie vocale »

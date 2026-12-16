@@ -55,6 +55,31 @@ Voir [Mur de jaquettes](./fonctionnalites/mur-de-jaquettes.md).
 Un clavier dessiné à l'écran, qu'on utilise à la manette pour écrire (recherche, nom d'un jeu…). Voir
 [Recherche et clavier virtuel](./fonctionnalites/recherche-et-clavier-virtuel.md).
 
+### Étages du hub
+Les rangées de tuiles sous le carrousel (Raccourcis, Nouveautés, Bibliothèques, Musique, Paramètres) : un coup de
+stick vers le bas fait remonter le carrousel et les montre. Ils remplacent l'ancien **menu rapide** (une liste qui
+s'ouvrait sur la gauche avec le bouton Menu ☰). Voir [Les étages du hub](./fonctionnalites/etages-du-hub.md).
+*Code : [floors/](../src/renderer/src/floors/HubFloors.tsx)*
+
+### Avant-lancement
+Ce qui s'affiche quand on appuie sur A (ou `Entrée`) sur un jeu de l'étagère : la boîte du jeu se décale, ses infos
+descendent d'en haut à côté d'elle, et un 2e A lance le jeu. Évite de lancer un jeu par erreur. Voir
+[L'avant-lancement](./fonctionnalites/avant-lancement.md).
+*Code : [LaunchStage.tsx](../src/renderer/src/components/LaunchStage.tsx)*
+
+### Homographie
+La transformation que subit une image plate quand on la regarde en perspective (un peu tournée) : ses 4 coins
+bougent, et tout le reste suit, comme une photo d'un tableau prise de biais. Elle est fixée par 4 points. Gamer Room
+s'en sert pour poser la copie de la jaquette de la fiche pile sur la boîte 3D de l'étagère (une `matrix3d` CSS),
+pendant que l'une devient l'autre. Voir [Panneau de détails](./fonctionnalites/panneau-de-details.md).
+*Code : [quadWarp.ts](../src/renderer/src/components/quadWarp.ts)*
+
+### Courbe « ressort »
+La façon dont une animation avance dans le temps. Un « ressort » part vite, dépasse un tout petit peu sa cible, puis
+revient s'y poser, comme un objet au bout d'un ressort : le mouvement paraît vivant. En CSS, la fonction `linear()`
+reprend les points d'un vrai ressort calculé à l'avance. Voir [Les étages du hub](./fonctionnalites/etages-du-hub.md).
+*Code : [floors.css](../src/renderer/src/floors/floors.css)*
+
 ### Gyroscope
 Un capteur dans la manette (DualSense, DualShock 4, manettes Switch) qui mesure à quelle **vitesse** elle tourne,
 en degrés par seconde. En additionnant ces vitesses au fil du temps, on sait de combien elle a tourné : Gamer Room
@@ -73,11 +98,6 @@ Deux numéros que chaque appareil USB ou Bluetooth donne à Windows : le **VID**
 Nintendo, 045E = Microsoft), le **PID** le modèle. Gamer Room s'en sert pour savoir quelle manette est branchée et la
 dessiner. Voir [Mes manettes](./fonctionnalites/mes-manettes.md).
 *Code : [identify.ts](../src/renderer/src/controllers/identify.ts), [windowManager.ts](../src/main/windowManager.ts)*
-
-### Menu rapide
-Le menu de verre qui s'ouvre sur la gauche avec le bouton Menu ☰ de la manette (Start / Options). Il contient tout
-ce qui est dans la barre du haut. Voir [Navigation](./fonctionnalites/navigation.md).
-*Code : [QuickMenu.tsx](../src/renderer/src/components/QuickMenu.tsx)*
 
 ### Légende des contrôles
 La petite bande en bas à droite qui dit quel bouton fait quoi. Elle ne montre que la manette OU le clavier, selon

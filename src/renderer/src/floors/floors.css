@@ -1,0 +1,752 @@
+/* Les ÉTAGES du hub (HubFloors.tsx) : sous le carrousel, des rangées de tuiles, une par étage.
+   Couleurs : celles de la palette (--accent, --accent-2, --glass-rgb, --text, --muted), comme partout. Blanc et noir
+   transparents seulement pour les reflets et les ombres (comme le verre des fenêtres, styles.css).
+   Pas de flou (backdrop-filter) sur les tuiles : une vingtaine de tuiles floutées par-dessus la lave coûteraient
+   trop cher à la carte graphique pendant qu'elles bougent.
+   Mouvement : presque tout glisse avec une courbe « ressort » (il dépasse un tout petit peu sa cible, puis s'y pose),
+   et seulement des propriétés que la carte graphique anime seule (transform, translate, opacity). */
+
+/* Courbes « ressort », calculées comme un vrai ressort amorti (linear() reprend ses points) :
+   - doux    : presque pas de dépassement (0,5 %), pour les grands mouvements (le carrousel) ;
+   - ressort : 4,5 % de dépassement, pour les rangées et les tuiles ;
+   - rebond  : 12,6 %, pour la tuile qu'on vient de choisir (un petit « pop »). */
+.app {
+  --floor-ease-soft: linear(0, 0.046 4.2%, 0.152 8.3%, 0.282 12.5%, 0.416 16.7%, 0.541 20.8%, 0.649 25%, 0.74 29.2%,
+    0.813 33.3%, 0.869 37.5%, 0.912 41.7%, 0.944 45.8%, 0.966 50%, 0.982 54.2%, 0.992 58.3%, 0.999 62.5%,
+    1.002 66.7%, 1.004 70.8%, 1.005 75%, 1.005 79.2%, 1.005 83.3%, 1.004 87.5%, 1.003 91.7%, 1.003 95.8%, 1);
+  --floor-ease: linear(0, 0.061 4.2%, 0.201 8.3%, 0.372 12.5%, 0.542 16.7%, 0.693 20.8%, 0.815 25%, 0.908 29.2%,
+    0.972 33.3%, 1.013 37.5%, 1.036 41.7%, 1.045 45.8%, 1.045 50%, 1.041 54.2%, 1.033 58.3%, 1.025 62.5%,
+    1.018 66.7%, 1.011 70.8%, 1.006 75%, 1.003 79.2%, 1 83.3%, 0.999 87.5%, 0.998 91.7%, 0.998 95.8%, 1);
+  --floor-ease-pop: linear(0, 0.094 4.2%, 0.306 8.3%, 0.552 12.5%, 0.775 16.7%, 0.946 20.8%, 1.057 25%, 1.113 29.2%,
+    1.126 33.3%, 1.113 37.5%, 1.085 41.7%, 1.054 45.8%, 1.026 50%, 1.005 54.2%, 0.992 58.3%, 0.985 62.5%,
+    0.984 66.7%, 0.986 70.8%, 0.99 75%, 0.994 79.2%, 0.997 83.3%, 1 87.5%, 1.001 91.7%, 1.002 95.8%, 1);
+}
+
+/* ---------------------------------------------------------------------------------------------------------------
+   Le carrousel qui remonte (étage 0 → étages), et ce qui l'accompagne
+   (dans l'étagère 3D, les cartes se replient en même temps derrière celle du centre : ShelfScene.setDimmed)
+   --------------------------------------------------------------------------------------------------------------- */
+
+/* (`.app` devant : plus fort que les transitions de styles.css, dans les deux sens : ouverture ET fermeture) */
+.app .shelf-scroll {
+  transform-origin: 50% 0;
+  transition:
+    transform 1.05s var(--floor-ease-soft),
+    opacity 0.7s var(--ease-soft),
+    filter 0.7s var(--ease-soft),
+    clip-path 0.9s var(--floor-ease-soft); /* (la découpe qui s'ouvre pendant l'avant-lancement : launchStage.css) */
+}
+.app.floors-open .shelf-scroll {
+  /* le carrousel remonte et rapetisse ; plus on descend d'étages (--floor, posé par App.tsx), plus il s'éloigne
+     (plus petit, plus pâle). Son haut ne bouge plus : il ne passe jamais sous les onglets des bibliothèques. */
+  --depth: calc(var(--floor, 1) - 1);
+  transform: translateY(-2vh) scale(calc(0.5 - var(--depth) * 0.03));
+  opacity: calc(0.62 - var(--depth) * 0.07);
+  pointer-events: none;
+}
+/* (courbe douce, sans dépassement : au retour, le nom du jeu se repose en même temps que les cartes se redéploient,
+   sans rebond par-dessus le leur) */
+.app .details {
+  transition:
+    transform 0.9s var(--floor-ease-soft),
+    opacity 0.45s var(--ease-soft),
+    filter 0.6s var(--ease-soft);
+}
+.app.floors-open .details {
+  opacity: 0;
+  transform: translateY(-6vh) scale(0.92);
+  pointer-events: none;
+}
+
+/* ---------------------------------------------------------------------------------------------------------------
+   Les étages
+   --------------------------------------------------------------------------------------------------------------- */
+
+.hub-floors {
+  /* haut de l'étage choisi, écart entre deux étages, marge à gauche des rangées */
+  --floor-top: 47vh;
+  --floor-gap: 30vh;
+  --floor-pad: 8vw;
+  position: absolute;
+  inset: 0;
+  /* sous la barre du haut et les onglets (5), sous la légende des contrôles (6) */
+  z-index: 4;
+  pointer-events: none;
+  overflow: hidden;
+  /* profondeur : les rangées qui partent en haut ou attendent en bas pivotent un peu, comme sur un tambour */
+  perspective: 160vh;
+  perspective-origin: 50% 45%;
+}
+
+/* Un voile sous les rangées : le texte se lit bien sur la lave, même claire. Il monte avec les étages. */
+.hub-floors::before {
+  content: '';
+  position: absolute;
+  inset: 36vh 0 0;
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    rgba(var(--glass-rgb), 0.42) 22%,
+    rgba(var(--glass-rgb), 0.62) 70%,
+    rgba(var(--glass-rgb), 0.72)
+  );
+  opacity: 0;
+  transform: translateY(8vh);
+  transition:
+    opacity 0.7s var(--ease-soft),
+    transform 1s var(--floor-ease-soft);
+}
+.hub-floors.is-open::before {
+  opacity: 1;
+  transform: none;
+}
+
+/* Le haut de l'écran (le carrousel remonté) : un clic y ramène (sous la barre du haut, qui reste cliquable) */
+.hub-floors-back {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 42vh;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+/* Une rangée : à sa place dans la pile (--offset : 0 = l'étage choisi, 1 = celui du dessous…) */
+.floor-row {
+  --row-scale: 1;
+  --row-opacity: 1;
+  --row-tilt: 0deg;
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: var(--floor-top);
+  transform-origin: 50% 0;
+  transform: translateY(calc(var(--offset) * var(--floor-gap))) scale(var(--row-scale)) rotateX(var(--row-tilt));
+  opacity: var(--row-opacity);
+  pointer-events: none;
+  transition:
+    transform 0.85s var(--floor-ease),
+    opacity 0.55s var(--ease-soft);
+}
+.floor-row.is-next {
+  /* l'étage du dessous se devine : plus petit, plus pâle, penché vers l'arrière, et on peut cliquer dessus */
+  --row-scale: 0.94;
+  --row-opacity: 0.34;
+  --row-tilt: -9deg;
+  cursor: pointer;
+}
+.floor-row.is-above {
+  /* l'étage qu'on quitte en descendant part en haut en basculant (son bas vient vers nous) */
+  --row-scale: 0.9;
+  --row-opacity: 0;
+  --row-tilt: 24deg;
+}
+.floor-row.is-far {
+  --row-scale: 0.9;
+  --row-opacity: 0;
+  --row-tilt: -16deg;
+}
+.hub-floors.is-open .floor-row.is-current,
+.hub-floors.is-open .floor-row.is-next {
+  pointer-events: auto;
+}
+/* Étages fermés (on est sur le carrousel) : les rangées attendent plus bas, invisibles, pour monter à l'ouverture */
+.hub-floors:not(.is-open) .floor-row {
+  --row-opacity: 0;
+  --row-tilt: -14deg;
+  transform: translateY(calc(var(--offset) * var(--floor-gap) + 14vh)) scale(var(--row-scale)) rotateX(var(--row-tilt));
+}
+
+/* Titre de la rangée : icône, nom, et ce qu'il y a de neuf. Il arrive de la gauche quand son étage est choisi. */
+.floor-head {
+  display: flex;
+  align-items: center;
+  gap: 1.1vh;
+  padding-left: var(--floor-pad);
+  color: var(--muted);
+  font-size: 1.55vh;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  transition:
+    transform 0.75s var(--floor-ease) 0.05s,
+    letter-spacing 0.75s var(--floor-ease) 0.05s;
+}
+.floor-row:not(.is-current) .floor-head {
+  transform: translateX(-1.4vw);
+  letter-spacing: 0.1em;
+}
+.floor-head .floor-icon {
+  width: 2.5vh;
+  height: 2.5vh;
+}
+.floor-head-title {
+  color: var(--text);
+  font-weight: 600;
+}
+.floor-head-summary {
+  letter-spacing: 0.04em;
+  text-transform: none;
+  transition: opacity 0.5s var(--ease-soft) 0.25s;
+}
+.floor-row:not(.is-current) .floor-head-summary {
+  opacity: 0;
+  transition-delay: 0s;
+}
+.floor-head-summary::before {
+  content: '·';
+  margin-right: 1.1vh;
+}
+.floor-row.is-current .floor-head .floor-icon-line {
+  opacity: 1;
+  stroke-dashoffset: 0;
+  animation: floor-icon-draw 0.9s var(--ease-soft) 0.15s backwards;
+}
+
+/* La rangée elle-même : elle glisse de côté (transform posé par HubFloors.tsx) pour suivre la tuile choisie */
+.floor-viewport {
+  /* (coupée seulement sur les côtés : la lueur de la tuile choisie déborde en haut et en bas) */
+  overflow-x: clip;
+  padding: 2.6vh 0 3vh;
+}
+.floor-track {
+  display: flex;
+  /* (les tuiles n'ont pas toutes la même hauteur : ronds, éventails, cartes. Leurs bas sont alignés.) */
+  align-items: flex-end;
+  gap: 2.4vh;
+  width: max-content;
+  padding: 0 var(--floor-pad);
+  transition: transform 0.75s var(--floor-ease);
+}
+.floor-empty {
+  padding-left: var(--floor-pad);
+  color: var(--muted);
+  font-size: 1.8vh;
+}
+
+/* Une tuile : un bouton sans allure à lui (son dessin est dans .floor-disc, .floor-fan ou .floor-card) */
+.floor-tile {
+  --tile-delay: 0ms;
+  position: relative;
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  outline: none;
+  transition:
+    transform 0.7s var(--floor-ease) var(--tile-delay),
+    opacity 0.45s var(--ease-soft) var(--tile-delay),
+    translate 0.6s var(--floor-ease);
+}
+/* Les tuiles suivent leur rangée, l'une après l'autre (en cascade) :
+   - l'étage qui arrive : elles montent (ou descendent) à leur place, de gauche à droite ;
+   - l'étage qu'on quitte vers le bas : elles s'envolent vers le haut ;
+   - l'étage du dessous : elles attendent un peu plus bas. */
+.hub-floors.is-open .floor-row.is-current .floor-tile {
+  --tile-delay: calc(min(var(--i), 9) * 38ms + 40ms);
+}
+.floor-row.is-next .floor-tile,
+.floor-row.is-far .floor-tile {
+  transform: translateY(2.2vh) scale(0.97);
+}
+.floor-row.is-above .floor-tile {
+  --tile-delay: calc(min(var(--i), 9) * 18ms);
+  transform: translateY(-3.4vh) scale(0.96);
+  opacity: 0;
+}
+.hub-floors:not(.is-open) .floor-tile {
+  transform: translateY(5vh);
+  opacity: 0;
+}
+/* Une tuile qui apparaît sur l'étage où l'on est (les Nouveautés arrivent d'Internet) monte aussi en place */
+@starting-style {
+  .hub-floors.is-open .floor-row.is-current .floor-tile {
+    transform: translateY(2.6vh);
+    opacity: 0;
+  }
+}
+/* Les voisines de la tuile choisie s'écartent un peu pour lui faire de la place (--d : écart avec elle) */
+.hub-floors.is-open .floor-row.is-current .floor-tile {
+  translate: calc(clamp(-1, var(--d, 0), 1) * 1.1vh) 0;
+}
+
+/* Les icônes (FloorIcon.tsx) : le trait couleur de la palette se dessine sur la tuile choisie */
+.floor-icon {
+  overflow: visible;
+  transition: filter 0.4s var(--ease-soft);
+}
+.floor-icon-base {
+  opacity: 0.9;
+  transition: opacity 0.35s var(--ease-soft);
+}
+.floor-icon-line {
+  opacity: 0;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition:
+    opacity 0.3s var(--ease-soft),
+    stroke-dashoffset 0.3s var(--ease-soft);
+}
+@keyframes floor-icon-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+/* …et l'icône fait un petit saut en tournant à peine, quand la tuile vient d'être choisie */
+@keyframes floor-icon-pop {
+  from {
+    transform: scale(0.7) rotate(-10deg);
+  }
+}
+.floor-tile.pad-focus .floor-icon {
+  filter: drop-shadow(0 0 0.7vh rgba(var(--accent-rgb), 0.75));
+  animation: floor-icon-pop 0.75s var(--floor-ease-pop) backwards;
+}
+.floor-tile.pad-focus .floor-icon-base {
+  opacity: 0.22;
+}
+.floor-tile.pad-focus .floor-icon-line {
+  opacity: 1;
+  stroke-dashoffset: 0;
+  animation: floor-icon-draw 0.8s var(--ease-soft) backwards;
+}
+
+/* Reflet qui passe sur la tuile choisie (une seule fois, à son arrivée) */
+@keyframes floor-sheen {
+  from {
+    background-position: 130% 0;
+    opacity: 1;
+  }
+  to {
+    background-position: -40% 0;
+    opacity: 1;
+  }
+}
+.floor-disc::after,
+.floor-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(115deg, transparent 38%, rgba(255, 255, 255, 0.2) 50%, transparent 62%);
+  background-size: 260% 100%;
+  opacity: 0;
+}
+.floor-tile.pad-focus .floor-disc::after,
+.floor-tile.pad-focus .floor-card::after {
+  animation: floor-sheen 0.9s var(--ease-soft) 0.1s;
+}
+
+/* Nom et petite phrase, sous un bouton rond ou un éventail */
+.floor-label {
+  font-size: 1.75vh;
+  color: var(--muted);
+  text-align: center;
+  white-space: nowrap;
+  transition:
+    color 0.3s var(--ease-soft),
+    transform 0.5s var(--floor-ease);
+}
+.floor-tile.pad-focus .floor-label {
+  color: var(--text);
+  font-weight: 600;
+  transform: translateY(0.5vh);
+}
+/* (la petite phrase sous le nom : seulement pour la tuile choisie) */
+.floor-sub {
+  position: absolute;
+  top: calc(100% + 0.9vh);
+  left: 50%;
+  transform: translate(-50%, -0.6vh);
+  white-space: nowrap;
+  font-size: 1.35vh;
+  color: var(--muted);
+  opacity: 0;
+  transition:
+    opacity 0.3s var(--ease-soft),
+    transform 0.45s var(--floor-ease);
+}
+.floor-tile.pad-focus .floor-sub {
+  opacity: 1;
+  transform: translate(-50%, 0);
+  transition-delay: 0.12s;
+}
+
+/* ---- Boutons ronds (Raccourcis, jeu choisi, musique, paramètres…) ---- */
+.floor-dock .floor-track {
+  gap: 3.4vh;
+}
+.floor-tile-dock {
+  /* (un nom long élargit sa tuile plutôt que de passer sous la voisine) */
+  min-width: 13vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.3vh;
+}
+.floor-disc {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 10.5vh;
+  height: 10.5vh;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 34% 24%, rgba(255, 255, 255, 0.16), transparent 58%),
+    rgba(var(--glass-rgb), 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  box-shadow:
+    var(--glass-edge),
+    0 1.4vh 4vh rgba(0, 0, 0, 0.35);
+  transition:
+    transform 0.45s var(--ease-soft),
+    box-shadow 0.45s var(--ease-soft),
+    background-color 0.45s var(--ease-soft),
+    opacity 0.45s var(--ease-soft);
+}
+.floor-disc .floor-icon {
+  width: 4.8vh;
+  height: 4.8vh;
+}
+.floor-tile-dock.pad-focus .floor-disc {
+  transform: scale(1.14);
+  background-color: rgba(var(--accent-rgb), 0.16);
+  box-shadow:
+    0 0 0 2px rgba(255, 255, 255, 0.85),
+    0 0 4.4vh rgba(var(--accent-rgb), 0.5),
+    0 1.8vh 5vh rgba(0, 0, 0, 0.4);
+  /* (en arrivant : le petit « pop » ; en partant : la courbe douce de .floor-disc) */
+  transition-timing-function: var(--floor-ease-pop), var(--ease-soft), var(--ease-soft), var(--ease-soft);
+  transition-duration: 0.65s, 0.45s, 0.45s, 0.45s;
+}
+/* Autour du bouton choisi, un anneau de lumière qui « respire » doucement (opacité et taille seulement) */
+.floor-disc::before {
+  content: '';
+  position: absolute;
+  inset: -1.8vh;
+  z-index: -1;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(
+    circle closest-side,
+    transparent 70%,
+    rgba(var(--accent-rgb), 0.5) 77%,
+    rgba(var(--accent-rgb), 0.14) 89%,
+    transparent
+  );
+  opacity: 0;
+  transform: scale(0.8);
+  transition:
+    opacity 0.5s var(--ease-soft),
+    transform 0.6s var(--floor-ease);
+}
+@keyframes floor-breathe {
+  to {
+    opacity: 0.45;
+    transform: scale(1.1);
+  }
+}
+.hub-floors.is-open .floor-tile-dock.pad-focus .floor-disc::before {
+  opacity: 1;
+  transform: scale(1);
+  animation: floor-breathe 2.6s ease-in-out 0.7s infinite alternate;
+}
+.floor-tile-dock.is-muted .floor-disc {
+  opacity: 0.5;
+}
+.floor-tile-dock.is-muted.pad-focus .floor-disc {
+  opacity: 0.85;
+}
+
+/* La pastille (« 2 gratuits », « 3 en ligne ») : elle flotte doucement sur l'étage où l'on est */
+.floor-badge {
+  position: absolute;
+  top: -0.4vh;
+  left: 72%;
+  z-index: 4;
+  padding: 0.35vh 0.9vh;
+  border-radius: 999px;
+  white-space: nowrap;
+  font-size: 1.25vh;
+  font-weight: 600;
+  color: #fff;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  box-shadow: 0 0.4vh 1.4vh rgba(var(--accent-rgb), 0.45);
+}
+@keyframes floor-badge-float {
+  to {
+    transform: translateY(-0.45vh);
+  }
+}
+.hub-floors.is-open .floor-row.is-current .floor-badge {
+  animation: floor-badge-float 1.8s ease-in-out infinite alternate;
+}
+
+/* ---- Éventail de jaquettes (bibliothèques, fiche du jeu) : il s'ouvre quand on le choisit ---- */
+.floor-tile-fan {
+  width: 22vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.3vh;
+}
+.floor-tile-fan.is-single {
+  width: auto;
+  min-width: 13vh;
+}
+.floor-fan {
+  position: relative;
+  width: 100%;
+  height: 13.4vh;
+}
+.floor-fan-cover {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 8.6vh;
+  height: 12.9vh;
+  margin-left: -4.3vh;
+  border-radius: 1vh;
+  object-fit: cover;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 1.2vh 3vh rgba(0, 0, 0, 0.45);
+  /* (elles tournent autour d'un point sous leur bas : comme des cartes tenues en main) */
+  transform-origin: 50% 115%;
+  transition:
+    transform 0.6s var(--ease-soft),
+    filter 0.45s var(--ease-soft),
+    box-shadow 0.45s var(--ease-soft);
+}
+.floor-fan-cover:nth-of-type(1) {
+  z-index: 3;
+}
+.floor-fan-cover:nth-of-type(2) {
+  z-index: 2;
+  transform: translateX(-3.2vh) rotate(-8deg) scale(0.9);
+  filter: brightness(0.6);
+}
+.floor-fan-cover:nth-of-type(3) {
+  z-index: 1;
+  transform: translateX(3.2vh) rotate(8deg) scale(0.9);
+  filter: brightness(0.6);
+}
+.floor-tile-fan.pad-focus .floor-fan-cover {
+  transition-timing-function: var(--floor-ease-pop), var(--ease-soft), var(--ease-soft);
+  transition-duration: 0.7s, 0.45s, 0.45s;
+}
+.floor-tile-fan.pad-focus .floor-fan-cover:nth-of-type(1) {
+  transform: translateY(-0.9vh) scale(1.1);
+  box-shadow:
+    0 0 0 2px rgba(255, 255, 255, 0.85),
+    0 0 4.4vh rgba(var(--accent-rgb), 0.5),
+    0 1.8vh 4vh rgba(0, 0, 0, 0.5);
+}
+.floor-tile-fan.pad-focus .floor-fan-cover:nth-of-type(2) {
+  transform: translateX(-6vh) rotate(-14deg) scale(0.94);
+  filter: brightness(0.85);
+  transition-delay: 0.04s;
+}
+.floor-tile-fan.pad-focus .floor-fan-cover:nth-of-type(3) {
+  transform: translateX(6vh) rotate(14deg) scale(0.94);
+  filter: brightness(0.85);
+  transition-delay: 0.08s;
+}
+.floor-fan .floor-badge {
+  left: 62%;
+}
+
+/* ---- Cartes avec une image (Nouveautés) ---- */
+.floor-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  width: 31vh;
+  height: 15.5vh;
+  padding: 1.8vh;
+  border-radius: var(--radius-card);
+  overflow: hidden;
+  text-align: left;
+  background: rgba(var(--glass-rgb), 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow:
+    var(--glass-edge),
+    0 1.4vh 4vh rgba(0, 0, 0, 0.35);
+  transition:
+    transform 0.45s var(--ease-soft),
+    box-shadow 0.45s var(--ease-soft);
+}
+.floor-tile-card.is-muted .floor-card {
+  opacity: 0.55;
+}
+.floor-tile-card.pad-focus .floor-card {
+  transform: translateY(-0.6vh) scale(1.07);
+  box-shadow:
+    0 0 0 2px rgba(255, 255, 255, 0.85),
+    0 0 4.4vh rgba(var(--accent-rgb), 0.5),
+    0 1.8vh 5vh rgba(0, 0, 0, 0.4);
+  transition-timing-function: var(--floor-ease-pop), var(--ease-soft);
+  transition-duration: 0.65s, 0.45s;
+}
+.floor-card-image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 1.2s var(--ease-soft);
+}
+/* (l'image de la carte choisie avance lentement, comme une photo qu'on regarde) */
+.floor-tile-card.pad-focus .floor-card-image {
+  transform: scale(1.1) translateX(-2%);
+}
+/* (un dégradé sombre en bas, pour lire le titre) */
+.floor-card-text {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4vh;
+  margin: -1.8vh;
+  padding: 4vh 1.8vh 1.8vh;
+  background: linear-gradient(to bottom, transparent, rgba(0, 0, 0, 0.78));
+  transition: transform 0.55s var(--floor-ease);
+}
+.floor-tile-card.pad-focus .floor-card-text {
+  transform: translateY(-0.4vh);
+}
+.floor-card-sub {
+  font-size: 1.25vh;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.75);
+}
+.floor-card-label {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 1.9vh;
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+/* ---------------------------------------------------------------------------------------------------------------
+   Le rail des étages, sur la droite
+   --------------------------------------------------------------------------------------------------------------- */
+.floor-rail {
+  position: absolute;
+  right: 2.2vw;
+  /* à hauteur du carrousel remonté (à sa droite, il n'y a rien) : le rail ne passe jamais sur les tuiles */
+  top: 30vh;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1.5vh;
+  opacity: 0;
+  transform: translate(1.5vw, -50%);
+  pointer-events: none;
+  transition:
+    opacity 0.5s var(--ease-soft),
+    transform 0.7s var(--floor-ease);
+}
+.hub-floors.is-open .floor-rail {
+  opacity: 1;
+  transform: translate(0, -50%);
+  pointer-events: auto;
+}
+.floor-rail-item {
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  gap: 1vh;
+  padding: 0.3vh 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+.floor-rail-dot {
+  width: 0.8vh;
+  height: 0.8vh;
+  border-radius: 999px;
+  background: currentColor;
+  opacity: 0.55;
+  transition:
+    height 0.6s var(--floor-ease-pop),
+    background-color 0.45s var(--ease-soft),
+    box-shadow 0.45s var(--ease-soft),
+    opacity 0.45s var(--ease-soft);
+}
+.floor-rail-item.is-current .floor-rail-dot {
+  height: 3.2vh;
+  opacity: 1;
+  background: var(--accent);
+  box-shadow: 0 0 1.4vh rgba(var(--accent-rgb), 0.7);
+}
+.floor-rail-label {
+  max-width: 22vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 1.35vh;
+  letter-spacing: 0.06em;
+  opacity: 0;
+  transform: translateX(0.6vw);
+  transition:
+    opacity 0.35s var(--ease-soft),
+    transform 0.5s var(--floor-ease);
+}
+.floor-rail-item.is-current {
+  color: var(--text);
+}
+.floor-rail-item.is-current .floor-rail-label,
+.floor-rail-item:hover .floor-rail-label {
+  opacity: 1;
+  transform: none;
+}
+
+/* Une fenêtre s'ouvre depuis une tuile : les étages s'assombrissent et reculent, comme le reste du hub (morph.ts) */
+html.window-open .hub-floors {
+  transform: scale(0.97);
+  filter: brightness(0.75) saturate(0.9);
+}
+.hub-floors {
+  transition:
+    transform 0.6s var(--ease-soft),
+    filter 0.6s var(--ease-soft);
+}
+
+/* Animations réduites (réglage de Windows) : pas de cascade, de trait qui se dessine, de saut ni de respiration */
+@media (prefers-reduced-motion: reduce) {
+  .floor-tile,
+  .floor-row,
+  .floor-track,
+  .floor-fan-cover {
+    transition-duration: 0.01s !important;
+    transition-delay: 0s !important;
+  }
+  .floor-row.is-current .floor-head .floor-icon-line,
+  .floor-tile.pad-focus .floor-icon,
+  .floor-tile.pad-focus .floor-icon-line,
+  .floor-tile.pad-focus .floor-disc::after,
+  .floor-tile.pad-focus .floor-card::after,
+  .hub-floors.is-open .floor-tile-dock.pad-focus .floor-disc::before,
+  .hub-floors.is-open .floor-row.is-current .floor-badge {
+    animation: none;
+  }
+}
+
+/* Lancement d'un jeu : styles.css efface et FLOUTE tout ce qui est au-dessus de la lave. Pas de flou ici : les
+   étages couvrent tout l'écran, et un flou sur tout l'écran pendant une animation coûte très cher (CLAUDE.md).
+   (sélecteur aussi fort que celui de styles.css, qui est chargé après : il faut l'égaler ET le dépasser) */
+html.launching .app > .hub-floors.hub-floors:not(.lava-background):not(.shelf-scroll),
+html.resume-out .app > .hub-floors.hub-floors:not(.lava-background):not(.shelf-scroll) {
+  filter: none;
+}

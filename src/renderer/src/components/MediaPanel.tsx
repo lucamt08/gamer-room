@@ -1,4 +1,4 @@
-// Fenêtre « Musique et vocal » du hub (bouton ♫ de la barre du haut, ou menu rapide à la manette) :
+// Fenêtre « Musique et vocal » du hub (bouton ♫ de la barre du haut, ou tuile « Musique » des étages du hub) :
 //   - en haut, ce qui joue en ce moment (Spotify, Deezer, une radio, YouTube Music, un navigateur…), avec
 //     « précédent / lecture-pause / suivant » : ce sont les touches multimédia de Windows (main/windowManager.ts) ;
 //   - « Sans rien installer » : les Radios en ligne (RadioBrowser.tsx, main/radio.ts) et YouTube Music

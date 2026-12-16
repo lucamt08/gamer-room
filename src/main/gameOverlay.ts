@@ -1,6 +1,6 @@
 // Menu en jeu : un panneau sur le côté droit de l'écran, par-dessus le jeu.
 // Il s'ouvre avec un appui long sur le bouton Guide / PS (voir guideButton.ts).
-// Le même menu s'ouvre par-dessus le hub (appui long hors jeu, ou « Partie vocale » du menu rapide) : il n'a
+// Le même menu s'ouvre par-dessus le hub (appui long hors jeu, ou tuile « Partie vocale » du hub) : il n'a
 // alors que la partie vocale et le son, et rend la main au hub en se fermant.
 //
 // C'est une 2e fenêtre Electron, transparente, sans bordure et « toujours au-dessus », qui couvre
@@ -247,7 +247,7 @@ export function toggleOverlay(view?: OverlayView): void {
 
 /** Branche les choix du menu. Seule la fenêtre du menu a le droit de les envoyer. */
 export function registerOverlayIpc(): void {
-  // « Partie vocale » du hub (menu rapide, carte en haut à droite) : le menu s'ouvre directement dessus
+  // « Partie vocale » du hub (tuile des étages, carte en haut à droite) : le menu s'ouvre directement dessus
   ipcMain.handle(IPC.overlayOpenParty, () => showOverlay('party'))
   ipcMain.handle(IPC.overlayAction, (event, action: OverlayAction) => {
     if (!overlay || event.sender !== overlay.webContents) return

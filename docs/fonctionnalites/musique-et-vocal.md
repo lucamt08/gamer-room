@@ -20,11 +20,11 @@ volume de la musique, baisse automatique, ducking, mélangeur de volume, Microso
 [AudioPicker.tsx](../../src/renderer/src/components/AudioPicker.tsx) ·
 [GameDetails.tsx](../../src/renderer/src/components/GameDetails.tsx) ·
 [TopBar.tsx](../../src/renderer/src/components/TopBar.tsx) ·
-[QuickMenu.tsx](../../src/renderer/src/components/QuickMenu.tsx)
+[floorList.ts](../../src/renderer/src/floors/floorList.ts)
 
 ## En une phrase
 
-Une ligne **♫ Musique et vocal** du menu rapide (bouton « ☰ Menu » de la barre du haut, ou bouton Menu de la manette) ouvre une fenêtre pour écouter de la
+La tuile **Musique** des [étages du hub](./etages-du-hub.md) (Raccourcis : bouton « ☰ Menu » de la barre du haut, ou bouton Menu de la manette ; et tout l'étage « Musique et vocal ») ouvre une fenêtre pour écouter de la
 musique **sans quitter Gamer Room** : radios et YouTube Music sans rien installer, ou les applis Spotify, Deezer,
 Apple Music et Discord ouvertes dans Gamer Room (et téléchargées depuis le Microsoft Store si elles manquent).
 
