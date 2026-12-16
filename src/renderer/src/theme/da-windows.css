@@ -112,6 +112,33 @@
   box-shadow: 0 0 0 2px transparent, 0 0 0 4px color-mix(in srgb, var(--text) 70%, transparent);
 }
 
+/* DA principale : ses fonds animés (lava/backgroundStyles.ts). Les gouttes, les rubans et les volutes, en petit.
+   (ici et pas dans styles.css : sinon « .look-preview » ci-dessus, chargé après, les recouvrait de noir) */
+.look-preview-classic-lava {
+  background:
+    radial-gradient(60% 55% at 50% 108%, var(--accent) 55%, transparent 60%),
+    radial-gradient(60% 45% at 50% -12%, color-mix(in srgb, var(--accent-2) 70%, var(--bg)) 55%, transparent 60%),
+    radial-gradient(9px 11px at 36% 50%, var(--accent) 90%, transparent),
+    radial-gradient(6px 7px at 66% 42%, var(--accent-2) 90%, transparent), var(--bg);
+}
+.look-preview-classic-bubbles {
+  background:
+    radial-gradient(10px 12px at 24% 62%, var(--accent) 90%, transparent),
+    radial-gradient(7px 8px at 50% 30%, var(--accent-2) 90%, transparent),
+    radial-gradient(12px 13px at 76% 58%, color-mix(in srgb, var(--accent) 60%, var(--accent-2)) 90%, transparent), var(--bg);
+}
+.look-preview-classic-waves {
+  background:
+    radial-gradient(120% 16px at 30% 38%, rgba(var(--accent-rgb), 0.9), transparent 70%),
+    radial-gradient(120% 12px at 75% 64%, rgba(var(--accent-2-rgb), 0.85), transparent 70%), var(--bg);
+}
+.look-preview-classic-ink {
+  background:
+    radial-gradient(55% 80% at 22% 35%, rgba(var(--accent-rgb), 0.75), transparent 70%),
+    radial-gradient(50% 75% at 72% 70%, rgba(var(--accent-2-rgb), 0.7), transparent 70%),
+    radial-gradient(35% 50% at 55% 25%, rgba(var(--accent-rgb), 0.35), transparent 70%), var(--bg);
+}
+
 /* ================= Cinéma ================= */
 html.da-cinema {
   --radius-window: 14px;

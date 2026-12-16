@@ -25,6 +25,7 @@ export const DEFAULT_SETTINGS: Settings = {
   filmGrain: true, // DA d'origine : grain léger et coins assombris par-dessus la lave et l'étagère
   homeStyle: 'classic', // style du hub : 'classic' (DA d'origine), 'console', 'cinema' ou 'pop' (DA de test)
   homeAmbience: true, // DA « Cinéma » : nappe d'ambiance très douce sur l'accueil
+  classicBackground: 'lava', // fond animé de la DA principale : 'lava', 'bubbles', 'waves' ou 'ink'
   consoleBackground: 'gradient', // fond de la « Nouvelle DA » : 'gradient' ou 'dark'
   cinemaBackground: 'poster', // fond de la DA « Cinéma » : 'poster', 'blurred' ou 'dark'
   popBackground: 'dark', // fond de la DA « Pop » : 'dark', 'light' (blanc), 'color' ou 'gradient'

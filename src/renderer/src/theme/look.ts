@@ -17,14 +17,16 @@ const PALETTE_KEY = 'palette' // (la clé de theme.ts)
 export interface Look {
   /** La DA choisie. */
   style: Settings['homeStyle']
-  /** Le fond choisi pour cette DA (ex. 'light' pour Pop), ou '' pour la DA d'origine (sa lampe à lave). */
+  /** Le fond choisi pour cette DA (ex. 'light' pour Pop ; pour la DA d'origine, son fond animé : 'lava', 'waves'…). */
   background: string
 }
 
-const DEFAULT_LOOK: Look = { style: 'classic', background: '' }
+const DEFAULT_LOOK: Look = { style: 'classic', background: 'lava' }
 
 /** L'allure que donnent ces réglages. */
-export function lookOf(settings: Pick<Settings, 'homeStyle' | 'consoleBackground' | 'cinemaBackground' | 'popBackground'>): Look {
+export function lookOf(
+  settings: Pick<Settings, 'homeStyle' | 'classicBackground' | 'consoleBackground' | 'cinemaBackground' | 'popBackground'>
+): Look {
   switch (settings.homeStyle) {
     case 'console':
       return { style: 'console', background: settings.consoleBackground }
@@ -33,7 +35,7 @@ export function lookOf(settings: Pick<Settings, 'homeStyle' | 'consoleBackground
     case 'pop':
       return { style: 'pop', background: settings.popBackground }
     default:
-      return DEFAULT_LOOK
+      return { style: 'classic', background: settings.classicBackground }
   }
 }
 

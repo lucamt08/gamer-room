@@ -354,6 +354,12 @@ export interface Settings {
    *    'gradient' = dégradé entre les deux couleurs de la palette.
    */
   consoleBackground: 'gradient' | 'dark'
+  /**
+   * DA principale (d'origine) : le fond animé derrière l'étagère (renderer lava/backgroundStyles.ts).
+   * 'lava' = la lampe à lave ; 'bubbles' = la même cire sans les amas du haut et du bas ; 'waves' = des rubans de
+   * lumière qui ondulent ; 'ink' = des volutes d'encre dans l'eau. Tous réagissent pareil au jeu choisi et au lancement.
+   */
+  classicBackground: 'lava' | 'bubbles' | 'waves' | 'ink'
   cinemaBackground: 'poster' | 'blurred' | 'dark'
   popBackground: 'dark' | 'light' | 'color' | 'gradient'
 }

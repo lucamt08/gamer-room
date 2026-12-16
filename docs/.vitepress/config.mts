@@ -164,6 +164,7 @@ export default withMermaid(
             { text: '0026 · Étagère et lave liées', link: '/decisions/0026-etagere-et-lave-liees' },
             { text: '0028 · Robot testeur et faux jeux', link: '/decisions/0028-robot-testeur-avec-de-faux-jeux' },
             { text: '0029 · Emprunter les fenêtres appelées', link: '/decisions/0029-emprunter-les-fenetres-appelees' },
+            { text: '0031 · Fonds animés interchangeables', link: '/decisions/0031-fonds-animes-interchangeables' },
             { text: 'Modèle de fiche', link: '/decisions/modele' }
           ]
         },
