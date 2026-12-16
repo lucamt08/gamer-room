@@ -166,6 +166,7 @@ export default withMermaid(
             { text: '0028 · Robot testeur et faux jeux', link: '/decisions/0028-robot-testeur-avec-de-faux-jeux' },
             { text: '0029 · Emprunter les fenêtres appelées', link: '/decisions/0029-emprunter-les-fenetres-appelees' },
             { text: '0030 · Manettes PlayStation relayées par le main', link: '/decisions/0030-manettes-playstation-relayees-par-le-main' },
+            { text: '0031 · Fonds animés interchangeables', link: '/decisions/0031-fonds-animes-interchangeables' },
             { text: 'Modèle de fiche', link: '/decisions/modele' }
           ]
         },

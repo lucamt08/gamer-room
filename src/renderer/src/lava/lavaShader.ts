@@ -25,8 +25,16 @@ export const LAVA_VERTEX = /* glsl */ `#version 300 es
 in vec2 a;
 void main() { gl_Position = vec4(a, 0.0, 1.0); }`
 
-export const LAVA_FRAGMENT = /* glsl */ `#version 300 es
+/**
+ * Le dessin existe en deux versions (voir backgroundStyles.ts) :
+ *  - « Lampe à lave » (`pools` = true) : les deux amas, en bas et en haut, d'où naissent et où finissent les gouttes ;
+ *  - « Bulles » (`pools` = false) : PAS d'amas. Les gouttes, plus nombreuses, entrent par le bas de l'écran et
+ *    sortent par le haut : rien ne reste collé en haut et en bas de l'écran.
+ */
+const lavaFragment = (pools: boolean): string => /* glsl */ `#version 300 es
 precision highp float;
+#define POOLS ${pools ? 1 : 0}
+#define N ${pools ? 6 : 8}
 uniform vec2 R;      // taille du dessin (pixels)
 uniform float T;     // temps de la lave (secondes, accéléré ou ralenti)
 uniform float E;     // énergie au lancement d'un jeu (0 → 1)
@@ -40,15 +48,16 @@ uniform vec3 HC;     // couleur de sa jaquette
 uniform float HA;    // force de la lueur derrière elle (0 = aucune)
 out vec4 o;
 
-// 6 grosses gouttes. Chacune est un amas de 3 « lobes » de cire (des boules) qui gonflent, se déplacent
+// De grosses gouttes (N : 6, ou 8 sans les amas). Chacune est un amas de 3 « lobes » de cire (des boules) qui gonflent, se déplacent
 // lentement autour du centre et s'écartent parfois jusqu'à presque se séparer : la forme est molle et irrégulière,
 // jamais une simple goutte d'eau.
-#define N 6
 #define L 3
 vec3 LP[N * L]; float LR[N * L]; float LK[N];
 const float K = 0.75;                         // fusion entre deux gouttes qui se rencontrent
 const vec3 BULB = vec3(0.0, -3.3, 0.6);       // l'ampoule : fixe, juste sous le bas de l'écran, au centre
-const float SPAN = 6.4;                       // trajet d'une goutte : de y = -3.2 (dans l'amas du bas) à +3.2 (dans celui du haut)
+// Trajet d'une goutte : de y = -3.2 (dans l'amas du bas) à +3.2 (dans celui du haut). Sans les amas, un peu plus
+// long : la goutte doit être entièrement sortie de l'écran avant de repartir d'en bas.
+const float SPAN = ${pools ? '6.4' : '8.4'};
 const float POOL_K = 0.5;                     // fusion goutte ↔ amas : une goutte s'étire puis se détache
 
 float HALO;   // part de « couleur de la jaquette » pour le pixel en cours (calculée dans main)
@@ -105,7 +114,11 @@ float blobs(vec3 p) {
 float map(vec3 p) {
   p = warp(p);
   // Les gouttes + les amas (formule un peu approximative à cause des vagues : ×0.9 pour avancer prudemment)
+#if POOLS == 1
   return smin(blobs(p), pools(p) * 0.9, POOL_K);
+#else
+  return blobs(p);
+#endif
 }
 
 // Chaleur reçue de l'ampoule à un endroit (1 = tout près, 0 = loin). La chaleur monte surtout verticalement :
@@ -307,3 +320,6 @@ void main() {
   col = max(col, 0.0);
   o = vec4(col, 1.0);
 }`
+
+export const LAVA_FRAGMENT = lavaFragment(true)
+export const BUBBLES_FRAGMENT = lavaFragment(false)

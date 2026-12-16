@@ -43,6 +43,7 @@ import { cleanError } from './utils'
 import { playTick } from './sound'
 import { playBack, playConfirm, playDeny, playLaunch, playReturn, setUiSoundVolume } from './uiSounds'
 import LavaBackground from './lava/LavaBackground'
+import { applyLook, lookOf } from './theme/look'
 import FilmGrain, { setFilmGrain } from './lava/FilmGrain'
 import LaunchBlack, { useLaunchSteps, type LaunchKind } from './components/LaunchBlack'
 import type { LavaMotion } from './lava/LavaRenderer'
@@ -229,6 +230,8 @@ export default function App() {
     applyPalette(settings.palette)
     setLavaMotion(settings.backgroundMotion)
     setFilmGrain(settings.filmGrain)
+    // (le fond animé choisi : appliqué ici ET retenu pour le rideau, qui est une autre fenêtre : theme/look.ts)
+    if (settings.homeStyle === 'classic') applyLook(lookOf(settings))
   }
 
   /** Remplace un jeu dans la liste (après modification). */
