@@ -3888,9 +3888,27 @@ html.vkb-open .modal {
 }
 
 .vkb-keys {
+  position: relative; /* (pour le pointeur du gyroscope) */
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+/* Le pointeur qui suit le gyroscope d'une manette PlayStation (input/useGyroPointer.ts) : un petit anneau,
+   au-dessus des touches, qui ne gêne pas la souris */
+.vkb-gyro-pointer {
+  position: absolute;
+  z-index: 2;
+  width: 16px;
+  height: 16px;
+  margin: -8px 0 0 -8px;
+  border: 2px solid var(--text);
+  border-radius: 50%;
+  background: rgba(var(--accent-rgb), 0.45);
+  box-shadow:
+    0 0 0 2px rgba(0, 0, 0, 0.35),
+    0 0 12px rgba(var(--accent-rgb), 0.8);
+  pointer-events: none;
 }
 
 .vkb-row {

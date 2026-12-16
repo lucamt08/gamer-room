@@ -132,7 +132,7 @@ export const SCENARIOS = [
       await r.sleep(1_500)
       await r.cancel()
       await r.untilHubBack()
-      await r.sleep(11_000) // (sans annulation, la fenêtre du jeu serait arrivée 9 s après le lancement)
+      await r.sleepSinceLaunch(11_000) // (sans annulation, la fenêtre du jeu serait arrivée 9 s après le lancement)
       windowNeverOpened(r)
       r.afterwards(neverGameAfter('Annuler'))
     }
@@ -145,7 +145,7 @@ export const SCENARIOS = [
       await r.sleep(400)
       await r.kill()
       await r.untilHubBack()
-      await r.sleep(12_000)
+      await r.sleepSinceLaunch(11_000) // (la fenêtre serait arrivée 9 s après le lancement)
       windowNeverOpened(r)
       r.afterwards(neverGameAfter('Fermeture forcée'))
     }
@@ -158,7 +158,7 @@ export const SCENARIOS = [
       await r.until('Écran de chargement', (s) => s.rideau.couvre)
       await r.kill()
       await r.untilHubBack()
-      await r.sleep(12_000)
+      await r.sleepSinceLaunch(11_000) // (la fenêtre serait arrivée 9 s après le lancement)
       windowNeverOpened(r)
       r.afterwards(neverGameAfter('Fermeture forcée'))
     }
@@ -173,7 +173,7 @@ export const SCENARIOS = [
       await r.sleep(3_000)
       await r.cancel()
       await r.untilHubBack()
-      await r.sleep(14_000) // (le magasin démarre le jeu 12 s après l'ordre)
+      await r.sleepSinceLaunch(14_000) // (le magasin démarre le jeu 12 s après l'ordre)
       windowNeverOpened(r)
       r.afterwards(neverGameAfter('Annuler'))
     }

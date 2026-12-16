@@ -3,14 +3,25 @@
 //  - manettes PlayStation branchées directement : chacune envoie ses « rapports » en continu, on garde le dernier.
 // Le code Windows lui-même est dans windowManager.ts (section 10).
 //
-// Utilisé par guideButton.ts (bouton Xbox / PS) et panelGamepad.ts (manette dans les fenêtres des autres programmes).
+// Utilisé par guideButton.ts (bouton Xbox / PS), panelGamepad.ts (manette dans les fenêtres des autres programmes),
+// padRelay.ts (manettes PlayStation envoyées à l'interface) et padMotion.ts (gyroscope).
 
 import * as wm from './windowManager'
+import { addGyroSample, forgetPad } from './padMotion'
 
 const SONY_SCAN_INTERVAL = 3000 // ms : on cherche les nouvelles manettes PlayStation toutes les 3 s
 
-/** Manettes PlayStation ouvertes, par chemin Windows, avec leur dernier état. */
-const sonyPads = new Map<string, { pad: wm.SonyPad; state: wm.PadState }>()
+/** Une manette PlayStation ouverte, avec ce qu'elle a dit dans son dernier rapport. */
+interface SonyEntry {
+  pad: wm.SonyPad
+  state: wm.PadState
+  extra: wm.SonyExtra | null
+  /** Demande de rapports « complets » (avec le gyroscope) déjà faite pour cette connexion ? */
+  fullReportsAsked: boolean
+}
+
+/** Manettes PlayStation ouvertes, par chemin Windows. */
+const sonyPads = new Map<string, SonyEntry>()
 let started = false
 /** Nombre de manettes vues à la dernière lecture (readMergedPad) */
 let connectedCount = 0
@@ -84,22 +95,59 @@ function scanSonyPads(): void {
   }
   for (const pad of pads) {
     console.log(`[manette] Manette PlayStation trouvée (${pad.kind}${pad.bluetooth ? ', Bluetooth' : ', USB'})`)
-    const entry = { pad, state: wm.emptyPadState() }
+    const entry: SonyEntry = { pad, state: wm.emptyPadState(), extra: null, fullReportsAsked: false }
     sonyPads.set(pad.path, entry)
     listenSonyPad(entry)
   }
 }
 
 /** Lit les rapports d'une manette PlayStation l'un après l'autre, jusqu'à ce qu'elle soit débranchée. */
-function listenSonyPad(entry: { pad: wm.SonyPad; state: wm.PadState }): void {
-  wm.readSonyReport(entry.pad, (state) => {
-    if (state === null) {
+function listenSonyPad(entry: SonyEntry): void {
+  wm.readSonyReport(entry.pad, (report) => {
+    if (report === null) {
       console.log('[manette] Manette PlayStation débranchée')
       sonyPads.delete(entry.pad.path)
+      forgetPad(entry.pad.path)
       wm.closeSonyPad(entry.pad)
       return
     }
-    if (state !== 'unknown') entry.state = state
+    if (report !== 'unknown') {
+      entry.state = report.state
+      entry.extra = report.extra
+      if (report.extra.gyro) addGyroSample(entry.pad.path, report.extra.gyro, report.extra.sensorTime)
+    }
     listenSonyPad(entry)
   })
+}
+
+/** Une manette PlayStation telle que l'interface la reçoit (padRelay.ts). */
+export interface SonyPadReading {
+  path: string
+  kind: wm.SonyPad['kind']
+  bluetooth: boolean
+  state: wm.PadState
+  extra: wm.SonyExtra
+}
+
+/** Les manettes PlayStation lues en ce moment (seulement celles qui ont déjà envoyé un rapport). */
+export function readSonyPads(): SonyPadReading[] {
+  const list: SonyPadReading[] = []
+  for (const { pad, state, extra } of sonyPads.values()) {
+    if (extra) list.push({ path: pad.path, kind: pad.kind, bluetooth: pad.bluetooth, state, extra })
+  }
+  return list
+}
+
+/**
+ * Le gyroscope est demandé (clavier virtuel ouvert) : les manettes en Bluetooth « simple » (sans gyroscope)
+ * passent en rapports complets. Une seule demande par connexion (voir wm.enableSonyFullReports).
+ */
+export function askSonyGyro(): void {
+  for (const entry of sonyPads.values()) {
+    if (entry.fullReportsAsked || !entry.extra || entry.extra.gyro) continue
+    entry.fullReportsAsked = true
+    wm.enableSonyFullReports(entry.pad, (ok) =>
+      console.log(`[manette] Gyroscope demandé à la manette PlayStation : ${ok ? 'oui' : 'refusé'}`)
+    )
+  }
 }

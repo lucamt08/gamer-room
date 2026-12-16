@@ -12,6 +12,7 @@ import LaunchStage, { STAGE_BUTTONS, type GameFact, type StageButton } from './c
 import GameEditor from './components/GameEditor'
 import CoverPicker from './components/CoverPicker'
 import SettingsPanel, { type SettingsTab } from './components/SettingsPanel'
+import ControllerMenu from './components/ControllerMenu'
 import AudioPicker from './components/AudioPicker'
 import UpdateBanner from './components/UpdateBanner'
 import { usePaintAck } from './usePaintAck'
@@ -44,6 +45,7 @@ import { cleanError } from './utils'
 import { playTick } from './sound'
 import { playBack, playConfirm, playDeny, playFloor, playLaunch, playReturn, setUiSoundVolume } from './uiSounds'
 import LavaBackground from './lava/LavaBackground'
+import { applyLook, lookOf } from './theme/look'
 import FilmGrain, { setFilmGrain } from './lava/FilmGrain'
 import LaunchBlack, { useLaunchSteps, type LaunchKind } from './components/LaunchBlack'
 import type { LavaMotion } from './lava/LavaRenderer'
@@ -139,6 +141,7 @@ type ModalState =
   | { kind: 'news'; first?: { game?: NewsGame; article?: NewsArticle } } // « Nouveautés » (NewsPanel.tsx)
   | { kind: 'manage'; initialChecked?: string[] } // « Gérer la bibliothèque » (suppression en masse)
   | { kind: 'search'; withKeyboard: boolean } // « Rechercher un jeu » (clavier virtuel tout de suite à la manette)
+  | { kind: 'controllers' } // « Mes manettes » : la manette dessinée et ses touches (ControllerMenu.tsx)
 
 export default function App() {
   const [games, setGames] = useState<Game[]>([])
@@ -266,6 +269,8 @@ export default function App() {
     applyPalette(settings.palette)
     setLavaMotion(settings.backgroundMotion)
     setFilmGrain(settings.filmGrain)
+    // (le fond animé choisi : appliqué ici ET retenu pour le rideau, qui est une autre fenêtre : theme/look.ts)
+    if (settings.homeStyle === 'classic') applyLook(lookOf(settings))
   }
 
   /** Remplace un jeu dans la liste (après modification). */
@@ -1075,6 +1080,7 @@ export default function App() {
     openParty: () => void window.api.openPartyMenu(),
     openSound: () => setModal({ kind: 'sound' }),
     openSettings: (tab) => setModal({ kind: 'settings', tab }),
+    openControllers: () => setModal({ kind: 'controllers' }),
     toggleFullscreen: () => window.api.toggleFullscreen(),
     resumeGame: () => {
       goToFloor(0)
@@ -1646,8 +1652,15 @@ export default function App() {
         />
       )}
       {modal?.kind === 'settings' && (
-        <SettingsPanel ref={modalRef} initialTab={modal.tab} onClose={() => setModal(null)} onSaved={applySettings} />
+        <SettingsPanel
+          ref={modalRef}
+          initialTab={modal.tab}
+          onClose={() => setModal(null)}
+          onSaved={applySettings}
+          onOpenControllers={() => setModal({ kind: 'controllers' })}
+        />
       )}
+      {modal?.kind === 'controllers' && <ControllerMenu ref={modalRef} onClose={() => setModal(null)} />}
       {modal?.kind === 'sound' && (
         <AudioPicker
           ref={modalRef}

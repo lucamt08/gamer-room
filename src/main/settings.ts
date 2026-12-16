@@ -19,12 +19,16 @@ export const DEFAULT_SETTINGS: Settings = {
   gameFolders: [], // dossiers de jeux choisis à la main (en plus des dossiers habituels comme D:\Games)
   guideButton: true, // bouton Guide / PS : ouvrir Gamer Room, appui long en jeu = menu sur le côté
   guideButtonPriority: true, // ce bouton n'ouvre plus la Xbox Game Bar ni Steam tant que Gamer Room tourne
+  gyroKeyboard: true, // clavier virtuel : viser les touches avec le gyroscope d'une manette PlayStation
+  gyroSensitivity: 5, // sensibilité de ce gyroscope (1 à 9)
+  padRemap: {}, // touches changées dans le menu « Mes manettes » (aucune au départ)
   libraries: DEFAULT_LIBRARIES, // onglets au-dessus de l'étagère (voir shared/libraries.ts)
   palette: 'braise', // couleurs de l'interface et de la lampe à lave (voir renderer theme/palettes.ts)
   backgroundMotion: 'normal', // lampe à lave : 'normal', 'slow' (ralenti) ou 'still' (fixe)
   filmGrain: true, // DA d'origine : grain léger et coins assombris par-dessus la lave et l'étagère
   homeStyle: 'classic', // style du hub : 'classic' (DA d'origine), 'console', 'cinema' ou 'pop' (DA de test)
   homeAmbience: true, // DA « Cinéma » : nappe d'ambiance très douce sur l'accueil
+  classicBackground: 'lava', // fond animé de la DA principale : 'lava', 'bubbles', 'waves' ou 'ink'
   consoleBackground: 'gradient', // fond de la « Nouvelle DA » : 'gradient' ou 'dark'
   cinemaBackground: 'poster', // fond de la DA « Cinéma » : 'poster', 'blurred' ou 'dark'
   popBackground: 'dark', // fond de la DA « Pop » : 'dark', 'light' (blanc), 'color' ou 'gradient'

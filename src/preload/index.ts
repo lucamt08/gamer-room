@@ -38,7 +38,11 @@ import type {
   NowPlaying,
   RadioState,
   RadioStation,
+  ControllerDevice,
+  PadMotion,
+  PadRemap,
   PartyToastContent,
+  RelayedPad,
   RedeemResult,
   SocialState,
   VoiceCommand,
@@ -135,6 +139,16 @@ const api = {
   getPadMode: (): Promise<boolean> => ipcRenderer.invoke(IPC.getPadMode),
   onPadMode: (cb: (on: boolean) => void) => listen(IPC.padMode, cb),
   onRunningState: (cb: (state: RunningState) => void) => listen(IPC.runningState, cb),
+  /** Manettes PlayStation lues par le main (Chromium ne les comprend pas toujours, voir main/padRelay.ts). */
+  onSonyPads: (cb: (pads: RelayedPad[]) => void) => listen(IPC.sonyPads, cb),
+  /** Gyroscope : de combien la manette a tourné depuis le message précédent (voir main/padMotion.ts). */
+  onPadMotion: (cb: (motion: PadMotion) => void) => listen(IPC.padMotion, cb),
+  /** Demande (true) ou arrête (false) l'envoi du gyroscope à cette fenêtre. */
+  setPadMotionWanted: (on: boolean): void => ipcRenderer.send(IPC.padMotionWanted, on),
+  /** Les manettes branchées et leur vrai modèle (menu « Mes manettes »). */
+  listControllers: (): Promise<ControllerDevice[]> => ipcRenderer.invoke(IPC.listControllers),
+  /** Les touches des manettes ont été changées (dans n'importe quelle fenêtre). */
+  onPadRemapChanged: (cb: (remap: PadRemap) => void) => listen(IPC.padRemapChanged, cb),
 
   // --- SteamGridDB ---
   /** Recherche un jeu ; si le nom ne donne rien, essaie des orthographes corrigées. */

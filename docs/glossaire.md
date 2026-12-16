@@ -80,6 +80,25 @@ revient s'y poser, comme un objet au bout d'un ressort : le mouvement paraît vi
 reprend les points d'un vrai ressort calculé à l'avance. Voir [Les étages du hub](./fonctionnalites/etages-du-hub.md).
 *Code : [floors.css](../src/renderer/src/floors/floors.css)*
 
+### Gyroscope
+Un capteur dans la manette (DualSense, DualShock 4, manettes Switch) qui mesure à quelle **vitesse** elle tourne,
+en degrés par seconde. En additionnant ces vitesses au fil du temps, on sait de combien elle a tourné : Gamer Room
+s'en sert pour viser les touches du clavier virtuel en bougeant la manette. Au repos, il ne dit jamais tout à fait 0
+(la « dérive ») : il faut corriger. Voir [Recherche et clavier virtuel](./fonctionnalites/recherche-et-clavier-virtuel.md).
+*Code : [padMotion.ts](../src/main/padMotion.ts), [useGyroPointer.ts](../src/renderer/src/input/useGyroPointer.ts)*
+
+### Remappage (changer les touches)
+Donner à un bouton de la manette une autre fonction que celle d'origine (ex. valider avec le bouton de droite).
+Dans Gamer Room, ça se fait dans la fenêtre « Mes manettes », par **famille** de manette (PS5, PS4, Xbox, Switch Pro),
+et ne vaut que dans Gamer Room (pas dans les jeux). Voir [Mes manettes](./fonctionnalites/mes-manettes.md).
+*Code : [padRemap.ts](../src/renderer/src/input/padRemap.ts)*
+
+### VID / PID
+Deux numéros que chaque appareil USB ou Bluetooth donne à Windows : le **VID** dit la marque (054C = Sony, 057E =
+Nintendo, 045E = Microsoft), le **PID** le modèle. Gamer Room s'en sert pour savoir quelle manette est branchée et la
+dessiner. Voir [Mes manettes](./fonctionnalites/mes-manettes.md).
+*Code : [identify.ts](../src/renderer/src/controllers/identify.ts), [windowManager.ts](../src/main/windowManager.ts)*
+
 ### Légende des contrôles
 La petite bande en bas à droite qui dit quel bouton fait quoi. Elle ne montre que la manette OU le clavier, selon
 ce qu'on utilise, avec des dessins de boutons (le bouton à presser est allumé).
@@ -315,6 +334,15 @@ Une « porte d'entrée » qu'un programme ou un site ouvre aux autres programmes
 ### API Win32
 Les fonctions que Windows met à disposition des programmes : trouver une fenêtre, la déplacer, enlever ses
 bordures… Tout notre code Win32 est dans [windowManager.ts](../src/main/windowManager.ts).
+
+### Rapport HID et mode complet
+**HID** est la famille de Windows des claviers, souris et manettes. Une manette PlayStation y envoie en continu des
+**rapports** : de petits paquets d'octets (boutons, sticks, gâchettes…), chacun avec un numéro qui dit comment le
+lire. En Bluetooth, elle commence en mode « simple » (sans gyroscope) ; dès qu'un programme lui demande ses données
+d'étalonnage (Steam, un jeu, Gamer Room), elle passe en **mode complet** (avec le gyroscope) jusqu'à sa déconnexion.
+Chromium ne comprend pas ce mode : c'est pourquoi le processus principal relaie ces manettes à l'interface. Voir
+[Navigation](./fonctionnalites/navigation.md#les-manettes-playstation-passent-par-le-processus-principal).
+*Code : [windowManager.ts](../src/main/windowManager.ts) (section 10), [padRelay.ts](../src/main/padRelay.ts)*
 
 ### Touches multimédia
 Les touches « ⏯ ⏭ ⏮ » d'un clavier. Windows les donne au lecteur de musique utilisé en dernier (Spotify,

@@ -5,6 +5,7 @@
 //  - Sortie : tout part vers le joueur en grossissant et en s'effaçant (.intro-leaving), le hub apparaît dessous.
 import { useEffect, useState } from 'react'
 import { intro, INTRO_MS, TIMES } from './introBoot'
+import { readGamepads } from '../input/relayedPads'
 
 /** Durée de la sortie (ms), comme `.intro-leaving` dans intro.css. */
 const EXIT_MS = 650
@@ -52,10 +53,10 @@ export default function LaunchIntro({ ready, onLeave, onDone }: Props) {
     window.addEventListener('mousedown', skip, true)
     // Manette : un bouton appuyé APRÈS l'arrivée de l'écran (un bouton déjà tenu ne compte pas)
     const held = new Set<string>()
-    for (const pad of navigator.getGamepads()) pad?.buttons.forEach((b, i) => b.pressed && held.add(`${pad.index}:${i}`))
+    for (const pad of readGamepads()) pad.buttons.forEach((b, i) => b.pressed && held.add(`${pad.index}:${i}`))
     let frame = requestAnimationFrame(function poll() {
-      for (const pad of navigator.getGamepads()) {
-        pad?.buttons.forEach((b, i) => {
+      for (const pad of readGamepads()) {
+        pad.buttons.forEach((b, i) => {
           const key = `${pad.index}:${i}`
           if (!b.pressed) held.delete(key)
           else if (!held.has(key)) setSkipped(true)

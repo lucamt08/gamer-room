@@ -220,6 +220,49 @@ export interface PanelMaskState {
 }
 
 /**
+ * Une manette PlayStation lue par le processus principal et envoyée à l'interface (main/padRelay.ts), dans
+ * la disposition « standard » de la Gamepad API (mêmes numéros de boutons qu'une manette Xbox dans Chromium :
+ * 0 = Croix, 1 = Rond, 2 = Carré, 3 = Triangle, 4 / 5 = L1 / R1, 6 / 7 = L2 / R2, 8 = Create, 9 = Options,
+ * 10 / 11 = L3 / R3, 12 à 15 = croix directionnelle, 16 = PS, 17 = pavé tactile).
+ */
+export interface RelayedPad {
+  /** Nom de la manette (ex. « DualSense (Bluetooth) ») */
+  id: string
+  /** Valeur de chaque bouton, de 0 (relâché) à 1 (enfoncé) : seules les gâchettes ont des valeurs entre les deux */
+  buttons: number[]
+  /** Sticks : gauche x, gauche y, droit x, droit y, de -1 à 1 (y : vers le BAS positif, comme Chromium) */
+  axes: number[]
+  /** La manette envoie-t-elle son gyroscope en ce moment ? */
+  gyro: boolean
+}
+
+/** Une manette branchée, telle que Windows la connaît (main : wm.listGameControllers, menu « Mes manettes »). */
+export interface ControllerDevice {
+  /** Nom du modèle (« GameSir-G7 Pro », « DualSense Wireless Controller »…), '' si Windows ne le sait pas */
+  name: string
+  vendorId: number
+  productId: number
+  /** Vue par XInput (comme une manette Xbox) ? */
+  xinput: boolean
+  bluetooth: boolean
+}
+
+/**
+ * Touches changées par le joueur (menu « Mes manettes ») : pour chaque famille de manette (« dualsense »,
+ * « xbox »…), le numéro du bouton (disposition standard) → l'action choisie (« confirm », « back »… ou
+ * « none » = rien). Seuls les boutons changés y sont ; les autres gardent leur rôle d'origine (input/padRemap.ts).
+ */
+export type PadRemap = Record<string, Record<string, string>>
+
+/** Gyroscope : de combien la manette a tourné depuis le message précédent, en degrés (voir main/padMotion.ts). */
+export interface PadMotion {
+  /** Vers la droite (tourner ou incliner la manette à droite) */
+  right: number
+  /** Vers le haut (lever le haut de la manette vers le plafond) */
+  up: number
+}
+
+/**
  * La manette dans le panneau (voir main/panelGamepad.ts) : ce que le bas du panneau affiche.
  *  - `mode` : 'mouse' (le curseur, A clique) ou 'buttons' (la croix choisit un des gros boutons sous la
  *    fenêtre, A appuie dessus) : le dernier utilisé ;
@@ -318,6 +361,12 @@ export interface Settings {
    * plus au bouton (leurs réglages sont remis à la fermeture). Voir controllerPriority.ts.
    */
   guideButtonPriority: boolean
+  /** Clavier virtuel : viser les touches en bougeant une manette PlayStation (gyroscope, voir useGyroPointer.ts). */
+  gyroKeyboard: boolean
+  /** Sensibilité de ce gyroscope, de 1 (il faut beaucoup tourner) à 9 (très sensible) ; 5 = moyen. */
+  gyroSensitivity: number
+  /** Touches des manettes changées dans le menu « Mes manettes » (dans Gamer Room seulement, pas dans les jeux). */
+  padRemap: PadRemap
 
   // --- Bibliothèques ---
   /**
@@ -354,6 +403,12 @@ export interface Settings {
    *    'gradient' = dégradé entre les deux couleurs de la palette.
    */
   consoleBackground: 'gradient' | 'dark'
+  /**
+   * DA principale (d'origine) : le fond animé derrière l'étagère (renderer lava/backgroundStyles.ts).
+   * 'lava' = la lampe à lave ; 'bubbles' = la même cire sans les amas du haut et du bas ; 'waves' = des rubans de
+   * lumière qui ondulent ; 'ink' = des volutes d'encre dans l'eau. Tous réagissent pareil au jeu choisi et au lancement.
+   */
+  classicBackground: 'lava' | 'bubbles' | 'waves' | 'ink'
   cinemaBackground: 'poster' | 'blurred' | 'dark'
   popBackground: 'dark' | 'light' | 'color' | 'gradient'
 }

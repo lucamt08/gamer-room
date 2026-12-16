@@ -36,7 +36,7 @@ Les étages, de haut en bas :
 | **Nouveautés** | Les jeux gratuits Epic, les actus et les promos Steam, en images (une carte s'ouvre directement) |
 | **Bibliothèques** | Une tuile par bibliothèque, avec ses 3 premières jaquettes en éventail (Tous les jeux, Installés, Steam…), puis Rechercher, Jeux de ce PC, Ajouter, Gérer |
 | **Musique et vocal** | Les applis de musique et de vocal, les radios, YouTube Music, la partie vocale, la sortie du son |
-| **Paramètres** | Un onglet des Paramètres par tuile (Général, Apparence, Manette…), la sortie du son, le plein écran |
+| **Paramètres** | Un onglet des Paramètres par tuile (Général, Apparence, Réglages manette…), « Mes manettes », la sortie du son, le plein écran |
 
 - **L'étage choisi** est au milieu de l'écran. **Celui du dessous se devine**, plus petit et plus pâle : on sait
   qu'il y a encore quelque chose plus bas (c'est la « profondeur »). Ceux du dessus s'effacent.

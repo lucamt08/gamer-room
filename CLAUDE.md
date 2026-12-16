@@ -37,6 +37,8 @@ src/main/          Processus principal (Node). Un fichier = une responsabilité.
   curtain.ts         Rideau des transitions hub ↔ jeu (paintAck.ts : « c'est dessiné »)
   launcherEmbed.ts   Panneau qui montre la fenêtre d'un autre programme (panelGamepad.ts : la manette dedans ;
                      panelMask.ts : le masque arrondi posé dessus)
+  gamepads.ts        Manettes lues par le main : Xbox, PlayStation en HID (padRelay.ts : les PS envoyées à
+                     l'interface ; padMotion.ts : leur gyroscope)
   audioDevices.ts    Son de Windows (COM via koffi) : volume, sorties (hub + menu en jeu)
   cancelGuard.ts     Après « Annuler » : ferme le jeu si un magasin le démarre quand même (60 s)
   knownLaunchers.ts  Les .exe des launchers et des anti-triche (jamais « le jeu »)
@@ -48,7 +50,7 @@ src/main/          Processus principal (Node). Un fichier = une responsabilité.
   social/            « Partie vocale » : identité, amis (code à 6 chiffres : inviteCode.ts), messages par Nostr, parties à
                      plusieurs (party.ts), fenêtre cachée de la voix (WebRTC), notification en jeu (partyToast.ts)
 src/preload/       contextBridge → window.api (fonctions IPC explicites uniquement)
-src/renderer/      Interface React : App.tsx, components/, input/ (clavier + manette), shelf3d/ (étagère three.js), floors/ (étages sous le carrousel), lava/ (fond lampe à lave), theme/ (palettes)
+src/renderer/      Interface React : App.tsx, components/, input/ (clavier + manette), shelf3d/ (étagère three.js), floors/ (étages sous le carrousel), lava/ (fond animé au choix : lampe à lave, bulles, ondes, encre), theme/ (palettes)
 src/shared/        Types et règles communs au main et à l'interface (types.ts, ipc.ts, launch.ts, libraries.ts…)
 docs/              Doc pour les humains (VitePress) : fonctionnalites/, decisions/ (le « pourquoi »), glossaire.md
 scripts/docs-check.mjs  Pages de docs/ à relire pour des fichiers modifiés
@@ -187,6 +189,10 @@ Publier une version (`main` est protégée, PR obligatoire) : sur une branche, `
 3. **Tester avant de commiter** : `npm run typecheck` + vérifier dans `npm run dev` que la fonctionnalité marche.
 4. Demander confirmation avant toute action irréversible ou visible par l'autre (push, merge, tag, release, suppression).
 5. Messages de commit en français, courts et clairs (« Ajoute… », « Corrige… »).
+6. **Robot testeur** (`scripts/robot/`, `docs/robot-testeur.md`) : il prend TOUT l'écran et dure de 1 à 12 min.
+   **Toujours demander l'accord du joueur dans le chat avant de le lancer** (dire ce qu'il va tester et combien de
+   temps, et que le PC ne doit plus servir), puis ajouter `--accord` à la commande (sans lui, le robot refuse).
+   Ne lancer que les scénarios utiles à la modification (`tester <filtre>`), pas toute la série par défaut.
 
 ## Points fragiles à connaître
 
@@ -272,6 +278,11 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   Overlay Steam au bouton PS avec Steam Input : aucun réglage connu ne l'empêche.
 - **Manettes** : avec Steam Input, Gamer Room ne voit souvent que la manette Xbox virtuelle de Steam. Dans l'interface,
   une manette peut apparaître deux fois : `useGamepad.ts` n'écoute que les manettes « standard » s'il y en a.
+  L'interface lit les manettes par `readGamepads()` (`relayedPads.ts`), JAMAIS `navigator.getGamepads()` directement :
+  une DualSense / DS4 en Bluetooth « mode complet » (gyroscope, après Steam ou un jeu) est invisible pour Chromium,
+  le main la relaie (`padRelay.ts`, `docs/decisions/0030-…`). Rôle d'un bouton : toujours `actionFor(famille, bouton)`
+  (`padRemap.ts`, touches changées dans « Mes manettes »), jamais un numéro de bouton en dur ; « Valider » et « Retour »
+  restent toujours sur un bouton (`docs/fonctionnalites/mes-manettes.md`).
 - **Riot** (`docs/decisions/0005-…`) : lancement seulement par `riotLaunch.ts` (lockfile du Riot Client +
   `POST /product-launcher/v1/products/<produit>/patchlines/<version>`). Ne JAMAIS rien utiliser d'autre de cette
   interface (rien qui touche au compte). **Epic** : pas de temps de jeu sur le PC ; ses jeux installés
@@ -314,10 +325,16 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   sur les 4 coins de la boîte (`quadWarp.ts`), jamais un fondu entre une boîte en perspective et une jaquette à plat
   (deux logos). Tout ce qui referme la fiche rend la boîte (`release`). Infos ouvre la fiche PAR-DESSUS
   l'avant-lancement ; B y ramène.
+- **Fond animé de la DA principale** (`lava/backgroundStyles.ts`, `docs/decisions/0031-…`) : un fond = seulement un
+  dessin (shader) ; couleurs, lancement, lueur et étagère restent dans `LavaRenderer.ts`, communs à tous. Un nouveau
+  dessin DOIT envahir l'écran quand `E` monte et finir au noir absolu quand `D` vaut 1 (`finish()` de
+  `shaderCommon.ts`). Dans le code, « lave » = le fond animé, quel qu'il soit. La DA d'origine est la DA principale ;
+  les trois autres sont secondaires, mais tout changement doit continuer d'y marcher.
 - **DA de test** (`docs/fonctionnalites/da-cinema-et-pop.md`) : `AppConsole.tsx` sert à trois DA (`variant` :
   « Nouvelle DA », « Cinéma », « Pop ») : tout changement s'y vérifie dans les trois. Les styles d'une DA commencent
   toujours par `.da-<nom>`. Inspirées de menus de consoles, JAMAIS copiées : aucun logo, icône, police ni son
-  d'origine, les sons sont calculés (`home/synth.ts`, `docs/decisions/0024-…`). Animation avec délai sur un élément
+  d'origine, les sons sont calculés (`home/synth.ts`, `docs/decisions/0024-…`). Seule exception : les logos Xbox / PS / Home
+  sur les DESSINS des manettes (`controllers/art/`), pour reconnaître le matériel (choix d'Isaac, 16/12/2026). Animation avec délai sur un élément
   qui doit pouvoir s'effacer ensuite : `backwards`, jamais `both`.
   La DA et son fond = deux classes sur `<html>` (`da-…`, `bg-…`, `theme/look.ts`), notées dans `localStorage` pour le
   RIDEAU (autre fenêtre) : jamais de lave dans une DA de test, écran de chargement `DaLoadingScreen.tsx`, à vérifier

@@ -53,6 +53,11 @@ export const IPC = {
   painted: 'window:painted', // interface → main : l'état numéro X est dessiné à l'écran (voir main/paintAck.ts)
   padMode: 'input:pad-mode', // interface ↔ main : on joue à la manette (souris cachée partout, voir main/padMode.ts)
   getPadMode: 'input:get-pad-mode',
+  sonyPads: 'input:sony-pads', // main → fenêtres : les manettes PlayStation lues par le main (voir main/padRelay.ts)
+  padMotion: 'input:pad-motion', // main → fenêtre : de combien la manette a tourné (gyroscope, voir main/padMotion.ts)
+  padMotionWanted: 'input:pad-motion-wanted', // fenêtre → main : « envoie-moi le gyroscope » (clavier virtuel ouvert)
+  listControllers: 'input:list-controllers', // les manettes branchées et leur vrai modèle (menu « Mes manettes »)
+  padRemapChanged: 'input:pad-remap-changed', // main → fenêtres : les touches des manettes ont été changées
   runningState: 'game:state', // main → renderer
 
   // SteamGridDB

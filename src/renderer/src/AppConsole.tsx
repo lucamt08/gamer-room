@@ -16,6 +16,7 @@ import { DEFAULT_LIBRARIES, visibleLibraries } from '@shared/libraries'
 import GameEditor from './components/GameEditor'
 import CoverPicker from './components/CoverPicker'
 import SettingsPanel, { type SettingsTab } from './components/SettingsPanel'
+import ControllerMenu from './components/ControllerMenu'
 import AudioPicker from './components/AudioPicker'
 import UpdateBanner from './components/UpdateBanner'
 import { usePaintAck } from './usePaintAck'
@@ -132,6 +133,7 @@ type ModalState =
   | { kind: 'news'; first?: { game?: NewsGame; article?: NewsArticle } } // « Nouveautés » (NewsPanel.tsx)
   | { kind: 'manage'; initialChecked?: string[] } // « Gérer la bibliothèque » (suppression en masse)
   | { kind: 'search'; withKeyboard: boolean } // « Rechercher un jeu » (clavier virtuel tout de suite à la manette)
+  | { kind: 'controllers' } // « Mes manettes » : la manette dessinée et ses touches (ControllerMenu.tsx)
 
 /** Où est le cadre sur la page « Tous les jeux » : dans la grille, ou sur la barre au-dessus (recherche, tri…). */
 type PageZone = 'grid' | 'toolbar'
@@ -527,6 +529,7 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
     openParty: () => void window.api.openPartyMenu(),
     openSound: () => setModal({ kind: 'sound' }),
     openSettings: (tab) => setModal({ kind: 'settings', tab }),
+    openControllers: () => setModal({ kind: 'controllers' }),
     toggleFullscreen: () => window.api.toggleFullscreen(),
     resumeGame: resumeFromHub,
     killGame: () => window.api.killGame()
@@ -1422,8 +1425,15 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
         />
       )}
       {modal?.kind === 'settings' && (
-        <SettingsPanel ref={modalRef} initialTab={modal.tab} onClose={() => setModal(null)} onSaved={applySettings} />
+        <SettingsPanel
+          ref={modalRef}
+          initialTab={modal.tab}
+          onClose={() => setModal(null)}
+          onSaved={applySettings}
+          onOpenControllers={() => setModal({ kind: 'controllers' })}
+        />
       )}
+      {modal?.kind === 'controllers' && <ControllerMenu ref={modalRef} onClose={() => setModal(null)} />}
       {modal?.kind === 'sound' && (
         <AudioPicker
           ref={modalRef}

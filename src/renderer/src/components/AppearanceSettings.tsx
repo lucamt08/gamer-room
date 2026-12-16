@@ -1,11 +1,13 @@
 // Onglet « Apparence » des Paramètres : style du hub (DA d'origine, nouvelle DA, Cinéma ou Pop), le FOND de la DA
-// choisie (chaque DA a ses propres fonds), la palette de couleurs, et ce qui bouge en fond (lampe à lave de la DA
-// d'origine, avec sa case « Grain » ; poussières de lumière de la DA Cinéma).
+// choisie (chaque DA a ses propres fonds ; pour la DA d'origine, son fond animé : lampe à lave, ondes…), la palette de
+// couleurs, et le mouvement du fond (fond animé de la DA d'origine, avec sa case « Grain » ; poussières de lumière
+// de la DA Cinéma).
 // La palette et le fond s'appliquent tout de suite pour les voir en vrai ; ils ne sont gardés qu'avec
 // « Enregistrer » (sinon SettingsPanel remet les anciens en se fermant).
 import type { Settings } from '@shared/types'
 import { PALETTES } from '../theme/palettes'
 import { applyPalette } from '../theme/theme'
+import { BACKGROUND_STYLES } from '../lava/backgroundStyles'
 
 interface Props {
   settings: Settings
@@ -19,7 +21,7 @@ const MOTIONS: { id: Settings['backgroundMotion']; label: string; hint: string }
 ]
 
 const STYLES: { id: Settings['homeStyle']; label: string; hint: string }[] = [
-  { id: 'classic', label: 'Gamer Room (original)', hint: "L'étagère en 3D, la lampe à lave et les étages en dessous." },
+  { id: 'classic', label: 'Gamer Room (original)', hint: "L'étagère en 3D, son fond animé et les étages en dessous." },
   { id: 'console', label: 'Nouvelle DA (test)', hint: 'Un accueil de console : jaquettes plates, sections, fiche en carte.' },
   {
     id: 'cinema',
@@ -49,9 +51,15 @@ interface BackgroundChoice {
 const BACKGROUNDS: Partial<
   Record<
     Settings['homeStyle'],
-    { key: 'consoleBackground' | 'cinemaBackground' | 'popBackground'; title: string; choices: BackgroundChoice[] }
+    {
+      key: 'classicBackground' | 'consoleBackground' | 'cinemaBackground' | 'popBackground'
+      title: string
+      choices: BackgroundChoice[]
+    }
   >
 > = {
+  // DA principale : ses fonds bougent (lava/backgroundStyles.ts, où on en ajoute), aperçus dans theme/da-windows.css
+  classic: { key: 'classicBackground', title: 'Fond animé', choices: BACKGROUND_STYLES },
   console: {
     key: 'consoleBackground',
     title: 'Fond de la « Nouvelle DA »',
@@ -88,7 +96,7 @@ export default function AppearanceSettings({ settings, onChange }: Props) {
   const background = backgrounds ? settings[backgrounds.key] : ''
   // Ce qui bouge en fond : la lampe à lave (DA d'origine) ou les poussières de lumière (DA Cinéma). Les autres DA
   // ont un fond immobile : pas de réglage à montrer.
-  const motionTitle = homeStyle === 'classic' ? 'Fond lampe à lave' : homeStyle === 'cinema' ? 'Poussières de lumière' : null
+  const motionTitle = homeStyle === 'classic' ? 'Mouvement du fond' : homeStyle === 'cinema' ? 'Poussières de lumière' : null
 
   return (
     <>
@@ -188,7 +196,7 @@ export default function AppearanceSettings({ settings, onChange }: Props) {
           </div>
           <p className="hint">
             {MOTIONS.find((m) => m.id === motion)?.hint}
-            {homeStyle === 'classic' && ' La lave s’arrête toute seule pendant les parties.'}
+            {homeStyle === 'classic' && ' Le fond s’arrête tout seul pendant les parties.'}
           </p>
         </>
       )}
@@ -196,7 +204,7 @@ export default function AppearanceSettings({ settings, onChange }: Props) {
       {homeStyle === 'classic' && (
         <label className="checkbox">
           <input type="checkbox" checked={settings.filmGrain} onChange={(e) => onChange({ filmGrain: e.target.checked })} />
-          Grain : un grain très léger et des coins d'écran un peu assombris, par-dessus la lave et les jeux
+          Grain : un grain très léger et des coins d'écran un peu assombris, par-dessus le fond et les jeux
         </label>
       )}
     </>

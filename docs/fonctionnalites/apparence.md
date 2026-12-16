@@ -2,7 +2,7 @@
 
 **Mots-clés :** direction artistique, DA, thème, couleurs, palette, fond, lampe à lave, lave, gouttes, shader,
 raymarching, verre, flou, glass, blur, frosted, police, Outfit, boutons, animations, menus qui grandissent, ressort,
-fond animé, ralenti, fixe, performances, carte graphique
+fond animé, ralenti, fixe, performances, carte graphique, bulles, ondes, rubans, encre, fluide, changer de fond
 
 **Fichiers :**
 [palettes.ts](../../src/renderer/src/theme/palettes.ts) ·
@@ -10,6 +10,11 @@ fond animé, ralenti, fixe, performances, carte graphique
 [LavaBackground.tsx](../../src/renderer/src/lava/LavaBackground.tsx) ·
 [LavaRenderer.ts](../../src/renderer/src/lava/LavaRenderer.ts) ·
 [lavaShader.ts](../../src/renderer/src/lava/lavaShader.ts) ·
+[backgroundStyles.ts](../../src/renderer/src/lava/backgroundStyles.ts) ·
+[shaderCommon.ts](../../src/renderer/src/lava/shaderCommon.ts) ·
+[wavesShader.ts](../../src/renderer/src/lava/wavesShader.ts) ·
+[inkShader.ts](../../src/renderer/src/lava/inkShader.ts) ·
+[look.ts](../../src/renderer/src/theme/look.ts) ·
 [coverColor.ts](../../src/renderer/src/lava/coverColor.ts) ·
 [lavaLink.ts](../../src/renderer/src/lava/lavaLink.ts) ·
 [FilmGrain.tsx](../../src/renderer/src/lava/FilmGrain.tsx) ·
@@ -67,7 +72,10 @@ lave en 3D**, des fenêtres et des menus en **verre** à travers lesquels on voi
     de console, fond dégradé sans lave, voir [L'accueil](./accueil.md)), « Cinéma (test) » ou « Pop (test) » (voir
     [Les DA « Cinéma » et « Pop »](./da-cinema-et-pop.md)). Le hub se recharge à l'enregistrement ;
   - la **palette** (Braise, Aurore, Ambre, Ardoise), visible tout de suite et gardée avec « Enregistrer » ;
-  - le **fond lampe à lave** : Animé, Ralenti, ou Fixe (une image immobile, pour les PC moins puissants). Dans la
+  - avec la DA d'origine, le **fond animé**, en cartes avec un aperçu : « Lampe à lave » (celui du départ),
+    « Bulles », « Ondes » ou « Encre » (voir [Plusieurs fonds animés](#plusieurs-fonds-animes)). Visible tout de
+    suite, gardé avec « Enregistrer » (réglage `classicBackground`) ;
+  - le **mouvement du fond** : Animé, Ralenti, ou Fixe (une image immobile, pour les PC moins puissants). Dans la
     DA « Cinéma », ce réglage règle les poussières de lumière ;
   - avec la DA d'origine, une case **Grain** (cochée au départ) : un grain très léger et des coins d'écran un peu
     assombris par-dessus la lave et les jeux, visible tout de suite et gardé avec « Enregistrer » (réglage
@@ -84,11 +92,55 @@ lave en 3D**, des fenêtres et des menus en **verre** à travers lesquels on voi
 | [theme.ts](../../src/renderer/src/theme/theme.ts) | Applique la palette : variables CSS (`--accent`, `--glass-rgb`…) et prévient la lave et l'étagère |
 | [LavaBackground.tsx](../../src/renderer/src/lava/LavaBackground.tsx) | Le composant React du fond : reçoit le jeu choisi (teinte) et le lancement |
 | [LavaRenderer.ts](../../src/renderer/src/lava/LavaRenderer.ts) | La boucle d'animation (WebGL2) : tout glisse en douceur, arrêt quand le hub n'est pas à l'écran |
-| [lavaShader.ts](../../src/renderer/src/lava/lavaShader.ts) | Le dessin de la lave, exécuté par la carte graphique pour chaque pixel |
+| [lavaShader.ts](../../src/renderer/src/lava/lavaShader.ts) | Le dessin de la lave, exécuté par la carte graphique pour chaque pixel (et sa version « Bulles », sans les amas) |
+| [backgroundStyles.ts](../../src/renderer/src/lava/backgroundStyles.ts) | **La liste des fonds animés** : nom, phrase d'explication, dessin |
+| [shaderCommon.ts](../../src/renderer/src/lava/shaderCommon.ts) | Ce que les nouveaux dessins ont en commun : les informations reçues, la palette, la lueur de la carte, la finition |
+| [wavesShader.ts](../../src/renderer/src/lava/wavesShader.ts) | Le dessin « Ondes » : des rubans de lumière qui ondulent |
+| [inkShader.ts](../../src/renderer/src/lava/inkShader.ts) | Le dessin « Encre » : des volutes qui se mélangent |
+| [look.ts](../../src/renderer/src/theme/look.ts) | Retient le fond choisi et prévient le rideau (une autre fenêtre) |
 | [coverColor.ts](../../src/renderer/src/lava/coverColor.ts) | La couleur dominante d'une jaquette (pour teinter la lave) |
 | [lavaLink.ts](../../src/renderer/src/lava/lavaLink.ts) | Le lien avec l'étagère : la lave lui donne une petite photo d'elle-même et son horloge, l'étagère lui dit où est la carte du jeu choisi |
 | [morph.ts](../../src/renderer/src/components/morph.ts) | Les fenêtres qui naissent de leur bouton et s'y rétractent |
 | [styles.css](../../src/renderer/src/styles.css) | Le verre (`.glass`), les boutons, la police, les réglages communs (flou, rayons, courbe d'animation) |
+
+### Plusieurs fonds animés
+
+La DA d'origine est la **DA principale** de Gamer Room. Son fond n'est plus forcément la lampe à lave : on en choisit
+un dans Paramètres → Apparence → « Fond animé ».
+
+| Fond | Ce qu'on voit | Pourquoi il existe |
+| --- | --- | --- |
+| **Lampe à lave** | Des gouttes de cire montent d'un amas en bas vers un amas en haut | Le fond d'origine |
+| **Bulles** | La même cire, sans les deux amas : 8 gouttes entrent par le bas et sortent par le haut | Les amas occupaient toujours le haut et le bas de l'écran |
+| **Ondes** | 6 rubans de lumière qui ondulent en travers de l'écran et se tordent comme de la soie | Une autre idée du « fluide », très légère pour la carte graphique |
+| **Encre** | Des volutes de couleur qui se mélangent, comme de l'encre dans l'eau | Un fluide sans aucune forme posée quelque part |
+
+**Le principe : un fond = seulement un dessin.** Tout ce qui fait « vivre » le fond est commun et reste dans
+`LavaRenderer.ts` : les couleurs de la palette, la teinte du jeu choisi, la lueur derrière sa carte, l'embrasement
+aux couleurs de la jaquette quand on lance un jeu, la dispersion jusqu'au noir, la petite photo qui éclaire les cartes
+de l'étagère, le passage du hub au rideau. Chaque dessin (un [shader](../glossaire.md#shader)) reçoit exactement les
+mêmes informations et décide comment les montrer :
+
+| Information | Ce que le dessin doit en faire |
+| --- | --- |
+| `T` (le temps) | Bouger. Il accélère tout seul pendant un lancement |
+| `E` (énergie, 0 → 1) | Lancement d'un jeu : s'illuminer et envahir l'écran |
+| `D` (dispersion, 0 → 1) | Fin du lancement : tout part vers les bords et finit au **noir absolu** |
+| `C0` … `C3` | Les 4 couleurs de la palette, ou celles de la jaquette du jeu lancé |
+| `HP`, `HC`, `HA` | La place de la carte du jeu choisi, sa couleur, la force de la lueur à faire derrière |
+
+C'est pour ça que l'animation de lancement marche avec n'importe quel fond, et qu'on peut revenir à la lampe à lave
+d'un clic : rien d'autre ne change (voir [la fiche 0031](../decisions/0031-fonds-animes-interchangeables.md)).
+
+**Ajouter un fond** : écrire son dessin (copier `wavesShader.ts`, le plus simple, qui commence par `SHADER_HEAD` et
+finit par `finish()`), l'ajouter à la liste de `backgroundStyles.ts`, ajouter son identifiant à `classicBackground`
+dans `shared/types.ts`, et dessiner son petit aperçu dans `theme/da-windows.css` (classe `look-preview-classic-<id>`).
+
+**Le rideau suit.** Le rideau est une autre fenêtre : il apprend le fond choisi comme il apprend la DA et la palette,
+par `theme/look.ts` (le fond est noté dans le `localStorage`). Le hub et le rideau ont donc toujours le même dessin.
+
+Dans le code, « lave » (`LavaBackground`, `lavaLink`…) veut maintenant dire « le fond animé », quel qu'il soit : les
+noms n'ont pas été changés pour ne pas toucher à tout ce qui s'en sert.
 
 ### La lave en 3D (raymarching)
 

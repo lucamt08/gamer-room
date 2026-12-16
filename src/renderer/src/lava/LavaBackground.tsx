@@ -1,5 +1,7 @@
-// Le fond de Gamer Room : une lampe à lave en 3D (voir LavaRenderer.ts et lavaShader.ts), tout derrière l'interface.
-// Elle réagit doucement à ce que fait le joueur :
+// Le fond de Gamer Room, tout derrière l'interface : un fond animé au choix (Paramètres → Apparence), la lampe à lave
+// en 3D ou un autre (la liste : backgroundStyles.ts ; le moteur commun : LavaRenderer.ts). Dans ce fichier et les
+// voisins, « lave » veut dire « le fond animé », quel qu'il soit.
+// Il réagit doucement à ce que fait le joueur :
 //  - le jeu choisi → les gouttes prennent une légère teinte de sa jaquette, et le liquide s'éclaire à ses couleurs
 //    derrière sa carte (la « lueur » de l'étagère, faite par la lave elle-même : voir lavaLink.ts) ;
 //  - on lance un jeu → la lave prend les couleurs de sa jaquette, s'illumine, accélère et grossit jusqu'à tout
@@ -10,6 +12,8 @@ import { LavaRenderer, type LavaMotion } from './LavaRenderer'
 import { coverColor } from './coverColor'
 import { registerLava } from './lavaSync'
 import { currentPalette, onPaletteChange } from '../theme/theme'
+import { useLook } from '../theme/look'
+import { backgroundStyle } from './backgroundStyles'
 
 interface Props {
   /** Le hub est à l'écran ? (sinon la lave s'arrête complètement) */
@@ -44,10 +48,16 @@ export default function LavaBackground({ active, motion, game, launching: launch
   const [burst, setBurst] = useState(false)
   const snapNext = useRef(false)
   const launching = launchingProp || burst
+  // Le fond choisi. Il vient de « l'allure » (theme/look.ts) : le rideau, qui est une autre fenêtre, l'apprend ainsi
+  // en même temps que le hub, et l'aperçu des Paramètres (avant « Enregistrer ») marche tout seul.
+  const look = useLook()
+  const style = backgroundStyle(look.style === 'classic' ? look.background : '')
+  const styleRef = useRef(style)
+  styleRef.current = style
 
   // Création, palette et taille
   useEffect(() => {
-    const renderer = new LavaRenderer(canvasRef.current!)
+    const renderer = new LavaRenderer(canvasRef.current!, styleRef.current)
     rendererRef.current = renderer
     const palette = currentPalette()
     renderer.setPalette(palette.background, palette.lava, palette.lampGlow)
@@ -87,6 +97,11 @@ export default function LavaBackground({ active, motion, game, launching: launch
     }
   }, [])
 
+  useEffect(() => {
+    rendererRef.current?.setStyle(style)
+    // (rideau : le nouveau dessin est préparé tout de suite par la carte graphique, pas au prochain lancement)
+    if (warm) rendererRef.current?.warmup()
+  }, [style, warm])
   useEffect(() => rendererRef.current?.setActive(active), [active])
   useEffect(() => rendererRef.current?.setMotion(motion), [motion])
   useEffect(() => rendererRef.current?.setDisperse(disperse, disperseMs), [disperse, disperseMs])

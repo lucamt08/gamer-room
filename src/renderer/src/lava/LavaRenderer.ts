@@ -1,4 +1,6 @@
-// Boucle d'animation de la lampe à lave : prépare WebGL2, puis dessine le shader (lavaShader.ts) à chaque image.
+// Boucle d'animation du fond animé : prépare WebGL2, puis dessine à chaque image le shader du fond choisi (la lampe
+// à lave de lavaShader.ts, ou un autre : la liste est dans backgroundStyles.ts). Ce fichier ne sait PAS à quoi
+// ressemble le fond : il fait vivre ce qui est commun à tous (couleurs, lancement, dispersion, lueur, étagère).
 // Tout change en douceur : couleurs, teinte du jeu, glissement de l'étagère et « énergie » du lancement
 // glissent vers leur nouvelle valeur au lieu de sauter (calme, sereine).
 // Dessin en pleine résolution (bords des gouttes nets), réduite tout seul si la carte graphique n'arrive pas à
@@ -8,7 +10,8 @@
 // photo d'elle-même (`readLight`), et elle fait la lueur du jeu choisi derrière sa carte (`halo`).
 
 import { LAUNCH_TIMELINE } from '@shared/launchTimeline'
-import { LAVA_FRAGMENT, LAVA_VERTEX } from './lavaShader'
+import { LAVA_VERTEX } from './lavaShader'
+import { DEFAULT_BACKGROUND_STYLE, fragmentOf, type BackgroundStyle } from './backgroundStyles'
 import { LIGHT_H, LIGHT_W, lavaLink, onLinkChange } from './lavaLink'
 
 type Rgb = [number, number, number]
@@ -46,11 +49,18 @@ function toGl(hex: string): Rgb {
   return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255]
 }
 
+type Uniforms = Record<(typeof UNIFORMS)[number], WebGLUniformLocation | null>
+
 const approach = (from: number, to: number, k: number): number => from + (to - from) * k
 
 export class LavaRenderer {
   private gl: WebGL2RenderingContext | null
-  private uniforms = {} as Record<(typeof UNIFORMS)[number], WebGLUniformLocation | null>
+  private uniforms = {} as Uniforms
+  /**
+   * Un programme de dessin par fond déjà utilisé (préparé la première fois qu'on le choisit, puis gardé : revenir
+   * à un fond déjà vu est immédiat).
+   */
+  private programs = new Map<BackgroundStyle, { program: WebGLProgram; uniforms: Uniforms }>()
   /** Moment où un état a été reçu d'une autre lave, pour rattraper le temps écoulé depuis (voir applyState). */
   private catchUpFrom: number | null = null
   private frame = 0
@@ -104,7 +114,10 @@ export class LavaRenderer {
   private target = { colors: [] as Rgb[], bg: [0, 0, 0] as Rgb, glow: [0, 0, 0] as Rgb, tint: [1, 1, 1] as Rgb, tintAmount: 0, energy: 0 }
   private now = { colors: [] as Rgb[], bg: [0, 0, 0] as Rgb, glow: [0, 0, 0] as Rgb, tint: [1, 1, 1] as Rgb, tintAmount: 0, energy: 0 }
 
-  constructor(private canvas: HTMLCanvasElement) {
+  constructor(
+    private canvas: HTMLCanvasElement,
+    private style: BackgroundStyle = DEFAULT_BACKGROUND_STYLE
+  ) {
     this.gl = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' })
     if (this.gl) this.setup(this.gl)
     // La carte graphique peut « perdre » le dessin (pilote mis à jour, veille) : on le refait quand il revient
@@ -126,26 +139,50 @@ export class LavaRenderer {
     return this.gl !== null
   }
 
-  private setup(gl: WebGL2RenderingContext): void {
-    const compile = (type: number, source: string): WebGLShader => {
-      const shader = gl.createShader(type)!
-      gl.shaderSource(shader, source)
-      gl.compileShader(shader)
-      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) console.error('Lampe à lave :', gl.getShaderInfoLog(shader))
-      return shader
+  /** Prend le programme de dessin du fond choisi (en le préparant si c'est la première fois). */
+  private useStyle(gl: WebGL2RenderingContext): void {
+    let entry = this.programs.get(this.style)
+    if (!entry) {
+      const compile = (type: number, source: string): WebGLShader => {
+        const shader = gl.createShader(type)!
+        gl.shaderSource(shader, source)
+        gl.compileShader(shader)
+        if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) console.error(`Fond animé « ${this.style} » :`, gl.getShaderInfoLog(shader))
+        return shader
+      }
+      const program = gl.createProgram()!
+      gl.attachShader(program, compile(gl.VERTEX_SHADER, LAVA_VERTEX))
+      gl.attachShader(program, compile(gl.FRAGMENT_SHADER, fragmentOf(this.style)))
+      // (le triangle est toujours branché à la même place, la 0, quel que soit le fond)
+      gl.bindAttribLocation(program, 0, 'a')
+      gl.linkProgram(program)
+      const uniforms = {} as Uniforms
+      for (const name of UNIFORMS) uniforms[name] = gl.getUniformLocation(program, name)
+      entry = { program, uniforms }
+      this.programs.set(this.style, entry)
     }
-    const program = gl.createProgram()!
-    gl.attachShader(program, compile(gl.VERTEX_SHADER, LAVA_VERTEX))
-    gl.attachShader(program, compile(gl.FRAGMENT_SHADER, LAVA_FRAGMENT))
-    gl.linkProgram(program)
-    gl.useProgram(program)
+    gl.useProgram(entry.program)
+    this.uniforms = entry.uniforms
+  }
+
+  /** Change de fond (Paramètres → Apparence). Tout le reste continue : temps, couleurs, lancement en cours. */
+  setStyle(style: BackgroundStyle): void {
+    if (style === this.style) return
+    this.style = style
+    if (this.gl) this.useStyle(this.gl)
+    this.dirty = true
+    this.wake()
+  }
+
+  private setup(gl: WebGL2RenderingContext): void {
+    // (après une perte du dessin par la carte graphique, les anciens programmes ne valent plus rien)
+    this.programs.clear()
+    this.useStyle(gl)
     // Un seul grand triangle qui couvre tout l'écran : le shader fait le reste
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer())
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW)
-    const position = gl.getAttribLocation(program, 'a')
-    gl.enableVertexAttribArray(position)
-    gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0)
-    for (const name of UNIFORMS) this.uniforms[name] = gl.getUniformLocation(program, name)
+    gl.enableVertexAttribArray(0)
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0)
 
     // De quoi prendre la petite photo de la lave (voir lightShot)
     const fbo = gl.createFramebuffer()

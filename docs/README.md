@@ -45,6 +45,8 @@ La **recherche** (en haut, ou `Ctrl + K`) trouve une page avec un mot incomplet,
 - [Recherche et clavier virtuel](./fonctionnalites/recherche-et-clavier-virtuel.md) : chercher un jeu (même mal
   écrit), tous les menus à la manette.
 - [L'avant-lancement](./fonctionnalites/avant-lancement.md) : A sur un jeu montre son résumé, un 2e A le lance.
+- [Mes manettes](./fonctionnalites/mes-manettes.md) : la manette dessinée (le bon modèle), ses boutons en direct,
+  changer ses touches.
 - [Panneau de détails](./fonctionnalites/panneau-de-details.md) : fiche du jeu, succès Steam.
 - [Gérer la bibliothèque](./fonctionnalites/gerer-la-bibliotheque.md) : Modifier, supprimer, doublons.
 - [Paramètres](./fonctionnalites/parametres.md)

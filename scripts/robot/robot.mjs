@@ -9,6 +9,9 @@
 //   node scripts/robot/robot.mjs tester            → tous les scénarios
 //   node scripts/robot/robot.mjs tester annuler    → seulement ceux dont le nom contient « annuler »
 //   node scripts/robot/robot.mjs liste             → la liste des scénarios
+//
+// ⚠️ Toute commande qui touche à l'écran (tester, menus, vrais, installer) exige --accord : Claude demande d'abord
+//    l'accord du joueur dans le chat (voir CLAUDE.md), puis l'ajoute. Ex. : node scripts/robot/robot.mjs tester annuler --accord
 //   node scripts/robot/robot.mjs menus             → ouvre les fenêtres du hub et vérifie leur taille (menus.mjs)
 //   node scripts/robot/robot.mjs vrais "elden ring" [filtres] [--oublier]
 //                                                  → les scénarios de vrais-jeux.mjs avec un VRAI jeu de la
@@ -58,12 +61,11 @@ function fakeProcesses() {
 }
 
 function killFakeProcesses() {
-  for (const { pid } of fakeProcesses()) {
-    try {
-      execFileSync('taskkill', ['/PID', String(pid), '/F'], { stdio: 'ignore' })
-    } catch {
-      // (déjà fermé)
-    }
+  // Une seule commande pour tous les faux programmes (avant : une commande par programme, ~0,3 s chacune)
+  try {
+    execFileSync('taskkill', ['/F', '/FI', 'IMAGENAME eq Robot*'], { stdio: 'ignore' })
+  } catch {
+    // (aucun faux programme ouvert)
   }
 }
 
@@ -198,7 +200,7 @@ class Robot {
     const start = Date.now()
     let left = await this.gameProcesses()
     while (left.length && Date.now() - start < timeout) {
-      await sleep(1_000)
+      await sleep(300)
       left = await this.gameProcesses()
     }
     return left
@@ -317,7 +319,16 @@ class Robot {
   async launch(id) {
     const hub = await this.page('hub')
     this.step(`Lancer « ${id} »`)
+    this.launchedAt = Date.now()
     await hub.eval(`void window.api.launchGame('robot-${id}').catch((e) => { window.__robotLaunchError = String(e) })`)
+  }
+
+  /**
+   * Attend que `ms` se soient écoulées depuis le LANCEMENT (et non depuis maintenant) : pour laisser au faux jeu le temps
+   * d'ouvrir sa fenêtre s'il le voulait, sans compter deux fois le temps déjà passé (annulation, retour du hub).
+   */
+  async sleepSinceLaunch(ms) {
+    await sleep(Math.max(0, (this.launchedAt ?? Date.now()) + ms - Date.now()))
   }
 
   /** « Annuler » de l'écran de chargement : clic sur le bouton s'il est là, sinon la même commande directement. */
@@ -560,10 +571,17 @@ function writeReport(reportDir, results) {
 }
 
 async function main() {
-  const [command = 'tester', ...filters] = process.argv.slice(2)
+  const accord = process.argv.includes('--accord')
+  const [command = 'tester', ...filters] = process.argv.slice(2).filter((a) => a !== '--accord')
   if (command === 'liste') {
     for (const scenario of SCENARIOS) console.log(`${scenario.name.padEnd(34)} ${scenario.title}`)
     return
+  }
+  if (command !== 'preparer' && !accord) {
+    // Le robot prend tout l'écran et dure longtemps : Claude doit d'abord demander l'accord du joueur dans le chat
+    // (règle de CLAUDE.md), puis relancer avec --accord.
+    console.error("[robot] Accord du joueur nécessaire : le robot prend tout l'écran. Le demander dans le chat, puis ajouter --accord à la commande.")
+    process.exit(3)
   }
   const tools = prepare()
   if (command === 'preparer') {
