@@ -32,8 +32,11 @@ export type TileIconName =
   | 'info'
   | 'chevron-down'
   | 'users'
+  | 'spark'
+  | 'pencil'
 
-const PATHS: Record<TileIconName, string> = {
+/** Le dessin de chaque icône (aussi utilisé par les étages du hub, floors/FloorIcon.tsx). */
+export const TILE_ICON_PATHS: Record<TileIconName, string> = {
   grid: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
   clock: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 3',
   plus: 'M12 5v14M5 12h14',
@@ -63,6 +66,8 @@ const PATHS: Record<TileIconName, string> = {
   image: 'M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15 9h.01',
   info: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v5M12 8h.01',
   'chevron-down': 'M6 9l6 6 6-6',
+  pencil: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4',
+  spark: 'M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM18.5 15.5l.8 1.7 1.7.8-1.7.8-.8 1.7-.8-1.7-1.7-.8 1.7-.8z',
   users: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3 20a6 6 0 0 1 12 0M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14a5.5 5.5 0 0 1 3 6'
 }
 
@@ -80,7 +85,7 @@ export default function TileIcon({ name, size = 48 }: { name: TileIconName; size
       strokeLinejoin="round"
       aria-hidden="true"
     >
-      <path d={PATHS[name]} />
+      <path d={TILE_ICON_PATHS[name]} />
     </svg>
   )
 }

@@ -1,0 +1,45 @@
+/* La boîte de l'étagère qui devient la jaquette de la fiche du jeu, et inversement (coverHandoff.ts) */
+
+/* Le vol : la copie de la jaquette de la fiche, et la photo de la boîte par-dessus. Au-dessus de la fiche (25), sous
+   les fenêtres (30). Chaque couche est posée en (0, 0) puis déformée sur ses 4 coins à l'écran (quadWarp.ts) :
+   leur place est recalculée à chaque image par coverHandoff.ts. */
+.cover-handoff {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  overflow: visible;
+  z-index: 26;
+  pointer-events: none;
+}
+/* (deux classes : plus fort que .gd-cover de styles.css, quel que soit l'ordre des fichiers) */
+.cover-handoff > .cover-handoff-cover,
+.cover-handoff > .cover-handoff-shot {
+  position: absolute;
+  left: 0;
+  top: 0;
+  margin: 0;
+  transform-origin: 0 0;
+  will-change: transform, opacity;
+}
+
+/* La photo de la boîte */
+.cover-handoff-shot {
+  display: block;
+}
+
+/* La copie de la jaquette de la fiche : sans son animation d'arrivée */
+.cover-handoff > .cover-handoff-cover {
+  aspect-ratio: auto;
+  animation: none !important;
+  opacity: 0;
+}
+
+/* La vraie jaquette de la fiche : sans son animation d'arrivée (la boîte vient s'y poser), et cachée pendant le vol */
+.gd-cover.is-handed {
+  animation: none !important;
+}
+.gd-cover.is-handoff {
+  visibility: hidden;
+}

@@ -132,5 +132,5 @@ Cet accueil est la **nouvelle DA, en test** : on l'allume dans **Paramètres →
 - Les icônes des tuiles sont dessinées pour Gamer Room : jamais de logos de marques (Steam, Spotify…).
 - Lancer un jeu efface l'interface en fondu (comme avant), mais il n'y a plus l'envol de la boîte 3D vers l'écran de
   chargement.
-- Si la nouvelle DA est gardée pour de bon : supprimer `App.tsx` et ce qu'il est seul à utiliser (`QuickMenu.tsx`,
+- Si la nouvelle DA est gardée pour de bon : supprimer `App.tsx` et ce qu'il est seul à utiliser (`floors/`,
   `TopBar.tsx`, `Shelf.tsx`, `GridLetters.tsx`, `shelf3d/`…). Tant qu'elle est en test, les deux restent.

@@ -3,14 +3,18 @@
 **Mots-clés :** infos, informations, fiche, description, développeur, éditeur, genres, Metacritic, succès,
 trophées, achievements, rareté, Wikipédia, Wikidata, page Steam, hors ligne, cache 7 jours, bande-annonce,
 trailer, vidéo, extrait, volume, son, timeline, avis, évaluations, joueurs en ligne, actualités, news, PEGI, âge,
-langue, HLS, hls.js, jaquette qui tourne
+langue, HLS, hls.js, jaquette qui monte, pirouette (retirée), la boîte devient la jaquette, deux jaquettes, élément
+partagé, perspective, homographie, matrix3d
 
 **Fichiers :**
 [GameDetails.tsx](../../src/renderer/src/components/GameDetails.tsx) ·
+[coverHandoff.ts](../../src/renderer/src/components/coverHandoff.ts) ·
+[coverHandoff.css](../../src/renderer/src/components/coverHandoff.css) ·
+[quadWarp.ts](../../src/renderer/src/components/quadWarp.ts) ·
+[handoffMeasure.ts](../../src/renderer/src/shelf3d/handoffMeasure.ts) ·
 [TrailerBackground.tsx](../../src/renderer/src/components/TrailerBackground.tsx) ·
 [TrailerVolume.tsx](../../src/renderer/src/components/TrailerVolume.tsx) ·
 [TrailerTimeline.tsx](../../src/renderer/src/components/TrailerTimeline.tsx) ·
-[coverFlight.ts](../../src/renderer/src/components/coverFlight.ts) ·
 [gameInfo.ts](../../src/main/gameInfo.ts) ·
 [steamStore.ts](../../src/main/steamStore.ts) ·
 [steamExtras.ts](../../src/main/steamExtras.ts) ·
@@ -24,12 +28,15 @@ langue, HLS, hls.js, jaquette qui tourne
 
 Un clic sur la boîte du centre ouvre la **fiche du jeu** : la bande-annonce Steam en fond, à gauche le jeu et ses
 boutons, à droite sa description (venant de Steam, ou de Wikipédia s'il n'est pas sur Steam), les avis, les joueurs
-en ligne, l'âge conseillé, les actualités et, pour les jeux Steam, ses **succès**.
+en ligne, l'âge conseillé, les actualités et, pour les jeux Steam, ses **succès**. (Le résumé qui s'affiche avant de
+lancer un jeu à la manette ou au clavier, c'est [l'avant-lancement](./avant-lancement.md).)
 
 ## Ce que voit le joueur
 
-- Ouverture : clic sur la boîte du centre, touche `I`, ou bouton View / Share de la manette. La jaquette **tourne deux
-  fois sur elle-même** en volant jusqu'à sa place ([coverFlight.ts](../../src/renderer/src/components/coverFlight.ts)).
+- Ouverture : clic sur la boîte du centre, touche `I`, bouton View / Share de la manette, ou la tuile « Fiche du
+  jeu » de l'étage du jeu (sous le carrousel, [Les étages du hub](./etages-du-hub.md)), ou « Infos » dans
+  [l'avant-lancement](./avant-lancement.md). La jaquette **monte** à sa place, puis le reste arrive en cascade.
+- Fermeture (B, `Échap`) : la jaquette redescend un peu en s'effaçant, le reste s'estompe.
 - **En fond** : la **bande-annonce** du jeu, avec le son (mode « cinéma » : la lave est cachée pour bien voir la
   vidéo). Sans bande-annonce : l'image du jeu sur la lave, comme avant.
 - **À gauche** : la jaquette, les boutons Jouer, Modifier, Jaquette, et la **barre de volume** de la bande-annonce.
@@ -91,6 +98,40 @@ alors la description, les avis **et la bande-annonce** dans cette langue quand e
 Witcher 3 et Cyberpunk 2077). Le jour où Gamer Room sera traduit, il suffira de changer `appLanguage()`. Les
 actualités, elles, restent dans la langue de l'éditeur (Steam ne les traduit pas).
 
+### La boîte devient la jaquette ([coverHandoff.ts](../../src/renderer/src/components/coverHandoff.ts))
+
+Règle : **une seule jaquette à l'écran**, à chaque image. En ouvrant la fiche (Infos, View, clic sur la boîte), la
+boîte de l'étagère vole jusqu'à la place de la jaquette de la fiche et **devient** cette jaquette ; en refermant, elle
+y retourne. Comment :
+
+1. **Dans la même image**, la boîte est cachée sur l'étagère (`ShelfScene.setHandoffHidden`) et sa **photo**
+   exacte apparaît à sa place (`snapshotSelected` : l'étagère se redessine avec cette boîte seule, la recopie, puis
+   se redessine normalement, sans que rien ne se voie). La photo garde la lueur, l'ombre et la lumière de la lave ;
+   [handoffMeasure.ts](../../src/renderer/src/shelf3d/handoffMeasure.ts) lui applique ce qui coupe ou estompe
+   l'étagère à l'écran (sa découpe, le fondu de ses bords, le hub assombri ou rapetissé).
+2. **Sous la photo**, une copie de la jaquette de la fiche, déformée pour avoir **exactement la perspective de la
+   boîte** (elle est un peu tournée) : [quadWarp.ts](../../src/renderer/src/components/quadWarp.ts) calcule la
+   [homographie](../glossaire.md#homographie) qui pose ses 4 coins sur ceux de la boîte (une `matrix3d` CSS). Les
+   deux images sont l'une sur l'autre au trait près.
+3. **Le vol** : les 4 coins vont en ligne droite de ceux de la boîte à ceux de la jaquette de la fiche, avec un
+   ressort sans rebond (~0,75 s, il part de l'arrêt et se pose doucement). La photo s'efface en route (il ne reste
+   que la copie, qui s'aplatit), l'ombre de la jaquette arrive en route. À l'arrivée, la vraie jaquette apparaît et
+   la copie s'en va, dans la même image. La vraie jaquette n'a alors pas d'animation d'arrivée (classe `is-handed`).
+4. **Fermeture** : le même chemin à l'envers, depuis la jaquette de la copie de la fiche (`morph.ts`). La photo de
+   la boîte est reprise **à chaque image** (`setLiveSnapshot`) : la boîte flotte et sa lumière bouge. La lueur de
+   la lave se rallume derrière la boîte pendant que la jaquette approche. À l'arrivée, la boîte réapparaît dans la
+   même image que la photo s'en va (son éclat attend son passage suivant, le reflet de la souris revient en fondu).
+
+Changement d'avis en plein vol (B juste après View) : le ressort repart de là où il en est, avec sa vitesse. Pas de
+vol (la jaquette monte à sa place comme avant, `gd-cover-in`) si la boîte du centre n'est pas ce jeu, dans le mur de
+jaquettes, ou avec les animations réduites. **Jouer** dans la fiche la referme : la jaquette retourne sur la boîte,
+qui part vers l'écran de chargement (« Installer » et « Reprendre » laissent la fiche ouverte).
+
+Historique (décision [0034](../decisions/0034-la-boite-devient-la-jaquette.md)) : la pirouette (retirée, le raccord
+entre la copie et la boîte 3D se voyait), puis la jaquette qui montait à sa place pendant que la boîte restait sur
+l'étagère (deux jaquettes), puis une copie à plat en fondu (deux logos décalés pendant le fondu : la boîte est vue
+en perspective).
+
 ### La bande-annonce ([TrailerBackground.tsx](../../src/renderer/src/components/TrailerBackground.tsx))
 
 - Steam ne donne plus de fichier `.mp4` : seulement de la vidéo en morceaux ([HLS](../glossaire.md#hls-video-en-morceaux)).
@@ -127,6 +168,7 @@ actualités, elles, restent dans la langue de l'éditeur (Steam ne les traduit p
 
 ## Pour aller plus loin
 
+- [L'avant-lancement](./avant-lancement.md) : le résumé du jeu avant de jouer (A, puis A).
 - [Temps de jeu](./temps-de-jeu.md) : d'où vient le chiffre affiché.
 - [Gérer la bibliothèque](./gerer-la-bibliotheque.md) : le bouton Modifier.
 - [Paramètres](./parametres.md) : les autres réglages.

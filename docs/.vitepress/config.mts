@@ -95,7 +95,9 @@ export default withMermaid(
             { text: 'Bibliothèques (onglets)', link: '/fonctionnalites/bibliotheques' },
             { text: 'Mur de jaquettes', link: '/fonctionnalites/mur-de-jaquettes' },
             { text: 'Navigation : clavier, souris, manette', link: '/fonctionnalites/navigation' },
+            { text: 'Les étages du hub', link: '/fonctionnalites/etages-du-hub' },
             { text: 'Recherche et clavier virtuel', link: '/fonctionnalites/recherche-et-clavier-virtuel' },
+            { text: "L'avant-lancement (A, puis A)", link: '/fonctionnalites/avant-lancement' },
             { text: 'Panneau de détails', link: '/fonctionnalites/panneau-de-details' },
             { text: 'Gérer la bibliothèque', link: '/fonctionnalites/gerer-la-bibliotheque' },
             { text: 'Paramètres', link: '/fonctionnalites/parametres' },
@@ -164,6 +166,9 @@ export default withMermaid(
             { text: '0026 · Étagère et lave liées', link: '/decisions/0026-etagere-et-lave-liees' },
             { text: '0028 · Robot testeur et faux jeux', link: '/decisions/0028-robot-testeur-avec-de-faux-jeux' },
             { text: '0029 · Emprunter les fenêtres appelées', link: '/decisions/0029-emprunter-les-fenetres-appelees' },
+            { text: '0032 · Des étages sous le carrousel', link: '/decisions/0032-hub-en-etages' },
+            { text: '0033 · Avant-lancement', link: '/decisions/0033-confirmer-avant-de-lancer' },
+            { text: '0034 · La boîte devient la jaquette', link: '/decisions/0034-la-boite-devient-la-jaquette' },
             { text: 'Modèle de fiche', link: '/decisions/modele' }
           ]
         },

@@ -1,7 +1,7 @@
 // Menu en jeu : panneau sur le côté droit, ouvert par un appui long sur le bouton Xbox / PS.
 // Par-dessus le hub, le même menu s'ouvre avec seulement la partie vocale, le volume et la sortie du son.
 // « Partie vocale » ouvre sa page à la place du menu (party/PartyPanel.tsx) : amis, invitations, micro. Le hub
-// l'ouvre directement dessus (menu rapide → Partie vocale).
+// l'ouvre directement dessus (tuile « Partie vocale » des étages du hub).
 // Il s'affiche dans sa propre fenêtre transparente par-dessus le jeu (voir main/gameOverlay.ts).
 // Navigation : haut/bas pour choisir, A (croix) pour valider, B (rond) ou le bouton Xbox / PS pour fermer.
 // « Volume » : gauche / droite règlent le son de Windows (5 % par cran), A le coupe ou le remet.

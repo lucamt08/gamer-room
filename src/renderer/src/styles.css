@@ -2166,7 +2166,7 @@ html.overlay-window body {
   to { opacity: 1; }
 }
 /* Apparition en cascade : chaque élément de la fiche arrive après le précédent, avec un flou qui se précise.
-   (la jaquette, elle, voyage depuis l'étagère : coverFlight.ts) */
+   (la jaquette, elle, monte à sa place un peu avant : gd-cover-in) */
 @keyframes gd-rise {
   from { opacity: 0; transform: translateY(18px); filter: blur(8px); }
   to { opacity: 1; transform: none; filter: none; }
@@ -2183,7 +2183,10 @@ html.overlay-window body {
 .gd-right > :nth-child(4) { animation-delay: 0.46s; }
 .gd-right > :nth-child(5) { animation-delay: 0.54s; }
 .gd-right > :nth-child(n + 6) { animation-delay: 0.62s; }
-.gd-cover { animation: gd-fade 0.2s ease-out; }
+@keyframes gd-cover-in {
+  from { opacity: 0; transform: translateY(4vh) scale(0.94); }
+}
+.gd-cover { animation: gd-cover-in 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.06s backwards; }
 @media (prefers-reduced-motion: reduce) {
   .gd-left > :not(.gd-cover), .gd-right > *, .gd-cover, .gd-overlay { animation: none; }
 }
@@ -3671,7 +3674,7 @@ html.overlay-window body {
     0 0 34px rgba(var(--accent-rgb), 0.55);
 }
 
-/* Bouton « Menu » (ouvre le menu rapide) : tout à gauche de la barre du haut, juste au-dessus du menu qui s'ouvre
+/* Bouton « Menu » (descend dans les étages du hub, floors/) : tout à gauche de la barre du haut
    sur la gauche. Le bouton plein écran reste seul à droite. */
 .topbar .btn {
   white-space: nowrap;
@@ -4340,7 +4343,7 @@ html.window-open .details {
 }
 
 /* ==========================================================================
-   Légendes des contrôles (ControlHints.tsx, PadGlyph.tsx) et menu rapide (QuickMenu.tsx)
+   Légendes des contrôles (ControlHints.tsx, PadGlyph.tsx)
    ========================================================================== */
 
 /* Icône de manette ou de souris : elle prend la couleur du texte. Les petits traits « découpés » dans les boutons
@@ -4433,7 +4436,7 @@ html.window-open .details {
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
 }
 
-/* Dans une fenêtre (Rechercher, clavier virtuel, menu rapide…) : à sa place, centrée */
+/* Dans une fenêtre (Rechercher, clavier virtuel…) : à sa place, centrée */
 .control-hints-inline {
   justify-content: center;
   color: var(--text);
@@ -4471,7 +4474,7 @@ html.window-open .details {
   font-size: 10px;
 }
 
-/* À la manette, les boutons de la barre du haut s'effacent (tout est dans le menu rapide) */
+/* À la manette, les boutons de la barre du haut s'effacent (tout est dans les étages du hub, floors/) */
 .topbar-pad .btn {
   opacity: 0;
   transform: translateY(-6px);
@@ -4518,149 +4521,6 @@ html.window-open .details {
   opacity: 0;
   overflow: hidden;
   pointer-events: none;
-}
-
-/* ---------- Menu rapide (bouton Menu ☰ de la manette) ---------- */
-
-@keyframes quick-menu-layer-in {
-  from {
-    opacity: 0;
-  }
-}
-@keyframes quick-menu-in {
-  from {
-    opacity: 0;
-    transform: translateX(-36px) scale(0.98);
-  }
-}
-
-/* La couche : au-dessus de l'étagère, sous les fenêtres. Elle ne reçoit JAMAIS d'opacité (ni animation, ni
-   transition) : un parent en fondu devient la « racine » du flou de son enfant, et le verre du menu ne verrait plus
-   la lave pendant le fondu (puis il « s'actualiserait » d'un coup à la fin). Le fondu est donc sur le fond (::before)
-   et sur le menu lui-même. */
-.quick-menu-layer {
-  position: fixed;
-  inset: 0;
-  z-index: 28;
-}
-
-/* Le fond : la gauche de l'écran s'assombrit un peu derrière le menu */
-.quick-menu-layer::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(90deg, rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0.15) 45%, transparent 70%);
-  animation: quick-menu-layer-in 0.35s var(--ease-soft);
-  transition: opacity 0.26s ease-in;
-}
-
-.quick-menu {
-  position: absolute;
-  top: 26px;
-  bottom: 26px;
-  left: 26px;
-  width: min(360px, 38vw);
-  display: flex;
-  flex-direction: column;
-  padding: 26px 14px 18px;
-  border-radius: var(--radius-window);
-  animation: quick-menu-in 0.5s var(--ease-soft);
-  transition:
-    opacity 0.26s ease-in,
-    transform 0.26s ease-in;
-}
-
-/* Fermeture : fondu et léger glissement vers la gauche */
-.quick-menu-closing {
-  pointer-events: none;
-}
-.quick-menu-closing::before {
-  opacity: 0;
-}
-.quick-menu-closing .quick-menu {
-  opacity: 0;
-  transform: translateX(-24px);
-}
-
-.quick-menu-title {
-  padding: 0 16px 14px;
-  font-size: 11px;
-  font-weight: 500;
-  letter-spacing: 0.32em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-
-.quick-menu ul {
-  flex: 1;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  overflow-y: auto;
-}
-
-.quick-menu-item {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 11px 14px;
-  border: none;
-  border-radius: 16px;
-  background: transparent;
-  color: var(--text);
-  font: inherit;
-  font-size: 16px;
-  text-align: left;
-  cursor: pointer;
-  transition:
-    background 0.25s var(--ease-soft),
-    box-shadow 0.25s var(--ease-soft),
-    transform 0.35s var(--ease-soft);
-}
-
-.quick-menu-item:hover {
-  background: rgba(255, 255, 255, 0.08);
-}
-
-/* La ligne choisie : bande lumineuse de la couleur de la palette, qui s'avance un peu */
-.quick-menu-item.pad-focus {
-  background: linear-gradient(90deg, rgba(var(--accent-rgb), 0.38), rgba(var(--accent-rgb), 0.08));
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2);
-  transform: translateX(4px);
-}
-
-.quick-menu-icon {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 34px;
-  height: 34px;
-  border-radius: 11px;
-  background: rgba(255, 255, 255, 0.09);
-  font-size: 17px;
-  line-height: 1;
-}
-.quick-menu-icon svg {
-  width: 18px;
-  height: 18px;
-}
-.quick-menu-item.pad-focus .quick-menu-icon,
-.quick-menu-on .quick-menu-icon {
-  background: linear-gradient(135deg, var(--accent), var(--accent-2));
-}
-
-.quick-menu-danger {
-  color: var(--danger);
-}
-
-.quick-menu-hints {
-  padding-top: 14px;
-  margin-top: 8px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 /* YouTube Music : « la connexion Google n'est pas possible ici » (YtMusicView.tsx) */

@@ -17,7 +17,7 @@ articles, flux RSS, lecteur, WebContentsView, news, prix, monnaie
 
 ## En une phrase
 
-Une ligne **Nouveautés** du menu rapide (bouton « ☰ Menu » de la barre du haut) ouvre une fenêtre qui montre ce qui se passe en ce moment dans le
+La tuile **Nouveautés** des [étages du hub](./etages-du-hub.md) (Raccourcis ; l'étage « Nouveautés » ouvre aussi une carte directement) ouvre une fenêtre qui montre ce qui se passe en ce moment dans le
 jeu vidéo, sans quitter Gamer Room.
 
 ## Ce que voit le joueur

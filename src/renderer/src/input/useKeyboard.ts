@@ -64,6 +64,12 @@ export function useKeyboard(
         if (!['back', 'up', 'down'].includes(action)) return
         // Les cases à cocher sont des <input> mais n'ont pas de texte : Entrée = cocher, on laisse faire
       }
+      // Entrée gardée enfoncée : Windows la répète. Un seul « valider » (sinon l'avant-lancement, LaunchStage.tsx,
+      // s'ouvrait puis lançait le jeu tout seul)
+      if (event.repeat && action === 'confirm') {
+        event.preventDefault()
+        return
+      }
       if (handler.current(action, event.key) !== false) event.preventDefault()
     }
     window.addEventListener('keydown', onKeyDown)

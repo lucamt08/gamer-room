@@ -20,7 +20,9 @@ import {
   WHEEL_FLICK_SPEED
 } from '../input/useMomentum'
 import { ShelfScene } from '../shelf3d/ShelfScene'
-import { registerShelfRect } from './coverFlight'
+import { registerStageRect } from '../shelf3d/stageRect'
+import { handoffShelf } from '../shelf3d/handoffMeasure'
+import { registerHandoffShelf } from './coverHandoff'
 import { registerCardProvider, registerCardRectProvider } from '../lava/lavaSync'
 import { currentPalette, onPaletteChange } from '../theme/theme'
 import { hexToRgb, type Palette } from '../theme/palettes'
@@ -65,6 +67,10 @@ interface Props {
   onGridColumns: (columns: number) => void
   /** Change à la sortie de l'écran de lancement (LaunchIntro.tsx) : les cartes rejouent leur apparition. */
   entrance?: number
+  /** On est descendu dans les étages du hub (floors/) : le carrousel est remonté en petit (ShelfScene.setDimmed). */
+  dimmed?: boolean
+  /** Avant-lancement (A sur le carrousel) : la carte du jeu se décale à gauche, les autres s'écartent (ShelfScene.setStaged). */
+  staged?: boolean
 }
 
 const Shelf = forwardRef<HTMLDivElement, Props>(function Shelf(
@@ -86,7 +92,9 @@ const Shelf = forwardRef<HTMLDivElement, Props>(function Shelf(
     launchMirror = false,
     cardExit = null,
     onGridColumns,
-    entrance
+    entrance,
+    dimmed = false,
+    staged = false
   },
   ref
 ) {
@@ -132,18 +140,21 @@ const Shelf = forwardRef<HTMLDivElement, Props>(function Shelf(
       columnsChanged.current(shelf.gridColumns)
     }
     resize()
-    // La fiche d'un jeu fait voyager sa jaquette depuis (et vers) la boîte du centre (coverFlight.ts)
-    const stopFlight = registerShelfRect(() => shelf.selectedRect())
+    // L'avant-lancement pose les infos du jeu juste à côté de la carte (LaunchStage.tsx)
+    const stopStage = registerStageRect(() => shelf.stageTargetRect())
     // Au lancement, le rideau reçoit la carte du jeu telle qu'elle est dessinée ici (lava/lavaSync.ts)
     const stopCard = registerCardProvider(() => shelf.selectedCard())
     const stopRect = registerCardRectProvider(() => shelf.selectedRect())
+    // La boîte du centre devient la jaquette de la fiche du jeu, et inversement (coverHandoff.ts)
+    const stopHandoff = registerHandoffShelf(handoffShelf(shelf, canvas.current))
     const observer = new ResizeObserver(resize)
     observer.observe(stage.current)
     return () => {
       stopPalette()
-      stopFlight()
+      stopStage()
       stopCard()
       stopRect()
+      stopHandoff()
       observer.disconnect()
       shelf.dispose()
       scene.current = null
@@ -180,6 +191,17 @@ const Shelf = forwardRef<HTMLDivElement, Props>(function Shelf(
     scene.current?.setLaunching(launching, launchMirror)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [launching, empty])
+
+  // Étages du hub : le carrousel remonté en petit ne fait plus la lueur dans la lave (ShelfScene.setDimmed)
+  useEffect(() => {
+    scene.current?.setDimmed(dimmed)
+  }, [dimmed, empty])
+
+  // Avant-lancement. (useLayoutEffect : la place de la carte est calculée AVANT que l'avant-lancement, rendu après
+  // l'étagère dans App.tsx, ne la lise pour poser ses infos à côté)
+  useLayoutEffect(() => {
+    scene.current?.setStaged(staged)
+  }, [staged, empty])
 
   // Sortie de l'écran de lancement : les cartes rejouent leur apparition en cascade
   useEffect(() => {

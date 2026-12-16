@@ -1,7 +1,7 @@
 # 0019. Un seul bouton « Menu » en haut, même à la souris
 
 - **Date :** 05/12/2026
-- **Statut :** Acceptée
+- **Statut :** Remplacée par [0032](./0032-hub-en-etages.md) (le bouton « ☰ Menu » reste, il mène aux étages)
 - **Qui :** Isaac
 
 ## Contexte

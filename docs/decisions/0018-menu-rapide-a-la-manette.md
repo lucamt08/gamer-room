@@ -1,7 +1,7 @@
 # 0018. À la manette : un menu rapide et des icônes de boutons
 
 - **Date :** 04/12/2026
-- **Statut :** Acceptée
+- **Statut :** Remplacée en partie par [0032](./0032-hub-en-etages.md) (le menu rapide ; les icônes de boutons et la légende restent)
 - **Qui :** Isaac
 
 ## Contexte

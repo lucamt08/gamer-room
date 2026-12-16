@@ -15,8 +15,14 @@ const WINDOW_RADIUS = 30
 let lastTrigger: { el: HTMLElement; time: number } | null = null
 /** Bouton d'origine de chaque fenêtre ouverte (pour y revenir à la fermeture). */
 const origins = new WeakMap<Element, HTMLElement>()
-/** Nombre de fenêtres ouvertes (le hub recule derrière tant qu'il y en a une). */
-let openCount = 0
+/**
+ * Les fenêtres ouvertes (le hub recule derrière tant qu'il y en a une).
+ * Une LISTE de fenêtres et pas un simple compteur : en mode développement, React ouvre chaque fenêtre deux fois
+ * pour la tester (StrictMode : ouverture, fausse fermeture, réouverture). Un compteur comptait alors une fenêtre
+ * de trop, et le hub restait assombri après la fermeture. Dans une liste, une fenêtre ajoutée deux fois n'y est
+ * qu'une fois.
+ */
+const openWindows = new Set<HTMLElement>()
 
 const reducedMotion = (): boolean => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -90,7 +96,7 @@ function bubbleFrames(from: DOMRect, to: DOMRect, curve: number[]): Keyframe[] {
 }
 
 function setHubReceded(): void {
-  document.documentElement.classList.toggle('window-open', openCount > 0)
+  document.documentElement.classList.toggle('window-open', openWindows.size > 0)
 }
 
 /**
@@ -106,12 +112,12 @@ export function claimTrigger(): HTMLElement | null {
  * d'origine, retenu avant (claimTrigger) ; null = pas de bouton (la fenêtre grandit au centre).
  */
 export function morphIn(el: HTMLElement, plain = false, from?: HTMLElement | null): void {
-  openCount++
+  openWindows.add(el)
   setHubReceded()
   // Déjà en train de s'ouvrir : React (mode développement) refait l'ouverture une 2e fois pour tester, on ignore
   if (el.getAnimations().length > 0) return
   const trigger = from !== undefined ? (from && from.isConnected && from.offsetWidth > 0 ? from : null) : takeTrigger()
-  // `plain` : la fenêtre gère elle-même son apparition (ex. la fiche d'un jeu, où la jaquette voyage : coverFlight.ts)
+  // `plain` : la fenêtre gère elle-même son apparition (ex. la fiche d'un jeu, avec sa cascade : GameDetails.tsx)
   if (plain) return
   if (reducedMotion()) return
   const content = Array.from(el.children) as HTMLElement[]
@@ -149,7 +155,7 @@ export function morphIn(el: HTMLElement, plain = false, from?: HTMLElement | nul
  * avec la fenêtre dedans ; `el` = la boîte de la fenêtre). Une copie inerte joue l'animation de retour.
  */
 export function morphOut(root: HTMLElement, el: HTMLElement, flight?: (ghost: HTMLElement) => Promise<void>): void {
-  openCount = Math.max(0, openCount - 1)
+  openWindows.delete(el)
   setHubReceded()
   if (!root.isConnected) return
   // Mesures et copie tout de suite (juste après, la fenêtre n'est plus dans la page)
@@ -159,7 +165,7 @@ export function morphOut(root: HTMLElement, el: HTMLElement, flight?: (ghost: HT
   queueMicrotask(() => {
     // Toujours dans la page : fausse fermeture de React (mode développement), la fenêtre reste ouverte
     if (el.isConnected) {
-      openCount++
+      openWindows.add(el)
       setHubReceded()
       return
     }

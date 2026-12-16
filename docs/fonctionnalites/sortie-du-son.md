@@ -17,7 +17,7 @@ sons de l'interface, bip, clic, tic, valider, retour, refus, lancement, notifica
 ## En une phrase
 
 On règle le **volume** de Windows et on choisit par où **sort** le son (casque, enceintes, écran…) sans quitter
-Gamer Room : depuis le **hub** (ligne « Son » du menu rapide, bouton « ☰ Menu » de la barre du haut) ou **en jeu** (appui long sur le bouton
+Gamer Room : depuis le **hub** (tuile « Son » des [étages](./etages-du-hub.md), bouton « ☰ Menu » de la barre du haut) ou **en jeu** (appui long sur le bouton
 Xbox / PS → « Volume » et « Sortie du son »). L'appui long marche aussi **hors jeu**, depuis le hub : le même
 menu s'ouvre avec seulement le son (voir [Bouton Xbox / PS](./bouton-xbox-ps-et-menu-en-jeu.md)). À sa fermeture, le
 hub reprend la main (sinon la manette ne répondait plus).
@@ -27,7 +27,7 @@ hub reprend la main (sinon la manette ne répondait plus).
 Sous le volume général, un curseur **Musique** (♫) règle la musique seule (Spotify, radio, YouTube Music…) : voir
 [Musique et vocal](./musique-et-vocal.md).
 
-- **Dans le hub** : la ligne haut-parleur « Son » du menu rapide, entre « Gérer » et « Paramètres ». Elle ouvre la
+- **Dans le hub** : la tuile haut-parleur « Son » des Raccourcis (étages du hub), entre « Vue d'ensemble » et « Paramètres ». Elle ouvre la
   petite fenêtre de verre **« Son »** :
   - en haut, la **jauge du volume** (la fenêtre s'ouvre dessus) : gauche / droite à la manette ou aux flèches
     (5 % par cran, on peut maintenir), **A** coupe ou remet le son ; à la souris, on la fait glisser, et le bouton
@@ -73,8 +73,9 @@ Un hub de console, ça s'**entend** : de petits sons répondent à ce qu'on fait
 | Son | Quand | Fichier |
 | --- | --- | --- |
 | **Clic** | à chaque jaquette qu'on dépasse en faisant défiler | [sound.ts](../../src/renderer/src/sound.ts) (`playTick`) |
-| **Valider** (deux notes qui montent) | une fenêtre, la fiche d'un jeu ou le menu rapide s'ouvre | [uiSounds.ts](../../src/renderer/src/uiSounds.ts) |
+| **Valider** (deux notes qui montent) | une fenêtre ou la fiche d'un jeu s'ouvre | [uiSounds.ts](../../src/renderer/src/uiSounds.ts) |
 | **Retour** (une note qui descend) | l'un d'eux se ferme | `uiSounds.ts` |
+| **Étage** (« fwip ») | on change d'étage dans le hub : il descend quand on descend, monte quand on remonte | `uiSounds.ts` (`playFloor`) |
 | **Refus** (« bonk » grave) | un jeu refuse de se lancer (message d'erreur) | `uiSounds.ts` |
 | **Lancement** (3 cloches qui montent) | on lance un jeu | `uiSounds.ts` |
 | **Retour au hub** (3 cloches qui descendent) | le rideau se lève après une partie | `uiSounds.ts` |
@@ -85,7 +86,7 @@ Un hub de console, ça s'**entend** : de petits sons répondent à ce qu'on fait
   son n'ont pas à le connaître. Case décochée = volume 0 = muet.
 - Ces sons jouent seulement **dans le hub**. Pendant une partie, il est caché : le son du jeu n'est jamais gêné.
   Ils passent par la sortie du son de Windows, comme tout le reste.
-- Si une fenêtre s'ouvre pendant qu'une autre se ferme (le menu rapide qui ouvre les Paramètres), un seul son est
+- Si une fenêtre s'ouvre pendant qu'une autre se ferme (la fiche d'un jeu qui ouvre Modifier), un seul son est
   joué (« valider »), sinon on entendrait un double bruit.
 - Les briques (`bell`, `snap`, `masterGain`) viennent de [introSound.ts](../../src/renderer/src/intro/introSound.ts) (le son de
   l'écran de démarrage) : un seul endroit pour les « cloches », partagé.
