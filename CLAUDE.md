@@ -43,12 +43,13 @@ src/main/          Processus principal (Node). Un fichier = une responsabilité.
   testProfile.ts, testBridge.ts  Robot testeur : profil à part et prise de test (seulement par lancer-appli.cmd)
   library.ts, settings.ts  library.json et settings.json (clé API SteamGridDB)
   steam*.ts          Steam : bibliothèque, temps de jeu, succès, installations, fiches
+  psn/               Compte PlayStation (Collection) : connexion (NPSSO → token chiffré), copie des jeux PS4 / PS5, jaquettes
   news/              Menu « Nouveautés » : promos Steam, jeux gratuits Epic, sorties, actus (+ lecteur d'articles)
   pcGames/           « + Jeux de ce PC » : un fichier par launcher (Epic, Battle.net, Riot, GOG) + détection générale
   social/            « Partie vocale » : identité, amis (code à 6 chiffres : inviteCode.ts), messages par Nostr, parties à
                      plusieurs (party.ts), fenêtre cachée de la voix (WebRTC), notification en jeu (partyToast.ts)
 src/preload/       contextBridge → window.api (fonctions IPC explicites uniquement)
-src/renderer/      Interface React : App.tsx, components/, input/ (clavier + manette), shelf3d/ (étagère three.js), lava/ (fond lampe à lave), theme/ (palettes)
+src/renderer/      Interface React : App.tsx, components/, input/ (clavier + manette), shelf3d/ (étagère three.js), collection/ (Collection : meuble 3D, PC + PlayStation), lava/ (fond lampe à lave), theme/ (palettes)
 src/shared/        Types et règles communs au main et à l'interface (types.ts, ipc.ts, launch.ts, libraries.ts…)
 docs/              Doc pour les humains (VitePress) : fonctionnalites/, decisions/ (le « pourquoi »), glossaire.md
 scripts/docs-check.mjs  Pages de docs/ à relire pour des fichiers modifiés
@@ -319,4 +320,8 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   ni retirer la tranche de 10 min (`docs/decisions/0022-…`). Tout se règle dans le menu sur le côté (appui long, en
   jeu ET dans le hub ; en mode hub il ne touche jamais à la pause d'un jeu). Notification en jeu (`partyToast.ts`) :
   `focusable: false` + `showInactive()`, jamais la main prise au jeu.
+- **Compte PlayStation** (`main/psn/`, `docs/decisions/0030-…`) : API non officielle de l'appli mobile. Le NPSSO sert UNE
+  fois puis est oublié (jamais écrit, jamais dans le journal) ; seul le token de rafraîchissement (10 jours, pas
+  renouvelé) est gardé, chiffré (`safeStorage`). La Collection affiche la copie `psn-games.json` même connexion expirée,
+  et c'est un espace à part : lave coupée, fond opaque.
 - Pas encore supporté : les raccourcis `.lnk` vers des URL (`steam://…`). Appli non signée → avertissement SmartScreen.

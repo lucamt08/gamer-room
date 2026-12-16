@@ -144,5 +144,14 @@ export const IPC = {
   partyToast: 'party-toast:content', // main → notification par-dessus le jeu (main/social/partyToast.ts)
   partyToastClick: 'party-toast:click', // clic sur la notification : ouvre la partie vocale
 
+  // Compte PlayStation et Collection (main/psn/)
+  psnStatus: 'psn:status',
+  psnConnect: 'psn:connect', // coller un NPSSO (Paramètres) : utilisé une fois, jamais gardé
+  psnDisconnect: 'psn:disconnect',
+  psnRefresh: 'psn:refresh', // « Actualiser » : relire les jeux et les trophées
+  psnSnapshot: 'psn:snapshot', // la copie des jeux PlayStation (Collection)
+  psnTrophies: 'psn:trophies', // détail des trophées d'un jeu (fiche de la Collection)
+  psnChanged: 'psn:changed', // main → interface : la connexion ou la copie a changé
+
   getVersion: 'app:version'
 } as const

@@ -13,6 +13,16 @@ qu'on joue. *Code : [hub.ts](../src/main/hub.ts)*
 L'endroit où sont rangées les boîtes de jeux, dessiné en 3D avec [WebGL](#webgl).
 *Code : [shelf3d/](../src/renderer/src/shelf3d/ShelfScene.ts)*
 
+### Collection
+L'espace à part (Menu → Collection) où tous les jeux sont posés sur un meuble à étages : ceux du PC et ceux joués sur
+PS4 / PS5. Voir [Collection](./fonctionnalites/collection.md). *Code : [collection/](../src/renderer/src/collection/CollectionScreen.tsx)*
+
+### NPSSO et tokens (PlayStation)
+Le **NPSSO** est le cookie de connexion d'un compte Sony : il ouvre tout le compte, Gamer Room ne s'en sert qu'une fois.
+Un **token** est une clé temporaire donnée en échange : celui « d'accès » (1 heure) accompagne chaque demande,
+celui « de rafraîchissement » (10 jours) permet d'en redemander un sans le NPSSO. Voir
+[Collection](./fonctionnalites/collection.md). *Code : [psnAuth.ts](../src/main/psn/psnAuth.ts)*
+
 ### Bibliothèque
 Un onglet au-dessus de l'étagère qui ne montre qu'une partie des jeux (« Joués récemment », « Steam »…).
 Voir [Bibliothèques](./fonctionnalites/bibliotheques.md). *Code : [libraries.ts](../src/shared/libraries.ts)*

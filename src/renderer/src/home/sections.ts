@@ -49,6 +49,8 @@ export interface SectionActions {
   openManage: () => void
   /** Fenêtre Nouveautés ; `first` : la carte à ouvrir tout de suite. */
   openNews: (first?: { game?: NewsGame; article?: NewsArticle }) => void
+  /** Écran « Collection » : tous les jeux, PC et PlayStation, sur une étagère (collection/). */
+  openCollection: () => void
   openMedia: (view: MediaView) => void
   openMediaApp: (app: MediaApp) => void
   /** Menu de la partie vocale (sur le côté, voir main/social/). */
@@ -180,6 +182,7 @@ export function useHomeSections(
           run: () => actions.current.openLibraryPage(index)
         })),
         { id: 'search', label: 'Rechercher un jeu', icon: 'search' as const, run: () => actions.current.openSearch() },
+        { id: 'collection', label: 'Collection', sub: 'PC et PlayStation', icon: 'shelves' as const, run: () => actions.current.openCollection() },
         { id: 'pc', label: 'Jeux de ce PC', icon: 'pc' as const, run: () => actions.current.openPcImport() },
         { id: 'add', label: 'Ajouter un jeu (.exe)', icon: 'plus' as const, run: () => actions.current.addGame() },
         { id: 'manage', label: 'Gérer la bibliothèque', icon: 'list' as const, run: () => actions.current.openManage() }

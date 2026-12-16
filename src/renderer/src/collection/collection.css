@@ -1,0 +1,258 @@
+/* Écran « Collection » (CollectionScreen.tsx) : un espace à part, OPAQUE (pas de lampe à lave derrière).
+   Toutes les couleurs viennent de la palette (--bg, --accent-rgb, --glass-rgb…), sauf celles des boîtiers
+   (dessinés en 3D, voir caseStyles.ts). */
+
+.collection-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 29; /* au-dessus du hub et du menu rapide (28), sous les fenêtres (30) et les messages (40) */
+  overflow: hidden;
+  color: var(--text);
+  background:
+    radial-gradient(ellipse 80% 55% at 50% 18%, rgba(var(--accent-rgb), 0.1), transparent 70%),
+    radial-gradient(ellipse 60% 40% at 50% 100%, rgba(var(--glass-rgb), 0.9), transparent 75%),
+    var(--bg);
+  animation: collection-in 360ms var(--ease-soft) both;
+}
+
+.collection-closing {
+  animation: collection-out 240ms ease-in both;
+  pointer-events: none;
+}
+
+@keyframes collection-in {
+  from {
+    opacity: 0;
+    transform: scale(1.03);
+  }
+}
+
+@keyframes collection-out {
+  to {
+    opacity: 0;
+    transform: scale(1.02);
+  }
+}
+
+/* L'étagère 3D prend tout l'écran, sous le titre et la fiche */
+.collection-stage {
+  position: absolute;
+  inset: 0;
+}
+
+.collection-stage canvas {
+  display: block;
+}
+
+/* Fondu en bas de l'écran : le nom du jeu choisi et la légende restent lisibles par-dessus les étages */
+.collection-screen::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 150px;
+  background: linear-gradient(transparent, var(--bg) 85%);
+  pointer-events: none;
+}
+
+.collection-caption,
+.collection-screen .control-hints {
+  z-index: 1;
+}
+
+.collection-header {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  padding: 26px 40px 0;
+  pointer-events: none; /* (la molette et la souris passent à l'étagère, sauf sur les boutons) */
+}
+
+.collection-header button,
+.collection-banner {
+  pointer-events: auto;
+}
+
+.collection-header h2 {
+  margin: 0;
+  font-size: 30px;
+  letter-spacing: 0.02em;
+}
+
+.collection-counts {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.collection-filters {
+  margin: 0;
+}
+
+/* (dans l'en-tête, à droite : jamais par-dessus les étages) */
+.collection-banner {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 12px 10px 20px;
+  border-radius: 999px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.collection-empty {
+  position: absolute;
+  top: 45%;
+  width: 100%;
+  text-align: center;
+  color: var(--muted);
+}
+
+/* Nom du jeu choisi, en bas au centre */
+.collection-caption {
+  position: absolute;
+  left: 50%;
+  bottom: 34px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  max-width: 50vw;
+  text-align: center;
+  pointer-events: none;
+  text-shadow: 0 2px 12px rgba(var(--glass-rgb), 0.9);
+}
+
+.collection-caption strong {
+  font-size: 20px;
+}
+
+.collection-caption span {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+/* Fiche du jeu inspecté, à droite */
+.collection-details {
+  position: absolute;
+  top: 50%;
+  right: 5vw;
+  width: min(460px, 38vw);
+  max-height: 78vh;
+  overflow-y: auto;
+  transform: translateY(-50%);
+  padding: 28px 30px;
+  border-radius: var(--radius-window);
+  animation: collection-details-in 420ms var(--ease-soft) 120ms backwards;
+}
+
+@keyframes collection-details-in {
+  from {
+    opacity: 0;
+    transform: translate(30px, -50%);
+  }
+}
+
+.collection-details h2 {
+  margin: 0 0 12px;
+  font-size: 26px;
+  line-height: 1.15;
+}
+
+.collection-details h4 {
+  margin: 16px 0 6px;
+  font-size: 14px;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.collection-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.collection-chip {
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  background: rgba(var(--accent-rgb), 0.16);
+  border: 1px solid rgba(var(--accent-rgb), 0.35);
+}
+
+.collection-big {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 20px 0 10px;
+}
+
+.collection-big-value {
+  font-size: 40px;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.collection-big-label {
+  color: var(--muted);
+}
+
+.collection-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.collection-table th {
+  text-align: left;
+  vertical-align: top;
+  padding: 8px 12px 8px 0;
+  white-space: nowrap;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.collection-table td {
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+}
+
+.collection-table tr:first-child td {
+  border-top: none;
+}
+
+.collection-trophies p {
+  margin: 6px 0;
+  font-size: 14px;
+}
+
+.collection-progress {
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(var(--glass-rgb), 0.8);
+  overflow: hidden;
+}
+
+.collection-progress div {
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+}
+
+.collection-rare {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+}
+
+.collection-rare li {
+  padding: 6px 0;
+}

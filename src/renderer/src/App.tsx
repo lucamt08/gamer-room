@@ -27,6 +27,7 @@ import GridLetters, { gridLetter, LETTERS } from './components/GridLetters'
 import LaunchIntro from './intro/LaunchIntro'
 import LauncherPanel, { useLauncherPanel } from './components/LauncherPanel'
 import TopBar, { TOP_BUTTONS, type TopButton } from './components/TopBar'
+import CollectionScreen from './collection/CollectionScreen'
 import QuickMenu, { type MenuItem } from './components/QuickMenu'
 import ControlHints, { type ControlHint } from './components/ControlHints'
 import PadGlyph from './components/PadGlyph'
@@ -111,6 +112,7 @@ type ModalState =
   | { kind: 'pc' }
   | { kind: 'media' } // « Musique et vocal » : Spotify, Deezer, Discord… (MediaPanel.tsx)
   | { kind: 'news' } // « Nouveautés » : promos, jeux gratuits, sorties, actus (NewsPanel.tsx)
+  | { kind: 'collection' } // « Collection » : tous les jeux (PC + PlayStation) sur une étagère, espace à part (collection/)
   | { kind: 'manage'; initialChecked?: string[] } // « Gérer la bibliothèque » (suppression en masse)
   | { kind: 'search'; withKeyboard: boolean } // « Rechercher un jeu » (clavier virtuel tout de suite à la manette)
 
@@ -160,6 +162,8 @@ export default function App() {
   const newsActionRef = useRef<((action: NavAction) => boolean) | null>(null)
   // Pareil pour la fenêtre Musique et vocal (MediaPanel.tsx)
   const mediaActionRef = useRef<((action: NavAction) => boolean) | null>(null)
+  // La Collection reçoit TOUTES les actions (son étagère, ses filtres, l'inspection : collection/CollectionScreen.tsx)
+  const collectionActionRef = useRef<((action: NavAction) => boolean) | null>(null)
   const detailsRef = useRef<HTMLDivElement>(null)
   /** Navigation dans la fiche d'un jeu (manette / flèches), remplie par GameDetails.tsx. */
   const detailsNavRef = useRef<((action: NavAction) => boolean) | null>(null)
@@ -513,6 +517,9 @@ export default function App() {
       case 'news':
         setModal({ kind: 'news' })
         break
+      case 'collection':
+        setModal({ kind: 'collection' })
+        break
       case 'media':
         setModal({ kind: 'media' })
         break
@@ -609,6 +616,11 @@ export default function App() {
 
     // 1. Une modale est ouverte : la navigation se fait dedans
     if (modal) {
+      // Collection : elle gère tout elle-même (B range la boîte inspectée avant de fermer l'écran)
+      if (modal.kind === 'collection') {
+        collectionActionRef.current?.(action)
+        return
+      }
       // Nouveautés : son lecteur d'articles prend d'abord les actions (haut / bas défilent, B revient à la liste)
       if (modal.kind === 'news' && newsActionRef.current?.(action)) return
       // Musique et vocal : B dans Radios / YouTube Music revient à l'accueil de la fenêtre (MediaPanel.tsx)
@@ -1109,7 +1121,8 @@ export default function App() {
     >
       {/* Le fond : lampe à lave en 3D, derrière tout le reste (voir lava/) */}
       <LavaBackground
-        active={(hubVisible || lavaGrace || !!shownPanel) && (intro !== 'playing' || introReady) /* (allumée SOUS l'écran de
+        active={(hubVisible || lavaGrace || !!shownPanel) && (intro !== 'playing' || introReady) && modal?.kind !== 'collection' /* (éteinte
+          pendant la Collection : un espace à part, sans lave. Allumée SOUS l'écran de
           lancement, dès que l'appli est prête : son démarrage, un peu lourd, se fait caché et pas pendant l'ouverture
           sur le hub. Et pendant le panneau des fenêtres : c'est la fenêtre de Steam… qui a la main, mais la lave se
           voit floutée derrière la vitrine) */}
@@ -1382,6 +1395,14 @@ export default function App() {
           onClose={() => setModal(null)}
           onMessage={(text) => showToast(text)}
           actionRef={mediaActionRef}
+        />
+      )}
+      {modal?.kind === 'collection' && (
+        <CollectionScreen
+          games={games}
+          actionRef={collectionActionRef}
+          onClose={() => setModal(null)}
+          onOpenSettings={() => setModal({ kind: 'settings' })}
         />
       )}
       {modal?.kind === 'news' &&<NewsPanel ref={modalRef} onClose={() => setModal(null)} actionRef={newsActionRef} />}

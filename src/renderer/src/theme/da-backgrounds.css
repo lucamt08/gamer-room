@@ -157,6 +157,17 @@ html.da-pop.bg-light .da-pop .control-hints-corner .key-cap {
   box-shadow: none;
   color: var(--da-ink);
 }
+/* La Collection (collection/) reste un espace SOMBRE, même avec Pop sur fond blanc : sa légende garde ses textes
+   clairs, comme dans les fenêtres */
+html.da-pop.bg-light .da-pop .collection-screen .control-hints-corner {
+  --text: var(--da-light-text);
+  --muted: color-mix(in srgb, var(--da-light-text) 60%, transparent);
+  --glyph-cut: rgba(0, 0, 0, 0.6);
+  color: var(--da-light-text);
+}
+html.da-pop.bg-light .da-pop .collection-screen .control-hints-corner .key-cap {
+  color: var(--da-light-text);
+}
 /* La page « Tous les jeux » : l'en-tête qui cache les jaquettes en défilant prend la couleur du fond */
 html.da-pop.bg-light .da-pop .library-page-head {
   background: linear-gradient(var(--da-background) 70%, transparent);

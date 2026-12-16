@@ -1,5 +1,5 @@
 // Écran "Paramètres", en cinq onglets :
-//  - Général         : clé SteamGridDB, raccourci de fermeture, plein écran, son du défilement, temps de jeu,
+//  - Général         : clé SteamGridDB, compte PlayStation (PsnSettings.tsx), raccourci de fermeture, plein écran, son du défilement, temps de jeu,
 //                      Flawless Widescreen ;
 //  - Apparence       : style du hub, fond de la DA choisie, palette de couleurs, voir AppearanceSettings.tsx ;
 //  - Clavier / Souris : vitesse et accélération de la molette, glisser à la souris ;
@@ -17,6 +17,7 @@ import { previewFilmGrain } from '../lava/FilmGrain'
 import SettingSlider from './SettingSlider'
 import FlawlessSettings from './FlawlessSettings'
 import LibrarySettings from './LibrarySettings'
+import PsnSettings from './PsnSettings'
 import { WHEEL_LEVELS } from '../input/useWheelScroll'
 import { playTick } from '../sound'
 import { playConfirm, setUiSoundVolume } from '../uiSounds'
@@ -49,6 +50,8 @@ const SettingsPanel = forwardRef<HTMLDivElement, Props>(function SettingsPanel({
   const [version, setVersion] = useState('')
   const [tab, setTab] = useState<Tab>(initialTab ?? 'general')
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null)
+  // Code NPSSO du compte PlayStation, le temps de l'enregistrer (PsnSettings.tsx)
+  const [psnCode, setPsnCode] = useState('')
 
   // Palette enregistrée : remise en place si on ferme sans enregistrer (l'onglet Apparence montre les palettes en vrai)
   const savedPalette = useRef<string | null>(null)
@@ -92,6 +95,13 @@ const SettingsPanel = forwardRef<HTMLDivElement, Props>(function SettingsPanel({
 
   const save = async (): Promise<void> => {
     try {
+      // Code PlayStation collé : envoyé une fois au main (connexion), puis effacé du champ (jamais gardé)
+      if (psnCode.trim()) {
+        setMessage({ text: 'Connexion au compte PlayStation…' })
+        const code = psnCode
+        setPsnCode('')
+        await window.api.psnConnect(code)
+      }
       const saved = await window.api.saveSettings(settings)
       savedPalette.current = saved.palette
       if (savedStyle.current && saved.homeStyle !== savedStyle.current) {
@@ -149,6 +159,8 @@ const SettingsPanel = forwardRef<HTMLDivElement, Props>(function SettingsPanel({
                 . Elle est stockée uniquement sur ce PC.
               </span>
             </label>
+
+            <PsnSettings code={psnCode} onCodeChange={setPsnCode} />
 
             <label>
               Messagerie (bouton « Mes mails »)

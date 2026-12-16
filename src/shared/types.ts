@@ -944,3 +944,84 @@ export interface PartyToastContent {
   /** Elle s'en va (animation de sortie). */
   leaving?: boolean
 }
+
+// --- Collection et compte PlayStation (voir main/psn/ et renderer collection/) ---
+
+/** Les formats de boîte de la Collection : boîtier PC (DVD), PS4 ou PS5 (Blu-ray). */
+export type CollectionPlatform = 'pc' | 'ps4' | 'ps5'
+
+/** Nombre de trophées par type. */
+export interface TrophyCounts {
+  platinum: number
+  gold: number
+  silver: number
+  bronze: number
+}
+
+/** Les trophées d'un jeu PlayStation, en résumé (liste des jeux à trophées de Sony). */
+export interface PsnTrophySummary {
+  /** Identifiant de la liste de trophées chez Sony (ex. « NPWR12345_00 »). */
+  npCommunicationId: string
+  /** « trophy » (PS4 et avant) ou « trophy2 » (PS5) : à redonner à Sony pour lire le détail. */
+  npServiceName: string
+  /** Pourcentage de trophées obtenus (0 à 100). */
+  progress: number
+  earned: TrophyCounts
+  defined: TrophyCounts
+}
+
+/** Un jeu joué sur PlayStation (PS4 ou PS5), tel que lu sur le compte du joueur. */
+export interface PsnGame {
+  /** Numéro du jeu chez Sony : CUSA… = jeu PS4, PPSA… = jeu PS5. */
+  titleId: string
+  name: string
+  /** Version du jeu (pas la console : un jeu PS4 joué sur PS5 reste un jeu PS4). */
+  platform: 'ps4' | 'ps5'
+  playMinutes: number
+  playCount: number
+  firstPlayed: string | null
+  lastPlayed: string | null
+  /** Jaquette dans le cache (dossier covers), ou null. */
+  coverFile: string | null
+  /** La jaquette est l'icône carrée de Sony (pas trouvée sur SteamGridDB) : dessinée autrement sur la boîte. */
+  coverIsSquare?: boolean
+  trophies: PsnTrophySummary | null
+}
+
+/** L'« instantané » du compte PlayStation : gardé sur le PC, affiché même quand la connexion a expiré. */
+export interface PsnSnapshot {
+  /** Dernière mise à jour réussie (format ISO), ou null = jamais. */
+  updatedAt: string | null
+  onlineId: string | null
+  trophyLevel: number | null
+  earned: TrophyCounts | null
+  games: PsnGame[]
+}
+
+/** État de la connexion au compte PlayStation (Paramètres). */
+export interface PsnStatus {
+  /** Une connexion valable est gardée (chiffrée) sur ce PC. */
+  connected: boolean
+  /** Fin de validité de cette connexion (format ISO), ou null. */
+  expiresAt: string | null
+  /** Dernière mise à jour de l'instantané (format ISO), ou null. */
+  updatedAt: string | null
+  onlineId: string | null
+  gameCount: number
+  /** Mise à jour en cours. */
+  refreshing: boolean
+  /** Dernière erreur, en français, ou null. */
+  error: string | null
+}
+
+/** Un trophée d'un jeu (fiche d'un jeu de la Collection). */
+export interface PsnTrophy {
+  name: string
+  detail: string
+  type: 'platinum' | 'gold' | 'silver' | 'bronze'
+  /** Pourcentage des joueurs qui l'ont (rareté), ou null. */
+  rarity: number | null
+  earned: boolean
+  earnedAt: string | null
+  hidden: boolean
+}

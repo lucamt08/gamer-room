@@ -21,6 +21,7 @@ import UpdateBanner from './components/UpdateBanner'
 import { usePaintAck } from './usePaintAck'
 import PcImport from './components/PcImport'
 import NewsPanel from './components/NewsPanel'
+import CollectionScreen from './collection/CollectionScreen'
 import MediaPanel, { type MediaView } from './components/MediaPanel'
 import GameDetails from './components/GameDetails'
 import GameCard from './home/GameCard'
@@ -130,6 +131,7 @@ type ModalState =
   | { kind: 'pc' }
   | { kind: 'media'; view?: MediaView } // « Musique et vocal » : Spotify, Deezer, Discord… (MediaPanel.tsx)
   | { kind: 'news'; first?: { game?: NewsGame; article?: NewsArticle } } // « Nouveautés » (NewsPanel.tsx)
+  | { kind: 'collection' } // « Collection » : tous les jeux (PC + PlayStation) sur une étagère, espace à part (collection/)
   | { kind: 'manage'; initialChecked?: string[] } // « Gérer la bibliothèque » (suppression en masse)
   | { kind: 'search'; withKeyboard: boolean } // « Rechercher un jeu » (clavier virtuel tout de suite à la manette)
 
@@ -201,6 +203,8 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
   const newsActionRef = useRef<((action: NavAction) => boolean) | null>(null)
   // Pareil pour la fenêtre Musique et vocal (MediaPanel.tsx)
   const mediaActionRef = useRef<((action: NavAction) => boolean) | null>(null)
+  // La Collection reçoit TOUTES les actions (collection/CollectionScreen.tsx)
+  const collectionActionRef = useRef<((action: NavAction) => boolean) | null>(null)
   const detailsRef = useRef<HTMLDivElement>(null)
   /** Navigation dans la fiche d'un jeu (manette / flèches), remplie par GameDetails.tsx. */
   const detailsNavRef = useRef<((action: NavAction) => boolean) | null>(null)
@@ -522,6 +526,7 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
     openPcImport: () => setModal({ kind: 'pc' }),
     openManage: () => setModal({ kind: 'manage' }),
     openNews: (first) => setModal({ kind: 'news', first }),
+    openCollection: () => setModal({ kind: 'collection' }),
     openMedia: (mediaView) => setModal({ kind: 'media', view: mediaView }),
     openMediaApp,
     openParty: () => void window.api.openPartyMenu(),
@@ -908,6 +913,11 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
 
     // 1. Une modale est ouverte : la navigation se fait dedans
     if (modal) {
+      // Collection : elle gère tout elle-même (B range la boîte inspectée avant de fermer l'écran)
+      if (modal.kind === 'collection') {
+        collectionActionRef.current?.(action)
+        return
+      }
       // Nouveautés : son lecteur d'articles prend d'abord les actions (haut / bas défilent, B revient à la liste)
       if (modal.kind === 'news' && newsActionRef.current?.(action)) return
       // Musique et vocal : B dans Radios / YouTube Music revient à l'accueil de la fenêtre (MediaPanel.tsx)
@@ -1439,6 +1449,14 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
           onClose={() => setModal(null)}
           onMessage={(text) => showToast(text)}
           actionRef={mediaActionRef}
+        />
+      )}
+      {modal?.kind === 'collection' && (
+        <CollectionScreen
+          games={games}
+          actionRef={collectionActionRef}
+          onClose={() => setModal(null)}
+          onOpenSettings={() => setModal({ kind: 'settings', tab: 'general' })}
         />
       )}
       {modal?.kind === 'news' && (

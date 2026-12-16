@@ -43,7 +43,10 @@ import type {
   SocialState,
   VoiceCommand,
   VoiceEvent,
-  UpdateStatus
+  UpdateStatus,
+  PsnSnapshot,
+  PsnStatus,
+  PsnTrophy
 } from '@shared/types'
 
 /** S'abonne à un message envoyé par le main. Renvoie une fonction pour se désabonner. */
@@ -267,6 +270,20 @@ const api = {
   /** Notification par-dessus le jeu seulement (PartyToast.tsx) : son contenu, et le clic dessus. */
   onPartyToast: (cb: (content: PartyToastContent) => void) => listen(IPC.partyToast, cb),
   partyToastClick: (): void => ipcRenderer.send(IPC.partyToastClick),
+
+  // --- Compte PlayStation et Collection ---
+  psnStatus: (): Promise<PsnStatus> => ipcRenderer.invoke(IPC.psnStatus),
+  /** Se connecte avec le NPSSO collé dans les Paramètres (utilisé une fois, jamais gardé), puis lit les jeux. */
+  psnConnect: (npsso: string): Promise<PsnStatus> => ipcRenderer.invoke(IPC.psnConnect, npsso),
+  psnDisconnect: (): Promise<PsnStatus> => ipcRenderer.invoke(IPC.psnDisconnect),
+  psnRefresh: (): Promise<PsnStatus> => ipcRenderer.invoke(IPC.psnRefresh),
+  /** La copie des jeux PlayStation gardée sur le PC (Collection). */
+  psnSnapshot: (): Promise<PsnSnapshot> => ipcRenderer.invoke(IPC.psnSnapshot),
+  /** Les trophées d'un jeu, ou null (pas connecté, pas d'Internet). */
+  psnTrophies: (npCommunicationId: string, npServiceName: string): Promise<PsnTrophy[] | null> =>
+    ipcRenderer.invoke(IPC.psnTrophies, npCommunicationId, npServiceName),
+  /** La connexion PlayStation ou la copie des jeux a changé. */
+  onPsnChanged: (cb: (status: PsnStatus) => void) => listen(IPC.psnChanged, cb),
 
   getVersion: (): Promise<string> => ipcRenderer.invoke(IPC.getVersion)
 }

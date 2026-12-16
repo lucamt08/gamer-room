@@ -54,6 +54,7 @@ La **recherche** (en haut, ou `Ctrl + K`) trouve une page avec un mot incomplet,
 - [Le rideau des transitions](./fonctionnalites/rideau.md) : jamais de flash ni de bureau.
 - [Panneau des fenêtres](./fonctionnalites/panneau-des-fenetres.md) : Steam, Epic… dans Gamer Room.
 - [Nouveautés](./fonctionnalites/nouveautes.md) : promos, jeux gratuits, sorties et actus du jeu vidéo.
+- [Collection](./fonctionnalites/collection.md) : tous les jeux (PC + PS4 / PS5 du compte PlayStation) sur une étagère, heures et trophées.
 - [Musique et vocal](./fonctionnalites/musique-et-vocal.md) : radios, YouTube Music, Spotify, Deezer, Discord… dans Gamer Room.
 - [Amis et partie vocale](./fonctionnalites/amis-et-partie-vocale.md) : amis (code à 6 chiffres) et parties vocales à plusieurs dans le menu du bouton Xbox / PS, sans serveur.
 - [Bouton Xbox / PS et menu en jeu](./fonctionnalites/bouton-xbox-ps-et-menu-en-jeu.md)

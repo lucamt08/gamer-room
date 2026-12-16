@@ -67,7 +67,7 @@ Les bibliothèques et le mur de jaquettes ont leur page : [Bibliothèques](./bib
   [0019](../decisions/0019-menu-unique-a-la-souris.md)).
 - **À la manette, le hub se simplifie** : le bouton Menu du haut et Infos / Modifier / Jaquette s'effacent.
   Tout passe par les boutons (voir le tableau) et par le **menu rapide** ([QuickMenu.tsx](../../src/renderer/src/components/QuickMenu.tsx)),
-  ouvert par le bouton Menu ☰ (ou « ☰ Menu » à la souris) : un panneau de verre à gauche avec Rechercher, Nouveautés, Ajouter, Jeux de ce PC,
+  ouvert par le bouton Menu ☰ (ou « ☰ Menu » à la souris) : un panneau de verre à gauche avec Rechercher, Nouveautés, [Collection](./collection.md), Partie vocale, Musique, Ajouter, Jeux de ce PC,
   Vue d'ensemble, Gérer, Son, Paramètres (et « Forcer la fermeture » pendant une partie). Haut / bas
   pour choisir, A pour valider, B pour fermer. Ouvert à la souris, aucune ligne n'est allumée au départ ; un clic à côté
   le referme. Dès qu'on reprend la souris, le bouton « ☰ Menu » réapparaît.

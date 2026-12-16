@@ -111,6 +111,7 @@ export default withMermaid(
             { text: 'Le rideau des transitions', link: '/fonctionnalites/rideau' },
             { text: 'Panneau des fenêtres', link: '/fonctionnalites/panneau-des-fenetres' },
             { text: 'Nouveautés', link: '/fonctionnalites/nouveautes' },
+            { text: 'Collection (PC + PlayStation)', link: '/fonctionnalites/collection' },
             { text: 'Musique et vocal', link: '/fonctionnalites/musique-et-vocal' },
             { text: 'Amis et partie vocale', link: '/fonctionnalites/amis-et-partie-vocale' },
             { text: 'Bouton Xbox / PS et menu en jeu', link: '/fonctionnalites/bouton-xbox-ps-et-menu-en-jeu' },
@@ -164,6 +165,7 @@ export default withMermaid(
             { text: '0026 · Étagère et lave liées', link: '/decisions/0026-etagere-et-lave-liees' },
             { text: '0028 · Robot testeur et faux jeux', link: '/decisions/0028-robot-testeur-avec-de-faux-jeux' },
             { text: '0029 · Emprunter les fenêtres appelées', link: '/decisions/0029-emprunter-les-fenetres-appelees' },
+            { text: '0030 · Compte PlayStation', link: '/decisions/0030-compte-playstation' },
             { text: 'Modèle de fiche', link: '/decisions/modele' }
           ]
         },

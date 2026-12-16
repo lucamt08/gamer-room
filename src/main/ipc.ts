@@ -47,6 +47,8 @@ import { isHubFullscreen, sendToHub, setHubFullscreen } from './hub'
 import { isAlreadyInLibrary } from '@shared/duplicates'
 import { getAudioVolume, listAudioOutputs, setAudioMuted, setAudioOutput, setAudioVolume } from './audioDevices'
 import * as social from './social/friends'
+import { connectWithNpsso, disconnect as psnDisconnect } from './psn/psnAuth'
+import { forgetSnapshot, getPsnStatus, getPsnTrophies, getSnapshot, refreshPsnGames } from './psn/psnGames'
 
 /** La fenêtre qui a fait la demande (le hub). */
 function windowOf(event: IpcMainInvokeEvent): BrowserWindow {
@@ -400,6 +402,24 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(IPC.voiceVolume, (_event, id: unknown, level: unknown) => {
     if (typeof id === 'string' && typeof level === 'number') social.setMemberVolume(id, level)
   })
+
+  // --- Compte PlayStation et Collection (main/psn/) ---
+  ipcMain.handle(IPC.psnStatus, () => getPsnStatus())
+  ipcMain.handle(IPC.psnConnect, async (_event, npsso: unknown) => {
+    if (typeof npsso !== 'string') throw new Error('Code invalide.')
+    await connectWithNpsso(npsso) // (le NPSSO s'arrête là : jamais gardé, jamais dans le journal)
+    return refreshPsnGames()
+  })
+  ipcMain.handle(IPC.psnDisconnect, () => {
+    psnDisconnect()
+    forgetSnapshot()
+    return getPsnStatus()
+  })
+  ipcMain.handle(IPC.psnRefresh, () => refreshPsnGames())
+  ipcMain.handle(IPC.psnSnapshot, () => getSnapshot())
+  ipcMain.handle(IPC.psnTrophies, (_event, id: unknown, service: unknown) =>
+    typeof id === 'string' && typeof service === 'string' ? getPsnTrophies(id, service) : null
+  )
 
   ipcMain.handle(IPC.getVersion, () => app.getVersion())
 }

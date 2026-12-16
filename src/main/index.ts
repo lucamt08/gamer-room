@@ -6,6 +6,7 @@ import { app, globalShortcut } from 'electron'
 import { IPC } from '@shared/ipc'
 import { registerCoverSchemeAsPrivileged, handleCoverProtocol } from './covers'
 import { registerIpcHandlers } from './ipc'
+import { getPsnStatus, refreshPsnGames, setPsnListener } from './psn/psnGames'
 
 import { getSettings } from './settings'
 import { registerKillShortcut } from './shortcuts'
@@ -83,6 +84,9 @@ app.whenReady().then(() => {
   initUpdater((status) => sendToHub(IPC.updateStatus, status))
   // Amis et partie vocale : identité, présence auprès des amis, invitations (social/friends.ts)
   startSocial()
+  // Compte PlayStation (Collection) : copie des jeux mise à jour en silence, si une connexion valable est gardée
+  setPsnListener((status) => sendToHub(IPC.psnChanged, status))
+  if (getPsnStatus().connected) setTimeout(() => void refreshPsnGames(), 15_000)
 
   // Jeux qui portent encore le nom de leur launcher : on cherche leur vrai nom une fois l'interface prête.
   // Ensuite (pas en même temps : même recherche), les jaquettes encore manquantes (coverCatchUp.ts).

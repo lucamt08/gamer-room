@@ -741,6 +741,20 @@ html.launching .app > :not(.lava-background):not(.shelf-scroll) {
   gap: 10px;
 }
 
+/* Paramètres → Compte PlayStation : état de la connexion, et ses boutons (PsnSettings.tsx) */
+.psn-status {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: -4px;
+  font-size: 14px;
+}
+
+.psn-status-actions {
+  display: flex;
+  gap: 10px;
+}
+
 input[type='text'],
 input[type='password'],
 input[type='number'],

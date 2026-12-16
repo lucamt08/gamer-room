@@ -107,6 +107,8 @@ Pas de base de données : de simples fichiers dans le dossier de l'appli sur cha
 | --- | --- |
 | `library.json` | La liste des jeux ajoutés (nom, .exe, jaquette, temps de jeu…) |
 | `settings.json` | Les paramètres, dont la **clé SteamGridDB** (⚠️ jamais dans Git) |
+| `psn-auth.json` | La connexion au compte PlayStation (10 jours), **chiffrée** par Windows (⚠️ jamais dans Git), voir [Collection](./fonctionnalites/collection.md) |
+| `psn-games.json` | La copie des jeux PS4 / PS5 du joueur (heures, trophées) affichée par la Collection |
 | `covers/` | Les jaquettes téléchargées (et les jaquettes carrées de la DA Pop) |
 | `square-covers.json` | Quelle jaquette carrée va avec quel jeu (DA Pop, `squareCover.ts`) |
 | `game-info/` | Les fiches de jeux gardées 7 jours (Steam, Wikipédia) |

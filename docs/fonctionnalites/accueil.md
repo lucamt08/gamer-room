@@ -45,8 +45,8 @@ Cet accueil est la **nouvelle DA, en test** : on l'allume dans **Paramètres →
 4. **Les sections**, chacune avec sa rangée de tuiles :
    - **Nouveautés** : les vraies cartes (jeux gratuits Epic, actus, promos Steam). A ouvre directement la carte
      (page Steam, ou l'article dans le lecteur), puis « Toutes les nouveautés » ouvre la fenêtre complète ;
-   - **Bibliothèque** : une tuile par bibliothèque (« Tous les jeux », Steam, Installés…), puis Rechercher, Jeux de
-     ce PC, Ajouter un jeu, Gérer la bibliothèque ;
+   - **Bibliothèque** : une tuile par bibliothèque (« Tous les jeux », Steam, Installés…), puis Rechercher,
+     [Collection](./collection.md), Jeux de ce PC, Ajouter un jeu, Gérer la bibliothèque ;
    - **Musique** : les applis (Spotify, Discord…), les radios, YouTube Music, la sortie du son ;
    - **Paramètres** : un onglet des Paramètres par tuile, la sortie du son, le plein écran ;
    - pendant une partie (hub ouvert avec le bouton Xbox / PS), **Jeu en cours** arrive en premier : Reprendre,
