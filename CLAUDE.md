@@ -117,9 +117,10 @@ exposition dans `preload/index.ts` → utilisation via `window.api.xxx()`.
   dans le panneau. Gamer Room ne lit JAMAIS les mails et ne se connecte à aucune boîte.
 
 ### Documentation (`docs/`)
-- **À la fin d'une tâche, avant le commit** (une seule fois, pas après chaque petite modification) : mettre à jour
-  les pages de `docs/` dont la liste **Fichiers** contient un fichier modifié (`node scripts/docs-check.mjs <fichiers>`
-  les donne). Rien à faire pour une correction qui ne change pas le fonctionnement.
+- **Seulement quand le joueur demande le commit** (« commit », « on garde ça », « on avance avec ») : jamais pendant
+  les essais, même à la « fin » d'une tâche. Alors, avant le commit, mettre à jour les pages de `docs/` dont la liste
+  **Fichiers** contient un fichier modifié (`node scripts/docs-check.mjs <fichiers>` les donne). Rien à faire pour une
+  correction qui ne change pas le fonctionnement.
 - Un vrai choix fait (une option écartée pour une raison) → nouvelle fiche dans `docs/decisions/` (copier `modele.md`).
 - Nouveau fichier dans `src/` → l'ajouter à la liste **Fichiers** d'une page. Nouvelle fonctionnalité → nouvelle page
   (même plan que les autres, ligne **Mots-clés** comprise), ajoutée au menu (`docs/.vitepress/config.mts`) et au sommaire
