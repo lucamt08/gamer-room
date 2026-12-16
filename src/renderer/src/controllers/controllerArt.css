@@ -1,0 +1,391 @@
+/* Dessins des manettes (controllers/art/*.tsx).
+   Toutes les couleurs viennent de la palette : --text, --muted, --accent, --accent-rgb, --glass-rgb, --bg.
+   Le noir (#000) ne sert qu'à assombrir une couleur de la palette (ombres, creux), comme --panel-bezel.
+   Les dégradés du SVG ont des « arrêts » avec une classe ca-s-… : c'est ici qu'ils prennent leur couleur.
+   États : .ca-on = bouton enfoncé (allumé), .ca-focus = bouton mis en avant (anneau qui pulse).
+   Style « illustration » (choix d'Isaac, 16/12/2026, d'après une image de manette dessinée qu'il a montrée) : un
+   contour épais à l'encre autour de la manette et de chaque pièce (--ca-ink), des couleurs franches, peu de reflets. */
+
+.ca-svg {
+  /* L'encre des contours : la couleur du verre, presque noire */
+  --ca-ink: color-mix(in srgb, rgb(var(--glass-rgb)) 22%, #000);
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  user-select: none;
+}
+
+/* ---------- Couleurs des dégradés ---------- */
+
+/* Corps sombre : un peu éclairé en haut, plus profond vers les poignées */
+.ca-s-body-hi { stop-color: color-mix(in srgb, rgb(var(--glass-rgb)) 74%, var(--text)); }
+.ca-s-body-mid { stop-color: color-mix(in srgb, rgb(var(--glass-rgb)) 90%, var(--text)); }
+.ca-s-body-lo { stop-color: color-mix(in srgb, rgb(var(--glass-rgb)) 72%, #000); }
+
+/* Coque claire (manette PS5) */
+.ca-s-shell-hi { stop-color: color-mix(in srgb, var(--text) 97%, rgb(var(--glass-rgb))); }
+.ca-s-shell-mid { stop-color: color-mix(in srgb, var(--text) 86%, rgb(var(--glass-rgb))); }
+.ca-s-shell-lo { stop-color: color-mix(in srgb, var(--text) 68%, rgb(var(--glass-rgb))); }
+
+/* Tranche (épaisseur sous le corps) */
+.ca-s-side-hi { stop-color: color-mix(in srgb, rgb(var(--glass-rgb)) 55%, #000); }
+.ca-s-side-lo { stop-color: color-mix(in srgb, rgb(var(--glass-rgb)) 22%, #000); }
+
+/* Reflet du dessus et biseau du bord */
+.ca-s-sheen-a { stop-color: var(--text); stop-opacity: 0.2; }
+.ca-s-sheen-b { stop-color: var(--text); stop-opacity: 0.04; }
+.ca-s-sheen-c { stop-color: var(--text); stop-opacity: 0; }
+.ca-s-bevel-a { stop-color: var(--text); stop-opacity: 0.6; }
+.ca-s-bevel-b { stop-color: var(--text); stop-opacity: 0.12; }
+.ca-s-bevel-c { stop-color: var(--text); stop-opacity: 0.04; }
+
+/* Face des boutons */
+.ca-s-cap-hi { stop-color: color-mix(in srgb, rgb(var(--glass-rgb)) 70%, var(--text)); }
+.ca-s-cap-lo { stop-color: color-mix(in srgb, rgb(var(--glass-rgb)) 62%, #000); }
+
+/* Creux des sticks, et dessus creusé de leur tête */
+.ca-s-well-in { stop-color: color-mix(in srgb, rgb(var(--glass-rgb)) 25%, #000); }
+.ca-s-well-mid { stop-color: color-mix(in srgb, rgb(var(--glass-rgb)) 45%, #000); }
+.ca-s-well-out { stop-color: color-mix(in srgb, rgb(var(--glass-rgb)) 80%, var(--text)); }
+.ca-s-dish-in { stop-color: #000; stop-opacity: 0.38; }
+.ca-s-dish-mid { stop-color: #000; stop-opacity: 0.16; }
+.ca-s-dish-out { stop-color: #000; stop-opacity: 0; }
+
+/* Gâchettes et boutons de tranche */
+.ca-s-trig-hi { stop-color: color-mix(in srgb, rgb(var(--glass-rgb)) 66%, var(--text)); }
+.ca-s-trig-lo { stop-color: color-mix(in srgb, rgb(var(--glass-rgb)) 70%, #000); }
+
+/* Pavé tactile sombre (manette PS4) */
+.ca-s-pad-hi { stop-color: color-mix(in srgb, rgb(var(--glass-rgb)) 82%, var(--text)); }
+.ca-s-pad-lo { stop-color: color-mix(in srgb, rgb(var(--glass-rgb)) 78%, #000); }
+
+/* ---------- Corps ---------- */
+
+/* Ombre douce sous la manette */
+.ca-shadowed {
+  filter: drop-shadow(0 16px 18px rgba(0, 0, 0, 0.45));
+}
+/* L'épaisseur sous le corps : à l'encre, elle fait un contour plus épais en bas (comme un dessin) */
+.ca-side {
+  fill: var(--ca-ink);
+}
+.ca-rim {
+  stroke: var(--ca-ink);
+  stroke-width: 3.2;
+  stroke-linejoin: round;
+}
+.ca-bevel {
+  stroke-width: 5;
+  opacity: 0.6;
+}
+.ca-sheen {
+  pointer-events: none;
+}
+/* Coque claire : un fin joint là où elle rejoint le cœur sombre */
+.ca-shell {
+  stroke: var(--ca-ink);
+  stroke-width: 2.6;
+  stroke-linejoin: round;
+}
+/* Poignée d'une autre matière (mate) */
+.ca-panel {
+  stroke: var(--ca-ink);
+  stroke-width: 3;
+}
+/* Creux léger autour d'un groupe de boutons */
+.ca-recess {
+  fill: rgba(var(--glass-rgb), 0.07);
+  stroke: rgba(var(--glass-rgb), 0.1);
+  stroke-width: 1;
+}
+/* Trou de la coque autour d'un bouton */
+.ca-hole {
+  fill: var(--ca-ink);
+}
+/* Petits trous (haut-parleur, micro) */
+.ca-holes {
+  fill: var(--ca-ink);
+}
+/* Bouton décoratif (sans numéro, ex. coupure du micro) */
+.ca-deco-btn {
+  fill: color-mix(in srgb, rgb(var(--glass-rgb)) 70%, var(--text));
+  stroke: var(--ca-ink);
+  stroke-width: 2.2;
+}
+/* Barre lumineuse : elle prend la couleur de la palette */
+.ca-lightbar {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 5;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 4px rgba(var(--accent-rgb), 0.9));
+}
+.ca-lightbar-soft {
+  fill: rgba(var(--accent-rgb), 0.9);
+  stroke: var(--ca-ink);
+  stroke-width: 2.5;
+  filter: drop-shadow(0 0 5px rgba(var(--accent-rgb), 0.8));
+}
+.ca-pad-texture {
+  fill: none;
+  stroke: rgba(var(--glass-rgb), 0.12);
+  stroke-width: 1;
+  pointer-events: none;
+}
+/* Creux plus marqué (croix et boutons de la manette PS4, croix de la Switch) */
+.ca-recess-deep {
+  fill: color-mix(in srgb, rgb(var(--glass-rgb)) 80%, #000);
+  stroke: var(--ca-ink);
+  stroke-width: 3;
+}
+/* Poignée mate : à peine visible, un peu plus sombre que le corps */
+.ca-grip {
+  opacity: 0.55;
+}
+/* Coupelle ronde de la croix Xbox */
+.ca-dish-plate {
+  stroke: var(--ca-ink);
+  stroke-width: 2.5;
+}
+.ca-dish-groove {
+  fill: none;
+  stroke: rgba(0, 0, 0, 0.3);
+  stroke-width: 1.2;
+}
+.ca-dpad-center {
+  fill: color-mix(in srgb, rgb(var(--glass-rgb)) 60%, #000);
+  pointer-events: none;
+}
+/* Liseré lumineux autour du bouton central Xbox */
+.ca-guide-glow {
+  fill: none;
+  stroke: rgba(var(--accent-rgb), 0.35);
+  stroke-width: 2;
+  filter: drop-shadow(0 0 3px rgba(var(--accent-rgb), 0.6));
+}
+/* Voyants des joueurs (Switch) */
+.ca-led {
+  fill: color-mix(in srgb, rgb(var(--glass-rgb)) 40%, #000);
+}
+.ca-led-on {
+  fill: var(--accent);
+  filter: drop-shadow(0 0 2px rgba(var(--accent-rgb), 0.9));
+}
+.ca-seam {
+  fill: none;
+  stroke: color-mix(in srgb, rgb(var(--glass-rgb)) 50%, #000);
+  stroke-width: 1.2;
+}
+
+/* ---------- Boutons ---------- */
+
+.ca-btn {
+  transition:
+    transform 80ms ease-out,
+    filter 80ms ease-out;
+}
+.ca-btn .ca-cap {
+  stroke: var(--ca-ink);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  transition: fill 80ms ease-out;
+}
+.ca-btn-side {
+  fill: var(--ca-ink);
+}
+.ca-gloss {
+  fill: var(--text);
+  opacity: 0.13;
+  pointer-events: none;
+}
+.ca-glyph {
+  fill: none;
+  stroke: color-mix(in srgb, var(--text) 82%, transparent);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ca-glyph-thin {
+  stroke-width: 1.4;
+}
+.ca-glyph-fill {
+  fill: color-mix(in srgb, var(--text) 82%, transparent);
+  stroke: none;
+}
+.ca-glyph-dot {
+  fill: color-mix(in srgb, var(--text) 82%, transparent);
+}
+.ca-letter {
+  fill: color-mix(in srgb, var(--text) 82%, transparent);
+  font-family: inherit;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+/* Tête des sticks */
+.ca-well-lip {
+  fill: var(--ca-ink);
+}
+.ca-stick-shadow {
+  fill: rgba(0, 0, 0, 0.45);
+}
+.ca-grip-ring {
+  fill: none;
+  stroke: rgba(0, 0, 0, 0.28);
+  stroke-width: 2.2;
+  stroke-dasharray: 1.4 2.6;
+}
+.ca-stick-hl {
+  fill: none;
+  stroke: var(--text);
+  stroke-opacity: 0.22;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+/* Gâchettes : remplissage progressif */
+.ca-fill {
+  fill: var(--accent);
+  opacity: 0.92;
+}
+/* Les gâchettes, plus loin derrière, un peu plus sombres que les boutons de tranche */
+.ca-trigger-shade {
+  fill: rgba(0, 0, 0, 0.28);
+  pointer-events: none;
+}
+.ca-on .ca-trigger-shade {
+  opacity: 0;
+}
+.ca-trigger-hl {
+  pointer-events: none;
+}
+
+/* Bouton enfoncé : rempli de la couleur d'accent, il brille et s'enfonce d'un pixel */
+.ca-on {
+  transform: translate(0, 1px);
+  filter: drop-shadow(0 0 6px rgba(var(--accent-rgb), 0.8));
+}
+.ca-btn.ca-on .ca-cap {
+  fill: var(--accent);
+}
+.ca-on .ca-glyph {
+  stroke: var(--bg);
+}
+.ca-on .ca-glyph-fill,
+.ca-on .ca-glyph-dot,
+.ca-on .ca-letter {
+  fill: var(--bg);
+}
+.ca-on .ca-gloss {
+  opacity: 0.25;
+}
+
+/* Bouton mis en avant : un anneau d'accent qui pulse doucement autour */
+.ca-ring {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.ca-focus .ca-ring {
+  opacity: 1;
+  stroke-width: 7;
+  animation: ca-pulse 1.4s ease-in-out infinite;
+}
+@keyframes ca-pulse {
+  0%,
+  100% {
+    stroke-width: 6;
+    stroke-opacity: 0.95;
+  }
+  50% {
+    stroke-width: 12;
+    stroke-opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ca-focus .ca-ring {
+    animation: none;
+  }
+  .ca-btn,
+  .ca-btn .ca-cap {
+    transition: none;
+  }
+}
+
+/* Boutons clairs (croix et boutons de façade de la PS5, sur la coque claire) : face claire, symboles à l'encre */
+.ca-light-btns .ca-btn .ca-cap {
+  fill: color-mix(in srgb, var(--text) 88%, rgb(var(--glass-rgb)));
+}
+.ca-light-btns .ca-glyph {
+  stroke: var(--ca-ink);
+}
+.ca-light-btns .ca-glyph-fill {
+  fill: var(--ca-ink);
+}
+.ca-light-btns .ca-btn.ca-on .ca-cap {
+  fill: var(--accent);
+}
+
+/* ---------- DA Cinéma : plus sombre, liseré doré (l'accent de la palette) ---------- */
+
+.da-cinema .ca-s-body-hi { stop-color: color-mix(in srgb, rgb(var(--glass-rgb)) 86%, var(--text)); }
+.da-cinema .ca-s-body-mid { stop-color: color-mix(in srgb, rgb(var(--glass-rgb)) 80%, #000); }
+.da-cinema .ca-s-body-lo { stop-color: color-mix(in srgb, rgb(var(--glass-rgb)) 50%, #000); }
+.da-cinema .ca-s-shell-hi { stop-color: color-mix(in srgb, var(--text) 82%, rgb(var(--glass-rgb))); }
+.da-cinema .ca-s-shell-lo { stop-color: color-mix(in srgb, var(--text) 52%, rgb(var(--glass-rgb))); }
+.da-cinema .ca-s-sheen-a { stop-opacity: 0.12; }
+.da-cinema .ca-svg {
+  --ca-ink: color-mix(in srgb, var(--accent) 22%, #000);
+}
+.da-cinema .ca-s-bevel-a { stop-color: var(--accent); stop-opacity: 0.55; }
+.da-cinema .ca-s-bevel-b { stop-color: var(--accent); stop-opacity: 0.1; }
+.da-cinema .ca-shadowed {
+  filter: drop-shadow(0 22px 26px rgba(0, 0, 0, 0.7));
+}
+
+/* ---------- DA Pop : contours épais à l'encre, couleurs franches, ombre portée nette ---------- */
+
+.da-pop .ca-s-sheen-a { stop-opacity: 0.1; }
+.da-pop .ca-s-bevel-a { stop-opacity: 0.3; }
+.da-pop .ca-svg {
+  --ca-ink: var(--text);
+}
+.da-pop .ca-shadowed {
+  filter: drop-shadow(6px 8px 0 rgba(var(--accent-rgb), 0.55));
+}
+.da-pop .ca-btn .ca-cap {
+  stroke: var(--text);
+  stroke-width: 1.8;
+}
+.da-pop .ca-shell,
+.da-pop .ca-panel {
+  stroke: var(--text);
+  stroke-width: 2;
+}
+.da-pop .ca-glyph {
+  stroke: var(--text);
+  stroke-width: 2.4;
+}
+.da-pop .ca-glyph-fill,
+.da-pop .ca-glyph-dot,
+.da-pop .ca-letter {
+  fill: var(--text);
+}
+.da-pop .ca-on .ca-glyph {
+  stroke: var(--bg);
+}
+.da-pop .ca-on .ca-glyph-fill,
+.da-pop .ca-on .ca-glyph-dot,
+.da-pop .ca-on .ca-letter {
+  fill: var(--bg);
+}
+.da-pop .ca-on {
+  filter: none;
+}
+.da-pop .ca-lightbar {
+  stroke-width: 4.5;
+  filter: none;
+}

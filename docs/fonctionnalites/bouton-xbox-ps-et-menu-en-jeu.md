@@ -6,6 +6,7 @@ Steam Input, DualSense, XInput, HID, priorité de la manette
 
 **Fichiers :**
 [guideButton.ts](../../src/main/guideButton.ts) ·
+[gamepads.ts](../../src/main/gamepads.ts) ·
 [gameOverlay.ts](../../src/main/gameOverlay.ts) ·
 [GameOverlay.tsx](../../src/renderer/src/components/GameOverlay.tsx) ·
 [controllerPriority.ts](../../src/main/controllerPriority.ts) ·
@@ -48,10 +49,15 @@ Pendant l'écran de chargement d'un jeu, l'appui long ne fait rien ; si un jeu s
 
 - **Manette Xbox** : lue toutes les 50 ms par XInput (la fonction de Windows pour les manettes Xbox).
 - **Manette PlayStation** : lue directement (HID), et Gamer Room cherche les nouvelles manettes toutes les 3 s.
-- La lecture elle-même est dans [windowManager.ts](../../src/main/windowManager.ts) (section 10).
+- [gamepads.ts](../../src/main/gamepads.ts) rassemble les deux (Xbox et PlayStation) et garde le dernier état de
+  chaque manette PlayStation ; la lecture elle-même est dans [windowManager.ts](../../src/main/windowManager.ts)
+  (section 10). Il sert aussi au [panneau des fenêtres](./panneau-des-fenetres.md), au relais des manettes
+  PlayStation vers l'interface (`padRelay.ts`) et au gyroscope (`padMotion.ts`).
 
 Ce n'est **pas** la même lecture que la navigation dans le hub (Gamepad API de Chromium) : celle-ci ne marche que
-quand le hub est affiché et a la main.
+quand le hub est affiché et a la main. Seule exception : les manettes PlayStation lues ici sont aussi **relayées** à
+l'interface, car Chromium ne les comprend plus en Bluetooth « mode complet » (voir
+[Navigation](./navigation.md#les-manettes-playstation-passent-par-le-processus-principal)).
 
 ### Appui court en jeu (`openHubDuringGame`)
 

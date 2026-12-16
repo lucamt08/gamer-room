@@ -67,6 +67,12 @@ node scripts/robot/robot.mjs liste           (la liste des scénarios)
 node scripts/robot/robot.mjs menus           (les fenêtres du hub : ouverture, taille, fermeture ; ~1 minute)
 ```
 
+**L'accord d'abord.** Le robot prend tout l'écran et peut durer longtemps : Claude doit **demander l'accord du joueur
+dans le chat** avant de le lancer (ce qu'il teste, combien de temps, ne pas toucher au PC). Les commandes qui touchent
+à l'écran (`tester`, `menus`, `vrais`, `installer`) refusent de démarrer sans l'option **`--accord`**, que Claude
+ajoute une fois le oui obtenu : `node scripts/robot/robot.mjs tester annuler --accord`. `preparer` et `liste` n'en ont
+pas besoin. Pour que ce soit court, ne lancer que les scénarios liés à la modification (`tester <filtre>`).
+
 Pendant `tester`, le robot prend **tout l'écran** : on ne peut pas utiliser le PC. Le rapport est écrit dans
 `.robot/rapports/<date>/rapport.md` (dossier ignoré par Git), avec pour chaque scénario la liste des problèmes et
 le déroulé à la milliseconde : étapes du robot, état de l'appli, journal du faux jeu, ce que l'espion a vu.
@@ -122,6 +128,14 @@ Pour ça, la prise de test a trois portes de plus : `/programmes/<id>` (les prog
 - `--oublier` efface ce que Gamer Room avait appris du jeu ; il le réapprend au lancement réussi suivant.
 - Fermer l'onglet Terminal de l'appli ferme aussi Steam, s'il a été démarré par elle.
 :::
+
+### Pourquoi il est plus rapide qu'avant
+
+- Les attentes « le jeu aurait dû ouvrir sa fenêtre » se comptent **depuis le lancement** (`sleepSinceLaunch`) et non
+  depuis le retour du hub : le temps déjà passé à annuler n'est plus attendu une deuxième fois (4 à 5 s gagnées sur
+  chacun des 4 scénarios d'annulation d'un faux jeu lent).
+- Les faux programmes se ferment d'une seule commande `taskkill` (au lieu d'une par programme).
+- Les vrais jeux sont surveillés toutes les 0,3 s (au lieu de 1 s) quand on attend leur fermeture.
 
 ## Les règles vérifiées après chaque scénario
 

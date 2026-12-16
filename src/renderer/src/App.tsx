@@ -11,6 +11,7 @@ import Shelf from './components/Shelf'
 import GameEditor from './components/GameEditor'
 import CoverPicker from './components/CoverPicker'
 import SettingsPanel from './components/SettingsPanel'
+import ControllerMenu from './components/ControllerMenu'
 import AudioPicker from './components/AudioPicker'
 import UpdateBanner from './components/UpdateBanner'
 import { usePaintAck } from './usePaintAck'
@@ -114,6 +115,7 @@ type ModalState =
   | { kind: 'news' } // « Nouveautés » : promos, jeux gratuits, sorties, actus (NewsPanel.tsx)
   | { kind: 'manage'; initialChecked?: string[] } // « Gérer la bibliothèque » (suppression en masse)
   | { kind: 'search'; withKeyboard: boolean } // « Rechercher un jeu » (clavier virtuel tout de suite à la manette)
+  | { kind: 'controllers' } // « Mes manettes » : la manette dessinée et ses touches (ControllerMenu.tsx)
 
 export default function App() {
   const [games, setGames] = useState<Game[]>([])
@@ -530,6 +532,9 @@ export default function App() {
         break
       case 'sound':
         setModal({ kind: 'sound' })
+        break
+      case 'controllers':
+        setModal({ kind: 'controllers' })
         break
       case 'settings':
         setModal({ kind: 'settings' })
@@ -1370,7 +1375,15 @@ export default function App() {
           }}
         />
       )}
-      {modal?.kind === 'settings' && <SettingsPanel ref={modalRef} onClose={() => setModal(null)} onSaved={applySettings} />}
+      {modal?.kind === 'settings' && (
+        <SettingsPanel
+          ref={modalRef}
+          onClose={() => setModal(null)}
+          onSaved={applySettings}
+          onOpenControllers={() => setModal({ kind: 'controllers' })}
+        />
+      )}
+      {modal?.kind === 'controllers' && <ControllerMenu ref={modalRef} onClose={() => setModal(null)} />}
       {modal?.kind === 'sound' && (
         <AudioPicker
           ref={modalRef}

@@ -55,6 +55,8 @@ export interface SectionActions {
   openParty: () => void
   openSound: () => void
   openSettings: (tab: SettingsTab) => void
+  /** Fenêtre « Mes manettes » (ControllerMenu.tsx) : la manette dessinée et ses touches. */
+  openControllers: () => void
   toggleFullscreen: () => void
   resumeGame: () => void
   killGame: () => void
@@ -212,7 +214,8 @@ export function useHomeSections(
       tiles: [
         { id: 'general', label: 'Général', icon: 'gear', run: () => actions.current.openSettings('general') },
         { id: 'appearance', label: 'Apparence', icon: 'palette', run: () => actions.current.openSettings('appearance') },
-        { id: 'gamepad', label: 'Manette', icon: 'pad', run: () => actions.current.openSettings('gamepad') },
+        { id: 'controllers', label: 'Mes manettes', icon: 'pad', run: () => actions.current.openControllers() },
+        { id: 'gamepad', label: 'Réglages manette', icon: 'gear', run: () => actions.current.openSettings('gamepad') },
         { id: 'mouse', label: 'Clavier / Souris', icon: 'mouse', run: () => actions.current.openSettings('mouse') },
         { id: 'libraries', label: 'Bibliothèques', icon: 'shelves', run: () => actions.current.openSettings('libraries') },
         { id: 'sound', label: 'Sortie du son', icon: 'speaker', run: () => actions.current.openSound() },

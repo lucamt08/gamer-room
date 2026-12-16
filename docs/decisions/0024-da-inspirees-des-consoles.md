@@ -48,6 +48,14 @@ Côté code : une seule logique (`AppConsole.tsx`) pour les trois DA de test, qu
   mesures (tailles, durées), jamais y mettre un logo, une icône ou un son d'origine.
 - ⚠️ Trois DA de test dans le même fichier : tout changement d'`AppConsole.tsx` est à vérifier dans les trois.
 
+## Exception (16/12/2026) : les logos sur les dessins des manettes
+
+Dans le menu « Mes manettes », Isaac a demandé les vrais logos sur le bouton central des manettes dessinées (Xbox,
+PS, Home). Il a choisi ça en sachant que ce sont des marques déposées et que l'appli est publique. On les met
+**seulement là** : ils disent quelle manette est branchée (comme le nom du modèle écrit dessous), ils ne décorent
+pas l'appli. Partout ailleurs (DA, icônes, sons), la règle reste : rien d'origine. Si un fabricant le demande, on
+les remplace par un symbole à nous (`LogoXbox`, `LogoPlayStation`, `LogoHouse` dans `controllers/art/artParts.tsx`).
+
 ## Liens
 
 - Fichiers concernés : `src/renderer/src/cinema/`, `src/renderer/src/pop/`, `src/renderer/src/home/hubSounds.ts`,

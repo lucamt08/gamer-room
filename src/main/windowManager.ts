@@ -1431,10 +1431,13 @@ const ReadFile = kernel32.func(
   'bool __stdcall ReadFile(void *file, _Out_ uint8_t *buf, uint32 size, _Out_ uint32 *read, void *overlapped)'
 )
 const HidD_GetAttributes = hid.func('bool __stdcall HidD_GetAttributes(void *device, _Inout_ HIDD_ATTRIBUTES *attributes)')
+// Demande un « rapport de fonction » (feature report) à la manette : voir enableSonyFullReports.
+const HidD_GetFeature = hid.func('bool __stdcall HidD_GetFeature(void *device, _Inout_ uint8_t *buffer, uint32 length)')
 
 const XINPUT_GAMEPAD_GUIDE = 0x0400 // bit du bouton Guide (non documenté)
 const ERROR_SUCCESS = 0
 const GENERIC_READ = 0x80000000
+const GENERIC_WRITE = 0x40000000
 const FILE_SHARE_READ_WRITE = 0x1 | 0x2 // on partage la manette avec les jeux, Steam…
 const OPEN_EXISTING = 3
 /** Identifiant Windows de la famille "périphériques HID" (claviers, souris, manettes…). */
@@ -1609,14 +1612,111 @@ export function closeSonyPad(pad: SonyPad): void {
 
 /**
  * Lit UN rapport de la manette, sans bloquer l'appli (la lecture se fait dans un autre fil).
- * `callback(state)` : l'état de la manette (null si elle a été débranchée). Un rapport qu'on ne sait pas
- * lire (autre type de paquet) donne null dans `state` mais pas de débranchement : voir `unknown`.
+ * `callback(report)` : l'état de la manette (null si elle a été débranchée). Un rapport qu'on ne sait pas
+ * lire (autre type de paquet) donne `'unknown'`, pas un débranchement.
  */
-export function readSonyReport(pad: SonyPad, callback: (state: PadState | 'unknown' | null) => void): void {
+export function readSonyReport(pad: SonyPad, callback: (report: SonyReport | 'unknown' | null) => void): void {
   const read = [0]
   ReadFile.async(pad.handle, pad.buffer, pad.buffer.length, read, null, (error: unknown, ok: boolean) => {
     if (error || !ok || read[0] === 0) return callback(null)
-    callback(padStateFromReport(pad, pad.buffer) ?? 'unknown')
+    callback(sonyReportFrom(pad, pad.buffer) ?? 'unknown')
+  })
+}
+
+/**
+ * Ce qu'un rapport PlayStation dit en plus de PadState : les boutons que les autres manettes n'ont pas
+ * toutes, les gâchettes progressives et le gyroscope. Sert à l'interface (padRelay.ts) et au gyroscope
+ * (padMotion.ts).
+ */
+export interface SonyExtra {
+  back: boolean // Create (DualSense) / Share (DualShock 4)
+  ls: boolean // clic du stick gauche (L3)
+  rs: boolean // clic du stick droit (R3)
+  touchpad: boolean // clic du pavé tactile
+  /** Gâchettes L2 / R2, de 0 (relâchée) à 1 (au fond) */
+  l2: number
+  r2: number
+  /**
+   * Gyroscope : vitesse de rotation en degrés par seconde, autour des trois axes de la manette (x : vers la
+   * droite, y : vers le haut, z : vers le joueur ; sens inverse des aiguilles d'une montre = positif).
+   * null : le rapport n'en contient pas (Bluetooth en mode « simple », voir enableSonyFullReports).
+   */
+  gyro: { x: number; y: number; z: number } | null
+  /** Horloge de la manette, en secondes (sert à mesurer le temps entre deux mesures du gyroscope). */
+  sensorTime: number | null
+}
+
+export interface SonyReport {
+  state: PadState
+  extra: SonyExtra
+}
+
+/** Le gyroscope donne environ 16 unités par degré par seconde (même valeur que SDL sans étalonnage). */
+const GYRO_UNITS_PER_DEGREE = 16
+
+/**
+ * Lecture d'un rapport PlayStation : boutons (padStateFromReport), puis gâchettes et gyroscope.
+ * Positions des octets, comptées depuis le début des données (`base`, juste après le numéro du rapport) :
+ *  - DualSense « longue » (USB, Bluetooth complet) : gâchettes base+4 et +5 ; gyroscope base+15 (3 × 2 octets) ;
+ *    horloge base+27 (4 octets, en tiers de microseconde) ;
+ *  - DualShock 4 (USB, Bluetooth complet) : gâchettes base+7 et +8 ; horloge base+9 (2 octets, en 16/3 µs) ;
+ *    gyroscope base+12 ;
+ *  - Bluetooth « simple » (les deux manettes) : gâchettes base+7 et +8, pas de gyroscope.
+ */
+function sonyReportFrom(pad: SonyPad, report: Buffer): SonyReport | null {
+  const parsed = padStateFromReport(pad, report)
+  if (!parsed) return null
+  const { state, layout } = parsed
+  const shoulders = report[layout.buttons + 1]
+  const long = pad.kind === 'dualsense' && layout.buttons - layout.base === 7
+  const triggers = long ? layout.base + 4 : layout.base + 7
+  const extra: SonyExtra = {
+    back: (shoulders & 0x10) !== 0,
+    ls: (shoulders & 0x40) !== 0,
+    rs: (shoulders & 0x80) !== 0,
+    touchpad: (report[layout.buttons + 2] & 0x02) !== 0,
+    l2: report[triggers] / 255,
+    r2: report[triggers + 1] / 255,
+    gyro: null,
+    sensorTime: null
+  }
+  // Gyroscope : DualSense « longue », ou DualShock 4 en USB (0x01, base 1) / Bluetooth complet (0x11)
+  const ds4Full = pad.kind === 'ds4' && (report[0] === 0x11 || !pad.bluetooth)
+  if (long || ds4Full) {
+    const at = layout.base + (long ? 15 : 12)
+    extra.gyro = {
+      x: report.readInt16LE(at) / GYRO_UNITS_PER_DEGREE,
+      y: report.readInt16LE(at + 2) / GYRO_UNITS_PER_DEGREE,
+      z: report.readInt16LE(at + 4) / GYRO_UNITS_PER_DEGREE
+    }
+    extra.sensorTime = long
+      ? report.readUInt32LE(layout.base + 27) / 3e6
+      : (report.readUInt16LE(layout.base + 9) * 16) / 3e6
+  }
+  return { state, extra }
+}
+
+/** Taille (en octets, numéro compris) des rapports d'étalonnage demandés par enableSonyFullReports. */
+const CALIBRATION_REPORT = { dualsense: { id: 0x05, length: 41 }, ds4: { id: 0x02, length: 37 } }
+
+/**
+ * En Bluetooth, une manette PlayStation tout juste connectée envoie des rapports « simples » : boutons et
+ * sticks, mais PAS le gyroscope. Elle passe en rapports « complets » dès qu'un programme lui demande ses
+ * données d'étalonnage (c'est ce que font Steam, SDL, les jeux…). On fait pareil. Rien n'est écrit dans la
+ * manette : c'est une simple lecture. Elle reste en mode complet jusqu'à sa déconnexion.
+ * ⚠️ En mode complet, le moteur de l'interface (Chromium) ne la comprend plus : c'est pour ça que l'interface
+ * reçoit les manettes PlayStation par le processus principal (padRelay.ts).
+ * `done(ok)` : la demande a abouti ou non. La lecture se fait dans un autre fil (la manette peut tarder).
+ */
+export function enableSonyFullReports(pad: SonyPad, done: (ok: boolean) => void): void {
+  const handle = CreateFileW(pad.path, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ_WRITE, null, OPEN_EXISTING, 0, null)
+  if (!handle || handle === 0xffffffffffffffffn) return done(false)
+  const { id, length } = CALIBRATION_REPORT[pad.kind]
+  const buffer = Buffer.alloc(length)
+  buffer[0] = id
+  HidD_GetFeature.async(handle, buffer, length, (error: unknown, ok: boolean) => {
+    CloseHandle(handle)
+    done(!error && ok)
   })
 }
 
@@ -1628,9 +1728,12 @@ export function readSonyReport(pad: SonyPad, callback: (state: PadState | 'unkno
  *    mêmes trois octets de boutons.
  * D'où le bouton PS : DualSense USB (0x01) octet 10, Bluetooth complet (0x31) octet 11, Bluetooth simple
  * (0x01) octet 7 ; DualShock 4 USB ou Bluetooth simple (0x01) octet 7, Bluetooth complet (0x11) octet 9.
- * null : type de rapport inconnu.
+ * null : type de rapport inconnu. Donne aussi la disposition trouvée (pour sonyReportFrom).
  */
-function padStateFromReport(pad: SonyPad, report: Buffer): PadState | null {
+function padStateFromReport(
+  pad: SonyPad,
+  report: Buffer
+): { state: PadState; layout: { base: number; buttons: number } } | null {
   const id = report[0]
   let layout: { base: number; buttons: number } | null = null
   if (pad.kind === 'dualsense') {
@@ -1665,7 +1768,155 @@ function padStateFromReport(pad: SonyPad, report: Buffer): PadState | null {
   state.rt = (shoulders & 0x08) !== 0 // R2
   state.start = (shoulders & 0x20) !== 0 // Options
   state.guide = (report[layout.buttons + 2] & 0x01) !== 0
-  return state
+  return { state, layout }
+}
+
+// --- Le modèle exact des manettes branchées (menu « Manettes », main/controllers.ts) ---
+//
+// Windows range les appareils en arbre : la manette elle-même (ex. « USB\VID_3537&PID_105E\… », une GameSir
+// G7 Pro), et en dessous ce que son pilote crée (la manette « Xbox » vue par XInput, puis le périphérique HID).
+// On part de chaque manette vue par XInput ou de chaque manette Sony / Nintendo, on remonte jusqu'à
+// l'appareil lui-même, et on lit le nom que l'appareil donne de lui-même (« GameSir-G7 Pro »,
+// « DualSense Wireless Controller »…) et ses numéros de marque (VID) et de modèle (PID).
+
+const DEVPROPKEY = koffi.struct('DEVPROPKEY', { fmtid: GUID, pid: 'uint32' })
+const CM_Get_Device_ID_List_SizeW = cfgmgr32.func(
+  'uint32 __stdcall CM_Get_Device_ID_List_SizeW(_Out_ uint32 *len, str16 filter, uint32 flags)'
+)
+const CM_Get_Device_ID_ListW = cfgmgr32.func(
+  'uint32 __stdcall CM_Get_Device_ID_ListW(str16 filter, _Out_ uint8_t *buf, uint32 len, uint32 flags)'
+)
+const CM_Locate_DevNodeW = cfgmgr32.func('uint32 __stdcall CM_Locate_DevNodeW(_Out_ uint32 *node, str16 id, uint32 flags)')
+const CM_Get_Parent = cfgmgr32.func('uint32 __stdcall CM_Get_Parent(_Out_ uint32 *parent, uint32 node, uint32 flags)')
+const CM_Get_Device_IDW = cfgmgr32.func(
+  'uint32 __stdcall CM_Get_Device_IDW(uint32 node, _Out_ uint8_t *buf, uint32 len, uint32 flags)'
+)
+const CM_Get_DevNode_PropertyW = cfgmgr32.func(
+  'uint32 __stdcall CM_Get_DevNode_PropertyW(uint32 node, DEVPROPKEY *key, _Out_ uint32 *type, _Out_ uint8_t *buf, _Inout_ uint32 *size, uint32 flags)'
+)
+const CM_GETIDLIST_FILTER_PRESENT = 0x100 // seulement les appareils branchés en ce moment
+const CR_SUCCESS = 0
+
+/** Écrit un GUID « {xxxxxxxx-xxxx-…} » sous la forme attendue par koffi. */
+function guidFrom(text: string): Record<string, unknown> {
+  const hex = text.replace(/[{}-]/g, '')
+  const bytes = (from: number, count: number): number[] =>
+    Array.from({ length: count }, (_, i) => parseInt(hex.slice(from + i * 2, from + i * 2 + 2), 16))
+  return {
+    Data1: parseInt(hex.slice(0, 8), 16),
+    Data2: parseInt(hex.slice(8, 12), 16),
+    Data3: parseInt(hex.slice(12, 16), 16),
+    Data4: bytes(16, 8)
+  }
+}
+
+/** Le nom que l'appareil donne lui-même (souvent le vrai modèle), son nom d'affichage, sa description. */
+const BUS_REPORTED_NAME = { fmtid: guidFrom('{540b947e-8b40-45bc-a8a2-6a0b894cbda2}'), pid: 4 }
+const FRIENDLY_NAME = { fmtid: guidFrom('{a45c254e-df1c-4efd-8020-67d146a850e0}'), pid: 14 }
+const DEVICE_DESC = { fmtid: guidFrom('{a45c254e-df1c-4efd-8020-67d146a850e0}'), pid: 2 }
+
+/** Un texte rangé par Windows pour un appareil ('' s'il n'y en a pas). */
+function deviceText(node: number, key: Record<string, unknown>): string {
+  const type = [0]
+  const size = [512]
+  const buffer = Buffer.alloc(512)
+  if (CM_Get_DevNode_PropertyW(node, key, type, buffer, size, 0) !== CR_SUCCESS) return ''
+  return buffer.toString('utf16le', 0, size[0]).replace(/\0.*$/s, '').trim()
+}
+
+function deviceId(node: number): string {
+  const buffer = Buffer.alloc(1024)
+  return CM_Get_Device_IDW(node, buffer, 512, 0) === CR_SUCCESS ? buffer.toString('utf16le').replace(/\0.*$/s, '') : ''
+}
+
+/** Une manette branchée, telle que Windows la connaît. */
+export interface GameControllerDevice {
+  /** Nom du modèle (« GameSir-G7 Pro », « DualSense Wireless Controller »…), '' si Windows ne le sait pas */
+  name: string
+  vendorId: number
+  productId: number
+  /** Vue par XInput (comme une manette Xbox) ? */
+  xinput: boolean
+  bluetooth: boolean
+}
+
+/** Noms que Windows donne par défaut (ils ne disent pas quel est le modèle). */
+const GENERIC_DEVICE_NAME = /^(périphérique|peripherique|bluetooth device|usb input device|hid[- ]|contrôleur de jeu hid)/i
+
+/** Numéro de marque / de modèle écrit dans un identifiant Windows (« VID_3537 », « VID&0002054C », « VID&02045e »). */
+function idNumber(id: string, prefix: 'VID' | 'PID'): number {
+  const match = new RegExp(`${prefix}[_&]([0-9a-f]{4,8})`, 'i').exec(id)
+  return match ? parseInt(match[1].slice(-4), 16) : 0
+}
+
+/** L'appareil lui-même (USB, Bluetooth), au-dessus de ce que son pilote a créé. */
+function isPhysicalDevice(id: string): boolean {
+  return (/^USB\\VID_/i.test(id) && !/&(IG|MI)_/i.test(id)) || /^BTH(LE|ENUM)\\DEV_/i.test(id)
+}
+
+/**
+ * L'appareil Bluetooth (BTHENUM\DEV_<adresse>) d'un service Bluetooth, retrouvé grâce à l'adresse écrite à la
+ * fin de l'identifiant du service. Son identifiant renvoyé contient aussi celui du service : c'est lui qui
+ * porte les numéros de marque et de modèle (VID / PID).
+ */
+function bluetoothDevice(serviceId: string, ids: string[]): { node: number; id: string } | null {
+  const address = /([0-9a-f]{12})(?:_c0+)?$/i.exec(serviceId)?.[1]
+  if (!address) return null
+  const id = ids.find((other) => other.toUpperCase().startsWith(`BTHENUM\\DEV_${address.toUpperCase()}\\`))
+    ?? ids.find((other) => other.toUpperCase().startsWith(`BTHLE\\DEV_${address.toUpperCase()}\\`))
+  const node = [0]
+  if (!id || CM_Locate_DevNodeW(node, id, 0) !== CR_SUCCESS) return null
+  return { node: node[0], id: `${id} ${serviceId}` }
+}
+
+/** Les manettes branchées : celles vues par XInput, et les manettes Sony (054C) et Nintendo (057E). */
+export function listGameControllers(): GameControllerDevice[] {
+  const length = [0]
+  if (CM_Get_Device_ID_List_SizeW(length, null, CM_GETIDLIST_FILTER_PRESENT) !== CR_SUCCESS || !length[0]) return []
+  const buffer = Buffer.alloc(length[0] * 2)
+  if (CM_Get_Device_ID_ListW(null, buffer, length[0], CM_GETIDLIST_FILTER_PRESENT) !== CR_SUCCESS) return []
+  const ids = buffer.toString('utf16le').split('\0').filter(Boolean)
+
+  const found = new Map<string, GameControllerDevice>() // par appareil (une manette a souvent plusieurs entrées HID)
+  for (const id of ids) {
+    if (!/^HID\\/i.test(id)) continue
+    const xinput = /&IG_/i.test(id)
+    const vendor = idNumber(id, 'VID')
+    if (!xinput && vendor !== 0x054c && vendor !== 0x057e) continue
+    const node = [0]
+    if (CM_Locate_DevNodeW(node, id, 0) !== CR_SUCCESS) continue
+    // On remonte (au plus 5 étages) jusqu'à l'appareil lui-même
+    let current = node[0]
+    let physical: { node: number; id: string } | null = null
+    for (let level = 0; level < 5 && !physical; level++) {
+      const parent = [0]
+      if (CM_Get_Parent(parent, current, 0) !== CR_SUCCESS) break
+      current = parent[0]
+      const parentId = deviceId(current)
+      if (isPhysicalDevice(parentId)) physical = { node: current, id: parentId }
+      // Bluetooth : le « service » de la manette (BTHENUM\{…}…_<adresse>) n'est pas SOUS l'appareil lui-même
+      // (BTHENUM\DEV_<adresse>), mais à côté : on le retrouve par son adresse Bluetooth
+      else if (/^BTH(ENUM|LEDEVICE)\\\{/i.test(parentId)) {
+        physical = bluetoothDevice(parentId, ids) ?? { node: current, id: parentId }
+      }
+    }
+    const key = physical?.id ?? id
+    if (found.has(key)) continue
+    const source = physical ?? { node: node[0], id }
+    // Le premier VRAI nom (pas « Périphérique Bluetooth », « USB Input Device »… que Windows met par défaut)
+    const name =
+      [BUS_REPORTED_NAME, FRIENDLY_NAME, DEVICE_DESC]
+        .map((property) => deviceText(source.node, property))
+        .find((text) => text && !GENERIC_DEVICE_NAME.test(text)) ?? ''
+    found.set(key, {
+      name,
+      vendorId: idNumber(source.id, 'VID') || vendor,
+      productId: idNumber(source.id, 'PID') || idNumber(id, 'PID'),
+      xinput,
+      bluetooth: /^BTH/i.test(source.id) || /\{0000(1124|1812)-/i.test(id)
+    })
+  }
+  return [...found.values()]
 }
 
 // ----------------------------------------------------------------------------

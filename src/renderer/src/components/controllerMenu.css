@@ -1,0 +1,286 @@
+/* Fenêtre « Mes manettes » (ControllerMenu.tsx) : à gauche, la manette posée sur un socle éclairé (la « scène ») ;
+   à droite, ce que fait chaque bouton, rangé par familles.
+   Couleurs : toujours celles de la palette (var(--accent), rgba(var(--accent-rgb), …), rgba(var(--glass-rgb), …)). */
+
+/* (.modal.… : plus fort que la largeur des fenêtres ordinaires, styles.css) */
+.modal.controller-modal {
+  width: min(1240px, 95vw);
+}
+
+.cm-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(330px, 1fr);
+  gap: 24px;
+  align-items: stretch;
+}
+
+/* Aucune manette : la scène seule, au milieu */
+.cm-layout-empty {
+  grid-template-columns: minmax(0, 1fr);
+}
+.cm-layout-empty .cm-art {
+  opacity: 0.35;
+  filter: grayscale(1);
+}
+
+/* ---------- La scène ---------- */
+
+.cm-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 460px;
+  padding: 30px 26px 22px;
+  border-radius: 22px;
+  overflow: hidden;
+  /* Fond : une lueur de la couleur d'accent derrière la manette, qui s'efface vers les bords */
+  background:
+    radial-gradient(ellipse 70% 60% at 50% 42%, rgba(var(--accent-rgb), 0.2), transparent 70%),
+    linear-gradient(180deg, rgba(var(--glass-rgb), 0.55), rgba(var(--glass-rgb), 0.2));
+  border: 1px solid rgba(var(--accent-rgb), 0.18);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+/* Le projecteur : un halo clair juste derrière la manette (son contour à l'encre se détache dessus) */
+.cm-spot {
+  position: absolute;
+  left: 50%;
+  top: 40%;
+  width: 78%;
+  aspect-ratio: 1.6;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(var(--accent-rgb), 0.28), rgba(var(--accent-rgb), 0.08) 60%, transparent);
+  filter: blur(6px);
+  pointer-events: none;
+}
+
+.cm-art {
+  position: relative;
+  width: min(620px, 100%);
+}
+
+/* Le sol : une ombre ovale sous la manette (elle reste immobile : choix d'Isaac) */
+.cm-floor {
+  width: 56%;
+  height: 22px;
+  margin-top: -14px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(0, 0, 0, 0.55), transparent);
+}
+
+/* Le modèle : « GameSir G7 Pro », puis ses badges (famille, connexion) */
+.cm-model {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  text-align: center;
+}
+.cm-model strong {
+  font-size: 26px;
+  letter-spacing: 0.01em;
+}
+.cm-badges {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.cm-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  color: var(--muted);
+  background: rgba(var(--glass-rgb), 0.6);
+  border: 1px solid rgba(var(--accent-rgb), 0.18);
+}
+.cm-badge-live {
+  color: var(--text);
+}
+/* Petit point qui « respire » : la manette est branchée */
+.cm-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 8px rgba(var(--accent-rgb), 0.9);
+  animation: cm-breathe 2s ease-in-out infinite;
+}
+@keyframes cm-breathe {
+  50% {
+    opacity: 0.45;
+  }
+}
+.cm-try {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.cm-empty {
+  position: relative;
+  max-width: 420px;
+  margin: 10px 0 0;
+  color: var(--muted);
+  text-align: center;
+}
+
+/* ---------- La liste des boutons ---------- */
+
+.cm-side {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.cm-list-title {
+  margin: 2px 0 10px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.cm-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-height: 58vh;
+  overflow-y: auto;
+  padding-right: 6px;
+}
+
+.cm-group {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.cm-group h3 {
+  margin: 0 0 2px 4px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.cm-row {
+  display: grid;
+  grid-template-columns: 30px minmax(84px, 0.7fr) minmax(0, 1.3fr);
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px 6px 10px;
+  border-radius: 12px;
+  background: rgba(var(--glass-rgb), 0.38);
+  border: 1px solid transparent;
+  transition:
+    background 0.08s,
+    border-color 0.08s,
+    transform 0.08s;
+}
+.cm-row select {
+  width: 100%;
+}
+.cm-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+}
+.cm-button-name {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* Ligne choisie (sa liste déroulante a la main) : elle se détache, et le bouton pulse sur le dessin */
+.cm-row-focus {
+  border-color: rgba(var(--accent-rgb), 0.45);
+  background: rgba(var(--accent-rgb), 0.1);
+}
+
+/* Le bouton est enfoncé sur la vraie manette : sa ligne s'allume */
+.cm-row-pressed {
+  background: rgba(var(--accent-rgb), 0.24);
+  border-color: rgba(var(--accent-rgb), 0.7);
+  transform: translateX(3px);
+}
+.cm-row-pressed .cm-icon {
+  color: var(--accent);
+}
+
+/* Bouton qui ne fait plus son rôle d'origine : petit point de couleur après son nom */
+.cm-row-changed .cm-button-name::after {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-left: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  vertical-align: middle;
+}
+
+.cm-row-fixed .cm-fixed {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.cm-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+
+.cm-note {
+  margin-top: 14px;
+}
+
+/* ---------- DA « Cinéma » : scène plus sombre, liseré de la couleur d'accent ---------- */
+.da-cinema .cm-stage {
+  background:
+    radial-gradient(ellipse 70% 60% at 50% 42%, rgba(var(--accent-rgb), 0.16), transparent 70%),
+    linear-gradient(180deg, rgba(0, 0, 0, 0.35), rgba(0, 0, 0, 0.6));
+  border-color: rgba(var(--accent-rgb), 0.3);
+}
+.da-cinema .cm-row {
+  background: rgba(0, 0, 0, 0.35);
+  border-color: rgba(var(--accent-rgb), 0.12);
+}
+.da-cinema .cm-row-pressed {
+  background: rgba(var(--accent-rgb), 0.18);
+  border-color: var(--accent);
+}
+
+/* ---------- DA « Pop » : formes franches, contours épais ---------- */
+.da-pop .cm-stage {
+  border: 2px solid rgba(var(--accent-rgb), 0.35);
+  border-radius: 28px;
+}
+.da-pop .cm-row {
+  border: 2px solid rgba(var(--accent-rgb), 0.25);
+  border-radius: 14px;
+}
+.da-pop .cm-row-pressed {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.da-pop .cm-row-pressed .cm-button-name,
+.da-pop .cm-row-pressed .cm-icon {
+  color: var(--bg);
+}
+
+@media (max-width: 980px) {
+  .cm-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cm-stage {
+    min-height: 0;
+  }
+}

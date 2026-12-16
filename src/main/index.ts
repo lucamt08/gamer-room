@@ -23,6 +23,7 @@ import { startRiotInstallWatcher } from './pcGames/riotInstalls'
 import { startBattleNetInstallWatcher } from './pcGames/battleNetInstalls'
 import { startGameSizes } from './gameSizes'
 import { startGuideButton } from './guideButton'
+import { startPadRelay } from './padRelay'
 import { startPanelGamepad } from './panelGamepad'
 import { restoreCursorsAtStartup } from './padCursor'
 import { applyControllerPriority } from './controllerPriority'
@@ -123,6 +124,8 @@ app.whenReady().then(() => {
   // La manette dans les fenêtres des autres programmes montrées dans le panneau (souris, croix, boutons)
   restoreCursorsAtStartup() // (curseur façon console laissé par une session qui aurait planté)
   startPanelGamepad()
+  // Les manettes PlayStation, lues ici, envoyées à l'interface (+ leur gyroscope pour le clavier virtuel)
+  startPadRelay()
   const guideHandlers = {
     // Appui court : menu en jeu ouvert, on le ferme ; sinon on ouvre Gamer Room en plein écran.
     // En pleine partie, le hub affiche alors « Reprendre le jeu » à la place de « Jouer » (voir App.tsx).

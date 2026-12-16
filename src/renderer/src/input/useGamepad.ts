@@ -1,5 +1,5 @@
-// Lit les manettes (Xbox, PlayStation…) avec la Gamepad API de Chromium et
-// transforme les boutons en actions de navigation.
+// Lit les manettes (Xbox, PlayStation…) avec la Gamepad API de Chromium (+ les manettes PlayStation relayées
+// par le processus principal, voir relayedPads.ts) et transforme les boutons en actions de navigation.
 //
 // La Gamepad API ne prévient pas quand on appuie sur un bouton : il faut
 // "interroger" la manette en boucle (≈ 60 fois par seconde) et détecter
@@ -14,25 +14,12 @@
 import { useEffect, useRef } from 'react'
 import type { NavAction } from './actions'
 import { hidePointerForGamepad } from './pointerVisibility'
+import { readGamepads, type PadReading } from './relayedPads'
+import { actionFor, setCurrentFamily } from './padRemap'
+import { familyOf } from '../controllers/identify'
 
-const BUTTONS: Record<number, NavAction> = {
-  0: 'confirm',
-  1: 'back',
-  2: 'cover',
-  3: 'edit',
-  4: 'prevLibrary', // LB / L1 : bibliothèque précédente
-  5: 'nextLibrary', // RB / R1 : bibliothèque suivante
-  6: 'zoomOut', // LT / L2 : dézoomer (mur de jaquettes)
-  7: 'zoomIn', // RT / R2 : rezoomer (retour au carrousel)
-  // View / Share : panneau de détails (avant : RB, et View ajoutait un .exe, inutile sans souris)
-  8: 'details',
-  9: 'menu', // Menu ☰ (Start / Options) : menu rapide (QuickMenu.tsx)
-  10: 'search', // clic du stick gauche (L3) : Rechercher un jeu
-  12: 'up',
-  13: 'down',
-  14: 'left',
-  15: 'right'
-}
+// Le rôle de chaque bouton (Croix = valider, Rond = retour…) et les touches changées par le joueur dans le menu
+// « Mes manettes » : voir padRemap.ts (DEFAULT_BUTTON_ACTIONS).
 
 /** Actions qui se répètent quand on maintient le bouton (directions, lettres du mur de jaquettes). */
 const DIRECTIONS: NavAction[] = ['up', 'down', 'left', 'right', 'prevLetter', 'nextLetter']
@@ -69,7 +56,7 @@ function repeatRateFor(speed: number): number {
 }
 
 /** Direction actuellement indiquée par le stick gauche, ou null. */
-function stickDirection(pad: Gamepad): NavAction | null {
+function stickDirection(pad: PadReading): NavAction | null {
   const [x = 0, y = 0] = pad.axes
   if (Math.abs(x) < STICK_DEADZONE && Math.abs(y) < STICK_DEADZONE) return null
   if (Math.abs(x) > Math.abs(y)) return x > 0 ? 'right' : 'left'
@@ -77,7 +64,7 @@ function stickDirection(pad: Gamepad): NavAction | null {
 }
 
 /** Stick droit vers le haut / le bas : lettre précédente / suivante (mur de jaquettes), ou null. */
-function rightStickLetter(pad: Gamepad): NavAction | null {
+function rightStickLetter(pad: PadReading): NavAction | null {
   const [, , x = 0, y = 0] = pad.axes
   if (Math.abs(y) < STICK_DEADZONE || Math.abs(y) < Math.abs(x)) return null
   return y > 0 ? 'nextLetter' : 'prevLetter'
@@ -88,10 +75,11 @@ function rightStickLetter(pad: Gamepad): NavAction | null {
  * lue directement (disposition « non standard » : ses numéros de boutons ne sont pas ceux d'une Xbox,
  * la croix y est le bouton 1 = « retour ») ET la manette Xbox virtuelle que Steam Input crée pour elle.
  * Chaque appui arrivait alors deux fois, avec deux sens différents (la croix validait ET fermait le menu).
- * Règle : si au moins une manette est en disposition standard, on n'écoute que celles-là.
+ * Règle : si au moins une manette est en disposition standard, on n'écoute que celles-là (ça écarte aussi les
+ * récepteurs de clavier sans fil qui se disent « manette », ex. Keychron Link). Sert aussi à « Mes manettes ».
  */
-function usablePads(): Gamepad[] {
-  const pads = navigator.getGamepads().filter((pad): pad is Gamepad => pad !== null)
+export function usablePads(): PadReading[] {
+  const pads = readGamepads()
   const standard = pads.filter((pad) => pad.mapping === 'standard')
   return standard.length > 0 ? standard : pads
 }
@@ -126,13 +114,17 @@ export function useGamepad(
 
       const pressed = new Set<NavAction>()
       for (const pad of usablePads()) {
+        const family = familyOf(pad)
         pad.buttons.forEach((button, index) => {
-          const action = BUTTONS[index]
+          const action = actionFor(family, index)
           if (!action) return
           const down = TRIGGERS.has(index)
             ? button.value >= (previous.has(action) ? TRIGGER_RELEASE : TRIGGER_PRESS)
             : button.pressed
-          if (down) pressed.add(action)
+          if (down) {
+            pressed.add(action)
+            setCurrentFamily(family) // (les légendes montrent les boutons de cette manette)
+          }
         })
         const stick = stickDirection(pad)
         if (stick) pressed.add(stick)

@@ -7,6 +7,10 @@
 //   - les boutons du dessus, vus d'en haut (gâchettes LT / RT et boutons LB / RB) ;
 //   - les deux petits boutons du milieu (Menu ☰ et Affichage ⧉), et le bouton central (Xbox / PS).
 // Les couleurs viennent du texte (currentColor) : allumé = plein, éteint = juste un contour pâle.
+// Touches changées par le joueur (menu « Mes manettes ») : l'icône montre le bouton qui fait MAINTENANT l'action
+// (input/padRemap.ts, remappedGlyph), sauf avec `raw` (le menu « Mes manettes » lui-même).
+
+import { remappedGlyph, usePadRemapVersion } from '../input/padRemap'
 
 /** Le contrôle à montrer. */
 export type PadGlyphName =
@@ -43,12 +47,16 @@ interface Props {
   name: PadGlyphName
   /** Hauteur en pixels (la largeur suit). */
   size?: number
+  /** Dessiner CE bouton, même si le joueur a changé les touches. */
+  raw?: boolean
 }
 
 /** Opacité des parties « éteintes » (juste là pour situer celle qui est allumée). */
 const OFF = 0.38
 
-export default function PadGlyph({ name, size = 20 }: Props) {
+export default function PadGlyph({ name: asked, size = 20, raw = false }: Props) {
+  usePadRemapVersion() // (redessinée quand les touches changent)
+  const name = raw ? asked : remappedGlyph(asked)
   const wide = name.startsWith('l') || name.startsWith('r') || name.startsWith('stick')
   const width = wide ? size * (34 / 24) : size
   return (
