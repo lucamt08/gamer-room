@@ -166,6 +166,7 @@ export default withMermaid(
             { text: '0028 · Robot testeur et faux jeux', link: '/decisions/0028-robot-testeur-avec-de-faux-jeux' },
             { text: '0029 · Emprunter les fenêtres appelées', link: '/decisions/0029-emprunter-les-fenetres-appelees' },
             { text: '0030 · Compte PlayStation', link: '/decisions/0030-compte-playstation' },
+            { text: '0035 · Logos des boîtes', link: '/decisions/0035-logos-des-boites' },
             { text: 'Modèle de fiche', link: '/decisions/modele' }
           ]
         },

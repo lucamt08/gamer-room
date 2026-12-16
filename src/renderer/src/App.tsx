@@ -1375,7 +1375,7 @@ export default function App() {
           initialResults={modal.results}
           onClose={() => setModal(null)}
           onApplied={(game) => {
-            replaceGame(game)
+            if (game) replaceGame(game)
             setModal(null)
           }}
         />
@@ -1400,6 +1400,7 @@ export default function App() {
       {modal?.kind === 'collection' && (
         <CollectionScreen
           games={games}
+          onGameChanged={replaceGame}
           actionRef={collectionActionRef}
           onClose={() => setModal(null)}
           onOpenSettings={() => setModal({ kind: 'settings' })}

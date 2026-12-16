@@ -6,7 +6,7 @@
 //  - la fiche détaille chaque plateforme (heures, sessions…), et les heures s'additionnent.
 // Les doublons du PC (même jeu sur Steam et Epic) ne comptent qu'une fois, comme sur l'étagère du hub.
 
-import type { CollectionPlatform, Game, PsnGame } from '@shared/types'
+import type { AgeRating, CollectionPlatform, Game, PsnGame } from '@shared/types'
 import { cleanPsnName, collectionKey } from '@shared/collection'
 import { groupDuplicates, originLabel } from '@shared/duplicates'
 import { coverUrl } from '../shelf3d/textures'
@@ -38,6 +38,8 @@ export interface CollectionItem {
   coverUrl: string | null
   /** La jaquette est une icône carrée (dessinée au milieu d'un fond flou). */
   coverIsSquare: boolean
+  /** Classification d'âge (PEGI…) lue sur Steam, imprimée sur la boîte ; absente tant qu'elle n'est pas connue. */
+  rating?: AgeRating | null
 }
 
 /** Temps de jeu d'un jeu du PC, en minutes : celui de Steam s'il est connu, sinon celui compté par Gamer Room. */

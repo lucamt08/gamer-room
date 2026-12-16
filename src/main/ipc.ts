@@ -2,7 +2,7 @@
 // L'interface n'a accès QU'À ces fonctions (voir preload/index.ts).
 
 import { app, BrowserWindow, dialog, ipcMain, shell, type IpcMainInvokeEvent } from 'electron'
-import type { GameArt, GameExtras, GameInfo, GamePatch, NewsFeed, PanelSlot, RadioStation, Settings } from '@shared/types'
+import type { CollectionRatingRequest, GameArt, GameExtras, GameInfo, GamePatch, NewsFeed, PanelSlot, RadioStation, Settings } from '@shared/types'
 import { getNews } from './news/news'
 import { closeNewsReader, newsReaderBack, openNewsReader, scrollNewsReader, setNewsReaderSlot } from './news/newsReader'
 import { closeLauncherPanel, dismissLauncherPanel, openAppPanel, openInstallPanel, openStorePagePanel, setLauncherPanelSlot } from './launcherEmbed'
@@ -48,7 +48,8 @@ import { isAlreadyInLibrary } from '@shared/duplicates'
 import { getAudioVolume, listAudioOutputs, setAudioMuted, setAudioOutput, setAudioVolume } from './audioDevices'
 import * as social from './social/friends'
 import { connectWithNpsso, disconnect as psnDisconnect } from './psn/psnAuth'
-import { forgetSnapshot, getPsnStatus, getPsnTrophies, getSnapshot, refreshPsnGames } from './psn/psnGames'
+import { choosePsnCover, forgetSnapshot, getPsnStatus, getPsnTrophies, getSnapshot, refreshPsnGames } from './psn/psnGames'
+import { getCollectionRatings } from './collectionRatings'
 
 /** La fenêtre qui a fait la demande (le hub). */
 function windowOf(event: IpcMainInvokeEvent): BrowserWindow {
@@ -419,6 +420,23 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(IPC.psnSnapshot, () => getSnapshot())
   ipcMain.handle(IPC.psnTrophies, (_event, id: unknown, service: unknown) =>
     typeof id === 'string' && typeof service === 'string' ? getPsnTrophies(id, service) : null
+  )
+
+  ipcMain.handle(IPC.psnSetCover, (_event, titleId: unknown, url: unknown) => {
+    // (seulement une image de SteamGridDB : jamais une adresse quelconque venue de l'interface)
+    if (typeof titleId !== 'string' || typeof url !== 'string' || !/^https:\/\/([a-z0-9-]+\.)*steamgriddb\.com\//.test(url)) {
+      throw new Error('Jaquette refusée.')
+    }
+    return choosePsnCover(titleId, url)
+  })
+  ipcMain.handle(IPC.collectionRatings, (_event, requests: unknown) =>
+    Array.isArray(requests)
+      ? getCollectionRatings(
+          requests
+            .filter((r): r is CollectionRatingRequest => !!r && typeof r.key === 'string' && typeof r.name === 'string')
+            .map((r) => ({ key: r.key, name: r.name, steamAppId: Number(r.steamAppId) > 0 ? Number(r.steamAppId) : null }))
+        )
+      : {}
   )
 
   ipcMain.handle(IPC.getVersion, () => app.getVersion())

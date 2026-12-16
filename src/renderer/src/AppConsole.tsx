@@ -1426,7 +1426,7 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
           initialResults={modal.results}
           onClose={() => setModal(null)}
           onApplied={(game) => {
-            replaceGame(game)
+            if (game) replaceGame(game)
             setModal(null)
           }}
         />
@@ -1454,6 +1454,7 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
       {modal?.kind === 'collection' && (
         <CollectionScreen
           games={games}
+          onGameChanged={replaceGame}
           actionRef={collectionActionRef}
           onClose={() => setModal(null)}
           onOpenSettings={() => setModal({ kind: 'settings', tab: 'general' })}

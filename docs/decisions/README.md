@@ -41,6 +41,7 @@ déjà faite.
 | [0028](./0028-robot-testeur-avec-de-faux-jeux.md) | Tester les lancements avec un robot, de faux jeux et un espion d'écran, plutôt qu'au cas par cas | 13/12/2026 |
 | [0029](./0029-emprunter-les-fenetres-appelees.md) | Emprunter la fenêtre qu'un launcher appelle (navigateur…) et la rendre, plutôt que la laisser passer devant | 13/12/2026 |
 | [0030](./0030-compte-playstation.md) | Compte PlayStation : garder 10 jours de lecture (chiffrés), jamais le NPSSO | 16/12/2026 |
+| [0035](./0035-logos-des-boites.md) | Les vrais logos (PS4, PS5, âge PEGI) sur les boîtes de la Collection (seulement là) | 17/12/2026 |
 
 *Les fiches 0001 à 0008 ont été reconstituées le 29/11/2026 à partir du code, de ses commentaires et de l'historique
 Git. Les « alternatives écartées » sont celles qu'on peut déduire du code : relisez-les et corrigez-les si vous vous

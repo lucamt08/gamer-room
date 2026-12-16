@@ -46,7 +46,9 @@ import type {
   UpdateStatus,
   PsnSnapshot,
   PsnStatus,
-  PsnTrophy
+  PsnTrophy,
+  AgeRating,
+  CollectionRatingRequest
 } from '@shared/types'
 
 /** S'abonne à un message envoyé par le main. Renvoie une fonction pour se désabonner. */
@@ -282,6 +284,11 @@ const api = {
   /** Les trophées d'un jeu, ou null (pas connecté, pas d'Internet). */
   psnTrophies: (npCommunicationId: string, npServiceName: string): Promise<PsnTrophy[] | null> =>
     ipcRenderer.invoke(IPC.psnTrophies, npCommunicationId, npServiceName),
+  /** Change la jaquette d'un jeu PlayStation de la Collection (une image de SteamGridDB). */
+  psnSetCover: (titleId: string, url: string): Promise<void> => ipcRenderer.invoke(IPC.psnSetCover, titleId, url),
+  /** Classification d'âge (PEGI…) des jeux de la Collection, lue sur Steam (clé du jeu → classification ou null). */
+  collectionRatings: (requests: CollectionRatingRequest[]): Promise<Record<string, AgeRating | null>> =>
+    ipcRenderer.invoke(IPC.collectionRatings, requests),
   /** La connexion PlayStation ou la copie des jeux a changé. */
   onPsnChanged: (cb: (status: PsnStatus) => void) => listen(IPC.psnChanged, cb),
 

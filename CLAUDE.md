@@ -116,9 +116,10 @@ exposition dans `preload/index.ts` → utilisation via `window.api.xxx()`.
   dans le panneau. Gamer Room ne lit JAMAIS les mails et ne se connecte à aucune boîte.
 
 ### Documentation (`docs/`)
-- **À la fin d'une tâche, avant le commit** (une seule fois, pas après chaque petite modification) : mettre à jour
-  les pages de `docs/` dont la liste **Fichiers** contient un fichier modifié (`node scripts/docs-check.mjs <fichiers>`
-  les donne). Rien à faire pour une correction qui ne change pas le fonctionnement.
+- **Seulement quand le joueur demande le commit** (« commit », « on garde ça », « on avance avec ») : jamais pendant
+  les essais, même à la « fin » d'une tâche. Alors, avant le commit, mettre à jour les pages de `docs/` dont la liste
+  **Fichiers** contient un fichier modifié (`node scripts/docs-check.mjs <fichiers>` les donne). Rien à faire pour une
+  correction qui ne change pas le fonctionnement.
 - Un vrai choix fait (une option écartée pour une raison) → nouvelle fiche dans `docs/decisions/` (copier `modele.md`).
 - Nouveau fichier dans `src/` → l'ajouter à la liste **Fichiers** d'une page. Nouvelle fonctionnalité → nouvelle page
   (même plan que les autres, ligne **Mots-clés** comprise), ajoutée au menu (`docs/.vitepress/config.mts`) et au sommaire
@@ -296,7 +297,8 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
 - **DA de test** (`docs/fonctionnalites/da-cinema-et-pop.md`) : `AppConsole.tsx` sert à trois DA (`variant` :
   « Nouvelle DA », « Cinéma », « Pop ») : tout changement s'y vérifie dans les trois. Les styles d'une DA commencent
   toujours par `.da-<nom>`. Inspirées de menus de consoles, JAMAIS copiées : aucun logo, icône, police ni son
-  d'origine, les sons sont calculés (`home/synth.ts`, `docs/decisions/0024-…`). Animation avec délai sur un élément
+  d'origine, les sons sont calculés (`home/synth.ts`, `docs/decisions/0024-…`). Exception : les vrais logos PS4 / PS5
+  et d'âge PEGI sur les BOÎTES de la Collection (`collection/consoleLogos.ts`, choix de Luca, `docs/decisions/0035-…`). Animation avec délai sur un élément
   qui doit pouvoir s'effacer ensuite : `backwards`, jamais `both`.
   La DA et son fond = deux classes sur `<html>` (`da-…`, `bg-…`, `theme/look.ts`), notées dans `localStorage` pour le
   RIDEAU (autre fenêtre) : jamais de lave dans une DA de test, écran de chargement `DaLoadingScreen.tsx`, à vérifier

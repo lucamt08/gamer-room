@@ -12,6 +12,8 @@ import { collectionKey } from '@shared/collection'
 import { readJson, writeJson } from '../jsonStore'
 import { connectionExpiresAt, getAccessToken } from './psnAuth'
 import { fetchMissingCovers } from './psnCovers'
+import { coverPath, downloadCover } from '../covers'
+import { rmSync } from 'node:fs'
 
 const FILE = 'psn-games.json'
 const API = 'https://m.np.playstation.com/api'
@@ -249,6 +251,19 @@ export function setPsnCover(titleId: string, coverFile: string, square: boolean)
   game.coverFile = coverFile
   game.coverIsSquare = square
   saveSnapshot(snapshot)
+}
+
+/**
+ * Jaquette choisie à la main dans la Collection (SteamGridDB) : téléchargée, puis écrite dans la copie à la place de
+ * l'ancienne (dont le fichier est effacé). Prévient l'interface, qui relit la copie.
+ */
+export async function choosePsnCover(titleId: string, url: string): Promise<void> {
+  const game = getSnapshot().games.find((g) => g.titleId === titleId)
+  if (!game) throw new Error('Jeu introuvable.')
+  const fileName = await downloadCover(url, `psn-${titleId.replace(/[^A-Za-z0-9_]/g, '')}`)
+  if (game.coverFile) rmSync(coverPath(game.coverFile), { force: true })
+  setPsnCover(titleId, fileName, false)
+  notify()
 }
 
 /** Détail des trophées d'un jeu (fiche de la Collection), gardé en mémoire le temps de la session. */

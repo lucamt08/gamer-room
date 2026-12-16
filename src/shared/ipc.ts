@@ -151,6 +151,8 @@ export const IPC = {
   psnRefresh: 'psn:refresh', // « Actualiser » : relire les jeux et les trophées
   psnSnapshot: 'psn:snapshot', // la copie des jeux PlayStation (Collection)
   psnTrophies: 'psn:trophies', // détail des trophées d'un jeu (fiche de la Collection)
+  psnSetCover: 'psn:set-cover', // jaquette d'un jeu PlayStation choisie à la main (Collection)
+  collectionRatings: 'collection:ratings', // classification d'âge (PEGI) des jeux, imprimée sur les boîtes
   psnChanged: 'psn:changed', // main → interface : la connexion ou la copie a changé
 
   getVersion: 'app:version'

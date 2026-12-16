@@ -23,7 +23,9 @@ orthographes.
 - **Automatiquement** : après l'ajout d'un jeu, la jaquette arrive toute seule, et le jeu est renommé avec son nom
   officiel (« HorizonForbiddenWest_x64 » devient « Horizon Forbidden West »).
 - **À la main** : bouton « Jaquette » (touche `C`, bouton X / Carré). Étape 1 : choisir le bon jeu dans les
-  résultats. Étape 2 : choisir l'image parmi celles proposées.
+  résultats. Étape 2 : choisir l'image parmi celles proposées. La même fenêtre s'ouvre dans la
+  [Collection](./collection.md) (C / X) ; pour un jeu PlayStation, `onPickGrid` enregistre l'image dans la copie des
+  jeux PlayStation au lieu de la bibliothèque.
 - **Sans clé SteamGridDB** : les boîtes restent d'une couleur unie (calculée à partir du nom du jeu).
 - **Clé ajoutée après les jeux** : dès qu'on enregistre la clé, les jaquettes des jeux qui n'en ont pas arrivent
   toutes seules, sans rien relancer. Que la clé soit mise avant ou après l'ajout des jeux, le résultat est le même.

@@ -63,7 +63,7 @@ function toReviews(value: unknown): SteamReviews | null {
 }
 
 /** La classification d'âge. Le nom du système (PEGI, ESRB…) se lit dans l'adresse de son logo. */
-function toAgeRating(value: unknown): AgeRating | null {
+export function toAgeRating(value: unknown): AgeRating | null {
   const rating = value as { rating?: unknown; descriptors?: unknown; image_url?: unknown; agency?: unknown } | undefined
   if (!rating || typeof rating.rating !== 'string' || !rating.rating) return null
   const image = typeof rating.image_url === 'string' ? rating.image_url : ''

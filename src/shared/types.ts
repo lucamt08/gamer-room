@@ -665,6 +665,15 @@ export interface SteamReviews {
   count: number
 }
 
+/** Une demande de classification d'âge pour un jeu de la Collection (main/collectionRatings.ts). */
+export interface CollectionRatingRequest {
+  /** Clé du jeu dans la Collection. */
+  key: string
+  /** Son nom (cherché sur Steam s'il n'a pas de numéro Steam). */
+  name: string
+  steamAppId?: number | null
+}
+
 /** Classification d'âge d'un jeu (celle du pays du joueur). */
 export interface AgeRating {
   /** Nom du système, ex. « PEGI », « ESRB », « USK ». */

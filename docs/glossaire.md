@@ -17,6 +17,11 @@ L'endroit où sont rangées les boîtes de jeux, dessiné en 3D avec [WebGL](#we
 L'espace à part (Menu → Collection) où tous les jeux sont posés sur un meuble à étages : ceux du PC et ceux joués sur
 PS4 / PS5. Voir [Collection](./fonctionnalites/collection.md). *Code : [collection/](../src/renderer/src/collection/CollectionScreen.tsx)*
 
+### PEGI
+La classification d'âge des jeux en Europe (3, 7, 12, 16, 18 ans), avec des pictogrammes pour ses raisons
+(violence, peur…). La [Collection](./fonctionnalites/collection.md) l'imprime sur les boîtes, lue sur Steam.
+*Code : [collectionRatings.ts](../src/main/collectionRatings.ts), [pegiLogos.ts](../src/renderer/src/collection/pegiLogos.ts)*
+
 ### NPSSO et tokens (PlayStation)
 Le **NPSSO** est le cookie de connexion d'un compte Sony : il ouvre tout le compte, Gamer Room ne s'en sert qu'une fois.
 Un **token** est une clé temporaire donnée en échange : celui « d'accès » (1 heure) accompagne chaque demande,

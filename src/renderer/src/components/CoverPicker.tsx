@@ -3,20 +3,27 @@
 //  2. choisir la jaquette parmi celles proposées.
 // Si le nom tapé ne donne rien (faute de frappe, nom de fichier, abréviation...), l'appli
 // essaie toute seule des orthographes corrigées et propose le nom officiel le plus probable.
+// Sert au hub (jeu de la bibliothèque) et à la Collection (jeu PlayStation : `onPickGrid` remplace l'enregistrement).
 import { forwardRef, useEffect, useState } from 'react'
 import type { Game, SgdbGame, SgdbGrid } from '@shared/types'
 import Modal from './Modal'
 
 interface Props {
-  game: Game
+  /** Le jeu : son nom sert à la recherche (son numéro, à l'enregistrement dans la bibliothèque). */
+  game: Pick<Game, 'id' | 'name'>
   /** Résultats déjà connus (recherche automatique), pour éviter de rechercher à nouveau. */
   initialResults?: SgdbGame[]
   onClose: () => void
-  onApplied: (game: Game) => void
+  onApplied: (game: Game | null) => void
+  /**
+   * Enregistre soi-même la jaquette choisie (jeu qui n'est pas dans la bibliothèque, ex. jeu PlayStation de la
+   * Collection). Sans elle : jaquette du jeu de la bibliothèque, comme dans le hub.
+   */
+  onPickGrid?: (grid: SgdbGrid, chosen: SgdbGame) => Promise<void>
 }
 
 const CoverPicker = forwardRef<HTMLDivElement, Props>(function CoverPicker(
-  { game, initialResults, onClose, onApplied },
+  { game, initialResults, onClose, onApplied, onPickGrid },
   ref
 ) {
   const [term, setTerm] = useState(game.name)
@@ -62,6 +69,11 @@ const CoverPicker = forwardRef<HTMLDivElement, Props>(function CoverPicker(
 
   const apply = (grid: SgdbGrid): Promise<void> =>
     run(async () => {
+      if (onPickGrid) {
+        await onPickGrid(grid, chosen!)
+        onApplied(null)
+        return
+      }
       let updated = await window.api.sgdbSetCover(game.id, grid.url, chosen!.id)
       if (renameGame) updated = await window.api.updateGame(game.id, { name: chosen!.name })
       onApplied(updated)
@@ -136,7 +148,7 @@ const CoverPicker = forwardRef<HTMLDivElement, Props>(function CoverPicker(
           </p>
 
           {/* Proposition de corriger aussi le nom du jeu dans la bibliothèque */}
-          {nameDiffers && grids.length > 0 && (
+          {nameDiffers && grids.length > 0 && !onPickGrid && (
             <label className="rename-option">
               <input type="checkbox" checked={renameGame} onChange={(e) => setRenameGame(e.target.checked)} />
               Renommer aussi le jeu en « {chosen.name} »
