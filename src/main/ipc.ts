@@ -19,7 +19,7 @@ import { getRadioState, playRadio, searchRadios, stopRadio } from './radio'
 import { hideYtMusic, openYtMusic, setYtMusicSlot } from './ytMusic'
 import { getMusicVolume, setMusicVolume, setTrailerAudible } from './musicVolume'
 import { watchNowPlaying } from './nowPlaying'
-import { sendMediaKey } from './windowManager'
+import { listGameControllers, sendMediaKey } from './windowManager'
 import { pressPanelButton } from './panelGamepad'
 import { getGameExtras, getGameInfo } from './gameInfo'
 import { getGameArt } from './gameArt'
@@ -152,6 +152,15 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(IPC.painted, (_event, id: number) => onPainted(id))
   ipcMain.on(IPC.padMode, (_event, on: boolean) => setPadMode(on === true))
   ipcMain.handle(IPC.getPadMode, () => getPadMode())
+  // Menu « Mes manettes » : les manettes branchées et leur vrai modèle (lu auprès de Windows, voir windowManager.ts)
+  ipcMain.handle(IPC.listControllers, () => {
+    try {
+      return listGameControllers()
+    } catch (error) {
+      console.warn('[manette] Liste des manettes impossible', error)
+      return []
+    }
+  })
   // Jeu Steam, Epic ou Riot pas installé : ouvre la fenêtre d'installation du magasin
   // Puis la vraie fenêtre du launcher s'affiche dans un panneau de Gamer Room (voir launcherEmbed.ts)
   // Le rideau couvre l'écran pendant que le launcher se met en place (on ne voit rien bouger derrière)
@@ -237,6 +246,12 @@ export function registerIpcHandlers(): void {
     if (patch.trackOutsideApp !== undefined) applyBackgroundMode()
     // Bouton Xbox / PS : on (re)donne la priorité à Gamer Room, ou on remet les réglages de Windows / Steam
     if (patch.guideButton !== undefined || patch.guideButtonPriority !== undefined) applyControllerPriority()
+    // Touches des manettes changées : toutes les fenêtres (hub, menu en jeu, rideau) les prennent tout de suite
+    if (patch.padRemap !== undefined) {
+      for (const win of BrowserWindow.getAllWindows()) {
+        if (!win.isDestroyed()) win.webContents.send(IPC.padRemapChanged, saved.padRemap)
+      }
+    }
     return saved
   })
 

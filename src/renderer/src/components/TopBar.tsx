@@ -7,7 +7,7 @@
 // À la manette, le bouton s'efface : le bouton Menu ☰ de la manette ouvre le même menu.
 
 /** Les lignes du menu, dans l'ordre (QuickMenu.tsx ; l'action de chacune est dans runTopButton, App.tsx). */
-export const TOP_BUTTONS = ['search', 'news', 'friends', 'media', 'add', 'pc', 'grid', 'manage', 'sound', 'settings'] as const
+export const TOP_BUTTONS = ['search', 'news', 'friends', 'media', 'add', 'pc', 'grid', 'manage', 'sound', 'controllers', 'settings'] as const
 export type TopButton = (typeof TOP_BUTTONS)[number]
 
 interface Props {

@@ -5,6 +5,7 @@
 // À la manette :
 //   stick / croix = choisir une touche · A = la taper · B = fermer le clavier · Start = OK
 //   X = effacer · Y = espace · RT = majuscule · LT = symboles et accents · LB / RB = déplacer le curseur
+//   manette PlayStation : la bouger vise aussi les touches (gyroscope, voir input/useGyroPointer.ts)
 // Le bouton de la manette est écrit en petit sur la touche qui fait la même chose (champ `pad`).
 // Les touches marchent aussi à la souris. Au vrai clavier, on tape directement dans le champ (Échap ferme).
 //
@@ -22,6 +23,7 @@ import {
   typeText
 } from '../input/virtualKeyboard'
 import { moveFocus } from '../input/focusNav'
+import { useGyroPointer } from '../input/useGyroPointer'
 import PadGlyph from './PadGlyph'
 import { keyAt, keyboardRows, keyCenter, type KeyboardKey, type KeyboardPage, type KeyboardShift } from '@shared/keyboardLayout'
 import ControlHints from './ControlHints'
@@ -87,6 +89,13 @@ export default function VirtualKeyboard() {
   }, [input])
 
   const rows = rowsFor(page)
+
+  // Gyroscope : le pointeur qui vise les touches quand on bouge une manette PlayStation
+  const keysRef = useRef<HTMLDivElement>(null)
+  const activeCol = Math.min(cursor.col, rows[cursor.row].length - 1)
+  const pointer = useGyroPointer(!!input, keysRef, `${cursor.row}:${activeCol}`, (row, col) =>
+    setCursor((c) => (c.row === row && c.col === col ? c : { row, col }))
+  )
 
   /** OK : on ferme le clavier, puis on envoie le formulaire ou on descend, si le champ le demande. */
   const done = (): void => {
@@ -209,7 +218,7 @@ export default function VirtualKeyboard() {
           {value.length === 0 && <span className="vkb-placeholder">{input.placeholder}</span>}
         </span>
       </div>
-      <div className="vkb-keys">
+      <div className="vkb-keys" ref={keysRef}>
         {rows.map((row, r) => (
           <div className="vkb-row" key={r}>
             {row.map((key, c) => {
@@ -220,6 +229,8 @@ export default function VirtualKeyboard() {
                   key={c}
                   type="button"
                   tabIndex={-1}
+                  data-row={r}
+                  data-col={c}
                   className={`vkb-key${active ? ' vkb-key-active' : ''}${on ? ' vkb-key-on' : ''}${key.action ? ' vkb-key-special' : ''}`}
                   style={{ flexGrow: key.width }}
                   // Le champ de texte garde le focus quand on clique sur une touche
@@ -244,6 +255,7 @@ export default function VirtualKeyboard() {
             })}
           </div>
         ))}
+        {pointer && <span className="vkb-gyro-pointer" style={{ left: pointer.x, top: pointer.y }} />}
       </div>
       {/* (les autres boutons de la manette sont dessinés en petit sur les touches) */}
       <ControlHints
