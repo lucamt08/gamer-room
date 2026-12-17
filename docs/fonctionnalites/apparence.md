@@ -267,7 +267,9 @@ fenêtres de l'appli (le menu en jeu est une autre fenêtre) :
 
 Quelques éléments ont été ajoutés pour cette allure, cachés dans les autres DA : l'horloge et le mot « Menu »
 séparé de ☰ (`TopBar.tsx`), la flèche « retour » des fenêtres (`Modal.tsx`), le remplissage des curseurs
-(`--fill`, `SettingSlider.tsx`). La police **Unbounded** (licence libre OFL, voir `unbounded-OFL.txt` à côté
+(`--fill`, `SettingSlider.tsx`), le **Lecteur** de musique en panneau en haut à droite (`.media-widget`), teinté
+par les couleurs de la pochette qui joue (`.media-tinted` change `--accent` et `--glass-rgb` pour lui seul,
+couleurs calculées par `coverTint.ts`, voir [Musique et vocal](./musique-et-vocal.md)). La police **Unbounded** (licence libre OFL, voir `unbounded-OFL.txt` à côté
 d'elle) est une police « variable » : un seul fichier pour toutes les épaisseurs.
 
 ## Pièges et choses à savoir

@@ -180,6 +180,11 @@ par Gamer Room allait dans Chrome et la page du jeu dans Edge.
 Limite connue : un onglet resté au premier plan dans le navigateur et qui change de titre tout seul pendant un
 lancement (une vidéo qui passe à la suivante, un compteur de mails) est montré à tort ; B ramène au chargement.
 
+Exception : le panneau de **Spotify et Apple Music sur le web** (`noSummons`, [Musique et
+vocal](./musique-et-vocal.md)) n'emprunte JAMAIS de fenêtre appelée : il sait déjà laquelle il attend (celle du
+navigateur à part que Gamer Room vient de démarrer). Le jour où on l'a essayé avec le navigateur du joueur, le
+panneau a pris la fenêtre de Claude, qui avait la main à ce moment-là.
+
 ### Un launcher qui se ferme pour se mettre à jour
 
 Un launcher qui se met à jour **ferme sa fenêtre, s'arrête et redémarre**. Avant, le panneau voyait « plus de

@@ -1449,6 +1449,7 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
           onClose={() => setModal(null)}
           onMessage={(text) => showToast(text)}
           actionRef={mediaActionRef}
+          onOpenAccounts={() => setModal({ kind: 'settings', tab: 'accounts' })}
         />
       )}
       {modal?.kind === 'news' && (

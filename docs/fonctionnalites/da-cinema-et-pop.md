@@ -125,7 +125,7 @@ Paramètres, « Modifier le jeu », Rechercher, Sortie du son… prennent l'allu
 **Tout le reste suit aussi la DA**, avec les mêmes idées : le **menu en jeu** (et sa page « Partie vocale »), le
 **menu rapide** de la manette, la **vitrine d'une fenêtre d'un autre programme** (son cadre, sa bande de titre, ses
 tuiles), le **cadre de la manette** dans cette fenêtre, le **clavier virtuel**, la carte et la notification de la
-partie vocale. En Cinéma, ce qui est choisi devient clair ; en Pop, il est entouré d'un cadre de couleur détaché.
+partie vocale, le **Lecteur** de musique (pochette, boutons, playlists) et les cartes de Paramètres → **Comptes**. En Cinéma, ce qui est choisi devient clair ; en Pop, il est entouré d'un cadre de couleur détaché.
 
 ## Les commandes
 

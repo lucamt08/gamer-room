@@ -40,6 +40,8 @@ src/main/          Processus principal (Node). Un fichier = une responsabilité.
   gamepads.ts        Manettes lues par le main : Xbox, PlayStation en HID (padRelay.ts : les PS envoyées à
                      l'interface ; padMotion.ts : leur gyroscope)
   audioDevices.ts    Son de Windows (COM via koffi) : volume, sorties (hub + menu en jeu)
+  webPlayers.ts      Spotify / Apple Music sur le web : navigateur à part de Gamer Room (cdpPipe.ts : sa télécommande ;
+                     appleMusicWeb.ts : MusicKit dans la page ; spotify/ : l'API Spotify, inactive pour l'instant)
   cancelGuard.ts     Après « Annuler » : ferme le jeu si un magasin le démarre quand même (60 s)
   knownLaunchers.ts  Les .exe des launchers et des anti-triche (jamais « le jeu »)
   testProfile.ts, testBridge.ts  Robot testeur : profil à part et prise de test (seulement par lancer-appli.cmd)
@@ -362,6 +364,11 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   Bash / PowerShell / preview. Claude du Microsoft Store redirige %APPDATA% de ses outils vers une copie cachée
   (`%LOCALAPPDATA%\Packages\Claude_…\LocalCache\Roaming`) : deux bibliothèques différentes. Ses outils LISENT aussi la
   copie : pour les vraies données, lire depuis l'onglet Terminal (`docs/vue-d-ensemble.md`, « Où sont rangées les données »).
+- **Spotify / Apple Music sur le web** (`webPlayers.ts`, `docs/decisions/0037-…`) : TOUJOURS le navigateur à part
+  de Gamer Room (profil `userData/lecteur-web`), jamais celui du joueur (curseur Musique = tout son navigateur ;
+  panneau qui prenait la fenêtre de Claude : `noSummons`). Piloté par TUYAU seulement (`--remote-debugging-pipe`),
+  jamais un port. Il reste éveillé derrière le hub (options `--disable-background…`, sinon la page ne répond plus).
+  Jamais les jetons internes du site de Spotify. Le bouton de la barre des tâches est retiré (`removeTaskbarButton`).
 - **Amis et partie vocale** (`main/social/`, `docs/decisions/0020-…`) : pas de serveur à nous. Messages chiffrés et
   éphémères par des relais Nostr publics ; voix en direct (WebRTC) dans une fenêtre CACHÉE à part (`#voice`), la seule
   où le micro est autorisé (partition `voice`). La clé secrète (`social-identity.json`) ne quitte JAMAIS le PC. On
