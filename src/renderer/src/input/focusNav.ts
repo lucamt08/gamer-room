@@ -11,7 +11,8 @@
 //  - liste déroulante      : gauche / droite (ou A) passent au choix précédent / suivant ;
 //  - champ de texte        : A ouvre le clavier virtuel (voir virtualKeyboard.ts) ;
 //  - bouton, case à cocher : A clique dessus.
-// LB / RB changent d'onglet (fenêtre Paramètres).
+// LB / RB changent d'onglet. (La fenêtre Paramètres a sa propre navigation, qui s'appuie sur celle-ci :
+// components/SettingsPanel.tsx.)
 
 import type { NavAction } from './actions'
 import { isTextField, openVirtualKeyboard } from './virtualKeyboard'
@@ -83,12 +84,14 @@ function nearest(items: HTMLElement[], from: HTMLElement, direction: Direction):
 /**
  * Déplace le focus dans une direction à partir de `from`. Renvoie false si rien n'a bougé.
  * (Aussi utilisé par le clavier virtuel : « OK » sur la recherche descend dans les résultats.)
+ * `lineFallback` : rien à gauche / à droite sur la même ligne = élément précédent / suivant. Sans (Paramètres),
+ * gauche au bord renvoie false : la fenêtre revient alors d'un cran (SettingsPanel.tsx).
  */
-export function moveFocus(root: HTMLElement, from: HTMLElement, direction: Direction): boolean {
+export function moveFocus(root: HTMLElement, from: HTMLElement, direction: Direction, lineFallback = true): boolean {
   const items = focusables(root)
   let next = nearest(items, from, direction)
   // Rien sur la même ligne : gauche / droite = élément précédent / suivant (comme avant)
-  if (!next && (direction === 'left' || direction === 'right')) {
+  if (!next && lineFallback && (direction === 'left' || direction === 'right')) {
     const index = items.indexOf(from)
     next = items[index + (direction === 'right' ? 1 : -1)] ?? null
   }

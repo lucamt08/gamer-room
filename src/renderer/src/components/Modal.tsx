@@ -38,6 +38,9 @@ const Modal = forwardRef<HTMLDivElement, Props>(function Modal({ title, onClose,
   // la croix de fermeture seulement s'il n'y a rien d'autre
   useEffect(() => {
     const root = boxRef.current
+    // (le contenu a déjà choisi où mettre le focus, ex. Paramètres → une rubrique : on n'y touche pas. Utile aussi en
+    // développement, où React lance cet effet deux fois de suite)
+    if (root && document.activeElement instanceof HTMLElement && root.contains(document.activeElement)) return
     const first =
       root?.querySelector<HTMLElement>('.modal-body :is(input, button, select):not([disabled])') ??
       root?.querySelector<HTMLElement>('button')

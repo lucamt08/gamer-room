@@ -186,7 +186,7 @@ export function closeRadioPlayer(): void {
   player = null
 }
 
-/** Volume de la radio (0 à 1), réglé par musicVolume.ts (curseur Musique et baisse automatique). */
+/** Volume de la radio (0 à 1), réglé par musicVolume.ts (curseur Musique, baissé pendant une bande-annonce). */
 let radioVolume = 1
 
 export function setRadioVolume(level: number): void {

@@ -2,7 +2,7 @@
 
 **Mots-clés :** direction artistique, DA, thème, couleurs, palette, fond, lampe à lave, lave, gouttes, shader,
 raymarching, verre, flou, glass, blur, frosted, police, Outfit, Unbounded, boutons, animations, menus qui grandissent, ressort,
-fond animé, ralenti, fixe, performances, carte graphique, bulles, ondes, rubans, fils, encre, fluide, aurore,
+fond animé, ralenti, fixe, performances, couleurs du jeu, fond aux couleurs de la jaquette, carte graphique, bulles, ondes, rubans, fils, encre, fluide, aurore,
 aurore boréale, cosmos, étoiles, nébuleuse, espace, lucioles, bokeh, changer de fond, maquette, volet, plein écran,
 versions au choix, fenêtres qui montent, horloge
 
@@ -22,6 +22,7 @@ versions au choix, fenêtres qui montent, horloge
 [backgrounds.ts](../../src/shared/backgrounds.ts) ·
 [look.ts](../../src/renderer/src/theme/look.ts) ·
 [coverColor.ts](../../src/renderer/src/lava/coverColor.ts) ·
+[coverPalette.ts](../../src/renderer/src/lava/coverPalette.ts) ·
 [lavaLink.ts](../../src/renderer/src/lava/lavaLink.ts) ·
 [FilmGrain.tsx](../../src/renderer/src/lava/FilmGrain.tsx) ·
 [morph.ts](../../src/renderer/src/components/morph.ts) ·
@@ -61,7 +62,10 @@ lave en 3D**, des fenêtres et des menus en **verre** à travers lesquels on voi
   le bas de la paroi, et dehors, à travers le verre, on devine quelques lumières floues très faibles. Le liquide est doucement éclairé par l'ampoule, et de minuscules
   particules y montent.
 - **La lave réagit doucement**, sans jamais casser le calme :
-  - elle prend une légère teinte de la jaquette du jeu choisi ;
+  - dans la DA principale, elle prend **les couleurs de la jaquette du jeu choisi** (une fois arrêté dessus, en
+    glissant doucement ; la palette garde sa luminosité, voir
+    [Le carrousel et le fond du hub](./carrousel-et-fond.md#le-fond-anime-aux-couleurs-du-jeu)). Sans jeu choisi, ce
+    sont les couleurs de la palette ;
   - derrière la carte du jeu choisi, le liquide s'éclaire aux couleurs de sa jaquette, et les gouttes qui passent
     par là prennent cette couleur : c'est la « lueur » du carrousel, faite par la lave elle-même. En retour, la
     lave éclaire les cartes (voir [L'étagère 3D](./etagere-3d.md#l-etagere-et-la-lave-ne-font-qu-une-image)) ;
@@ -84,28 +88,28 @@ lave en 3D**, des fenêtres et des menus en **verre** à travers lesquels on voi
     onglets des bibliothèques aussi, celui affiché souligné ;
   - à la manette, l'élément choisi **grandit** un peu (au lieu d'un anneau) ;
   - les **légendes des touches** petites et pâles ;
-  - les **fenêtres** : une flèche « retour » à gauche, le titre au milieu, les onglets en **colonne** à gauche
-    (celui ouvert éclairé de la palette), les boutons « Annuler / Enregistrer » collés en bas ; les cases à cocher
-    deviennent des **interrupteurs en relief**, les curseurs se remplissent de la couleur de la palette.
+  - les **fenêtres** : une flèche « retour » à gauche, le titre au milieu, les rubriques en **colonne** à gauche
+    (celle ouverte éclairée de la palette), une ligne par réglage (voir [Paramètres](./parametres.md)) ; les cases à
+    cocher deviennent des **interrupteurs en relief**, les curseurs se remplissent de la couleur de la palette.
 - **Paramètres → Apparence** :
   - le **style du hub** : « Gamer Room (original) » (étagère 3D, lampe à lave), « Nouvelle DA (test) » (accueil
     de console, fond dégradé sans lave, voir [L'accueil](./accueil.md)), « Cinéma (test) » ou « Pop (test) » (voir
-    [Les DA « Cinéma » et « Pop »](./da-cinema-et-pop.md)). Le hub se recharge à l'enregistrement ;
-  - la **palette** (Braise, Aurore, Ambre, Ardoise), visible tout de suite et gardée avec « Enregistrer » ;
+    [Les DA « Cinéma » et « Pop »](./da-cinema-et-pop.md)). Le hub se recharge quand on ferme les Paramètres ;
+  - avec la DA d'origine, le **carrousel** (en 3D ou à plat, sa place) et ce qu'il y a **derrière lui** : voir
+    [Le carrousel et le fond du hub](./carrousel-et-fond.md) ;
+  - la **palette** (Braise, Aurore, Ambre, Ardoise) ;
   - avec la DA d'origine, le **fond animé**, en cartes avec un aperçu : « Lampe à lave » (celui du départ),
     « Bulles », « Ondes », « Encre », « Aurore », « Cosmos » ou « Lucioles » (voir
-    [Plusieurs fonds animés](#plusieurs-fonds-animes)). Visible tout de suite, gardé avec « Enregistrer »
-    (réglage `classicBackground`) ;
+    [Plusieurs fonds animés](#plusieurs-fonds-animes)), réglage `classicBackground` ;
   - le **mouvement du fond** : Animé, Ralenti, ou Fixe (une image immobile, pour les PC moins puissants). Dans la
     DA « Cinéma », ce réglage règle les poussières de lumière ;
   - avec la DA d'origine, les **versions au choix** (Isaac en a gardé deux pour certaines parties dans la
     maquette) : « **Forme des fenêtres** » = Volet sur le côté (toute la hauteur, à droite) ou Plein écran (comme
     les réglages d'une console), réglage `classicWindowForm` ; « **Menu en jeu** » = Grosses lettres ou Rail d'icônes
-    (voir [Bouton Xbox / PS et menu en jeu](./bouton-xbox-ps-et-menu-en-jeu.md)), réglage `classicOverlayLayout`.
-    Visibles tout de suite, gardées avec « Enregistrer » ;
+    (voir [Bouton Xbox / PS et menu en jeu](./bouton-xbox-ps-et-menu-en-jeu.md)), réglage `classicOverlayLayout` ;
   - avec la DA d'origine, une case **Grain** (cochée au départ) : un grain très léger et des coins d'écran un peu
-    assombris par-dessus la lave et les jeux, visible tout de suite et gardé avec « Enregistrer » (réglage
-    `filmGrain`, voir [L'étagère 3D](./etagere-3d.md)).
+    assombris par-dessus la lave et les jeux (réglage `filmGrain`, voir [L'étagère 3D](./etagere-3d.md)).
+  - Tout se voit **tout de suite** et s'enregistre tout seul (sauf le style du hub, qui attend la fermeture).
 - Les polices **Outfit** et **Unbounded** sont rangées dans l'appli (elles marchent sans Internet).
 
 ## Comment ça marche
@@ -128,7 +132,8 @@ lave en 3D**, des fenêtres et des menus en **verre** à travers lesquels on voi
 | [cosmosShader.ts](../../src/renderer/src/lava/cosmosShader.ts) | Le dessin « Cosmos » : une nébuleuse et des étoiles qui approchent |
 | [firefliesShader.ts](../../src/renderer/src/lava/firefliesShader.ts) | Le dessin « Lucioles » : des points de lumière flous qui flottent |
 | [look.ts](../../src/renderer/src/theme/look.ts) | Retient le fond choisi et prévient le rideau (une autre fenêtre) |
-| [coverColor.ts](../../src/renderer/src/lava/coverColor.ts) | La couleur dominante d'une jaquette (pour teinter la lave) |
+| [coverColor.ts](../../src/renderer/src/lava/coverColor.ts) | La couleur dominante d'une jaquette (lueur derrière la carte, lancement) |
+| [coverPalette.ts](../../src/renderer/src/lava/coverPalette.ts) | Les 4 couleurs principales d'une jaquette : le fond animé prend celles du jeu choisi |
 | [lavaLink.ts](../../src/renderer/src/lava/lavaLink.ts) | Le lien avec l'étagère : la lave lui donne une petite photo d'elle-même et son horloge, l'étagère lui dit où est la carte du jeu choisi |
 | [morph.ts](../../src/renderer/src/components/morph.ts) | Les fenêtres qui montent du bas (DA principale) ou naissent de leur bouton (DA de test) |
 | [da-classic.css](../../src/renderer/src/theme/da-classic.css) | L'allure de la maquette pour la DA principale : titres, boutons, fenêtres en volet ou plein écran, menu en jeu, vitrine |

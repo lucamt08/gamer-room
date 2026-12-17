@@ -70,6 +70,31 @@ l'API Spotify, inactif tant que l'appli Gamer Room n'est pas inscrite chez Spoti
 La grande image en largeur d'un jeu (celle du haut de sa page dans la bibliothèque Steam), et son titre dessiné sur
 fond transparent. L'accueil les met en fond et en haut à gauche. *Code : [gameArt.ts](../src/main/gameArt.ts)*
 
+### Image animée (« hero » animé)
+Une grande image de jeu qui bouge vraiment (un fichier WEBP ou APNG animé, pas une vidéo), faite par la communauté
+de SteamGridDB. Gamer Room peut la mettre derrière le carrousel. Voir
+[Le carrousel et le fond du hub](./fonctionnalites/carrousel-et-fond.md). *Code :
+[animatedHero.ts](../src/main/animatedHero.ts)*
+
+### Extrait de vidéo (image animée)
+Une « image animée » de SteamGridDB qui est en fait un morceau de vidéo du jeu : la caméra bouge, les plans changent.
+Gamer Room le repère (un gros saut d'une image à l'autre) et garde l'image fixe à sa place. *Code :
+[animationCheck.ts](../src/renderer/src/components/animationCheck.ts)*
+
+### Retrait (du fond)
+Quand on fait défiler les jeux, l'image derrière le carrousel s'assombrit un peu et attend : l'image du nouveau jeu
+n'arrive qu'une fois qu'on s'est arrêté. Ça évite que tout l'écran clignote. *Code :
+[HubBackdrop.tsx](../src/renderer/src/components/HubBackdrop.tsx)*
+
+### K-moyennes (k-means)
+Une façon de trouver les couleurs principales d'une image : on range ses pixels en quelques groupes (ici 4) de
+couleurs voisines, puis on garde la couleur au centre de chaque groupe. Le fond animé prend ainsi les couleurs de la
+jaquette du jeu choisi. *Code : [coverPalette.ts](../src/renderer/src/lava/coverPalette.ts)*
+
+### Enregistrement automatique
+Dans les Paramètres, il n'y a pas de bouton « Enregistrer » : chaque changement est envoyé tout seul, juste après
+(un champ de texte : quand on arrête d'écrire). Voir [Paramètres](./fonctionnalites/parametres.md#enregistre-tout-seul).
+
 ### Mur de jaquettes (vue d'ensemble)
 L'étagère « dézoomée » : toutes les boîtes rangées en grille, avec une colonne de lettres A → Z.
 Voir [Mur de jaquettes](./fonctionnalites/mur-de-jaquettes.md).

@@ -43,6 +43,7 @@ const FRAGMENT = /* glsl */ `
   uniform float uLight;     // lumière reçue par cette carte (0 à 1)
   uniform float uHaze;      // brume sur cette carte (0 = aucune)
   uniform float uSide;      // carte tournée, sur le côté (0 = de face) : son verre reflète davantage
+  uniform float uFade;      // carte qui s'efface (bout du carrousel, places sur le côté : carouselLayout.ts) : 1 = là
   varying vec2 vUv;
 
   // Couleur de la lave autour d'un point de la photo (moyenne de 5 points : plus \`spread\` est grand, plus c'est flou)
@@ -83,7 +84,7 @@ const FRAGMENT = /* glsl */ `
     light *= uLight;
 
     // La lumière s'AJOUTE à la carte ; la brume, elle, la recouvre de la couleur de la lave
-    gl_FragColor = vec4((light + around * uHaze) * inside, uHaze * inside);
+    gl_FragColor = vec4((light + around * uHaze) * inside, uHaze * inside) * uFade;
   }`
 
 export class CardLight {
@@ -115,7 +116,7 @@ export class CardLight {
       blending: CustomBlending,
       blendSrc: OneFactor,
       blendDst: OneMinusSrcAlphaFactor,
-      uniforms: { ...this.shared, uLight: { value: 1 }, uHaze: { value: 0 }, uSide: { value: 0 } },
+      uniforms: { ...this.shared, uLight: { value: 1 }, uHaze: { value: 0 }, uSide: { value: 0 }, uFade: { value: 1 } },
       vertexShader: VERTEX,
       fragmentShader: FRAGMENT
     })

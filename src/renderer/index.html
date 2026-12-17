@@ -9,10 +9,12 @@
       (aperçus SteamGridDB).
       Vidéos : seulement les bandes-annonces de Steam (*.steamstatic.com). hls.js
       télécharge leurs morceaux (connect-src) et les donne à la vidéo (media-src blob:).
+      connect-src cover: : l'interface relit une image animée de SteamGridDB, relayée par le main
+      (cover://sgdb/…), pour voir si c'est un extrait de vidéo (components/animationCheck.ts).
     -->
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: cover: https:; media-src 'self' blob: https://*.steamstatic.com; connect-src 'self' https://*.steamstatic.com"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: cover: https:; media-src 'self' blob: https://*.steamstatic.com; connect-src 'self' cover: https://*.steamstatic.com"
     />
   </head>
   <body>

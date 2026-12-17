@@ -20,6 +20,7 @@ import {
   WHEEL_FLICK_SPEED
 } from '../input/useMomentum'
 import { ShelfScene } from '../shelf3d/ShelfScene'
+import { isFreePlace, TODAY_PLACEMENT, type Placement } from '../shelf3d/carouselLayout'
 import { registerStageRect } from '../shelf3d/stageRect'
 import { handoffShelf } from '../shelf3d/handoffMeasure'
 import { registerHandoffShelf } from './coverHandoff'
@@ -71,6 +72,23 @@ interface Props {
   dimmed?: boolean
   /** Avant-lancement (A sur le carrousel) : la carte du jeu se décale à gauche, les autres s'écartent (ShelfScene.setStaged). */
   staged?: boolean
+  /**
+   * Style (3D / à plat) et place du carrousel (Paramètres → Apparence, shelf3d/carouselLayout.ts). Au milieu, en grand :
+   * le dessin occupe la zone des cartes, comme au début ; les autres places : tout l'écran (carouselPlaces.css).
+   */
+  placement?: Placement
+}
+
+/**
+ * Bas de la barre du haut et des onglets des bibliothèques (px, depuis le haut de la fenêtre) : le carrousel d'une
+ * place du haut, et le mur de jaquettes d'une place libre, commencent dessous. (Mesuré sans les transformations CSS
+ * du hub : fenêtre ouverte, étages.)
+ */
+function topInset(): number {
+  const bars = ['.library-tabs', '.topbar']
+    .map((selector) => document.querySelector<HTMLElement>(selector))
+    .filter((el): el is HTMLElement => !!el)
+  return Math.max(0, ...bars.map((el) => el.offsetTop + el.offsetHeight))
 }
 
 const Shelf = forwardRef<HTMLDivElement, Props>(function Shelf(
@@ -94,7 +112,8 @@ const Shelf = forwardRef<HTMLDivElement, Props>(function Shelf(
     onGridColumns,
     entrance,
     dimmed = false,
-    staged = false
+    staged = false,
+    placement = TODAY_PLACEMENT
   },
   ref
 ) {
@@ -112,6 +131,10 @@ const Shelf = forwardRef<HTMLDivElement, Props>(function Shelf(
   // (gardé dans une ref : la fonction de redimensionnement ci-dessous est créée une seule fois)
   const columnsChanged = useRef(onGridColumns)
   columnsChanged.current = onGridColumns
+  // (style et place du carrousel, lus par la mise à la taille ci-dessous)
+  const placementRef = useRef(placement)
+  placementRef.current = placement
+  const resizeRef = useRef<() => void>(() => {})
 
   // Création de la scène 3D, et mise à la bonne taille quand la fenêtre change
   useEffect(() => {
@@ -131,14 +154,26 @@ const Shelf = forwardRef<HTMLDivElement, Props>(function Shelf(
       const boxWidth = probe.current?.offsetWidth ?? 200
       const boxHeight = boxWidth * 1.5
       const stageHeight = boxHeight * 1.32 + 24
-      // Le canvas dépasse sous l'étagère (place pour l'ombre), et AU-DESSUS (TOP_ROOM) : sinon la lueur et l'ombre
-      // de la carte du centre étaient coupées net en haut, une ligne droite bien visible sur la lave
-      const height = TOP_ROOM + stageHeight + boxHeight * 0.6
-      canvas.current!.style.height = `${height}px`
-      canvas.current!.style.top = `${-TOP_ROOM}px`
-      shelf.setSize(stage.current!.clientWidth, height, stageHeight, boxWidth, TOP_ROOM)
+      const inset = topInset()
+      shelf.setPlacement(placementRef.current, inset)
+      if (isFreePlace(placementRef.current)) {
+        // Autre place que celle du début : le canvas couvre tout l'écran (la zone des cartes aussi, carouselPlaces.css),
+        // et les cartes sont posées par carouselLayout.ts. Le mur de jaquettes commence sous les onglets.
+        const height = Math.max(1, stage.current!.clientHeight)
+        canvas.current!.style.height = `${height}px`
+        canvas.current!.style.top = '0px'
+        shelf.setSize(stage.current!.clientWidth, height, stageHeight, boxWidth, inset + 12, true)
+      } else {
+        // Le canvas dépasse sous l'étagère (place pour l'ombre), et AU-DESSUS (TOP_ROOM) : sinon la lueur et l'ombre
+        // de la carte du centre étaient coupées net en haut, une ligne droite bien visible sur la lave
+        const height = TOP_ROOM + stageHeight + boxHeight * 0.6
+        canvas.current!.style.height = `${height}px`
+        canvas.current!.style.top = `${-TOP_ROOM}px`
+        shelf.setSize(stage.current!.clientWidth, height, stageHeight, boxWidth, TOP_ROOM)
+      }
       columnsChanged.current(shelf.gridColumns)
     }
+    resizeRef.current = resize
     resize()
     // L'avant-lancement pose les infos du jeu juste à côté de la carte (LaunchStage.tsx)
     const stopStage = registerStageRect(() => shelf.stageTargetRect())
@@ -160,6 +195,11 @@ const Shelf = forwardRef<HTMLDivElement, Props>(function Shelf(
       scene.current = null
     }
   }, [empty])
+
+  // Autre style ou autre place (Paramètres → Apparence) : la scène se remet à la bonne taille et pose ses cartes
+  useEffect(() => {
+    resizeRef.current()
+  }, [placement.style, placement.place])
 
   // Hub au premier plan ? Sinon (derrière un jeu pendant la partie, autre fenêtre devant), la scène arrête
   // de se dessiner : elle ne prend plus rien à la carte graphique (voir ShelfScene.setActive)

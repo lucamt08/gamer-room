@@ -166,13 +166,13 @@ kbd {
     transform: translateY(10px);
   }
 }
-html.launch-return .app > :not(.lava-background):not(.shelf-scroll) {
+html.launch-return .app > :not(.lava-background):not(.shelf-scroll):not(.hub-backdrop) {
   animation: launch-return-in 0.6s var(--ease-soft) 0.2s backwards;
 }
 
 /* « Reprendre le jeu » : l'interface s'efface en miroir de son retour (fondu et léger glissement, sans flou) pendant
    que les cartes repartent (ShelfScene, départ « miroir ») */
-html.resume-out .app > :not(.lava-background):not(.shelf-scroll) {
+html.resume-out .app > :not(.lava-background):not(.shelf-scroll):not(.hub-backdrop) {
   transition:
     opacity 0.5s ease-in,
     transform 0.5s ease-in;
@@ -181,7 +181,7 @@ html.resume-out .app > :not(.lava-background):not(.shelf-scroll) {
   pointer-events: none;
 }
 
-html.launching .app > :not(.lava-background):not(.shelf-scroll) {
+html.launching .app > :not(.lava-background):not(.shelf-scroll):not(.hub-backdrop) {
   transition:
     opacity 0.7s var(--ease-soft),
     filter 0.7s var(--ease-soft),

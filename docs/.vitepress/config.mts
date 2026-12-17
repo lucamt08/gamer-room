@@ -91,6 +91,7 @@ export default withMermaid(
             { text: "L'accueil : jeux récents et sections", link: '/fonctionnalites/accueil' },
             { text: 'Les DA « Cinéma » et « Pop »', link: '/fonctionnalites/da-cinema-et-pop' },
             { text: "L'étagère 3D", link: '/fonctionnalites/etagere-3d' },
+            { text: 'Le carrousel et le fond du hub', link: '/fonctionnalites/carrousel-et-fond' },
             { text: 'Apparence : lampe à lave, verre, palettes', link: '/fonctionnalites/apparence' },
             { text: 'Bibliothèques (onglets)', link: '/fonctionnalites/bibliotheques' },
             { text: 'Mur de jaquettes', link: '/fonctionnalites/mur-de-jaquettes' },
@@ -175,6 +176,8 @@ export default withMermaid(
             { text: '0035 · Le hub en croix', link: '/decisions/0035-hub-en-croix' },
             { text: '0036 · Les fenêtres montent du bas', link: '/decisions/0036-fenetres-qui-montent-du-bas' },
             { text: '0037 · La musique sur le web', link: '/decisions/0037-musique-sur-le-web-dans-un-navigateur-a-part' },
+            { text: '0038 · Paramètres sans « Enregistrer »', link: '/decisions/0038-parametres-sans-bouton-enregistrer' },
+            { text: '0039 · Le fond en retrait', link: '/decisions/0039-fond-du-hub-en-retrait' },
             { text: 'Modèle de fiche', link: '/decisions/modele' }
           ]
         },

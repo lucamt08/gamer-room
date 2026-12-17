@@ -87,7 +87,7 @@ qu'on voit quand on lance ou qu'on quitte un jeu.
 
 Dans **Paramètres → Apparence**, sous « Style du hub », une rangée de cartes propose les fonds de la DA choisie
 (chaque carte en montre un petit aperçu). Le fond change **tout de suite** derrière la fenêtre, pour le voir en
-vrai ; il n'est gardé qu'avec « Enregistrer ».
+vrai, et il est enregistré tout seul (voir [Paramètres](./parametres.md#enregistre-tout-seul)).
 
 | DA | Fonds |
 | --- | --- |
@@ -218,7 +218,7 @@ Tous les boutons de l'accueil sont donc atteignables à la manette : aucun n'est
 - **Le fond blanc de Pop garde des fenêtres sombres** : tout Gamer Room est dessiné pour du sombre (plus de 130
   blancs écrits en dur dans `styles.css`). Un vrai thème clair serait un chantier à part.
 - **Le fond se voit tout de suite dans les Paramètres**, comme la palette : on choisit en regardant le vrai hub, pas
-  une vignette. Changer de DA, par contre, recharge le hub : seulement à « Enregistrer ».
+  une vignette. Changer de DA, par contre, recharge le hub : seulement quand on ferme les Paramètres.
 
 ## Pièges et limites
 

@@ -2,6 +2,7 @@
 // Si tu ajoutes un champ à un jeu ou aux paramètres, c'est ici qu'il faut le déclarer.
 
 import type { ClassicBackground } from './backgrounds'
+import type { CarouselPlace, CarouselStyle, HubBackdrop } from './carousel'
 
 /** Un jeu (ou programme) de la bibliothèque. */
 export interface Game {
@@ -414,6 +415,19 @@ export interface Settings {
    */
   classicBackground: ClassicBackground
   /**
+   * DA principale : le carrousel en 3D ('3d', cartes tournées et en profondeur, comme au début) ou à plat ('flat').
+   * Voir shared/carousel.ts.
+   */
+  carouselStyle: CarouselStyle
+  /** DA principale : la place du carrousel ('center' = au milieu, en grand, comme au début). Voir shared/carousel.ts. */
+  carouselPlace: CarouselPlace
+  /**
+   * DA principale : le fond derrière le carrousel. 'motion' = le fond animé ci-dessus ; les autres montrent le jeu
+   * choisi ('animated' image animée SteamGridDB, 'trailer' bande-annonce Steam, 'image' sa grande image, 'blurred' sa
+   * jaquette floutée). Voir shared/carousel.ts et renderer components/HubBackdrop.tsx.
+   */
+  hubBackdrop: HubBackdrop
+  /**
    * DA principale : la forme des fenêtres (Paramètres, Modifier, Jeux de ce PC…), au choix (Paramètres → Apparence,
    * « Versions au choix »). 'side' = un volet collé à droite, sur toute la hauteur de l'écran ; 'full' = tout
    * l'écran, comme les réglages d'une console. (Styles : renderer theme/da-classic.css.)
@@ -765,6 +779,16 @@ export interface GameNews {
 export interface GameArt {
   hero: string | null
   logo: string | null
+}
+
+/**
+ * Une image animée SteamGridDB possible pour le fond du hub (main/animatedHero.ts). `calm` : déjà regardée par
+ * l'interface (true = une vraie image animée ; les extraits de vidéo ne sont jamais proposés) ; absent = pas encore
+ * regardée (components/animationCheck.ts le fait, puis le dit au main).
+ */
+export interface AnimatedHeroCandidate {
+  url: string
+  calm?: boolean
 }
 
 /** Ce que le panneau de détails affiche en plus des infos du PC. */

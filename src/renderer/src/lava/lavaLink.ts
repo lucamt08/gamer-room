@@ -29,6 +29,12 @@ export const lavaLink = {
   timeAt: -Infinity,
   /** La lave est-elle dessinée (carte graphique capable) ? Sinon l'étagère garde son ancienne lueur. */
   drawn: false,
+  /**
+   * La lave est-elle CACHÉE par une image du jeu (fond « Image animée », « Bande-annonce »… : components/HubBackdrop.tsx) ?
+   * Alors elle est en pause : c'est le fond qui remplit `light` (la photo de son image), et l'étagère refait sa lueur
+   * elle-même (l'image floue de la jaquette, comme sans lave).
+   */
+  covered: false,
 
   /** Nombre d'étagères à l'écran qui veulent la photo (0 : la lave ne la prend pas, ex. dans le rideau). */
   listeners: 0,

@@ -1,0 +1,332 @@
+/* Fenêtre « Paramètres » (SettingsPanel.tsx) : les rubriques à gauche, les réglages à droite (une ligne chacun, qui
+   s'ouvre sur sa page). Sa taille est FIXE : rien ne la fait grandir ou rétrécir quand on change de rubrique ou de
+   page, c'est le contenu qui défile. Couleurs : celles de la palette. Allures Cinéma et Pop : theme/da-windows.css. */
+
+.modal.settings-modal {
+  width: min(1040px, 94vw);
+  height: min(760px, 88vh);
+}
+
+.settings-modal .modal-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-bottom: 16px;
+}
+
+.settings-layout {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(170px, 230px) 1fr;
+  gap: 26px;
+}
+
+/* ---------- Les rubriques ---------- */
+
+.settings-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-right: 18px;
+  border-right: 1px solid color-mix(in srgb, var(--text) 10%, transparent);
+}
+
+.settings-nav-item {
+  position: relative;
+  padding: 11px 16px 11px 20px;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 15px;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background 0.3s var(--ease-soft),
+    color 0.3s var(--ease-soft),
+    box-shadow 0.3s var(--ease-soft);
+}
+.settings-nav-item:hover {
+  color: var(--text);
+  background: color-mix(in srgb, var(--text) 5%, transparent);
+}
+/* La rubrique affichée : plus claire, avec un petit trait de la couleur de la palette */
+.settings-nav-item.is-current {
+  color: var(--text);
+  background: color-mix(in srgb, var(--text) 9%, transparent);
+}
+.settings-nav-item::before {
+  content: '';
+  position: absolute;
+  left: 7px;
+  top: 32%;
+  bottom: 32%;
+  width: 3px;
+  border-radius: 3px;
+  background: var(--accent);
+  opacity: 0;
+  transition: opacity 0.3s var(--ease-soft);
+}
+.settings-nav-item.is-current::before {
+  opacity: 1;
+}
+/* Choisie au clavier / à la manette : un anneau de la couleur de la palette */
+.settings-nav-item:focus-visible {
+  outline: none;
+  color: var(--text);
+  box-shadow:
+    inset 0 0 0 1.5px rgba(var(--accent-rgb), 0.9),
+    0 0 18px rgba(var(--accent-rgb), 0.22);
+}
+
+/* ---------- La liste et les pages ---------- */
+
+.settings-content {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 3px 10px 14px 3px;
+}
+/* Le nouveau contenu glisse du bon côté : vers la gauche en entrant dans une page, vers la droite en en revenant */
+.settings-motion-in > * {
+  animation: settings-in 0.32s var(--ease-soft) backwards;
+}
+.settings-motion-out > * {
+  animation: settings-back 0.32s var(--ease-soft) backwards;
+}
+@keyframes settings-in {
+  from {
+    opacity: 0;
+    transform: translateX(18px);
+  }
+}
+@keyframes settings-back {
+  from {
+    opacity: 0;
+    transform: translateX(-18px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .settings-motion-in > *,
+  .settings-motion-out > * {
+    animation: none;
+  }
+}
+
+.form.settings-list {
+  gap: 6px;
+}
+
+/* Une ligne : son nom, sa valeur en clair, et une flèche quand elle s'ouvre sur une page */
+.settings-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 54px;
+  padding: 12px 18px;
+  border: 1px solid color-mix(in srgb, var(--text) 8%, transparent);
+  border-radius: var(--radius-card);
+  background: color-mix(in srgb, var(--text) 4%, transparent);
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background 0.25s var(--ease-soft),
+    border-color 0.25s var(--ease-soft),
+    box-shadow 0.25s var(--ease-soft);
+}
+.settings-row:hover {
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+}
+.settings-row:focus-visible,
+.choice-item:focus-visible {
+  outline: none;
+  border-color: rgba(var(--accent-rgb), 0.8);
+  background: rgba(var(--accent-rgb), 0.14);
+  box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.18);
+}
+.settings-row:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.settings-row > .settings-row-label,
+.settings-row-text {
+  flex: 1;
+  min-width: 0;
+}
+.settings-row-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.settings-row-value {
+  max-width: 55%;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 14px;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.settings-row-chevron {
+  color: var(--muted);
+  font-size: 22px;
+  line-height: 1;
+}
+
+/* Une jauge dans une page : posée comme une ligne, éclairée quand on est dessus (gauche / droite la règlent) */
+.settings-page-body .slider {
+  padding: 12px 18px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-card);
+  transition:
+    background 0.25s var(--ease-soft),
+    border-color 0.25s var(--ease-soft);
+}
+.settings-page-body .slider:has(input:focus-visible) {
+  border-color: rgba(var(--accent-rgb), 0.8);
+  background: rgba(var(--accent-rgb), 0.1);
+}
+
+/* Interrupteur oui / non (toute la ligne est le bouton) */
+.settings-switch-track {
+  position: relative;
+  flex: none;
+  width: 46px;
+  height: 26px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 18%, transparent);
+  transition: background 0.3s var(--ease-soft);
+}
+.settings-switch-track span {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--text);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  transition: transform 0.3s var(--ease-soft);
+}
+.settings-switch.is-on .settings-switch-track {
+  background: var(--accent);
+}
+.settings-switch.is-on .settings-switch-track span {
+  transform: translateX(20px);
+}
+
+/* Liste de choix l'un sous l'autre (« Style du hub »), chacun avec sa phrase */
+.choice-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.choice-item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 18px;
+  border: 1px solid color-mix(in srgb, var(--text) 8%, transparent);
+  border-radius: var(--radius-card);
+  background: color-mix(in srgb, var(--text) 4%, transparent);
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background 0.25s var(--ease-soft),
+    border-color 0.25s var(--ease-soft),
+    box-shadow 0.25s var(--ease-soft);
+}
+.choice-item:hover {
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+}
+.choice-item.is-chosen {
+  border-color: rgba(var(--accent-rgb), 0.45);
+}
+.choice-dot {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border: 2px solid color-mix(in srgb, var(--text) 40%, transparent);
+  border-radius: 50%;
+  transition:
+    border-color 0.25s var(--ease-soft),
+    background 0.25s var(--ease-soft);
+}
+.choice-item.is-chosen .choice-dot {
+  border-color: var(--accent);
+  background: radial-gradient(circle, var(--accent) 0 42%, transparent 46%);
+}
+
+/* Une page : « ‹ Rubrique » pour revenir, son titre, puis ses réglages */
+.settings-page {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.settings-back {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px 6px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  transition:
+    background 0.25s var(--ease-soft),
+    color 0.25s var(--ease-soft);
+}
+.settings-back span {
+  font-size: 18px;
+  line-height: 1;
+}
+.settings-back:hover,
+.settings-back:focus-visible {
+  outline: none;
+  color: var(--text);
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+}
+.settings-back:focus-visible {
+  box-shadow: inset 0 0 0 1.5px rgba(var(--accent-rgb), 0.8);
+}
+.settings-page-title {
+  margin: 2px 0 10px;
+  font-size: 22px;
+  font-weight: 400;
+}
+
+/* ---------- Le bas de la fenêtre : « enregistré », et les contrôles ---------- */
+
+.settings-footer {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid color-mix(in srgb, var(--text) 8%, transparent);
+}
+.settings-status {
+  flex: 1;
+  color: var(--muted);
+  font-size: 12px;
+}
+.settings-status.error {
+  color: var(--danger);
+}
+.settings-footer .control-hints-inline {
+  justify-content: flex-end;
+}

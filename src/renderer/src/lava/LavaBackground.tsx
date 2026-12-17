@@ -2,14 +2,16 @@
 // en 3D ou un autre (la liste : backgroundStyles.ts ; le moteur commun : LavaRenderer.ts). Dans ce fichier et les
 // voisins, « lave » veut dire « le fond animé », quel qu'il soit.
 // Il réagit doucement à ce que fait le joueur :
-//  - le jeu choisi → les gouttes prennent une légère teinte de sa jaquette, et le liquide s'éclaire à ses couleurs
-//    derrière sa carte (la « lueur » de l'étagère, faite par la lave elle-même : voir lavaLink.ts) ;
+//  - le jeu choisi → les gouttes prennent une légère teinte de sa jaquette (ou TOUTES ses couleurs, `gameColors` :
+//    coverPalette.ts), et le liquide s'éclaire à ses couleurs derrière sa carte (la « lueur » de l'étagère, faite par
+//    la lave elle-même : voir lavaLink.ts) ;
 //  - on lance un jeu → la lave prend les couleurs de sa jaquette, s'illumine, accélère et grossit jusqu'à tout
 //    envahir, pendant le fondu au noir.
 import { useEffect, useRef, useState } from 'react'
 import type { Game } from '@shared/types'
 import { LavaRenderer, type LavaMotion } from './LavaRenderer'
 import { coverColor } from './coverColor'
+import { coverPalette } from './coverPalette'
 import { registerLava } from './lavaSync'
 import { currentPalette, onPaletteChange } from '../theme/theme'
 import { useLook } from '../theme/look'
@@ -31,7 +33,15 @@ interface Props {
   disperse?: boolean
   /** Durée de la dispersion (ms) : plus courte pour « Reprendre le jeu » (voir shared/launchTimeline.ts). */
   disperseMs?: number
+  /** Le fond prend les couleurs de la jaquette du jeu choisi (hub de la DA principale), au lieu de celles de la palette. */
+  gameColors?: boolean
 }
+
+/**
+ * Temps sans changer de jeu avant que le fond prenne ses couleurs (ms) : comme l'image du jeu derrière le carrousel
+ * (components/HubBackdrop.tsx). En défilant vite, les couleurs ne changent donc pas à chaque jaquette.
+ */
+const GAME_COLORS_SETTLE_MS = 450
 
 /**
  * Après avoir reçu la lave embrasée de l'autre fenêtre, le hub la garde ainsi un instant, puis elle se calme (ms).
@@ -40,7 +50,7 @@ interface Props {
  */
 const BURST_MS = 350
 
-export default function LavaBackground({ active, motion, game, launching: launchingProp, instant = false, warm = false, disperse = false, disperseMs }: Props) {
+export default function LavaBackground({ active, motion, game, launching: launchingProp, instant = false, warm = false, disperse = false, disperseMs, gameColors = false }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const rendererRef = useRef<LavaRenderer | null>(null)
   // Lave reçue de l'autre fenêtre (main/lavaSync.ts) : mêmes gouttes, même énergie, couleurs de la jaquette tout de
@@ -129,6 +139,24 @@ export default function LavaBackground({ active, motion, game, launching: launch
       clearTimeout(timer)
     }
   }, [coverFile])
+
+  // Couleurs du jeu choisi (quand on s'arrête dessus) : le fond entier les prend, en glissant
+  useEffect(() => {
+    if (!gameColors || !coverFile) {
+      rendererRef.current?.setGameColors(null)
+      return
+    }
+    let cancelled = false
+    const timer = window.setTimeout(() => {
+      coverPalette(coverFile).then((colors) => {
+        if (!cancelled) rendererRef.current?.setGameColors(colors)
+      })
+    }, GAME_COLORS_SETTLE_MS)
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
+  }, [coverFile, gameColors])
 
   // Lancement : la lave prend les couleurs de la jaquette du jeu lancé, puis revient à la palette du thème
   useEffect(() => {

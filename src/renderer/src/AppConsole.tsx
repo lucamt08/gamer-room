@@ -201,6 +201,8 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
   const searchRef = useRef<HTMLInputElement>(null)
   // La fenêtre Nouveautés reçoit les actions avant la navigation normale (son lecteur d'articles : voir NewsPanel.tsx)
   const newsActionRef = useRef<((action: NavAction) => boolean) | null>(null)
+  /** Paramètres : la fenêtre a sa navigation à elle (rubriques à gauche, lignes et pages à droite, SettingsPanel.tsx). */
+  const settingsActionRef = useRef<((action: NavAction) => boolean) | null>(null)
   // Pareil pour la fenêtre Musique et vocal (MediaPanel.tsx)
   const mediaActionRef = useRef<((action: NavAction) => boolean) | null>(null)
   const detailsRef = useRef<HTMLDivElement>(null)
@@ -918,6 +920,8 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
       // Tab : champ suivant (effet normal). LB / RB, Page préc. / suiv. : onglet précédent / suivant (Paramètres)
       if ((action === 'prevLibrary' || action === 'nextLibrary') && key === 'Tab') return false
       if (action === 'search' || action === 'menu') return
+      // Paramètres : B revient d'abord d'un cran (page → liste → rubriques), puis ferme la fenêtre
+      if (modal.kind === 'settings' && settingsActionRef.current?.(action)) return
       if (action === 'back') setModal(null)
       else handleModalNav(modalRef.current, action)
       return
@@ -1430,6 +1434,7 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
           initialTab={modal.tab}
           onClose={() => setModal(null)}
           onSaved={applySettings}
+          actionRef={settingsActionRef}
           onOpenControllers={() => setModal({ kind: 'controllers' })}
         />
       )}

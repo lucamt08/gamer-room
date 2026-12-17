@@ -6,6 +6,15 @@ import type { Settings } from '@shared/types'
 import { DEFAULT_SCROLL_SETTINGS } from '@shared/scroll'
 import { DEFAULT_LIBRARIES } from '@shared/libraries'
 import { DEFAULT_CLASSIC_BACKGROUND, isClassicBackground } from '@shared/backgrounds'
+import {
+  CAROUSEL_PLACES,
+  CAROUSEL_STYLES,
+  DEFAULT_CAROUSEL_PLACE,
+  DEFAULT_CAROUSEL_STYLE,
+  DEFAULT_HUB_BACKDROP,
+  HUB_BACKDROPS,
+  isOneOf
+} from '@shared/carousel'
 import { readJson, writeJson } from './jsonStore'
 
 const FILE = 'settings.json'
@@ -30,6 +39,9 @@ export const DEFAULT_SETTINGS: Settings = {
   homeStyle: 'classic', // style du hub : 'classic' (DA d'origine), 'console', 'cinema' ou 'pop' (DA de test)
   homeAmbience: true, // DA « Cinéma » : nappe d'ambiance très douce sur l'accueil
   classicBackground: DEFAULT_CLASSIC_BACKGROUND, // fond animé de la DA principale (liste : shared/backgrounds.ts)
+  carouselStyle: DEFAULT_CAROUSEL_STYLE, // DA principale : carrousel en 3D ou à plat (shared/carousel.ts)
+  carouselPlace: DEFAULT_CAROUSEL_PLACE, // DA principale : place du carrousel (au milieu, en grand, au départ)
+  hubBackdrop: DEFAULT_HUB_BACKDROP, // DA principale : fond derrière le carrousel (le fond animé, au départ)
   classicWindowForm: 'side', // DA principale : fenêtres en volet à droite ('side') ou en plein écran ('full')
   classicOverlayLayout: 'words', // DA principale : menu en jeu en grands mots ('words') ou en rail d'icônes ('rail')
   consoleBackground: 'gradient', // fond de la « Nouvelle DA » : 'gradient' ou 'dark'
@@ -48,6 +60,10 @@ export function getSettings(): Settings {
     // Un fond animé inconnu (fond retiré un jour, faute de frappe) : on prend celui du départ, sinon aucune carte
     // ne serait choisie dans Paramètres → Apparence
     if (!isClassicBackground(cache.classicBackground)) cache.classicBackground = DEFAULT_CLASSIC_BACKGROUND
+    // (pareil pour le carrousel et son fond : une valeur inconnue = celle du départ)
+    if (!isOneOf(CAROUSEL_STYLES, cache.carouselStyle)) cache.carouselStyle = DEFAULT_CAROUSEL_STYLE
+    if (!isOneOf(CAROUSEL_PLACES, cache.carouselPlace)) cache.carouselPlace = DEFAULT_CAROUSEL_PLACE
+    if (!isOneOf(HUB_BACKDROPS, cache.hubBackdrop)) cache.hubBackdrop = DEFAULT_HUB_BACKDROP
     // (même chose pour les deux versions au choix de la DA principale)
     if (cache.classicWindowForm !== 'side' && cache.classicWindowForm !== 'full') cache.classicWindowForm = 'side'
     if (cache.classicOverlayLayout !== 'words' && cache.classicOverlayLayout !== 'rail') cache.classicOverlayLayout = 'words'

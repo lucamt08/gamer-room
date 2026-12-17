@@ -317,6 +317,16 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   `filmGrain`) fixe et sans `mix-blend-mode` ; pas de lave DEVANT les cartes (essayée, refusée par Isaac).
 - **Fenêtres qui naissent de leur bouton ou montent du bas** (`morph.ts`, `apparence.md`) : les fenêtres ouvertes = une LISTE, jamais un
   compteur (en développement, StrictMode ouvre chaque fenêtre deux fois : hub resté assombri après la fermeture).
+- **Paramètres** (`SettingsPanel.tsx`, `parametres.md`, `docs/decisions/0038-…`) : pas de bouton « Enregistrer »,
+  chaque changement part seul par `update(morceau)` → `saveSettings(morceau)`, JAMAIS tout l'objet (le main relancerait
+  la priorité du bouton Xbox / PS, le suivi hors appli, les jaquettes). Nouveau réglage = une ligne `SettingsItem`
+  (`settingsItems.tsx`) dans sa rubrique ; B recule d'un cran ; les boutons passent d'abord par la fenêtre (`actionRef`).
+- **Fond derrière le carrousel** (`HubBackdrop.tsx`, `carrousel-et-fond.md`, `docs/decisions/0039-…`) : en défilant,
+  TOUJOURS le retrait pour une image (elle ne change qu'à l'arrêt, sinon tout clignote), JAMAIS pour le fond animé
+  (il reste tel quel, ses couleurs glissent) ; lave en pause seulement après le fondu de l'image, et elle repart dès
+  que l'image s'efface. Image fixe = fixe (caméra qui glisse refusée par Isaac). « Image animée » qui est un extrait de
+  vidéo (`animationCheck.ts`) : jamais montrée, l'image fixe reste ; la regarder EN ENTIER (un plan lent au début
+  trompait), et changer cette façon de regarder = augmenter `CHECKS_VERSION`.
 - **Étages du hub** (`floors/`, `docs/fonctionnalites/etages-du-hub.md`) : leur contenu vient des sections
   (`home/sections.ts`, une seule liste pour les deux accueils) ; seul le carrousel remonte (jamais la lave) ; pas de
   `backdrop-filter` sur les tuiles. Jamais deux fichiers au même nom à la casse près (Windows les confond).
@@ -369,6 +379,9 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   panneau qui prenait la fenêtre de Claude : `noSummons`). Piloté par TUYAU seulement (`--remote-debugging-pipe`),
   jamais un port. Il reste éveillé derrière le hub (options `--disable-background…`, sinon la page ne répond plus).
   Jamais les jetons internes du site de Spotify. Le bouton de la barre des tâches est retiré (`removeTaskbarButton`).
+  Son volume « d'avant » compte pour 100 % (`isOwn`, `setProgramVolumes`) : Windows retient UN volume pour tous les
+  chrome.exe, et les baisses s'empilaient après chaque plantage (musique et Chrome du joueur à 8 %). Musique jamais
+  baissée dans le hub (seulement pendant une bande-annonce qui fait du son).
 - **Amis et partie vocale** (`main/social/`, `docs/decisions/0020-…`) : pas de serveur à nous. Messages chiffrés et
   éphémères par des relais Nostr publics ; voix en direct (WebRTC) dans une fenêtre CACHÉE à part (`#voice`), la seule
   où le micro est autorisé (partition `voice`). La clé secrète (`social-identity.json`) ne quitte JAMAIS le PC. On

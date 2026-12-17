@@ -77,8 +77,8 @@ Gamer Room (et téléchargées depuis le Microsoft Store si elles manquent).
     par-dessus, sans changer le panneau.
 - B dans Radios ou YouTube Music revient à l'accueil de la fenêtre ; encore B la ferme.
 - **Curseur Musique** (♫), dans cette fenêtre et dans la fenêtre **Son** : le volume de la musique, à part du
-  volume général. La musique **se baisse toute seule, en douceur** : un peu dans le hub (pour entendre les clics
-  d'un jeu à l'autre), beaucoup quand la bande-annonce d'un jeu fait du son. En jeu, elle revient à son volume.
+  volume général. La musique reste **au niveau du curseur**, dans le hub comme en jeu. Elle ne se baisse toute seule,
+  en douceur, que quand la bande-annonce d'un jeu fait du son.
 
 ## Comment ça marche
 
@@ -95,9 +95,8 @@ Gamer Room (et téléchargées depuis le Microsoft Store si elles manquent).
 7. **Une seule musique à la fois** : une radio met YouTube Music en pause ; YouTube Music arrête la radio.
 8. **Ce qui joue** (`nowPlaying.ts`) : l'info de Windows (la petite fenêtre au-dessus du volume), lue par un
    PowerShell chaque seconde, **seulement pendant que la fenêtre est ouverte**.
-9. **Volume de la musique** (`musicVolume.ts`) : cible = curseur Musique × baisse (100 % en jeu ou quand une
-   appli est ouverte dans le panneau, 55 % dans le hub, 12 % pendant une bande-annonce qui fait du son, signalée
-   par la fiche du jeu). Le volume glisse vers sa cible : 0,7 s pour descendre, 1,8 s pour remonter. Il est donné
+9. **Volume de la musique** (`musicVolume.ts`) : cible = curseur Musique × baisse (100 % partout, 12 % pendant une
+   bande-annonce qui fait du son, signalée par la fiche du jeu). Le volume glisse vers sa cible : 0,7 s pour descendre, 1,8 s pour remonter. Il est donné
    à la radio et à YouTube Music (volume de leur lecteur), et aux applis de musique par le **Mélangeur de volume**
    de Windows (`setProgramVolumes`, `audioDevices.ts`). Jamais à Discord, au jeu ni au reste.
 10. **Lecture / pause / suivant**
@@ -161,9 +160,16 @@ Gamer Room (et téléchargées depuis le Microsoft Store si elles manquent).
   de connexion n'est jamais ouverte, un message l'explique à la place. Cookies à part (`persist:youtube-music`).
 - **Discord** : son interface locale (RPC) est réservée aux applis approuvées par Discord. On montre donc sa
   vraie fenêtre dans le panneau (salons, micro… se font dedans).
+- **Pas de baisse dans le hub** : la musique y était à 55 % du curseur (pour entendre les clics d'un jeu à
+  l'autre). Isaac la trouvait trop basse à côté du reste, même curseur au maximum : elle reste au niveau du curseur,
+  et c'est lui qui règle.
 - **Windows retient le volume de chaque appli** dans son Mélangeur de volume : Gamer Room note celui d'avant,
   multiplie dessus, et le remet en se fermant (`restoreProgramVolumes`). Si Gamer Room plante, Spotify peut rester
   plus bas : le remonter dans le Mélangeur de volume de Windows (clic droit sur le haut-parleur).
+- **Le navigateur à part (musique sur le web) : son volume d'avant compte TOUJOURS pour 100 %** (`isOwn`,
+  `setProgramVolumes`). Windows retient UN seul volume pour tous les `chrome.exe` : après chaque fermeture brutale
+  de Gamer Room, le volume baissé restait, était noté comme « celui d'avant », et la baisse suivante se faisait
+  par-dessus (55 % de 55 %…). Le 17/12/2026, la musique d'Isaac, et son propre Chrome, étaient tombés à 8 %.
 - YouTube Music remet son propre volume à chaque morceau : Gamer Room réapplique le sien au début de chaque morceau
   et toutes les 2,5 s.
 - Fenêtre d'un autre programme = **toujours dans le panneau**

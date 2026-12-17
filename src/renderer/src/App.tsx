@@ -48,6 +48,11 @@ import { cleanError } from './utils'
 import { playTick } from './sound'
 import { playBack, playConfirm, playDeny, playFloor, playLaunch, playReturn, setUiSoundVolume } from './uiSounds'
 import LavaBackground from './lava/LavaBackground'
+import HubBackdrop from './components/HubBackdrop'
+import './components/carouselPlaces.css'
+import { isFreePlace, type Placement } from './shelf3d/carouselLayout'
+import { loadArt } from './home/useShowcase'
+import { DEFAULT_CAROUSEL_PLACE, DEFAULT_CAROUSEL_STYLE, DEFAULT_HUB_BACKDROP, type HubBackdrop as HubBackdropMode } from '@shared/carousel'
 import { applyLook, lookOf } from './theme/look'
 import FilmGrain, { setFilmGrain } from './lava/FilmGrain'
 import LaunchBlack, { useLaunchSteps, type LaunchKind } from './components/LaunchBlack'
@@ -146,6 +151,31 @@ type ModalState =
   | { kind: 'search'; withKeyboard: boolean } // « Rechercher un jeu » (clavier virtuel tout de suite à la manette)
   | { kind: 'controllers' } // « Mes manettes » : la manette dessinée et ses touches (ControllerMenu.tsx)
 
+/** Infos d'une place libre du carrousel : deux changements plus rapprochés = défilement rapide (ms). */
+const INFO_FAST_MS = 260
+/** Temps sans changer de jeu avant de montrer ses infos : normal, et pendant un défilement rapide (ms). */
+const INFO_SETTLE_MS = 170
+const INFO_FAST_SETTLE_MS = 450
+/** Attente du logo du jeu au plus (ms) : au-delà, son nom écrit. */
+const INFO_LOGO_WAIT_MS = 700
+
+/** Charge une image (true = prête à s'afficher), sans attendre plus de `maxMs`. */
+function preloadImage(url: string, maxMs: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const img = new Image()
+    const timer = window.setTimeout(() => resolve(false), maxMs)
+    img.onload = () => {
+      window.clearTimeout(timer)
+      resolve(true)
+    }
+    img.onerror = () => {
+      window.clearTimeout(timer)
+      resolve(false)
+    }
+    img.src = url
+  })
+}
+
 export default function App() {
   const [games, setGames] = useState<Game[]>([])
   const [selected, setSelected] = useState(0)
@@ -163,6 +193,12 @@ export default function App() {
   const [libraryId, setLibraryId] = useState<string>(() => localStorage.getItem('library') ?? 'all')
   // Fond lampe à lave : normal, ralenti ou fixe (Paramètres → Apparence)
   const [lavaMotion, setLavaMotion] = useState<LavaMotion>('normal')
+  // Carrousel en 3D ou à plat, sa place, et le fond derrière lui (Paramètres → Apparence, shared/carousel.ts)
+  const [placement, setPlacement] = useState<Placement>({ style: DEFAULT_CAROUSEL_STYLE, place: DEFAULT_CAROUSEL_PLACE })
+  const [backdrop, setBackdrop] = useState<HubBackdropMode>(DEFAULT_HUB_BACKDROP)
+  /** L'image du jeu en fond recouvre entièrement la lave : elle se met en pause (HubBackdrop.tsx). */
+  const [backdropCovering, setBackdropCovering] = useState(false)
+  const freePlace = isFreePlace(placement)
   // Panneau où s'affiche la vraie fenêtre du launcher (connexion, installation) : voir LauncherPanel.tsx
   // (pendant son fondu de fermeture, il ne bloque déjà plus la navigation)
   const shownPanel = useLauncherPanel()
@@ -212,6 +248,8 @@ export default function App() {
   const modalRef = useRef<HTMLDivElement>(null)
   // La fenêtre Nouveautés reçoit les actions avant la navigation normale (son lecteur d'articles : voir NewsPanel.tsx)
   const newsActionRef = useRef<((action: NavAction) => boolean) | null>(null)
+  /** Paramètres : la fenêtre a sa navigation à elle (rubriques à gauche, lignes et pages à droite, SettingsPanel.tsx). */
+  const settingsActionRef = useRef<((action: NavAction) => boolean) | null>(null)
   // Pareil pour la fenêtre Musique et vocal (MediaPanel.tsx)
   const mediaActionRef = useRef<((action: NavAction) => boolean) | null>(null)
   const detailsRef = useRef<HTMLDivElement>(null)
@@ -281,6 +319,12 @@ export default function App() {
     applyPalette(settings.palette)
     setLavaMotion(settings.backgroundMotion)
     setFilmGrain(settings.filmGrain)
+    setPlacement((old) =>
+      old.style === settings.carouselStyle && old.place === settings.carouselPlace
+        ? old
+        : { style: settings.carouselStyle, place: settings.carouselPlace }
+    )
+    setBackdrop(settings.hubBackdrop)
     // (le fond animé choisi : appliqué ici ET retenu pour le rideau, qui est une autre fenêtre : theme/look.ts)
     if (settings.homeStyle === 'classic') applyLook(lookOf(settings))
   }
@@ -312,6 +356,50 @@ export default function App() {
   // L'étagère : les jeux de la bibliothèque choisie, un seul exemplaire par jeu
   const shelfGames = library.content.visible
   const selectedGame: Game | undefined = shelfGames[selected]
+
+  // Infos du jeu choisi dans une place libre du carrousel (Paramètres → Apparence, carouselPlaces.css) : son LOGO
+  // plutôt que son nom, et un changement en fondu (les infos partent vite, puis reviennent avec le nouveau jeu une
+  // fois arrêté, logo déjà chargé : pas de nom remplacé par un logo sous nos yeux). Au milieu, en grand : tout de
+  // suite, comme au début.
+  const [info, setInfo] = useState<{ game: Game | undefined; logo: string | null }>({ game: selectedGame, logo: null })
+  const [infoSwapping, setInfoSwapping] = useState(false)
+  const lastInfoChange = useRef(0)
+  const infoId = useRef(info.game?.id)
+  useEffect(() => {
+    if (!freePlace || !selectedGame) {
+      infoId.current = selectedGame?.id
+      setInfo({ game: selectedGame, logo: null })
+      setInfoSwapping(false)
+      return
+    }
+    // (le même jeu, mis à jour : temps de jeu, installation… sans fondu)
+    const same = infoId.current === selectedGame.id
+    const now = performance.now()
+    const fast = now - lastInfoChange.current < INFO_FAST_MS
+    if (!same) {
+      lastInfoChange.current = now
+      setInfoSwapping(true)
+    }
+    let cancelled = false
+    const timer = window.setTimeout(
+      async () => {
+        const art = await loadArt(selectedGame.id).catch(() => null)
+        const logo = art?.logo && (await preloadImage(art.logo, INFO_LOGO_WAIT_MS)) ? art.logo : null
+        if (cancelled) return
+        infoId.current = selectedGame.id
+        setInfo({ game: selectedGame, logo })
+        setInfoSwapping(false)
+      },
+      same ? 0 : fast ? INFO_FAST_SETTLE_MS : INFO_SETTLE_MS
+    )
+    return () => {
+      cancelled = true
+      window.clearTimeout(timer)
+    }
+  }, [selectedGame, freePlace])
+  // (au milieu, en grand : le jeu choisi, sans attendre)
+  const infoGame = freePlace ? (info.game ?? selectedGame) : selectedGame
+  const infoLogo = freePlace && info.game?.id === infoGame?.id ? info.logo : null
 
   // --- Mur de jaquettes : ordre des cases (A → Z, sauf bibliothèques rangées autrement) et lettres ---
   /** gridOrder[case] = numéro du jeu sur l'étagère. */
@@ -625,6 +713,8 @@ export default function App() {
       // Tab : champ suivant (effet normal). LB / RB, Page préc. / suiv. : onglet précédent / suivant (Paramètres)
       if ((action === 'prevLibrary' || action === 'nextLibrary') && key === 'Tab') return false
       if (action === 'search' || action === 'menu') return
+      // Paramètres : B revient d'abord d'un cran (page → liste → rubriques), puis ferme la fenêtre
+      if (modal.kind === 'settings' && settingsActionRef.current?.(action)) return
       if (action === 'back') setModal(null)
       else handleModalNav(modalRef.current, action)
       return
@@ -1498,7 +1588,7 @@ export default function App() {
 
   return (
     <div
-      className={`app${floor > 0 ? ' floors-open' : ''}${bandFocus !== null && bandAwake ? ' band-open' : ''}${staged ? ' staging' : ''}${stage === 'leaving' ? ' stage-leaving' : ''}`}
+      className={`app${floor > 0 ? ' floors-open' : ''}${bandFocus !== null && bandAwake ? ' band-open' : ''}${staged ? ' staging' : ''}${stage === 'leaving' ? ' stage-leaving' : ''} cp-${placement.place} cs-${placement.style}${freePlace ? ' cp-free' : ''}${gridMode ? ' grid-open' : ''}` /* (place et style du carrousel : components/carouselPlaces.css) */}
       // (étage où l'on est : plus on descend, plus le carrousel s'éloigne en haut, floors.css)
       style={{ '--floor': floor } as React.CSSProperties}
       onDragOver={(e) => {
@@ -1516,7 +1606,8 @@ export default function App() {
     >
       {/* Le fond : lampe à lave en 3D, derrière tout le reste (voir lava/) */}
       <LavaBackground
-        active={(hubVisible || lavaGrace || !!shownPanel) && (intro !== 'playing' || introReady) /* (allumée SOUS l'écran de
+        gameColors /* (le fond animé prend les couleurs du jeu choisi, quand on s'arrête dessus : LavaBackground.tsx) */
+        active={!backdropCovering && (hubVisible || lavaGrace || !!shownPanel) && (intro !== 'playing' || introReady) /* (allumée SOUS l'écran de
           lancement, dès que l'appli est prête : son démarrage, un peu lourd, se fait caché et pas pendant l'ouverture
           sur le hub. Et pendant le panneau des fenêtres : c'est la fenêtre de Steam… qui a la main, mais la lave se
           voit floutée derrière la vitrine) */}
@@ -1526,6 +1617,15 @@ export default function App() {
           du jeu : elle se calme une fois le rideau levé, sous nos yeux, au lieu de changer de couleur d'un coup) */}
         disperse={launchSteps.disperse}
         disperseMs={launchKind === 'resume' ? RESUME_TIMELINE.DISPERSE_MS : LAUNCH_TIMELINE.DISPERSE_MS}
+      />
+      {/* Une image du jeu choisi en fond, par-dessus la lave (Paramètres → Apparence → « Derrière le carrousel ») : la
+          lave se met en pause dessous, et reprend la main au lancement d'un jeu (voir HubBackdrop.tsx) */}
+      <HubBackdrop
+        mode={backdrop}
+        game={selectedGame}
+        shown={!cardsOut}
+        active={hubVisible}
+        onCoveringChange={setBackdropCovering}
       />
       {/* Un grain très léger et des coins assombris, par-dessus la lave ET les cartes : la même « matière ».
           En option (Paramètres → Apparence) : il ne se voit que si la case est cochée (voir FilmGrain.tsx) */}
@@ -1616,6 +1716,7 @@ export default function App() {
           entrance={entrance}
           dimmed={floor > 0}
           staged={staged}
+          placement={placement}
         />
         {/* Mur de jaquettes : la colonne des lettres (pas pour les bibliothèques rangées par date, temps de jeu…) */}
         {gridMode && showLetters && shelfGames.length > 0 && (
@@ -1648,13 +1749,15 @@ export default function App() {
       )}
 
       {selectedGame && !shelfChecked && (
-        <footer className="details">
+        <footer className={`details${infoSwapping ? ' details-swapping' : ''}${infoLogo ? ' has-logo' : ''}`}>
           <div>
-            <div className="details-title">{selectedGame.name}</div>
+            {/* (place libre du carrousel : son logo, quand on le connaît ; le nom reste pour les lecteurs d'écran) */}
+            {infoLogo && <img className="details-logo" src={infoLogo} alt="" key={infoLogo} />}
+            <div className="details-title">{(infoGame ?? selectedGame).name}</div>
             {/* D'où vient le jeu (Steam, Epic Games… ou jeu local sans launcher), et ses autres exemplaires */}
             <div className="details-origin">
-              <span className={`origin-tag origin-${gameOrigin(selectedGame)}`}>{originLabel(selectedGame)}</span>
-              {otherCopies.get(selectedGame.id) && (
+              <span className={`origin-tag origin-${gameOrigin(infoGame ?? selectedGame)}`}>{originLabel(infoGame ?? selectedGame)}</span>
+              {otherCopies.get((infoGame ?? selectedGame).id) && (
                 <span className="hint">
                   Aussi :{' '}
                   {otherCopies
@@ -1666,9 +1769,9 @@ export default function App() {
             </div>
             <div
               className="hint"
-              title={playtimeFromSteam(selectedGame) ? 'Temps de jeu importé de Steam' : 'Temps de jeu compté par Gamer Room'}
+              title={playtimeFromSteam(infoGame ?? selectedGame) ? 'Temps de jeu importé de Steam' : 'Temps de jeu compté par Gamer Room'}
             >
-              {formatGameStats(selectedGame, installProgress[selectedGame.id])}
+              {formatGameStats(infoGame ?? selectedGame, installProgress[(infoGame ?? selectedGame).id])}
             </div>
           </div>
           {/* Boutons sous le jeu. À la manette / au clavier : « bas » pour y aller, gauche / droite, A pour valider */}
@@ -1837,6 +1940,7 @@ export default function App() {
           initialTab={modal.tab}
           onClose={() => setModal(null)}
           onSaved={applySettings}
+          actionRef={settingsActionRef}
           onOpenControllers={() => setModal({ kind: 'controllers' })}
         />
       )}

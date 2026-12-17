@@ -1,4 +1,4 @@
-// Section « Flawless Widescreen » des paramètres (onglet Général) :
+// Page « Flawless Widescreen » des paramètres (rubrique Général) :
 //  - où il a été trouvé (ou bouton pour indiquer son dossier) ;
 //  - l'autorisation administrateur, donnée une seule fois (sinon elle est demandée au premier lancement).
 import { useEffect, useState } from 'react'
@@ -36,7 +36,7 @@ export default function FlawlessSettings({ initial = null }: { initial?: FwsStat
 
   return (
     <>
-      <h3 className="form-section">Flawless Widescreen</h3>
+      {/* (le titre « Flawless Widescreen » est celui de sa page, dans les Paramètres) */}
       {status.folder ? (
         <p className="hint">
           Trouvé dans <strong>{status.folder}</strong> — {status.moduleCount} correctif

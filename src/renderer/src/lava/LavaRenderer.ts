@@ -82,6 +82,11 @@ export class LavaRenderer {
   private base = { colors: [] as Rgb[], bg: [0, 0, 0] as Rgb, glow: [0, 0, 0] as Rgb }
   private tintWanted = 0
   private launchColor: Rgb | null = null
+  /**
+   * Les 4 couleurs de la jaquette du jeu choisi (coverPalette.ts), ou null : le fond animé prend alors celles du jeu
+   * au lieu de celles de la palette (Paramètres → Apparence → « Derrière le carrousel » → « Fond animé »).
+   */
+  private gameColors: Rgb[] | null = null
   /** Fin de l'animation de lancement : la lave se disperse (0 → 1 en DISPERSE_MS) jusqu'au noir absolu. */
   private disperse = 0
   private dispersing = false
@@ -245,6 +250,16 @@ export class LavaRenderer {
     this.wake()
   }
 
+  /**
+   * Le fond prend les couleurs du jeu choisi (4 couleurs de sa jaquette, 0 à 255, de la plus sombre à la plus claire),
+   * ou null pour celles de la palette. Elles glissent doucement (comme la teinte) : pas de saut d'un jeu à l'autre.
+   */
+  setGameColors(colors: Rgb[] | null): void {
+    this.gameColors = colors && colors.length > 0 ? colors.map((c) => c.map((v) => v / 255) as Rgb) : null
+    this.applyTargets()
+    this.wake()
+  }
+
   /** Teinte du jeu choisi (couleur de sa jaquette), ou null pour aucune. */
   setTint(rgb: Rgb | null): void {
     if (rgb) this.target.tint = rgb.map((v) => v / 255) as Rgb
@@ -298,7 +313,16 @@ export class LavaRenderer {
   /** Les couleurs visées : celles du thème, ou celles de la jaquette pendant un lancement. */
   private applyTargets(): void {
     const launch = this.launchColor
-    if (!launch) {
+    const game = this.gameColors
+    if (!launch && game) {
+      // Couleurs du jeu choisi : la TEINTE de chaque couleur de la jaquette, avec la luminosité de la couleur de la
+      // palette à la même place (la lave garde ainsi son allure : sombre loin de l'ampoule, claire près d'elle)
+      const pick = (i: number): Rgb => game[Math.min(i, game.length - 1)]
+      this.target.colors = this.base.colors.map((b, i) => recolor(b, pick(i)))
+      this.target.glow = recolor(this.base.glow, pick(game.length - 1))
+      this.target.bg = this.base.bg.map((v, j) => v * 0.8 + pick(0)[j] * 0.06) as Rgb
+      this.target.tintAmount = 0
+    } else if (!launch) {
       this.target.colors = this.base.colors
       this.target.bg = this.base.bg
       this.target.glow = this.base.glow
@@ -524,6 +548,8 @@ export class LavaRenderer {
     gl.deleteSync(shot.sync)
     shot.sync = null
     if (status === gl.WAIT_FAILED) return
+    // (lave cachée par une image du jeu : c'est le fond du hub qui donne la photo aux cartes, voir lavaLink.covered)
+    if (lavaLink.covered) return
     gl.bindBuffer(gl.PIXEL_PACK_BUFFER, shot.buffer)
     gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, lavaLink.light)
     gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null)
@@ -541,4 +567,16 @@ export class LavaRenderer {
     this.active = false
     this.stopLink()
   }
+}
+
+/**
+ * La couleur `hue` (une couleur de la jaquette), à la luminosité de `palette` (la couleur de la palette à cette
+ * place). Un peu plus vive que l'image (une jaquette fade donnait une lave grise), et un peu de la palette gardée.
+ */
+function recolor(palette: Rgb, hue: Rgb): Rgb {
+  const value = Math.max(palette[0], palette[1], palette[2])
+  const mean = (hue[0] + hue[1] + hue[2]) / 3
+  const vivid = hue.map((v) => Math.max(0, mean + (v - mean) * 1.35)) as Rgb
+  const peak = Math.max(vivid[0], vivid[1], vivid[2], 0.01)
+  return vivid.map((v, j) => (v / peak) * value * 0.85 + palette[j] * 0.15) as Rgb
 }

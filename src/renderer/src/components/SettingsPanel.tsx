@@ -1,41 +1,45 @@
-// Écran "Paramètres", en six onglets :
-//  - Général         : clé SteamGridDB, raccourci de fermeture, plein écran, son du défilement, temps de jeu,
-//                      Flawless Widescreen ;
-//  - Comptes         : Spotify (se connecter) et Apple Music, voir AccountsSettings.tsx ;
-//  - Apparence       : style du hub, fond de la DA choisie, palette de couleurs, voir AppearanceSettings.tsx ;
-//  - Clavier / Souris : vitesse et accélération de la molette, glisser à la souris ;
-//  - Manette         : vitesse et accélération quand on maintient une direction ;
-//  - Bibliothèques   : les onglets au-dessus de l'étagère (« Joués récemment », « Steam »…), voir LibrarySettings.tsx.
-// Un seul bouton "Enregistrer" pour tous les onglets.
-import { forwardRef, useEffect, useRef, useState } from 'react'
-import { MAIL_PROVIDERS } from '@shared/mailProviders'
+// Fenêtre « Paramètres », rangée comme les réglages d'une console :
+//  - à gauche, les rubriques : Général, Comptes, Apparence, Clavier / Souris, Manette, Bibliothèques ;
+//  - à droite, les réglages de la rubrique, une LIGNE chacun avec sa valeur actuelle (GeneralSettings.tsx,
+//    AppearanceSettings.tsx, InputSettings.tsx, LibrarySettings.tsx) ; une ligne s'ouvre sur sa petite page.
+//    (Comptes : les services de musique, AccountsSettings.tsx, posés tels quels.)
+// À la manette (et aux flèches) : haut / bas choisit la rubrique (elle s'affiche tout de suite), droite ou A entre
+// dedans, A ouvre une ligne, B revient d'un cran (page → liste → rubriques → fermer), LB / RB changent de rubrique.
+// Pas de bouton « Enregistrer » : chaque changement s'applique et s'enregistre tout seul (un champ de texte : quand on
+// arrête d'écrire). Seul le style du hub attend qu'on ferme la fenêtre : le hub se recharge alors dans l'autre DA.
+// La fenêtre garde la même taille quoi qu'on ouvre dedans (le contenu défile).
+import { forwardRef, useEffect, useRef, useState, type MutableRefObject } from 'react'
 import type { FwsStatus, Settings } from '@shared/types'
+import type { NavAction } from '../input/actions'
 import Modal from './Modal'
-import AppearanceSettings from './AppearanceSettings'
-import { applyPalette } from '../theme/theme'
-import { lookOf, previewLook } from '../theme/look'
-import { previewFilmGrain } from '../lava/FilmGrain'
-import SettingSlider from './SettingSlider'
-import FlawlessSettings from './FlawlessSettings'
+import ControlHints from './ControlHints'
 import LibrarySettings from './LibrarySettings'
 import AccountsSettings from './AccountsSettings'
-import { WHEEL_LEVELS } from '../input/useWheelScroll'
-import { playTick } from '../sound'
-import { playConfirm, setUiSoundVolume } from '../uiSounds'
+import { appearanceItems } from './AppearanceSettings'
+import { generalItems } from './GeneralSettings'
+import { gamepadItems, mouseItems } from './InputSettings'
+import { SettingsAction, SettingsRow, SettingsSwitch, type SettingsContext, type SettingsItem } from './settingsItems'
+import { lookOf, previewLook } from '../theme/look'
+import { previewFilmGrain } from '../lava/FilmGrain'
+import { focusElement, handleModalNav, moveFocus } from '../input/focusNav'
+import { cleanError } from '../utils'
+import './settingsPanel.css'
 
 interface Props {
   onClose: () => void
+  /** Après chaque enregistrement : le hub applique les nouveaux réglages (App.tsx, applySettings). */
   onSaved: (settings: Settings) => void
-  /** Onglet ouvert au départ (tuiles « Paramètres » de l'accueil). Absent = Général. */
+  /** Rubrique ouverte au départ (tuiles « Paramètres » de l'accueil) : on arrive alors directement dans sa liste. */
   initialTab?: SettingsTab
-  /** Bouton « Mes manettes » de l'onglet Manette : ouvre la fenêtre de la manette dessinée (ControllerMenu.tsx). */
+  /** Ligne « Mes manettes » de la rubrique Manette : ouvre la fenêtre de la manette dessinée (ControllerMenu.tsx). */
   onOpenControllers?: () => void
+  /** Les boutons de la manette passent d'abord par cette fenêtre (App.tsx / AppConsole.tsx) : rubriques, pages, retour. */
+  actionRef?: MutableRefObject<((action: NavAction) => boolean) | null>
 }
 
 export type SettingsTab = 'general' | 'accounts' | 'appearance' | 'mouse' | 'gamepad' | 'libraries'
-type Tab = SettingsTab
 
-const TABS: { id: Tab; label: string }[] = [
+const SECTIONS: { id: SettingsTab; label: string }[] = [
   { id: 'general', label: 'Général' },
   { id: 'accounts', label: 'Comptes' },
   { id: 'appearance', label: 'Apparence' },
@@ -44,47 +48,98 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'libraries', label: 'Bibliothèques' }
 ]
 
-/** Valeur de la liste « Messagerie » pour « Une autre adresse… » (le joueur tape alors l'adresse) */
-const OTHER_MAIL = 'autre'
+/** Attente avant d'enregistrer (ms) : plusieurs crans de jauge d'affilée = un seul enregistrement. */
+const SAVE_DELAY_MS = 250
+/** Champ de texte : on enregistre quand on arrête d'écrire (ms). */
+const TYPING_DELAY_MS = 900
+/** « Enregistré » reste affiché (ms). */
+const SAVED_SHOWN_MS = 1600
 
-const SettingsPanel = forwardRef<HTMLDivElement, Props>(function SettingsPanel({ onClose, onSaved, initialTab, onOpenControllers }, ref) {
+/** Où mettre le focus après le prochain affichage. */
+type FocusTarget = { kind: 'nav' } | { kind: 'content' } | { kind: 'page' } | { kind: 'row'; id: string }
+
+const SettingsPanel = forwardRef<HTMLDivElement, Props>(function SettingsPanel(
+  { onClose, onSaved, initialTab, onOpenControllers, actionRef },
+  ref
+) {
   const [settings, setSettings] = useState<Settings | null>(null)
   /** État de Flawless Widescreen, lu AVANT d'ouvrir la fenêtre : tout son contenu est là dès la première image. */
   const [fws, setFws] = useState<FwsStatus | null>(null)
   const [version, setVersion] = useState('')
-  const [tab, setTab] = useState<Tab>(initialTab ?? 'general')
-  const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null)
+  const [tab, setTab] = useState<SettingsTab>(initialTab ?? 'general')
+  /** La page ouverte (une ligne de la rubrique), ou null : la liste. */
+  const [page, setPage] = useState<string | null>(null)
+  /** Sens de la dernière animation : on entre dans une page (« in ») ou on en revient (« out »). */
+  const [motion, setMotion] = useState<'in' | 'out'>('in')
+  const [status, setStatus] = useState<{ text: string; error?: boolean } | null>(null)
 
-  // Palette enregistrée : remise en place si on ferme sans enregistrer (l'onglet Apparence montre les palettes en vrai)
-  const savedPalette = useRef<string | null>(null)
-  // Style du hub enregistré : s'il change, le hub est rechargé pour passer à l'autre DA (voir main.tsx)
+  const settingsRef = useRef(settings)
+  settingsRef.current = settings
+  const tabRef = useRef(tab)
+  tabRef.current = tab
+  const pageRef = useRef(page)
+  pageRef.current = page
+  const onSavedRef = useRef(onSaved)
+  onSavedRef.current = onSaved
+  const boxRef = useRef<HTMLDivElement | null>(null)
+  /** Style du hub à l'ouverture : s'il a changé à la fermeture, le hub se recharge (voir main.tsx). */
   const savedStyle = useRef<Settings['homeStyle'] | null>(null)
+  /** Changements pas encore envoyés au processus principal, et l'attente avant de les envoyer. */
+  const pending = useRef<Partial<Settings>>({})
+  const saveTimer = useRef(0)
+  const statusTimer = useRef(0)
+  const focusNext = useRef<FocusTarget | null>(null)
+  /** La dernière ligne ouverte de chaque rubrique : on y revient en rentrant dans la rubrique. */
+  const lastRow = useRef<Partial<Record<SettingsTab, string>>>({})
+
+  /** Envoie les changements en attente (le hub les applique ensuite). */
+  const flush = useRef(async (): Promise<void> => {
+    const patch = pending.current
+    pending.current = {}
+    if (Object.keys(patch).length === 0) return
+    try {
+      const saved = await window.api.saveSettings(patch)
+      onSavedRef.current(saved)
+      window.clearTimeout(statusTimer.current)
+      setStatus({ text: '✓ Enregistré' })
+      statusTimer.current = window.setTimeout(() => setStatus(null), SAVED_SHOWN_MS)
+    } catch (e) {
+      window.clearTimeout(statusTimer.current)
+      setStatus({ text: cleanError(e), error: true })
+    }
+  }).current
 
   useEffect(() => {
     // (les deux lectures ensemble : la fenêtre ne s'ouvre qu'une fois complète, sinon elle changeait de taille)
     void Promise.all([window.api.getSettings(), window.api.fwsStatus().catch(() => null)]).then(([loaded, flawless]) => {
-      savedPalette.current = loaded.palette
       savedStyle.current = loaded.homeStyle
       setFws(flawless)
+      // Arrivée depuis une tuile (« Apparence »…) : directement dans la liste de la rubrique ; sinon sur les rubriques
+      focusNext.current = initialTab ? { kind: 'content' } : { kind: 'nav' }
       setSettings(loaded)
     })
     window.api.getVersion().then(setVersion)
+    // Fermeture : ce qui attendait est enregistré, et le hub change de DA si le style a changé
     return () => {
-      if (savedPalette.current) applyPalette(savedPalette.current)
-      previewLook(null) // (fermé sans enregistrer : le fond retenu revient)
-      previewFilmGrain(null) // (pareil pour le grain)
+      window.clearTimeout(saveTimer.current)
+      window.clearTimeout(statusTimer.current)
+      const style = settingsRef.current?.homeStyle
+      const styleChanged = !!savedStyle.current && !!style && style !== savedStyle.current
+      void flush().finally(() => {
+        if (styleChanged) window.location.reload()
+      })
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // Le grain de la DA d'origine se voit tout de suite quand on coche / décoche (gardé seulement avec « Enregistrer »)
+  // Le grain de la DA d'origine se voit tout de suite quand on l'allume / l'éteint
   const grain = settings?.filmGrain
   useEffect(() => {
     if (grain !== undefined) previewFilmGrain(grain)
   }, [grain])
 
-  // Le fond de la DA affichée change tout de suite, pour le voir en vrai (comme la palette), et ses versions au choix
-  // (la fenêtre Paramètres elle-même passe de volet à plein écran). Seulement si la DA
-  // choisie dans la fenêtre est celle qui est à l'écran : une autre DA demande de recharger le hub (« Enregistrer »).
+  // Le fond de la DA affichée change tout de suite, pour le voir en vrai (comme la palette). Seulement si la DA
+  // choisie dans la fenêtre est celle qui est à l'écran : une autre DA attend la fermeture (rechargement du hub).
   const background = settings ? lookOf(settings) : null
   useEffect(() => {
     if (!background || !savedStyle.current) return
@@ -92,319 +147,263 @@ const SettingsPanel = forwardRef<HTMLDivElement, Props>(function SettingsPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [background?.style, background?.background, background?.windowForm, background?.overlayLayout])
 
+  // Le focus demandé (ouverture, page ouverte ou refermée…), une fois le nouveau contenu affiché.
+  // (useEffect et pas useLayoutEffect : à l'ouverture, il passe APRÈS celui de Modal.tsx, qui choisit le 1er bouton)
+  useEffect(() => {
+    const target = focusNext.current
+    const box = boxRef.current
+    if (!target || !box) return
+    focusNext.current = null
+    const nav = box.querySelector<HTMLElement>(`.settings-nav [data-tab="${tabRef.current}"]`)
+    const content = box.querySelector<HTMLElement>('.settings-content')
+    let el: HTMLElement | null = null
+    if (target.kind === 'nav') el = nav
+    else if (target.kind === 'row') el = content?.querySelector<HTMLElement>(`[data-row="${target.id}"]`) ?? null
+    else if (target.kind === 'page') {
+      // Dans une page : le choix actuel, sinon le premier réglage (pas le bouton « retour »)
+      el =
+        content?.querySelector<HTMLElement>('[aria-checked="true"]:not([role="switch"])') ??
+        content?.querySelector<HTMLElement>('.settings-page-body :is(button, input, select, a[href]):not([disabled])') ??
+        null
+    } else {
+      const remembered = lastRow.current[tabRef.current]
+      el =
+        (remembered ? content?.querySelector<HTMLElement>(`[data-row="${remembered}"]`) : null) ??
+        content?.querySelector<HTMLElement>(':is(button, input, select, a[href]):not([disabled])') ??
+        null
+    }
+    if (el) focusElement(el)
+  })
+
+  // Les boutons de la manette (et les flèches) : d'abord ici (App.tsx). false = pas pour nous (B sur les rubriques :
+  // la fenêtre se ferme).
+  useEffect(() => {
+    if (!actionRef) return
+    actionRef.current = navAction
+    return () => {
+      if (actionRef.current === navAction) actionRef.current = null
+    }
+  })
+
   if (!settings) return null
 
-  const update = (patch: Partial<Settings>): void => setSettings({ ...settings, ...patch })
+  const update: SettingsContext['update'] = (patch, mode) => {
+    setSettings((current) => (current ? { ...current, ...patch } : current))
+    if (mode === 'local') return
+    pending.current = { ...pending.current, ...patch }
+    window.clearTimeout(saveTimer.current)
+    saveTimer.current = window.setTimeout(() => void flush(), mode === 'typing' ? TYPING_DELAY_MS : SAVE_DELAY_MS)
+  }
 
-  const save = async (): Promise<void> => {
-    try {
-      const saved = await window.api.saveSettings(settings)
-      savedPalette.current = saved.palette
-      if (savedStyle.current && saved.homeStyle !== savedStyle.current) {
-        window.location.reload()
-        return
+  const ctx: SettingsContext = { settings, update }
+  // Les lignes de la rubrique affichée (Comptes et Bibliothèques : leur contenu tel quel, sans pages)
+  const itemsOf: Record<SettingsTab, () => SettingsItem[]> = {
+    general: () => generalItems(ctx, { fws, version }),
+    accounts: () => [{ kind: 'node', id: 'accounts', node: <AccountsSettings /> }],
+    appearance: () => appearanceItems(ctx),
+    mouse: () => mouseItems(ctx),
+    gamepad: () => gamepadItems(ctx, onOpenControllers),
+    libraries: () => [
+      {
+        kind: 'node',
+        id: 'libraries',
+        node: <LibrarySettings enabled={settings.libraries} onChange={(libraries) => update({ libraries })} />
       }
-      setMessage({ text: 'Paramètres enregistrés ✔' })
-      onSaved(saved)
-    } catch (e) {
-      setMessage({ text: (e as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, ''), error: true })
+    ]
+  }
+  const items = itemsOf[tab]()
+  const openPage = items.find((item): item is Extract<SettingsItem, { kind: 'page' }> => item.kind === 'page' && item.id === page)
+  const section = SECTIONS.find((s) => s.id === tab)!
+
+  /** Affiche une rubrique (sa liste). */
+  function showTab(id: SettingsTab, focus: FocusTarget | null): void {
+    setTab(id)
+    setPage(null)
+    setMotion('in')
+    focusNext.current = focus
+  }
+
+  function openRow(id: string): void {
+    lastRow.current[tabRef.current] = id
+    setPage(id)
+    setMotion('in')
+    focusNext.current = { kind: 'page' }
+  }
+
+  function closePage(): void {
+    const id = pageRef.current
+    setPage(null)
+    setMotion('out')
+    focusNext.current = id ? { kind: 'row', id } : { kind: 'content' }
+  }
+
+  /** Revient sur la rubrique, à gauche. */
+  function focusNav(): void {
+    const el = boxRef.current?.querySelector<HTMLElement>(`.settings-nav [data-tab="${tabRef.current}"]`)
+    if (el) focusElement(el)
+  }
+
+  function navAction(action: NavAction): boolean {
+    const box = boxRef.current
+    const nav = box?.querySelector<HTMLElement>('.settings-nav')
+    const content = box?.querySelector<HTMLElement>('.settings-content')
+    if (!box || !nav || !content) return false
+    const focused = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    const inNav = !!focused && nav.contains(focused)
+    const inContent = !!focused && content.contains(focused)
+
+    // LB / RB : rubrique précédente / suivante (on reste dans la liste si on y était)
+    if (action === 'prevLibrary' || action === 'nextLibrary') {
+      const index = SECTIONS.findIndex((s) => s.id === tabRef.current)
+      const next = SECTIONS[(index + (action === 'nextLibrary' ? 1 : -1) + SECTIONS.length) % SECTIONS.length]
+      showTab(next.id, inContent ? { kind: 'content' } : { kind: 'nav' })
+      return true
     }
+
+    // B : un cran en arrière (page → liste → rubriques ; sur les rubriques, la fenêtre se ferme)
+    if (action === 'back') {
+      if (pageRef.current) {
+        closePage()
+        return true
+      }
+      if (inContent) {
+        focusNav()
+        return true
+      }
+      return false
+    }
+
+    const isMove = action === 'up' || action === 'down' || action === 'left' || action === 'right'
+
+    // Rien de choisi dans les rubriques ni la liste (la croix de fermeture…)
+    if (!inNav && !inContent) {
+      if (action === 'confirm' && focused && box.contains(focused)) {
+        focused.click()
+        return true
+      }
+      if (isMove || action === 'confirm') {
+        focusNav()
+        return true
+      }
+      return false
+    }
+
+    // Sur les rubriques : haut / bas change de rubrique (affichée tout de suite), droite ou A entre dedans
+    if (inNav) {
+      if (action === 'up' || action === 'down') {
+        const tabs = Array.from(nav.querySelectorAll<HTMLElement>('[data-tab]'))
+        const next = tabs[tabs.indexOf(focused!) + (action === 'down' ? 1 : -1)]
+        if (next) {
+          focusElement(next)
+          showTab(next.dataset.tab as SettingsTab, null)
+        }
+        return true
+      }
+      if (action === 'right' || action === 'confirm') {
+        // (la dernière ligne ouverte de la rubrique, sinon la première)
+        const remembered = lastRow.current[tabRef.current]
+        const el =
+          (remembered ? content.querySelector<HTMLElement>(`[data-row="${remembered}"]`) : null) ??
+          content.querySelector<HTMLElement>(':is(button, input, select, a[href]):not([disabled])')
+        if (el) focusElement(el)
+        return true
+      }
+      return isMove
+    }
+
+    // Dans la liste ou une page : jauge et liste déroulante changent de valeur avec gauche / droite (focusNav.ts)
+    if (
+      (focused instanceof HTMLInputElement && focused.type === 'range' && (action === 'left' || action === 'right')) ||
+      (focused instanceof HTMLSelectElement && (action === 'left' || action === 'right' || action === 'confirm'))
+    ) {
+      return handleModalNav(content, action)
+    }
+    if (isMove) {
+      // Rien plus à gauche : on revient d'un cran (page → liste → rubriques), comme B
+      if (!moveFocus(content, focused!, action, false) && action === 'left') {
+        if (pageRef.current) closePage()
+        else focusNav()
+      }
+      return true
+    }
+    if (action === 'confirm') return handleModalNav(content, 'confirm')
+    return false
+  }
+
+  const setBox = (node: HTMLDivElement | null): void => {
+    boxRef.current = node
+    if (typeof ref === 'function') ref(node)
+    else if (ref) ref.current = node
   }
 
   return (
-    <Modal title="Paramètres" onClose={onClose} ref={ref}>
-      {/* Les onglets */}
-      <div className="tabs" role="tablist">
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            role="tab"
-            aria-selected={tab === t.id}
-            className={`tab${tab === t.id ? ' tab-active' : ''}`}
-            onClick={() => setTab(t.id)}
-          >
-            {t.label}
-          </button>
-        ))}
+    <Modal title="Paramètres" onClose={onClose} ref={setBox} className="settings-modal">
+      <div className="settings-layout">
+        <div className="settings-nav" role="tablist" aria-orientation="vertical" aria-label="Rubriques des paramètres">
+          {SECTIONS.map((s) => (
+            <button
+              key={s.id}
+              type="button"
+              role="tab"
+              data-tab={s.id}
+              aria-selected={tab === s.id}
+              className={`settings-nav-item${tab === s.id ? ' is-current' : ''}`}
+              onClick={() => showTab(s.id, null)}
+            >
+              {s.label}
+            </button>
+          ))}
+        </div>
+
+        {/* (la clé change avec la rubrique et la page : le nouveau contenu arrive en glissant, du bon côté) */}
+        <div className={`settings-content settings-motion-${motion}`} key={`${tab}/${openPage?.id ?? ''}`}>
+          {openPage ? (
+            <div className="settings-page">
+              <button type="button" className="settings-back" onClick={closePage}>
+                <span aria-hidden="true">‹</span> {section.label}
+              </button>
+              <h3 className="settings-page-title">{openPage.label}</h3>
+              <div className="form settings-page-body">{openPage.render()}</div>
+            </div>
+          ) : (
+            <div className="form settings-list">
+              {items.map((item) => {
+                switch (item.kind) {
+                  case 'page':
+                    return <SettingsRow key={item.id} id={item.id} label={item.label} value={item.value} onOpen={() => openRow(item.id)} />
+                  case 'switch':
+                    return <SettingsSwitch key={item.id} {...item} />
+                  case 'action':
+                    return <SettingsAction key={item.id} {...item} />
+                  case 'heading':
+                    return (
+                      <h3 key={item.id} className="form-section">
+                        {item.label}
+                      </h3>
+                    )
+                  default:
+                    return <div key={item.id}>{item.node}</div>
+                }
+              })}
+            </div>
+          )}
+        </div>
       </div>
 
-      <form
-        className="form"
-        onSubmit={(e) => {
-          e.preventDefault()
-          save()
-        }}
-      >
-        {tab === 'general' && (
-          <>
-            <label>
-              Clé API SteamGridDB
-              <input
-                type="password"
-                value={settings.steamGridDbApiKey}
-                onChange={(e) => update({ steamGridDbApiKey: e.target.value })}
-                placeholder="Colle ta clé ici"
-                autoComplete="off"
-              />
-              <span className="hint">
-                Gratuite : crée un compte sur{' '}
-                <a href="https://www.steamgriddb.com/profile/preferences/api" target="_blank" rel="noreferrer">
-                  steamgriddb.com → Préférences → API
-                </a>
-                . Elle est stockée uniquement sur ce PC.
-              </span>
-            </label>
-
-            <label>
-              Messagerie (bouton « Mes mails »)
-              <select
-                value={MAIL_PROVIDERS.some((p) => p.url === settings.mailUrl) || !settings.mailUrl ? settings.mailUrl : OTHER_MAIL}
-                onChange={(e) => update({ mailUrl: e.target.value === OTHER_MAIL ? 'https://' : e.target.value })}
-              >
-                <option value="">Pas encore choisie (demandée au premier appui)</option>
-                {MAIL_PROVIDERS.map((p) => (
-                  <option key={p.url} value={p.url}>
-                    {p.name}
-                  </option>
-                ))}
-                <option value={OTHER_MAIL}>Une autre adresse…</option>
-              </select>
-              {!!settings.mailUrl && !MAIL_PROVIDERS.some((p) => p.url === settings.mailUrl) && (
-                <input
-                  value={settings.mailUrl}
-                  onChange={(e) => update({ mailUrl: e.target.value })}
-                  placeholder="https://… (la page de ta boîte mail)"
-                  autoComplete="off"
-                  data-vk-label="Adresse de ta messagerie"
-                />
-              )}
-              <span className="hint">
-                Quand un launcher t'envoie un code par mail pendant une connexion, « Mes mails » (sous sa fenêtre) ouvre
-                cette page dans ton navigateur, sans quitter Gamer Room. Gamer Room ne lit jamais tes mails.
-              </span>
-            </label>
-
-            <label>
-              Raccourci pour forcer la fermeture du jeu
-              <input value={settings.killShortcut} onChange={(e) => update({ killShortcut: e.target.value })} />
-              <span className="hint">Format Electron, ex. Ctrl+Alt+F4, Ctrl+Shift+Q</span>
-            </label>
-
-            <label className="checkbox">
-              <input
-                type="checkbox"
-                checked={settings.startFullscreen}
-                onChange={(e) => update({ startFullscreen: e.target.checked })}
-              />
-              Démarrer le hub en plein écran (F11 pour basculer à tout moment)
-            </label>
-
-            <h3 className="form-section">Son</h3>
-            <label className="checkbox">
-              <input
-                type="checkbox"
-                checked={settings.scrollSound}
-                onChange={(e) => update({ scrollSound: e.target.checked })}
-              />
-              Petit « clic » à chaque jaquette quand je fais défiler
-            </label>
-            <SettingSlider
-              label="Volume du clic"
-              min={1}
-              max={10}
-              value={settings.scrollSoundVolume}
-              onChange={(scrollSoundVolume) => {
-                update({ scrollSoundVolume })
-                playTick(scrollSoundVolume / 10) // on fait écouter le nouveau volume
-              }}
-              valueText={`${settings.scrollSoundVolume} / 10`}
-              minLabel="Doux"
-              maxLabel="Fort"
-              disabled={!settings.scrollSound}
-            />
-            <label className="checkbox">
-              <input
-                type="checkbox"
-                checked={settings.uiSound}
-                onChange={(e) => {
-                  update({ uiSound: e.target.checked })
-                  if (e.target.checked) {
-                    setUiSoundVolume(settings.uiSoundVolume / 10) // (le réglage n'est relu qu'après l'enregistrement)
-                    playConfirm()
-                  }
-                }}
-              />
-              Sons de l'interface (valider, retour, lancement d'un jeu, notifications)
-            </label>
-            <SettingSlider
-              label="Volume des sons de l'interface"
-              min={1}
-              max={10}
-              value={settings.uiSoundVolume}
-              onChange={(uiSoundVolume) => {
-                update({ uiSoundVolume })
-                setUiSoundVolume(uiSoundVolume / 10)
-                playConfirm() // on fait écouter le nouveau volume
-              }}
-              valueText={`${settings.uiSoundVolume} / 10`}
-              minLabel="Doux"
-              maxLabel="Fort"
-              disabled={!settings.uiSound}
-            />
-
-            <h3 className="form-section">Temps de jeu</h3>
-            <label className="checkbox">
-              <input
-                type="checkbox"
-                checked={settings.trackOutsideApp}
-                onChange={(e) => update({ trackOutsideApp: e.target.checked })}
-              />
-              Compter le temps de jeu même quand le jeu n'est pas lancé depuis Gamer Room
-            </label>
-            <p className="hint">
-              Gamer Room démarre alors avec Windows et reste près de l'horloge : la croix cache le hub sans le
-              quitter. Pour la fermer vraiment : clic droit sur son icône → Quitter. Les jeux Steam sont toujours
-              à jour (leur temps vient de Steam).
-            </p>
-
-            <FlawlessSettings initial={fws} />
-          </>
-        )}
-
-        {tab === 'appearance' && (
-          <AppearanceSettings settings={settings} onChange={update} />
-        )}
-
-        {tab === 'mouse' && (
-          <>
-            <h3 className="form-section">Molette</h3>
-            <SettingSlider
-              label="Vitesse de la molette"
-              min={1}
-              max={5}
-              value={settings.wheelLevel}
-              onChange={(wheelLevel) => update({ wheelLevel })}
-              valueText={WHEEL_LEVELS[settings.wheelLevel - 1]?.name ?? ''}
-              hint="Chaque cran compte toujours pareil. Moyen = la vitesse d'origine."
-            />
-            <label className="checkbox">
-              <input
-                type="checkbox"
-                checked={settings.wheelAcceleration}
-                onChange={(e) => update({ wheelAcceleration: e.target.checked })}
-              />
-              Accélérer quand je tourne la molette vite (pratique avec une molette libre)
-            </label>
-
-            <h3 className="form-section">Glisser à la souris</h3>
-            <label className="checkbox">
-              <input
-                type="checkbox"
-                checked={settings.dragScroll}
-                onChange={(e) => update({ dragScroll: e.target.checked })}
-              />
-              Faire défiler les jaquettes en cliquant-glissant vers la gauche ou la droite
-            </label>
-            <SettingSlider
-              label="Sensibilité du glisser"
-              min={1}
-              max={5}
-              value={settings.dragSensitivity}
-              onChange={(dragSensitivity) => update({ dragSensitivity })}
-              valueText={`${settings.dragSensitivity} / 5`}
-              disabled={!settings.dragScroll}
-            />
-          </>
-        )}
-
-        {tab === 'gamepad' && (
-          <>
-            {onOpenControllers && (
-              <button type="button" className="btn" onClick={onOpenControllers}>
-                🎮 Mes manettes : voir ma manette et changer ses touches
-              </button>
-            )}
-            <SettingSlider
-              label="Vitesse de défilement"
-              min={1}
-              max={9}
-              value={settings.gamepadSpeed}
-              onChange={(gamepadSpeed) => update({ gamepadSpeed })}
-              valueText={settings.gamepadSpeed === 5 ? 'Moyen' : `${settings.gamepadSpeed} / 9`}
-              hint="Quand on maintient la croix ou le stick. 5 = moyen (5 jeux par seconde)."
-            />
-            <label className="checkbox">
-              <input
-                type="checkbox"
-                checked={settings.gamepadAcceleration}
-                onChange={(e) => update({ gamepadAcceleration: e.target.checked })}
-              />
-              Accélérer quand je maintiens la direction longtemps
-            </label>
-            <label className="checkbox">
-              <input
-                type="checkbox"
-                checked={settings.gyroKeyboard}
-                onChange={(e) => update({ gyroKeyboard: e.target.checked })}
-              />
-              Clavier virtuel : viser les touches en bougeant la manette (gyroscope, manettes PlayStation)
-            </label>
-            <SettingSlider
-              label="Sensibilité du gyroscope"
-              min={1}
-              max={9}
-              value={settings.gyroSensitivity}
-              onChange={(gyroSensitivity) => update({ gyroSensitivity })}
-              valueText={settings.gyroSensitivity === 5 ? 'Moyen' : `${settings.gyroSensitivity} / 9`}
-              hint="5 = moyen : tourner la manette d'environ 30° traverse tout le clavier."
-              disabled={!settings.gyroKeyboard}
-            />
-            <label className="checkbox">
-              <input
-                type="checkbox"
-                checked={settings.guideButton}
-                onChange={(e) => update({ guideButton: e.target.checked })}
-              />
-              Bouton Xbox / PS : ouvrir Gamer Room en plein écran, et le maintenir en jeu pour le menu
-            </label>
-            <label className="checkbox">
-              <input
-                type="checkbox"
-                checked={settings.guideButtonPriority}
-                disabled={!settings.guideButton}
-                onChange={(e) => update({ guideButtonPriority: e.target.checked })}
-              />
-              Priorité à Gamer Room : ce bouton n'ouvre plus la Xbox Game Bar ni Steam
-            </label>
-            <p className="hint">
-              Gamer Room change pour toi les réglages de Windows et de Steam. Game Bar : effet au prochain démarrage du
-              PC. Steam : effet dès que Steam a été fermé une fois. Décoche la case pour tout remettre comme avant.
-            </p>
-          </>
-        )}
-
-        {tab === 'accounts' && (
-          <AccountsSettings />
-        )}
-
-        {tab === 'libraries' && (
-          <LibrarySettings enabled={settings.libraries} onChange={(libraries) => update({ libraries })} />
-        )}
-
-        {message && <p className={message.error ? 'error' : 'success'}>{message.text}</p>}
-
-        <div className="form-actions">
-          <span className="hint">Version {version}</span>
-          <span className="spacer" />
-          <button type="button" className="btn" onClick={() => window.api.checkUpdate()}>
-            Vérifier les mises à jour
-          </button>
-          <button type="submit" className="btn btn-primary">
-            Enregistrer
-          </button>
-        </div>
-      </form>
+      <footer className="settings-footer">
+        <span className={`settings-status${status?.error ? ' error' : ''}`} role="status">
+          {status?.text ?? 'Chaque changement est enregistré tout de suite.'}
+        </span>
+        <ControlHints
+          placement="inline"
+          hints={[
+            { pad: 'dpad', keys: ['↑↓←→'], label: 'Choisir' },
+            { pad: 'face-down', keys: ['Entrée'], label: 'Valider' },
+            { pad: 'face-right', keys: ['Échap'], label: 'Retour' },
+            { pad: 'lb-rb', label: 'Rubrique' }
+          ]}
+        />
+      </footer>
     </Modal>
   )
 })

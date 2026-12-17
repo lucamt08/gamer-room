@@ -319,6 +319,12 @@ html.da-classic.dav-win-full .modal:not(.search-modal, .media-widget) .modal-hea
   font-size: 34px;
 }
 
+/* Volet : les Paramètres (SettingsPanel.tsx) laissent plus de place aux réglages qu'aux rubriques */
+html.da-classic.dav-win-side .settings-layout {
+  grid-template-columns: minmax(120px, 160px) minmax(0, 1fr);
+  gap: 18px;
+}
+
 /* Volet : les cartes (palettes, fonds) par deux */
 html.da-classic.dav-win-side .modal .palette-list {
   grid-template-columns: repeat(2, minmax(0, 1fr));
