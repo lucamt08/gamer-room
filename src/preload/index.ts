@@ -32,6 +32,7 @@ import type {
   SteamGameEntry,
   GameInfo,
   GameArt,
+  AnimatedHeroCandidate,
   InstallProgress,
   LauncherPanelState,
   PanelMaskState,
@@ -114,7 +115,11 @@ const api = {
   /** Accueil : grande image de fond et logo du jeu choisi (null = pas trouvé). */
   gameArt: (id: string): Promise<GameArt> => ipcRenderer.invoke(IPC.gameArt, id),
   /** Adresse de l'image animée du jeu (SteamGridDB), ou null. */
-  animatedHero: (id: string): Promise<string | null> => ipcRenderer.invoke(IPC.animatedHero, id),
+  /** Images animées possibles du jeu, la meilleure d'abord (sans les extraits de vidéo déjà repérés). */
+  animatedHero: (id: string): Promise<AnimatedHeroCandidate[]> => ipcRenderer.invoke(IPC.animatedHero, id),
+  /** Une image animée a été regardée : `calm` = vraie image animée, sinon extrait de vidéo (jamais remontré). */
+  animatedHeroChecked: (url: string, calm: boolean): Promise<void> =>
+    ipcRenderer.invoke(IPC.animatedHeroChecked, url, calm),
   /** DA Pop : nom du fichier de la jaquette CARRÉE du jeu (à afficher par cover://img/…), ou null. */
   squareCover: (id: string): Promise<string | null> => ipcRenderer.invoke(IPC.squareCover, id),
   /** Panneau de détails : avis, joueurs en ligne, âge (PEGI…) et actualités Steam (demandés après la fiche). */

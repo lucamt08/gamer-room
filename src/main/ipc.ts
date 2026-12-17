@@ -2,7 +2,7 @@
 // L'interface n'a accès QU'À ces fonctions (voir preload/index.ts).
 
 import { app, BrowserWindow, dialog, ipcMain, shell, type IpcMainInvokeEvent } from 'electron'
-import type { GameArt, GameExtras, GameInfo, GamePatch, NewsFeed, PanelSlot, RadioStation, Settings } from '@shared/types'
+import type { AnimatedHeroCandidate, GameArt, GameExtras, GameInfo, GamePatch, NewsFeed, PanelSlot, RadioStation, Settings } from '@shared/types'
 import { getNews } from './news/news'
 import { closeNewsReader, newsReaderBack, openNewsReader, scrollNewsReader, setNewsReaderSlot } from './news/newsReader'
 import { closeLauncherPanel, dismissLauncherPanel, openAppPanel, openInstallPanel, openStorePagePanel, setLauncherPanelSlot } from './launcherEmbed'
@@ -27,7 +27,7 @@ import { listGameControllers, sendMediaKey } from './windowManager'
 import { pressPanelButton } from './panelGamepad'
 import { getGameExtras, getGameInfo } from './gameInfo'
 import { getGameArt } from './gameArt'
-import { getAnimatedHero } from './animatedHero'
+import { getAnimatedHero, setAnimatedHeroChecked } from './animatedHero'
 import { getSquareCover } from './squareCover'
 import { IPC } from '@shared/ipc'
 import * as library from './library'
@@ -207,9 +207,12 @@ export function registerIpcHandlers(): void {
     return game ? getGameArt(game) : { hero: null, logo: null }
   })
   // Fond du hub « Image animée » : l'image animée SteamGridDB du jeu choisi (voir animatedHero.ts)
-  ipcMain.handle(IPC.animatedHero, async (_event, id: string): Promise<string | null> => {
+  ipcMain.handle(IPC.animatedHero, async (_event, id: string): Promise<AnimatedHeroCandidate[]> => {
     const game = library.getGame(id)
-    return game ? getAnimatedHero(game) : null
+    return game ? getAnimatedHero(game) : []
+  })
+  ipcMain.handle(IPC.animatedHeroChecked, (_event, url: unknown, calm: unknown): void => {
+    if (typeof url === 'string' && typeof calm === 'boolean') setAnimatedHeroChecked(url, calm)
   })
   // DA Pop : jaquette carrée du jeu (voir squareCover.ts)
   ipcMain.handle(IPC.squareCover, async (_event, id: string): Promise<string | null> => {

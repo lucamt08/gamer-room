@@ -1,7 +1,7 @@
 # Le carrousel et le fond du hub
 
 **Mots-clés :** carrousel, place du carrousel, en bas à gauche, en haut, au milieu, en grand, 3D, à plat, fond du hub,
-derrière le carrousel, image animée, hero animé, SteamGridDB, bande-annonce, trailer, image du jeu, jaquette floutée,
+derrière le carrousel, image animée, hero animé, extrait de vidéo, SteamGridDB, bande-annonce, trailer, image du jeu, jaquette floutée,
 fond animé aux couleurs du jeu, retrait, défilement sans clignotement, logo du jeu, maquette carrousel-fond
 
 **Fichiers :**
@@ -14,6 +14,8 @@ fond animé aux couleurs du jeu, retrait, défilement sans clignotement, logo du
 [hubBackdrop.css](../../src/renderer/src/components/hubBackdrop.css) ·
 [backdropLight.ts](../../src/renderer/src/components/backdropLight.ts) ·
 [animatedHero.ts](../../src/main/animatedHero.ts) ·
+[animationCheck.ts](../../src/renderer/src/components/animationCheck.ts) ·
+[covers.ts](../../src/main/covers.ts) ·
 [coverPalette.ts](../../src/renderer/src/lava/coverPalette.ts) ·
 [LavaBackground.tsx](../../src/renderer/src/lava/LavaBackground.tsx) ·
 [LavaRenderer.ts](../../src/renderer/src/lava/LavaRenderer.ts) ·
@@ -35,7 +37,7 @@ Tout se règle dans **Paramètres → Apparence** (seulement avec le style « Ga
 | Ligne | Choix |
 | --- | --- |
 | **Carrousel** | **En 3D** (cartes tournées, en profondeur, comme au début) ou **À plat** (en ligne). Puis sa **place** : au milieu en grand (celle du début), en bas à gauche, en haut à gauche, en bas au milieu, en haut au milieu |
-| **Derrière le carrousel** | **Image animée** (les images animées faites par la communauté de SteamGridDB) · **Bande-annonce** (Steam, sans le son, 3 s après s'être arrêté sur le jeu) · **Image du jeu** (sa grande image, fixe) · **Jaquette floutée** (marche pour tous les jeux) · **Fond animé** (la lampe à lave, les ondes… choisis dans « Fond animé », aux couleurs du jeu choisi) |
+| **Derrière le carrousel** | **Image animée** (les images animées faites par la communauté de SteamGridDB ; un extrait de vidéo est écarté, l'image fixe reste) · **Bande-annonce** (Steam, sans le son, 3 s après s'être arrêté sur le jeu) · **Image du jeu** (sa grande image, fixe) · **Jaquette floutée** (marche pour tous les jeux) · **Fond animé** (la lampe à lave, les ondes… choisis dans « Fond animé », aux couleurs du jeu choisi) |
 
 - Hors du milieu, le carrousel est plus petit et laisse voir le fond. Les infos du jeu (son **logo** quand il en a
   un, ses boutons Jouer / Infos / Modifier / Jaquette) se placent à côté.
@@ -59,7 +61,9 @@ Tout se règle dans **Paramètres → Apparence** (seulement avec le style « Ga
 | [Shelf.tsx](../../src/renderer/src/components/Shelf.tsx) | Hors du milieu, la zone de dessin couvre tout l'écran |
 | [carouselPlaces.css](../../src/renderer/src/components/carouselPlaces.css) | La place des infos du jeu et de son logo, selon la place du carrousel (classes `cp-…` sur `.app`) |
 | [HubBackdrop.tsx](../../src/renderer/src/components/HubBackdrop.tsx) | L'image du jeu derrière le carrousel, ses fondus, le retrait pendant le défilement |
-| [animatedHero.ts](../../src/main/animatedHero.ts) | Trouve l'image animée d'un jeu sur SteamGridDB (la plus légère qui reste nette) |
+| [animatedHero.ts](../../src/main/animatedHero.ts) | Trouve les images animées d'un jeu sur SteamGridDB (les plus légères qui restent nettes d'abord), retient lesquelles sont des extraits de vidéo |
+| [animationCheck.ts](../../src/renderer/src/components/animationCheck.ts) | Regarde une image animée : vraie image animée, ou extrait de vidéo ? |
+| [covers.ts](../../src/main/covers.ts) | `cover://sgdb/…` : relaie une image animée pour que la page puisse la regarder |
 | [backdropLight.ts](../../src/renderer/src/components/backdropLight.ts) | La petite photo de l'image en fond, pour éclairer les cartes |
 | [coverPalette.ts](../../src/renderer/src/lava/coverPalette.ts) | Les 4 couleurs principales d'une jaquette, pour le fond animé |
 | [LavaRenderer.ts](../../src/renderer/src/lava/LavaRenderer.ts) | Le fond animé prend ces couleurs (`setGameColors`) |
@@ -80,9 +84,14 @@ d'en dessous ne sont retirées qu'une fois cachées. Ce qu'elles chargeaient (im
 arrêté.
 
 - **Image animée** : `animatedHero.ts` demande à SteamGridDB les images animées du jeu (des fichiers de 3 à 70 Mo), lit
-  leur poids sans les télécharger, et garde la plus légère qui fait au plus 1920 de large. La réponse est rangée dans
-  `anim-hero-cache.json` (un jeu sans image animée est redemandé au bout de 7 jours). En attendant qu'elle soit
-  chargée, on voit la grande image fixe du jeu.
+  leur poids sans les télécharger, et les range des plus légères aux plus lourdes (celles qui font au plus 1920 de
+  large d'abord). La liste est rangée dans `anim-hero-cache.json` (un jeu sans image animée est redemandé au bout de
+  7 jours). En attendant, on voit la grande image fixe du jeu.
+- **Les extraits de vidéo sont écartés** : certaines « images animées » sont en fait un morceau de vidéo, où la caméra
+  bouge et les plans changent (les deux de Zelda Ocarina of Time, celle de Forza Horizon 6). Isaac préfère alors
+  l'image fixe. La première fois, `animationCheck.ts` regarde l'image (voir plus bas) ; un extrait de vidéo n'est
+  jamais montré, on essaie l'image suivante du jeu (3 au plus), sinon l'image fixe reste. Le verdict est rangé dans
+  `anim-hero-checks.json` : chaque image n'est regardée qu'une fois.
 - **Bande-annonce** : la même que celle de la fiche du jeu, sans le son, 3 s après s'être arrêté sur le jeu.
 - Un jeu **sans grande image** : sa jaquette floutée.
 
@@ -99,8 +108,28 @@ les gris). `LavaRenderer.ts` garde la **luminosité** de chaque couleur de la pa
 couleur du jeu : le fond reste aussi sombre et lisible, quel que soit le jeu. Les couleurs glissent en ~2 s, et ne
 sont calculées qu'une fois arrêté sur un jeu (450 ms). Sans jeu choisi, ce sont celles de la palette.
 
+### Vraie image animée ou extrait de vidéo ?
+
+Les images de SteamGridDB ne peuvent pas être lues par la page (le site n'envoie pas l'autorisation CORS). Le main les
+relaie donc par `cover://sgdb/hero/<image>.webp` (`covers.ts` : seulement les images animées du site, rien d'autre).
+`animationCheck.ts` lit **toute** l'animation (30 s au plus) avec `ImageDecoder` de Chromium, en garde une image
+toutes les 0,5 s réduite à 64 × 21 pixels, et mesure de combien elle change d'une fois à l'autre (écart moyen des
+couleurs, de 0 à 255), et aussi de la fin au début (la boucle).
+
+| Mesuré le 17/12/2026 | Plus gros changement | Boucle (fin → début) |
+| --- | --- | --- |
+| Vraies images animées (Ghost of Tsushima, Cyberpunk, Baldur's Gate 3, Genshin, Horizon, Fortnite, Ghostrunner) | 1,2 à 5,2 | 1,4 à 2,6 |
+| Extraits de vidéo (Zelda ×2, Forza) | 19 à 92 | 29 à 56 |
+
+Un seul saut au-delà de **12** suffit : c'est un extrait. Une image de 40 Mo se lit en une vingtaine de secondes, une
+seule fois.
+
 ## Pièges et choses à savoir
 
+- **Regarder TOUTE l'animation**, pas seulement le début : la 2e image de Zelda commence par un plan lent (rien ne
+  saute pendant 4 s), puis la plaine d'Hyrule devient le ranch. La première version, qui ne regardait que 2 s, l'avait
+  laissée passer. Changer la façon de regarder = augmenter `CHECKS_VERSION` (`animatedHero.ts`) : tout est regardé de
+  nouveau.
 - **Pas de caméra qui glisse sur l'image fixe** : essayée dans la maquette, refusée par Isaac (ce n'est pas une vraie
   animation). Les vraies images animées viennent de SteamGridDB, il faut donc la clé SteamGridDB.
 - **Pendant le défilement, pas de choix** : une image se met toujours en retrait. Changer l'image à chaque jeu

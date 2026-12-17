@@ -1,5 +1,7 @@
 // Le fond du hub quand il montre le JEU CHOISI (Paramètres → Apparence → « Derrière le carrousel », shared/carousel.ts) :
-//  - « Image animée » : sa grande image, puis son image animée SteamGridDB par-dessus dès qu'elle est chargée ;
+//  - « Image animée » : sa grande image, puis son image animée SteamGridDB par-dessus dès qu'elle est chargée ; si
+//    cette « image animée » est en fait un extrait de vidéo (caméra qui bouge, plans qui changent), l'image fixe
+//    reste (animationCheck.ts, choix d'Isaac) ;
 //  - « Bande-annonce » : sa grande image, puis après 3 s sa bande-annonce Steam, sans le son ;
 //  - « Image du jeu » : sa grande image, fixe ;
 //  - « Jaquette floutée » : sa jaquette, agrandie et floue (marche pour tous les jeux).
@@ -22,6 +24,7 @@ import type { Game } from '@shared/types'
 import type { HubBackdrop as BackdropMode } from '@shared/carousel'
 import { coverUrl, loadArt } from '../home/useShowcase'
 import { lightFromImage, setLavaCovered, setLightBrightness } from './backdropLight'
+import { isCalmAnimation } from './animationCheck'
 import './hubBackdrop.css'
 
 /** Temps sans changer de jeu avant de montrer son image (ms). */
@@ -32,6 +35,8 @@ const FADE_MS = 800
 const TRAILER_DELAY_MS = 3000
 /** La bande-annonce commence ici (s) : on saute les écrans de classification et le noir du début. */
 const TRAILER_START_S = 6
+/** Images animées regardées au plus pour un jeu (chacune une seule fois) : au-delà, l'image fixe reste. */
+const MAX_CHECKS = 3
 /** Lumière des cartes quand le fond est en retrait (il s'assombrit, elles aussi). */
 const DIM_LIGHT = 0.4
 
@@ -180,9 +185,31 @@ export default function HubBackdrop({ mode, game, shown, active, onCoveringChang
     }
   }
 
-  /** Image animée SteamGridDB : téléchargée par-dessus l'image fixe, elle apparaît en fondu une fois chargée. */
+  /**
+   * Image animée SteamGridDB : téléchargée par-dessus l'image fixe, elle apparaît en fondu une fois chargée. Une image
+   * pas encore regardée l'est d'abord (une fois pour toutes) : un extrait de vidéo n'est jamais montré, on essaie la
+   * suivante (MAX_CHECKS au plus), sinon l'image fixe reste.
+   */
   async function loadAnimation(layer: HTMLDivElement, id: string, run: number): Promise<void> {
-    const url = await window.api.animatedHero(id).catch(() => null)
+    const candidates = await window.api.animatedHero(id).catch(() => [])
+    // (couche retirée, ou autre jeu : on arrête de regarder)
+    const looking = new AbortController()
+    cleanups.get(layer)?.push(() => looking.abort())
+    let url: string | null = null
+    for (const candidate of candidates.slice(0, MAX_CHECKS)) {
+      if (run !== commitId.current || !layer.isConnected) return
+      let calm = candidate.calm
+      if (calm === undefined) {
+        const verdict = await isCalmAnimation(candidate.url, looking.signal)
+        if (verdict === null) return // (on ne sait pas : l'image fixe reste, on regardera une autre fois)
+        calm = verdict
+        void window.api.animatedHeroChecked(candidate.url, verdict)
+      }
+      if (calm) {
+        url = candidate.url
+        break
+      }
+    }
     if (!url || run !== commitId.current || !layer.isConnected) return
     const anim = new Image()
     anim.className = 'hub-backdrop-motion'

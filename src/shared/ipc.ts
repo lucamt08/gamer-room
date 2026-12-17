@@ -38,7 +38,8 @@ export const IPC = {
   getInstallProgress: 'steam:get-install-progress', // renderer → main : où en sont les téléchargements (à l'ouverture)
   gameInfo: 'game:info', // fiche du jeu (Steam ou Wikipédia) + succès Steam (panneau de détails)
   gameArt: 'game:art', // grande image de fond + logo du jeu (accueil, voir gameArt.ts)
-  animatedHero: 'game:animated-hero', // image animée du jeu (fond du hub, SteamGridDB, voir animatedHero.ts)
+  animatedHero: 'game:animated-hero', // images animées possibles du jeu (fond du hub, SteamGridDB, voir animatedHero.ts)
+  animatedHeroChecked: 'game:animated-hero-checked', // l'interface a regardé une image animée : vraie, ou extrait de vidéo
   squareCover: 'game:square-cover', // jaquette carrée du jeu (tuiles de la DA Pop, voir squareCover.ts)
   gameExtras: 'game:extras', // avis, joueurs en ligne, âge, actualités Steam (panneau de détails, après la fiche)
 

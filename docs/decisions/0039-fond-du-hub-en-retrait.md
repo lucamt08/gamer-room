@@ -20,6 +20,8 @@ change de jeu. Une maquette (`maquettes/carrousel-fond`) a comparé plusieurs fa
 - Le **fond animé** ne se met pas en retrait : il reste tel quel pendant le défilement, seules ses couleurs glissent
   vers celles du nouveau jeu.
 - Sous une image, la lave est en pause ; elle reprend la main au lancement d'un jeu, comme avant.
+- Une « image animée » qui est en fait un **extrait de vidéo** (caméra qui bouge, plans qui changent) n'est jamais
+  montrée : l'image fixe reste (Zelda Ocarina of Time, Forza Horizon 6). Gamer Room le repère tout seul.
 
 ## Alternatives écartées
 
@@ -27,6 +29,10 @@ change de jeu. Une maquette (`maquettes/carrousel-fond`) a comparé plusieurs fa
 - **Une caméra qui glisse sur l'image fixe** (essayée dans la maquette) : refusée par Isaac, « ce n'est pas une vraie
   animation ». D'où les vraies images animées de SteamGridDB, et une image fixe qui reste fixe.
 - **Choisir l'effet de défilement** (flou, glissement, retrait…) : Isaac a préféré un seul comportement, le retrait.
+- **Montrer toutes les images animées de SteamGridDB** : certaines sont des extraits de vidéo, qu'Isaac trouvait
+  « bizarres » derrière le carrousel ; la grande image fixe du jeu est plus belle.
+- **Un réglage par jeu pour couper l'image animée** : il aurait fallu le faire jeu par jeu ; Gamer Room repère les
+  extraits tout seul.
 - **Le retrait aussi pour le fond animé** (essayé le premier soir) : refusé par Isaac. Rien n'y clignote, il
   s'assombrissait et prenait du recul à chaque jeu pour rien.
 - **Teinter seulement la lave d'une couleur moyenne de la jaquette** : trop faible, et la moyenne d'une jaquette est

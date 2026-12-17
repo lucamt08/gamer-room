@@ -27,7 +27,7 @@ const BACKDROPS: Choice<HubBackdrop>[] = [
   {
     id: 'animated',
     label: 'Image animée',
-    hint: 'Une vraie image animée du jeu, faite par la communauté SteamGridDB (il faut ta clé SteamGridDB). La grande image d’abord, puis l’animation dès qu’elle est chargée. Sans image animée pour ce jeu, la grande image reste.'
+    hint: 'Une vraie image animée du jeu, faite par la communauté SteamGridDB (il faut ta clé SteamGridDB). La grande image d’abord, puis l’animation dès qu’elle est chargée. Sans image animée pour ce jeu (ou si ce n’est qu’un extrait de vidéo), la grande image reste.'
   },
   {
     id: 'trailer',

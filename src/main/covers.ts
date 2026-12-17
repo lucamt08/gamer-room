@@ -5,6 +5,10 @@
 // Pourquoi une adresse spéciale ? Pour des raisons de sécurité, l'interface
 // n'a pas le droit de lire directement des fichiers du disque (file://).
 // Le protocole "cover://" ne donne accès QU'AU dossier des jaquettes.
+//
+// Une seule exception : "cover://sgdb/hero/<image>.webp" relaie une image animée de SteamGridDB, pour que
+// l'interface puisse la REGARDER (est-ce un extrait de vidéo ? components/animationCheck.ts) : le site de SteamGridDB
+// ne le permet pas directement (pas d'en-tête CORS). Seulement les images animées du site, rien d'autre.
 
 import { net, protocol } from 'electron'
 import { basename, join } from 'node:path'
@@ -33,7 +37,9 @@ export function registerCoverSchemeAsPrivileged(): void {
 /** À appeler APRÈS app.whenReady : sert les fichiers du dossier covers. */
 export function handleCoverProtocol(): void {
   protocol.handle(COVER_SCHEME, async (request) => {
-    const fileName = decodeURIComponent(new URL(request.url).pathname)
+    const address = new URL(request.url)
+    if (address.host === 'sgdb') return relaySgdbHero(address.pathname, request.signal)
+    const fileName = decodeURIComponent(address.pathname)
     const file = await net.fetch(pathToFileURL(coverPath(fileName)).toString())
     // On autorise l'interface à utiliser l'image comme texture WebGL (voir ShelfScene.ts).
     // Sans risque : ce protocole ne sert que les jaquettes, et seulement à notre propre interface.
@@ -41,6 +47,15 @@ export function handleCoverProtocol(): void {
     headers.set('Access-Control-Allow-Origin', '*')
     return new Response(file.body, { status: file.status, headers })
   })
+}
+
+/** Relaie une image animée de SteamGridDB (cover://sgdb/hero/<image>.webp), avec la permission de la lire. */
+async function relaySgdbHero(path: string, signal: AbortSignal): Promise<Response> {
+  if (!/^\/hero\/[0-9a-f]{32}\.(webp|png|gif)$/.test(path)) return new Response(null, { status: 404 })
+  const image = await net.fetch(`https://cdn2.steamgriddb.com${path}`, { signal })
+  const headers = new Headers(image.headers)
+  headers.set('Access-Control-Allow-Origin', '*')
+  return new Response(image.body, { status: image.status, headers })
 }
 
 /** Télécharge une image et l'enregistre dans le cache. Renvoie le nom du fichier. */

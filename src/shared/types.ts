@@ -781,6 +781,16 @@ export interface GameArt {
   logo: string | null
 }
 
+/**
+ * Une image animée SteamGridDB possible pour le fond du hub (main/animatedHero.ts). `calm` : déjà regardée par
+ * l'interface (true = une vraie image animée ; les extraits de vidéo ne sont jamais proposés) ; absent = pas encore
+ * regardée (components/animationCheck.ts le fait, puis le dit au main).
+ */
+export interface AnimatedHeroCandidate {
+  url: string
+  calm?: boolean
+}
+
 /** Ce que le panneau de détails affiche en plus des infos du PC. */
 export interface GameInfo {
   /** La fiche du jeu, ou null (jeu introuvable, ou pas d'Internet la première fois). */

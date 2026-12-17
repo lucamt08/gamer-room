@@ -76,6 +76,11 @@ de SteamGridDB. Gamer Room peut la mettre derrière le carrousel. Voir
 [Le carrousel et le fond du hub](./fonctionnalites/carrousel-et-fond.md). *Code :
 [animatedHero.ts](../src/main/animatedHero.ts)*
 
+### Extrait de vidéo (image animée)
+Une « image animée » de SteamGridDB qui est en fait un morceau de vidéo du jeu : la caméra bouge, les plans changent.
+Gamer Room le repère (un gros saut d'une image à l'autre) et garde l'image fixe à sa place. *Code :
+[animationCheck.ts](../src/renderer/src/components/animationCheck.ts)*
+
 ### Retrait (du fond)
 Quand on fait défiler les jeux, l'image derrière le carrousel s'assombrit un peu et attend : l'image du nouveau jeu
 n'arrive qu'une fois qu'on s'est arrêté. Ça évite que tout l'écran clignote. *Code :
