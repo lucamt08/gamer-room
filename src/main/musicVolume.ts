@@ -7,7 +7,8 @@
 //     Le volume glisse vers sa cible (fondu) : plus vite en descendant (DOWN_MS) qu'en remontant (UP_MS).
 //
 // Ce qui est réglé : les applis de musique (Spotify, Deezer, Apple Music… : leur volume dans le « Mélangeur de
-// volume » de Windows, audioDevices.ts), la radio (radio.ts) et YouTube Music (ytMusic.ts). Jamais Discord, le
+// volume » de Windows, audioDevices.ts), Spotify et Apple Music sur le web (le navigateur À PART que Gamer Room
+// démarre pour eux, webPlayers.ts : jamais le navigateur du joueur), la radio (radio.ts) et YouTube Music (ytMusic.ts). Jamais Discord, le
 // jeu ni le reste de Windows. Le volume d'avant de chaque appli est remis quand Gamer Room se ferme.
 
 import { readJson, writeJson } from './jsonStore'
@@ -17,6 +18,7 @@ import { restoreProgramVolumes, setProgramVolumes } from './audioDevices'
 import { isMusicExe } from './mediaApps'
 import { setRadioVolume } from './radio'
 import { reapplyYtMusicVolume, setYtMusicVolume } from './ytMusic'
+import { webPlayerPids } from './webPlayers'
 import * as wm from './windowManager'
 
 /** Musique dans le hub, et pendant une bande-annonce avec du son (fraction du curseur Musique). */
@@ -56,8 +58,9 @@ function target(): number {
 let musicPids: { at: number; pids: Set<number> } | null = null
 function isMusicPid(pid: number): boolean {
   if (!musicPids || Date.now() - musicPids.at > REAPPLY_MS) {
-    const pids = new Set<number>()
-    for (const process of wm.snapshotProcesses().values()) if (isMusicExe(process.exeName)) pids.add(process.pid)
+    const processes = wm.snapshotProcesses()
+    const pids = webPlayerPids(processes)
+    for (const process of processes.values()) if (isMusicExe(process.exeName)) pids.add(process.pid)
     musicPids = { at: Date.now(), pids }
   }
   return musicPids.pids.has(pid)

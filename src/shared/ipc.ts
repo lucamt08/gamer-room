@@ -112,8 +112,27 @@ export const IPC = {
   mediaApps: 'media:apps',
   mediaOpen: 'media:open',
   mediaKey: 'media:key',
+  mediaOpenWeb: 'media:open-web', // Spotify / Apple Music sur le web, dans le panneau (main/webPlayers.ts)
+  // Apple Music sur le web, piloté dans la page (main/appleMusicWeb.ts)
+  appleWebGetStatus: 'apple-web:get-status',
+  appleWebStatus: 'apple-web:status', // main → interface : connecté ou pas
+  appleWebWatch: 'apple-web:watch',
+  appleWebPlayback: 'apple-web:playback', // main → interface : ce qui joue (chaque seconde, tant qu'on regarde)
+  appleWebPlaylists: 'apple-web:playlists',
+  appleWebControl: 'apple-web:control',
+  appleWebPlay: 'apple-web:play',
   mediaWatch: 'media:watch',
   mediaNowPlaying: 'media:now-playing', // main → interface
+  // Spotify connecté par son API (main/spotify/)
+  spotifyGetStatus: 'spotify:get-status',
+  spotifyStatus: 'spotify:status', // main → interface
+  spotifyLogin: 'spotify:login',
+  spotifyLogout: 'spotify:logout',
+  spotifyPlaylists: 'spotify:playlists',
+  spotifyWatch: 'spotify:watch',
+  spotifyPlayback: 'spotify:playback', // main → interface
+  spotifyControl: 'spotify:control',
+  spotifyPlay: 'spotify:play',
   radioSearch: 'radio:search',
   radioPlay: 'radio:play',
   radioStop: 'radio:stop',

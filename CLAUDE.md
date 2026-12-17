@@ -40,6 +40,8 @@ src/main/          Processus principal (Node). Un fichier = une responsabilité.
   gamepads.ts        Manettes lues par le main : Xbox, PlayStation en HID (padRelay.ts : les PS envoyées à
                      l'interface ; padMotion.ts : leur gyroscope)
   audioDevices.ts    Son de Windows (COM via koffi) : volume, sorties (hub + menu en jeu)
+  webPlayers.ts      Spotify / Apple Music sur le web : navigateur à part de Gamer Room (cdpPipe.ts : sa télécommande ;
+                     appleMusicWeb.ts : MusicKit dans la page ; spotify/ : l'API Spotify, inactive pour l'instant)
   cancelGuard.ts     Après « Annuler » : ferme le jeu si un magasin le démarre quand même (60 s)
   knownLaunchers.ts  Les .exe des launchers et des anti-triche (jamais « le jeu »)
   testProfile.ts, testBridge.ts  Robot testeur : profil à part et prise de test (seulement par lancer-appli.cmd)
@@ -75,11 +77,13 @@ exposition dans `preload/index.ts` → utilisation via `window.api.xxx()`.
   (`floors/`) : bandeau en haut (stick vers le haut), étages en bas (stick vers le bas ou bouton Menu ☰),
   `docs/decisions/0032-…` et `0035-…`.
 - **Couleurs** : jamais en dur. Elles viennent de la palette (`shared/palettes.ts`) via `var(--accent)`,
-  `rgba(var(--accent-rgb), …)`, `rgba(var(--glass-rgb), …)`. Fenêtre ou menu = verre (`.glass`), ouverte depuis son
-  bouton (`morph.ts`, déjà fait par `Modal.tsx`). Détails : `docs/fonctionnalites/apparence.md`.
+  `rgba(var(--accent-rgb), …)`, `rgba(var(--glass-rgb), …)`. Fenêtre ou menu = verre (`.glass`), animée par `morph.ts`
+  (déjà fait par `Modal.tsx`) : elle monte du bas dans la DA principale, naît de son bouton dans les DA de test
+  (`docs/decisions/0036-…`). Détails : `docs/fonctionnalites/apparence.md`.
 - **Tout suit la DA choisie** (`theme/look.ts` : classes `da-…` sur `<html>` de TOUTES les fenêtres de l'appli,
   menu en jeu, masque du panneau et notifications compris). Un nouvel élément d'interface a son allure Cinéma et Pop :
-  fenêtres dans `theme/da-windows.css`, le reste dans `theme/da-surfaces.css`. Dessiné par le main
+  fenêtres dans `theme/da-windows.css`, le reste dans `theme/da-surfaces.css` ; et celle de la DA principale (choisie
+  dans la maquette `maquettes/da-originale/`) dans `theme/da-classic.css`, versions au choix en classes `dav-…`. Dessiné par le main
   (`highlight.ts`) : lire `homeStyle` et `palette` dans les réglages. `docs/fonctionnalites/da-cinema-et-pop.md`.
 - **Toujours une solution générale** : l'appli tourne sur d'autres PC (dossiers différents). Ne jamais coder un chemin
   en dur : lire où sont les choses dans les fichiers / le registre du launcher, comme les modules de `pcGames/`.
@@ -311,8 +315,15 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   lueur du jeu choisi faite par la lave ; en fond « Fixe », prévenir la lave (`notifyLava`) quand la lueur change.
   Lumière volontairement DOUCE (plus forte = « discothèque ») ; grain commun (`FilmGrain.tsx`, option
   `filmGrain`) fixe et sans `mix-blend-mode` ; pas de lave DEVANT les cartes (essayée, refusée par Isaac).
-- **Fenêtres qui naissent de leur bouton** (`morph.ts`, `apparence.md`) : les fenêtres ouvertes = une LISTE, jamais un
+- **Fenêtres qui naissent de leur bouton ou montent du bas** (`morph.ts`, `apparence.md`) : les fenêtres ouvertes = une LISTE, jamais un
   compteur (en développement, StrictMode ouvre chaque fenêtre deux fois : hub resté assombri après la fermeture).
+- **Paramètres** (`SettingsPanel.tsx`, `parametres.md`, `docs/decisions/0038-…`) : pas de bouton « Enregistrer »,
+  chaque changement part seul par `update(morceau)` → `saveSettings(morceau)`, JAMAIS tout l'objet (le main relancerait
+  la priorité du bouton Xbox / PS, le suivi hors appli, les jaquettes). Nouveau réglage = une ligne `SettingsItem`
+  (`settingsItems.tsx`) dans sa rubrique ; B recule d'un cran ; les boutons passent d'abord par la fenêtre (`actionRef`).
+- **Fond derrière le carrousel** (`HubBackdrop.tsx`, `carrousel-et-fond.md`, `docs/decisions/0039-…`) : en défilant,
+  TOUJOURS le retrait (l'image ne change qu'à l'arrêt, sinon tout clignote) ; lave en pause seulement après le fondu
+  de l'image, et elle repart dès que l'image s'efface. Image fixe = fixe (caméra qui glisse refusée par Isaac).
 - **Étages du hub** (`floors/`, `docs/fonctionnalites/etages-du-hub.md`) : leur contenu vient des sections
   (`home/sections.ts`, une seule liste pour les deux accueils) ; seul le carrousel remonte (jamais la lave) ; pas de
   `backdrop-filter` sur les tuiles. Jamais deux fichiers au même nom à la casse près (Windows les confond).
@@ -360,6 +371,11 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   Bash / PowerShell / preview. Claude du Microsoft Store redirige %APPDATA% de ses outils vers une copie cachée
   (`%LOCALAPPDATA%\Packages\Claude_…\LocalCache\Roaming`) : deux bibliothèques différentes. Ses outils LISENT aussi la
   copie : pour les vraies données, lire depuis l'onglet Terminal (`docs/vue-d-ensemble.md`, « Où sont rangées les données »).
+- **Spotify / Apple Music sur le web** (`webPlayers.ts`, `docs/decisions/0037-…`) : TOUJOURS le navigateur à part
+  de Gamer Room (profil `userData/lecteur-web`), jamais celui du joueur (curseur Musique = tout son navigateur ;
+  panneau qui prenait la fenêtre de Claude : `noSummons`). Piloté par TUYAU seulement (`--remote-debugging-pipe`),
+  jamais un port. Il reste éveillé derrière le hub (options `--disable-background…`, sinon la page ne répond plus).
+  Jamais les jetons internes du site de Spotify. Le bouton de la barre des tâches est retiré (`removeTaskbarButton`).
 - **Amis et partie vocale** (`main/social/`, `docs/decisions/0020-…`) : pas de serveur à nous. Messages chiffrés et
   éphémères par des relais Nostr publics ; voix en direct (WebRTC) dans une fenêtre CACHÉE à part (`#voice`), la seule
   où le micro est autorisé (partition `voice`). La clé secrète (`social-identity.json`) ne quitte JAMAIS le PC. On

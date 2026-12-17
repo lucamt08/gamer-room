@@ -1,7 +1,8 @@
 // Fenêtre « Paramètres », rangée comme les réglages d'une console :
-//  - à gauche, les rubriques : Général, Apparence, Clavier / Souris, Manette, Bibliothèques ;
+//  - à gauche, les rubriques : Général, Comptes, Apparence, Clavier / Souris, Manette, Bibliothèques ;
 //  - à droite, les réglages de la rubrique, une LIGNE chacun avec sa valeur actuelle (GeneralSettings.tsx,
 //    AppearanceSettings.tsx, InputSettings.tsx, LibrarySettings.tsx) ; une ligne s'ouvre sur sa petite page.
+//    (Comptes : les services de musique, AccountsSettings.tsx, posés tels quels.)
 // À la manette (et aux flèches) : haut / bas choisit la rubrique (elle s'affiche tout de suite), droite ou A entre
 // dedans, A ouvre une ligne, B revient d'un cran (page → liste → rubriques → fermer), LB / RB changent de rubrique.
 // Pas de bouton « Enregistrer » : chaque changement s'applique et s'enregistre tout seul (un champ de texte : quand on
@@ -13,6 +14,7 @@ import type { NavAction } from '../input/actions'
 import Modal from './Modal'
 import ControlHints from './ControlHints'
 import LibrarySettings from './LibrarySettings'
+import AccountsSettings from './AccountsSettings'
 import { appearanceItems } from './AppearanceSettings'
 import { generalItems } from './GeneralSettings'
 import { gamepadItems, mouseItems } from './InputSettings'
@@ -35,10 +37,11 @@ interface Props {
   actionRef?: MutableRefObject<((action: NavAction) => boolean) | null>
 }
 
-export type SettingsTab = 'general' | 'appearance' | 'mouse' | 'gamepad' | 'libraries'
+export type SettingsTab = 'general' | 'accounts' | 'appearance' | 'mouse' | 'gamepad' | 'libraries'
 
 const SECTIONS: { id: SettingsTab; label: string }[] = [
   { id: 'general', label: 'Général' },
+  { id: 'accounts', label: 'Comptes' },
   { id: 'appearance', label: 'Apparence' },
   { id: 'mouse', label: 'Clavier / Souris' },
   { id: 'gamepad', label: 'Manette' },
@@ -142,7 +145,7 @@ const SettingsPanel = forwardRef<HTMLDivElement, Props>(function SettingsPanel(
     if (!background || !savedStyle.current) return
     previewLook(background.style === savedStyle.current ? background : null)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [background?.style, background?.background])
+  }, [background?.style, background?.background, background?.windowForm, background?.overlayLayout])
 
   // Le focus demandé (ouverture, page ouverte ou refermée…), une fois le nouveau contenu affiché.
   // (useEffect et pas useLayoutEffect : à l'ouverture, il passe APRÈS celui de Modal.tsx, qui choisit le 1er bouton)
@@ -193,22 +196,22 @@ const SettingsPanel = forwardRef<HTMLDivElement, Props>(function SettingsPanel(
   }
 
   const ctx: SettingsContext = { settings, update }
-  const items: SettingsItem[] =
-    tab === 'general'
-      ? generalItems(ctx, { fws, version })
-      : tab === 'appearance'
-        ? appearanceItems(ctx)
-        : tab === 'mouse'
-          ? mouseItems(ctx)
-          : tab === 'gamepad'
-            ? gamepadItems(ctx, onOpenControllers)
-            : [
-                {
-                  kind: 'node',
-                  id: 'libraries',
-                  node: <LibrarySettings enabled={settings.libraries} onChange={(libraries) => update({ libraries })} />
-                }
-              ]
+  // Les lignes de la rubrique affichée (Comptes et Bibliothèques : leur contenu tel quel, sans pages)
+  const itemsOf: Record<SettingsTab, () => SettingsItem[]> = {
+    general: () => generalItems(ctx, { fws, version }),
+    accounts: () => [{ kind: 'node', id: 'accounts', node: <AccountsSettings /> }],
+    appearance: () => appearanceItems(ctx),
+    mouse: () => mouseItems(ctx),
+    gamepad: () => gamepadItems(ctx, onOpenControllers),
+    libraries: () => [
+      {
+        kind: 'node',
+        id: 'libraries',
+        node: <LibrarySettings enabled={settings.libraries} onChange={(libraries) => update({ libraries })} />
+      }
+    ]
+  }
+  const items = itemsOf[tab]()
   const openPage = items.find((item): item is Extract<SettingsItem, { kind: 'page' }> => item.kind === 'page' && item.id === page)
   const section = SECTIONS.find((s) => s.id === tab)!
 

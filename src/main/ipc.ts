@@ -19,6 +19,10 @@ import { getRadioState, playRadio, searchRadios, stopRadio } from './radio'
 import { hideYtMusic, openYtMusic, setYtMusicSlot } from './ytMusic'
 import { getMusicVolume, setMusicVolume, setTrailerAudible } from './musicVolume'
 import { watchNowPlaying } from './nowPlaying'
+import { openWebPlayer } from './webPlayers'
+import { controlAppleWeb, getAppleWebPlaylists, getAppleWebStatus, playAppleWeb, watchAppleWebPlayback } from './appleMusicWeb'
+import { getSpotifyStatus, loginToSpotify, logoutFromSpotify } from './spotify/spotifyAccount'
+import { controlSpotify, getSpotifyPlaylists, playSpotify, watchSpotifyPlayback } from './spotify/spotifyPlayer'
 import { listGameControllers, sendMediaKey } from './windowManager'
 import { pressPanelButton } from './panelGamepad'
 import { getGameExtras, getGameInfo } from './gameInfo'
@@ -381,12 +385,40 @@ export function registerIpcHandlers(): void {
     typeof level === 'number' && Number.isFinite(level) ? setMusicVolume(level) : getMusicVolume()
   )
   ipcMain.handle(IPC.musicTrailerAudible, (_event, audible: boolean) => setTrailerAudible(audible === true))
+  ipcMain.handle(IPC.mediaOpenWeb, (_event, id: string) => {
+    if (id === 'spotify' || id === 'applemusic') return openWebPlayer(id)
+  })
+  ipcMain.handle(IPC.appleWebGetStatus, () => getAppleWebStatus())
+  ipcMain.handle(IPC.appleWebWatch, (_event, on: boolean) => watchAppleWebPlayback(on === true))
+  ipcMain.handle(IPC.appleWebPlaylists, () => getAppleWebPlaylists())
+  ipcMain.handle(IPC.appleWebControl, (_event, control: string) => {
+    if (control === 'playPause' || control === 'next' || control === 'previous' || control === 'shuffle') return controlAppleWeb(control)
+    return { ok: false, message: 'Bouton inconnu.' }
+  })
+  ipcMain.handle(IPC.appleWebPlay, (_event, uri: unknown) =>
+    typeof uri === 'string' ? playAppleWeb(uri) : { ok: false, message: 'Playlist inconnue.' }
+  )
   ipcMain.handle(IPC.mediaKey, (_event, key: string) => {
     if (key === 'playPause' || key === 'next' || key === 'previous') sendMediaKey(key)
   })
   ipcMain.handle(IPC.mediaWatch, (_event, on: boolean) => {
     watchNowPlaying(on === true ? (state) => sendToHub(IPC.mediaNowPlaying, state) : null)
   })
+  // --- Spotify par son API (spotify/) ---
+  ipcMain.handle(IPC.spotifyGetStatus, () => getSpotifyStatus())
+  ipcMain.handle(IPC.spotifyLogin, () => loginToSpotify())
+  ipcMain.handle(IPC.spotifyLogout, () => logoutFromSpotify())
+  ipcMain.handle(IPC.spotifyPlaylists, () => getSpotifyPlaylists())
+  ipcMain.handle(IPC.spotifyWatch, (_event, on: boolean) => watchSpotifyPlayback(on === true))
+  ipcMain.handle(IPC.spotifyControl, (_event, control: string, value?: number) => {
+    if (control !== 'playPause' && control !== 'next' && control !== 'previous' && control !== 'shuffle' && control !== 'volume') {
+      return { ok: false, message: 'Bouton inconnu.' }
+    }
+    return controlSpotify(control, typeof value === 'number' ? value : undefined)
+  })
+  ipcMain.handle(IPC.spotifyPlay, (_event, uri: string) =>
+    typeof uri === 'string' ? playSpotify(uri) : { ok: false, message: 'Playlist inconnue.' }
+  )
 
   // --- Amis et partie vocale (social/friends.ts) : demandés par le hub et par le menu sur le côté ---
   ipcMain.handle(IPC.socialGetState, () => social.getSocialState())

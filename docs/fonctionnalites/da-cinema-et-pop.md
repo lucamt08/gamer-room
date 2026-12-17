@@ -87,7 +87,7 @@ qu'on voit quand on lance ou qu'on quitte un jeu.
 
 Dans **Paramètres → Apparence**, sous « Style du hub », une rangée de cartes propose les fonds de la DA choisie
 (chaque carte en montre un petit aperçu). Le fond change **tout de suite** derrière la fenêtre, pour le voir en
-vrai ; il n'est gardé qu'avec « Enregistrer ».
+vrai, et il est enregistré tout seul (voir [Paramètres](./parametres.md#enregistre-tout-seul)).
 
 | DA | Fonds |
 | --- | --- |
@@ -125,7 +125,7 @@ Paramètres, « Modifier le jeu », Rechercher, Sortie du son… prennent l'allu
 **Tout le reste suit aussi la DA**, avec les mêmes idées : le **menu en jeu** (et sa page « Partie vocale »), le
 **menu rapide** de la manette, la **vitrine d'une fenêtre d'un autre programme** (son cadre, sa bande de titre, ses
 tuiles), le **cadre de la manette** dans cette fenêtre, le **clavier virtuel**, la carte et la notification de la
-partie vocale. En Cinéma, ce qui est choisi devient clair ; en Pop, il est entouré d'un cadre de couleur détaché.
+partie vocale, le **Lecteur** de musique (pochette, boutons, playlists) et les cartes de Paramètres → **Comptes**. En Cinéma, ce qui est choisi devient clair ; en Pop, il est entouré d'un cadre de couleur détaché.
 
 ## Les commandes
 
@@ -168,6 +168,9 @@ Tous les boutons de l'accueil sont donc atteignables à la manette : aucun n'est
   (`da-pop`, `bg-light`…). Tout le style qui dépend de la DA part de ces deux classes. L'allure est aussi notée
   dans `localStorage` : le **rideau** est une autre fenêtre, qui ne reçoit pas les réglages ; il la lit là, et le
   navigateur le prévient quand elle change (évènement `storage`).
+  Dans la DA principale s'ajoutent les classes de ses **versions au choix** (`dav-win-…`, `dav-ov-…`), et son
+  allure à elle est dans `da-classic.css` (voir [Apparence](./apparence.md#la-da-de-la-maquette)) : un changement
+  d'un fichier commun (`styles.css`, `Modal.tsx`, `morph.ts`…) se vérifie aussi dans la DA principale.
 - **Les fonds** (`da-backgrounds.css`) : chaque fond est rangé dans une variable, `--da-background`, que le hub ET
   le rideau dessinent : ils montrent forcément la même chose.
 - **Le fond blanc de Pop** ne change que deux variables, `--text` et `--muted`, sur ce qui est posé sur le fond
@@ -215,7 +218,7 @@ Tous les boutons de l'accueil sont donc atteignables à la manette : aucun n'est
 - **Le fond blanc de Pop garde des fenêtres sombres** : tout Gamer Room est dessiné pour du sombre (plus de 130
   blancs écrits en dur dans `styles.css`). Un vrai thème clair serait un chantier à part.
 - **Le fond se voit tout de suite dans les Paramètres**, comme la palette : on choisit en regardant le vrai hub, pas
-  une vignette. Changer de DA, par contre, recharge le hub : seulement à « Enregistrer ».
+  une vignette. Changer de DA, par contre, recharge le hub : seulement quand on ferme les Paramètres.
 
 ## Pièges et limites
 

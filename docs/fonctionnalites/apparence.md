@@ -1,9 +1,10 @@
 # Apparence : lampe à lave, verre et palettes
 
 **Mots-clés :** direction artistique, DA, thème, couleurs, palette, fond, lampe à lave, lave, gouttes, shader,
-raymarching, verre, flou, glass, blur, frosted, police, Outfit, boutons, animations, menus qui grandissent, ressort,
-fond animé, ralenti, fixe, performances, carte graphique, bulles, ondes, rubans, fils, encre, fluide, aurore,
-aurore boréale, cosmos, étoiles, nébuleuse, espace, lucioles, bokeh, changer de fond
+raymarching, verre, flou, glass, blur, frosted, police, Outfit, Unbounded, boutons, animations, menus qui grandissent, ressort,
+fond animé, ralenti, fixe, performances, couleurs du jeu, fond aux couleurs de la jaquette, carte graphique, bulles, ondes, rubans, fils, encre, fluide, aurore,
+aurore boréale, cosmos, étoiles, nébuleuse, espace, lucioles, bokeh, changer de fond, maquette, volet, plein écran,
+versions au choix, fenêtres qui montent, horloge
 
 **Fichiers :**
 [palettes.ts](../../src/shared/palettes.ts) ·
@@ -21,9 +22,14 @@ aurore boréale, cosmos, étoiles, nébuleuse, espace, lucioles, bokeh, changer 
 [backgrounds.ts](../../src/shared/backgrounds.ts) ·
 [look.ts](../../src/renderer/src/theme/look.ts) ·
 [coverColor.ts](../../src/renderer/src/lava/coverColor.ts) ·
+[coverPalette.ts](../../src/renderer/src/lava/coverPalette.ts) ·
 [lavaLink.ts](../../src/renderer/src/lava/lavaLink.ts) ·
 [FilmGrain.tsx](../../src/renderer/src/lava/FilmGrain.tsx) ·
 [morph.ts](../../src/renderer/src/components/morph.ts) ·
+[da-classic.css](../../src/renderer/src/theme/da-classic.css) ·
+[unbounded.woff2](../../src/renderer/src/assets/fonts/unbounded.woff2) ·
+[TopBar.tsx](../../src/renderer/src/components/TopBar.tsx) ·
+[SettingSlider.tsx](../../src/renderer/src/components/SettingSlider.tsx) ·
 [Modal.tsx](../../src/renderer/src/components/Modal.tsx) ·
 [AppearanceSettings.tsx](../../src/renderer/src/components/AppearanceSettings.tsx) ·
 [styles.css](../../src/renderer/src/styles.css) ·
@@ -56,7 +62,10 @@ lave en 3D**, des fenêtres et des menus en **verre** à travers lesquels on voi
   le bas de la paroi, et dehors, à travers le verre, on devine quelques lumières floues très faibles. Le liquide est doucement éclairé par l'ampoule, et de minuscules
   particules y montent.
 - **La lave réagit doucement**, sans jamais casser le calme :
-  - elle prend une légère teinte de la jaquette du jeu choisi ;
+  - dans la DA principale, elle prend **les couleurs de la jaquette du jeu choisi** (une fois arrêté dessus, en
+    glissant doucement ; la palette garde sa luminosité, voir
+    [Le carrousel et le fond du hub](./carrousel-et-fond.md#le-fond-anime-aux-couleurs-du-jeu)). Sans jeu choisi, ce
+    sont les couleurs de la palette ;
   - derrière la carte du jeu choisi, le liquide s'éclaire aux couleurs de sa jaquette, et les gouttes qui passent
     par là prennent cette couleur : c'est la « lueur » du carrousel, faite par la lave elle-même. En retour, la
     lave éclaire les cartes (voir [L'étagère 3D](./etagere-3d.md#l-etagere-et-la-lave-ne-font-qu-une-image)) ;
@@ -67,26 +76,41 @@ lave en 3D**, des fenêtres et des menus en **verre** à travers lesquels on voi
   [L'étagère 3D](./etagere-3d.md)).
 - **Les fenêtres et les menus** (Paramètres, Rechercher, Modifier, fiche d'un jeu…) sont en verre teinté et
   légèrement granuleux. On voit la lave floue à travers.
-- **Ouvrir une fenêtre** : la « bulle » du bouton cliqué grandit, avec un petit rebond, jusqu'à devenir la fenêtre.
-  Ensuite seulement, son contenu apparaît. Le hub recule un peu derrière, comme sur un iPhone. À la fermeture, la
-  fenêtre se rétracte dans son bouton. Ouverte par un raccourci (touche `P`…), elle grandit au centre.
-- **Les boutons** sont des pilules de verre avec un reflet clair en bas. Le gros bouton « Jouer » s'éclaire de la
-  couleur de la palette au survol. À la manette, le bouton choisi a un anneau blanc lumineux.
+- **Ouvrir une fenêtre** : elle **monte du bas** de l'écran en fondu, et y redescend à la fermeture
+  ([décision 0036](../decisions/0036-fenetres-qui-montent-du-bas.md)). En forme « Volet sur le côté », elle arrive
+  par la droite. (Dans les trois DA de test, elle naît encore du bouton cliqué : sa « bulle » grandit jusqu'à
+  devenir la fenêtre.) Le hub recule un peu derrière, comme sur un iPhone.
+- **L'allure choisie dans la maquette** (`maquettes/da-originale/`, voir [La DA de la maquette](#la-da-de-la-maquette)) :
+  - les **titres** (logo, nom du jeu, titre des fenêtres, horloge) en **Unbounded**, le reste en Outfit ; le logo
+    « GAMER / ROOM » sur deux lignes ;
+  - la **barre du haut** discrète : ☰ seul (sans le mot « Menu »), le nombre de jeux caché, l'**horloge** à droite ;
+  - les **boutons en texte seul** (sans pilule), le bouton principal souligné de la couleur de la palette ; les
+    onglets des bibliothèques aussi, celui affiché souligné ;
+  - à la manette, l'élément choisi **grandit** un peu (au lieu d'un anneau) ;
+  - les **légendes des touches** petites et pâles ;
+  - les **fenêtres** : une flèche « retour » à gauche, le titre au milieu, les rubriques en **colonne** à gauche
+    (celle ouverte éclairée de la palette), une ligne par réglage (voir [Paramètres](./parametres.md)) ; les cases à
+    cocher deviennent des **interrupteurs en relief**, les curseurs se remplissent de la couleur de la palette.
 - **Paramètres → Apparence** :
   - le **style du hub** : « Gamer Room (original) » (étagère 3D, lampe à lave), « Nouvelle DA (test) » (accueil
     de console, fond dégradé sans lave, voir [L'accueil](./accueil.md)), « Cinéma (test) » ou « Pop (test) » (voir
-    [Les DA « Cinéma » et « Pop »](./da-cinema-et-pop.md)). Le hub se recharge à l'enregistrement ;
-  - la **palette** (Braise, Aurore, Ambre, Ardoise), visible tout de suite et gardée avec « Enregistrer » ;
+    [Les DA « Cinéma » et « Pop »](./da-cinema-et-pop.md)). Le hub se recharge quand on ferme les Paramètres ;
+  - avec la DA d'origine, le **carrousel** (en 3D ou à plat, sa place) et ce qu'il y a **derrière lui** : voir
+    [Le carrousel et le fond du hub](./carrousel-et-fond.md) ;
+  - la **palette** (Braise, Aurore, Ambre, Ardoise) ;
   - avec la DA d'origine, le **fond animé**, en cartes avec un aperçu : « Lampe à lave » (celui du départ),
     « Bulles », « Ondes », « Encre », « Aurore », « Cosmos » ou « Lucioles » (voir
-    [Plusieurs fonds animés](#plusieurs-fonds-animes)). Visible tout de suite, gardé avec « Enregistrer »
-    (réglage `classicBackground`) ;
+    [Plusieurs fonds animés](#plusieurs-fonds-animes)), réglage `classicBackground` ;
   - le **mouvement du fond** : Animé, Ralenti, ou Fixe (une image immobile, pour les PC moins puissants). Dans la
     DA « Cinéma », ce réglage règle les poussières de lumière ;
+  - avec la DA d'origine, les **versions au choix** (Isaac en a gardé deux pour certaines parties dans la
+    maquette) : « **Forme des fenêtres** » = Volet sur le côté (toute la hauteur, à droite) ou Plein écran (comme
+    les réglages d'une console), réglage `classicWindowForm` ; « **Menu en jeu** » = Grosses lettres ou Rail d'icônes
+    (voir [Bouton Xbox / PS et menu en jeu](./bouton-xbox-ps-et-menu-en-jeu.md)), réglage `classicOverlayLayout` ;
   - avec la DA d'origine, une case **Grain** (cochée au départ) : un grain très léger et des coins d'écran un peu
-    assombris par-dessus la lave et les jeux, visible tout de suite et gardé avec « Enregistrer » (réglage
-    `filmGrain`, voir [L'étagère 3D](./etagere-3d.md)).
-- La police est **Outfit**, rangée dans l'appli (elle marche sans Internet).
+    assombris par-dessus la lave et les jeux (réglage `filmGrain`, voir [L'étagère 3D](./etagere-3d.md)).
+  - Tout se voit **tout de suite** et s'enregistre tout seul (sauf le style du hub, qui attend la fermeture).
+- Les polices **Outfit** et **Unbounded** sont rangées dans l'appli (elles marchent sans Internet).
 
 ## Comment ça marche
 
@@ -108,9 +132,11 @@ lave en 3D**, des fenêtres et des menus en **verre** à travers lesquels on voi
 | [cosmosShader.ts](../../src/renderer/src/lava/cosmosShader.ts) | Le dessin « Cosmos » : une nébuleuse et des étoiles qui approchent |
 | [firefliesShader.ts](../../src/renderer/src/lava/firefliesShader.ts) | Le dessin « Lucioles » : des points de lumière flous qui flottent |
 | [look.ts](../../src/renderer/src/theme/look.ts) | Retient le fond choisi et prévient le rideau (une autre fenêtre) |
-| [coverColor.ts](../../src/renderer/src/lava/coverColor.ts) | La couleur dominante d'une jaquette (pour teinter la lave) |
+| [coverColor.ts](../../src/renderer/src/lava/coverColor.ts) | La couleur dominante d'une jaquette (lueur derrière la carte, lancement) |
+| [coverPalette.ts](../../src/renderer/src/lava/coverPalette.ts) | Les 4 couleurs principales d'une jaquette : le fond animé prend celles du jeu choisi |
 | [lavaLink.ts](../../src/renderer/src/lava/lavaLink.ts) | Le lien avec l'étagère : la lave lui donne une petite photo d'elle-même et son horloge, l'étagère lui dit où est la carte du jeu choisi |
-| [morph.ts](../../src/renderer/src/components/morph.ts) | Les fenêtres qui naissent de leur bouton et s'y rétractent |
+| [morph.ts](../../src/renderer/src/components/morph.ts) | Les fenêtres qui montent du bas (DA principale) ou naissent de leur bouton (DA de test) |
+| [da-classic.css](../../src/renderer/src/theme/da-classic.css) | L'allure de la maquette pour la DA principale : titres, boutons, fenêtres en volet ou plein écran, menu en jeu, vitrine |
 | [styles.css](../../src/renderer/src/styles.css) | Le verre (`.glass`), les boutons, la police, les réglages communs (flou, rayons, courbe d'animation) |
 
 ### Plusieurs fonds animés
@@ -214,6 +240,11 @@ et ses couleurs. Les 4 couleurs de lave vont de la plus froide (en haut) à la p
 
 ### Les fenêtres qui grandissent
 
+Dans la **DA principale**, plus de bouton de départ : `slideFrom` (dans `morph.ts`) renvoie un simple glissement
+(70 px vers le haut, ou 120 px vers la gauche pour le volet), joué en 0,5 s à l'ouverture et 0,3 s à la fermeture
+([décision 0036](../decisions/0036-fenetres-qui-montent-du-bas.md)). Le reste (le fantôme à la fermeture, la liste
+des fenêtres ouvertes) est le même pour toutes les DA. Ce qui suit décrit les DA de test.
+
 `morph.ts` se souvient du dernier bouton activé : un clic, la touche Entrée, ou le bouton choisi à la manette
 (`.pad-focus`). Quand une fenêtre s'ouvre ([Modal.tsx](../../src/renderer/src/components/Modal.tsx), et la fiche
 d'un jeu), elle est animée depuis la place et la taille de ce bouton, avec un ressort comme sur iOS.
@@ -221,6 +252,30 @@ d'un jeu), elle est animée depuis la place et la taille de ce bouton, avec un r
 À la fermeture, React retire tout de suite la fenêtre de la page. `morph.ts` en garde donc une **copie inerte**
 (« fantôme ») qui joue l'animation de retour, puis disparaît. Aucun composant n'a besoin d'attendre la fin de
 l'animation pour se fermer.
+
+### La DA de la maquette
+
+Isaac a choisi l'allure de la DA principale dans une **maquette** qu'on ouvre dans le navigateur
+(`maquettes/da-originale/`, gardée hors de Git). Ses choix sont recopiés dans
+[da-classic.css](../../src/renderer/src/theme/da-classic.css) : toutes ses règles commencent par `html.da-classic`,
+donc les trois DA de test ne voient rien. Le fichier est chargé **en dernier** (`main.tsx`) : à force égale, il
+gagne sur `styles.css`.
+
+Quand Isaac a gardé **deux versions** d'une partie, c'est un réglage (Paramètres → Apparence → Versions au choix).
+[look.ts](../../src/renderer/src/theme/look.ts) pose la version choisie en classe sur `<html>`, dans TOUTES les
+fenêtres de l'appli (le menu en jeu est une autre fenêtre) :
+
+| Réglage | Classes | Versions |
+| --- | --- | --- |
+| `classicWindowForm` | `dav-win-side` · `dav-win-full` | Volet sur le côté · Plein écran |
+| `classicOverlayLayout` | `dav-ov-words` · `dav-ov-rail` | Grosses lettres · Rail d'icônes |
+
+Quelques éléments ont été ajoutés pour cette allure, cachés dans les autres DA : l'horloge et le mot « Menu »
+séparé de ☰ (`TopBar.tsx`), la flèche « retour » des fenêtres (`Modal.tsx`), le remplissage des curseurs
+(`--fill`, `SettingSlider.tsx`), le **Lecteur** de musique en panneau en haut à droite (`.media-widget`), teinté
+par les couleurs de la pochette qui joue (`.media-tinted` change `--accent` et `--glass-rgb` pour lui seul,
+couleurs calculées par `coverTint.ts`, voir [Musique et vocal](./musique-et-vocal.md)). La police **Unbounded** (licence libre OFL, voir `unbounded-OFL.txt` à côté
+d'elle) est une police « variable » : un seul fichier pour toutes les épaisseurs.
 
 ## Pièges et choses à savoir
 

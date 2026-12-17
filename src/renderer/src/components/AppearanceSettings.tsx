@@ -1,6 +1,7 @@
 // Rubrique « Apparence » des Paramètres (SettingsPanel.tsx), une ligne par réglage, chacune avec sa page :
 //  - Style du hub (DA d'origine, nouvelle DA, Cinéma ou Pop) ;
 //  - DA principale : le carrousel (3D ou à plat, sa place) et ce qu'il y a derrière lui (CarouselSettings.tsx) ;
+//  - DA principale : ses « versions au choix » (forme des fenêtres, allure du menu en jeu : theme/da-classic.css) ;
 //  - le FOND de la DA choisie (chaque DA a ses propres fonds ; pour la DA d'origine, son fond animé : lampe à lave,
 //    ondes… et son mouvement) ;
 //  - la palette de couleurs ;
@@ -32,6 +33,33 @@ const STYLES: Choice<Settings['homeStyle']>[] = [
     id: 'pop',
     label: 'Pop (test)',
     hint: 'Un fond uni, de grandes tuiles carrées, une barre de boutons ronds, des petits sons clairs.'
+  }
+]
+
+/**
+ * DA principale : les réglages qui ont deux versions (choisies dans la maquette de la DA, le « + »). La première
+ * est celle du départ. Leur allure : theme/da-classic.css (classes « dav-… » posées par theme/look.ts).
+ */
+const VERSIONS: {
+  key: 'classicWindowForm' | 'classicOverlayLayout'
+  title: string
+  choices: { id: string; label: string; hint: string }[]
+}[] = [
+  {
+    key: 'classicWindowForm',
+    title: 'Forme des fenêtres',
+    choices: [
+      { id: 'side', label: 'Volet sur le côté', hint: 'La fenêtre arrive par la droite et prend toute la hauteur.' },
+      { id: 'full', label: 'Plein écran', hint: 'La fenêtre prend tout l’écran, comme les réglages d’une console.' }
+    ]
+  },
+  {
+    key: 'classicOverlayLayout',
+    title: 'Menu en jeu',
+    choices: [
+      { id: 'words', label: 'Grosses lettres', hint: 'Pas de panneau : de grands mots sur un dégradé sombre.' },
+      { id: 'rail', label: 'Rail d’icônes', hint: 'Une colonne d’icônes rondes à gauche ; celle choisie déplie son nom.' }
+    ]
   }
 ]
 
@@ -125,6 +153,24 @@ export function appearanceItems(ctx: SettingsContext): SettingsItem[] {
         render: () => <BackdropPage {...ctx} />
       }
     )
+    // Ses versions au choix (forme des fenêtres, menu en jeu) : une page chacune
+    for (const version of VERSIONS) {
+      const value = settings[version.key]
+      items.push({
+        kind: 'page',
+        id: version.key,
+        label: version.title,
+        value: version.choices.find((c) => c.id === value)?.label,
+        render: () => (
+          <ChoiceList
+            label={version.title}
+            choices={version.choices}
+            value={value}
+            onChange={(id) => update({ [version.key]: id } as Partial<Settings>)}
+          />
+        )
+      })
+    }
   }
 
   // Le fond de la DA choisie (chaque DA a les siens) ; pour la DA d'origine, avec son mouvement

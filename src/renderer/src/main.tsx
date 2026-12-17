@@ -30,6 +30,8 @@ import './theme/da-windows.css'
 import './theme/da-surfaces.css' // (menu en jeu, menu rapide, vitrine des fenêtres des autres programmes, clavier…)
 import './theme/da-curtain.css'
 import './theme/da-transitions.css'
+// La DA principale, telle que choisie dans la maquette (titres, boutons, fenêtres en volet… : en dernier)
+import './theme/da-classic.css'
 import { introStarted } from './intro/introBoot'
 import { startVoiceEngine } from './voice/voiceEngine'
 

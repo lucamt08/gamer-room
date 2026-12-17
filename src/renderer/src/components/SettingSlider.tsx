@@ -2,6 +2,8 @@
 // avec son titre, la valeur actuelle en clair et "lent / rapide" aux deux bouts.
 // Au clavier : flèches gauche/droite. À la manette : gauche/droite (voir input/focusNav.ts).
 
+import type { CSSProperties } from 'react'
+
 interface Props {
   label: string
   value: number
@@ -31,7 +33,11 @@ export default function SettingSlider({
   maxLabel = 'Rapide'
 }: Props) {
   return (
-    <label className={`slider${disabled ? ' slider-disabled' : ''}`}>
+    // (--fill : la part remplie du rail, pour les curseurs « en relief » de la DA principale, theme/da-classic.css)
+    <label
+      className={`slider${disabled ? ' slider-disabled' : ''}`}
+      style={{ '--fill': `${max > min ? ((value - min) / (max - min)) * 100 : 100}%` } as CSSProperties}
+    >
       <span className="slider-header">
         {label}
         <span className="slider-value">{valueText}</span>

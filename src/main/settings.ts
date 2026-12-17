@@ -42,6 +42,8 @@ export const DEFAULT_SETTINGS: Settings = {
   carouselStyle: DEFAULT_CAROUSEL_STYLE, // DA principale : carrousel en 3D ou à plat (shared/carousel.ts)
   carouselPlace: DEFAULT_CAROUSEL_PLACE, // DA principale : place du carrousel (au milieu, en grand, au départ)
   hubBackdrop: DEFAULT_HUB_BACKDROP, // DA principale : fond derrière le carrousel (le fond animé, au départ)
+  classicWindowForm: 'side', // DA principale : fenêtres en volet à droite ('side') ou en plein écran ('full')
+  classicOverlayLayout: 'words', // DA principale : menu en jeu en grands mots ('words') ou en rail d'icônes ('rail')
   consoleBackground: 'gradient', // fond de la « Nouvelle DA » : 'gradient' ou 'dark'
   cinemaBackground: 'poster', // fond de la DA « Cinéma » : 'poster', 'blurred' ou 'dark'
   popBackground: 'dark', // fond de la DA « Pop » : 'dark', 'light' (blanc), 'color' ou 'gradient'
@@ -62,6 +64,9 @@ export function getSettings(): Settings {
     if (!isOneOf(CAROUSEL_STYLES, cache.carouselStyle)) cache.carouselStyle = DEFAULT_CAROUSEL_STYLE
     if (!isOneOf(CAROUSEL_PLACES, cache.carouselPlace)) cache.carouselPlace = DEFAULT_CAROUSEL_PLACE
     if (!isOneOf(HUB_BACKDROPS, cache.hubBackdrop)) cache.hubBackdrop = DEFAULT_HUB_BACKDROP
+    // (même chose pour les deux versions au choix de la DA principale)
+    if (cache.classicWindowForm !== 'side' && cache.classicWindowForm !== 'full') cache.classicWindowForm = 'side'
+    if (cache.classicOverlayLayout !== 'words' && cache.classicOverlayLayout !== 'rail') cache.classicOverlayLayout = 'words'
   }
   return cache
 }

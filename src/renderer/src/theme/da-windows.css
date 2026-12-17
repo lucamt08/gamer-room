@@ -650,3 +650,63 @@ html.da-pop .library-search input {
   border-radius: 0;
   box-shadow: none;
 }
+
+/* Paramètres → Comptes (AccountsSettings.tsx) */
+html.da-cinema .account-card {
+  background: transparent;
+  border-color: color-mix(in srgb, var(--text) 14%, transparent);
+  border-radius: 6px;
+}
+html.da-cinema .account-avatar-icon {
+  color: var(--text);
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+}
+html.da-pop .account-card {
+  border: 0;
+  border-radius: 2.2vh;
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+}
+html.da-pop .account-avatar-icon {
+  color: rgb(var(--glass-rgb));
+  background: var(--accent);
+}
+
+/* Musique et vocal : le lecteur (MusicNow.tsx, MusicPlaylists.tsx) */
+html.da-cinema :is(.music-cover, .music-pl-cover, .music-row-cover, .music-mini-cover) {
+  border-radius: 4px;
+  box-shadow: none;
+}
+html.da-cinema .music-play {
+  border-radius: 50%;
+  background: var(--text);
+  color: var(--bg);
+}
+html.da-cinema .music-bar i {
+  background: var(--text);
+}
+html.da-cinema :is(.music-from, .music-row-eq, .music-shuffle.on) {
+  color: var(--text);
+}
+html.da-cinema .music-mini {
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+}
+html.da-pop :is(.music-cover, .music-pl-cover, .music-row-cover) {
+  border-radius: 2vh;
+}
+html.da-pop .music-play {
+  border: 0;
+  background: var(--accent);
+  color: #fff;
+}
+html.da-pop .music-cap {
+  border-top-color: color-mix(in srgb, var(--text) 10%, transparent);
+}
+html.da-pop .music-bar {
+  background: color-mix(in srgb, var(--text) 12%, transparent);
+}
+html.da-pop .music-mini {
+  border: 0;
+  border-radius: 2vh;
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+}

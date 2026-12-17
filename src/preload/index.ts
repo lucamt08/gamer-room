@@ -6,6 +6,12 @@ import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import { IPC } from '@shared/ipc'
 import type { PanelKeyboardState } from '@shared/keyboardLayout'
 import type {
+  AppleWebStatus,
+  MusicControl,
+  MusicPlayback,
+  MusicPlayResult,
+  MusicPlaylist,
+  SpotifyStatus,
   AudioDevice,
   AudioVolume,
   AutoCoverResult,
@@ -220,6 +226,17 @@ const api = {
   mediaApps: (): Promise<MediaApp[]> => ipcRenderer.invoke(IPC.mediaApps),
   /** Ouvre l'appli dans le panneau du hub ('app'), ou sa page du Microsoft Store si elle manque ('store'). */
   openMediaApp: (id: string): Promise<'app' | 'store' | false> => ipcRenderer.invoke(IPC.mediaOpen, id),
+  /** Le site de Spotify ou d'Apple Music, dans le navigateur du joueur montré dans le panneau (main/webPlayers.ts). */
+  openWebPlayer: (id: 'spotify' | 'applemusic'): Promise<void> => ipcRenderer.invoke(IPC.mediaOpenWeb, id),
+  /** Apple Music sur le web (main/appleMusicWeb.ts) : connecté ou pas, ce qui joue, playlists, boutons */
+  appleWebStatus: (): Promise<AppleWebStatus> => ipcRenderer.invoke(IPC.appleWebGetStatus),
+  onAppleWebStatus: (cb: (status: AppleWebStatus) => void) => listen(IPC.appleWebStatus, cb),
+  watchAppleWeb: (on: boolean): Promise<void> => ipcRenderer.invoke(IPC.appleWebWatch, on),
+  onAppleWebPlayback: (cb: (state: MusicPlayback | null) => void) => listen(IPC.appleWebPlayback, cb),
+  appleWebPlaylists: (): Promise<MusicPlaylist[] | { error: string }> => ipcRenderer.invoke(IPC.appleWebPlaylists),
+  appleWebControl: (control: 'playPause' | 'next' | 'previous' | 'shuffle'): Promise<MusicPlayResult> =>
+    ipcRenderer.invoke(IPC.appleWebControl, control),
+  appleWebPlay: (uri: string): Promise<MusicPlayResult> => ipcRenderer.invoke(IPC.appleWebPlay, uri),
   /** Radios en ligne : les plus écoutées d'un pays ('top', code pays), d'un genre ('tag') ou par nom. */
   searchRadios: (kind: 'top' | 'tag' | 'name', text: string): Promise<RadioStation[]> =>
     ipcRenderer.invoke(IPC.radioSearch, kind, text),
@@ -245,6 +262,21 @@ const api = {
   /** Suit ce qui joue en ce moment (true) ou arrête (false) ; les changements arrivent par onNowPlaying. */
   watchNowPlaying: (on: boolean): Promise<void> => ipcRenderer.invoke(IPC.mediaWatch, on),
   onNowPlaying: (cb: (state: NowPlaying | null) => void) => listen(IPC.mediaNowPlaying, cb),
+
+  // --- Spotify, piloté par son API (main/spotify/) ---
+  /** Où en est la connexion ; les changements arrivent par onSpotifyStatus. */
+  spotifyStatus: (): Promise<SpotifyStatus> => ipcRenderer.invoke(IPC.spotifyGetStatus),
+  onSpotifyStatus: (cb: (status: SpotifyStatus) => void) => listen(IPC.spotifyStatus, cb),
+  /** Ouvre la page de connexion de Spotify (dans le panneau). */
+  spotifyLogin: (): Promise<void> => ipcRenderer.invoke(IPC.spotifyLogin),
+  spotifyLogout: (): Promise<void> => ipcRenderer.invoke(IPC.spotifyLogout),
+  spotifyPlaylists: (): Promise<MusicPlaylist[] | { error: string }> => ipcRenderer.invoke(IPC.spotifyPlaylists),
+  /** Un lecteur s'affiche (true) / disparaît (false) ; ce qui joue arrive par onSpotifyPlayback. */
+  watchSpotify: (on: boolean): Promise<void> => ipcRenderer.invoke(IPC.spotifyWatch, on),
+  onSpotifyPlayback: (cb: (state: MusicPlayback | null) => void) => listen(IPC.spotifyPlayback, cb),
+  spotifyControl: (control: MusicControl, value?: number): Promise<MusicPlayResult> =>
+    ipcRenderer.invoke(IPC.spotifyControl, control, value),
+  spotifyPlay: (uri: string): Promise<MusicPlayResult> => ipcRenderer.invoke(IPC.spotifyPlay, uri),
 
   // --- Amis et partie vocale (main/social/) ---
   /** Nos amis, les demandes reçues, la partie vocale, l'invitation reçue, notre code d'invitation. */

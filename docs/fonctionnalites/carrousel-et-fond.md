@@ -1,0 +1,116 @@
+# Le carrousel et le fond du hub
+
+**Mots-clés :** carrousel, place du carrousel, en bas à gauche, en haut, au milieu, en grand, 3D, à plat, fond du hub,
+derrière le carrousel, image animée, hero animé, SteamGridDB, bande-annonce, trailer, image du jeu, jaquette floutée,
+fond animé aux couleurs du jeu, retrait, défilement sans clignotement, logo du jeu, maquette carrousel-fond
+
+**Fichiers :**
+[carousel.ts](../../src/shared/carousel.ts) ·
+[carouselLayout.ts](../../src/renderer/src/shelf3d/carouselLayout.ts) ·
+[ShelfScene.ts](../../src/renderer/src/shelf3d/ShelfScene.ts) ·
+[Shelf.tsx](../../src/renderer/src/components/Shelf.tsx) ·
+[carouselPlaces.css](../../src/renderer/src/components/carouselPlaces.css) ·
+[HubBackdrop.tsx](../../src/renderer/src/components/HubBackdrop.tsx) ·
+[hubBackdrop.css](../../src/renderer/src/components/hubBackdrop.css) ·
+[backdropLight.ts](../../src/renderer/src/components/backdropLight.ts) ·
+[animatedHero.ts](../../src/main/animatedHero.ts) ·
+[coverPalette.ts](../../src/renderer/src/lava/coverPalette.ts) ·
+[LavaBackground.tsx](../../src/renderer/src/lava/LavaBackground.tsx) ·
+[LavaRenderer.ts](../../src/renderer/src/lava/LavaRenderer.ts) ·
+[cardLight.ts](../../src/renderer/src/shelf3d/cardLight.ts) ·
+[CarouselSettings.tsx](../../src/renderer/src/components/CarouselSettings.tsx) ·
+[carouselSettings.css](../../src/renderer/src/components/carouselSettings.css) ·
+[App.tsx](../../src/renderer/src/App.tsx)
+
+## En une phrase
+
+Dans la DA principale, on choisit où est le carrousel (en grand au milieu, ou plus petit en bas ou en haut), s'il est
+en 3D ou à plat, et ce qu'il y a derrière lui : une image du jeu choisi (animée, sa bande-annonce, sa grande image,
+sa jaquette floutée) ou le fond animé, qui prend alors les couleurs du jeu.
+
+## Ce que voit le joueur
+
+Tout se règle dans **Paramètres → Apparence** (seulement avec le style « Gamer Room (original) ») :
+
+| Ligne | Choix |
+| --- | --- |
+| **Carrousel** | **En 3D** (cartes tournées, en profondeur, comme au début) ou **À plat** (en ligne). Puis sa **place** : au milieu en grand (celle du début), en bas à gauche, en haut à gauche, en bas au milieu, en haut au milieu |
+| **Derrière le carrousel** | **Image animée** (les images animées faites par la communauté de SteamGridDB) · **Bande-annonce** (Steam, sans le son, 3 s après s'être arrêté sur le jeu) · **Image du jeu** (sa grande image, fixe) · **Jaquette floutée** (marche pour tous les jeux) · **Fond animé** (la lampe à lave, les ondes… choisis dans « Fond animé », aux couleurs du jeu choisi) |
+
+- Hors du milieu, le carrousel est plus petit et laisse voir le fond. Les infos du jeu (son **logo** quand il en a
+  un, ses boutons Jouer / Infos / Modifier / Jaquette) se placent à côté.
+- **En faisant défiler les jeux, rien ne clignote** : le fond **se met en retrait** (il s'assombrit), et l'image du
+  nouveau jeu n'arrive qu'une fois qu'on s'est arrêté dessus, en fondu. C'est vrai pour tous les choix, sans
+  réglage. Avec le fond animé, ses couleurs glissent doucement vers celles du nouveau jeu.
+- Les cartes prennent la **lumière** du fond : celle de la lave, ou celle de l'image du jeu.
+- Au **lancement** d'un jeu, l'image s'efface et la lave prend la suite comme d'habitude (elle s'embrase puis finit
+  au noir). Au retour au hub, l'image revient en fondu.
+
+## Comment ça marche
+
+### Qui fait quoi
+
+| Fichier | Rôle |
+| --- | --- |
+| [carousel.ts](../../src/shared/carousel.ts) | Les trois réglages (`carouselStyle`, `carouselPlace`, `hubBackdrop`), leurs valeurs et celles du départ |
+| [carouselLayout.ts](../../src/renderer/src/shelf3d/carouselLayout.ts) | Où va chaque carte, pour chaque place, en 3D ou à plat |
+| [ShelfScene.ts](../../src/renderer/src/shelf3d/ShelfScene.ts) | Dessine les cartes à ces places (le carrousel du début, au milieu en 3D, n'a pas changé) |
+| [Shelf.tsx](../../src/renderer/src/components/Shelf.tsx) | Hors du milieu, la zone de dessin couvre tout l'écran |
+| [carouselPlaces.css](../../src/renderer/src/components/carouselPlaces.css) | La place des infos du jeu et de son logo, selon la place du carrousel (classes `cp-…` sur `.app`) |
+| [HubBackdrop.tsx](../../src/renderer/src/components/HubBackdrop.tsx) | L'image du jeu derrière le carrousel, ses fondus, le retrait pendant le défilement |
+| [animatedHero.ts](../../src/main/animatedHero.ts) | Trouve l'image animée d'un jeu sur SteamGridDB (la plus légère qui reste nette) |
+| [backdropLight.ts](../../src/renderer/src/components/backdropLight.ts) | La petite photo de l'image en fond, pour éclairer les cartes |
+| [coverPalette.ts](../../src/renderer/src/lava/coverPalette.ts) | Les 4 couleurs principales d'une jaquette, pour le fond animé |
+| [LavaRenderer.ts](../../src/renderer/src/lava/LavaRenderer.ts) | Le fond animé prend ces couleurs (`setGameColors`) |
+| [CarouselSettings.tsx](../../src/renderer/src/components/CarouselSettings.tsx) | Les deux pages des Paramètres, avec leurs petits aperçus |
+
+### Les places du carrousel
+
+Le carrousel du début (au milieu, en grand, en 3D) est dessiné comme avant. Pour les autres places, la zone de dessin
+de l'étagère couvre tout l'écran et `carouselLayout.ts` calcule la place de chaque carte : plus petite, en bas ou en
+haut, à gauche ou au milieu. À gauche, le jeu choisi est le premier : ceux d'avant s'effacent sur sa gauche. Le calcul
+est **continu** : pendant un défilement, une carte glisse d'une place à l'autre sans saut. Les étages, le mur de
+jaquettes et l'avant-lancement marchent à toutes les places.
+
+### L'image du jeu en fond
+
+`HubBackdrop.tsx` empile les images : chaque nouvelle image arrive **au-dessus** de l'ancienne, en fondu, et celles
+d'en dessous ne sont retirées qu'une fois cachées. Ce qu'elles chargeaient (image animée, bande-annonce) est alors
+arrêté.
+
+- **Image animée** : `animatedHero.ts` demande à SteamGridDB les images animées du jeu (des fichiers de 3 à 70 Mo), lit
+  leur poids sans les télécharger, et garde la plus légère qui fait au plus 1920 de large. La réponse est rangée dans
+  `anim-hero-cache.json` (un jeu sans image animée est redemandé au bout de 7 jours). En attendant qu'elle soit
+  chargée, on voit la grande image fixe du jeu.
+- **Bande-annonce** : la même que celle de la fiche du jeu, sans le son, 3 s après s'être arrêté sur le jeu.
+- Un jeu **sans grande image** : sa jaquette floutée.
+
+Sous une image, la lave est **en pause** (elle ne se voit pas, inutile de la dessiner) : c'est elle qui reprend au
+lancement d'un jeu. Les cartes, qui prennent d'habitude la lumière de la lave (`cardLight.ts`), prennent alors celle
+de l'image (`backdropLight.ts`). Les images de SteamGridDB ne peuvent pas être lues par la page : on prend alors la
+jaquette.
+
+### Le fond animé aux couleurs du jeu
+
+Une palette donne 4 couleurs à la lave, de la plus froide à la plus chaude. `coverPalette.ts` réduit la jaquette du
+jeu choisi à 24 × 36 pixels et range ses pixels en 4 groupes de couleurs voisines (les pixels vifs comptent plus que
+les gris). `LavaRenderer.ts` garde la **luminosité** de chaque couleur de la palette, mais prend la **teinte** de la
+couleur du jeu : le fond reste aussi sombre et lisible, quel que soit le jeu. Les couleurs glissent en ~2 s, et ne
+sont calculées qu'une fois arrêté sur un jeu (450 ms). Sans jeu choisi, ce sont celles de la palette.
+
+## Pièges et choses à savoir
+
+- **Pas de caméra qui glisse sur l'image fixe** : essayée dans la maquette, refusée par Isaac (ce n'est pas une vraie
+  animation). Les vraies images animées viennent de SteamGridDB, il faut donc la clé SteamGridDB.
+- **Pendant le défilement, pas de choix** : c'est toujours le retrait. Changer l'image à chaque jeu faisait clignoter
+  tout l'écran (voir la [fiche 0039](../decisions/0039-fond-du-hub-en-retrait.md)).
+- La lave n'est mise en pause qu'**une fois le fondu de l'image fini**, et elle repart **dès** que l'image commence
+  à s'effacer : sinon on verrait une lave figée.
+- Une fenêtre d'essai qui n'a pas la main (pilotée par le protocole DevTools) a sa lave en pause : c'est voulu (le hub
+  ne dessine que s'il est devant). Pour une photo, émuler le focus (`Emulation.setFocusEmulationEnabled`).
+- La maquette qui a servi à choisir est dans `maquettes/carrousel-fond`.
+
+## Pour aller plus loin
+
+- [Apparence](./apparence.md) · [L'étagère 3D](./etagere-3d.md) · [Paramètres](./parametres.md) ·
+  [Les étages et le bandeau du hub](./etages-du-hub.md) · [Panneau de détails](./panneau-de-details.md) (bande-annonce)

@@ -59,6 +59,7 @@ import {
 import { hidePadCursor, showPadCursor } from './padCursor'
 import { destroyPanelKeyboard } from './panelKeyboard'
 import {
+  expectSummon,
   findSummonedWindow,
   flashedSince,
   forgetFlash,
@@ -101,6 +102,12 @@ const EPIC_FOCUS_MS = 400
 
 /** Ce qu'on demande au panneau. */
 interface PanelRequest {
+  /**
+   * Ne jamais emprunter la fenêtre d'un autre programme (summonedWindows.ts) : le panneau sait déjà quelle fenêtre il
+   * attend (navigateur démarré par Gamer Room pour Spotify, webPlayers.ts). Sinon la fenêtre qui prenait la main à
+   * ce moment-là (une autre appli du joueur, même Claude) était prise pour la page attendue.
+   */
+  noSummons?: boolean
   /** Où le panneau s'affiche : dans le hub, ou sur l'écran de chargement (rideau) pendant un lancement */
   host: 'hub' | 'curtain'
   title: string
@@ -338,18 +345,25 @@ export async function openStorePagePanel(title: string, openLink: () => Promise<
  */
 export async function openAppPanel(
   title: string,
-  isOwnWindow: (path: string | null, windowTitle: string) => boolean,
+  /** `pid` : le programme de la fenêtre (navigateur démarré par Gamer Room, webPlayers.ts) */
+  isOwnWindow: (path: string | null, windowTitle: string, pid: number) => boolean,
   start: () => Promise<void>,
-  /** `staysOpen` : la fenêtre fermée, le panneau attend la suivante (essais du robot : launcher qui redémarre) */
-  options: { staysOpen?: boolean } = {}
+  /**
+   * `staysOpen` : la fenêtre fermée, le panneau attend la suivante (essais du robot : launcher qui redémarre).
+   * `keepWindow` : fermer le panneau RANGE la fenêtre derrière le hub au lieu de la fermer (Spotify ouvert pour jouer
+   * une playlist : fermée, l'appli s'arrêterait peut-être, et la musique avec, selon son réglage).
+   * `onlyNewWindows` : seulement les fenêtres qui s'ouvrent APRÈS. `noSummons` : voir PanelRequest.
+   */
+  options: { staysOpen?: boolean; keepWindow?: boolean; onlyNewWindows?: boolean; noSummons?: boolean } = {}
 ): Promise<void> {
   openPanel({
     host: 'hub',
     title,
     store: title,
     candidates: () =>
-      wm.listAppWindows(true).filter((w) => w.pid !== process.pid && isOwnWindow(pathOf(w.pid), w.title)),
-    onlyNewWindows: false,
+      wm.listAppWindows(true).filter((w) => w.pid !== process.pid && isOwnWindow(pathOf(w.pid), w.title, w.pid)),
+    onlyNewWindows: options.onlyNewWindows === true,
+    noSummons: options.noSummons,
     prefer: 'large',
     covered: true,
     canClose: true,
@@ -357,12 +371,39 @@ export async function openAppPanel(
     closeWhenGone: !options.staysOpen,
     // Panneau fermé = fenêtre de l'appli fermée aussi (rien ne reste derrière Gamer Room). Les applis qui
     // vivent près de l'horloge (Discord, Spotify selon son réglage) y retournent : appel et musique continuent.
-    closeWindowsOnDismiss: true,
+    closeWindowsOnDismiss: !options.keepWindow,
     dialogsOverCurrent: true,
     waitFirst: 30_000,
     waitNext: 3_000
   })
   await start()
+}
+
+/**
+ * Une page que Gamer Room ouvre dans le NAVIGATEUR du joueur (connexion à Spotify…), montrée dans le panneau du
+ * hub. Le panneau n'a pas de fenêtre à lui : celle du navigateur qui s'ouvre (ou change de page) est EMPRUNTÉE
+ * (summonedWindows.ts, comme « Mes mails »), puis remise à sa place à la fermeture, JAMAIS fermée. Le navigateur
+ * du joueur est souvent déjà connecté : un clic sur « Accepter » suffit.
+ */
+export function openBrowserPagePanel(title: string, openLink: () => void): void {
+  openPanel({
+    host: 'hub',
+    title,
+    store: title,
+    candidates: () => [],
+    onlyNewWindows: true,
+    prefer: 'large',
+    covered: true,
+    canClose: true,
+    canDetach: false,
+    closeWhenGone: true,
+    closeWindowsOnDismiss: false,
+    waitFirst: 30_000,
+    waitNext: 3_000
+  })
+  // La fenêtre qui va s'ouvrir est voulue : même si elle ne fait que clignoter, le panneau la prend
+  expectSummon(20_000)
+  openLink()
 }
 
 /**
@@ -772,7 +813,7 @@ function tick(s: PanelSession): void {
     }
     // 0. Le programme montré a-t-il APPELÉ la fenêtre d'un autre programme (page de connexion dans le navigateur…) ?
     //    Elle est empruntée et compte comme une de ses fenêtres. Et le retour, quand le launcher reprend la main.
-    watchSummons(s, own)
+    if (!s.noSummons) watchSummons(s, own)
     const windows = withSummoned(s, own)
     rememberAppearances(s, windows)
 

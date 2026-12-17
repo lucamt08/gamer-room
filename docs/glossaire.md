@@ -43,9 +43,52 @@ L'outil du navigateur qui FABRIQUE des sons par calcul (une note, un souffle), s
 l'interface sont faits comme ça. *Code : [sound.ts](../src/renderer/src/sound.ts),
 [synth.ts](../src/renderer/src/home/synth.ts)*
 
+### Widevine (musique protégée, DRM)
+Le module qui permet à un navigateur de jouer une musique ou une vidéo **protégée** (Spotify, Apple Music, Netflix…).
+Chrome et Edge l'ont ; le navigateur de Gamer Room (Electron) ne l'a pas : ces sites s'y affichent sans rien jouer.
+D'où le navigateur à part pour Spotify et Apple Music sur le web. *Page : [Musique et
+vocal](./fonctionnalites/musique-et-vocal.md)*
+
+### Navigateur à part, fenêtre d'appli, tuyau (DevTools Protocol)
+Pour Spotify et Apple Music, Gamer Room démarre son **propre** Chrome (ou Edge), avec un profil rangé dans son
+dossier : ses comptes ne se mélangent pas à ceux du navigateur du joueur. Il s'ouvre en **fenêtre d'appli**
+(`--app`) : sans onglets ni barre d'adresse. Gamer Room le **télécommande** par le protocole des outils de
+développement de Chrome (« DevTools Protocol »), passé par un **tuyau** entre les deux programmes : seul Gamer Room
+peut s'en servir. *Code : [webPlayers.ts](../src/main/webPlayers.ts), [cdpPipe.ts](../src/main/cdpPipe.ts)*
+
+### MusicKit
+L'outil d'Apple qui joue la musique sur le site music.apple.com. Gamer Room lui demande, DANS la page, ce qui joue
+et les playlists du joueur connecté, et appuie sur ses boutons. *Code : [appleMusicWeb.ts](../src/main/appleMusicWeb.ts)*
+
+### PKCE (connexion officielle à Spotify)
+Une façon de se connecter à un service sans mot de passe ni secret dans l'appli : le joueur se connecte sur la page
+officielle, l'appli reçoit un code qu'elle seule peut échanger (elle a inventé un « défi » au départ). Préparé pour
+l'API Spotify, inactif tant que l'appli Gamer Room n'est pas inscrite chez Spotify. *Code :
+[spotifyAuth.ts](../src/main/spotify/spotifyAuth.ts)*
+
 ### Image « hero » et logo d'un jeu
 La grande image en largeur d'un jeu (celle du haut de sa page dans la bibliothèque Steam), et son titre dessiné sur
 fond transparent. L'accueil les met en fond et en haut à gauche. *Code : [gameArt.ts](../src/main/gameArt.ts)*
+
+### Image animée (« hero » animé)
+Une grande image de jeu qui bouge vraiment (un fichier WEBP ou APNG animé, pas une vidéo), faite par la communauté
+de SteamGridDB. Gamer Room peut la mettre derrière le carrousel. Voir
+[Le carrousel et le fond du hub](./fonctionnalites/carrousel-et-fond.md). *Code :
+[animatedHero.ts](../src/main/animatedHero.ts)*
+
+### Retrait (du fond)
+Quand on fait défiler les jeux, le fond derrière le carrousel s'assombrit un peu et attend : l'image du nouveau jeu
+n'arrive qu'une fois qu'on s'est arrêté. Ça évite que tout l'écran clignote. *Code :
+[HubBackdrop.tsx](../src/renderer/src/components/HubBackdrop.tsx)*
+
+### K-moyennes (k-means)
+Une façon de trouver les couleurs principales d'une image : on range ses pixels en quelques groupes (ici 4) de
+couleurs voisines, puis on garde la couleur au centre de chaque groupe. Le fond animé prend ainsi les couleurs de la
+jaquette du jeu choisi. *Code : [coverPalette.ts](../src/renderer/src/lava/coverPalette.ts)*
+
+### Enregistrement automatique
+Dans les Paramètres, il n'y a pas de bouton « Enregistrer » : chaque changement est envoyé tout seul, juste après
+(un champ de texte : quand on arrête d'écrire). Voir [Paramètres](./fonctionnalites/parametres.md#enregistre-tout-seul).
 
 ### Mur de jaquettes (vue d'ensemble)
 L'étagère « dézoomée » : toutes les boîtes rangées en grille, avec une colonne de lettres A → Z.

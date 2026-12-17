@@ -35,6 +35,9 @@ La **recherche** (en haut, ou `Ctrl + K`) trouve une page avec un mot incomplet,
 - [Les DA « Cinéma » et « Pop »](./fonctionnalites/da-cinema-et-pop.md) : deux autres habillages du hub, en test
   (le jeu en plein écran ; fond uni et boutons ronds), avec leurs animations et leurs sons.
 - [L'étagère 3D](./fonctionnalites/etagere-3d.md) : les boîtes en WebGL.
+- [Le carrousel et le fond du hub](./fonctionnalites/carrousel-et-fond.md) : sa place (en grand au milieu, ou plus
+  petit en bas, en haut), en 3D ou à plat, et derrière lui une image animée du jeu, sa bande-annonce, ou le fond
+  animé à ses couleurs.
 - [Apparence : lampe à lave, verre et palettes](./fonctionnalites/apparence.md) : le fond en 3D, les fenêtres en
   verre qui naissent de leur bouton, les palettes de couleurs.
 - [Bibliothèques](./fonctionnalites/bibliotheques.md) : les onglets (Joués récemment, Steam, Installés…).
