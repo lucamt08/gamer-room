@@ -1,18 +1,18 @@
-// Onglet « Apparence » des Paramètres : style du hub (DA d'origine, nouvelle DA, Cinéma ou Pop), le FOND de la DA
-// choisie (chaque DA a ses propres fonds ; pour la DA d'origine, son fond animé : lampe à lave, ondes…), la palette de
-// couleurs, et le mouvement du fond (fond animé de la DA d'origine, avec sa case « Grain » ; poussières de lumière
-// de la DA Cinéma).
-// La palette et le fond s'appliquent tout de suite pour les voir en vrai ; ils ne sont gardés qu'avec
-// « Enregistrer » (sinon SettingsPanel remet les anciens en se fermant).
+// Rubrique « Apparence » des Paramètres (SettingsPanel.tsx), une ligne par réglage, chacune avec sa page :
+//  - Style du hub (DA d'origine, nouvelle DA, Cinéma ou Pop) ;
+//  - DA principale : le carrousel (3D ou à plat, sa place) et ce qu'il y a derrière lui (CarouselSettings.tsx) ;
+//  - le FOND de la DA choisie (chaque DA a ses propres fonds ; pour la DA d'origine, son fond animé : lampe à lave,
+//    ondes… et son mouvement) ;
+//  - la palette de couleurs ;
+//  - interrupteurs : grain (DA d'origine), ambiance sonore (DA Cinéma).
+// Tout s'applique tout de suite, pour le voir en vrai, et s'enregistre tout seul. Seul le style du hub attend la
+// fermeture des Paramètres : le hub se recharge alors pour passer à l'autre DA (SettingsPanel.tsx).
 import type { Settings } from '@shared/types'
 import { PALETTES } from '@shared/palettes'
 import { applyPalette } from '../theme/theme'
 import { BACKGROUND_STYLES } from '../lava/backgroundStyles'
-
-interface Props {
-  settings: Settings
-  onChange: (patch: Partial<Settings>) => void
-}
+import { BackdropPage, CarouselPage, backdropLabel, carouselSummary } from './CarouselSettings'
+import { ChoiceList, type Choice, type SettingsContext, type SettingsItem } from './settingsItems'
 
 const MOTIONS: { id: Settings['backgroundMotion']; label: string; hint: string }[] = [
   { id: 'normal', label: 'Animé', hint: 'Ça bouge en continu.' },
@@ -20,7 +20,7 @@ const MOTIONS: { id: Settings['backgroundMotion']; label: string; hint: string }
   { id: 'still', label: 'Fixe', hint: 'Une image immobile : le plus économe.' }
 ]
 
-const STYLES: { id: Settings['homeStyle']; label: string; hint: string }[] = [
+const STYLES: Choice<Settings['homeStyle']>[] = [
   { id: 'classic', label: 'Gamer Room (original)', hint: "L'étagère en 3D, son fond animé et les étages en dessous." },
   { id: 'console', label: 'Nouvelle DA (test)', hint: 'Un accueil de console : jaquettes plates, sections, fiche en carte.' },
   {
@@ -89,124 +89,179 @@ const BACKGROUNDS: Partial<
   }
 }
 
-export default function AppearanceSettings({ settings, onChange }: Props) {
+/** Les lignes de la rubrique Apparence. */
+export function appearanceItems(ctx: SettingsContext): SettingsItem[] {
+  const { settings, update } = ctx
   const { palette, homeStyle } = settings
   const motion = settings.backgroundMotion
   const backgrounds = BACKGROUNDS[homeStyle]
   const background = backgrounds ? settings[backgrounds.key] : ''
-  // Ce qui bouge en fond : la lampe à lave (DA d'origine) ou les poussières de lumière (DA Cinéma). Les autres DA
-  // ont un fond immobile : pas de réglage à montrer.
-  const motionTitle = homeStyle === 'classic' ? 'Mouvement du fond' : homeStyle === 'cinema' ? 'Poussières de lumière' : null
+  const classic = homeStyle === 'classic'
+  const motionLabel = MOTIONS.find((m) => m.id === motion)?.label ?? ''
+  const items: SettingsItem[] = []
 
-  return (
-    <>
-      <h3 className="form-section">Style du hub</h3>
-      <div className="tabs tabs-wrap" role="radiogroup" aria-label="Style du hub">
-        {STYLES.map((s) => (
-          <button
-            key={s.id}
-            type="button"
-            role="radio"
-            aria-checked={homeStyle === s.id}
-            className={`tab${homeStyle === s.id ? ' tab-active' : ''}`}
-            onClick={() => onChange({ homeStyle: s.id })}
-          >
-            {s.label}
-          </button>
-        ))}
-      </div>
-      <p className="hint">{STYLES.find((s) => s.id === homeStyle)?.hint} Le hub se recharge quand tu enregistres.</p>
+  items.push({
+    kind: 'page',
+    id: 'style',
+    label: 'Style du hub',
+    value: STYLES.find((s) => s.id === homeStyle)?.label,
+    render: () => (
+      <>
+        <ChoiceList label="Style du hub" choices={STYLES} value={homeStyle} onChange={(id) => update({ homeStyle: id })} />
+        <p className="hint">Le hub change de style quand tu fermes les paramètres.</p>
+      </>
+    )
+  })
 
-      {/* Le fond de la DA choisie (chaque DA a les siens) */}
-      {backgrounds && (
+  // DA principale : le carrousel (3D ou à plat, sa place) et le fond derrière lui (CarouselSettings.tsx)
+  if (classic) {
+    items.push(
+      { kind: 'page', id: 'carousel', label: 'Carrousel', value: carouselSummary(settings), render: () => <CarouselPage {...ctx} /> },
+      {
+        kind: 'page',
+        id: 'backdrop',
+        label: 'Derrière le carrousel',
+        value: backdropLabel(settings),
+        render: () => <BackdropPage {...ctx} />
+      }
+    )
+  }
+
+  // Le fond de la DA choisie (chaque DA a les siens) ; pour la DA d'origine, avec son mouvement
+  if (backgrounds) {
+    const choice = backgrounds.choices.find((c) => c.id === background)
+    items.push({
+      kind: 'page',
+      id: 'background',
+      label: backgrounds.title,
+      value: classic ? `${choice?.label ?? ''} · ${motionLabel.toLowerCase()}` : choice?.label,
+      render: () => (
         <>
-          <h3 className="form-section">{backgrounds.title}</h3>
           <div className="palette-list" role="radiogroup" aria-label={backgrounds.title}>
-            {backgrounds.choices.map((choice) => (
+            {backgrounds.choices.map((c) => (
               <button
-                key={choice.id}
+                key={c.id}
                 type="button"
                 role="radio"
-                aria-checked={background === choice.id}
-                className={`palette-card${background === choice.id ? ' palette-card-active' : ''}`}
-                onClick={() => onChange({ [backgrounds.key]: choice.id } as Partial<Settings>)}
+                aria-checked={background === c.id}
+                className={`palette-card${background === c.id ? ' palette-card-active' : ''}`}
+                onClick={() => update({ [backgrounds.key]: c.id } as Partial<Settings>)}
               >
-                <span className={`look-preview look-preview-${homeStyle}-${choice.id}`} aria-hidden="true">
+                <span className={`look-preview look-preview-${homeStyle}-${c.id}`} aria-hidden="true">
                   <span />
                 </span>
-                {choice.label}
-              </button>
-            ))}
-          </div>
-          <p className="hint">{backgrounds.choices.find((c) => c.id === background)?.hint}</p>
-        </>
-      )}
-
-      {homeStyle === 'cinema' && (
-        <label className="checkbox">
-          <input
-            type="checkbox"
-            checked={settings.homeAmbience}
-            onChange={(e) => onChange({ homeAmbience: e.target.checked })}
-          />
-          Ambiance sonore : une nappe très douce sur l'accueil (son volume suit celui du « clic », onglet Général)
-        </label>
-      )}
-
-      <h3 className="form-section">Palette</h3>
-      <div className="palette-list" role="radiogroup" aria-label="Palette">
-        {PALETTES.map((p) => (
-          <button
-            key={p.id}
-            type="button"
-            role="radio"
-            aria-checked={palette === p.id}
-            className={`palette-card${palette === p.id ? ' palette-card-active' : ''}`}
-            onClick={() => {
-              applyPalette(p.id)
-              onChange({ palette: p.id })
-            }}
-          >
-            <span className="palette-swatches" style={{ background: p.background }}>
-              {p.lava.map((color) => (
-                <span key={color} style={{ background: color }} />
-              ))}
-            </span>
-            {p.name}
-          </button>
-        ))}
-      </div>
-
-      {motionTitle && (
-        <>
-          <h3 className="form-section">{motionTitle}</h3>
-          <div className="tabs" role="radiogroup" aria-label={motionTitle}>
-            {MOTIONS.map((m) => (
-              <button
-                key={m.id}
-                type="button"
-                role="radio"
-                aria-checked={motion === m.id}
-                className={`tab${motion === m.id ? ' tab-active' : ''}`}
-                onClick={() => onChange({ backgroundMotion: m.id })}
-              >
-                {m.label}
+                {c.label}
               </button>
             ))}
           </div>
           <p className="hint">
-            {MOTIONS.find((m) => m.id === motion)?.hint}
-            {homeStyle === 'classic' && ' Le fond s’arrête tout seul pendant les parties.'}
+            {choice?.hint}
+            {classic && ' Ses couleurs : celles du jeu choisi.'}
+            {classic &&
+              settings.hubBackdrop !== 'motion' &&
+              ' Avec une image du jeu derrière le carrousel, ce fond se voit surtout au lancement d’un jeu.'}
           </p>
+          {classic && <MotionChoice title="Mouvement" {...ctx} />}
         </>
-      )}
+      )
+    })
+  }
 
-      {homeStyle === 'classic' && (
-        <label className="checkbox">
-          <input type="checkbox" checked={settings.filmGrain} onChange={(e) => onChange({ filmGrain: e.target.checked })} />
-          Grain : un grain très léger et des coins d'écran un peu assombris, par-dessus le fond et les jeux
-        </label>
-      )}
+  // DA Cinéma : les poussières de lumière bougent (ou pas)
+  if (homeStyle === 'cinema') {
+    items.push({
+      kind: 'page',
+      id: 'motion',
+      label: 'Poussières de lumière',
+      value: motionLabel,
+      render: () => <MotionChoice title="Poussières de lumière" {...ctx} />
+    })
+  }
+
+  items.push({
+    kind: 'page',
+    id: 'palette',
+    label: 'Palette',
+    value: PALETTES.find((p) => p.id === palette)?.name,
+    render: () => (
+      <>
+        <div className="palette-list" role="radiogroup" aria-label="Palette">
+          {PALETTES.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              role="radio"
+              aria-checked={palette === p.id}
+              className={`palette-card${palette === p.id ? ' palette-card-active' : ''}`}
+              onClick={() => {
+                applyPalette(p.id)
+                update({ palette: p.id })
+              }}
+            >
+              <span className="palette-swatches" style={{ background: p.background }}>
+                {p.lava.map((color) => (
+                  <span key={color} style={{ background: color }} />
+                ))}
+              </span>
+              {p.name}
+            </button>
+          ))}
+        </div>
+        <p className="hint">
+          Les couleurs des boutons, des fenêtres et des lumières.
+          {classic && ' Le fond animé, lui, prend les couleurs du jeu choisi (celles de la palette quand il n’y a pas de jeu).'}
+        </p>
+      </>
+    )
+  })
+
+  if (classic) {
+    items.push({
+      kind: 'switch',
+      id: 'grain',
+      label: 'Grain',
+      hint: 'Un grain très léger et des coins d’écran un peu assombris, par-dessus le fond et les jeux.',
+      on: settings.filmGrain,
+      onChange: (filmGrain) => update({ filmGrain })
+    })
+  }
+  if (homeStyle === 'cinema') {
+    items.push({
+      kind: 'switch',
+      id: 'ambience',
+      label: 'Ambiance sonore',
+      hint: 'Une nappe très douce sur l’accueil (son volume suit celui du « clic », rubrique Général → Son).',
+      on: settings.homeAmbience,
+      onChange: (homeAmbience) => update({ homeAmbience })
+    })
+  }
+  return items
+}
+
+/** Le mouvement du fond : animé, ralenti ou fixe. */
+function MotionChoice({ title, settings, update }: SettingsContext & { title: string }) {
+  const motion = settings.backgroundMotion
+  return (
+    <>
+      <h3 className="form-section">{title}</h3>
+      <div className="tabs" role="radiogroup" aria-label={title}>
+        {MOTIONS.map((m) => (
+          <button
+            key={m.id}
+            type="button"
+            role="radio"
+            aria-checked={motion === m.id}
+            className={`tab${motion === m.id ? ' tab-active' : ''}`}
+            onClick={() => update({ backgroundMotion: m.id })}
+          >
+            {m.label}
+          </button>
+        ))}
+      </div>
+      <p className="hint">
+        {MOTIONS.find((m) => m.id === motion)?.hint}
+        {settings.homeStyle === 'classic' && ' Le fond s’arrête tout seul pendant les parties.'}
+      </p>
     </>
   )
 }

@@ -1,0 +1,160 @@
+/* Les places du carrousel (Paramètres → Apparence, shared/carousel.ts), classes posées sur .app par App.tsx :
+   cp-<place> (cp-center = au milieu, en grand : la place du début, rien ne change ici), cp-free pour les autres,
+   cs-3d / cs-flat pour le style. Les cartes elles-mêmes sont posées par shelf3d/carouselLayout.ts : les hauteurs
+   ci-dessous (34vh, 27vh…) sont les mêmes que là-bas (freeCardHeight), pour mettre les infos du jeu juste à côté.
+   Maquette qui a servi à choisir : maquettes/carrousel-fond. */
+
+.app {
+  /* hauteur de la carte du jeu choisi dans une place libre (3D / à plat, en bas / en haut) */
+  --free-card-h: 34vh;
+}
+.app.cs-flat {
+  --free-card-h: 27vh;
+}
+.app.cp-top-left,
+.app.cp-top-center {
+  --free-card-h: 26vh;
+}
+.app.cs-flat.cp-top-left,
+.app.cs-flat.cp-top-center {
+  --free-card-h: 20vh;
+}
+
+/* ---------------------------------------------------------------------------------------------------------------
+   Le carrousel : son dessin couvre tout l'écran (sous la barre du haut et les infos, qui restent devant)
+   --------------------------------------------------------------------------------------------------------------- */
+.app.cp-free .shelf-scroll {
+  position: absolute;
+  inset: 0;
+}
+.app.cp-free .cf-stage {
+  position: absolute;
+  inset: 0;
+  height: auto;
+}
+/* (pas de fondu sur les bords du dessin : chaque carte s'efface elle-même au bout du carrousel, carouselLayout.ts ;
+   pas de halo CSS au milieu de l'écran : la lueur est faite par la lave, ou par l'étagère) */
+.app.cp-free .cf-canvas {
+  --edge: 0%;
+}
+.app.cp-free .cf-light {
+  display: none;
+}
+
+/* ---------------------------------------------------------------------------------------------------------------
+   Les infos du jeu choisi (logo ou nom, magasin, temps de jeu, Jouer), à côté du carrousel
+   --------------------------------------------------------------------------------------------------------------- */
+.app.cp-free .details {
+  position: absolute;
+  left: 6vw;
+  max-width: min(44vw, 820px);
+  margin: 0;
+  padding: 0;
+  align-items: flex-start;
+  text-align: left;
+  /* (changement de jeu : les infos partent vite, puis reviennent avec le nouveau, voir App.tsx) */
+  transition:
+    opacity 0.35s var(--ease-soft),
+    transform 0.6s var(--floor-ease-soft, var(--ease-soft)),
+    filter 0.6s var(--ease-soft);
+}
+.app.cp-free .details.details-swapping {
+  opacity: 0;
+  transform: translateY(8px);
+  transition:
+    opacity 0.14s ease-in,
+    transform 0.14s ease-in;
+}
+.app.cp-free .details-origin,
+.app.cp-free .details-actions {
+  justify-content: flex-start;
+}
+/* En bas à gauche : au-dessus du carrousel */
+.app.cp-bottom-left .details {
+  bottom: calc(10vh + var(--free-card-h) + 4.5vh);
+}
+/* En haut : en bas à gauche de l'écran */
+.app.cp-top-left .details,
+.app.cp-top-center .details {
+  bottom: 12vh;
+}
+/* En bas, au milieu : en haut à gauche, sous la barre du haut */
+.app.cp-bottom-center .details {
+  top: 20vh;
+}
+
+/* Le logo du jeu (son nom dessiné), à la place du nom écrit, quand on le connaît */
+.details-logo {
+  display: none;
+}
+.app.cp-free .details-logo {
+  display: block;
+  max-width: min(34vw, 620px);
+  max-height: 16vh;
+  object-fit: contain;
+  object-position: left bottom;
+  margin-bottom: 1.2vh;
+  filter: drop-shadow(0 4px 24px rgba(0, 0, 0, 0.55));
+  animation: details-logo-in 0.5s var(--ease-soft) backwards;
+}
+.app.cp-top-left .details-logo,
+.app.cp-top-center .details-logo {
+  max-height: 19vh;
+}
+@keyframes details-logo-in {
+  from {
+    opacity: 0;
+  }
+}
+.app.cp-free .details.has-logo .details-title {
+  /* (le nom reste lu par les lecteurs d'écran) */
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* Mur de jaquettes (il prend tout l'écran sous les onglets) : les infos reviennent en bas, au milieu, comme au début */
+.app.cp-free.grid-open .details {
+  left: 50%;
+  top: auto;
+  bottom: clamp(64px, 11vh, 124px);
+  transform: translateX(-50%);
+  align-items: center;
+  text-align: center;
+}
+.app.cp-free.grid-open .details-logo {
+  display: none;
+}
+.app.cp-free.grid-open .details.has-logo .details-title {
+  position: static;
+  width: auto;
+  height: auto;
+  clip-path: none;
+}
+.app.cp-free.grid-open .details-origin,
+.app.cp-free.grid-open .details-actions {
+  justify-content: center;
+}
+
+/* ---------------------------------------------------------------------------------------------------------------
+   Étages du hub (floors/) : le carrousel remonte en petit en haut de l'écran, d'où qu'il parte (floors.css le fait
+   pour la place du début)
+   --------------------------------------------------------------------------------------------------------------- */
+.app.cp-bottom-left.floors-open .shelf-scroll {
+  transform-origin: 6% 90%;
+  transform: translateY(-50vh) scale(calc(0.6 - var(--depth) * 0.03));
+}
+.app.cp-bottom-center.floors-open .shelf-scroll {
+  transform-origin: 50% 90%;
+  transform: translateY(-50vh) scale(calc(0.6 - var(--depth) * 0.03));
+}
+.app.cp-top-left.floors-open .shelf-scroll {
+  transform-origin: 6% 15%;
+  transform: translateY(-2vh) scale(calc(0.72 - var(--depth) * 0.03));
+}
+.app.cp-top-center.floors-open .shelf-scroll {
+  transform-origin: 50% 15%;
+  transform: translateY(-2vh) scale(calc(0.72 - var(--depth) * 0.03));
+}

@@ -1,0 +1,155 @@
+/* Petits aperçus des choix du carrousel (CarouselSettings.tsx) : un écran miniature, avec les couleurs de la palette.
+   (DA Cinéma et Pop : leurs coins, dans theme/da-windows.css, comme les autres aperçus.) */
+
+.carousel-preview,
+.backdrop-preview {
+  position: relative;
+  display: block;
+  height: 46px;
+  border-radius: 12px;
+  overflow: hidden;
+  background:
+    radial-gradient(80% 90% at 20% 110%, rgba(var(--accent-rgb), 0.28), transparent 70%),
+    var(--bg);
+  box-shadow: inset 0 0 0 1px rgba(var(--glass-rgb), 0.5);
+}
+
+/* --- Place du carrousel : 3 jaquettes, celle du jeu choisi plus grande et plus claire --- */
+.carousel-preview-row {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.carousel-preview-row > span {
+  display: block;
+  width: 9px;
+  height: 13px;
+  border-radius: 2px;
+  background: rgba(var(--glass-rgb), 0.9);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
+}
+/* (le jeu choisi : en premier à gauche, au milieu ailleurs) */
+.carousel-preview-row > span:first-child {
+  background: var(--accent);
+}
+.carousel-preview-bottom-center .carousel-preview-row > span:first-child,
+.carousel-preview-top-center .carousel-preview-row > span:first-child,
+.carousel-preview-center .carousel-preview-row > span:first-child {
+  order: 2;
+}
+.carousel-preview-bottom-center .carousel-preview-row > span:last-child,
+.carousel-preview-top-center .carousel-preview-row > span:last-child,
+.carousel-preview-center .carousel-preview-row > span:last-child {
+  order: 3;
+}
+.carousel-preview-row > span:first-child {
+  width: 12px;
+  height: 17px;
+}
+.carousel-preview-bottom-left .carousel-preview-row {
+  left: 10%;
+  bottom: 5px;
+}
+.carousel-preview-top-left .carousel-preview-row {
+  left: 10%;
+  top: 6px;
+}
+.carousel-preview-bottom-center .carousel-preview-row {
+  left: 50%;
+  bottom: 5px;
+  transform: translateX(-50%);
+}
+.carousel-preview-top-center .carousel-preview-row {
+  left: 50%;
+  top: 6px;
+  transform: translateX(-50%);
+}
+.carousel-preview-center .carousel-preview-row {
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%) scale(1.45);
+}
+/* En 3D : les jaquettes de côté tournées */
+.carousel-preview-3d .carousel-preview-row {
+  perspective: 60px;
+}
+.carousel-preview-3d .carousel-preview-row > span:not(:first-child) {
+  transform: rotateY(-35deg);
+}
+.carousel-preview-3d.carousel-preview-bottom-center .carousel-preview-row > span:nth-child(2),
+.carousel-preview-3d.carousel-preview-top-center .carousel-preview-row > span:nth-child(2),
+.carousel-preview-3d.carousel-preview-center .carousel-preview-row > span:nth-child(2) {
+  transform: rotateY(35deg);
+}
+
+/* --- Derrière le carrousel --- */
+.backdrop-preview > span {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+/* (une « image » de jeu : un paysage simplifié aux couleurs de la palette) */
+.backdrop-preview-animated > span,
+.backdrop-preview-trailer > span,
+.backdrop-preview-image > span {
+  background:
+    radial-gradient(14px 14px at 74% 30%, color-mix(in srgb, var(--accent-2) 70%, var(--text)) 60%, transparent 70%),
+    linear-gradient(160deg, transparent 52%, rgba(var(--glass-rgb), 0.95) 53%),
+    linear-gradient(20deg, transparent 44%, color-mix(in srgb, var(--accent) 45%, var(--bg)) 45%),
+    linear-gradient(180deg, color-mix(in srgb, var(--accent-2) 55%, var(--bg)), color-mix(in srgb, var(--accent) 35%, var(--bg)));
+}
+/* Image animée : des étincelles qui bougent */
+.backdrop-preview-animated > span::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(2px 2px at 20% 40%, var(--text) 70%, transparent),
+    radial-gradient(2px 2px at 44% 22%, var(--text) 70%, transparent),
+    radial-gradient(2px 2px at 60% 60%, var(--text) 70%, transparent);
+  animation: backdrop-preview-twinkle 2.4s ease-in-out infinite alternate;
+}
+@keyframes backdrop-preview-twinkle {
+  from {
+    opacity: 0.2;
+    transform: translateY(2px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(-2px);
+  }
+}
+/* Bande-annonce : le petit triangle « lecture » */
+.backdrop-preview-trailer > span::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  border-style: solid;
+  border-width: 7px 0 7px 11px;
+  border-color: transparent transparent transparent var(--text);
+  transform: translate(-40%, -50%);
+}
+/* Jaquette floutée */
+.backdrop-preview-blurred > span {
+  background:
+    radial-gradient(50% 80% at 30% 50%, var(--accent), transparent 70%),
+    radial-gradient(50% 80% at 70% 40%, var(--accent-2), transparent 70%),
+    var(--bg);
+  filter: blur(5px);
+  transform: scale(1.2);
+}
+/* Fond animé : celui de l'appli (des nappes de la palette) */
+.backdrop-preview-motion > span {
+  background:
+    radial-gradient(60% 55% at 50% 108%, var(--accent) 55%, transparent 60%),
+    radial-gradient(60% 45% at 50% -12%, color-mix(in srgb, var(--accent-2) 70%, var(--bg)) 55%, transparent 60%),
+    var(--bg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .backdrop-preview-animated > span::after {
+    animation: none;
+  }
+}

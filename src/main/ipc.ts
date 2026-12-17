@@ -23,6 +23,7 @@ import { listGameControllers, sendMediaKey } from './windowManager'
 import { pressPanelButton } from './panelGamepad'
 import { getGameExtras, getGameInfo } from './gameInfo'
 import { getGameArt } from './gameArt'
+import { getAnimatedHero } from './animatedHero'
 import { getSquareCover } from './squareCover'
 import { IPC } from '@shared/ipc'
 import * as library from './library'
@@ -200,6 +201,11 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(IPC.gameArt, async (_event, id: string): Promise<GameArt> => {
     const game = library.getGame(id)
     return game ? getGameArt(game) : { hero: null, logo: null }
+  })
+  // Fond du hub « Image animée » : l'image animée SteamGridDB du jeu choisi (voir animatedHero.ts)
+  ipcMain.handle(IPC.animatedHero, async (_event, id: string): Promise<string | null> => {
+    const game = library.getGame(id)
+    return game ? getAnimatedHero(game) : null
   })
   // DA Pop : jaquette carrée du jeu (voir squareCover.ts)
   ipcMain.handle(IPC.squareCover, async (_event, id: string): Promise<string | null> => {

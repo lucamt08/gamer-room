@@ -107,6 +107,8 @@ const api = {
   gameInfo: (id: string): Promise<GameInfo> => ipcRenderer.invoke(IPC.gameInfo, id),
   /** Accueil : grande image de fond et logo du jeu choisi (null = pas trouvé). */
   gameArt: (id: string): Promise<GameArt> => ipcRenderer.invoke(IPC.gameArt, id),
+  /** Adresse de l'image animée du jeu (SteamGridDB), ou null. */
+  animatedHero: (id: string): Promise<string | null> => ipcRenderer.invoke(IPC.animatedHero, id),
   /** DA Pop : nom du fichier de la jaquette CARRÉE du jeu (à afficher par cover://img/…), ou null. */
   squareCover: (id: string): Promise<string | null> => ipcRenderer.invoke(IPC.squareCover, id),
   /** Panneau de détails : avis, joueurs en ligne, âge (PEGI…) et actualités Steam (demandés après la fiche). */

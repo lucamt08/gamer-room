@@ -95,6 +95,24 @@ export async function getFirstArt(kind: 'heroes' | 'logos', sgdbGameId: number):
   return data[0]?.url ?? null
 }
 
+/** Une grande image ANIMÉE d'un jeu (WEBP ou APNG animé), telle que SteamGridDB la décrit. */
+export interface SgdbAnimatedHero {
+  url: string
+  width: number
+  height: number
+  /** Images à caractère adulte, ou qui clignotent fort (risque pour les personnes épileptiques). */
+  nsfw: boolean
+  epilepsy: boolean
+}
+
+/** Les grandes images animées d'un jeu (les mieux notées d'abord, comme SteamGridDB les donne). */
+export async function getAnimatedHeroes(sgdbGameId: number): Promise<SgdbAnimatedHero[]> {
+  const data = await call<Array<Partial<SgdbAnimatedHero>>>(`/heroes/game/${sgdbGameId}?types=animated`)
+  return data
+    .filter((h): h is Partial<SgdbAnimatedHero> & { url: string } => typeof h.url === 'string')
+    .map((h) => ({ url: h.url, width: h.width ?? 0, height: h.height ?? 0, nsfw: !!h.nsfw, epilepsy: !!h.epilepsy }))
+}
+
 /** Télécharge une jaquette, la met en cache et l'associe au jeu. */
 export async function setCover(gameId: string, gridUrl: string, sgdbGameId: number): Promise<Game> {
   const game = getGame(gameId)

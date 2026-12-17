@@ -2,6 +2,7 @@
 // Si tu ajoutes un champ à un jeu ou aux paramètres, c'est ici qu'il faut le déclarer.
 
 import type { ClassicBackground } from './backgrounds'
+import type { CarouselPlace, CarouselStyle, HubBackdrop } from './carousel'
 
 /** Un jeu (ou programme) de la bibliothèque. */
 export interface Game {
@@ -413,6 +414,19 @@ export interface Settings {
    * flous. Tous réagissent pareil au jeu choisi et au lancement.
    */
   classicBackground: ClassicBackground
+  /**
+   * DA principale : le carrousel en 3D ('3d', cartes tournées et en profondeur, comme au début) ou à plat ('flat').
+   * Voir shared/carousel.ts.
+   */
+  carouselStyle: CarouselStyle
+  /** DA principale : la place du carrousel ('center' = au milieu, en grand, comme au début). Voir shared/carousel.ts. */
+  carouselPlace: CarouselPlace
+  /**
+   * DA principale : le fond derrière le carrousel. 'motion' = le fond animé ci-dessus ; les autres montrent le jeu
+   * choisi ('animated' image animée SteamGridDB, 'trailer' bande-annonce Steam, 'image' sa grande image, 'blurred' sa
+   * jaquette floutée). Voir shared/carousel.ts et renderer components/HubBackdrop.tsx.
+   */
+  hubBackdrop: HubBackdrop
   cinemaBackground: 'poster' | 'blurred' | 'dark'
   popBackground: 'dark' | 'light' | 'color' | 'gradient'
 }

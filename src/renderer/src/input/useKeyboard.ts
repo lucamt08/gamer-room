@@ -1,6 +1,7 @@
 // Transforme les touches du clavier en actions de navigation.
 import { useEffect, useRef } from 'react'
 import type { NavAction } from './actions'
+import { isTextField } from './virtualKeyboard'
 
 const KEYS: Record<string, NavAction> = {
   ArrowUp: 'up',
@@ -29,9 +30,13 @@ function actionFor(event: KeyboardEvent): NavAction | undefined {
   return KEYS[key] ?? (/^[a-z0-9]$/.test(key) ? 'letter' : undefined)
 }
 
-/** Vrai si l'utilisateur est en train d'écrire dans un champ texte. */
+/**
+ * Vrai si l'utilisateur est en train d'écrire dans un champ texte. (Une jauge ou une case à cocher n'est pas un champ
+ * texte : ses flèches passent par la navigation des fenêtres, comme à la manette, et Page↑ / Page↓ changent de
+ * rubrique au lieu de faire sauter la jauge.)
+ */
 function isTyping(target: EventTarget | null): boolean {
-  return target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement
+  return target instanceof HTMLTextAreaElement || isTextField(target instanceof Element ? target : null)
 }
 
 /**
@@ -62,7 +67,6 @@ export function useKeyboard(
       // (sauf Échap pour fermer, et haut/bas pour changer de champ).
       if (isTyping(event.target)) {
         if (!['back', 'up', 'down'].includes(action)) return
-        // Les cases à cocher sont des <input> mais n'ont pas de texte : Entrée = cocher, on laisse faire
       }
       // Entrée gardée enfoncée : Windows la répète. Un seul « valider » (sinon l'avant-lancement, LaunchStage.tsx,
       // s'ouvrait puis lançait le jeu tout seul)

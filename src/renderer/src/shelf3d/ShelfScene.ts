@@ -40,6 +40,7 @@ import {
 import type { Game } from '@shared/types'
 import { cubicBezier, EASE_IN_OUT, EASE_OUT, Tween } from './tween'
 import { LAUNCH_COVER_WIDTH, LAUNCH_OFFSET, STAGE_LIFT, STAGE_OFFSET, STAGE_SCALE } from '../launchLayout'
+import { centerFlatPose, freePose, isFreePlace, TODAY_PLACEMENT, type CardPose, type Placement } from './carouselLayout'
 import { lavaClockRunning, lavaLink, notifyLava } from '../lava/lavaLink'
 import { CardLight } from './cardLight'
 import {
@@ -392,6 +393,13 @@ export class ShelfScene {
   /** Place au-dessus de la zone des cartes, en haut du canvas (voir TOP_ROOM dans Shelf.tsx). */
   private topRoom = 0
   private floorY = 0
+  /**
+   * Style et place du carrousel (Paramètres → Apparence, voir carouselLayout.ts). Au milieu, en grand, en 3D : le
+   * carrousel du début. Les autres places : canvas plein écran (`free`), haut de la place libre à `freeTopInset` px.
+   */
+  private placement: Placement = TODAY_PLACEMENT
+  private free = false
+  private freeTopInset = 0
   private frontGeometry = new PlaneGeometry(1, 1)
   private shadowGeometry = new PlaneGeometry(1, 1)
   private shadowTexture: Texture | null = null
@@ -418,6 +426,8 @@ export class ShelfScene {
   private stageWave: Wave = { target: 0, start: -Infinity, ...STAGE_IN }
   /** Trajet de la carte du jeu vers sa place de l'avant-lancement, et cette place à l'écran (voir setStaged). */
   private stageMove = { dx: 0, dy: 0 }
+  /** Agrandissement de la carte du jeu dans l'avant-lancement (dans une petite place, elle grandit beaucoup plus). */
+  private stageGrow = STAGE_SCALE
   private stageRect: { left: number; top: number; width: number; height: number } | null = null
   /** Où en est la carte du jeu dans l'avant-lancement (0 à 1), à l'image en cours. */
   private stageSel = 0
@@ -605,11 +615,14 @@ export class ShelfScene {
       const restX = rect.left + rect.width / 2 - selected.float.position.x * floatScale
       const restY = rect.top + rect.height / 2 + selected.float.position.y * floatScale
       const targetX = window.innerWidth * (0.5 - STAGE_OFFSET)
-      const targetY = restY - STAGE_LIFT
+      // (petite place, en bas ou en haut : la carte vient au milieu de l'écran, aussi grande que dans le carrousel du
+      // début ; au milieu, en grand : elle monte à peine, comme avant)
+      const targetY = this.free ? window.innerHeight * 0.48 : restY - STAGE_LIFT
+      this.stageGrow = this.free ? (this.boxH * FOCUS_SCALE * STAGE_SCALE) / Math.max(1, rect.height) : STAGE_SCALE
       // (1 unité 3D = 1 pixel d'écran ; en 3D, y monte)
-      this.stageMove = { dx: targetX - restX, dy: STAGE_LIFT }
-      const width = rect.width * STAGE_SCALE
-      const height = rect.height * STAGE_SCALE
+      this.stageMove = { dx: targetX - restX, dy: restY - targetY }
+      const width = rect.width * this.stageGrow
+      const height = rect.height * this.stageGrow
       this.stageRect = { left: targetX - width / 2, top: targetY - height / 2, width, height }
     }
     // (posé = l'arrivée de l'avant-lancement est finie : rien ne bouge, on peut attendre que ses infos s'en aillent)
@@ -633,7 +646,7 @@ export class ShelfScene {
     const s = selected ? waveValue(this.stageWave, selected.stageFrom, performance.now(), 0, true) : 0
     this.launchMove.dx += s * this.stageMove.dx
     this.launchMove.dy += s * this.stageMove.dy
-    this.launchMove.scale *= 1 + (STAGE_SCALE - 1) * s
+    this.launchMove.scale *= 1 + (this.stageGrow - 1) * s
     for (const item of this.items) item.stageFrom = 0
     Object.assign(this.stageWave, { target: 0, start: -Infinity })
     this.stageSel = 0
@@ -651,6 +664,37 @@ export class ShelfScene {
   }
 
   // ---------------------------------------------------------------------------
+  // Style et place du carrousel (Paramètres → Apparence, voir carouselLayout.ts)
+  // ---------------------------------------------------------------------------
+
+  /**
+   * Style (3D / à plat) et place du carrousel. `topInset` : bas de la barre du haut et des onglets (px, depuis le haut
+   * de la fenêtre), pour les places du haut. Le canvas plein écran des places libres est réglé par Shelf.tsx (setSize).
+   */
+  setPlacement(placement: Placement, topInset: number): void {
+    this.placement = placement
+    this.freeTopInset = topInset
+    this.wake(400)
+    this.measureScreen()
+  }
+
+  /** Place d'une carte à l'écart `offset` du jeu choisi, ou null : carrousel du début (calculé dans render). */
+  private poseAt(offset: number): CardPose | null {
+    if (!isFreePlace(this.placement)) {
+      return this.placement.style === 'flat' ? centerFlatPose(offset, this.boxW, this.boxH, FOCUS_SCALE) : null
+    }
+    return freePose(this.placement, offset, {
+      width: this.width,
+      height: this.height,
+      top: this.freeTopInset,
+      vx: this.width / 2,
+      vy: this.height / 2,
+      floorY: this.floorY,
+      boxH: this.boxH
+    })
+  }
+
+  // ---------------------------------------------------------------------------
   // Taille
   // ---------------------------------------------------------------------------
 
@@ -658,7 +702,7 @@ export class ShelfScene {
    * Taille du canvas (px), hauteur de la zone des cartes, largeur d'une carte (comme `--box-width`), et place
    * laissée au-dessus de la zone des cartes en haut du canvas (`topRoom`).
    */
-  setSize(width: number, height: number, stageHeight: number, boxWidth: number, topRoom = 0): void {
+  setSize(width: number, height: number, stageHeight: number, boxWidth: number, topRoom = 0, free = false): void {
     this.wake()
     const boxChanged = boxWidth !== this.boxW
     this.width = Math.max(1, width)
@@ -673,8 +717,11 @@ export class ShelfScene {
 
     // Caméra : même perspective qu'en CSS, avec le point de fuite à 50 % de la largeur
     // et 40 % de la hauteur de la zone des cartes (`perspective-origin: 50% 40%`), sous la place du haut
+    // (place libre, canvas plein écran : le point de fuite au milieu de l'écran, comme dans la maquette ; le mur de
+    // jaquettes garde sa zone sous les onglets, `topRoom` = sa marge en haut)
+    this.free = free
     const vx = this.width / 2
-    const vy = topRoom + stageHeight * 0.4
+    const vy = free ? this.height / 2 : topRoom + stageHeight * 0.4
     const near = 10
     const far = 6000
     const k = near / PERSPECTIVE
@@ -1622,13 +1669,17 @@ export class ShelfScene {
       notifyLava()
     }
     // (la lave fait la lueur : l'ancienne image floue de la jaquette n'est plus qu'un léger renfort)
-    const ambientScale = lavaLink.drawn ? AMBIENT_WITH_LAVA : 1
+    // (lave cachée par une image du jeu, components/HubBackdrop.tsx : la lueur ne vient plus d'elle)
+    const ambientScale = lavaLink.drawn && !lavaLink.covered ? AMBIENT_WITH_LAVA : 1
     if (this.gridOn || z > 0) {
       // Le mur défile doucement vers la rangée du jeu choisi
       const k = 1 - Math.exp(-Math.min(dt, 0.1) * 14)
       this.gridScroll += (grid.targetScroll - this.gridScroll) * k
       if (Math.abs(grid.targetScroll - this.gridScroll) < 0.001) this.gridScroll = grid.targetScroll
     }
+    // Autre place que celle du début (carouselLayout.ts) : où est la carte du jeu choisi au repos (les cartes s'y
+    // replient quand on descend dans les étages)
+    const anchorX = this.poseAt(0)?.x ?? 0
     this.items.forEach((item, index) => {
       // Écart (avec virgule) entre cette boîte et la position de l'étagère : 0 = au centre
       const offset = index - this.position
@@ -1660,25 +1711,35 @@ export class ShelfScene {
 
       // Taille dans le mur (la boîte choisie est un peu plus grande, la boîte survolée aussi)
       const gridScale = GRID_SCALE * (1 + (GRID_FOCUS_SCALE - 1) * focus + 0.05 * hover)
-      // Place dans le carrousel (mêmes formules que l'ancien CSS, mais avec un écart continu)
+      // Place dans le carrousel. Celui du début (3D, au milieu, en grand) : mêmes formules que l'ancien CSS, avec un
+      // écart continu. Une autre place, ou à plat : carouselLayout.ts (la carte est centrée sur sa place).
+      const pose = this.poseAt(offset)
       const spread = dist <= 1 ? offset * w * 1.3 : Math.sign(offset) * (w * 1.3 + (dist - 1) * w * 0.34)
-      const x = spread * (1 - FOLD_GATHER * fold)
+      const x = pose ? anchorX + (pose.x - anchorX) * (1 - FOLD_GATHER * fold) : spread * (1 - FOLD_GATHER * fold)
+      const carouselScale = pose ? pose.scale : 1 + (FOCUS_SCALE - 1) * centered
+      // (la carte grandit depuis son bas : son pied est posé de façon que son CENTRE soit à sa place)
+      const carouselY = (pose ? pose.y + h / 2 - (carouselScale * h) / 2 : h / 2) - FOLD_SINK * fold * aside * (pose ? pose.scale / FOCUS_SCALE : 1)
+      const carouselZ = (pose ? pose.z : Math.min(dist, 1) * -170 - dist * 4) - FOLD_DEPTH * fold * aside
+      const carouselTurn = (pose ? pose.rotY : side * -40 * DEG) * (1 + FOLD_TURN * fold)
+      // (bout du carrousel, carte d'avant quand il est à gauche : elle s'efface ; toutes visibles dans le mur)
+      const fade = pose ? mix(pose.fade, 1) : 1
       // Place dans le mur : centre de la case, de face (la boîte « pousse » depuis le bas de sa case)
       const gridX = grid.firstX + col * grid.cellW
       const gridBottom = grid.topY - rowOnScreen * grid.cellH - this.boxH * GRID_SCALE
       item.root.position.set(
         mix(x, gridX),
-        mix(h / 2 - FOLD_SINK * fold * aside, gridBottom + h / 2 - (this.boxH * (gridScale - GRID_SCALE)) / 2),
-        mix(Math.min(dist, 1) * -170 - dist * 4 - FOLD_DEPTH * fold * aside, 30 * focus)
+        mix(carouselY, gridBottom + h / 2 - (this.boxH * (gridScale - GRID_SCALE)) / 2),
+        mix(carouselZ, 30 * focus)
       )
-      item.root.rotation.y = mix(side * -40 * DEG * (1 + FOLD_TURN * fold), 0)
+      item.root.rotation.y = mix(carouselTurn, 0)
       if (stage > 0) {
         if (index === this.selected) {
           item.root.position.x += stage * this.stageMove.dx
           item.root.position.y += stage * this.stageMove.dy
         } else {
           // (chacune sort par son côté : le bord du dessin s'efface en fondu, elle disparaît sans être coupée)
-          item.root.position.x += Math.sign(offset) * stage * (this.width * 0.5 + w * 1.3)
+          // (place libre : le carrousel peut être tout à gauche, les cartes vont jusqu'au bout de l'écran)
+          item.root.position.x += Math.sign(offset) * stage * (this.width * (this.free ? 1 : 0.5) + w * 1.3)
           item.root.position.y -= stage * STAGE_SINK
           item.root.position.z -= stage * STAGE_BACK
           item.root.rotation.y -= Math.sign(offset) * STAGE_SIDE_TURN * stage
@@ -1689,7 +1750,7 @@ export class ShelfScene {
       const pressed = selected ? this.pressed.value(now) : 1
       item.wrap.position.y = -h / 2
       const bump = 1 + FOLD_BUMP * Math.sin(Math.PI * Math.max(0, Math.min(1, fold))) * centered
-      item.wrap.scale.setScalar(mix(1 + (FOCUS_SCALE - 1) * centered, gridScale) * pressed * bump)
+      item.wrap.scale.setScalar(mix(carouselScale, gridScale) * pressed * bump)
       // Apparition au lancement : la boîte monte de 60 px en se redressant
       const enter = item.enterAt === -Infinity ? 1 : SMOOTH(Math.max(0, (now - item.enterAt) / 900))
       if (enter >= 1) item.enterAt = -Infinity
@@ -1731,7 +1792,7 @@ export class ShelfScene {
       item.float.position.set(mix(floatX, 0), mix(floatY, 0), 0)
       item.snap.position.y = h / 2
       item.snap.scale.setScalar(mix(snapScale, 1))
-      if (stage > 0 && index === this.selected) item.snap.scale.multiplyScalar(1 + (STAGE_SCALE - 1) * stage)
+      if (stage > 0 && index === this.selected) item.snap.scale.multiplyScalar(1 + (this.stageGrow - 1) * stage)
       if (launchL > 0 && index === this.selected) item.snap.scale.multiplyScalar(1 + (this.launchMove.scale - 1) * launchL)
 
       // Inclinaison qui suit la souris (boîte du centre)
@@ -1754,11 +1815,14 @@ export class ShelfScene {
       lightUniforms.uLight.value = (1 - veil * 0.5) * (index === this.selected ? calm : 1)
       lightUniforms.uSide.value = Math.abs(side) * carousel
       const glow = mix(centered, focus)
-      ;(item.glow.material as MeshBasicMaterial).opacity = glow
-      ;(item.shadow.material as MeshBasicMaterial).opacity = 1 - glow
-      item.glow.visible = glow > 0.001
+      ;(item.glow.material as MeshBasicMaterial).opacity = glow * fade
+      ;(item.shadow.material as MeshBasicMaterial).opacity = (1 - glow) * fade
+      item.frontMaterial.opacity = fade
+      lightUniforms.uFade.value = fade
+      item.glow.visible = glow * fade > 0.001
+      if (fade < 0.002) item.root.visible = false // (effacée : rien à dessiner, et pas de clic dessus)
       if (item.ambient) {
-        const opacity = item.ambientOpacity.value(now) * carousel * ambientScale // (pas de lueur dans le mur)
+        const opacity = item.ambientOpacity.value(now) * carousel * ambientScale * fade // (pas de lueur dans le mur)
         ;(item.ambient.material as MeshBasicMaterial).opacity = opacity
         item.ambient.visible = opacity > 0.001
       }
@@ -1805,9 +1869,13 @@ export class ShelfScene {
     const rect = this.renderer.domElement.getBoundingClientRect()
     const ratio = this.renderer.getPixelRatio()
     this.cardLight.setScreen(rect.left * ratio, (window.innerHeight - rect.bottom) * ratio, window.innerWidth * ratio, window.innerHeight * ratio)
-    const s = FOCUS_SCALE
-    const center = new Vector3(0, this.floorY + (this.boxH * s) / 2, this.boxD * s).project(this.camera)
-    const corner = new Vector3((this.boxW * s) / 2, this.floorY + this.boxH * s, this.boxD * s).project(this.camera)
+    // (autre place que celle du début : la carte du jeu choisi, au repos, est là où carouselLayout.ts la pose)
+    const rest = this.poseAt(0)
+    const s = rest ? rest.scale : FOCUS_SCALE
+    const cx = rest ? rest.x : 0
+    const cy = rest ? this.floorY + rest.y : this.floorY + (this.boxH * s) / 2
+    const center = new Vector3(cx, cy, this.boxD * s).project(this.camera)
+    const corner = new Vector3(cx + (this.boxW * s) / 2, cy + (this.boxH * s) / 2, this.boxD * s).project(this.camera)
     const x = rect.left + ((center.x + 1) / 2) * rect.width
     const y = rect.top + ((1 - center.y) / 2) * rect.height
     // (avant-lancement : la carte du jeu est décalée, et un peu plus grande)

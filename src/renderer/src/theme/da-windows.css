@@ -376,11 +376,59 @@ html.da-cinema .palette-card-active {
   background: color-mix(in srgb, var(--text) 8%, transparent);
 }
 html.da-cinema .palette-swatches,
-html.da-cinema .look-preview {
+html.da-cinema .look-preview,
+html.da-cinema .carousel-preview,
+html.da-cinema .backdrop-preview {
   border-radius: 5px;
 }
 html.da-cinema .toast {
   border-radius: 10px;
+}
+/* Paramètres (SettingsPanel.tsx) : lignes plates au fin contour, rubrique et choix en clair (comme le bouton Jouer) */
+html.da-cinema .settings-nav-item {
+  border-radius: 8px;
+}
+html.da-cinema .settings-nav-item::before,
+html.da-cinema .settings-switch.is-on .settings-switch-track {
+  background: var(--text);
+}
+html.da-cinema .settings-switch.is-on .settings-switch-track span {
+  background: rgb(var(--glass-rgb));
+}
+html.da-cinema .settings-nav-item:focus-visible,
+html.da-cinema .settings-back:focus-visible {
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--text) 70%, transparent);
+}
+html.da-cinema .settings-row,
+html.da-cinema .choice-item {
+  border-radius: 8px;
+  background: transparent;
+  border-color: color-mix(in srgb, var(--text) 14%, transparent);
+}
+html.da-cinema .settings-row:hover,
+html.da-cinema .choice-item:hover {
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+}
+html.da-cinema .settings-row:focus-visible,
+html.da-cinema .choice-item:focus-visible {
+  border-color: var(--text);
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+  box-shadow: none;
+}
+html.da-cinema .choice-item.is-chosen {
+  border-color: color-mix(in srgb, var(--text) 45%, transparent);
+}
+html.da-cinema .choice-item.is-chosen .choice-dot {
+  border-color: var(--text);
+  background: radial-gradient(circle, var(--text) 0 42%, transparent 46%);
+}
+html.da-cinema .settings-page-body .slider:has(input:focus-visible) {
+  border-color: var(--text);
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+}
+html.da-cinema .settings-page-title {
+  font-weight: 300;
+  letter-spacing: 0.04em;
 }
 
 /* ================= Pop ================= */
@@ -540,8 +588,57 @@ html.da-pop .palette-card-active {
     0 0 0 0.65vh var(--accent);
 }
 html.da-pop .palette-swatches,
-html.da-pop .look-preview {
+html.da-pop .look-preview,
+html.da-pop .carousel-preview,
+html.da-pop .backdrop-preview {
   border-radius: 14px;
+}
+/* Paramètres (SettingsPanel.tsx) : des aplats tout ronds ; rubrique affichée = remplie de la couleur de la palette,
+   ligne choisie = dans son cadre de couleur détaché (comme les boutons) */
+html.da-pop .settings-nav {
+  border-right: 0;
+}
+html.da-pop .settings-nav-item {
+  border-radius: 999px;
+  font-weight: 600;
+}
+html.da-pop .settings-nav-item::before {
+  display: none;
+}
+html.da-pop .settings-nav-item.is-current {
+  background: var(--accent);
+  color: var(--text);
+}
+html.da-pop .settings-nav-item:focus-visible,
+html.da-pop .settings-back:focus-visible {
+  box-shadow: inset 0 0 0 0.35vh var(--accent-2);
+}
+html.da-pop .settings-row,
+html.da-pop .choice-item {
+  border: 0;
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+  font-weight: 600;
+  transition:
+    background 0.2s,
+    box-shadow 0.15s;
+}
+html.da-pop .settings-row .hint,
+html.da-pop .choice-item .hint {
+  font-weight: 400;
+}
+html.da-pop .settings-row:hover,
+html.da-pop .choice-item:hover {
+  background: color-mix(in srgb, var(--text) 13%, transparent);
+}
+html.da-pop .settings-row:focus-visible,
+html.da-pop .choice-item:focus-visible {
+  background: color-mix(in srgb, var(--text) 13%, transparent);
+  box-shadow:
+    0 0 0 0.3vh rgb(var(--glass-rgb)),
+    0 0 0 0.65vh var(--accent);
+}
+html.da-pop .settings-page-title {
+  font-weight: 700;
 }
 
 /* ================= Champ de recherche de la page « Tous les jeux » =================

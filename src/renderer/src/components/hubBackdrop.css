@@ -1,0 +1,111 @@
+/* Le fond du hub quand il montre le jeu choisi (HubBackdrop.tsx). Couleurs : celles de la palette (--bg pour les
+   voiles et le retrait). Seules l'opacité des couches change pendant les fondus (la carte graphique s'en charge seule) :
+   pas de flou CSS animé sur tout l'écran (la jaquette floutée est floutée une fois pour toutes, dans un canvas). */
+
+.hub-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1; /* juste au-dessus de la lave (même plan, posé après elle), sous tout le reste */
+  pointer-events: none;
+  opacity: 1;
+  /* (retour au hub : l'image revient par-dessus la lave qui se calme, un peu après les cartes) */
+  transition: opacity 0.9s var(--ease-soft) 0.15s;
+}
+/* Fond animé (pas d'image du jeu) : seulement le retrait pendant le défilement, sans les voiles des images */
+.hub-backdrop.is-motion .hub-backdrop-scrim {
+  display: none;
+}
+/* Lancement d'un jeu : le fond s'efface, la lave (en dessous) prend la suite et s'embrase */
+.hub-backdrop.is-hidden {
+  opacity: 0;
+  transition: opacity 0.6s var(--ease-soft);
+}
+
+.hub-backdrop-layers,
+.hub-backdrop-layer {
+  position: absolute;
+  inset: 0;
+}
+/* (chaque couche est opaque : même sans image, la lave en pause ne se voit jamais à travers) */
+.hub-backdrop-layer {
+  background: var(--bg);
+  opacity: 0;
+  transition: opacity 0.8s var(--ease-soft); /* FADE_MS de HubBackdrop.tsx */
+}
+.hub-backdrop-layer.is-on {
+  opacity: 1;
+}
+
+/* L'image : elle remplit l'écran (les grandes images des jeux sont très larges : on garde le milieu) */
+.hub-backdrop-base,
+.hub-backdrop-motion {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 40%;
+}
+/* L'image animée ou la bande-annonce, par-dessus l'image fixe, en fondu une fois prête */
+.hub-backdrop-motion {
+  opacity: 0;
+  transition: opacity 1.2s var(--ease-soft);
+}
+.hub-backdrop-motion.is-on {
+  opacity: 1;
+}
+
+/* Voiles : la barre du haut et les infos du jeu se lisent bien, même sur une image claire */
+.hub-backdrop-scrim {
+  position: absolute;
+  inset: 0;
+  transition: opacity 0.5s var(--ease-soft);
+}
+.hub-backdrop-scrim-top {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--bg) 82%, transparent) 0%, transparent 24%);
+}
+.hub-backdrop-scrim-side {
+  background: linear-gradient(
+    90deg,
+    var(--bg) 0%,
+    color-mix(in srgb, var(--bg) 70%, transparent) 28%,
+    transparent 62%
+  );
+}
+.hub-backdrop-scrim-bottom {
+  background: linear-gradient(0deg, var(--bg) 0%, color-mix(in srgb, var(--bg) 75%, transparent) 22%, transparent 52%);
+}
+/* Au milieu, en grand : les infos sont sous la carte, au milieu */
+.app.cp-center .hub-backdrop-scrim-side {
+  opacity: 0;
+}
+.app.cp-center .hub-backdrop-scrim-bottom {
+  opacity: 0.7;
+}
+/* En haut : le carrousel est sous la barre du haut (voile plus fort), les infos en bas à gauche */
+.app.cp-top-left .hub-backdrop-scrim-top,
+.app.cp-top-center .hub-backdrop-scrim-top {
+  background: linear-gradient(
+    180deg,
+    var(--bg) 0%,
+    color-mix(in srgb, var(--bg) 70%, transparent) 30%,
+    transparent 50%
+  );
+}
+.app.cp-top-left .hub-backdrop-scrim-bottom,
+.app.cp-top-center .hub-backdrop-scrim-bottom {
+  background: linear-gradient(0deg, var(--bg) 0%, color-mix(in srgb, var(--bg) 60%, transparent) 25%, transparent 45%);
+}
+
+/* Le retrait : pendant qu'on fait défiler les jeux, le fond s'assombrit (vite), puis revient avec la nouvelle image */
+.hub-backdrop-dim {
+  position: absolute;
+  inset: 0;
+  background: var(--bg);
+  opacity: 0;
+  transition: opacity 0.6s var(--ease-soft);
+}
+.hub-backdrop.is-dim .hub-backdrop-dim {
+  opacity: 0.66;
+  transition-duration: 0.25s;
+}
