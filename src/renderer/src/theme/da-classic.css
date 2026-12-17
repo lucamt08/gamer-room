@@ -279,11 +279,11 @@ html.da-classic .modal .form-section {
 }
 
 /* --- Volet sur le côté (par défaut) : collé à droite, toute la hauteur de l'écran --- */
-html.da-classic.dav-win-side .modal-backdrop:not(:has(.search-modal)) {
+html.da-classic.dav-win-side .modal-backdrop:not(:has(.search-modal, .media-widget)) {
   justify-content: flex-end;
   align-items: stretch;
 }
-html.da-classic.dav-win-side .modal:not(.search-modal) {
+html.da-classic.dav-win-side .modal:not(.search-modal, .media-widget) {
   width: clamp(600px, 46vw, 900px);
   height: 100vh;
   max-height: none;
@@ -294,16 +294,16 @@ html.da-classic.dav-win-side .modal:not(.search-modal) {
 html.da-classic.dav-win-side .modal:is(.news-modal, .controller-modal, .media-modal-wide, .pc-modal) {
   width: min(1280px, 72vw);
 }
-html.da-classic.dav-win-side .modal:not(.search-modal) .modal-header {
+html.da-classic.dav-win-side .modal:not(.search-modal, .media-widget) .modal-header {
   padding-top: 40px;
 }
 
 /* --- Plein écran : comme les réglages d'une console --- */
-html.da-classic.dav-win-full .modal-backdrop:not(:has(.search-modal)) {
+html.da-classic.dav-win-full .modal-backdrop:not(:has(.search-modal, .media-widget)) {
   align-items: stretch;
   justify-content: stretch;
 }
-html.da-classic.dav-win-full .modal:not(.search-modal) {
+html.da-classic.dav-win-full .modal:not(.search-modal, .media-widget) {
   width: 100vw;
   height: 100vh;
   max-height: none;
@@ -315,7 +315,7 @@ html.da-classic.dav-win-full .modal:not(.search-modal) {
 html.da-classic.dav-win-full .modal:is(.news-modal, .controller-modal, .media-modal-wide, .pc-modal) {
   padding-inline: max(40px, calc((100vw - 1320px) / 2));
 }
-html.da-classic.dav-win-full .modal:not(.search-modal) .modal-header h2 {
+html.da-classic.dav-win-full .modal:not(.search-modal, .media-widget) .modal-header h2 {
   font-size: 34px;
 }
 
@@ -325,11 +325,11 @@ html.da-classic.dav-win-side .modal .palette-list {
 }
 
 /* Volet et plein écran : le contenu remplit la hauteur, les boutons du bas (Enregistrer…) restent en bas */
-html.da-classic:is(.dav-win-side, .dav-win-full) .modal:not(.search-modal) .modal-body {
+html.da-classic:is(.dav-win-side, .dav-win-full) .modal:not(.search-modal, .media-widget) .modal-body {
   flex: 1;
   min-height: 0;
 }
-html.da-classic:is(.dav-win-side, .dav-win-full) .modal:not(.search-modal) .form-actions {
+html.da-classic:is(.dav-win-side, .dav-win-full) .modal:not(.search-modal, .media-widget) .form-actions {
   position: sticky;
   bottom: 0;
   z-index: 2;
@@ -346,19 +346,19 @@ html.da-classic .modal .form-actions > .hint {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-html.da-classic:is(.dav-win-side, .dav-win-full) .modal:not(.search-modal) .modal-body > .form {
+html.da-classic:is(.dav-win-side, .dav-win-full) .modal:not(.search-modal, .media-widget) .modal-body > .form {
   min-height: 100%;
 }
 
 /* ---------- Onglets d'une fenêtre (Paramètres) : en liste à gauche ---------- */
-html.da-classic .modal-body:has(> .tabs[role='tablist']) {
+html.da-classic .modal-body:has(> .tabs[role='tablist']:not(.music-tabs)) {
   display: flex;
   flex-direction: row;
   align-items: stretch;
   gap: 26px;
   overflow: hidden;
 }
-html.da-classic .modal-body > .tabs[role='tablist'] {
+html.da-classic .modal-body > .tabs[role='tablist']:not(.music-tabs) {
   flex: none;
   flex-direction: column;
   align-self: flex-start;
@@ -372,20 +372,20 @@ html.da-classic .modal-body > .tabs[role='tablist'] {
   border-radius: 0;
   box-shadow: none;
 }
-html.da-classic .modal-body > .tabs[role='tablist'] .tab {
+html.da-classic .modal-body > .tabs[role='tablist']:not(.music-tabs) .tab {
   flex: none;
   padding: 11px 14px;
   border-radius: 12px;
   text-align: left;
   font-size: 14px;
 }
-html.da-classic .modal-body > .tabs[role='tablist'] .tab-active {
+html.da-classic .modal-body > .tabs[role='tablist']:not(.music-tabs) .tab-active {
   background: rgba(var(--accent-rgb), 0.2);
   color: var(--text);
   box-shadow: inset 3px 0 0 var(--accent);
 }
 /* Le contenu de l'onglet défile à côté de la liste */
-html.da-classic .modal-body:has(> .tabs[role='tablist']) > :not(.tabs) {
+html.da-classic .modal-body:has(> .tabs[role='tablist']:not(.music-tabs)) > :not(.tabs) {
   flex: 1;
   min-width: 0;
   overflow-y: auto;
@@ -393,11 +393,11 @@ html.da-classic .modal-body:has(> .tabs[role='tablist']) > :not(.tabs) {
 }
 
 /* Onglet choisi au clavier / à la manette : un fond clair, pas d'anneau */
-html.da-classic .modal-body > .tabs[role='tablist'] .tab:focus-visible {
+html.da-classic .modal-body > .tabs[role='tablist']:not(.music-tabs) .tab:focus-visible {
   box-shadow: none;
   background: rgba(255, 255, 255, 0.08);
 }
-html.da-classic .modal-body > .tabs[role='tablist'] .tab-active:focus-visible {
+html.da-classic .modal-body > .tabs[role='tablist']:not(.music-tabs) .tab-active:focus-visible {
   background: rgba(var(--accent-rgb), 0.28);
   box-shadow: inset 3px 0 0 var(--accent);
 }
@@ -963,4 +963,79 @@ html.da-classic .launcher-pad:not(.asking) .launcher-tile-detach:hover {
 html.da-classic .launcher-pad:not(.asking) .launcher-tile-detach svg {
   width: 16px;
   height: 16px;
+}
+
+/* --- Musique et vocal : le petit lecteur de la maquette (« widget »), en haut à droite sous la barre du haut ---
+   Ni volet, ni plein écran : une carte de verre qui glisse depuis la droite (morph.ts). Avec Spotify, elle prend les
+   couleurs de la pochette (« Couleur de la pochette » de la maquette) : la palette est remplacée DANS la carte. */
+html.da-classic .modal-backdrop:has(.media-widget) {
+  justify-content: flex-end;
+  align-items: flex-start;
+  padding: 92px 44px 0 0;
+}
+html.da-classic .modal.media-widget {
+  width: 460px;
+  /* (hauteur fixe, comme la maquette : la carte ne change pas de taille d'un onglet à l'autre) */
+  height: min(640px, calc(100vh - 140px));
+  max-height: none;
+  border-radius: 26px;
+}
+html.da-classic .modal.media-widget .modal-header {
+  padding-top: 18px;
+}
+html.da-classic .modal.media-widget .modal-header h2 {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+html.da-classic .media-widget.media-tinted {
+  --accent: rgb(var(--mh-rgb));
+  --accent-rgb: var(--mh-rgb);
+  --accent-2: color-mix(in srgb, rgb(var(--mh-rgb)) 55%, #fff);
+  --accent-2-rgb: var(--mh-rgb);
+  --glass-rgb: var(--mh-glass);
+}
+/* Le bouton lecture, plein, de la couleur de la pochette */
+html.da-classic .media-widget .music-play {
+  border: 0;
+  background: var(--accent);
+  color: rgb(var(--glass-rgb));
+  box-shadow: 0 0 30px rgba(var(--accent-rgb), 0.45);
+}
+/* Ses onglets : en haut, soulignés (pas la liste à gauche des Paramètres : la carte est trop étroite) */
+html.da-classic .modal .music-tabs {
+  gap: 22px;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 0;
+  box-shadow: none;
+}
+html.da-classic .modal .music-tabs .tab {
+  position: relative;
+  flex: 1 1 0;
+  padding: 10px 2px 12px;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+html.da-classic .modal .music-tabs .tab-active {
+  color: var(--text);
+}
+html.da-classic .modal .music-tabs .tab-active::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2.5px;
+  border-radius: 2px;
+  background: var(--accent);
+  box-shadow: 0 0 10px var(--accent);
+}
+html.da-classic .media-widget .media-apps {
+  grid-template-columns: 1fr;
 }

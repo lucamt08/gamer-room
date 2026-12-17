@@ -41,6 +41,8 @@ const SLIDE_OUT_MS = 300
 function slideFrom(el: HTMLElement): string | null {
   const root = document.documentElement
   if (!root.classList.contains('da-classic')) return null
+  // (le petit lecteur de Musique et vocal, en haut à droite, glisse aussi depuis la droite)
+  if (el.classList.contains('media-widget')) return 'translateX(80px)'
   const sidePanel =
     root.classList.contains('dav-win-side') && el.classList.contains('modal') && !el.classList.contains('search-modal')
   return sidePanel ? 'translateX(120px)' : 'translateY(70px)'

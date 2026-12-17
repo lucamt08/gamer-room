@@ -47,6 +47,7 @@ déjà faite.
 | [0034](./0034-la-boite-devient-la-jaquette.md) | La boîte de l'étagère devient la jaquette de la fiche (une seule jaquette à l'écran) | 16/12/2026 |
 | [0035](./0035-hub-en-croix.md) | Le hub en croix : un bandeau en haut, des étages en bas, des tiroirs pour regrouper (bas ne s'arrête jamais dans un tiroir) | 17/12/2026 |
 | [0036](./0036-fenetres-qui-montent-du-bas.md) | Dans la DA principale, les fenêtres montent du bas (elles ne naissent plus de leur bouton) | 17/12/2026 |
+| [0037](./0037-musique-sur-le-web-dans-un-navigateur-a-part.md) | Spotify et Apple Music sur leur site, dans un navigateur à part piloté par Gamer Room (l'API Spotify mise de côté) | 17/12/2026 |
 
 *Les fiches 0001 à 0008 ont été reconstituées le 29/11/2026 à partir du code, de ses commentaires et de l'historique
 Git. Les « alternatives écartées » sont celles qu'on peut déduire du code : relisez-les et corrigez-les si vous vous

@@ -1,6 +1,7 @@
-// Écran "Paramètres", en cinq onglets :
+// Écran "Paramètres", en six onglets :
 //  - Général         : clé SteamGridDB, raccourci de fermeture, plein écran, son du défilement, temps de jeu,
 //                      Flawless Widescreen ;
+//  - Comptes         : Spotify (se connecter) et Apple Music, voir AccountsSettings.tsx ;
 //  - Apparence       : style du hub, fond de la DA choisie, palette de couleurs, voir AppearanceSettings.tsx ;
 //  - Clavier / Souris : vitesse et accélération de la molette, glisser à la souris ;
 //  - Manette         : vitesse et accélération quand on maintient une direction ;
@@ -17,6 +18,7 @@ import { previewFilmGrain } from '../lava/FilmGrain'
 import SettingSlider from './SettingSlider'
 import FlawlessSettings from './FlawlessSettings'
 import LibrarySettings from './LibrarySettings'
+import AccountsSettings from './AccountsSettings'
 import { WHEEL_LEVELS } from '../input/useWheelScroll'
 import { playTick } from '../sound'
 import { playConfirm, setUiSoundVolume } from '../uiSounds'
@@ -30,11 +32,12 @@ interface Props {
   onOpenControllers?: () => void
 }
 
-export type SettingsTab = 'general' | 'appearance' | 'mouse' | 'gamepad' | 'libraries'
-type Tab = 'general' | 'appearance' | 'mouse' | 'gamepad' | 'libraries'
+export type SettingsTab = 'general' | 'accounts' | 'appearance' | 'mouse' | 'gamepad' | 'libraries'
+type Tab = SettingsTab
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'general', label: 'Général' },
+  { id: 'accounts', label: 'Comptes' },
   { id: 'appearance', label: 'Apparence' },
   { id: 'mouse', label: 'Clavier / Souris' },
   { id: 'gamepad', label: 'Manette' },
@@ -379,6 +382,10 @@ const SettingsPanel = forwardRef<HTMLDivElement, Props>(function SettingsPanel({
               PC. Steam : effet dès que Steam a été fermé une fois. Décoche la case pour tout remettre comme avant.
             </p>
           </>
+        )}
+
+        {tab === 'accounts' && (
+          <AccountsSettings />
         )}
 
         {tab === 'libraries' && (

@@ -2514,3 +2514,62 @@ export function typeText(text: string): void {
 export function isToolWindow(hwnd: Hwnd): boolean {
   return (getExStyle(hwnd) & WS_EX_TOOLWINDOW) !== 0
 }
+
+// ---------------------------------------------------------------------------------------------------------
+//  Bouton d'une fenêtre dans la barre des tâches
+// ---------------------------------------------------------------------------------------------------------
+// ITaskbarList : l'objet de Windows qui gère les boutons de la barre des tâches. DeleteTab retire le bouton d'une
+// fenêtre SANS toucher à la fenêtre elle-même (pas de style changé : le panneau la voit toujours comme une vraie
+// fenêtre, ce qui ne serait plus le cas d'une fenêtre « outil »). Windows peut remettre le bouton quand la fenêtre
+// réapparaît : il faut donc le retirer de nouveau de temps en temps (webPlayers.ts le fait).
+
+const ole32 = koffi.load('ole32.dll')
+const TASKBAR_GUID = koffi.struct('TASKBAR_GUID', {
+  data1: 'uint32',
+  data2: 'uint16',
+  data3: 'uint16',
+  data4: koffi.array('uint8', 8)
+})
+const TaskbarCoInitializeEx = ole32.func('int32 __stdcall CoInitializeEx(void *reserved, uint32 mode)')
+const TaskbarCoCreateInstance = ole32.func(
+  'int32 __stdcall CoCreateInstance(TASKBAR_GUID *clsid, void *outer, uint32 context, TASKBAR_GUID *iid, _Out_ void **object)'
+)
+const TaskbarHrInit = koffi.proto('int32 __stdcall TaskbarHrInit(void *self)')
+const TaskbarDeleteTab = koffi.proto('int32 __stdcall TaskbarDeleteTab(void *self, void *hwnd)')
+const VT_TASKBAR_HRINIT = 3 // ITaskbarList : 0 à 2 = IUnknown, puis HrInit, AddTab, DeleteTab…
+const VT_TASKBAR_DELETE_TAB = 5
+
+function taskbarGuid(text: string): object {
+  const hex = text.replace(/-/g, '')
+  const data4: number[] = []
+  for (let i = 16; i < 32; i += 2) data4.push(parseInt(hex.slice(i, i + 2), 16))
+  return { data1: parseInt(hex.slice(0, 8), 16), data2: parseInt(hex.slice(8, 12), 16), data3: parseInt(hex.slice(12, 16), 16), data4 }
+}
+
+/** L'objet ITaskbarList (créé une fois), null s'il n'a pas pu l'être */
+let taskbarList: unknown = undefined
+
+function getTaskbarList(): unknown {
+  if (taskbarList !== undefined) return taskbarList
+  taskbarList = null
+  TaskbarCoInitializeEx(null, 0x2) // (déjà fait par Electron sur ce fil : sans effet dans ce cas)
+  const out = [null]
+  const clsid = taskbarGuid('56FDF344-FD6D-11D0-958A-006097C9A090') // CLSID_TaskbarList
+  const iid = taskbarGuid('56FDF342-FD6D-11D0-958A-006097C9A090') // IID_ITaskbarList
+  if (TaskbarCoCreateInstance(clsid, null, 0x1 /* CLSCTX_INPROC_SERVER */, iid, out) < 0 || !out[0]) return null
+  const self = out[0]
+  const vtable = koffi.decode(self, 'void *')
+  const hrInit = koffi.decode(vtable, VT_TASKBAR_HRINIT * 8, 'void *')
+  if (koffi.call(hrInit, TaskbarHrInit, self) < 0) return null
+  taskbarList = self
+  return self
+}
+
+/** Retire le bouton de cette fenêtre de la barre des tâches (la fenêtre reste ouverte). false : impossible. */
+export function removeTaskbarButton(hwnd: Hwnd): boolean {
+  const self = getTaskbarList()
+  if (!self) return false
+  const vtable = koffi.decode(self, 'void *')
+  const deleteTab = koffi.decode(vtable, VT_TASKBAR_DELETE_TAB * 8, 'void *')
+  return koffi.call(deleteTab, TaskbarDeleteTab, self, hwnd) >= 0
+}

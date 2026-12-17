@@ -864,6 +864,67 @@ export interface NowPlaying {
   playing: boolean
 }
 
+/** Où en est la connexion à Spotify (main/spotify/spotifyAuth.ts). */
+export interface SpotifyStatus {
+  /** 'missing-id' : pas d'identifiant d'appli ; 'connecting' : la page de connexion est ouverte */
+  state: 'missing-id' | 'disconnected' | 'connecting' | 'connected'
+  /** Nom du compte (connecté) */
+  name?: string
+  /** Petite photo du compte (adresse https), si Spotify en donne une */
+  image?: string
+  /** Dernier problème, en français (« Connexion refusée », « Spotify ne répond pas »…) */
+  error?: string
+}
+
+/**
+ * Apple Music sur le web (main/appleMusicWeb.ts) : fenêtre fermée, ouverte sans compte connecté, ou connectée (ses
+ * playlists et ce qui joue sont alors lus dans la page).
+ */
+export interface AppleWebStatus {
+  state: 'closed' | 'signed-out' | 'connected'
+}
+
+/** Une playlist du joueur : Spotify (main/spotify/spotifyPlayer.ts) ou Apple Music sur le web (main/appleMusicWeb.ts). */
+export interface MusicPlaylist {
+  /** Ce qu'il faut jouer : adresse Spotify (spotify:playlist:…, 'liked' pour les titres likés), ou numéro Apple (p.…) */
+  uri: string
+  name: string
+  /** Pochette (adresse https), ou null */
+  image: string | null
+  /** Nombre de titres, si Spotify le donne */
+  count: number | null
+}
+
+/** Ce qui joue en ce moment : Spotify (lu par son API) ou Apple Music sur le web (lu dans la page). */
+export interface MusicPlayback {
+  title: string
+  artist: string
+  /** Pochette du titre (adresse https), ou null */
+  image: string | null
+  playing: boolean
+  shuffle: boolean
+  /** Volume de Spotify (0 à 100), ou null si l'appareil ne le permet pas */
+  volume: number | null
+  /** Avancement et durée du titre (ms) */
+  progressMs: number
+  durationMs: number
+  /** Nom de l'appareil qui joue (le nom du PC…) */
+  device: string
+  /** La playlist qui joue (même adresse que MusicPlaylist.uri, 'liked' pour les titres likés), ou null */
+  contextUri: string | null
+  /**
+   * Couleurs tirées de la pochette (« r, g, b ») : `accent` vive, `glass` sombre. La DA principale en teinte le
+   * lecteur (maquette : « Couleur de la pochette »). null : pas de pochette.
+   */
+  tint: { accent: string; glass: string } | null
+}
+
+/** Réponse à « joue cette playlist » : `waiting` = l'appli Spotify s'ouvre, la musique part dès qu'elle est prête. */
+export type MusicPlayResult = { ok: true; waiting?: boolean } | { ok: false; message: string }
+
+/** Les boutons du lecteur (Spotify : main/spotify/spotifyPlayer.ts ; Apple Music sur le web : main/appleMusicWeb.ts). */
+export type MusicControl = 'playPause' | 'next' | 'previous' | 'shuffle' | 'volume'
+
 /** Une radio en ligne (annuaire Radio Browser, main/radio.ts). */
 export interface RadioStation {
   id: string

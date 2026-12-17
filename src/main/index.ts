@@ -33,6 +33,7 @@ import { noteInstallProgress } from './launcherEmbed'
 import { closeOverlayOnStateChange, hideOverlay, isOverlayOpen, registerOverlayIpc, toggleOverlay } from './gameOverlay'
 import { getPlayingGame, initGameLauncher, isGameRunning, openHubDuringGame, setGamePaused } from './gameLauncher'
 import { stopNowPlaying } from './nowPlaying'
+import { closeWebPlayers } from './webPlayers'
 import { closeRadioPlayer, setOnRadioStart, stopRadio } from './radio'
 import { startMusicVolume, stopMusicVolume } from './musicVolume'
 import { listMediaApps } from './mediaApps'
@@ -189,6 +190,7 @@ process.on('exit', () => setGamePaused(false))
 app.on('will-quit', () => globalShortcut.unregisterAll())
 // Le petit PowerShell de « ce qui joue en ce moment » (menu Musique et vocal) s'arrête avec Gamer Room
 app.on('will-quit', () => stopNowPlaying())
+app.on('before-quit', () => closeWebPlayers())
 app.on('will-quit', () => closeRadioPlayer())
 app.on('will-quit', () => stopMusicVolume())
 // On raccroche et on prévient les amis qu'on part

@@ -2915,7 +2915,6 @@ html.overlay-window body {
   opacity: 0.6;
 }
 
-
 /* Paramètres → Bibliothèques : une ligne par bibliothèque, case à cocher + flèches ↑ ↓ */
 .library-list {
   list-style: none;
@@ -3027,50 +3026,6 @@ html.overlay-window body {
   width: min(600px, 92vw);
 }
 
-/* Ce qui joue en ce moment : titre, artiste · appli, et les trois boutons de lecture */
-.media-now {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 14px 18px;
-  border-radius: 16px;
-  background: rgba(var(--accent-rgb), 0.12);
-  border: 1px solid rgba(var(--accent-rgb), 0.3);
-}
-.media-now-empty {
-  background: rgba(var(--glass-rgb), 0.06);
-  border-color: rgba(var(--glass-rgb), 0.12);
-}
-.media-now-text {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-.media-now-title {
-  font-size: 17px;
-  font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.media-now-artist {
-  color: var(--muted);
-  font-size: 14px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.media-now-buttons {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.media-now-buttons .btn {
-  min-width: 44px;
-  justify-content: center;
-}
 .media-play {
   min-width: 52px;
   font-size: 18px;
@@ -4613,23 +4568,6 @@ html.window-open .details {
 }
 
 /* Carte du haut de Musique et vocal : ce qui joue + curseur Musique */
-.media-now-card {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 14px 18px;
-  border-radius: 16px;
-  background: rgba(var(--glass-rgb), 0.06);
-  border: 1px solid rgba(var(--glass-rgb), 0.12);
-}
-.media-now-card .media-now {
-  padding: 0;
-  background: none;
-  border: none;
-}
-.media-now-card .music-volume {
-  margin: 0;
-}
 /* Place gardée pour les applis pendant la toute première lecture de la liste (pas de saut de taille) */
 .media-apps:empty,
 .media-apps-loading {
@@ -5191,4 +5129,397 @@ button.voice-badge {
 .voice-badge-buttons {
   display: flex;
   gap: 10px;
+}
+
+/* --- Paramètres → Comptes (AccountsSettings.tsx) : une carte par service de musique --- */
+.account-card {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 18px;
+  border-radius: 16px;
+  background: rgba(var(--glass-rgb), 0.06);
+  border: 1px solid rgba(var(--glass-rgb), 0.12);
+}
+.account-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.account-avatar {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.account-avatar-icon {
+  display: grid;
+  place-items: center;
+  font-size: 22px;
+  color: var(--accent);
+  background: rgba(var(--accent-rgb), 0.14);
+}
+.account-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.account-name {
+  font-weight: 600;
+}
+.account-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.account-card .error {
+  margin: 0;
+}
+
+/* --- Musique et vocal : le lecteur (MusicNow.tsx, MusicPlaylists.tsx) --- */
+.music-tabs {
+  margin-bottom: 16px;
+}
+.music-tabs .tab {
+  flex: 1;
+  justify-content: center;
+}
+.music-now,
+.music-lists {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.music-top {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.music-cover {
+  flex: none;
+  width: 116px;
+  height: 116px;
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 12px 30px rgba(var(--accent-rgb), 0.3);
+}
+.music-art-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.music-art-empty {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  font-size: 30px;
+  color: #fff;
+  background: linear-gradient(135deg, var(--accent-2), var(--accent));
+}
+.music-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.music-title {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.music-artist {
+  color: var(--muted);
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.music-from {
+  margin-top: 5px;
+  font-size: 12.5px;
+  color: var(--accent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Avancement du titre */
+.music-progress {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.music-bar {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+.music-bar i {
+  display: block;
+  width: var(--p);
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width 0.5s linear;
+}
+/* Les boutons de lecture, l'aléatoire à gauche (une place vide à droite pour rester centré) */
+.music-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+.music-controls .btn {
+  min-width: 46px;
+  justify-content: center;
+}
+.music-play {
+  width: 60px;
+  height: 60px;
+  min-width: 60px;
+  border-radius: 50%;
+  font-size: 20px;
+}
+.music-shuffle {
+  color: var(--muted);
+}
+.music-shuffle.on {
+  color: var(--accent);
+}
+.music-shuffle-space {
+  width: 46px;
+}
+/* « Tes playlists » + une rangée de 4 pochettes */
+.music-cap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 12px;
+  color: var(--muted);
+}
+.music-cap span {
+  flex: 1;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.music-see-all {
+  padding: 4px 10px;
+  font-size: 13px;
+}
+.music-strip {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.btn.music-pl {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 7px;
+  min-width: 0;
+  padding: 6px;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  text-align: left;
+}
+.music-pl-cover {
+  position: relative;
+  display: block;
+  aspect-ratio: 1;
+  border-radius: 12px;
+  overflow: hidden;
+}
+.music-pl-name {
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.music-pl-eq {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  color: #fff;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6));
+}
+/* Petites barres qui dansent (« ça joue ») */
+.music-eq {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 14px;
+}
+.music-eq i {
+  width: 3px;
+  height: 100%;
+  border-radius: 1px;
+  background: currentColor;
+  transform-origin: bottom;
+  animation: music-eq 0.9s ease-in-out infinite;
+}
+.music-eq i:nth-child(2) {
+  animation-delay: -0.3s;
+}
+.music-eq i:nth-child(3) {
+  animation-delay: -0.6s;
+}
+@keyframes music-eq {
+  0%,
+  100% {
+    transform: scaleY(0.3);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+/* « Connecte ton compte Spotify » */
+.btn.music-connect {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  text-align: left;
+}
+.music-connect-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  color: var(--accent);
+  background: rgba(var(--accent-rgb), 0.14);
+}
+.music-connect-text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.music-connect-text small {
+  color: var(--muted);
+}
+/* Onglet Playlists : une ligne par playlist */
+.music-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-height: 46vh;
+  margin: 0 -8px;
+  padding: 0 2px;
+  overflow-y: auto;
+}
+.btn.music-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 7px 12px 7px 8px;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  text-align: left;
+}
+.music-row-cover {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.music-row-text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.music-row-text b {
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.music-row-text small {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.music-row-eq {
+  color: var(--accent);
+}
+.music-row-play {
+  font-size: 12px;
+  color: var(--muted);
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.music-row:is(:hover, :focus-visible) .music-row-play,
+.pad-mode .music-row:focus .music-row-play {
+  opacity: 1;
+}
+.music-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 26px 10px;
+  text-align: center;
+}
+/* Le petit lecteur en bas de l'onglet Playlists */
+.music-mini {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  border-radius: 14px;
+  background: rgba(var(--glass-rgb), 0.5);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.music-mini-cover {
+  flex: none;
+  width: 42px;
+  height: 42px;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.music-mini-title {
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.music-accounts {
+  align-self: flex-start;
+  margin-top: 6px;
+}
+/* Spotify et Apple Music sur le web : deux boutons côte à côte */
+.music-web {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.music-web .btn.music-connect {
+  padding: 12px 14px;
+}
+.music-web-note {
+  margin: 8px 2px 0;
 }

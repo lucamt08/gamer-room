@@ -174,6 +174,7 @@ export default withMermaid(
             { text: '0034 · La boîte devient la jaquette', link: '/decisions/0034-la-boite-devient-la-jaquette' },
             { text: '0035 · Le hub en croix', link: '/decisions/0035-hub-en-croix' },
             { text: '0036 · Les fenêtres montent du bas', link: '/decisions/0036-fenetres-qui-montent-du-bas' },
+            { text: '0037 · La musique sur le web', link: '/decisions/0037-musique-sur-le-web-dans-un-navigateur-a-part' },
             { text: 'Modèle de fiche', link: '/decisions/modele' }
           ]
         },

@@ -11,7 +11,8 @@
 //  1. Ce jeu        : sa fiche (succès, extraits, actus ; aussi au bouton View), Modifier, Jaquette ;
 //  2. Nouveautés    : trois TIROIRS (jeux gratuits, actus, promos Steam), puis « Toutes les nouveautés » ;
 //  3. Bibliothèques : une tuile par bibliothèque (ses jaquettes en éventail), et le tiroir « Ajouter des jeux » ;
-//  4. Musique       : le tiroir « Mes applis » (Spotify, Discord…), les radios, YouTube Music.
+//  4. Musique       : le lecteur (Musique et vocal : en écoute, playlists Spotify), le tiroir « Mes applis »
+//                    (Spotify, Discord…), les radios, YouTube Music.
 //
 // Un TIROIR = une tuile qui en range plusieurs (elle a des `items`). Quand on s'arrête dessus, son contenu se devine
 // juste en dessous ; A (ou un clic) y entre, gauche / droite y choisissent, haut ou B en ressortent, bas passe à
@@ -77,7 +78,8 @@ const NEWS_DRAWERS: { group: string; id: string; label: string; icon: TileIconNa
 /** Tuiles de la Bibliothèque qui vont dans le tiroir « Ajouter des jeux » (Rechercher est dans le bandeau). */
 const ADD_GAMES = ['pc', 'add', 'manage']
 /** Tuiles de la section Musique qui gardent leur place dans l'étage (les autres sont des applis : « Mes applis »).
- *  Partie vocale et Sortie du son sont dans le bandeau (Amis, Son) : pas deux fois. */
+ *  Le lecteur (« media ») passe en premier. Partie vocale et Sortie du son sont dans le bandeau (Amis, Son) :
+ *  pas deux fois. */
 const MUSIC_KEPT = ['radios', 'youtube']
 const MUSIC_ELSEWHERE = new Set(['party', 'media', 'sound'])
 
@@ -155,14 +157,17 @@ export function useHubFloors(
       floors.push({ id: 'library', label: 'Bibliothèques', icon: 'shelves', kind: 'cards', tiles: add ? [...shelves, add] : shelves })
     }
 
-    // Musique : le tiroir « Mes applis », puis les radios et YouTube Music
+    // Musique : le lecteur, le tiroir « Mes applis », puis les radios et YouTube Music
     const media = find('media')
     if (media) {
+      const playerTile = media.tiles.find((tile) => tile.id === 'media')
+      const player = playerTile ? { ...playerTile, label: 'Lecteur', sub: 'En écoute, playlists' } : null
       const apps = media.tiles.filter((tile) => !MUSIC_KEPT.includes(tile.id) && !MUSIC_ELSEWHERE.has(tile.id))
       const installed = apps.filter((tile) => !tile.muted).length
       const mine = drawer('apps', 'Mes applis', 'note', `${installed} installée${installed > 1 ? 's' : ''}`, apps)
       const kept = MUSIC_KEPT.map((id) => media.tiles.find((tile) => tile.id === id)).filter((tile): tile is Tile => !!tile)
-      floors.push({ id: 'media', label: 'Musique', icon: 'note', kind: 'cards', tiles: mine ? [mine, ...kept] : kept })
+      const tiles = [player, mine, ...kept].filter((tile): tile is Tile => !!tile)
+      floors.push({ id: 'media', label: 'Musique', icon: 'note', kind: 'cards', tiles })
     }
 
     return floors
