@@ -119,12 +119,15 @@
   --row-scale: 1;
   --row-opacity: 1;
   --row-tilt: 0deg;
+  /* (les étages du dessous descendent un peu pour laisser la place au tiroir ouvert : --drawer-room, HubFloors.tsx) */
+  --row-push: 0vh;
   position: absolute;
   left: 0;
   right: 0;
   top: var(--floor-top);
   transform-origin: 50% 0;
-  transform: translateY(calc(var(--offset) * var(--floor-gap))) scale(var(--row-scale)) rotateX(var(--row-tilt));
+  transform: translateY(calc(var(--offset) * var(--floor-gap) + var(--row-push))) scale(var(--row-scale))
+    rotateX(var(--row-tilt));
   opacity: var(--row-opacity);
   pointer-events: none;
   transition:
@@ -136,6 +139,7 @@
   --row-scale: 0.94;
   --row-opacity: 0.34;
   --row-tilt: -9deg;
+  --row-push: var(--drawer-room, 0vh);
   cursor: pointer;
 }
 .floor-row.is-above {
@@ -148,6 +152,7 @@
   --row-scale: 0.9;
   --row-opacity: 0;
   --row-tilt: -16deg;
+  --row-push: var(--drawer-room, 0vh);
 }
 .hub-floors.is-open .floor-row.is-current,
 .hub-floors.is-open .floor-row.is-next {
@@ -157,7 +162,8 @@
 .hub-floors:not(.is-open) .floor-row {
   --row-opacity: 0;
   --row-tilt: -14deg;
-  transform: translateY(calc(var(--offset) * var(--floor-gap) + 14vh)) scale(var(--row-scale)) rotateX(var(--row-tilt));
+  transform: translateY(calc(var(--offset) * var(--floor-gap) + 14vh)) scale(var(--row-scale))
+    rotateX(var(--row-tilt));
 }
 
 /* Titre de la rangée : icône, nom, et ce qu'il y a de neuf. Il arrive de la gauche quand son étage est choisi. */
@@ -226,9 +232,25 @@
   font-size: 1.8vh;
 }
 
+/* La PLACE d'une tuile dans sa rangée (.floor-slot) : la tuile, et son tiroir si elle en a un (dessous). C'est elle
+   qui bouge avec la rangée (cascade, écart des voisines) : le tiroir suit ainsi sa tuile sans décalage. */
+.floor-slot {
+  --tile-delay: 0ms;
+  position: relative;
+  flex: none;
+  display: flex;
+  transition:
+    transform 0.7s var(--floor-ease) var(--tile-delay),
+    opacity 0.45s var(--ease-soft) var(--tile-delay),
+    translate 0.6s var(--floor-ease);
+}
+/* (le tiroir ouvert passe devant les tuiles voisines, dont les noms débordent un peu sous elles) */
+.floor-slot.is-open {
+  z-index: 2;
+}
+
 /* Une tuile : un bouton sans allure à lui (son dessin est dans .floor-disc, .floor-fan ou .floor-card) */
 .floor-tile {
-  --tile-delay: 0ms;
   position: relative;
   flex: none;
   padding: 0;
@@ -238,40 +260,36 @@
   font: inherit;
   cursor: pointer;
   outline: none;
-  transition:
-    transform 0.7s var(--floor-ease) var(--tile-delay),
-    opacity 0.45s var(--ease-soft) var(--tile-delay),
-    translate 0.6s var(--floor-ease);
 }
 /* Les tuiles suivent leur rangée, l'une après l'autre (en cascade) :
    - l'étage qui arrive : elles montent (ou descendent) à leur place, de gauche à droite ;
    - l'étage qu'on quitte vers le bas : elles s'envolent vers le haut ;
    - l'étage du dessous : elles attendent un peu plus bas. */
-.hub-floors.is-open .floor-row.is-current .floor-tile {
+.hub-floors.is-open .floor-row.is-current .floor-slot {
   --tile-delay: calc(min(var(--i), 9) * 38ms + 40ms);
 }
-.floor-row.is-next .floor-tile,
-.floor-row.is-far .floor-tile {
+.floor-row.is-next .floor-slot,
+.floor-row.is-far .floor-slot {
   transform: translateY(2.2vh) scale(0.97);
 }
-.floor-row.is-above .floor-tile {
+.floor-row.is-above .floor-slot {
   --tile-delay: calc(min(var(--i), 9) * 18ms);
   transform: translateY(-3.4vh) scale(0.96);
   opacity: 0;
 }
-.hub-floors:not(.is-open) .floor-tile {
+.hub-floors:not(.is-open) .floor-slot {
   transform: translateY(5vh);
   opacity: 0;
 }
 /* Une tuile qui apparaît sur l'étage où l'on est (les Nouveautés arrivent d'Internet) monte aussi en place */
 @starting-style {
-  .hub-floors.is-open .floor-row.is-current .floor-tile {
+  .hub-floors.is-open .floor-row.is-current .floor-slot {
     transform: translateY(2.6vh);
     opacity: 0;
   }
 }
 /* Les voisines de la tuile choisie s'écartent un peu pour lui faire de la place (--d : écart avec elle) */
-.hub-floors.is-open .floor-row.is-current .floor-tile {
+.hub-floors.is-open .floor-row.is-current .floor-slot {
   translate: calc(clamp(-1, var(--d, 0), 1) * 1.1vh) 0;
 }
 
@@ -637,6 +655,295 @@
 }
 
 /* ---------------------------------------------------------------------------------------------------------------
+   Les TIROIRS : une tuile qui en range plusieurs (Jeux gratuits, Mes applis, Ajouter des jeux…)
+   - au repos, elle a l'air d'une petite PILE (deux couches derrière elle, .floor-stack) ;
+   - choisie, la pile s'écarte un peu et son contenu SE DEVINE dessous, dans un plateau de verre (.floor-drawer) ;
+   - A y entre : le plateau s'éclaire, l'élément choisi s'allume, la tuile reste allumée en « parent » (.is-parent).
+   Bas ne s'arrête jamais dans un tiroir : il va à l'étage suivant (navigation dans App.tsx).
+   --------------------------------------------------------------------------------------------------------------- */
+
+/* La pile : deux couches qui dépassent au-dessus de la tuile, de plus en plus petites et pâles */
+.floor-stack {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.floor-stack::before,
+.floor-stack::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: rgba(var(--glass-rgb), 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: var(--glass-edge);
+  transform: translateY(-1vh) scale(0.9);
+  transition:
+    transform 0.6s var(--floor-ease),
+    opacity 0.45s var(--ease-soft);
+}
+.floor-stack::after {
+  opacity: 0.55;
+  transform: translateY(-1.9vh) scale(0.8);
+}
+/* (bouton rond : des disques ; carte : des cartes) */
+.floor-disc .floor-stack {
+  border-radius: 50%;
+}
+.floor-tile-card .floor-stack {
+  border-radius: var(--radius-card);
+}
+.floor-tile-card .floor-stack::before {
+  transform: translateY(-1.1vh) scale(0.94);
+}
+.floor-tile-card .floor-stack::after {
+  transform: translateY(-2.1vh) scale(0.88);
+}
+/* Choisie : la pile s'écarte un peu, comme des cartes qu'on soulève (courbe à petit rebond) */
+.floor-tile.pad-focus .floor-stack::before,
+.floor-tile.is-parent .floor-stack::before {
+  transform: translateY(-1.5vh) scale(0.9);
+  transition-timing-function: var(--floor-ease-pop), var(--ease-soft);
+}
+.floor-tile.pad-focus .floor-stack::after,
+.floor-tile.is-parent .floor-stack::after {
+  transform: translateY(-2.9vh) scale(0.8);
+  transition-timing-function: var(--floor-ease-pop), var(--ease-soft);
+  transition-delay: 0.04s;
+}
+.floor-tile-card.pad-focus .floor-stack::before,
+.floor-tile-card.is-parent .floor-stack::before {
+  transform: translateY(-2vh) scale(0.94);
+}
+.floor-tile-card.pad-focus .floor-stack::after,
+.floor-tile-card.is-parent .floor-stack::after {
+  transform: translateY(-3.7vh) scale(0.88);
+}
+
+/* La tuile « parent » (on est dans son tiroir) : allumée, mais moins que l'élément choisi dessous */
+.floor-tile-dock.is-parent .floor-disc {
+  transform: scale(1.06);
+  background-color: rgba(var(--accent-rgb), 0.12);
+  box-shadow:
+    0 0 0 1px rgba(var(--accent-rgb), 0.6),
+    var(--glass-edge),
+    0 1.4vh 4vh rgba(0, 0, 0, 0.35);
+}
+.floor-tile-card.is-parent .floor-card {
+  transform: scale(1.03);
+  box-shadow:
+    0 0 0 1px rgba(var(--accent-rgb), 0.6),
+    var(--glass-edge),
+    0 1.4vh 4vh rgba(0, 0, 0, 0.35);
+}
+.floor-tile.is-parent .floor-label {
+  color: var(--text);
+}
+.floor-tile.is-parent .floor-icon-line {
+  opacity: 0.7;
+  stroke-dashoffset: 0;
+}
+.floor-tile.is-parent .floor-icon-base {
+  opacity: 0.3;
+}
+
+/* Le plateau du tiroir, sous sa tuile (aligné sur son bord gauche) */
+.floor-drawer {
+  position: absolute;
+  /* (sous le nom et la petite phrase de la tuile ; une carte n'a rien dessous) */
+  top: calc(100% + 4.8vh);
+  left: -1.4vh;
+  display: flex;
+  align-items: stretch;
+  gap: 1.4vh;
+  width: max-content;
+  /* (assez de marge pour l'anneau de l'élément choisi, qui grandit un peu) */
+  padding: 1.8vh;
+  border-radius: 3vh;
+  background: rgba(var(--glass-rgb), 0.46);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow:
+    var(--glass-edge),
+    0 1.4vh 4vh rgba(0, 0, 0, 0.3);
+  opacity: 0;
+  transform: translateY(-1.6vh) scale(0.97);
+  transform-origin: 4vh 0;
+  pointer-events: none;
+  transition:
+    opacity 0.3s var(--ease-soft),
+    transform 0.5s var(--floor-ease),
+    background-color 0.4s var(--ease-soft);
+}
+.floor-slot.look-card .floor-drawer {
+  top: calc(100% + 2.6vh);
+}
+/* Il se devine dès que sa tuile est choisie (un peu pâle) ; il s'éclaire quand on y entre */
+.hub-floors.is-open .floor-row.is-current .floor-slot.is-open .floor-drawer {
+  opacity: 0.62;
+  transform: none;
+  pointer-events: auto;
+  transition-delay: 0.06s;
+}
+.hub-floors.is-open .floor-row.is-current .floor-slot.is-inside .floor-drawer {
+  opacity: 1;
+  background-color: rgba(var(--glass-rgb), 0.62);
+  transition-delay: 0s;
+}
+
+/* Un élément du tiroir : un bouton sans allure à lui (pastille ou petite carte) */
+.floor-item {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 1.2vh;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  outline: none;
+  /* (ils glissent en place l'un après l'autre quand le tiroir se devine : translate ; le choix : transform) */
+  opacity: 0;
+  translate: -1.2vh 0;
+  transition:
+    opacity 0.3s var(--ease-soft) calc(min(var(--j), 8) * 30ms),
+    translate 0.55s var(--floor-ease) calc(min(var(--j), 8) * 30ms),
+    transform 0.45s var(--ease-soft),
+    box-shadow 0.45s var(--ease-soft),
+    background-color 0.35s var(--ease-soft);
+}
+.floor-slot.is-open .floor-item {
+  opacity: 1;
+  translate: 0 0;
+}
+.floor-slot.is-open .floor-item.is-muted {
+  opacity: 0.5;
+}
+.floor-slot.is-open .floor-item.is-muted.pad-focus {
+  opacity: 0.9;
+}
+
+/* Pastille : icône et nom (applis, Ajouter des jeux…) */
+.floor-item-chip {
+  min-height: 6.2vh;
+  padding: 1vh 2.2vh 1vh 1.5vh;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.floor-item-chip .floor-icon {
+  flex: none;
+  width: 2.9vh;
+  height: 2.9vh;
+}
+.floor-chip-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2vh;
+}
+.floor-chip-label {
+  font-size: 1.7vh;
+  white-space: nowrap;
+  color: var(--muted);
+  transition: color 0.3s var(--ease-soft);
+}
+.floor-chip-sub {
+  font-size: 1.25vh;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+/* Petite carte avec image (Nouveautés) */
+.floor-item-card {
+  border-radius: 1.6vh;
+}
+.floor-mini {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  width: 24vh;
+  height: 12.5vh;
+  border-radius: 1.6vh;
+  overflow: hidden;
+  background: rgba(var(--glass-rgb), 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+.floor-mini-image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 1.2s var(--ease-soft);
+}
+.floor-mini-text {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3vh;
+  padding: 3vh 1.3vh 1.2vh;
+  background: linear-gradient(to bottom, transparent, rgba(0, 0, 0, 0.8));
+}
+.floor-mini-sub {
+  font-size: 1.1vh;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.75);
+}
+.floor-mini-label {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 1.55vh;
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+/* L'élément choisi du tiroir : il grandit avec le petit rebond, l'anneau blanc et la lueur, comme une tuile */
+.floor-item.pad-focus {
+  transform: scale(1.06);
+  transition-timing-function: var(--ease-soft), var(--floor-ease), var(--floor-ease-pop), var(--ease-soft), var(--ease-soft);
+  transition-duration: 0.3s, 0.55s, 0.6s, 0.45s, 0.35s;
+}
+.floor-item-chip.pad-focus {
+  background-color: rgba(var(--accent-rgb), 0.2);
+  box-shadow:
+    0 0 0 2px rgba(255, 255, 255, 0.85),
+    0 0 3.4vh rgba(var(--accent-rgb), 0.5);
+}
+.floor-item-chip.pad-focus .floor-chip-label {
+  color: var(--text);
+  font-weight: 600;
+}
+.floor-item-card.pad-focus {
+  box-shadow:
+    0 0 0 2px rgba(255, 255, 255, 0.85),
+    0 0 3.4vh rgba(var(--accent-rgb), 0.5),
+    0 1.4vh 3.4vh rgba(0, 0, 0, 0.4);
+}
+.floor-item-card.pad-focus .floor-mini-image {
+  transform: scale(1.08) translateX(-2%);
+}
+.floor-item.pad-focus .floor-icon {
+  filter: drop-shadow(0 0 0.6vh rgba(var(--accent-rgb), 0.75));
+}
+.floor-item.pad-focus .floor-icon-base {
+  opacity: 0.22;
+}
+.floor-item.pad-focus .floor-icon-line {
+  opacity: 1;
+  stroke-dashoffset: 0;
+  animation: floor-icon-draw 0.7s var(--ease-soft) backwards;
+}
+
+/* ---------------------------------------------------------------------------------------------------------------
    Le rail des étages, sur la droite
    --------------------------------------------------------------------------------------------------------------- */
 .floor-rail {
@@ -725,10 +1032,14 @@ html.window-open .hub-floors {
 
 /* Animations réduites (réglage de Windows) : pas de cascade, de trait qui se dessine, de saut ni de respiration */
 @media (prefers-reduced-motion: reduce) {
-  .floor-tile,
+  .floor-slot,
   .floor-row,
   .floor-track,
-  .floor-fan-cover {
+  .floor-fan-cover,
+  .floor-stack::before,
+  .floor-stack::after,
+  .floor-drawer,
+  .floor-item {
     transition-duration: 0.01s !important;
     transition-delay: 0s !important;
   }

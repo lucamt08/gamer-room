@@ -12,7 +12,7 @@
 //
 // La fenêtre n'est créée qu'une fois puis gardée cachée : la réafficher est instantané.
 
-import { app, BrowserWindow, desktopCapturer, ipcMain, screen, type Display } from 'electron'
+import { app, BrowserWindow, desktopCapturer, ipcMain, nativeImage, screen, type Display } from 'electron'
 import { join } from 'node:path'
 import { IPC } from '@shared/ipc'
 import type { OverlayAction, OverlayInfo, OverlayView } from '@shared/types'
@@ -31,8 +31,24 @@ let pendingInfo: OverlayInfo | null = null
 let openedAt = 0
 /** Juste après l'ouverture, le menu reprend la main s'il la perd, au lieu de se fermer (ms). */
 const BLUR_GRACE = 1500
-/** Délai avant de figer le jeu : il a le temps de réagir à la perte de la main (pause, son coupé…) (ms). */
-const PAUSE_DELAY = 300
+/**
+ * Juste après l'ouverture, un choix venu du menu est ignoré (ms) : personne ne choisit aussi vite. C'était un
+ * bouton de la manette encore enfoncé (ou resté « enfoncé » dans la mémoire de la page depuis la dernière fois) :
+ * le menu s'ouvrait et repartait aussitôt.
+ */
+const CHOICE_GRACE = 350
+/** Fermeture, étape 1 : le panneau sort par la droite et l'ombre s'efface (ms, comme dans styles.css). */
+const EXIT_MS = 220
+/** Fermeture, étape 2 : la photo du jeu s'efface, le vrai jeu (reparti) apparaît dessous (ms, comme dans styles.css). */
+const UNFREEZE_MS = 180
+/**
+ * Jeu qui s'était RÉDUIT en perdant la main : Windows le rouvre avec sa propre animation (la fenêtre grandit).
+ * La photo reste ce temps-là par-dessus, pour la cacher (ms).
+ */
+const RESTORE_HOLD_MS = 260
+/** Le menu joue son animation de sortie (voir hideOverlay) : il est encore à l'écran, mais ne répond plus. */
+let closing = false
+let closeTimers: NodeJS.Timeout[] = []
 
 function createOverlay(): BrowserWindow {
   const window = new BrowserWindow({
@@ -56,6 +72,9 @@ function createOverlay(): BrowserWindow {
   })
   // Au-dessus du jeu (niveau le plus haut que Windows accepte pour une fenêtre normale)
   window.setAlwaysOnTop(true, 'screen-saver')
+  // Windows n'anime pas son apparition ni sa disparition : c'est NOTRE animation qui joue (le panneau glisse).
+  // Sinon toute la fenêtre, photo du jeu comprise, grandissait en s'affichant : un « zoom » par-dessus le jeu.
+  wm.disableWindowAnimations(wm.hwndFromBuffer(window.getNativeWindowHandle()))
 
   window.webContents.once('did-finish-load', () => {
     ready = true
@@ -69,7 +88,7 @@ function createOverlay(): BrowserWindow {
   // bouton PS (le menu se refermait au moment où on relâchait le bouton).
   window.on('blur', () => {
     setTimeout(() => {
-      if (!isOverlayOpen()) return
+      if (!isOverlayOpen() || closing) return // (en train de se fermer : c'est le jeu qui reprend la main, normal)
       const focused = BrowserWindow.getFocusedWindow()
       if (focused === window) return
       const foreground = wm.getForegroundWindow()
@@ -90,6 +109,7 @@ function createOverlay(): BrowserWindow {
   window.on('closed', () => {
     overlay = null
     ready = false
+    closing = false
   })
   watchRenderer(window, 'menu en jeu')
 
@@ -106,6 +126,15 @@ export function isOverlayOpen(): boolean {
   return !!overlay && !overlay.isDestroyed() && overlay.isVisible()
 }
 
+/**
+ * Le menu est à l'écran et accepte un choix : dessiné (opacité 1), passé ses premiers instants (CHOICE_GRACE) et
+ * pas en train de sortir. Pour le robot testeur (testBridge.ts) : il attend ce moment pour choisir, comme un
+ * joueur qui voit le menu. (La fenêtre existe, invisible, avant d'être dessinée : la première fois, 1 s et plus.)
+ */
+export function isOverlayReadyForChoice(): boolean {
+  return isOverlayOpen() && !closing && overlay!.getOpacity() === 1 && Date.now() - openedAt >= CHOICE_GRACE
+}
+
 /** Envoie un message à l'interface du menu (ex. l'état de la partie vocale). Ignoré si elle n'est pas chargée. */
 export function sendToOverlay(channel: string, payload: unknown): void {
   if (overlay && !overlay.isDestroyed() && ready) overlay.webContents.send(channel, payload)
@@ -119,11 +148,34 @@ export function onOverlayShown(listener: () => void): void {
 }
 
 /**
+ * Photo de l'écran du jeu, copiée directement depuis l'écran (pixels exacts, quelques dizaines de ms).
+ * null si elle est impossible ou toute d'une couleur (certains jeux ne se laissent pas copier ainsi).
+ */
+function copyScreen(rect: wm.Rect): string | null {
+  const image = wm.captureScreenRect(rect)
+  if (!image) return null
+  const { width, height, pixels } = image
+  // Tout d'une couleur (noir) ? On regarde un pixel de temps en temps.
+  const first = pixels.readUInt32LE(0) & 0xffffff
+  let blank = true
+  for (let i = 0; i < pixels.length && blank; i += 4 * 9973) blank = (pixels.readUInt32LE(i) & 0xffffff) === first
+  if (blank) return null
+  // (Les pixels arrivent sans transparence remplie : on les rend tous opaques)
+  for (let i = 3; i < pixels.length; i += 4) pixels[i] = 255
+  const photo = nativeImage.createFromBitmap(pixels, { width, height })
+  return photo.isEmpty() ? null : `data:image/jpeg;base64,${photo.toJPEG(95).toString('base64')}`
+}
+
+/**
  * Capture de l'écran où se trouve le jeu (sa dernière image), en JPEG. null si la capture échoue.
  * Prise AVANT d'ouvrir le menu : ensuite, certains jeux deviennent noirs ou se réduisent (Hades II).
+ * `rect` : cet écran en pixels réels. On le copie directement (copyScreen) ; si ça ne donne rien, on passe par
+ * la capture d'Electron, bien plus lente (une demi-seconde) et pas toujours à la taille exacte.
  */
-async function captureScreen(display: Display): Promise<string | null> {
+async function captureScreen(display: Display, rect: wm.Rect | null): Promise<string | null> {
   try {
+    const copied = rect ? copyScreen(rect) : null
+    if (copied) return copied
     const size = {
       width: Math.round(display.size.width * display.scaleFactor),
       height: Math.round(display.size.height * display.scaleFactor)
@@ -176,9 +228,16 @@ export async function showOverlay(view?: OverlayView): Promise<void> {
 
   // La dernière image du jeu, prise avant que le menu lui prenne la main (hors jeu : rien à photographier,
   // le hub reste visible derrière le menu)
-  const background = playing ? await captureScreen(display) : null
+  const startedAt = Date.now()
+  // Le jeu est figé TOUT DE SUITE, avant la photo et avant le menu (voir setGamePaused) : l'image s'arrête net au
+  // moment de l'appui, et la photo est exactement cette image-là. Avant, le jeu continuait pendant la photo (une
+  // demi-seconde) puis encore 300 ms sous le menu : la photo, plus vieille que le jeu, le faisait « sauter » en
+  // arrière en apparaissant. Figé, le jeu ne peut pas non plus réagir à la perte de la main.
+  if (playing) setGamePaused(true)
+  const background = playing ? await captureScreen(display, monitor) : null
+  const capturedAt = Date.now()
   opening = false
-  if (playing && !getPlayingGame()) return // jeu fermé pendant la capture
+  if (playing && !getPlayingGame()) return setGamePaused(false) // jeu fermé pendant la capture
   if (!playing && !overHub && isGameRunning()) return // un jeu s'est lancé pendant ce temps
   inGameMode = !!playing
   openedWhileRunning = isGameRunning()
@@ -200,25 +259,26 @@ export async function showOverlay(view?: OverlayView): Promise<void> {
     view
   }
 
-  openedAt = Date.now()
-  window.show()
+  // Elle apparaît SANS prendre la main (showInactive) : le jeu la garde tant que le menu n'est pas dessiné.
+  // Avant, le menu prenait la main tout de suite, encore invisible : un jeu qui réagit à la perte de la main
+  // (il se réduit, change de taille, devient noir) le faisait À L'ÉCRAN, juste avant que sa photo le recouvre.
+  // On voyait le jeu rétrécir puis revenir : un « zoom / dézoom ».
+  window.showInactive()
   window.setAlwaysOnTop(true, 'screen-saver')
-  // Le jeu a le focus : on le lui prend (astuce de windowManager), pour que la manette et le clavier
-  // pilotent le menu (et que la plupart des jeux se mettent en pause ou ignorent la manette)
-  wm.bringToFront(wm.hwndFromBuffer(window.getNativeWindowHandle()))
-  window.focus()
   // (envoyé une fois la fenêtre affichée : cachée, elle ne dessinerait rien et ne pourrait pas confirmer)
   if (ready) window.webContents.send(IPC.overlayOpened, info)
   else pendingInfo = info
   for (const listener of shownListeners) listener()
   await painted.done
-  if (!window.isDestroyed() && window.isVisible()) window.setOpacity(1)
-  // Le jeu est figé tant que le menu est ouvert : la manette ne pilote que le menu (voir setGamePaused).
-  // Un court délai d'abord, pour qu'il ait le temps de réagir à la perte de la main.
-  if (!playing) return // par-dessus le hub : rien à figer
-  setTimeout(() => {
-    if (isOverlayOpen()) setGamePaused(true)
-  }, PAUSE_DELAY)
+  if (window.isDestroyed() || !window.isVisible()) return setGamePaused(false)
+  // Le menu est dessiné, avec la photo du jeu en fond (la même image que le jeu : on ne voit pas le passage)
+  window.setOpacity(1)
+  openedAt = Date.now()
+  console.log(`[menu en jeu] Affiché en ${openedAt - startedAt} ms (dont photo du jeu : ${capturedAt - startedAt} ms)`)
+  // MAINTENANT seulement, on prend la main au jeu (astuce de windowManager), pour que la manette et le clavier
+  // pilotent le menu. Le jeu, figé, ne réagit pas ; et s'il n'a pas pu être figé (Riot), c'est caché derrière sa photo.
+  wm.bringToFront(wm.hwndFromBuffer(window.getNativeWindowHandle()))
+  window.focus()
 }
 
 /** Le jeu se lance ou se ferme : le menu ouvert ne correspond plus à la situation, on le ferme. */
@@ -227,17 +287,67 @@ export function closeOverlayOnStateChange(running: boolean): void {
   hideOverlay(false)
 }
 
-/** Ferme le menu. `refocusGame` : redonner le focus au jeu (sinon on laisse Windows faire). */
-export function hideOverlay(refocusGame = true): void {
-  if (!isOverlayOpen()) return
-  // (menu du hub ouvert pendant une partie, hub devant : le jeu reste figé derrière, voir openHubDuringGame)
-  if (inGameMode) setGamePaused(false) // le jeu repart
-  overlay!.hide()
-  const playing = inGameMode ? getPlayingGame() : null
-  if (refocusGame && playing?.gameWindow && wm.windowExists(playing.gameWindow)) wm.bringToFront(playing.gameWindow)
+/**
+ * Le jeu repart (`refocus` : et reprend la main, s'il existe encore). Renvoie true s'il était réduit (Windows
+ * va le rouvrir, avec son animation). Menu du hub : rien (le jeu reste figé derrière, voir openHubDuringGame).
+ */
+function giveBackToGame(refocus: boolean): boolean {
+  if (!inGameMode) return false
+  const playing = getPlayingGame()
+  if (!refocus || !playing?.gameWindow || !wm.windowExists(playing.gameWindow)) {
+    setGamePaused(false)
+    return false
+  }
+  const minimized = wm.isMinimized(playing.gameWindow)
+  // Il reprend la main AVANT de repartir : à son réveil, il l'a déjà
+  wm.bringToFront(playing.gameWindow)
+  setGamePaused(false)
+  return minimized
+}
+
+/** Cache la fenêtre du menu tout de suite (fin de l'animation de sortie, ou fermeture sans animation). */
+function closeNow(refocusGame: boolean): void {
+  closeTimers.forEach(clearTimeout)
+  closeTimers = []
+  const givenBack = closing // (le jeu a déjà repris la main pendant l'animation de sortie)
+  closing = false
+  if (!overlay || overlay.isDestroyed() || !overlay.isVisible()) return
+  overlay.hide()
+  if (givenBack) setGamePaused(false) // (au cas où l'animation a été coupée avant : un jeu ne reste jamais figé)
+  else giveBackToGame(refocusGame)
   // Menu du hub : la main revient au hub (sinon la manette ne marche plus : une page sans le focus
   // ne reçoit pas la manette, il fallait cliquer dessus à la souris). Seulement s'il est affiché.
   if (!inGameMode && getHub()?.isVisible()) bringHubToFront()
+}
+
+/**
+ * Ferme le menu. `refocusGame` : redonner le focus au jeu (sinon on laisse Windows faire).
+ *
+ * Retour au jeu ou au hub (`refocusGame`) : en douceur, au lieu de couper d'un coup.
+ *  1. Le panneau sort par la droite et l'ombre s'efface (EXIT_MS). Le jeu est toujours figé, sa photo en fond.
+ *  2. Le jeu repart et reprend la main SOUS le menu, puis la photo s'efface (UNFREEZE_MS, après RESTORE_HOLD_MS
+ *     si le jeu s'était réduit) : s'il a bougé ou s'est réduit pendant le menu, il se remet en place caché derrière
+ *     sa photo, et on passe de l'image figée au jeu vivant par un fondu, sans saut.
+ * Les autres fermetures (Alt+Tab, « Quitter », le jeu qui se ferme…) restent immédiates : autre chose prend l'écran.
+ */
+export function hideOverlay(refocusGame = true): void {
+  if (!isOverlayOpen()) return
+  if (!refocusGame) return closeNow(false)
+  if (closing) return // déjà en train de sortir
+  closing = true
+  const window = overlay!
+  window.webContents.send(IPC.overlayClosing, 'panel')
+  closeTimers = [
+    setTimeout(() => {
+      if (!inGameMode) return closeNow(true) // menu du hub : pas de jeu à relancer ni de photo à effacer
+      // Le jeu repart sous sa photo ; s'il doit se rouvrir, on attend la fin de l'animation de Windows
+      const hold = giveBackToGame(true) ? RESTORE_HOLD_MS : 0
+      closeTimers.push(
+        setTimeout(() => !window.isDestroyed() && window.webContents.send(IPC.overlayClosing, 'photo'), hold),
+        setTimeout(() => closeNow(true), hold + UNFREEZE_MS)
+      )
+    }, EXIT_MS)
+  ]
 }
 
 export function toggleOverlay(view?: OverlayView): void {
@@ -251,6 +361,10 @@ export function registerOverlayIpc(): void {
   ipcMain.handle(IPC.overlayOpenParty, () => showOverlay('party'))
   ipcMain.handle(IPC.overlayAction, (event, action: OverlayAction) => {
     if (!overlay || event.sender !== overlay.webContents) return
+    if (Date.now() - openedAt < CHOICE_GRACE) {
+      console.log(`[menu en jeu] Choix ignoré, trop tôt après l'ouverture : ${action}`)
+      return
+    }
     console.log(`[menu en jeu] Choix : ${action}`)
     if (!inGameMode && action !== 'resume') return // (menu du hub : pas de jeu à remettre en plein écran ni à quitter)
     const playing = getPlayingGame()

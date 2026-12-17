@@ -27,6 +27,7 @@ import './styles.css'
 // égale, ce sont eux qui gagnent)
 import './theme/da-backgrounds.css'
 import './theme/da-windows.css'
+import './theme/da-surfaces.css' // (menu en jeu, menu rapide, vitrine des fenêtres des autres programmes, clavier…)
 import './theme/da-curtain.css'
 import './theme/da-transitions.css'
 import { introStarted } from './intro/introBoot'

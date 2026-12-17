@@ -81,8 +81,20 @@ async function inGame(r, timeout = 30_000) {
 async function quitFromMenu(r) {
   await r.longPress()
   await r.until('Menu en jeu ouvert', (s) => s.menuEnJeu, 8_000)
-  await r.sleep(1_200) // (un choix fait juste après l'ouverture est ignoré, exprès)
+  await r.sleep(1_200) // (le temps de voir le menu ; overlayChoice attend en plus qu'il soit prêt)
   await r.overlayChoice('quit')
+}
+
+/**
+ * Après le scénario : quand le menu en jeu se referme (« Reprendre »), c'est le jeu qui a la main, vu par l'espion
+ * (fenêtre au premier plan), dans la seconde et demie. Le faux jeu ne le note pas lui-même : il est figé dès l'appui
+ * long, AVANT que le menu lui prenne la main, et rendu après l'avoir récupérée. De son côté, il ne la perd jamais
+ * (c'est voulu, voir showOverlay dans gameOverlay.ts).
+ */
+const gameFocusedAfterResume = (seen, r) => {
+  const resumedAt = r.timeOf('Menu en jeu : resume')
+  const game = seen({ from: 'Menu en jeu : resume', to: 'appui long' }).main.find((e) => e.exe.startsWith('Robot'))
+  r.expect(game && game.t - resumedAt < 1_500, 'Après la fermeture du menu, le jeu n’a pas repris la main')
 }
 
 /** Après le scénario : la fenêtre du jeu n'a JAMAIS été visible à partir de cette étape. */
@@ -360,8 +372,7 @@ export const SCENARIOS = [
       await r.overlayChoice('resume')
       await r.until('Menu en jeu fermé', (s) => !s.menuEnJeu, 8_000)
       await r.sleep(1_500)
-      const focus = r.journal().filter((e) => e.what === 'a-la-main')
-      r.expect(focus.at(-1)?.t > r.timeOf('Menu en jeu : resume'), 'Après la fermeture du menu, le jeu n’a pas repris la main')
+      r.afterwards(gameFocusedAfterResume)
       await quitFromMenu(r)
     }
   },
@@ -378,8 +389,7 @@ export const SCENARIOS = [
       await r.overlayChoice('resume')
       await r.until('Menu en jeu fermé', (s) => !s.menuEnJeu, 8_000)
       await r.sleep(1_500)
-      const focus = r.journal().filter((e) => e.what === 'a-la-main')
-      r.expect(focus.at(-1)?.t > r.timeOf('Menu en jeu : resume'), 'Après la fermeture du menu, le jeu n’a pas repris la main')
+      r.afterwards(gameFocusedAfterResume)
       await quitFromMenu(r)
     }
   },

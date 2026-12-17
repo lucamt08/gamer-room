@@ -5,7 +5,7 @@
 // La palette et le fond s'appliquent tout de suite pour les voir en vrai ; ils ne sont gardés qu'avec
 // « Enregistrer » (sinon SettingsPanel remet les anciens en se fermant).
 import type { Settings } from '@shared/types'
-import { PALETTES } from '../theme/palettes'
+import { PALETTES } from '@shared/palettes'
 import { applyPalette } from '../theme/theme'
 import { BACKGROUND_STYLES } from '../lava/backgroundStyles'
 

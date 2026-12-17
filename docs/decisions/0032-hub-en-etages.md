@@ -1,7 +1,7 @@
 # 0032. Des étages sous le carrousel au lieu du menu rapide en liste
 
 - **Date :** 16/12/2026
-- **Statut :** Proposée
+- **Statut :** Acceptée · complétée par [0035](./0035-hub-en-croix.md) (bandeau en haut, tiroirs ; plus d'étages Raccourcis ni Paramètres)
 - **Qui :** Luca, Isaac
 
 ## Contexte

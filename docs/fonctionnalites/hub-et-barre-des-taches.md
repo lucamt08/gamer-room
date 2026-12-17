@@ -17,7 +17,7 @@ Gamer Room, comme sur une console. Seule la touche Windows la fait revenir.
 
 ## Ce que voit le joueur
 
-- Le hub en plein écran (ou en fenêtre, au choix : `F11` ou le bouton ⛶).
+- Le hub en plein écran (ou en fenêtre, au choix : `F11`, ou « Plein écran » dans le bandeau du haut).
 - Pas de barre des tâches en bas pendant qu'on utilise Gamer Room (hub ou partie en cours).
 - **Touche Windows** : la barre des tâches revient (menu Démarrer, recherche, notifications). Elle reste visible
   jusqu'à ce que Gamer Room reprenne la main (clic dessus, bouton de la manette…).
@@ -34,7 +34,7 @@ Gamer Room, comme sur une console. Seule la touche Windows la fait revenir.
 - Son plein écran est **« fait maison »** (`setHubFullscreen`) : la fenêtre perd ses bords (barre de titre,
   bordure) et prend exactement la taille de son écran. Ce n'est **pas** le plein écran d'Electron (`setFullScreen`) :
   voir le piège plus bas et [la décision](../decisions/0017-plein-ecran-du-hub-fait-maison.md). Gamer Room retient
-  ses bords et sa place d'avant pour le remettre en fenêtre (`F11`, bouton ⛶).
+  ses bords et sa place d'avant pour le remettre en fenêtre (`F11`, « Plein écran » du bandeau).
 
 ### La barre des tâches ([taskbar.ts](../../src/main/taskbar.ts))
 

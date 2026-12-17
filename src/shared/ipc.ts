@@ -88,6 +88,7 @@ export const IPC = {
 
   // Menu en jeu (appui long sur le bouton Guide / PS)
   overlayOpened: 'overlay:opened', // main → menu (le menu vient de s'ouvrir, avec les infos du jeu)
+  overlayClosing: 'overlay:closing', // main → menu (il se ferme : 'panel' = le panneau sort, puis 'photo' = la photo du jeu s'efface)
   overlayAction: 'overlay:action',
   overlayOpenParty: 'overlay:open-party', // hub → main : ouvrir ce menu directement sur la partie vocale
 

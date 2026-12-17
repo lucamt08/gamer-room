@@ -1,14 +1,19 @@
-# Les étages du hub : ce qu'il y a sous le carrousel
+# Les étages et le bandeau du hub : la croix autour du carrousel
 
-**Mots-clés :** étages, menu, sous le carrousel, raccourcis, tuiles, icônes, rail, profondeur, stick vers le bas,
-bouton Menu, Nouveautés, Bibliothèques, Musique, Paramètres, Jeu en cours, jeu choisi, fiche du jeu, éventail,
-jaquettes, animations, ressort, repli des cartes, menu console, menu rapide (ancien)
+**Mots-clés :** étages, bandeau, croix, tiroirs, sous-catégories, menu, sous le carrousel, au-dessus du carrousel,
+tuiles, icônes, rail, profondeur, stick vers le bas, stick vers le haut, bouton Menu, Rechercher, Amis, Son,
+Paramètres, Plein écran, Nouveautés, Jeux gratuits, Actus, Promos, Bibliothèques, Ajouter des jeux, Musique,
+Mes applis, Jeu en cours, jeu choisi, fiche du jeu, éventail, jaquettes, animations, ressort, repli des cartes,
+menu console, raccourcis (ancien), menu rapide (ancien)
 
 **Fichiers :**
 [floorList.ts](../../src/renderer/src/floors/floorList.ts) ·
 [HubFloors.tsx](../../src/renderer/src/floors/HubFloors.tsx) ·
 [FloorIcon.tsx](../../src/renderer/src/floors/FloorIcon.tsx) ·
 [floors.css](../../src/renderer/src/floors/floors.css) ·
+[bandList.ts](../../src/renderer/src/floors/bandList.ts) ·
+[HubBand.tsx](../../src/renderer/src/floors/HubBand.tsx) ·
+[band.css](../../src/renderer/src/floors/band.css) ·
 [sections.ts](../../src/renderer/src/home/sections.ts) ·
 [TileIcon.tsx](../../src/renderer/src/home/TileIcon.tsx) ·
 [App.tsx](../../src/renderer/src/App.tsx) ·
@@ -19,37 +24,38 @@ jaquettes, animations, ressort, repli des cartes, menu console, menu rapide (anc
 
 ## En une phrase
 
-Dans la DA principale (l'étagère en carrousel), un coup de stick vers le bas fait **remonter le carrousel** en petit
-en haut de l'écran : en dessous apparaissent des **étages**, des rangées de tuiles avec de grandes icônes, comme le
-menu d'une console.
+Dans la DA principale (l'étagère en carrousel), le hub est une **croix** : au milieu le carrousel (gauche / droite
+choisissent un jeu), **en haut un bandeau** pour « toi et l'appli » (Rechercher, Amis, Son, Paramètres, Plein écran),
+**en bas des étages** pour ce qu'il y a à voir et à jouer, comme le menu d'une console. Ce qui se ressemble est rangé
+dans des **tiroirs**, pour que chaque rangée reste courte.
 
 ## Ce que voit le joueur
 
-Les étages, de haut en bas :
+### En bas : les étages
+
+Un coup de stick vers le bas et le carrousel **remonte** en petit en haut de l'écran ; en dessous apparaissent les
+étages, des rangées de tuiles avec de grandes icônes. De haut en bas :
 
 | Étage | Ce qu'il contient |
 | --- | --- |
 | **Jeux** | Le carrousel (l'étagère en 3D) |
 | **Jeu en cours** | Seulement pendant une partie (hub ouvert avec le bouton Xbox / PS) : Reprendre, Forcer la fermeture |
-| **Raccourcis** | De grands boutons ronds : Rechercher, Nouveautés, Partie vocale, Musique, Jeux de ce PC, Vue d'ensemble, Son, Paramètres |
 | **Le jeu choisi** (son nom) | Sa fiche (sa jaquette : succès, extraits, actus), Modifier, Jaquette |
-| **Nouveautés** | Les jeux gratuits Epic, les actus et les promos Steam, en images (une carte s'ouvre directement) |
-| **Bibliothèques** | Une tuile par bibliothèque, avec ses 3 premières jaquettes en éventail (Tous les jeux, Installés, Steam…), puis Rechercher, Jeux de ce PC, Ajouter, Gérer |
-| **Musique et vocal** | Les applis de musique et de vocal, les radios, YouTube Music, la partie vocale, la sortie du son |
-| **Paramètres** | Un onglet des Paramètres par tuile (Général, Apparence, Réglages manette…), « Mes manettes », la sortie du son, le plein écran |
+| **Nouveautés** | Trois tiroirs, **Jeux gratuits** (Epic), **Actus**, **Promos Steam**, puis « Toutes les nouveautés » |
+| **Bibliothèques** | Une tuile par bibliothèque, avec ses 3 premières jaquettes en éventail (Tous les jeux, Installés, Steam…), puis le tiroir **Ajouter des jeux** (Jeux de ce PC, Ajouter un jeu (.exe), Gérer la bibliothèque) |
+| **Musique** | Le tiroir **Mes applis** (Spotify, Deezer, Apple Music, Discord…), les Radios, YouTube Music |
 
 - **L'étage choisi** est au milieu de l'écran. **Celui du dessous se devine**, plus petit et plus pâle : on sait
   qu'il y a encore quelque chose plus bas (c'est la « profondeur »). Ceux du dessus s'effacent.
-- **Trois allures de tuile** : un **bouton rond** avec une grande icône (Raccourcis, musique, paramètres…), un
-  **éventail de jaquettes** (bibliothèques, fiche du jeu) ou une **carte avec une image** (Nouveautés). Jamais de
-  grand carré vide avec une petite icône dans un coin (essayé d'abord : « des gros carrés vides », a dit Isaac).
+- **Trois allures de tuile** : un **bouton rond** avec une grande icône (Modifier, Radios…), un **éventail de
+  jaquettes** (bibliothèques, fiche du jeu) ou une **carte avec une image** (Nouveautés). Jamais de grand carré vide
+  avec une petite icône dans un coin (essayé d'abord : « des gros carrés vides », a dit Isaac).
 - **La tuile choisie** grandit avec un petit **rebond**, s'entoure d'un anneau blanc et d'une lueur de la couleur de
   la palette qui **respire** doucement, un reflet passe dessus, et son icône fait un petit saut et **se dessine**
   trait par trait dans les couleurs de la palette. Ses **voisines s'écartent** un peu pour lui faire de la place.
   Un éventail **s'ouvre** (les jaquettes de derrière s'écartent et tournent), une image de carte avance lentement.
-- **Des nouvelles sur les tuiles** : une pastille dit ce qu'il y a de neuf (« 1 gratuit » sur Nouveautés,
-  « 2 en ligne » ou « Invitation » sur Partie vocale), et le titre de l'étage Nouveautés le résume
-  (« 1 jeu gratuit · 6 promos »).
+- **Des nouvelles sur les tuiles** : une pastille ou un sous-titre dit ce qu'il y a dedans (« 2 jeux sur Epic »,
+  « 6 promos »), et le titre de l'étage Nouveautés le résume (« 1 jeu gratuit · 6 promos »).
 - **Un rail sur la droite**, à hauteur du carrousel remonté : un point par étage, celui où l'on est est allumé et
   porte son nom.
 - **Un petit son** à chaque étage : un « fwip » qui descend quand on descend, qui monte quand on remonte.
@@ -62,6 +68,44 @@ Les étages, de haut en bas :
 - Presque tout glisse avec une **courbe « ressort »** : le mouvement dépasse à peine sa cible puis s'y pose, ce qui
   le rend plus vivant qu'un simple ralenti.
 
+### Les tiroirs
+
+Un **tiroir** est une tuile qui en range plusieurs : « Jeux gratuits » range les jeux offerts, « Mes applis » range
+Spotify, Deezer, Discord… Sur la tuile, des cartes empilées derrière elle le montrent.
+
+- Quand on **s'arrête** sur un tiroir, son contenu **se devine juste en dessous**, pâle, sans rien valider : on voit ce
+  qu'il y a dedans avant d'y entrer. La rangée glisse s'il le faut pour qu'on le voie en entier.
+- **A** (ou un clic) **y entre** : les éléments s'allument, gauche / droite les choisissent, A ouvre celui qui est
+  choisi. La tuile du tiroir reste allumée en « parent ».
+- **Haut, B**, ou **gauche** sur le premier élément **ressortent** sur la tuile.
+- **Bas va TOUJOURS à l'étage suivant**, même sur un tiroir, même dedans : un tiroir ne bloque jamais la descente.
+- Un groupe d'un seul élément n'est pas un tiroir : l'élément prend sa place directement (un seul jeu gratuit = sa
+  carte). Un groupe vide n'apparaît pas.
+
+### En haut : le bandeau
+
+En haut à droite, dans la barre du haut, cinq cases : **Rechercher · Amis · Son · Paramètres · Plein écran**.
+
+- **Stick (ou croix) vers le haut** depuis le carrousel : le bandeau **s'allume**, le carrousel recule un peu, et la
+  case où l'on était la dernière fois (la première fois : Amis) s'allume. **Son tiroir se déroule** dessous tout seul,
+  sans rien valider :
+
+  | Case | Son tiroir |
+  | --- | --- |
+  | **Rechercher** | Pas de tiroir : A ouvre la recherche |
+  | **Amis** | Partie vocale, puis les amis en ligne (4 au plus, puis « N autres en ligne ») ; un point de couleur sur la case quand un ami est en ligne ou qu'on est invité |
+  | **Son** | Le volume, puis les sorties du son de Windows (une coche sur celle par où le son sort) : A en choisit une |
+  | **Paramètres** | Un onglet des Paramètres par ligne (Général, Apparence, Mes manettes, Réglages manette, Clavier / Souris, Bibliothèques) |
+  | **Plein écran** | Pas de tiroir : A passe le hub en fenêtre ou en plein écran (comme `F11`) |
+
+- **Gauche / droite** changent de case. **Bas** entre dans le tiroir puis le descend ; tout en bas (ou sur une case
+  sans tiroir), bas **ramène aux jeux**. Haut remonte dans le tiroir. **B** ressort du tiroir, puis ramène aux jeux.
+- **Au repos, à la manette**, le bandeau n'est qu'une petite rangée d'icônes discrètes ; leurs noms se déplient quand
+  il s'allume. Au clavier et à la souris, les noms sont toujours écrits.
+- **À la souris** : passer sur une case déroule son tiroir, clic sur un élément = le choisir. La souris partie, il se
+  replie.
+- Dans les étages, le bandeau s'efface : on regarde en bas.
+
 ### Les commandes
 
 | Action | Clavier / souris | Manette |
@@ -69,24 +113,45 @@ Les étages, de haut en bas :
 | Descendre dans les étages | `↓` (d'abord sur les boutons sous le jeu, puis encore `↓`), clic sur « ☰ Menu », molette | Stick gauche ou croix vers le bas, ou bouton Menu ☰ |
 | Changer d'étage | `↑` / `↓`, molette, clic sur le rail ou sur l'étage du dessous | Haut / bas |
 | Choisir une tuile | `←` / `→`, ou passer la souris dessus | Gauche / droite |
-| Ouvrir la tuile | `Entrée`, ou clic | A / Croix |
+| Ouvrir la tuile, entrer dans un tiroir | `Entrée`, ou clic | A / Croix |
+| Ressortir d'un tiroir | `Échap`, `↑` | B / Rond, haut |
 | Revenir aux jeux | `Échap`, `↑` tout en haut, clic sur le carrousel remonté, 2e clic sur « ☰ Menu » | B / Rond, bouton Menu ☰, haut tout en haut |
+| Allumer le bandeau | `↑` depuis le carrousel, ou passer la souris dessus | Stick gauche ou croix vers le haut |
+| Dans le bandeau | `←` / `→` (cases), `↓` / `↑` (tiroir), `Entrée`, `Échap` | Gauche / droite, bas / haut, A, B |
 
-Le bouton Menu ☰ mène directement aux **Raccourcis** (pendant une partie, l'étage « Jeu en cours » est au-dessus).
-La fiche du jeu s'ouvre aussi depuis l'étage du jeu (tuile « Fiche du jeu », sous les Raccourcis), en plus du bouton
-View.
-LB / RB (bibliothèques), Rechercher et LT / RT (vue d'ensemble) marchent aussi depuis les étages.
+Le bouton Menu ☰ mène directement au premier étage (pendant une partie, « Jeu en cours » ; sinon le jeu choisi).
+La fiche du jeu s'ouvre aussi depuis l'étage du jeu (tuile « Fiche du jeu »), en plus du bouton View.
+LB / RB (bibliothèques), Rechercher (`Ctrl+F`, L3) et LT / RT (vue d'ensemble) marchent aussi depuis les étages et le
+bandeau.
 
 ## Comment ça marche
 
 - **Ce que contiennent les étages** : [floorList.ts](../../src/renderer/src/floors/floorList.ts)
-  (`useHubFloors`). Les Raccourcis sont écrits là ; les autres étages reprennent **les sections de la « Nouvelle
-  DA »** ([sections.ts](../../src/renderer/src/home/sections.ts), voir [L'accueil](./accueil.md)) : une seule liste
-  pour les deux accueils. Ajouter une tuile dans une section l'ajoute aux deux.
-- **L'affichage** : [HubFloors.tsx](../../src/renderer/src/floors/HubFloors.tsx). Les rangées sont empilées ; chacune
-  reçoit sa place par rapport à l'étage choisi (`--offset` : 0 = lui, 1 = celui du dessous…), et
-  [floors.css](../../src/renderer/src/floors/floors.css) en déduit sa position, sa taille et sa transparence. Une
-  rangée trop longue glisse de côté pour garder la tuile choisie à l'écran.
+  (`useHubFloors`). Il reprend **les sections de la « Nouvelle DA »** ([sections.ts](../../src/renderer/src/home/sections.ts),
+  voir [L'accueil](./accueil.md)) : une seule liste pour les deux accueils. Ajouter une tuile dans une section
+  l'ajoute aux deux. floorList.ts ne fait que les **ranger** en étages et en tiroirs.
+- **Les tiroirs** : une tuile avec des `items` (`FloorTile.items`). La fonction `drawer()` de floorList.ts les
+  fabrique : aucun élément → pas de tiroir, un seul → l'élément lui-même, sinon une tuile qui les range. Les
+  Nouveautés sont triées par leur `group` (`'free'`, `'articles'`, `'deals'`), un petit champ ajouté aux tuiles de
+  sections.ts (la Nouvelle DA ne s'en sert pas).
+- **Ce que contient le bandeau** : [bandList.ts](../../src/renderer/src/floors/bandList.ts) (`useHubBand`). Les mêmes
+  tuiles de sections.ts (Partie vocale, onglets des Paramètres), plus les amis en ligne et les sorties du son,
+  demandées au processus principal (`audioOutputs`, `audioVolume`) seulement quand le bandeau s'allume, et relues
+  après un changement de sortie.
+- **L'affichage** : [HubFloors.tsx](../../src/renderer/src/floors/HubFloors.tsx) pour les étages,
+  [HubBand.tsx](../../src/renderer/src/floors/HubBand.tsx) pour le bandeau (posé dans la barre du haut par
+  [TopBar.tsx](../../src/renderer/src/components/TopBar.tsx)). Les rangées sont empilées ; chacune reçoit sa place par
+  rapport à l'étage choisi (`--offset` : 0 = lui, 1 = celui du dessous…), et
+  [floors.css](../../src/renderer/src/floors/floors.css) en déduit sa position, sa taille et sa transparence. Chaque
+  tuile est dans une « case » (`.floor-slot`) qui porte la cascade et l'écart des voisines, avec son tiroir dessous
+  (`.floor-drawer`). Un tiroir ouvert repousse les étages du dessous (`--drawer-room`, `--row-push`). Une rangée trop
+  longue glisse de côté pour garder la tuile choisie (ou l'élément choisi de son tiroir) à l'écran.
+- **La navigation** est dans `onAction` d'[App.tsx](../../src/renderer/src/App.tsx), juste après les fenêtres :
+  - dans les étages (`floor > 0`) : `floorFocus` (la tuile choisie de chaque étage) et `floorDrawer` (l'élément
+    choisi dans le tiroir, -1 = sur la tuile) ;
+  - dans le bandeau : `bandFocus` (la case, `null` = il dort), `bandItem` (l'élément du tiroir) et `bandAwake`
+    (allumé au clavier / à la manette, et pas seulement survolé : c'est lui qui fait reculer le carrousel, classe
+    `band-open` sur `.app`). Les autres boutons (LB / RB, Rechercher, Menu…) éteignent le bandeau et gardent leur effet.
 - **Le carrousel qui remonte** : son cadre (`.shelf-scroll`) est déplacé et rapetissé en CSS (classe
   `floors-open` sur `.app` ; `--floor`, l'étage où l'on est, le rapetisse encore un peu à chaque étage). En même
   temps, l'étagère 3D est prévenue (`ShelfScene.setDimmed`) :
@@ -104,52 +169,71 @@ LB / RB (bibliothèques), Rechercher et LT / RT (vue d'ensemble) marchent aussi 
 - **Les courbes « ressort »** (`--floor-ease`, `--floor-ease-soft`, `--floor-ease-pop`, en haut de
   [floors.css](../../src/renderer/src/floors/floors.css)) : la fonction CSS `linear()` reprend les points d'un vrai
   ressort amorti, calculés une fois pour toutes. Seules des propriétés que la carte graphique anime seule bougent
-  (`transform`, `translate`, `opacity`).
+  (`transform`, `translate`, `opacity`). Le bandeau ([band.css](../../src/renderer/src/floors/band.css)) se sert
+  des mêmes.
 - **L'allure d'une tuile** vient de ce qu'elle a : `image` → carte, `covers` (jaquettes, données par App.tsx pour
   chaque bibliothèque et pour le jeu choisi) → éventail, sinon → bouton rond. Le genre de l'étage (`kind`) ne
   décide plus de l'allure.
 - **La cascade** : chaque tuile a son rang (`--i`) et son écart avec la tuile choisie (`--d`, qui fait s'écarter
   les voisines). Les tuiles suivent leur rangée par des transitions avec un retard selon leur rang ; une tuile qui
-  apparaît sur l'étage où l'on est (Nouveautés qui arrivent d'Internet) monte aussi grâce à `@starting-style`.
+  apparaît sur l'étage où l'on est (Nouveautés qui arrivent d'Internet) monte aussi grâce à `@starting-style`. Les
+  éléments d'un tiroir arrivent de la même façon (`--j`).
 - **Les icônes** : [FloorIcon.tsx](../../src/renderer/src/floors/FloorIcon.tsx) reprend les dessins au trait de
   [TileIcon.tsx](../../src/renderer/src/home/TileIcon.tsx) (dessinés pour Gamer Room, aucun logo de marque) et pose
   par-dessus le même trait en dégradé de la palette. `pathLength="1"` permet d'animer le trait « qui se dessine »
   sans connaître sa vraie longueur.
-- **La navigation** est dans `onAction` d'[App.tsx](../../src/renderer/src/App.tsx), juste après les fenêtres :
-  tant qu'on est dans les étages (`floor > 0`), c'est eux qui reçoivent les directions et A / B.
-- **Les fenêtres naissent de la tuile** (comme de tout bouton, `morph.ts`) : la tuile choisie porte la classe
-  `pad-focus`. En refermant la fenêtre, on retrouve l'étage où l'on était.
-- **Un jeu qui se lance** (ou « Reprendre ») ramène d'abord sur le carrousel : la carte du jeu part de sa vraie place.
+- **Les fenêtres naissent de la tuile** (comme de tout bouton, `morph.ts`) : la tuile, la case du bandeau ou
+  l'élément de tiroir choisi porte la classe `pad-focus`. En refermant la fenêtre, on retrouve l'endroit où l'on était.
+- **Un jeu qui se lance** (ou « Reprendre ») ramène d'abord sur le carrousel, bandeau éteint : la carte du jeu part
+  de sa vraie place.
 
 ## Pièges et cas particuliers
 
+- ⚠️ **Bas ne s'arrête jamais dans un tiroir.** Sur la première maquette, bas entrait dans le tiroir de la tuile
+  choisie (Nouveautés → Jeux gratuits → ses jeux) : Isaac l'a refusé, « ça bloque la fluidité ». On y entre avec A ;
+  bas passe toujours à l'étage suivant. Le bandeau, lui, garde bas pour descendre dans son tiroir (c'est une liste
+  verticale, et rien n'est en dessous à part les jeux).
 - ⚠️ **Deux fichiers ne doivent pas avoir le même nom à la casse près** : `HubFloors.tsx` (l'affichage) et la liste
   des étages s'appelaient d'abord `hubFloors.ts`. Windows ne fait pas la différence entre majuscules et minuscules :
-  TypeScript confondait les deux. D'où le nom `floorList.ts`.
+  TypeScript confondait les deux. D'où le nom `floorList.ts` (et `bandList.ts` / `HubBand.tsx` pour le bandeau).
 - **Pas de flou sur les tuiles** (`backdrop-filter`) : une vingtaine de tuiles floutées par-dessus la lave, qui
   bougent en même temps, coûteraient trop cher à la carte graphique. Un voile sombre sous les rangées suffit pour
-  bien lire le texte. Au lancement d'un jeu, les étages ne sont pas floutés non plus (le flou sur tout l'écran
-  pendant une animation est lourd, voir `floors.css`).
-- **La lave ne bouge pas avec le carrousel** : seul le carrousel remonte. Faire bouger la lave avec l'étagère a déjà
-  été essayé et refusé (ça donnait mal à la tête).
-- Les étages n'existent que dans la DA principale (`App.tsx`). Les DA de test (Nouvelle DA, Cinéma, Pop,
-  `AppConsole.tsx`) ont leur propre accueil, avec les mêmes sections.
+  bien lire le texte. Les tiroirs des étages sont un verre teinté sans flou, pour la même raison. Au lancement d'un
+  jeu, les étages ne sont pas floutés non plus (le flou sur tout l'écran pendant une animation est lourd, voir
+  `floors.css`).
+- **La lave ne bouge pas avec le carrousel** : seul le carrousel remonte (ou recule, pour le bandeau). Faire bouger la
+  lave avec l'étagère a déjà été essayé et refusé (ça donnait mal à la tête).
+- Les étages et le bandeau n'existent que dans la DA principale (`App.tsx`). Les DA de test (Nouvelle DA, Cinéma,
+  Pop, `AppConsole.tsx`) ont leur propre accueil, avec les mêmes sections.
 - Les Nouveautés ne sont demandées à Internet qu'à la **première descente** dans les étages (pas au démarrage).
 - ⚠️ **La souris ne choisit une tuile que si elle BOUGE** (`onMouseMove` avec `movementX` / `movementY`, pas
-  `onMouseEnter`). Avant, une souris posée immobile au milieu de l'écran « volait » le choix de la manette : quand
-  une rangée glisse sous la flèche, le navigateur envoie de faux mouvements de souris (sans déplacement), et la tuile
-  passée dessous devenait la tuile choisie.
+  `onMouseEnter`), dans les étages, les tiroirs et le bandeau. Avant, une souris posée immobile au milieu de l'écran
+  « volait » le choix de la manette : quand une rangée glisse sous la flèche, le navigateur envoie de faux mouvements
+  de souris (sans déplacement), et la tuile passée dessous devenait la tuile choisie.
+- **Les noms du bandeau ne se plient qu'à la manette** : à la souris, des cases qui changent de largeur sous la flèche
+  la feraient passer d'une case à l'autre toute seule. Seul cas : le tout premier mouvement de souris après la
+  manette déplie les noms, et la case visée peut glisser un peu.
+- **Le tiroir du bandeau passe devant les onglets des bibliothèques** : ils sont juste sous la barre du haut et plus
+  loin dans la page, ils le recouvraient. La barre du haut monte d'un cran quand un tiroir est ouvert
+  (`.topbar:has(.band-slot.is-open)`, band.css).
+- **Les tiroirs du bandeau s'alignent sur le bord DROIT de leur case** : le bandeau est à droite de l'écran, un tiroir
+  aligné à gauche sortait de l'écran.
+- ⚠️ **A dans le tiroir « Son » change la sortie du son de TOUT le PC** (comme le menu Son). Un test automatique ne
+  doit jamais y appuyer sur A (le robot de test des étages n'appuie sur A que dans les étages).
 - **Le carrousel ne remonte pas plus haut** à chaque étage, il rapetisse seulement : sinon il passait sous les
   onglets des bibliothèques.
-- **Chaque étage se souvient de sa tuile** : en y revenant, on retrouve la tuile où l'on était (comme sur une console).
+- **Chaque étage se souvient de sa tuile**, et le bandeau de sa case : en y revenant, on retrouve l'endroit où l'on
+  était (comme sur une console). En changeant d'étage, on ressort du tiroir.
 - **Essayé à la manette sans manette** : une fausse manette « standard » branchée dans la page (`navigator.getGamepads`
   remplacé par le protocole DevTools) a suivi tout le parcours : stick et croix, A / B, Menu ☰, LB / RB, LT / RT, L3,
-  stick maintenu (répétition). Le hub la lit exactement comme une vraie (`useGamepad.ts`).
+  stick maintenu (répétition), puis le bandeau et les tiroirs (17/12/2026). Le hub la lit exactement comme une
+  vraie (`useGamepad.ts`).
 
 ## Idées pour plus tard
 
-- Un étage « Amis » avec les jaquettes des jeux auxquels jouent les amis en ligne.
+- Dans le tiroir Amis : la jaquette du jeu auquel joue chaque ami.
 - Dans l'étage du jeu : temps de jeu, succès, dernière partie, en tuiles.
 - Garder l'étage où l'on était d'une ouverture du hub à l'autre.
 
-Pourquoi des étages plutôt qu'un menu en liste : [décision 0032](../decisions/0032-hub-en-etages.md).
+Pourquoi des étages plutôt qu'un menu en liste : [décision 0032](../decisions/0032-hub-en-etages.md). Pourquoi la
+croix, le bandeau et les tiroirs : [décision 0035](../decisions/0035-hub-en-croix.md).

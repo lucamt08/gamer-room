@@ -45,6 +45,7 @@ déjà faite.
 | [0032](./0032-hub-en-etages.md) | Des étages sous le carrousel (Raccourcis, Nouveautés…) au lieu du menu rapide en liste | 16/12/2026 |
 | [0033](./0033-confirmer-avant-de-lancer.md) | Un avant-lancement : A ouvre, un 2e A lance (plus de jeu lancé par erreur) | 16/12/2026 |
 | [0034](./0034-la-boite-devient-la-jaquette.md) | La boîte de l'étagère devient la jaquette de la fiche (une seule jaquette à l'écran) | 16/12/2026 |
+| [0035](./0035-hub-en-croix.md) | Le hub en croix : un bandeau en haut, des étages en bas, des tiroirs pour regrouper (bas ne s'arrête jamais dans un tiroir) | 17/12/2026 |
 
 *Les fiches 0001 à 0008 ont été reconstituées le 29/11/2026 à partir du code, de ses commentaires et de l'historique
 Git. Les « alternatives écartées » sont celles qu'on peut déduire du code : relisez-les et corrigez-les si vous vous

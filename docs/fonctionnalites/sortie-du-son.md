@@ -17,7 +17,7 @@ sons de l'interface, bip, clic, tic, valider, retour, refus, lancement, notifica
 ## En une phrase
 
 On règle le **volume** de Windows et on choisit par où **sort** le son (casque, enceintes, écran…) sans quitter
-Gamer Room : depuis le **hub** (tuile « Son » des [étages](./etages-du-hub.md), bouton « ☰ Menu » de la barre du haut) ou **en jeu** (appui long sur le bouton
+Gamer Room : depuis le **hub** (case « Son » du [bandeau du haut](./etages-du-hub.md) : stick vers le haut) ou **en jeu** (appui long sur le bouton
 Xbox / PS → « Volume » et « Sortie du son »). L'appui long marche aussi **hors jeu**, depuis le hub : le même
 menu s'ouvre avec seulement le son (voir [Bouton Xbox / PS](./bouton-xbox-ps-et-menu-en-jeu.md)). À sa fermeture, le
 hub reprend la main (sinon la manette ne répondait plus).
@@ -27,8 +27,10 @@ hub reprend la main (sinon la manette ne répondait plus).
 Sous le volume général, un curseur **Musique** (♫) règle la musique seule (Spotify, radio, YouTube Music…) : voir
 [Musique et vocal](./musique-et-vocal.md).
 
-- **Dans le hub** : la tuile haut-parleur « Son » des Raccourcis (étages du hub), entre « Vue d'ensemble » et « Paramètres ». Elle ouvre la
-  petite fenêtre de verre **« Son »** :
+- **Dans le hub** : la case haut-parleur « Son » du bandeau du haut (stick vers le haut depuis le carrousel, entre
+  « Amis » et « Paramètres »). Son tiroir se déroule tout seul : la ligne **Volume** (avec le niveau), puis les
+  sorties du son, une coche sur celle par où le son sort ; A sur une sortie la choisit tout de suite. A sur
+  « Volume » ouvre la petite fenêtre de verre **« Son »** :
   - en haut, la **jauge du volume** (la fenêtre s'ouvre dessus) : gauche / droite à la manette ou aux flèches
     (5 % par cran, on peut maintenir), **A** coupe ou remet le son ; à la souris, on la fait glisser, et le bouton
     haut-parleur à droite coupe / remet le son ;

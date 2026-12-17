@@ -370,6 +370,9 @@ class Robot {
 
   /** Un choix du menu en jeu : 'resume', 'fullscreen' ou 'quit'. */
   async overlayChoice(action) {
+    // Comme un joueur : il choisit une fois le menu à l'écran. Un choix fait dans ses premiers instants est
+    // ignoré, exprès (CHOICE_GRACE de gameOverlay.ts), et la fenêtre existe avant d'être dessinée.
+    await this.until('Menu en jeu prêt', (s) => s.menuPret, 8_000)
     const overlay = await this.page('overlay')
     this.step(`Menu en jeu : ${action}`)
     await overlay.eval(`window.api.overlayAction('${action}')`)

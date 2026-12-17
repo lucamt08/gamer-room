@@ -688,7 +688,7 @@ export class ShelfScene {
     this.measureScreen()
   }
 
-  /** Halo de la boîte du centre : ombre + lueur de la couleur de la palette (voir theme/palettes.ts). */
+  /** Halo de la boîte du centre : ombre + lueur de la couleur de la palette (voir shared/palettes.ts). */
   private createGlowTexture(): Texture {
     const [r, g, b] = this.glowRgb
     return createShadowTexture(

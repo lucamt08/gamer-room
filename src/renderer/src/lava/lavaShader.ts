@@ -223,8 +223,16 @@ vec3 shade(vec3 p, vec3 rd) {
   col += base * pow(rim, 2.2) * 0.5 * (0.4 + heat);  // bord saturé : la lumière traverse la cire
   col += LG * pow(rim, 3.0) * 0.45;                  // reflet du verre de la lampe sur les bords
   vec3 r = reflect(rd, n);
-  float spec = pow(max(dot(r, normalize(vec3(-0.5, 0.8, 0.6))), 0.0), 140.0);
+  vec3 lamp = normalize(vec3(-0.5, 0.8, 0.6));
+  float spec = pow(max(dot(r, lamp), 0.0), 140.0);
   col += vec3(1.0, 0.95, 0.9) * spec * 0.35;          // surface brillante, reflets discrets
+#if POOLS == 0
+  // « Bulles » seulement : le reflet large et doux de cette même lumière, la cire a l'air lisse et mouillée
+  // (sans lui, elle faisait un peu « plastique mat »). Il glisse sur la goutte quand elle tourne.
+  // La « Lampe à lave » n'en a pas : elle reste exactement le fond d'origine.
+  float sheen = smoothstep(0.6, 0.95, dot(r, lamp));
+  col += mix(base, vec3(1.0), 0.55) * sheen * sheen * 0.13 * (0.35 + 0.65 * facing);
+#endif
   return col;
 }
 

@@ -285,6 +285,12 @@ provoque ?), puis corriger : le scénario reste, et le bug ne reviendra pas sans
   que réagir à son ouverture. Le robot le note en remarque, et ne compte un défaut qu'au-delà de 0,1 s.
 - « Quitter » par le menu en jeu : à l'instant du choix le jeu est encore à l'écran, sous le menu, le temps du
   fondu. Une règle « jamais le jeu après Quitter » commence donc 1,5 s après.
+- Choisir dans le menu en jeu : la fenêtre du menu existe (invisible) avant d'être dessinée, 1 s et plus à sa
+  première ouverture, et un choix fait dans ses premiers instants est ignoré exprès. Le robot attend donc `menuPret`
+  (menu dessiné et prêt) avant chaque choix, pas seulement `menuEnJeu`. Sinon son « Quitter » se perdait.
+- « Le jeu reprend la main » après le menu en jeu se vérifie sur ce que voit l'**espion** (fenêtre au premier plan),
+  pas dans le journal du faux jeu : figé dès l'appui long, avant que le menu lui prenne la main, le faux jeu ne la
+  perd jamais de son point de vue (c'est voulu), donc il n'écrit pas « a la main » en la retrouvant.
 - Dans un faux jeu, ne pas utiliser la propriété `TopMost` de Windows Forms pour « toujours au-dessus » : elle
   **active** la fenêtre au passage, et le faux jeu notait « a la main » à tort. `SetWindowPos` avec « sans activer ».
 - **Préparer avec l'appli fermée** : en se fermant, l'appli réécrit sa bibliothèque. Un `preparer` lancé pendant

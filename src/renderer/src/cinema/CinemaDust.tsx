@@ -5,7 +5,7 @@
 
 import { useEffect, useRef } from 'react'
 import type { Settings } from '@shared/types'
-import { hexToRgb } from '../theme/palettes'
+import { hexToRgb } from '@shared/palettes'
 import { currentPalette, onPaletteChange } from '../theme/theme'
 
 /** Nombre de grains à l'écran. */

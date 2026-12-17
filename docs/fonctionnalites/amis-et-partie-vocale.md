@@ -42,7 +42,9 @@ et on se parle dans une **partie vocale** jusqu'à 6, façon console. Tout ça *
 - **Appui long sur le bouton Xbox / PS** → menu sur le côté → **Partie vocale**. Pareil en jeu et dans le hub
   (voir [Bouton Xbox / PS et menu en jeu](./bouton-xbox-ps-et-menu-en-jeu.md)). Sous le nom de la ligne : « Avec
   Luca, Tom », « Luca t'invite », « 2 amis en ligne »…
-- Dans le hub, la tuile **Partie vocale** des [étages](./etages-du-hub.md) (Raccourcis : bouton Menu ☰) ouvre ce même menu, directement sur la page.
+- Dans le hub, la case **Amis** du [bandeau du haut](./etages-du-hub.md) (stick vers le haut) : son tiroir montre
+  « Partie vocale » puis les amis en ligne (4 au plus, puis « N autres en ligne »), et un point de couleur s'allume sur
+  la case quand un ami est en ligne ou qu'on est invité. Chaque ligne ouvre ce même menu, directement sur la page.
 - Si une invitation attend, l'appui long ouvre **directement** la page, pour répondre tout de suite.
 
 ### La page « Partie vocale »
@@ -143,6 +145,9 @@ et on se parle dans une **partie vocale** jusqu'à 6, façon console. Tout ça *
   y compris celle de l'ami d'un ami.
 - **La notification ne se montre jamais d'un coup ni ne prend la main** : `focusable: false` et `showInactive()`.
   Sinon un jeu en plein écran serait réduit à chaque message.
+- **La notification et la page « Partie vocale » du menu en jeu suivent la DA choisie** (Cinéma, Pop ou celle
+  d'origine) : leurs fenêtres reçoivent les mêmes classes que le hub (`theme/look.ts`), habillées par
+  [da-surfaces.css](../../src/renderer/src/theme/da-surfaces.css). Voir [Les DA Cinéma et Pop](./da-cinema-et-pop.md).
 - Un relais peut répondre « ephemeral: will not be stored » : c'est normal, il transmet quand même.
 - Les relais publics peuvent changer ou fermer : la liste est en haut de `nostrLink.ts` (testés le 06/12/2026).
 - Testé le 11/12/2026 avec trois copies de Gamer Room sur le même PC (faux micros) : code à 6 chiffres, partie à

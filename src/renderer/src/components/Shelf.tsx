@@ -25,7 +25,7 @@ import { handoffShelf } from '../shelf3d/handoffMeasure'
 import { registerHandoffShelf } from './coverHandoff'
 import { registerCardProvider, registerCardRectProvider } from '../lava/lavaSync'
 import { currentPalette, onPaletteChange } from '../theme/theme'
-import { hexToRgb, type Palette } from '../theme/palettes'
+import { hexToRgb, type Palette } from '@shared/palettes'
 
 /** Place (px) laissée au canvas AU-DESSUS de l'étagère pour la lueur et l'ombre de la carte du centre (en fondu). */
 const TOP_ROOM = 100

@@ -1,10 +1,10 @@
-// Applique la palette choisie (theme/palettes.ts) à toute l'interface.
+// Applique la palette choisie (shared/palettes.ts) à toute l'interface.
 //  - Les couleurs deviennent des variables CSS (--accent, --glass-rgb…) lues par styles.css.
 //  - La lampe à lave (lava/) et le halo de l'étagère (shelf3d/) sont prévenus pour changer leurs couleurs.
 // La palette est aussi retenue dans le localStorage : au démarrage (et dans le rideau, qui est une autre
 // fenêtre de la même appli), elle est appliquée tout de suite, sans attendre settings.json.
 
-import { paletteById, hexToRgb, type Palette } from './palettes'
+import { paletteById, hexToRgb, type Palette } from '@shared/palettes'
 
 const STORAGE_KEY = 'palette'
 

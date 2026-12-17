@@ -165,6 +165,7 @@ const GWL_STYLE = -16 // index pour lire/écrire le "style" d'une fenêtre
 const GWL_EXSTYLE = -20 // index pour le "style étendu"
 const GW_OWNER = 4 // GetWindow : récupérer la fenêtre propriétaire
 const GW_HWNDPREV = 3 // GetWindow : la fenêtre juste AU-DESSUS dans la pile des fenêtres
+const DWMWA_TRANSITIONS_FORCEDISABLED = 3 // DwmSetWindowAttribute : pas d'animation d'apparition / de disparition
 const DWMWA_CLOAKED = 14 // DwmGetWindowAttribute : la fenêtre est-elle « masquée » par Windows ?
 const DWMWA_WINDOW_CORNER_PREFERENCE = 33 // Windows 11 : coins arrondis ou non
 const DWMWCP_DONOTROUND = 1 // … jamais arrondis
@@ -816,6 +817,14 @@ export function isBorderlessFullscreen(hwnd: Hwnd): boolean {
 export function windowShape(hwnd: Hwnd): string {
   const rect = getWindowRect(hwnd)
   return `${rect.left},${rect.top},${rect.right},${rect.bottom},${getStyle(hwnd)},${IsIconic(hwnd) ? 1 : 0}`
+}
+
+/**
+ * Coupe l'animation que Windows joue quand une fenêtre apparaît ou disparaît (elle grandit / rétrécit en fondu).
+ * Pour le menu en jeu : cette animation jouait sur la photo du jeu, qui semblait « zoomer » par-dessus le vrai jeu.
+ */
+export function disableWindowAnimations(hwnd: Hwnd): void {
+  DwmSetWindowAttribute(hwnd, DWMWA_TRANSITIONS_FORCEDISABLED, [1], 4)
 }
 
 /**

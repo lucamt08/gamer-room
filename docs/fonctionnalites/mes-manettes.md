@@ -24,8 +24,8 @@ changer ce que fait chaque bouton **dans Gamer Room**.
 
 ## Ce que voit le joueur
 
-- **Où la trouver** : tuile « Mes manettes » de l'étage Paramètres (DA d'origine : stick vers le bas ou Menu ☰,
-  voir [Les étages du hub](./etages-du-hub.md)) ou de l'accueil (Nouvelle DA, Cinéma, Pop), ou le bouton en haut de
+- **Où la trouver** : ligne « Mes manettes » de la case Paramètres du bandeau (DA d'origine : stick vers le haut,
+  voir [Les étages et le bandeau du hub](./etages-du-hub.md)) ou tuile de l'accueil (Nouvelle DA, Cinéma, Pop), ou le bouton en haut de
   Paramètres › Manette.
 - **Le dessin** : celui de la famille de la manette. Une manette d'une autre marque qui a les boutons d'une
   manette Xbox (ex. GameSir G7 Pro) est dessinée façon Xbox, avec son vrai nom écrit dessous et son type de

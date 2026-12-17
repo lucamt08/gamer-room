@@ -100,6 +100,10 @@ export function useGamepad(
     let frame = 0
     // Actions "enfoncées" à l'image précédente, et moment du prochain déclenchement pour les directions
     let previous = new Set<NavAction>()
+    // La page vient de (re)prendre la main : un bouton DÉJÀ enfoncé à ce moment-là ne compte pas, il faut le
+    // relâcher d'abord. Sinon le bouton qui a fermé le menu en jeu, ou celui qu'on tenait dans le jeu, comptait
+    // comme un nouvel appui à l'ouverture suivante (le menu se refermait tout seul).
+    let fresh = true
     const nextRepeat = new Map<NavAction, number>()
     // Délai actuel entre deux répétitions, par direction (il diminue avec l'accélération)
     const currentRate = new Map<NavAction, number>()
@@ -109,6 +113,7 @@ export function useGamepad(
       // On ignore la manette si la fenêtre n'a pas le focus (ex. un jeu est lancé)
       if (!document.hasFocus()) {
         previous = new Set()
+        fresh = true
         return
       }
 
@@ -135,6 +140,12 @@ export function useGamepad(
 
       // On joue à la manette : la flèche de la souris disparaît (elle revient si on bouge la souris)
       if (pressed.size > 0) hidePointerForGamepad()
+
+      if (fresh) {
+        fresh = false
+        previous = pressed
+        return
+      }
 
       const now = performance.now()
       for (const action of pressed) {

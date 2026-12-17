@@ -31,6 +31,7 @@ rond, iris, fenêtres, boutons du haut, manette, allure, look
 [look.ts](../../src/renderer/src/theme/look.ts) ·
 [da-backgrounds.css](../../src/renderer/src/theme/da-backgrounds.css) ·
 [da-windows.css](../../src/renderer/src/theme/da-windows.css) ·
+[da-surfaces.css](../../src/renderer/src/theme/da-surfaces.css) ·
 [da-curtain.css](../../src/renderer/src/theme/da-curtain.css) ·
 [da-transitions.css](../../src/renderer/src/theme/da-transitions.css) ·
 [DaLoadingScreen.tsx](../../src/renderer/src/components/DaLoadingScreen.tsx)
@@ -121,6 +122,11 @@ Paramètres, « Modifier le jeu », Rechercher, Sortie du son… prennent l'allu
   onglet choisi **rempli de couleur**, et un **cadre de couleur détaché** autour du bouton choisi.
 - **Nouvelle DA** : le verre d'origine.
 
+**Tout le reste suit aussi la DA**, avec les mêmes idées : le **menu en jeu** (et sa page « Partie vocale »), le
+**menu rapide** de la manette, la **vitrine d'une fenêtre d'un autre programme** (son cadre, sa bande de titre, ses
+tuiles), le **cadre de la manette** dans cette fenêtre, le **clavier virtuel**, la carte et la notification de la
+partie vocale. En Cinéma, ce qui est choisi devient clair ; en Pop, il est entouré d'un cadre de couleur détaché.
+
 ## Les commandes
 
 Les mêmes que la [« Nouvelle DA »](./accueil.md#les-commandes), avec ces différences :
@@ -178,6 +184,15 @@ Tous les boutons de l'accueil sont donc atteignables à la manette : aucun n'est
   `--iris-y`) pour que le rond se referme SUR elle.
 - **Les fenêtres** (`da-windows.css`) retouchent les règles de base de `styles.css` (`.modal`, `.btn`, `.tabs`,
   champs…) sous `html.da-cinema` et `html.da-pop`.
+- **Le reste** (`da-surfaces.css`) fait pareil pour ce qui n'est pas une fenêtre classique : menu en jeu, menu
+  rapide, vitrine et masque du panneau des fenêtres, clavier virtuel, notifications. Le menu en jeu, le masque et la
+  notification sont d'**autres fenêtres** de l'appli : `look.ts` leur pose les mêmes classes (`da-…`), et elles
+  sont prévenues d'un changement par l'évènement `storage`, comme le rideau.
+- **Le cadre de la manette** dans une fenêtre d'un autre programme est dessiné par le processus principal
+  (`main/highlight.ts`), qui ne voit pas ces classes : il lit les réglages `homeStyle` et `palette`
+  (`shared/palettes.ts`) à chaque fois qu'il se montre.
+- **Le cadre de la vitrine** : sa couleur (`--panel-bezel`) et son arrondi (`--panel-well-radius`) sont deux
+  variables, lues par le cadre du hub ET par le masque posé sur la fenêtre : les deux restent identiques.
 - **La manette** : sur l'accueil, le cadre a quatre « étages » (`HomeZone`, `homeProps.ts`) : les boutons du haut
   (`top`), la rangée (`row`), Jouer et « ⋯ » (`actions`, Cinéma seulement) et le menu du dessous (`sections`).
   `AppConsole.tsx` tient la liste des boutons du haut (`topButtons`), dans l'ordre où chaque accueil les affiche.
@@ -235,5 +250,8 @@ Tous les boutons de l'accueil sont donc atteignables à la manette : aucun n'est
   carré ».
 - Les sons « valider / retour » de la PR « sons de l'interface » ne sont pas branchés ici : quand elle sera
   fusionnée, donner à ces DA son réglage de volume (`setUiSoundVolume`) à la place de celui du clic.
-- **Ne suivent pas encore la DA** : l'animation d'ouverture de l'appli et le menu en jeu.
+- **Ne suit pas encore la DA** : l'animation d'ouverture de l'appli.
+- **Le trou du masque** (`.panel-mask-hole`) ne peut pas être plus arrondi que ce que prévoit le main
+  (`RADIUS` dans `panelMask.ts`) : la fenêtre du masque n'existe que sur ses bords et ses quatre coins, un arrondi
+  plus grand serait coupé. Plus petit (Cinéma), aucun souci.
 - Ces deux DA sont **en test**, comme la « Nouvelle DA » : si une seule est gardée, supprimer les dossiers des autres.

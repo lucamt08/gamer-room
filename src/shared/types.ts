@@ -1,6 +1,8 @@
 // Types partagés entre le processus principal (main) et l'interface (renderer).
 // Si tu ajoutes un champ à un jeu ou aux paramètres, c'est ici qu'il faut le déclarer.
 
+import type { ClassicBackground } from './backgrounds'
+
 /** Un jeu (ou programme) de la bibliothèque. */
 export interface Game {
   /** Identifiant unique, généré à l'ajout. */
@@ -376,7 +378,7 @@ export interface Settings {
   libraries: string[]
 
   // --- Apparence ---
-  /** Palette de couleurs (identifiant de renderer/src/theme/palettes.ts, ex. 'braise'). */
+  /** Palette de couleurs (identifiant de shared/palettes.ts, ex. 'braise'). */
   palette: string
   /** Fond lampe à lave : animé normalement, ralenti, ou fixe (pour les PC moins puissants). */
   backgroundMotion: 'normal' | 'slow' | 'still'
@@ -404,11 +406,13 @@ export interface Settings {
    */
   consoleBackground: 'gradient' | 'dark'
   /**
-   * DA principale (d'origine) : le fond animé derrière l'étagère (renderer lava/backgroundStyles.ts).
-   * 'lava' = la lampe à lave ; 'bubbles' = la même cire sans les amas du haut et du bas ; 'waves' = des rubans de
-   * lumière qui ondulent ; 'ink' = des volutes d'encre dans l'eau. Tous réagissent pareil au jeu choisi et au lancement.
+   * DA principale (d'origine) : le fond animé derrière l'étagère (liste dans shared/backgrounds.ts, noms et dessins
+   * dans renderer lava/backgroundStyles.ts). 'lava' = la lampe à lave d'origine ; 'bubbles' = la même cire, sans les
+   * amas en haut et en bas ; 'waves' = des rubans de fils de lumière ; 'ink' = des volutes d'encre dans l'eau ;
+   * 'aurora' = une aurore boréale ; 'cosmos' = une nébuleuse et des étoiles ; 'fireflies' = des points de lumière
+   * flous. Tous réagissent pareil au jeu choisi et au lancement.
    */
-  classicBackground: 'lava' | 'bubbles' | 'waves' | 'ink'
+  classicBackground: ClassicBackground
   cinemaBackground: 'poster' | 'blurred' | 'dark'
   popBackground: 'dark' | 'light' | 'color' | 'gradient'
 }

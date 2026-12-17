@@ -18,16 +18,17 @@ Damerau-Levenshtein, gyroscope, viser en bougeant la manette, pointeur, DualSens
 
 ## En une phrase
 
-Tout le hub s'utilise à la manette : la barre du haut (« haut » depuis l'étagère), toutes les fenêtres
+Tout le hub s'utilise à la manette : le bandeau du haut (« haut » depuis l'étagère), toutes les fenêtres
 (Paramètres, Jeux de ce PC, Gérer…), et les champs de texte grâce à un **clavier virtuel** ; et une fenêtre
 **Rechercher** retrouve un jeu même mal orthographié.
 
 ## Ce que voit le joueur
 
-- **Barre du haut** : elle n'a qu'un bouton « ☰ Menu ». Au clavier, `↑` depuis l'étagère y monte, `Entrée` descend dans
-  les [étages du hub](./etages-du-hub.md) (Raccourcis : Rechercher, Jeux de ce PC, Vue d'ensemble, Paramètres…), `↓` ou
-  Échap redescendent. À la manette, il est caché : le bouton Menu ☰ (ou le stick vers le bas) mène aux mêmes étages. Dans le mur de jaquettes,
-  « haut » sur la première rangée monte aussi sur ce bouton.
+- **Barre du haut** : à gauche le bouton « ☰ Menu » (clic : les [étages du hub](./etages-du-hub.md)), à droite le
+  **bandeau** (Rechercher, Amis, Son, Paramètres, Plein écran). Au clavier comme à la manette, haut depuis l'étagère
+  allume le bandeau : gauche / droite changent de case, bas descend dans son tiroir, A ouvre, B ou bas tout en bas
+  redescendent aux jeux. Dans le mur de jaquettes, « haut » sur la première rangée l'allume aussi. **Rechercher** est
+  sa première case (et toujours `Ctrl+F`, ou L3 à la manette).
 - **Dans les fenêtres** : la manette va à l'élément le plus proche dans la direction poussée (comme sur une
   console). A clique, coche une case ou ouvre le clavier virtuel sur un champ de texte. Gauche / droite changent
   une jauge ou une liste déroulante. LB / RB changent d'onglet dans les Paramètres. B ferme la fenêtre.
