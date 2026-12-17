@@ -1,6 +1,6 @@
 // L'« allure » du hub : quelle DA est choisie (Paramètres → Apparence → Style du hub) et quel fond pour cette DA.
 //  - Elle est posée en classes sur <html> : « da-pop », « bg-light »… Tous les styles d'une DA sont écrits sous sa
-//    classe (cinema/cinema.css, pop/pop.css, theme/da-windows.css, theme/da-curtain.css).
+//    classe (cinema/cinema.css, pop/pop.css, theme/da-windows.css, theme/da-surfaces.css, theme/da-curtain.css).
 //  - Elle est retenue dans le localStorage, comme la palette (theme.ts) : au démarrage elle est appliquée tout de
 //    suite, sans attendre settings.json.
 //  - Le RIDEAU (CurtainApp.tsx) est une autre fenêtre de la même appli, qui ne se recharge jamais : il est prévenu
@@ -53,9 +53,12 @@ function readStored(): Look {
 let current: Look = readStored()
 const listeners = new Set<(look: Look) => void>()
 
-// Seuls le hub et le rideau suivent la DA. Le menu en jeu (« #overlay ») et le masque du panneau (« #panel-mask »)
-// gardent leur allure de toujours : leurs fenêtres sont transparentes, posées sur le jeu ou sur un launcher.
-const FOLLOWS_LOOK = window.location.hash === '' || window.location.hash === '#curtain'
+// TOUTES les fenêtres qui montrent quelque chose suivent la DA : le hub, le rideau, mais aussi le menu en jeu
+// (« #overlay »), le masque posé sur la fenêtre d'un autre programme (« #panel-mask ») et la notification de la
+// partie vocale (« #toast »). Leur habillage par DA est dans theme/da-surfaces.css. Ces trois-là ont une fenêtre
+// transparente : les classes ne changent que l'allure de ce qu'elles dessinent, jamais leur fond.
+// (Seule la fenêtre de la voix, « #voice », n'affiche rien.)
+const FOLLOWS_LOOK = window.location.hash !== '#voice'
 
 /** Pose les classes de l'allure sur <html> (en retirant celles de l'allure d'avant). */
 function writeClasses(look: Look): void {

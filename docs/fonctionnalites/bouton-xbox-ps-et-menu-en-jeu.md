@@ -83,7 +83,17 @@ calmait lentement : ça traînait ~4 s.
   Riot**. Le verre du panneau floute cette capture (`backdrop-filter`), comme celui du hub floute la lave.
 - **Apparition sans saut** : la fenêtre est d'abord affichée **invisible** (opacité 0), le nouveau menu se dessine
   (avec la capture déjà décodée), et elle ne devient visible qu'à ce moment-là (`paintAck.ts`, comme le rideau).
-  L'animation d'arrivée du panneau rejoue à chaque ouverture.
+  L'animation d'arrivée du panneau rejoue à chaque ouverture : il **glisse** depuis la droite, sans changer de taille.
+- **Le menu ne prend la main au jeu qu'une fois visible** (`showInactive`, puis `bringToFront` après l'opacité 1) :
+  ce que le jeu fait en perdant la main (se réduire, devenir noir) est alors caché derrière sa photo.
+- **Fermeture en deux temps** (`hideOverlay`, quand on revient au jeu ou au hub) : le panneau repart vers la droite
+  et l'ombre s'efface (`EXIT_MS`) ; puis le jeu repart et reprend la main **sous** le menu, et la photo s'efface en
+  fondu sur le vrai jeu (`UNFREEZE_MS`). Si le jeu s'était réduit, la photo attend que Windows l'ait rouvert
+  (`RESTORE_HOLD_MS`). Le main donne le rythme à l'interface (`IPC.overlayClosing` : `'panel'` puis `'photo'`).
+  Les autres fermetures (Alt+Tab, « Quitter », jeu fermé) restent immédiates : autre chose prend l'écran.
+- **Il suit la DA choisie** (Cinéma : sobre, choix clair ; Pop : plein, cadre de couleur ; sinon le verre d'origine) :
+  sa fenêtre reçoit les mêmes classes que le hub (`theme/look.ts`), et
+  [da-surfaces.css](../../src/renderer/src/theme/da-surfaces.css) l'habille. Voir [Les DA Cinéma et Pop](./da-cinema-et-pop.md).
 
 ### « Quitter le jeu » (`quitGameFromMenu`)
 
@@ -144,6 +154,29 @@ après un plantage.
 - **Le menu s'affichait deux fois** (une image, un trou, puis le vrai menu) : quand une fenêtre cachée réapparaît,
   Windows remontre d'abord sa **dernière image**, ici l'ancien menu (autre choix sélectionné). D'où l'opacité 0 en
   attendant que le nouveau menu soit dessiné (voir plus haut).
+- **La photo du jeu « zoomait »** à l'ouverture (vu image par image sur une vidéo d'Isaac) : Windows anime toute
+  fenêtre qui apparaît, en la faisant grandir en fondu. Ici, c'était la fenêtre du menu, photo du jeu comprise, posée
+  sur le vrai jeu. Cette animation est coupée pour cette fenêtre (`disableWindowAnimations`,
+  `DWMWA_TRANSITIONS_FORCEDISABLED`) : seule notre animation joue.
+- **On voyait « une capture d'écran se faire »** : la photo du jeu prenait une demi-seconde (capture d'Electron,
+  `desktopCapturer`), pendant laquelle le jeu continuait, puis il n'était figé que 300 ms après l'ouverture. La
+  photo, plus vieille que le jeu, le faisait « sauter » en arrière en apparaissant. Maintenant le jeu est figé **dès
+  l'appui long**, avant la photo : l'image s'arrête net, et la photo est exactement cette image. Elle est copiée
+  directement depuis l'écran (`copyScreen`, `wm.captureScreenRect` : pixels exacts, bien plus rapide) ; la capture
+  d'Electron ne sert plus que de secours (photo impossible ou toute noire). À la fermeture, le jeu reprend la main
+  avant de repartir.
+- **Le menu s'ouvrait et repartait aussitôt**, parfois : l'interface envoyait « Reprendre » dans les 300 ms, avant
+  même que le jeu soit figé. Un bouton de la manette déjà enfoncé quand la page prend la main comptait comme un
+  nouvel appui. Deux protections : `useGamepad.ts` attend qu'un tel bouton soit relâché, et le main ignore un choix
+  arrivé moins de `CHOICE_GRACE` ms après l'ouverture (le journal l'écrit : « Choix ignoré »).
+- **Le jeu « rattrape son retard » après la pause** (il avance très vite une seconde) : ça dépend du jeu. Figé, il ne
+  sait pas que le temps a passé ; relancé, certains jeux rejouent d'un coup tout le temps manqué. Gamer Room ne peut
+  pas changer l'horloge d'un jeu. Pas de solution générale pour l'instant.
+- **Le menu faisait un « zoom / dézoom »** à l'ouverture et à la fermeture. Trois autres causes : le panneau arrivait en
+  grossissant (`scale`), ce qui faisait bouger le flou du verre sur l'image du jeu ; le menu prenait la main au jeu
+  alors qu'il était encore invisible (un jeu qui se réduit en perdant la main le faisait à l'écran, et Windows anime
+  une fenêtre qui se réduit ou se rouvre en la faisant rétrécir / grandir) ; et la fermeture coupait d'un coup. D'où le
+  simple glissement, la main prise seulement une fois le menu visible, et la fermeture en deux temps.
 - **Pas de lampe à lave derrière ce menu** : essayée (découpée à la forme du panneau), puis retirée à la demande de
   Luca. Elle calculait aussi tout l'écran alors qu'on n'en voyait que le panneau.
 

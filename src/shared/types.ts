@@ -378,7 +378,7 @@ export interface Settings {
   libraries: string[]
 
   // --- Apparence ---
-  /** Palette de couleurs (identifiant de renderer/src/theme/palettes.ts, ex. 'braise'). */
+  /** Palette de couleurs (identifiant de shared/palettes.ts, ex. 'braise'). */
   palette: string
   /** Fond lampe à lave : animé normalement, ralenti, ou fixe (pour les PC moins puissants). */
   backgroundMotion: 'normal' | 'slow' | 'still'

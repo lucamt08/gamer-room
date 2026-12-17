@@ -6,8 +6,11 @@
 // Navigation : haut/bas pour choisir, A (croix) pour valider, B (rond) ou le bouton Xbox / PS pour fermer.
 // « Volume » : gauche / droite règlent le son de Windows (5 % par cran), A le coupe ou le remet.
 // « Sortie du son » ouvre la liste des sorties (casque, enceintes…) à la place du menu : B y revient au menu.
-// Apparence : celle du hub (docs/fonctionnalites/apparence.md) : panneau de verre flottant, boutons en pilules de
-// verre, anneau blanc lumineux sur le bouton choisi à la manette, couleurs de la palette.
+// Fermeture : le main donne le rythme (onOverlayClosing) : le panneau sort par la droite, puis la photo du jeu
+// s'efface sur le vrai jeu reparti (hideOverlay dans main/gameOverlay.ts, « .game-overlay.closing » dans styles.css).
+// Apparence : celle de la DA choisie (theme/look.ts pose « da-… » sur <html>, theme/da-surfaces.css l'habille).
+// DA d'origine et « Nouvelle DA » : panneau de verre flottant, boutons en pilules de verre, anneau blanc lumineux
+// sur le bouton choisi. Couleurs : toujours la palette.
 import { useEffect, useRef, useState, type ReactElement } from 'react'
 import type { AudioDevice, AudioVolume, Game, OverlayAction, OverlayInfo, SocialState } from '@shared/types'
 import { ICON_MUTED, ICON_SOUND } from './soundIcons'
@@ -121,6 +124,13 @@ export default function GameOverlay() {
   const offGame = !!info && !info.game
   const items = offGame ? ITEMS_OFF_GAME : ITEMS
 
+  /**
+   * Le menu se ferme (il n'écoute plus la manette ni le clavier) : 'panel' = le panneau sort ; puis 'photo' =
+   * la photo du jeu s'efface sur le vrai jeu, reparti dessous. C'est le main qui donne le rythme.
+   */
+  const [closing, setClosing] = useState<'panel' | 'photo' | null>(null)
+  useEffect(() => window.api.onOverlayClosing(setClosing), [])
+
   /** Numéro de l'ouverture : le panneau est recréé à chaque fois, son animation d'arrivée rejoue. */
   const [openCount, setOpenCount] = useState(0)
 
@@ -130,6 +140,7 @@ export default function GameOverlay() {
       window.api.onOverlayOpened((opened) => {
         const apply = (): void => {
           setInfo(opened)
+          setClosing(null)
           setOpenCount((n) => n + 1)
           setSelected(0)
           setConfirmQuit(false)
@@ -288,8 +299,8 @@ export default function GameOverlay() {
         break
     }
   }
-  useKeyboard(onAction, true)
-  useGamepad((action) => void onAction(action), true, {
+  useKeyboard(onAction, !closing)
+  useGamepad((action) => void onAction(action), !closing, {
     speed: DEFAULT_SCROLL_SETTINGS.gamepadSpeed,
     acceleration: DEFAULT_SCROLL_SETTINGS.gamepadAcceleration
   })
@@ -299,11 +310,10 @@ export default function GameOverlay() {
   const clock = new Date(now).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
 
   return (
-    // En fond : la dernière image du jeu (capturée juste avant l'ouverture), au cas où le jeu devient noir
-    <div
-      className="game-overlay"
-      style={info?.background ? { backgroundImage: `url("${info.background}")` } : undefined}
-    >
+    <div className={`game-overlay${closing ? ' closing' : ''}${closing === 'photo' ? ' unfreezing' : ''}`}>
+      {/* En fond : la dernière image du jeu (capturée juste avant l'ouverture), au cas où le jeu devient noir.
+          À part, pour pouvoir s'effacer en fondu à la fermeture : on passe de l'image figée au jeu vivant. */}
+      {info?.background && <div className="game-overlay-shot" style={{ backgroundImage: `url("${info.background}")` }} />}
       {/* Partie gauche : le jeu reste visible, assombri. Un clic dessus ferme le menu. */}
       <div key={`fond-${openCount}`} className="game-overlay-backdrop" onClick={() => window.api.overlayAction('resume')} />
 

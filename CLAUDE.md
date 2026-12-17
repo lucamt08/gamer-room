@@ -74,9 +74,13 @@ exposition dans `preload/index.ts` → utilisation via `window.api.xxx()`.
   (`inputMode.ts`). Jamais de « A », « B », « Croix » écrits en texte. À la manette, le hub est une croix
   (`floors/`) : bandeau en haut (stick vers le haut), étages en bas (stick vers le bas ou bouton Menu ☰),
   `docs/decisions/0032-…` et `0035-…`.
-- **Couleurs** : jamais en dur. Elles viennent de la palette (`theme/palettes.ts`) via `var(--accent)`,
+- **Couleurs** : jamais en dur. Elles viennent de la palette (`shared/palettes.ts`) via `var(--accent)`,
   `rgba(var(--accent-rgb), …)`, `rgba(var(--glass-rgb), …)`. Fenêtre ou menu = verre (`.glass`), ouverte depuis son
   bouton (`morph.ts`, déjà fait par `Modal.tsx`). Détails : `docs/fonctionnalites/apparence.md`.
+- **Tout suit la DA choisie** (`theme/look.ts` : classes `da-…` sur `<html>` de TOUTES les fenêtres de l'appli,
+  menu en jeu, masque du panneau et notifications compris). Un nouvel élément d'interface a son allure Cinéma et Pop :
+  fenêtres dans `theme/da-windows.css`, le reste dans `theme/da-surfaces.css`. Dessiné par le main
+  (`highlight.ts`) : lire `homeStyle` et `palette` dans les réglages. `docs/fonctionnalites/da-cinema-et-pop.md`.
 - **Toujours une solution générale** : l'appli tourne sur d'autres PC (dossiers différents). Ne jamais coder un chemin
   en dur : lire où sont les choses dans les fichiers / le registre du launcher, comme les modules de `pcGames/`.
 - Le hub couvre TOUT l'écran, tout le temps. Son plein écran est « fait maison » (`setHubFullscreen` / `isHubFullscreen`,
@@ -271,7 +275,9 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   lui (`waitGameBehindHub`) ; garde-fou `watchPausedGame`. Histoire : `bouton-xbox-ps-et-menu-en-jeu.md`.
 - **Bouton Xbox / PS** (`docs/fonctionnalites/bouton-xbox-ps-et-menu-en-jeu.md`) : appui court = hub avec « Reprendre »
   (`openHubDuringGame` / `resumeGame`, toujours sous le rideau) ; appui long = menu sur le côté (jeu figé par
-  `setGamePaused`, jamais pour Riot). « Quitter » (`quitGameFromMenu`) : rideau « Retour à Gamer Room… » d'abord,
+  `setGamePaused`, jamais pour Riot ; le menu ne prend la main au jeu qu'une fois VISIBLE, et rend le jeu sous sa
+  photo avant de l'effacer : sinon « zoom / dézoom » ; panneau qui glisse, jamais de `scale` ; jeu figé DÈS l'appui, avant la photo ; animation de fenêtre de Windows coupée,
+  `disableWindowAnimations` ; choix ignoré juste après l'ouverture, `CHOICE_GRACE`). « Quitter » (`quitGameFromMenu`) : rideau « Retour à Gamer Room… » d'abord,
   puis WM_CLOSE ; la fin de partie (`returnToHub`) ramène le hub sous le rideau. Ce texte est identique dans le hub
   (App.tsx) et le rideau : le fondu ne se voit pas. Redonner la main au hub par-dessus un jeu = le cacher puis le
   réafficher (`showHubFullscreen`), sinon Windows refuse.

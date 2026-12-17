@@ -1,0 +1,557 @@
+/* ---------- Tout ce qui n'est pas une « fenêtre » classique, dans le style de chaque DA ----------
+   theme/da-windows.css habille les fenêtres (components/Modal.tsx) et leurs boutons. Ici, le reste, pour que
+   TOUT appartienne à la DA choisie :
+    - le menu en jeu (GameOverlay.tsx) et sa page « Partie vocale » (party/PartyPanel.tsx) ;
+    - le menu rapide de la manette (QuickMenu.tsx) ;
+    - la vitrine d'une fenêtre d'un autre programme (LauncherPanel.tsx) et le masque posé dessus (PanelMask.tsx) ;
+    - le clavier virtuel (VirtualKeyboard.tsx) ;
+    - la carte et la notification de la partie vocale (VoiceBadge.tsx, PartyToast.tsx).
+   Le menu en jeu, le masque et la notification sont d'AUTRES fenêtres de l'appli : elles reçoivent les mêmes
+   classes « da-… » sur <html> (theme/look.ts), donc les mêmes règles.
+   Même langage que da-windows.css :
+    - Cinéma : sobre et net. Verre sombre presque opaque, coins peu arrondis, traits fins ; ce qui est choisi
+      devient CLAIR (texte sombre), rien ne brille.
+    - Pop : plein et rond. Panneaux pleins (pas de verre), gros arrondis, aplats ; ce qui est choisi est dans un
+      CADRE de couleur détaché, avec un petit « pop ».
+    - DA d'origine et « Nouvelle DA » : le verre d'origine (styles.css), rien à retoucher.
+   Couleurs : la palette, le verre (--glass-rgb) et le clair du texte (--text), jamais une couleur écrite en dur.
+   Le cadre de la manette dans une fenêtre d'un autre programme est dessiné par le main (main/highlight.ts),
+   avec les mêmes idées. */
+
+/* ============================== Cinéma ============================== */
+
+/* --- Les panneaux de verre : sombres, presque opaques --- */
+html.da-cinema .quick-menu,
+html.da-cinema .launcher-card,
+html.da-cinema .voice-badge {
+  --glass-tint: 0.72;
+  --glass-blur: 40px;
+  border: 1px solid color-mix(in srgb, var(--text) 14%, transparent);
+  box-shadow: 0 4vh 10vh rgba(0, 0, 0, 0.6);
+}
+html.da-cinema .quick-menu::before,
+html.da-cinema .launcher-card::before,
+html.da-cinema .voice-badge::before {
+  display: none; /* (pas de grain : net) */
+}
+html.da-cinema button.voice-badge {
+  border-radius: 10px;
+}
+
+/* --- Menu en jeu --- */
+/* Derrière le panneau : la salle s'assombrit, sans lueur de couleur */
+html.da-cinema .game-overlay-backdrop {
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0.3), rgba(0, 0, 0, 0.72));
+}
+html.da-cinema .game-overlay-panel {
+  background: rgba(var(--glass-rgb), 0.72);
+  backdrop-filter: blur(40px) saturate(1.2);
+  border: 1px solid color-mix(in srgb, var(--text) 14%, transparent);
+  box-shadow: 0 4vh 10vh rgba(0, 0, 0, 0.6);
+}
+html.da-cinema .game-overlay-panel::before,
+html.da-cinema .game-overlay-panel::after {
+  display: none; /* (ni grain ni liseré de lumière) */
+}
+html.da-cinema .game-overlay-clock {
+  font-weight: 200;
+  letter-spacing: 0.08em;
+}
+/* Le nom du jeu : fin, souligné d'un trait sur toute la largeur (comme le titre d'une fenêtre) */
+html.da-cinema .game-overlay-game {
+  padding-bottom: 20px;
+  border-bottom: 1px solid color-mix(in srgb, var(--text) 12%, transparent);
+}
+html.da-cinema .game-overlay-game h2 {
+  font-weight: 300;
+  letter-spacing: 0.03em;
+}
+html.da-cinema .game-overlay-cover {
+  border-radius: 6px;
+  border-color: color-mix(in srgb, var(--text) 18%, transparent);
+  box-shadow: 0 1.5vh 4vh rgba(0, 0, 0, 0.5);
+}
+/* Les choix : plats, un fin contour clair ; choisi = plein et clair, texte sombre (comme le bouton Jouer) */
+html.da-cinema .game-overlay-item,
+html.da-cinema .party-row,
+html.da-cinema .party-pill,
+html.da-cinema .party-key,
+html.da-cinema .launcher-tile,
+html.da-cinema .vkb-key {
+  border: 1px solid color-mix(in srgb, var(--text) 18%, transparent);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--text) 5%, transparent);
+  box-shadow: none;
+  letter-spacing: 0.02em;
+}
+html.da-cinema .party-row.static {
+  border-color: transparent;
+  background: transparent;
+}
+html.da-cinema .game-overlay-item.selected,
+html.da-cinema .party-row:focus,
+html.da-cinema .party-pill:focus,
+html.da-cinema .party-key:focus,
+html.da-cinema .launcher-tile.selected,
+html.da-cinema .vkb-key-active,
+html.da-cinema .vkb-key-active:hover {
+  background: var(--text);
+  border-color: var(--text);
+  color: var(--bg);
+  --glyph-cut: var(--text);
+  box-shadow:
+    0 0 0 0.25vh rgb(var(--glass-rgb)),
+    0 0 0 0.5vh var(--text);
+  transform: none;
+}
+/* (dans un choix clair, les petits textes et les icônes passent au sombre) */
+html.da-cinema .game-overlay-item.selected small,
+html.da-cinema .game-overlay-item.selected .game-overlay-volume-value,
+html.da-cinema .party-row:focus .party-status,
+html.da-cinema .party-row:focus .party-chevron {
+  color: color-mix(in srgb, var(--bg) 70%, transparent);
+}
+html.da-cinema .game-overlay-icon,
+html.da-cinema .party-icon {
+  background: transparent;
+}
+html.da-cinema .game-overlay-item.selected .game-overlay-icon,
+html.da-cinema .party-row:focus .party-icon {
+  background: color-mix(in srgb, var(--bg) 12%, transparent);
+  color: var(--bg);
+}
+/* « Quitter » choisi : plein, du rouge des erreurs */
+html.da-cinema .game-overlay-item.danger.selected,
+html.da-cinema .party-row.danger:focus,
+html.da-cinema .party-pill.danger:focus {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: var(--text);
+  box-shadow:
+    0 0 0 0.25vh rgb(var(--glass-rgb)),
+    0 0 0 0.5vh var(--danger);
+}
+html.da-cinema .game-overlay-item.danger.selected .game-overlay-icon,
+html.da-cinema .party-row.danger:focus .party-icon {
+  background: transparent;
+  color: var(--text);
+}
+/* Le volume : choisi, il reste sombre (sa jauge ne se lirait pas sur du clair), dans un contour clair */
+html.da-cinema .game-overlay-volume.selected,
+html.da-cinema .party-volume {
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+  border-color: var(--text);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--text);
+}
+html.da-cinema .game-overlay-volume.selected .game-overlay-icon {
+  background: transparent;
+  color: var(--text);
+}
+html.da-cinema .game-overlay-volume.selected .game-overlay-volume-value {
+  color: var(--text);
+}
+html.da-cinema .game-overlay-icon.live {
+  box-shadow: none;
+}
+html.da-cinema .game-overlay-confirm,
+html.da-cinema .party-code-card {
+  background: rgba(0, 0, 0, 0.3);
+  border: 1px solid color-mix(in srgb, var(--text) 14%, transparent);
+}
+html.da-cinema .party-pill.primary,
+html.da-cinema .party-pill.primary:focus {
+  background: var(--text);
+  border-color: var(--text);
+  color: var(--bg);
+  font-weight: 600;
+}
+html.da-cinema .party-digit {
+  border-radius: 8px;
+}
+html.da-cinema .party-digit.current {
+  border-color: var(--text);
+  box-shadow: none;
+}
+html.da-cinema .party-avatar.speaking,
+html.da-cinema .voice-speaking {
+  border-color: var(--text);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--text) 45%, transparent);
+}
+
+/* --- Menu rapide : la ligne choisie devient claire --- */
+html.da-cinema .quick-menu-item {
+  border-radius: 8px;
+  letter-spacing: 0.02em;
+}
+html.da-cinema .quick-menu-item:hover {
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+}
+html.da-cinema .quick-menu-item.pad-focus {
+  background: var(--text);
+  color: var(--bg);
+  --glyph-cut: var(--text);
+  box-shadow: none;
+  transform: none;
+}
+html.da-cinema .quick-menu-icon {
+  border-radius: 6px;
+  background: transparent;
+}
+html.da-cinema .quick-menu-item.pad-focus .quick-menu-icon,
+html.da-cinema .quick-menu-on .quick-menu-icon {
+  background: color-mix(in srgb, var(--text) 16%, transparent);
+}
+html.da-cinema .quick-menu-item.pad-focus .quick-menu-icon {
+  background: color-mix(in srgb, var(--bg) 12%, transparent);
+}
+html.da-cinema .quick-menu-hints {
+  border-top-color: color-mix(in srgb, var(--text) 12%, transparent);
+}
+
+/* --- Vitrine d'une fenêtre d'un autre programme, et son masque --- */
+/* Le cadre : presque noir, un fin trait clair autour, sans lueur (l'écran dans la salle) */
+html.da-cinema {
+  --panel-bezel: color-mix(in srgb, rgb(var(--glass-rgb)) 38%, #000);
+  --panel-well-radius: 10px;
+}
+html.da-cinema .launcher-panel::before {
+  background: rgba(0, 0, 0, 0.66);
+}
+html.da-cinema .launcher-card {
+  border-radius: var(--radius-window);
+}
+html.da-cinema .launcher-well {
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 22%, transparent);
+}
+html.da-cinema .launcher-well-head,
+html.da-cinema .panel-mask-head {
+  font-weight: 400;
+  letter-spacing: 0.04em;
+}
+html.da-cinema .launcher-slot,
+html.da-cinema .launcher-slot-photo {
+  border-radius: 6px;
+}
+/* (le trou du masque : même arrondi que le cadre vide ; plus petit que celui prévu par le main, jamais plus grand :
+   au-delà, la découpe de la fenêtre du masque couperait le dessin) */
+html.da-cinema .panel-mask-hole {
+  border-radius: 6px !important;
+}
+html.da-cinema .panel-mask-icon,
+html.da-cinema .launcher-waiting-icon {
+  border-radius: 6px;
+  background: transparent;
+  border-color: color-mix(in srgb, var(--text) 22%, transparent);
+  box-shadow: none;
+}
+html.da-cinema .launcher-waiting-icon::after {
+  border-radius: 10px;
+  border-top-color: var(--text);
+  border-right-color: color-mix(in srgb, var(--text) 35%, transparent);
+  filter: none;
+}
+html.da-cinema .panel-mask-close {
+  border-radius: 6px;
+}
+
+/* --- Clavier virtuel --- */
+html.da-cinema .vkb {
+  border-color: color-mix(in srgb, var(--text) 14%, transparent);
+  box-shadow: 0 -2vh 8vh rgba(0, 0, 0, 0.6);
+}
+html.da-cinema .vkb-field {
+  background: rgba(0, 0, 0, 0.35);
+  border-color: color-mix(in srgb, var(--text) 18%, transparent);
+  border-radius: 8px;
+}
+html.da-cinema .vkb-caret {
+  background: var(--text);
+}
+html.da-cinema .vkb-key-on {
+  border-color: var(--text);
+  color: var(--text);
+}
+html.da-cinema .vkb-key-active .vkb-pad {
+  color: var(--bg);
+}
+
+/* --- Notification de la partie vocale (par-dessus le jeu) --- */
+html.da-cinema .party-toast {
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--text) 16%, transparent);
+  background: rgba(var(--glass-rgb), 0.92);
+  box-shadow: 0 1.5vh 4vh rgba(0, 0, 0, 0.6);
+}
+html.da-cinema .party-toast.invite {
+  border-color: var(--text);
+}
+html.da-cinema .party-toast-icon {
+  border-radius: 6px;
+  background: var(--text);
+  color: var(--bg);
+}
+
+/* ============================== Pop ============================== */
+
+/* --- Les panneaux : PLEINS, ronds, avec le liseré aux couleurs de la palette --- */
+html.da-pop .quick-menu,
+html.da-pop .launcher-card,
+html.da-pop .voice-badge {
+  --glass-tint: 0.97;
+  --glass-blur: 0px;
+  border: 0;
+  box-shadow:
+    0 0 0 0.5vh color-mix(in srgb, var(--accent) 50%, var(--accent-2)),
+    0 3vh 8vh rgba(0, 0, 0, 0.5);
+}
+html.da-pop .voice-badge {
+  box-shadow:
+    0 0 0 0.35vh color-mix(in srgb, var(--accent) 50%, var(--accent-2)),
+    0 1.5vh 4vh rgba(0, 0, 0, 0.45);
+}
+html.da-pop .quick-menu::before,
+html.da-pop .launcher-card::before,
+html.da-pop .voice-badge::before {
+  display: none;
+}
+
+/* --- Menu en jeu --- */
+html.da-pop .game-overlay-backdrop {
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0.25), rgba(0, 0, 0, 0.6));
+}
+html.da-pop .game-overlay-panel {
+  background: rgba(var(--glass-rgb), 0.97);
+  backdrop-filter: none;
+  border: 0;
+  box-shadow:
+    0 0 0 0.5vh color-mix(in srgb, var(--accent) 50%, var(--accent-2)),
+    0 3vh 8vh rgba(0, 0, 0, 0.5);
+}
+html.da-pop .game-overlay-panel::before,
+html.da-pop .game-overlay-panel::after {
+  display: none;
+}
+html.da-pop .game-overlay-clock {
+  font-weight: 700;
+  letter-spacing: 0;
+  opacity: 1;
+}
+html.da-pop .game-overlay-game h2 {
+  font-size: 24px;
+  font-weight: 700;
+}
+html.da-pop .game-overlay-cover {
+  border: 0;
+  border-radius: 16px;
+  box-shadow: 0 1vh 2.5vh rgba(0, 0, 0, 0.4);
+}
+/* Les choix : des aplats tout ronds ; choisi = dans un cadre de couleur détaché, avec un petit « pop » */
+html.da-pop .game-overlay-item,
+html.da-pop .party-row,
+html.da-pop .party-pill,
+html.da-pop .party-key,
+html.da-pop .launcher-tile,
+html.da-pop .vkb-key {
+  border: 0;
+  background: color-mix(in srgb, var(--text) 11%, transparent);
+  box-shadow: none;
+  font-weight: 600;
+  transition:
+    background 0.2s,
+    box-shadow 0.15s,
+    scale 0.25s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+html.da-pop .party-row.static {
+  background: transparent;
+}
+html.da-pop .game-overlay-item.selected,
+html.da-pop .party-row:focus,
+html.da-pop .party-pill:focus,
+html.da-pop .party-key:focus,
+html.da-pop .launcher-tile.selected {
+  background: color-mix(in srgb, var(--text) 18%, transparent);
+  box-shadow:
+    0 0 0 0.35vh rgb(var(--glass-rgb)),
+    0 0 0 0.75vh var(--accent);
+  transform: none;
+  scale: 1.03;
+}
+html.da-pop .game-overlay-item.danger.selected,
+html.da-pop .party-row.danger:focus,
+html.da-pop .party-pill.danger:focus {
+  background: color-mix(in srgb, var(--danger) 18%, transparent);
+  color: var(--danger);
+  box-shadow:
+    0 0 0 0.35vh rgb(var(--glass-rgb)),
+    0 0 0 0.75vh var(--danger);
+}
+html.da-pop .game-overlay-icon.live {
+  box-shadow: none;
+}
+html.da-pop .game-overlay-confirm,
+html.da-pop .party-code-card {
+  border: 0;
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+}
+html.da-pop .party-code {
+  font-weight: 700;
+}
+html.da-pop .party-pill.primary,
+html.da-pop .party-pill.primary:focus {
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+  color: var(--text);
+}
+html.da-pop .party-pill.primary:focus {
+  box-shadow:
+    0 0 0 0.35vh rgb(var(--glass-rgb)),
+    0 0 0 0.75vh var(--accent-2);
+}
+html.da-pop .party-digit {
+  border: 0;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--text) 9%, transparent);
+  font-weight: 700;
+}
+html.da-pop .party-digit.current {
+  box-shadow:
+    0 0 0 0.3vh rgb(var(--glass-rgb)),
+    0 0 0 0.65vh var(--accent);
+}
+html.da-pop .party-volume {
+  box-shadow:
+    0 0 0 0.35vh rgb(var(--glass-rgb)),
+    0 0 0 0.75vh var(--accent);
+}
+html.da-pop .party-avatar.speaking,
+html.da-pop .voice-speaking {
+  box-shadow:
+    0 0 0 0.3vh rgb(var(--glass-rgb)),
+    0 0 0 0.65vh var(--accent);
+}
+
+/* --- Menu rapide : la ligne choisie est remplie de la couleur de la palette --- */
+html.da-pop .quick-menu-title {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+html.da-pop .quick-menu-item {
+  border-radius: 999px;
+  font-weight: 600;
+}
+html.da-pop .quick-menu-item:hover {
+  background: color-mix(in srgb, var(--text) 9%, transparent);
+}
+html.da-pop .quick-menu-item.pad-focus {
+  background: var(--accent);
+  box-shadow: none;
+  transform: none;
+  scale: 1.02;
+}
+html.da-pop .quick-menu-icon {
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--text) 11%, transparent);
+}
+html.da-pop .quick-menu-item.pad-focus .quick-menu-icon {
+  background: color-mix(in srgb, var(--text) 24%, transparent);
+}
+html.da-pop .quick-menu-hints {
+  border-top: 0;
+}
+
+/* --- Vitrine d'une fenêtre d'un autre programme, et son masque --- */
+/* Le cadre : plein, de la couleur des panneaux, dans le liseré aux couleurs de la palette */
+html.da-pop {
+  --panel-bezel: color-mix(in srgb, rgb(var(--glass-rgb)) 86%, #000);
+  --panel-well-radius: 30px;
+}
+html.da-pop .launcher-panel::before {
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: none;
+}
+html.da-pop .launcher-card {
+  border-radius: 44px;
+}
+html.da-pop .launcher-well {
+  box-shadow: 0 0 0 0.5vh color-mix(in srgb, var(--accent) 50%, var(--accent-2));
+}
+html.da-pop .launcher-well-head,
+html.da-pop .panel-mask-head {
+  font-weight: 700;
+}
+html.da-pop .panel-mask-icon,
+html.da-pop .launcher-waiting-icon {
+  border: 0;
+  background: color-mix(in srgb, var(--text) 13%, transparent);
+  box-shadow: none;
+}
+html.da-pop .panel-mask-icon {
+  border-radius: 50%;
+}
+html.da-pop .launcher-waiting-icon {
+  border-radius: 50%;
+}
+html.da-pop .launcher-waiting-icon::after {
+  border-radius: 50%;
+  border-width: 0.5vh;
+  border-right-color: var(--accent-2);
+  filter: none;
+}
+html.da-pop .launcher-tile {
+  border-radius: 26px;
+}
+html.da-pop .panel-mask-close {
+  font-weight: 600;
+}
+
+/* --- Clavier virtuel --- */
+html.da-pop .vkb {
+  background: rgba(var(--glass-rgb), 0.97);
+  backdrop-filter: none;
+  border: 0;
+  box-shadow:
+    0 0 0 0.5vh color-mix(in srgb, var(--accent) 50%, var(--accent-2)),
+    0 -2vh 6vh rgba(0, 0, 0, 0.5);
+}
+html.da-pop .vkb-field {
+  border: 0;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+}
+html.da-pop .vkb-key {
+  border-radius: 14px;
+}
+html.da-pop .vkb-key-active,
+html.da-pop .vkb-key-active:hover {
+  background: var(--accent);
+  color: var(--text);
+  box-shadow:
+    0 0 0 0.3vh rgb(var(--glass-rgb)),
+    0 0 0 0.65vh var(--accent);
+  transform: none;
+  scale: 1.06;
+}
+html.da-pop .vkb-key-active .vkb-pad {
+  color: var(--text);
+}
+
+/* --- Notification de la partie vocale (par-dessus le jeu) --- */
+html.da-pop .party-toast {
+  border: 0;
+  border-radius: 999px;
+  background: rgba(var(--glass-rgb), 0.97);
+  box-shadow:
+    0 0 0 0.4vh color-mix(in srgb, var(--accent) 50%, var(--accent-2)),
+    0 1.5vh 4vh rgba(0, 0, 0, 0.5);
+  font-weight: 600;
+}
+html.da-pop .party-toast.invite {
+  box-shadow:
+    0 0 0 0.4vh var(--accent),
+    0 1.5vh 4vh rgba(0, 0, 0, 0.5);
+}
+html.da-pop .party-toast-icon {
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  color: var(--text);
+}

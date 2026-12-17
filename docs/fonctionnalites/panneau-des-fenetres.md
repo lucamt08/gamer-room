@@ -254,7 +254,8 @@ donc trois façons de faire, en même temps :
 | **Croix qui s'accroche** | Fenêtre illisible (Steam) : Gamer Room prend une **photo** de la fenêtre et y repère ce qui ressemble à un bouton ([snapTargets.ts](../../src/main/snapTargets.ts)). La croix saute d'un élément à l'autre |
 
 Pendant ce temps, le curseur de Windows est **invisible** ([padCursor.ts](../../src/main/padCursor.ts)) : un cadre
-lumineux entoure l'élément visé ([highlight.ts](../../src/main/highlight.ts)).
+entoure l'élément visé ([highlight.ts](../../src/main/highlight.ts)). Ce cadre, comme la vitrine et son masque, prend
+la couleur de la palette et l'allure de la DA choisie (voir [Les DA Cinéma et Pop](./da-cinema-et-pop.md#les-fenetres)).
 
 ::: warning A ne clique que si le joueur a visé
 Quand une fenêtre arrive dans le panneau, il n'y a **pas** de visée : le curseur n'est plus mis tout seul au milieu.

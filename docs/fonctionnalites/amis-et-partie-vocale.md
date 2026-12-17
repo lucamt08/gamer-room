@@ -145,6 +145,9 @@ et on se parle dans une **partie vocale** jusqu'à 6, façon console. Tout ça *
   y compris celle de l'ami d'un ami.
 - **La notification ne se montre jamais d'un coup ni ne prend la main** : `focusable: false` et `showInactive()`.
   Sinon un jeu en plein écran serait réduit à chaque message.
+- **La notification et la page « Partie vocale » du menu en jeu suivent la DA choisie** (Cinéma, Pop ou celle
+  d'origine) : leurs fenêtres reçoivent les mêmes classes que le hub (`theme/look.ts`), habillées par
+  [da-surfaces.css](../../src/renderer/src/theme/da-surfaces.css). Voir [Les DA Cinéma et Pop](./da-cinema-et-pop.md).
 - Un relais peut répondre « ephemeral: will not be stored » : c'est normal, il transmet quand même.
 - Les relais publics peuvent changer ou fermer : la liste est en haut de `nostrLink.ts` (testés le 06/12/2026).
 - Testé le 11/12/2026 avec trois copies de Gamer Room sur le même PC (faux micros) : code à 6 chiffres, partie à

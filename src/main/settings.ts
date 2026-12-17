@@ -24,7 +24,7 @@ export const DEFAULT_SETTINGS: Settings = {
   gyroSensitivity: 5, // sensibilité de ce gyroscope (1 à 9)
   padRemap: {}, // touches changées dans le menu « Mes manettes » (aucune au départ)
   libraries: DEFAULT_LIBRARIES, // onglets au-dessus de l'étagère (voir shared/libraries.ts)
-  palette: 'braise', // couleurs de l'interface et de la lampe à lave (voir renderer theme/palettes.ts)
+  palette: 'braise', // couleurs de l'interface et de la lampe à lave (voir shared/palettes.ts)
   backgroundMotion: 'normal', // lampe à lave : 'normal', 'slow' (ralenti) ou 'still' (fixe)
   filmGrain: true, // DA d'origine : grain léger et coins assombris par-dessus la lave et l'étagère
   homeStyle: 'classic', // style du hub : 'classic' (DA d'origine), 'console', 'cinema' ou 'pop' (DA de test)

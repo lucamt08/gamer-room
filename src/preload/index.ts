@@ -183,6 +183,7 @@ const api = {
   // --- Menu en jeu (bouton Guide / PS maintenu) ---
   /** Le menu vient de s'ouvrir par-dessus le jeu. */
   onOverlayOpened: (cb: (info: OverlayInfo) => void) => listen(IPC.overlayOpened, cb),
+  onOverlayClosing: (cb: (step: 'panel' | 'photo') => void) => listen(IPC.overlayClosing, cb),
   overlayAction: (action: OverlayAction): Promise<void> => ipcRenderer.invoke(IPC.overlayAction, action),
   /** Depuis le hub : ouvre ce menu sur le côté, directement sur la partie vocale. */
   openPartyMenu: (): Promise<void> => ipcRenderer.invoke(IPC.overlayOpenParty),

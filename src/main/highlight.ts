@@ -7,9 +7,16 @@
 //  - elle n'apparaît pas sur les photos de l'écran (setContentProtection) : sinon la croix (snapTargets.ts)
 //    verrait le cadre autour de l'élément et ne le reconnaîtrait plus ;
 //  - elle couvre toute la fenêtre du panneau, et le cadre GLISSE d'un élément à l'autre (transition CSS).
+// Son allure suit la DA et la palette choisies (réglages homeStyle et palette), comme tout le reste : la couleur de
+// la palette arrive dans la variable --a, la DA en classe sur <html>.
+//  - DA d'origine et « Nouvelle DA » : cadre lumineux de la couleur de la palette, avec un halo qui « respire » ;
+//  - Cinéma : fin cadre clair et net, sans halo (comme le bouton choisi de cette DA) ;
+//  - Pop : gros cadre de couleur, tout rond, détaché de l'élément.
 
 import { BrowserWindow, screen } from 'electron'
 import * as wm from './windowManager'
+import { getSettings } from './settings'
+import { hexToRgb, paletteById } from '@shared/palettes'
 
 /** Marge autour de la fenêtre du panneau (pixels « 100 % »), pour que le cadre d'un élément au bord se voie */
 const MARGIN = 16
@@ -18,20 +25,27 @@ const GAP = 4
 
 // Le contenu de la fenêtre : un cadre qui glisse, avec un halo qui « respire » doucement
 const PAGE = `<!doctype html><html><head><meta charset="utf-8"><style>
+:root{--a:255,255,255;--l:color-mix(in srgb,rgb(var(--a)) 55%,#fff)}
 html,body{margin:0;width:100%;height:100%;background:transparent;overflow:hidden}
-#f{position:absolute;box-sizing:border-box;border:3px solid #9cc4ff;border-radius:9px;opacity:0;
-box-shadow:0 0 0 1px rgba(111,168,255,.6),0 0 18px 4px rgba(111,168,255,.55),inset 0 0 12px rgba(111,168,255,.35);
+#f{position:absolute;box-sizing:border-box;border:3px solid var(--l);border-radius:9px;opacity:0;
+box-shadow:0 0 0 1px rgba(var(--a),.6),0 0 18px 4px rgba(var(--a),.55),inset 0 0 12px rgba(var(--a),.35);
 transition:left .12s ease-out,top .12s ease-out,width .12s ease-out,height .12s ease-out,opacity .12s;
 animation:p 1.6s ease-in-out infinite}
-@keyframes p{50%{box-shadow:0 0 0 1px rgba(111,168,255,.8),0 0 26px 7px rgba(111,168,255,.7),inset 0 0 14px rgba(111,168,255,.45)}}
-#f.dot{border-radius:50%;border-width:2px;background:rgba(111,168,255,.45);
+@keyframes p{50%{box-shadow:0 0 0 1px rgba(var(--a),.8),0 0 26px 7px rgba(var(--a),.7),inset 0 0 14px rgba(var(--a),.45)}}
+#f.dot{border-radius:50%;border-width:2px;background:rgba(var(--a),.45);
 transition:left .06s linear,top .06s linear,width .12s ease-out,height .12s ease-out,opacity .12s,border-radius .12s}
+.cinema #f{border:2px solid color-mix(in srgb,rgb(var(--a)) 10%,#fff);border-radius:4px;animation:none;
+box-shadow:0 0 0 2px rgba(0,0,0,.55)}
+.cinema #f.dot{background:color-mix(in srgb,rgb(var(--a)) 10%,#fff);border-radius:50%}
+.pop #f{border:5px solid rgb(var(--a));border-radius:16px;animation:none;box-shadow:0 0 0 3px rgba(0,0,0,.5)}
+.pop #f.dot{background:rgb(var(--a));border-radius:50%}
 </style></head><body><div id="f"></div><script>
 window.place=function(x,y,w,h,show,dot){var f=document.getElementById('f');
 if(show&&f.style.opacity!=='1'){f.style.transition='none';}
 f.className=dot?'dot':'';
 f.style.left=x+'px';f.style.top=y+'px';f.style.width=w+'px';f.style.height=h+'px';f.style.opacity=show?'1':'0';
 if(f.style.transition==='none'){f.getBoundingClientRect();f.style.transition='';}};
+window.look=function(rgb,da){document.documentElement.style.setProperty('--a',rgb);document.documentElement.className=da};
 window.fadeOut=function(){document.getElementById('f').style.opacity='0'}
 </script></body></html>`
 
@@ -120,7 +134,11 @@ export async function showHighlight(target: wm.Rect, windowRect: wm.Rect, dot = 
     const y = (target.top - gap - wanted.top) / scale
     const width = (target.right - target.left + 2 * gap) / scale
     const height = (target.bottom - target.top + 2 * gap) / scale
-    await w.webContents.executeJavaScript(`place(${x},${y},${width},${height},true,${dot})`)
+    // (la couleur de la palette et la DA du moment, puis la place du cadre)
+    const settings = getSettings()
+    const tint = hexToRgb(paletteById(settings.palette).accent).join(',')
+    const da = settings.homeStyle === 'cinema' || settings.homeStyle === 'pop' ? settings.homeStyle : ''
+    await w.webContents.executeJavaScript(`look('${tint}','${da}');place(${x},${y},${width},${height},true,${dot})`)
     const appearing = !w.isVisible()
     if (appearing) w.showInactive()
     // Au-dessus de la fenêtre du panneau (elle-même « toujours au-dessus ») : remis tout en haut

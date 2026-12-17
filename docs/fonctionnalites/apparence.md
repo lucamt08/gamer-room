@@ -6,7 +6,7 @@ fond animé, ralenti, fixe, performances, carte graphique, bulles, ondes, rubans
 aurore boréale, cosmos, étoiles, nébuleuse, espace, lucioles, bokeh, changer de fond
 
 **Fichiers :**
-[palettes.ts](../../src/renderer/src/theme/palettes.ts) ·
+[palettes.ts](../../src/shared/palettes.ts) ·
 [theme.ts](../../src/renderer/src/theme/theme.ts) ·
 [LavaBackground.tsx](../../src/renderer/src/lava/LavaBackground.tsx) ·
 [LavaRenderer.ts](../../src/renderer/src/lava/LavaRenderer.ts) ·
@@ -94,7 +94,7 @@ lave en 3D**, des fenêtres et des menus en **verre** à travers lesquels on voi
 
 | Fichier | Rôle |
 | --- | --- |
-| [palettes.ts](../../src/renderer/src/theme/palettes.ts) | **La liste des palettes** : fond, 4 couleurs de lave, lueur de la lampe, couleur principale, 2e couleur, teinte du verre |
+| [palettes.ts](../../src/shared/palettes.ts) | **La liste des palettes** : fond, 4 couleurs de lave, lueur de la lampe, couleur principale, 2e couleur, teinte du verre |
 | [theme.ts](../../src/renderer/src/theme/theme.ts) | Applique la palette : variables CSS (`--accent`, `--glass-rgb`…) et prévient la lave et l'étagère |
 | [LavaBackground.tsx](../../src/renderer/src/lava/LavaBackground.tsx) | Le composant React du fond : reçoit le jeu choisi (teinte) et le lancement |
 | [LavaRenderer.ts](../../src/renderer/src/lava/LavaRenderer.ts) | La boucle d'animation (WebGL2) : tout glisse en douceur, arrêt quand le hub n'est pas à l'écran |
@@ -229,6 +229,9 @@ l'animation pour se fermer.
   le début : hauteur fixe pour la liste des radios (`.radio-list`) et pour « Jeux de ce PC » (`.pc-modal`) ; la
   fenêtre des paramètres attend d'avoir tout lu avant de s'ouvrir. Sinon la fenêtre s'ouvre petite puis grandit
   d'un coup, ce qui fait « pas fini ». Le [robot testeur](../robot-testeur.md) le vérifie (`robot.mjs menus`).
+- **`palettes.ts` est dans `src/shared/`** : le processus principal la lit aussi, pour la couleur du cadre de la
+  manette dans une fenêtre d'un autre programme (`highlight.ts`) et pour le fond du hub et du rideau avant leur
+  première image. Avant, ce cadre était d'un bleu écrit en dur, quelle que soit la palette.
 
 - **`flat` est un mot réservé** dans les shaders (GLSL ES 3.0) : une variable qui s'appelle ainsi empêche tout le
   dessin de se compiler (le fond ne s'affiche pas). Même chose pour `smooth` et `centroid`. Dans « Ondes », la

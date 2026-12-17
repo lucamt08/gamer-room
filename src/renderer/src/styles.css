@@ -1,7 +1,7 @@
 /* ==========================================================================
    Styles de Gamer Room — direction artistique « lampe à lave » : minimaliste, premium, sombre.
    Les COULEURS de la palette (--bg, --accent, --accent-2, --accent-rgb, --glass-rgb) ne sont pas écrites
-   ici : elles viennent de la palette choisie (theme/palettes.ts, posées par theme/theme.ts).
+   ici : elles viennent de la palette choisie (shared/palettes.ts, posées par theme/theme.ts).
    Le reste (verre, rayons, police, animations) est réglé ci-dessous, en un seul endroit.
    ========================================================================== */
 
@@ -588,7 +588,7 @@ html.launching .app > :not(.lava-background):not(.shelf-scroll) {
   align-items: center;
   justify-content: center;
   gap: 16px;
-  background: rgba(3, 5, 9, 0.9);
+  background: color-mix(in srgb, rgb(var(--glass-rgb)) 22%, rgba(0, 0, 0, 0.9));
   backdrop-filter: blur(8px);
   font-size: 22px;
   z-index: 20;
@@ -648,7 +648,7 @@ html.launching .app > :not(.lava-background):not(.shelf-scroll) {
 }
 
 .error-banner {
-  background: #5a1d2a;
+  background: color-mix(in srgb, var(--danger) 34%, #000);
 }
 
 /* ---------- Modales ---------- */
@@ -791,7 +791,7 @@ input[type='number']::-webkit-inner-spin-button {
 }
 
 select option {
-  background: #1a1418;
+  background: color-mix(in srgb, rgb(var(--glass-rgb)) 60%, #000);
 }
 
 input:focus,
@@ -1543,7 +1543,12 @@ html.overlay-window body {
   position: fixed;
   inset: 0;
   display: flex;
-  /* Dernière image du jeu (voir GameOverlay.tsx), étirée sur tout l'écran */
+}
+
+/* Dernière image du jeu (voir GameOverlay.tsx), étirée sur tout l'écran : le jeu a l'air figé */
+.game-overlay-shot {
+  position: absolute;
+  inset: 0;
   background-size: 100% 100%;
   background-repeat: no-repeat;
 }
@@ -1555,7 +1560,7 @@ html.overlay-window body {
   background:
     radial-gradient(ellipse 60% 80% at 100% 50%, rgba(var(--accent-rgb), 0.16), transparent 70%),
     linear-gradient(90deg, rgba(0, 0, 0, 0.2), rgba(0, 0, 0, 0.62));
-  animation: overlay-fade 0.25s ease-out;
+  animation: overlay-fade 0.4s ease-out;
 }
 
 /* Panneau en VERRE flottant (comme les fenêtres du hub, voir .glass) : le jeu se voit à travers, flou */
@@ -1579,7 +1584,22 @@ html.overlay-window body {
     inset 0 -1px 0 rgba(255, 255, 255, 0.08),
     0 30px 80px rgba(0, 0, 0, 0.55),
     0 0 60px rgba(var(--accent-rgb), 0.16);
-  animation: overlay-slide 0.5s var(--ease-soft);
+  animation: overlay-slide 0.45s var(--ease-soft);
+}
+
+/* Fermeture (main/gameOverlay.ts, EXIT_MS puis UNFREEZE_MS) : le panneau repart vers la droite et l'ombre
+   s'efface ; ENSUITE (« unfreezing ») la photo du jeu s'efface, et on retrouve le vrai jeu dessous, sans coupure. */
+.game-overlay.closing {
+  pointer-events: none;
+}
+.game-overlay.closing .game-overlay-panel {
+  animation: overlay-slide-out 0.22s cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+.game-overlay.closing .game-overlay-backdrop {
+  animation: overlay-fade-out 0.22s ease-in forwards;
+}
+.game-overlay.unfreezing .game-overlay-shot {
+  animation: overlay-fade-out 0.18s linear forwards;
 }
 /* Liseré de lumière sur le bord du verre (plus clair en haut, comme le reflet d'une goutte) */
 .game-overlay-panel::after {
@@ -1833,10 +1853,24 @@ html.overlay-window body {
   font-size: 13px;
 }
 
-/* Le panneau arrive de la droite et se pose (ressort doux, comme les fenêtres du hub) */
+/* Le panneau glisse depuis la droite et se pose. Un simple glissement : PAS de changement de taille (scale),
+   qui faisait « zoomer » le flou du verre sur l'image du jeu. */
 @keyframes overlay-slide {
   from {
-    transform: translateX(60px) scale(0.97);
+    transform: translateX(56px);
+    opacity: 0;
+  }
+}
+
+@keyframes overlay-slide-out {
+  to {
+    transform: translateX(56px);
+    opacity: 0;
+  }
+}
+
+@keyframes overlay-fade-out {
+  to {
     opacity: 0;
   }
 }
@@ -3348,7 +3382,7 @@ html.overlay-window body {
 .launcher-well {
   position: relative;
   padding: 0 6px 6px;
-  border-radius: 26px;
+  border-radius: var(--panel-well-radius, 26px); /* (réglé par DA : theme/da-surfaces.css) */
   background: var(--panel-bezel);
   box-shadow:
     0 0 0 1px rgba(var(--accent-rgb), 0.45),
@@ -3377,7 +3411,7 @@ html.overlay-window body {
   right: 0;
   padding: 0 18px;
   background: var(--panel-bezel);
-  border-radius: 26px 26px 0 0;
+  border-radius: var(--panel-well-radius, 26px) var(--panel-well-radius, 26px) 0 0;
 }
 
 .launcher-well-head > svg {
@@ -3607,7 +3641,7 @@ html.overlay-window body {
   right: 0;
   box-sizing: border-box;
   background: var(--panel-bezel);
-  border-radius: 26px 26px 0 0;
+  border-radius: var(--panel-well-radius, 26px) var(--panel-well-radius, 26px) 0 0;
 }
 
 .panel-mask-icon {

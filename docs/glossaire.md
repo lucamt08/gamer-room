@@ -290,7 +290,7 @@ devient un disque doux. Le fond animé « Lucioles » en est fait. Voir
 
 ### Palette
 L'ensemble des couleurs de Gamer Room (fond, gouttes de lave, couleur principale, teinte du verre), au choix dans
-Paramètres → Apparence. *Code : [palettes.ts](../src/renderer/src/theme/palettes.ts)*
+Paramètres → Apparence. *Code : [palettes.ts](../src/shared/palettes.ts)*
 
 ### Verre (backdrop-filter)
 L'effet des fenêtres et des menus : ce qui est derrière (la lave) se voit à travers, flou et teinté. En CSS, c'est

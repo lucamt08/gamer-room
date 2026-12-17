@@ -8,6 +8,7 @@
 import { app, BrowserWindow, screen, shell } from 'electron'
 import { join } from 'node:path'
 import { getSettings } from './settings'
+import { paletteById } from '@shared/palettes'
 import * as wm from './windowManager'
 import { watchRenderer } from './rendererWatch'
 import { listenForFlashes } from './summonedWindows'
@@ -44,7 +45,7 @@ export function createHub(fullscreen = false): BrowserWindow {
     minHeight: 600,
     // Cachée tant que sa première image n'est pas dessinée (voir ready-to-show)
     show: false,
-    backgroundColor: '#0d0f14',
+    backgroundColor: paletteById(getSettings().palette).background,
     autoHideMenuBar: true,
     title: 'Gamer Room',
     webPreferences: {
