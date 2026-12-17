@@ -9,6 +9,7 @@
 
 import { useEffect, useState } from 'react'
 import type { Settings } from '@shared/types'
+import { DEFAULT_CLASSIC_BACKGROUND } from '@shared/backgrounds'
 import { applyPalette } from './theme'
 
 const STORAGE_KEY = 'look'
@@ -21,7 +22,7 @@ export interface Look {
   background: string
 }
 
-const DEFAULT_LOOK: Look = { style: 'classic', background: 'lava' }
+const DEFAULT_LOOK: Look = { style: 'classic', background: DEFAULT_CLASSIC_BACKGROUND }
 
 /** L'allure que donnent ces réglages. */
 export function lookOf(

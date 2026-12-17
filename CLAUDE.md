@@ -50,7 +50,7 @@ src/main/          Processus principal (Node). Un fichier = une responsabilité.
   social/            « Partie vocale » : identité, amis (code à 6 chiffres : inviteCode.ts), messages par Nostr, parties à
                      plusieurs (party.ts), fenêtre cachée de la voix (WebRTC), notification en jeu (partyToast.ts)
 src/preload/       contextBridge → window.api (fonctions IPC explicites uniquement)
-src/renderer/      Interface React : App.tsx, components/, input/ (clavier + manette), shelf3d/ (étagère three.js), floors/ (étages sous le carrousel), lava/ (fond animé au choix : lampe à lave, bulles, ondes, encre), theme/ (palettes)
+src/renderer/      Interface React : App.tsx, components/, input/ (clavier + manette), shelf3d/ (étagère three.js), floors/ (étages sous le carrousel), lava/ (fond animé au choix : lampe à lave, bulles, ondes, encre, aurore, cosmos, lucioles), theme/ (palettes)
 src/shared/        Types et règles communs au main et à l'interface (types.ts, ipc.ts, launch.ts, libraries.ts…)
 docs/              Doc pour les humains (VitePress) : fonctionnalites/, decisions/ (le « pourquoi »), glossaire.md
 scripts/docs-check.mjs  Pages de docs/ à relire pour des fichiers modifiés
@@ -326,11 +326,12 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   sur les 4 coins de la boîte (`quadWarp.ts`), jamais un fondu entre une boîte en perspective et une jaquette à plat
   (deux logos). Tout ce qui referme la fiche rend la boîte (`release`). Infos ouvre la fiche PAR-DESSUS
   l'avant-lancement ; B y ramène.
-- **Fond animé de la DA principale** (`lava/backgroundStyles.ts`, `docs/decisions/0031-…`) : un fond = seulement un
-  dessin (shader) ; couleurs, lancement, lueur et étagère restent dans `LavaRenderer.ts`, communs à tous. Un nouveau
-  dessin DOIT envahir l'écran quand `E` monte et finir au noir absolu quand `D` vaut 1 (`finish()` de
-  `shaderCommon.ts`). Dans le code, « lave » = le fond animé, quel qu'il soit. La DA d'origine est la DA principale ;
-  les trois autres sont secondaires, mais tout changement doit continuer d'y marcher.
+- **Fond animé de la DA principale** (`lava/backgroundStyles.ts`, liste : `shared/backgrounds.ts`,
+  `docs/decisions/0031-…`) : un fond = seulement un dessin (shader) ; couleurs, lancement, lueur et étagère restent
+  dans `LavaRenderer.ts`, communs à tous. Un nouveau dessin DOIT envahir l'écran quand `E` monte et finir au noir
+  absolu quand `D` vaut 1 (`finish()` de `shaderCommon.ts`). Jamais de variable `flat` dans un shader (mot réservé :
+  plus rien ne se dessine). Dans le code, « lave » = le fond animé, quel qu'il soit. La DA d'origine est la DA
+  principale ; les trois autres sont secondaires, mais tout changement doit continuer d'y marcher.
 - **DA de test** (`docs/fonctionnalites/da-cinema-et-pop.md`) : `AppConsole.tsx` sert à trois DA (`variant` :
   « Nouvelle DA », « Cinéma », « Pop ») : tout changement s'y vérifie dans les trois. Les styles d'une DA commencent
   toujours par `.da-<nom>`. Inspirées de menus de consoles, JAMAIS copiées : aucun logo, icône, police ni son

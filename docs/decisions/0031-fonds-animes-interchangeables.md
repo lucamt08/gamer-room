@@ -1,7 +1,7 @@
 # 0031. Plusieurs fonds animés au choix, un seul moteur
 
 - **Date :** 16/12/2026
-- **Statut :** Proposée (les fonds sont à l'essai : celui du départ reste la lampe à lave)
+- **Statut :** Acceptée (17/12/2026 : sept fonds gardés, celui du départ reste la lampe à lave)
 - **Qui :** Isaac, Luca
 
 ## Contexte
@@ -22,6 +22,12 @@ chaque dessin les mêmes informations (temps, énergie du lancement, dispersion,
 Le fond se choisit dans Paramètres → Apparence → « Fond animé » (réglage `classicBackground`). Quatre fonds pour
 commencer : Lampe à lave (inchangée, toujours celle du départ), Bulles, Ondes, Encre.
 
+**Mise à jour du 17/12/2026.** Isaac a trouvé les fonds pas assez beaux, et « Bulles » trop proche de la lampe à
+lave. « Ondes » et « Encre » ont été refaits, et trois fonds ajoutés : Aurore, Cosmos, Lucioles. La lampe à lave a
+été retirée un moment, puis Isaac l'a voulue de retour, à l'identique : il y a donc **sept fonds**. Leur liste est
+dans `shared/backgrounds.ts`, lue aussi par le processus principal (un fond inconnu dans `settings.json` est
+remplacé par celui du départ).
+
 ## Alternatives écartées
 
 - **Remplacer la lampe à lave par un autre fond** : impossible de comparer côte à côte, et pas de retour en arrière
@@ -39,7 +45,8 @@ commencer : Lampe à lave (inchangée, toujours celle du départ), Bulles, Ondes
 
 - ✅ Changer de fond ne change rien à l'animation de lancement ni à l'étagère : c'est réversible d'un clic.
 - ✅ Un nouveau fond = un fichier de dessin + une ligne dans `backgroundStyles.ts`.
-- ✅ « Ondes » et « Encre » demandent beaucoup moins de travail à la carte graphique que la lampe à lave.
+- ✅ Les nouveaux dessins (Ondes, Encre, Aurore, Cosmos, Lucioles) demandent 4 à 12 fois moins de travail à la
+  carte graphique que la cire en 3D (moins de 0,4 ms par image en 1920 × 1080, contre ~1,4 ms pour « Bulles »).
 - ⚠️ Un nouveau dessin DOIT respecter le contrat : envahir l'écran quand `E` monte, et finir au noir absolu quand
   `D` arrive à 1 (`finish()` de `shaderCommon.ts` s'occupe de l'extinction). Sinon le passage hub → rideau se voit.
 - ⚠️ La lumière doit rester douce : le fond passe derrière l'étagère et éclaire les cartes (trop fort = « discothèque »).
@@ -48,5 +55,6 @@ commencer : Lampe à lave (inchangée, toujours celle du départ), Bulles, Ondes
 ## Liens
 
 - Fichiers concernés : `src/renderer/src/lava/backgroundStyles.ts`, `shaderCommon.ts`, `wavesShader.ts`,
-  `inkShader.ts`, `lavaShader.ts`, `LavaRenderer.ts`, `src/renderer/src/theme/look.ts`
+  `inkShader.ts`, `auroraShader.ts`, `cosmosShader.ts`, `firefliesShader.ts`, `lavaShader.ts`, `LavaRenderer.ts`,
+  `src/shared/backgrounds.ts`, `src/renderer/src/theme/look.ts`
 - Page de la doc : [Apparence](../fonctionnalites/apparence.md#plusieurs-fonds-animes)

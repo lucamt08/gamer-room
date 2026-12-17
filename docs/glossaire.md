@@ -272,6 +272,11 @@ Une façon de dessiner de la 3D sans modèles : pour chaque pixel, on lance un r
 une formule qui donne la distance jusqu'à la forme la plus proche. Pratique pour des formes molles qui fusionnent,
 comme la lave. Voir [Apparence](./fonctionnalites/apparence.md).
 
+### Bokeh
+Les ronds de lumière flous qu'on voit sur une photo, derrière ce qui est net : une petite lumière lointaine
+devient un disque doux. Le fond animé « Lucioles » en est fait. Voir
+[Apparence](./fonctionnalites/apparence.md#plusieurs-fonds-animes).
+
 ### Palette
 L'ensemble des couleurs de Gamer Room (fond, gouttes de lave, couleur principale, teinte du verre), au choix dans
 Paramètres → Apparence. *Code : [palettes.ts](../src/renderer/src/theme/palettes.ts)*

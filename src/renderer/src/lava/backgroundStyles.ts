@@ -7,19 +7,22 @@
 // (voir shaderCommon.ts) et décide comment les montrer.
 //
 // Ajouter un fond :
-//  1. écrire son dessin (copier wavesShader.ts, le plus simple) ;
-//  2. l'ajouter ici ;
-//  3. ajouter son identifiant à `classicBackground` dans shared/types.ts ;
+//  1. écrire son dessin (copier auroraShader.ts ou firefliesShader.ts, les plus simples) ;
+//  2. ajouter son identifiant à `CLASSIC_BACKGROUNDS` dans shared/backgrounds.ts ;
+//  3. l'ajouter ici ;
 //  4. dessiner son petit aperçu dans theme/da-windows.css (classe « look-preview-classic-<id> »).
 
-import type { Settings } from '@shared/types'
+import { DEFAULT_CLASSIC_BACKGROUND, isClassicBackground, type ClassicBackground } from '@shared/backgrounds'
 import { LAVA_FRAGMENT, BUBBLES_FRAGMENT } from './lavaShader'
 import { WAVES_FRAGMENT } from './wavesShader'
 import { INK_FRAGMENT } from './inkShader'
+import { AURORA_FRAGMENT } from './auroraShader'
+import { COSMOS_FRAGMENT } from './cosmosShader'
+import { FIREFLIES_FRAGMENT } from './firefliesShader'
 
-export type BackgroundStyle = Settings['classicBackground']
+export type BackgroundStyle = ClassicBackground
 
-export const DEFAULT_BACKGROUND_STYLE: BackgroundStyle = 'lava'
+export const DEFAULT_BACKGROUND_STYLE: BackgroundStyle = DEFAULT_CLASSIC_BACKGROUND
 
 export const BACKGROUND_STYLES: { id: BackgroundStyle; label: string; hint: string; fragment: string }[] = [
   {
@@ -37,7 +40,7 @@ export const BACKGROUND_STYLES: { id: BackgroundStyle; label: string; hint: stri
   {
     id: 'waves',
     label: 'Ondes',
-    hint: 'Des rubans de lumière qui ondulent en travers de l’écran. Le plus léger pour la carte graphique.',
+    hint: 'Des rubans de fils de lumière qui ondulent et se tordent comme de la soie.',
     fragment: WAVES_FRAGMENT
   },
   {
@@ -45,12 +48,30 @@ export const BACKGROUND_STYLES: { id: BackgroundStyle; label: string; hint: stri
     label: 'Encre',
     hint: 'Des volutes de couleur qui se mélangent lentement, comme de l’encre dans l’eau.',
     fragment: INK_FRAGMENT
+  },
+  {
+    id: 'aurora',
+    label: 'Aurore',
+    hint: 'Des rideaux de lumière qui flottent dans un ciel étoilé, comme une aurore boréale.',
+    fragment: AURORA_FRAGMENT
+  },
+  {
+    id: 'cosmos',
+    label: 'Cosmos',
+    hint: 'Une nébuleuse et des étoiles vers lesquelles on avance. Au lancement d’un jeu : le saut dans l’espace.',
+    fragment: COSMOS_FRAGMENT
+  },
+  {
+    id: 'fireflies',
+    label: 'Lucioles',
+    hint: 'Des points de lumière qui flottent et montent doucement, plus ou moins flous. Le plus calme.',
+    fragment: FIREFLIES_FRAGMENT
   }
 ]
 
 /** Le fond qui porte cet identifiant (ou la lampe à lave si on ne le connaît pas : vieux réglage, faute de frappe). */
 export function backgroundStyle(id: string): BackgroundStyle {
-  return BACKGROUND_STYLES.find((style) => style.id === id)?.id ?? DEFAULT_BACKGROUND_STYLE
+  return isClassicBackground(id) ? id : DEFAULT_BACKGROUND_STYLE
 }
 
 export function fragmentOf(id: BackgroundStyle): string {

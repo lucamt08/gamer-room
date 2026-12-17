@@ -5,6 +5,7 @@
 import type { Settings } from '@shared/types'
 import { DEFAULT_SCROLL_SETTINGS } from '@shared/scroll'
 import { DEFAULT_LIBRARIES } from '@shared/libraries'
+import { DEFAULT_CLASSIC_BACKGROUND, isClassicBackground } from '@shared/backgrounds'
 import { readJson, writeJson } from './jsonStore'
 
 const FILE = 'settings.json'
@@ -28,7 +29,7 @@ export const DEFAULT_SETTINGS: Settings = {
   filmGrain: true, // DA d'origine : grain léger et coins assombris par-dessus la lave et l'étagère
   homeStyle: 'classic', // style du hub : 'classic' (DA d'origine), 'console', 'cinema' ou 'pop' (DA de test)
   homeAmbience: true, // DA « Cinéma » : nappe d'ambiance très douce sur l'accueil
-  classicBackground: 'lava', // fond animé de la DA principale : 'lava', 'bubbles', 'waves' ou 'ink'
+  classicBackground: DEFAULT_CLASSIC_BACKGROUND, // fond animé de la DA principale (liste : shared/backgrounds.ts)
   consoleBackground: 'gradient', // fond de la « Nouvelle DA » : 'gradient' ou 'dark'
   cinemaBackground: 'poster', // fond de la DA « Cinéma » : 'poster', 'blurred' ou 'dark'
   popBackground: 'dark', // fond de la DA « Pop » : 'dark', 'light' (blanc), 'color' ou 'gradient'
@@ -42,6 +43,9 @@ let cache: Settings | null = null
 export function getSettings(): Settings {
   if (!cache) {
     cache = { ...DEFAULT_SETTINGS, ...readJson<Partial<Settings>>(FILE, {}) }
+    // Un fond animé inconnu (fond retiré un jour, faute de frappe) : on prend celui du départ, sinon aucune carte
+    // ne serait choisie dans Paramètres → Apparence
+    if (!isClassicBackground(cache.classicBackground)) cache.classicBackground = DEFAULT_CLASSIC_BACKGROUND
   }
   return cache
 }

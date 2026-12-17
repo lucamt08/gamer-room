@@ -2,7 +2,8 @@
 
 **Mots-clés :** direction artistique, DA, thème, couleurs, palette, fond, lampe à lave, lave, gouttes, shader,
 raymarching, verre, flou, glass, blur, frosted, police, Outfit, boutons, animations, menus qui grandissent, ressort,
-fond animé, ralenti, fixe, performances, carte graphique, bulles, ondes, rubans, encre, fluide, changer de fond
+fond animé, ralenti, fixe, performances, carte graphique, bulles, ondes, rubans, fils, encre, fluide, aurore,
+aurore boréale, cosmos, étoiles, nébuleuse, espace, lucioles, bokeh, changer de fond
 
 **Fichiers :**
 [palettes.ts](../../src/renderer/src/theme/palettes.ts) ·
@@ -14,6 +15,10 @@ fond animé, ralenti, fixe, performances, carte graphique, bulles, ondes, rubans
 [shaderCommon.ts](../../src/renderer/src/lava/shaderCommon.ts) ·
 [wavesShader.ts](../../src/renderer/src/lava/wavesShader.ts) ·
 [inkShader.ts](../../src/renderer/src/lava/inkShader.ts) ·
+[auroraShader.ts](../../src/renderer/src/lava/auroraShader.ts) ·
+[cosmosShader.ts](../../src/renderer/src/lava/cosmosShader.ts) ·
+[firefliesShader.ts](../../src/renderer/src/lava/firefliesShader.ts) ·
+[backgrounds.ts](../../src/shared/backgrounds.ts) ·
 [look.ts](../../src/renderer/src/theme/look.ts) ·
 [coverColor.ts](../../src/renderer/src/lava/coverColor.ts) ·
 [lavaLink.ts](../../src/renderer/src/lava/lavaLink.ts) ·
@@ -73,8 +78,9 @@ lave en 3D**, des fenêtres et des menus en **verre** à travers lesquels on voi
     [Les DA « Cinéma » et « Pop »](./da-cinema-et-pop.md)). Le hub se recharge à l'enregistrement ;
   - la **palette** (Braise, Aurore, Ambre, Ardoise), visible tout de suite et gardée avec « Enregistrer » ;
   - avec la DA d'origine, le **fond animé**, en cartes avec un aperçu : « Lampe à lave » (celui du départ),
-    « Bulles », « Ondes » ou « Encre » (voir [Plusieurs fonds animés](#plusieurs-fonds-animes)). Visible tout de
-    suite, gardé avec « Enregistrer » (réglage `classicBackground`) ;
+    « Bulles », « Ondes », « Encre », « Aurore », « Cosmos » ou « Lucioles » (voir
+    [Plusieurs fonds animés](#plusieurs-fonds-animes)). Visible tout de suite, gardé avec « Enregistrer »
+    (réglage `classicBackground`) ;
   - le **mouvement du fond** : Animé, Ralenti, ou Fixe (une image immobile, pour les PC moins puissants). Dans la
     DA « Cinéma », ce réglage règle les poussières de lumière ;
   - avec la DA d'origine, une case **Grain** (cochée au départ) : un grain très léger et des coins d'écran un peu
@@ -93,10 +99,14 @@ lave en 3D**, des fenêtres et des menus en **verre** à travers lesquels on voi
 | [LavaBackground.tsx](../../src/renderer/src/lava/LavaBackground.tsx) | Le composant React du fond : reçoit le jeu choisi (teinte) et le lancement |
 | [LavaRenderer.ts](../../src/renderer/src/lava/LavaRenderer.ts) | La boucle d'animation (WebGL2) : tout glisse en douceur, arrêt quand le hub n'est pas à l'écran |
 | [lavaShader.ts](../../src/renderer/src/lava/lavaShader.ts) | Le dessin de la lave, exécuté par la carte graphique pour chaque pixel (et sa version « Bulles », sans les amas) |
+| [backgrounds.ts](../../src/shared/backgrounds.ts) | Les identifiants des fonds animés et celui du départ (lus aussi par le processus principal, qui remplace un fond inconnu par celui du départ) |
 | [backgroundStyles.ts](../../src/renderer/src/lava/backgroundStyles.ts) | **La liste des fonds animés** : nom, phrase d'explication, dessin |
 | [shaderCommon.ts](../../src/renderer/src/lava/shaderCommon.ts) | Ce que les nouveaux dessins ont en commun : les informations reçues, la palette, la lueur de la carte, la finition |
-| [wavesShader.ts](../../src/renderer/src/lava/wavesShader.ts) | Le dessin « Ondes » : des rubans de lumière qui ondulent |
-| [inkShader.ts](../../src/renderer/src/lava/inkShader.ts) | Le dessin « Encre » : des volutes qui se mélangent |
+| [wavesShader.ts](../../src/renderer/src/lava/wavesShader.ts) | Le dessin « Ondes » : des rubans faits de fils de lumière qui ondulent |
+| [inkShader.ts](../../src/renderer/src/lava/inkShader.ts) | Le dessin « Encre » : des volutes en relief qui se mélangent |
+| [auroraShader.ts](../../src/renderer/src/lava/auroraShader.ts) | Le dessin « Aurore » : des rideaux de lumière dans un ciel étoilé |
+| [cosmosShader.ts](../../src/renderer/src/lava/cosmosShader.ts) | Le dessin « Cosmos » : une nébuleuse et des étoiles qui approchent |
+| [firefliesShader.ts](../../src/renderer/src/lava/firefliesShader.ts) | Le dessin « Lucioles » : des points de lumière flous qui flottent |
 | [look.ts](../../src/renderer/src/theme/look.ts) | Retient le fond choisi et prévient le rideau (une autre fenêtre) |
 | [coverColor.ts](../../src/renderer/src/lava/coverColor.ts) | La couleur dominante d'une jaquette (pour teinter la lave) |
 | [lavaLink.ts](../../src/renderer/src/lava/lavaLink.ts) | Le lien avec l'étagère : la lave lui donne une petite photo d'elle-même et son horloge, l'étagère lui dit où est la carte du jeu choisi |
@@ -112,8 +122,17 @@ un dans Paramètres → Apparence → « Fond animé ».
 | --- | --- | --- |
 | **Lampe à lave** | Des gouttes de cire montent d'un amas en bas vers un amas en haut | Le fond d'origine |
 | **Bulles** | La même cire, sans les deux amas : 8 gouttes entrent par le bas et sortent par le haut | Les amas occupaient toujours le haut et le bas de l'écran |
-| **Ondes** | 6 rubans de lumière qui ondulent en travers de l'écran et se tordent comme de la soie | Une autre idée du « fluide », très légère pour la carte graphique |
-| **Encre** | Des volutes de couleur qui se mélangent, comme de l'encre dans l'eau | Un fluide sans aucune forme posée quelque part |
+| **Ondes** | 5 rubans en travers de l'écran, chacun fait de 14 fils de lumière très fins, qui ondulent et se tordent comme de la soie. Ceux du fond sont plus pâles et plus flous | Une autre idée du « fluide », très légère pour la carte graphique |
+| **Encre** | Des volutes de couleur qui se mélangent, comme de l'encre dans l'eau, avec du relief : une lumière les éclaire de biais | Un fluide sans aucune forme posée quelque part |
+| **Aurore** | Des rideaux de lumière qui ondulent dans le haut de l'écran, comme une aurore boréale : des rayons montent de leur bord, sur un ciel où scintillent des étoiles | De la lumière qui bouge, sans aucune forme solide |
+| **Cosmos** | Une nébuleuse qui tourne lentement et des étoiles vers lesquelles on avance. Au lancement d'un jeu, les étoiles s'étirent en traits : le saut dans l'espace | De la profondeur, et le lancement le plus spectaculaire |
+| **Lucioles** | Des points de lumière plus ou moins flous ([bokeh](../glossaire.md#bokeh)) qui flottent et montent doucement, en petits groupes | Le plus calme, et le plus léger pour la carte graphique |
+
+L'histoire : le 17/12/2026, Isaac a trouvé que les fonds manquaient de qualité, et que la lampe à lave et « Bulles »
+se ressemblaient trop. « Ondes » et « Encre » ont été refaits (avant : de simples rubans flous et une encre plate),
+« Bulles » a reçu un reflet doux sur la cire, et trois fonds sont arrivés : Aurore, Cosmos et Lucioles. La lampe à
+lave a failli être retirée, puis Isaac l'a gardée telle quelle : c'est le fond d'origine, et toujours celui du
+départ.
 
 **Le principe : un fond = seulement un dessin.** Tout ce qui fait « vivre » le fond est commun et reste dans
 `LavaRenderer.ts` : les couleurs de la palette, la teinte du jeu choisi, la lueur derrière sa carte, l'embrasement
@@ -132,9 +151,11 @@ mêmes informations et décide comment les montrer :
 C'est pour ça que l'animation de lancement marche avec n'importe quel fond, et qu'on peut revenir à la lampe à lave
 d'un clic : rien d'autre ne change (voir [la fiche 0031](../decisions/0031-fonds-animes-interchangeables.md)).
 
-**Ajouter un fond** : écrire son dessin (copier `wavesShader.ts`, le plus simple, qui commence par `SHADER_HEAD` et
-finit par `finish()`), l'ajouter à la liste de `backgroundStyles.ts`, ajouter son identifiant à `classicBackground`
-dans `shared/types.ts`, et dessiner son petit aperçu dans `theme/da-windows.css` (classe `look-preview-classic-<id>`).
+**Ajouter un fond** : écrire son dessin (copier `auroraShader.ts` ou `firefliesShader.ts`, les plus simples, qui
+commencent par `SHADER_HEAD` et finissent par `finish()`), ajouter son identifiant à `CLASSIC_BACKGROUNDS` dans
+`shared/backgrounds.ts`, l'ajouter à la liste de `backgroundStyles.ts`, et dessiner son petit aperçu dans
+`theme/da-windows.css` (classe `look-preview-classic-<id>`). Puis le regarder au repos, au lancement (`E` à 1 : il
+doit envahir l'écran) et à la fin du lancement (`D` à 1 : noir absolu).
 
 **Le rideau suit.** Le rideau est une autre fenêtre : il apprend le fond choisi comme il apprend la DA et la palette,
 par `theme/look.ts` (le fond est noté dans le `localStorage`). Le hub et le rideau ont donc toujours le même dessin.
@@ -209,6 +230,12 @@ l'animation pour se fermer.
   fenêtre des paramètres attend d'avoir tout lu avant de s'ouvrir. Sinon la fenêtre s'ouvre petite puis grandit
   d'un coup, ce qui fait « pas fini ». Le [robot testeur](../robot-testeur.md) le vérifie (`robot.mjs menus`).
 
+- **`flat` est un mot réservé** dans les shaders (GLSL ES 3.0) : une variable qui s'appelle ainsi empêche tout le
+  dessin de se compiler (le fond ne s'affiche pas). Même chose pour `smooth` et `centroid`. Dans « Ondes », la
+  variable a été appelée `face`.
+- **Un dessin fait de cases** (les étoiles d'« Aurore » et « Cosmos », les lucioles) : chaque case ne dessine que
+  son point. Sa lueur ne doit jamais dépasser sa case, sinon elle est coupée net au bord, en ligne droite. Chaque
+  luciole est donc posée loin du bord de sa case, halo compris (`at` dans `firefliesShader.ts`).
 - **Les couleurs de lave doivent être vives** : ce sont elles qui éclairent tout l'écran (et, à travers le verre,
   les fenêtres). Une couleur sombre ou grise donne une lave terne.
 - **Ne jamais écrire une couleur en dur** dans `styles.css` ou un composant. Il faut utiliser `var(--accent)`,
