@@ -2,6 +2,7 @@
 // choisie (chaque DA a ses propres fonds ; pour la DA d'origine, son fond animé : lampe à lave, ondes…), la palette de
 // couleurs, et le mouvement du fond (fond animé de la DA d'origine, avec sa case « Grain » ; poussières de lumière
 // de la DA Cinéma).
+// DA d'origine : aussi ses « versions au choix » (forme des fenêtres, allure du menu en jeu : theme/da-classic.css).
 // La palette et le fond s'appliquent tout de suite pour les voir en vrai ; ils ne sont gardés qu'avec
 // « Enregistrer » (sinon SettingsPanel remet les anciens en se fermant).
 import type { Settings } from '@shared/types'
@@ -32,6 +33,33 @@ const STYLES: { id: Settings['homeStyle']; label: string; hint: string }[] = [
     id: 'pop',
     label: 'Pop (test)',
     hint: 'Un fond uni, de grandes tuiles carrées, une barre de boutons ronds, des petits sons clairs.'
+  }
+]
+
+/**
+ * DA principale : les réglages qui ont deux versions (choisies dans la maquette de la DA, le « + »). La première
+ * est celle du départ. Leur allure : theme/da-classic.css (classes « dav-… » posées par theme/look.ts).
+ */
+const VERSIONS: {
+  key: 'classicWindowForm' | 'classicOverlayLayout'
+  title: string
+  choices: { id: string; label: string; hint: string }[]
+}[] = [
+  {
+    key: 'classicWindowForm',
+    title: 'Forme des fenêtres',
+    choices: [
+      { id: 'side', label: 'Volet sur le côté', hint: 'La fenêtre arrive par la droite et prend toute la hauteur.' },
+      { id: 'full', label: 'Plein écran', hint: 'La fenêtre prend tout l’écran, comme les réglages d’une console.' }
+    ]
+  },
+  {
+    key: 'classicOverlayLayout',
+    title: 'Menu en jeu',
+    choices: [
+      { id: 'words', label: 'Grosses lettres', hint: 'Pas de panneau : de grands mots sur un dégradé sombre.' },
+      { id: 'rail', label: 'Rail d’icônes', hint: 'Une colonne d’icônes rondes à gauche ; celle choisie déplie son nom.' }
+    ]
   }
 ]
 
@@ -176,6 +204,36 @@ export default function AppearanceSettings({ settings, onChange }: Props) {
           </button>
         ))}
       </div>
+
+      {/* DA principale : ses versions au choix */}
+      {homeStyle === 'classic' && (
+        <>
+          <h3 className="form-section">Versions au choix</h3>
+          {VERSIONS.map((version) => {
+            const value = settings[version.key]
+            return (
+              <div key={version.key} className="version-row">
+                <span className="version-title">{version.title}</span>
+                <div className="tabs" role="radiogroup" aria-label={version.title}>
+                  {version.choices.map((choice) => (
+                    <button
+                      key={choice.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={value === choice.id}
+                      className={`tab${value === choice.id ? ' tab-active' : ''}`}
+                      onClick={() => onChange({ [version.key]: choice.id } as Partial<Settings>)}
+                    >
+                      {choice.label}
+                    </button>
+                  ))}
+                </div>
+                <span className="hint">{version.choices.find((c) => c.id === value)?.hint}</span>
+              </div>
+            )
+          })}
+        </>
+      )}
 
       {motionTitle && (
         <>

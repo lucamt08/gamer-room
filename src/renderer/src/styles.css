@@ -1787,6 +1787,10 @@ html.overlay-window body {
 .game-overlay-volume input[type='range'] {
   min-width: 0;
 }
+/* (le mot « Volume » : seulement dans les versions « Grosses lettres » et « Rail d'icônes », da-classic.css) */
+.game-overlay-volume-label {
+  display: none;
+}
 .game-overlay-volume.muted input[type='range'] {
   opacity: 0.4;
 }

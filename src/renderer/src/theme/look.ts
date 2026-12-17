@@ -1,6 +1,9 @@
 // L'« allure » du hub : quelle DA est choisie (Paramètres → Apparence → Style du hub) et quel fond pour cette DA.
 //  - Elle est posée en classes sur <html> : « da-pop », « bg-light »… Tous les styles d'une DA sont écrits sous sa
-//    classe (cinema/cinema.css, pop/pop.css, theme/da-windows.css, theme/da-surfaces.css, theme/da-curtain.css).
+//    classe (cinema/cinema.css, pop/pop.css, theme/da-windows.css, theme/da-surfaces.css, theme/da-curtain.css,
+//    theme/da-classic.css pour la DA principale).
+//  - La DA principale a aussi deux « versions au choix » (Paramètres → Apparence) : la forme des fenêtres et
+//    l'allure du menu en jeu. Elles sont posées pareil, en classes « dav-… » (« dav-win-side », « dav-ov-rail »…).
 //  - Elle est retenue dans le localStorage, comme la palette (theme.ts) : au démarrage elle est appliquée tout de
 //    suite, sans attendre settings.json.
 //  - Le RIDEAU (CurtainApp.tsx) est une autre fenêtre de la même appli, qui ne se recharge jamais : il est prévenu
@@ -20,13 +23,26 @@ export interface Look {
   style: Settings['homeStyle']
   /** Le fond choisi pour cette DA (ex. 'light' pour Pop ; pour la DA d'origine, son fond animé : 'lava', 'waves'…). */
   background: string
+  /** DA principale : la forme des fenêtres ('side' = volet à droite, 'full' = plein écran). Absent pour les autres. */
+  windowForm?: Settings['classicWindowForm']
+  /** DA principale : le menu en jeu ('words' = grands mots, 'rail' = rail d'icônes). Absent pour les autres. */
+  overlayLayout?: Settings['classicOverlayLayout']
 }
 
-const DEFAULT_LOOK: Look = { style: 'classic', background: DEFAULT_CLASSIC_BACKGROUND }
+const DEFAULT_LOOK: Look = { style: 'classic', background: DEFAULT_CLASSIC_BACKGROUND, windowForm: 'side', overlayLayout: 'words' }
 
 /** L'allure que donnent ces réglages. */
 export function lookOf(
-  settings: Pick<Settings, 'homeStyle' | 'classicBackground' | 'consoleBackground' | 'cinemaBackground' | 'popBackground'>
+  settings: Pick<
+    Settings,
+    | 'homeStyle'
+    | 'classicBackground'
+    | 'classicWindowForm'
+    | 'classicOverlayLayout'
+    | 'consoleBackground'
+    | 'cinemaBackground'
+    | 'popBackground'
+  >
 ): Look {
   switch (settings.homeStyle) {
     case 'console':
@@ -36,14 +52,26 @@ export function lookOf(
     case 'pop':
       return { style: 'pop', background: settings.popBackground }
     default:
-      return { style: 'classic', background: settings.classicBackground }
+      return {
+        style: 'classic',
+        background: settings.classicBackground,
+        windowForm: settings.classicWindowForm ?? 'side',
+        overlayLayout: settings.classicOverlayLayout ?? 'words'
+      }
   }
 }
 
 function readStored(): Look {
   try {
     const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null') as Partial<Look> | null
-    if (stored && typeof stored.style === 'string') return { style: stored.style, background: String(stored.background ?? '') }
+    if (stored && typeof stored.style === 'string') {
+      const look: Look = { style: stored.style, background: String(stored.background ?? '') }
+      if (stored.style === 'classic') {
+        look.windowForm = stored.windowForm === 'full' ? 'full' : 'side'
+        look.overlayLayout = stored.overlayLayout === 'rail' ? 'rail' : 'words'
+      }
+      return look
+    }
   } catch {
     // (rien de retenu, ou illisible : la DA d'origine en attendant settings.json)
   }
@@ -65,14 +93,23 @@ function writeClasses(look: Look): void {
   if (!FOLLOWS_LOOK) return
   const root = document.documentElement
   for (const name of Array.from(root.classList)) {
-    if (name.startsWith('da-') || name.startsWith('bg-')) root.classList.remove(name)
+    if (name.startsWith('da-') || name.startsWith('bg-') || name.startsWith('dav-')) root.classList.remove(name)
   }
   root.classList.add(`da-${look.style}`)
   if (look.background) root.classList.add(`bg-${look.background}`)
+  if (look.windowForm) root.classList.add(`dav-win-${look.windowForm}`)
+  if (look.overlayLayout) root.classList.add(`dav-ov-${look.overlayLayout}`)
 }
 
 function setCurrent(look: Look): void {
-  if (look.style === current.style && look.background === current.background) return
+  if (
+    look.style === current.style &&
+    look.background === current.background &&
+    look.windowForm === current.windowForm &&
+    look.overlayLayout === current.overlayLayout
+  ) {
+    return
+  }
   current = look
   writeClasses(look)
   listeners.forEach((listener) => listener(look))

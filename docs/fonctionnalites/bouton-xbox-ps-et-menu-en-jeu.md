@@ -33,6 +33,18 @@ et **figé** pendant que le menu est ouvert. Le menu suit l'[apparence](./appare
 **verre** flottant (il floute l'image du jeu derrière lui), des icônes dans des bulles, et le choix sélectionné mis en
 avant aux couleurs de la palette.
 
+Dans la **DA principale**, le menu a l'allure choisie dans la maquette, en deux versions au choix (Paramètres →
+Apparence → Versions au choix → « Menu en jeu ») ; les deux sont à **gauche**, sans panneau, sur un dégradé sombre :
+
+- **Grosses lettres** (au départ) : le nom du jeu en petites capitales, puis les choix en **grands mots** pâles ;
+  celui choisi s'allume, avance un peu, et une barre de la couleur de la palette le désigne. Le nom de la sortie du
+  son est écrit en petit à côté de « Sortie du son » ; la liste des sorties garde une coche devant celle utilisée.
+- **Rail d'icônes** : une colonne de **ronds** avec une icône ; seul le rond choisi déplie son nom dans une bulle
+  (et sa jauge, pour « Volume »). La jaquette et le nom du jeu sont en bas à gauche. La liste des sorties du son et
+  « Es-tu sûr ? » reviennent en liste normale, sur une plaque de verre (des icônes seules seraient à deviner).
+
+La page **Partie vocale** garde son panneau de verre, à gauche (trop de choses pour de grands mots).
+
 La ligne **Partie vocale** ouvre, dans ce même panneau, la page des amis et de la partie vocale (inviter,
 rejoindre, couper son micro, ajouter un ami…) : voir [Amis et partie vocale](./amis-et-partie-vocale.md). Si une
 invitation attend, l'appui long ouvre directement cette page.
@@ -94,6 +106,12 @@ calmait lentement : ça traînait ~4 s.
 - **Il suit la DA choisie** (Cinéma : sobre, choix clair ; Pop : plein, cadre de couleur ; sinon le verre d'origine) :
   sa fenêtre reçoit les mêmes classes que le hub (`theme/look.ts`), et
   [da-surfaces.css](../../src/renderer/src/theme/da-surfaces.css) l'habille. Voir [Les DA Cinéma et Pop](./da-cinema-et-pop.md).
+  Dans la DA principale, ses deux versions sont dans [da-classic.css](../../src/renderer/src/theme/da-classic.css)
+  (classes `dav-ov-words` / `dav-ov-rail`, voir [Apparence](./apparence.md#la-da-de-la-maquette)). Le panneau y
+  prend **tout l'écran** sans fond (seuls ses éléments attrapent la souris : un clic ailleurs tombe sur le fond, qui
+  referme le menu) : sinon l'horloge, posée en haut à droite de l'écran, sauterait pendant le glissement (un élément
+  qui bouge par `transform` devient le repère de ce qui est placé dedans). Les durées du glissement (depuis la gauche)
+  sont les mêmes qu'avant : le main attend `EXIT_MS`.
 
 ### « Quitter le jeu » (`quitGameFromMenu`)
 
