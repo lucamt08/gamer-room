@@ -132,8 +132,10 @@ export function BackdropPage({ settings, update }: SettingsContext) {
         ))}
       </div>
       <p className="hint">
-        {BACKDROPS.find((b) => b.id === hubBackdrop)?.hint} Quand tu fais défiler les jeux, le fond se met en retrait
-        (il s’assombrit), et le nouveau jeu n’arrive qu’une fois arrêté : pas de clignotement.
+        {BACKDROPS.find((b) => b.id === hubBackdrop)?.hint}{' '}
+        {hubBackdrop === 'motion'
+          ? 'Quand tu fais défiler les jeux, il reste tel quel : seules ses couleurs glissent vers celles du nouveau jeu.'
+          : 'Quand tu fais défiler les jeux, l’image se met en retrait (elle s’assombrit), et le nouveau jeu n’arrive qu’une fois arrêté : pas de clignotement.'}
       </p>
     </>
   )

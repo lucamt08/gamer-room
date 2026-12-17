@@ -3,10 +3,11 @@
 //  - « Bande-annonce » : sa grande image, puis après 3 s sa bande-annonce Steam, sans le son ;
 //  - « Image du jeu » : sa grande image, fixe ;
 //  - « Jaquette floutée » : sa jaquette, agrandie et floue (marche pour tous les jeux).
-// (« Fond animé » : pas d'image, c'est la lave, aux couleurs du jeu : lava/LavaBackground.tsx. Seul le retrait se fait
-// ici.) Un jeu sans grande image : sa jaquette floutée.
+// (« Fond animé » : pas d'image, c'est la lave, aux couleurs du jeu : lava/LavaBackground.tsx. Lui ne se met PAS en
+// retrait pendant le défilement : il reste tel quel, seules ses couleurs glissent vers celles du nouveau jeu, choix
+// d'Isaac.) Un jeu sans grande image : sa jaquette floutée.
 //
-// SANS CLIGNOTEMENT quand on fait défiler les jeux : le fond se met en retrait (il s'assombrit) pendant qu'on défile,
+// SANS CLIGNOTEMENT quand on fait défiler les jeux : l'image se met en retrait (elle s'assombrit) pendant qu'on défile,
 // et l'image du nouveau jeu n'arrive qu'une fois arrêté (SETTLE_MS sans bouger). Chaque nouvelle image s'empile
 // au-dessus de l'ancienne en fondu ; celles d'en dessous ne sont retirées qu'une fois cachées (et ce qu'elles
 // chargeaient est arrêté : image animée, bande-annonce). Repris de la maquette (maquettes/carrousel-fond).
@@ -104,31 +105,18 @@ export default function HubBackdrop({ mode, game, shown, active, onCoveringChang
   const [ready, setReady] = useState(false)
   const gameId = game?.id
   const cover = game ? coverUrl(game) : null
-  /** Le jeu dont le fond animé a les couleurs (retrait seulement quand il change). */
-  const shownGame = useRef<string | undefined>(undefined)
-
   // Nouveau jeu (ou autre fond choisi) : retrait, puis, une fois arrêté, l'image du jeu en fondu
   useEffect(() => {
     const layers = layersRef.current
     if (!layers) return
+    // Fond animé (ou pas de jeu) : pas d'image, et pas de retrait : le fond reste tel quel pendant qu'on défile
     if (mode === 'motion' || !gameId) {
       commitId.current++
       for (const layer of Array.from(layers.children)) dropLayer(layer)
       setReady(false)
       setDim(false)
-      if (!gameId || !shownGame.current) {
-        shownGame.current = gameId
-        return
-      }
-      // Fond animé : il se met aussi en retrait pendant qu'on défile, et revient une fois arrêté, aux couleurs du
-      // nouveau jeu (qui glissent pendant ce temps, LavaBackground.tsx)
-      if (shownGame.current === gameId) return
-      shownGame.current = gameId
-      setDim(true)
-      const timer = window.setTimeout(() => setDim(false), SETTLE_MS)
-      return () => window.clearTimeout(timer)
+      return
     }
-    shownGame.current = gameId
     // (rien d'affiché encore, au démarrage : l'image tout de suite)
     const first = layers.childElementCount === 0
     if (!first) setDim(true)

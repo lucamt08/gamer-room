@@ -322,8 +322,9 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   la priorité du bouton Xbox / PS, le suivi hors appli, les jaquettes). Nouveau réglage = une ligne `SettingsItem`
   (`settingsItems.tsx`) dans sa rubrique ; B recule d'un cran ; les boutons passent d'abord par la fenêtre (`actionRef`).
 - **Fond derrière le carrousel** (`HubBackdrop.tsx`, `carrousel-et-fond.md`, `docs/decisions/0039-…`) : en défilant,
-  TOUJOURS le retrait (l'image ne change qu'à l'arrêt, sinon tout clignote) ; lave en pause seulement après le fondu
-  de l'image, et elle repart dès que l'image s'efface. Image fixe = fixe (caméra qui glisse refusée par Isaac).
+  TOUJOURS le retrait pour une image (elle ne change qu'à l'arrêt, sinon tout clignote), JAMAIS pour le fond animé
+  (il reste tel quel, ses couleurs glissent) ; lave en pause seulement après le fondu de l'image, et elle repart dès
+  que l'image s'efface. Image fixe = fixe (caméra qui glisse refusée par Isaac).
 - **Étages du hub** (`floors/`, `docs/fonctionnalites/etages-du-hub.md`) : leur contenu vient des sections
   (`home/sections.ts`, une seule liste pour les deux accueils) ; seul le carrousel remonte (jamais la lave) ; pas de
   `backdrop-filter` sur les tuiles. Jamais deux fichiers au même nom à la casse près (Windows les confond).

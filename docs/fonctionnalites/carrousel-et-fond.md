@@ -39,9 +39,10 @@ Tout se règle dans **Paramètres → Apparence** (seulement avec le style « Ga
 
 - Hors du milieu, le carrousel est plus petit et laisse voir le fond. Les infos du jeu (son **logo** quand il en a
   un, ses boutons Jouer / Infos / Modifier / Jaquette) se placent à côté.
-- **En faisant défiler les jeux, rien ne clignote** : le fond **se met en retrait** (il s'assombrit), et l'image du
-  nouveau jeu n'arrive qu'une fois qu'on s'est arrêté dessus, en fondu. C'est vrai pour tous les choix, sans
-  réglage. Avec le fond animé, ses couleurs glissent doucement vers celles du nouveau jeu.
+- **En faisant défiler les jeux, rien ne clignote** : l'image du jeu **se met en retrait** (elle s'assombrit), et
+  celle du nouveau jeu n'arrive qu'une fois qu'on s'est arrêté dessus, en fondu. C'est vrai pour tous les choix avec
+  une image, sans réglage. Le **fond animé**, lui, reste tel quel (pas de retrait) : seules ses couleurs glissent
+  doucement vers celles du nouveau jeu.
 - Les cartes prennent la **lumière** du fond : celle de la lave, ou celle de l'image du jeu.
 - Au **lancement** d'un jeu, l'image s'efface et la lave prend la suite comme d'habitude (elle s'embrase puis finit
   au noir). Au retour au hub, l'image revient en fondu.
@@ -102,8 +103,9 @@ sont calculées qu'une fois arrêté sur un jeu (450 ms). Sans jeu choisi, ce so
 
 - **Pas de caméra qui glisse sur l'image fixe** : essayée dans la maquette, refusée par Isaac (ce n'est pas une vraie
   animation). Les vraies images animées viennent de SteamGridDB, il faut donc la clé SteamGridDB.
-- **Pendant le défilement, pas de choix** : c'est toujours le retrait. Changer l'image à chaque jeu faisait clignoter
-  tout l'écran (voir la [fiche 0039](../decisions/0039-fond-du-hub-en-retrait.md)).
+- **Pendant le défilement, pas de choix** : une image se met toujours en retrait. Changer l'image à chaque jeu
+  faisait clignoter tout l'écran (voir la [fiche 0039](../decisions/0039-fond-du-hub-en-retrait.md)). Le fond animé,
+  lui, ne se met **jamais** en retrait : il n'a pas d'image qui change, il prenait du recul pour rien (choix d'Isaac).
 - La lave n'est mise en pause qu'**une fois le fondu de l'image fini**, et elle repart **dès** que l'image commence
   à s'effacer : sinon on verrait une lave figée.
 - Une fenêtre d'essai qui n'a pas la main (pilotée par le protocole DevTools) a sa lave en pause : c'est voulu (le hub

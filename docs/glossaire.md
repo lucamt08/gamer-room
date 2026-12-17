@@ -77,7 +77,7 @@ de SteamGridDB. Gamer Room peut la mettre derrière le carrousel. Voir
 [animatedHero.ts](../src/main/animatedHero.ts)*
 
 ### Retrait (du fond)
-Quand on fait défiler les jeux, le fond derrière le carrousel s'assombrit un peu et attend : l'image du nouveau jeu
+Quand on fait défiler les jeux, l'image derrière le carrousel s'assombrit un peu et attend : l'image du nouveau jeu
 n'arrive qu'une fois qu'on s'est arrêté. Ça évite que tout l'écran clignote. *Code :
 [HubBackdrop.tsx](../src/renderer/src/components/HubBackdrop.tsx)*
 

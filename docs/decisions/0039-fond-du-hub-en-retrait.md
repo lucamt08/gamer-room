@@ -15,8 +15,10 @@ change de jeu. Une maquette (`maquettes/carrousel-fond`) a comparé plusieurs fa
 
 - Derrière le carrousel, au choix : image animée (SteamGridDB), bande-annonce (Steam, muette, après 3 s), grande image
   fixe, jaquette floutée, ou le fond animé de l'appli, qui prend alors **les couleurs du jeu choisi**.
-- **Pendant le défilement, pas de choix** : le fond se met toujours **en retrait** (il s'assombrit), et l'image du
+- **Pendant le défilement, pas de choix** : une image se met toujours **en retrait** (elle s'assombrit), et celle du
   nouveau jeu n'arrive qu'une fois arrêté (450 ms sans bouger), en fondu par-dessus l'ancienne.
+- Le **fond animé** ne se met pas en retrait : il reste tel quel pendant le défilement, seules ses couleurs glissent
+  vers celles du nouveau jeu.
 - Sous une image, la lave est en pause ; elle reprend la main au lancement d'un jeu, comme avant.
 
 ## Alternatives écartées
@@ -25,6 +27,8 @@ change de jeu. Une maquette (`maquettes/carrousel-fond`) a comparé plusieurs fa
 - **Une caméra qui glisse sur l'image fixe** (essayée dans la maquette) : refusée par Isaac, « ce n'est pas une vraie
   animation ». D'où les vraies images animées de SteamGridDB, et une image fixe qui reste fixe.
 - **Choisir l'effet de défilement** (flou, glissement, retrait…) : Isaac a préféré un seul comportement, le retrait.
+- **Le retrait aussi pour le fond animé** (essayé le premier soir) : refusé par Isaac. Rien n'y clignote, il
+  s'assombrissait et prenait du recul à chaque jeu pour rien.
 - **Teinter seulement la lave d'une couleur moyenne de la jaquette** : trop faible, et la moyenne d'une jaquette est
   souvent un gris. Le fond prend les 4 couleurs principales de la jaquette, avec la luminosité de la palette (il reste
   lisible).
