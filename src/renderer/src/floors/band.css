@@ -1,0 +1,310 @@
+/* Le BANDEAU du hub (HubBand.tsx) : en haut à droite, dans la barre du haut. Le haut de la croix du hub.
+   Couleurs : celles de la palette (--accent, --accent-2, --glass-rgb, --text, --muted), comme partout ; blanc et noir
+   transparents seulement pour les reflets, les anneaux et les ombres (comme les étages, floors.css).
+   Mouvement : les courbes « ressort » des étages (--floor-ease…, définies en haut de floors.css). */
+
+.hub-band {
+  display: flex;
+  align-items: center;
+  gap: 0.6vh;
+  opacity: 0.78;
+  transition:
+    opacity 0.45s var(--ease-soft),
+    transform 0.7s var(--floor-ease);
+}
+.hub-band.is-awake {
+  opacity: 1;
+  transform: translateY(0.6vh);
+}
+/* Dans les étages (on est descendu), le bandeau s'efface : on regarde en bas */
+.app.floors-open .hub-band {
+  opacity: 0;
+  transform: translateY(-1vh);
+  pointer-events: none;
+}
+
+/* Un tiroir ouvert passe DEVANT les onglets des bibliothèques (qui sont juste sous la barre du haut, au même étage
+   qu'elle et plus loin dans la page : sans ça, ils le recouvraient) */
+.topbar:has(.band-slot.is-open) {
+  z-index: 6;
+}
+
+.band-slot {
+  position: relative;
+}
+/* (le tiroir ouvert passe devant les cases voisines) */
+.band-slot.is-open {
+  z-index: 2;
+}
+
+/* Une case : l'icône, et son nom qui se déplie (grille 0fr → 1fr : la case s'élargit d'un seul mouvement) */
+.band-pill {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 4.8vh;
+  padding: 0 1.3vh;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 1.6vh;
+  cursor: pointer;
+  outline: none;
+  transition:
+    transform 0.45s var(--ease-soft),
+    background-color 0.35s var(--ease-soft),
+    border-color 0.35s var(--ease-soft),
+    box-shadow 0.45s var(--ease-soft),
+    color 0.3s var(--ease-soft);
+}
+.band-pill:hover {
+  color: var(--text);
+  background-color: rgba(var(--glass-rgb), 0.45);
+  border-color: rgba(255, 255, 255, 0.1);
+}
+.band-icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+.band-icon .floor-icon {
+  width: 2.5vh;
+  height: 2.5vh;
+}
+/* Du neuf (un ami en ligne, une invitation) : un point de la palette sur l'icône, quand le nom est plié */
+.band-dot {
+  position: absolute;
+  top: -0.2vh;
+  right: -0.3vh;
+  width: 0.9vh;
+  height: 0.9vh;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  box-shadow: 0 0 0.8vh rgba(var(--accent-rgb), 0.8);
+  transition: opacity 0.3s var(--ease-soft);
+}
+.band-label {
+  display: grid;
+  grid-template-columns: 1fr;
+  transition: grid-template-columns 0.55s var(--floor-ease);
+}
+.band-label-inner {
+  display: flex;
+  align-items: center;
+  gap: 0.8vh;
+  min-width: 0;
+  overflow: hidden;
+  padding-left: 0.9vh;
+  white-space: nowrap;
+  transition: opacity 0.35s var(--ease-soft) 0.08s;
+}
+/* À la manette, au repos : seulement les icônes (peu de choses à l'écran) ; allumé : les noms se déplient */
+.hub-band.is-pad:not(.is-awake) .band-label {
+  grid-template-columns: 0fr;
+}
+.hub-band.is-pad:not(.is-awake) .band-label-inner {
+  opacity: 0;
+  transition-delay: 0s;
+}
+.hub-band:not(.is-pad) .band-dot,
+.hub-band.is-awake .band-dot {
+  opacity: 0;
+}
+.band-badge {
+  padding: 0.25vh 0.8vh;
+  border-radius: 999px;
+  font-size: 1.2vh;
+  font-weight: 600;
+  color: #fff;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+}
+
+/* La case choisie : l'anneau blanc et la lueur des tuiles des étages, avec le petit rebond */
+.band-pill.pad-focus {
+  color: var(--text);
+  transform: scale(1.06);
+  background-color: rgba(var(--accent-rgb), 0.26);
+  box-shadow:
+    0 0 0 2px rgba(255, 255, 255, 0.85),
+    0 0 3.4vh rgba(var(--accent-rgb), 0.5);
+  transition-timing-function: var(--floor-ease-pop), var(--ease-soft), var(--ease-soft), var(--ease-soft), var(--ease-soft);
+  transition-duration: 0.6s, 0.35s, 0.35s, 0.45s, 0.3s;
+}
+.band-pill.pad-focus .floor-icon-base {
+  opacity: 0.22;
+}
+.band-pill.pad-focus .floor-icon-line,
+.band-pill.is-parent .floor-icon-line {
+  opacity: 1;
+  stroke-dashoffset: 0;
+}
+.band-pill.pad-focus .floor-icon-line {
+  animation: floor-icon-draw 0.7s var(--ease-soft) backwards;
+}
+/* On est dans son tiroir : la case reste allumée, plus doucement */
+.band-pill.is-parent {
+  color: var(--text);
+  background-color: rgba(var(--accent-rgb), 0.14);
+  border-color: rgba(var(--accent-rgb), 0.6);
+}
+
+/* Le tiroir : une liste dans du verre, sous sa case, alignée sur son bord droit */
+.band-drawer {
+  position: absolute;
+  top: calc(100% + 1.2vh);
+  right: -0.4vh;
+  min-width: 28vh;
+  max-width: 44vh;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3vh;
+  padding: 0.8vh;
+  border-radius: 2.2vh;
+  opacity: 0;
+  transform: translateY(-1.2vh) scale(0.97);
+  transform-origin: 100% 0;
+  pointer-events: none;
+  transition:
+    opacity 0.3s var(--ease-soft),
+    transform 0.5s var(--floor-ease);
+}
+/* Il se déroule dès que sa case est choisie (au clavier, à la manette ou en la survolant) */
+.band-slot.is-open .band-drawer {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+  transition-delay: 0.05s;
+}
+.band-empty {
+  margin: 0;
+  padding: 1.2vh 1.4vh;
+  color: var(--muted);
+  font-size: 1.5vh;
+}
+
+/* Un élément du tiroir : icône, nom et petite phrase ; ils glissent en place l'un après l'autre */
+.band-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 1.2vh;
+  min-height: 5.4vh;
+  padding: 0.8vh 1.4vh;
+  border: 0;
+  border-radius: 1.5vh;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  outline: none;
+  opacity: 0;
+  translate: 0 -0.8vh;
+  transition:
+    opacity 0.28s var(--ease-soft) calc(min(var(--j), 8) * 28ms),
+    translate 0.5s var(--floor-ease) calc(min(var(--j), 8) * 28ms),
+    transform 0.45s var(--ease-soft),
+    background-color 0.3s var(--ease-soft),
+    box-shadow 0.4s var(--ease-soft),
+    color 0.3s var(--ease-soft);
+}
+.band-slot.is-open .band-item {
+  opacity: 1;
+  translate: 0 0;
+}
+.band-item:hover {
+  color: var(--text);
+}
+.band-item .floor-icon {
+  flex: none;
+  width: 2.5vh;
+  height: 2.5vh;
+}
+.band-item-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2vh;
+  min-width: 0;
+  flex: 1;
+}
+.band-item-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 1.65vh;
+}
+.band-item-sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 1.25vh;
+  color: var(--muted);
+}
+/* (la sortie du son en cours : une coche de la palette) */
+.band-check {
+  flex: none;
+  width: 1.1vh;
+  height: 1.9vh;
+  margin: 0 0.4vh 0.4vh 0;
+  border: solid var(--accent);
+  border-width: 0 0.35vh 0.35vh 0;
+  transform: rotate(45deg);
+}
+.band-item.pad-focus {
+  color: var(--text);
+  transform: scale(1.03);
+  background-color: rgba(var(--accent-rgb), 0.22);
+  box-shadow:
+    0 0 0 2px rgba(255, 255, 255, 0.85),
+    0 0 3vh rgba(var(--accent-rgb), 0.45);
+  transition-timing-function: var(--ease-soft), var(--floor-ease), var(--floor-ease-pop), var(--ease-soft), var(--ease-soft), var(--ease-soft);
+  transition-duration: 0.28s, 0.5s, 0.55s, 0.3s, 0.4s, 0.3s;
+}
+.band-item.pad-focus .band-item-label {
+  font-weight: 600;
+}
+.band-item.pad-focus .floor-icon-base {
+  opacity: 0.22;
+}
+.band-item.pad-focus .floor-icon-line {
+  opacity: 1;
+  stroke-dashoffset: 0;
+  animation: floor-icon-draw 0.7s var(--ease-soft) backwards;
+}
+
+/* Le bandeau allumé (stick vers le haut) : le carrousel recule un peu vers le bas, le reste s'efface à moitié.
+   (`.app` devant : plus fort que les transitions de styles.css ; floors.css fait de même pour les étages) */
+.app.band-open .shelf-scroll {
+  transform: translateY(3.2vh) scale(0.95);
+  opacity: 0.72;
+}
+.app.band-open .details {
+  opacity: 0.4;
+}
+.app .library-tabs {
+  transition:
+    transform 0.6s var(--ease-soft),
+    filter 0.6s var(--ease-soft),
+    opacity 0.45s var(--ease-soft);
+}
+.app.band-open .library-tabs {
+  opacity: 0.3;
+}
+
+/* Animations réduites (réglage de Windows) */
+@media (prefers-reduced-motion: reduce) {
+  .hub-band,
+  .band-pill,
+  .band-label,
+  .band-drawer,
+  .band-item {
+    transition-duration: 0.01s !important;
+    transition-delay: 0s !important;
+  }
+  .band-pill.pad-focus .floor-icon-line,
+  .band-item.pad-focus .floor-icon-line {
+    animation: none;
+  }
+}

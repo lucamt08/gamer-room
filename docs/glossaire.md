@@ -56,10 +56,21 @@ Un clavier dessiné à l'écran, qu'on utilise à la manette pour écrire (reche
 [Recherche et clavier virtuel](./fonctionnalites/recherche-et-clavier-virtuel.md).
 
 ### Étages du hub
-Les rangées de tuiles sous le carrousel (Raccourcis, Nouveautés, Bibliothèques, Musique, Paramètres) : un coup de
-stick vers le bas fait remonter le carrousel et les montre. Ils remplacent l'ancien **menu rapide** (une liste qui
-s'ouvrait sur la gauche avec le bouton Menu ☰). Voir [Les étages du hub](./fonctionnalites/etages-du-hub.md).
+Les rangées de tuiles sous le carrousel (le jeu choisi, Nouveautés, Bibliothèques, Musique) : un coup de stick vers
+le bas fait remonter le carrousel et les montre. Ils remplacent l'ancien **menu rapide** (une liste qui s'ouvrait sur
+la gauche avec le bouton Menu ☰). Voir [Les étages et le bandeau du hub](./fonctionnalites/etages-du-hub.md).
 *Code : [floors/](../src/renderer/src/floors/HubFloors.tsx)*
+
+### Bandeau du hub
+La rangée de cases en haut à droite du hub : Rechercher, Amis, Son, Paramètres, Plein écran. Stick vers le haut depuis
+le carrousel : il s'allume, et le tiroir de la case choisie se déroule dessous. Avec les étages en bas, il fait du hub
+une **croix** autour du carrousel. Voir [Les étages et le bandeau du hub](./fonctionnalites/etages-du-hub.md).
+*Code : [HubBand.tsx](../src/renderer/src/floors/HubBand.tsx)*
+
+### Tiroir
+Une tuile du hub qui en range plusieurs (Jeux gratuits, Mes applis, la case Son du bandeau…). Son contenu se devine
+dessous dès qu'on s'arrête dessus ; A y entre. Sert à garder des rangées courtes, sans longue file d'icônes. Voir
+[Les étages et le bandeau du hub](./fonctionnalites/etages-du-hub.md#les-tiroirs).
 
 ### Avant-lancement
 Ce qui s'affiche quand on appuie sur A (ou `Entrée`) sur un jeu de l'étagère : la boîte du jeu se décale, ses infos

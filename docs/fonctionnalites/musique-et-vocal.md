@@ -24,7 +24,7 @@ volume de la musique, baisse automatique, ducking, mélangeur de volume, Microso
 
 ## En une phrase
 
-La tuile **Musique** des [étages du hub](./etages-du-hub.md) (Raccourcis : bouton « ☰ Menu » de la barre du haut, ou bouton Menu de la manette ; et tout l'étage « Musique et vocal ») ouvre une fenêtre pour écouter de la
+L'étage **Musique** des [étages du hub](./etages-du-hub.md) (stick vers le bas, ou bouton « ☰ Menu » : le tiroir « Mes applis », les Radios, YouTube Music) ouvre une fenêtre pour écouter de la
 musique **sans quitter Gamer Room** : radios et YouTube Music sans rien installer, ou les applis Spotify, Deezer,
 Apple Music et Discord ouvertes dans Gamer Room (et téléchargées depuis le Microsoft Store si elles manquent).
 

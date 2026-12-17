@@ -50,7 +50,7 @@ src/main/          Processus principal (Node). Un fichier = une responsabilité.
   social/            « Partie vocale » : identité, amis (code à 6 chiffres : inviteCode.ts), messages par Nostr, parties à
                      plusieurs (party.ts), fenêtre cachée de la voix (WebRTC), notification en jeu (partyToast.ts)
 src/preload/       contextBridge → window.api (fonctions IPC explicites uniquement)
-src/renderer/      Interface React : App.tsx, components/, input/ (clavier + manette), shelf3d/ (étagère three.js), floors/ (étages sous le carrousel), lava/ (fond animé au choix : lampe à lave, bulles, ondes, encre, aurore, cosmos, lucioles), theme/ (palettes)
+src/renderer/      Interface React : App.tsx, components/, input/ (clavier + manette), shelf3d/ (étagère three.js), floors/ (le hub en croix : étages sous le carrousel, bandeau en haut), lava/ (fond animé au choix : lampe à lave, bulles, ondes, encre, aurore, cosmos, lucioles), theme/ (palettes)
 src/shared/        Types et règles communs au main et à l'interface (types.ts, ipc.ts, launch.ts, libraries.ts…)
 docs/              Doc pour les humains (VitePress) : fonctionnalites/, decisions/ (le « pourquoi »), glossaire.md
 scripts/docs-check.mjs  Pages de docs/ à relire pour des fichiers modifiés
@@ -71,8 +71,9 @@ exposition dans `preload/index.ts` → utilisation via `window.api.xxx()`.
 - Tout nouveau code Win32 va dans `windowManager.ts`.
 - **Légendes des contrôles** : toujours `ControlHints` (ou `ControlKey` dans un bouton) avec les deux versions,
   manette (`pad`, icône `PadGlyph`) et clavier (`keys`) ; seule celle de l'appareil utilisé s'affiche
-  (`inputMode.ts`). Jamais de « A », « B », « Croix » écrits en texte. À la manette, le hub passe par les
-  étages sous le carrousel (`floors/`, stick vers le bas ou bouton Menu ☰), `docs/decisions/0032-…`.
+  (`inputMode.ts`). Jamais de « A », « B », « Croix » écrits en texte. À la manette, le hub est une croix
+  (`floors/`) : bandeau en haut (stick vers le haut), étages en bas (stick vers le bas ou bouton Menu ☰),
+  `docs/decisions/0032-…` et `0035-…`.
 - **Couleurs** : jamais en dur. Elles viennent de la palette (`theme/palettes.ts`) via `var(--accent)`,
   `rgba(var(--accent-rgb), …)`, `rgba(var(--glass-rgb), …)`. Fenêtre ou menu = verre (`.glass`), ouverte depuis son
   bouton (`morph.ts`, déjà fait par `Modal.tsx`). Détails : `docs/fonctionnalites/apparence.md`.
@@ -310,7 +311,9 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   (`home/sections.ts`, une seule liste pour les deux accueils) ; seul le carrousel remonte (jamais la lave) ; pas de
   `backdrop-filter` sur les tuiles. Jamais deux fichiers au même nom à la casse près (Windows les confond).
   Tuile = carte (image), éventail (jaquettes) ou rond, jamais un grand carré vide. La souris ne choisit une tuile que
-  si elle BOUGE (`movementX`) : sinon une souris immobile vole le choix de la manette.
+  si elle BOUGE (`movementX`) : sinon une souris immobile vole le choix de la manette. Bas va TOUJOURS à l'étage
+  suivant, jamais dans un tiroir (A y entre, `docs/decisions/0035-…`) ; un tiroir montre son contenu dessous dès
+  qu'on s'y arrête. A dans le tiroir Son du bandeau change la sortie du son du PC : jamais dans un test automatique.
 - **Avant-lancement** (`LaunchStage.tsx`, `docs/fonctionnalites/avant-lancement.md`, `docs/decisions/0033-…`) : dans
   l'accueil principal, A / Entrée sur le carrousel l'ouvre, un 2e A lance (pas avant 450 ms ; Entrée répétée ignorée).
   Pendant une partie, A reprend le jeu sans lui. C'est la boîte 3D qui bouge (`ShelfScene.setStaged`) : JAMAIS de

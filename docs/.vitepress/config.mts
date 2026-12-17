@@ -95,7 +95,7 @@ export default withMermaid(
             { text: 'Bibliothèques (onglets)', link: '/fonctionnalites/bibliotheques' },
             { text: 'Mur de jaquettes', link: '/fonctionnalites/mur-de-jaquettes' },
             { text: 'Navigation : clavier, souris, manette', link: '/fonctionnalites/navigation' },
-            { text: 'Les étages du hub', link: '/fonctionnalites/etages-du-hub' },
+            { text: 'Les étages et le bandeau du hub', link: '/fonctionnalites/etages-du-hub' },
             { text: 'Recherche et clavier virtuel', link: '/fonctionnalites/recherche-et-clavier-virtuel' },
             { text: "L'avant-lancement (A, puis A)", link: '/fonctionnalites/avant-lancement' },
             { text: 'Mes manettes', link: '/fonctionnalites/mes-manettes' },
@@ -172,6 +172,7 @@ export default withMermaid(
             { text: '0032 · Des étages sous le carrousel', link: '/decisions/0032-hub-en-etages' },
             { text: '0033 · Avant-lancement', link: '/decisions/0033-confirmer-avant-de-lancer' },
             { text: '0034 · La boîte devient la jaquette', link: '/decisions/0034-la-boite-devient-la-jaquette' },
+            { text: '0035 · Le hub en croix', link: '/decisions/0035-hub-en-croix' },
             { text: 'Modèle de fiche', link: '/decisions/modele' }
           ]
         },

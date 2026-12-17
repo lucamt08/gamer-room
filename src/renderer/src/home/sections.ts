@@ -30,6 +30,9 @@ export interface Tile {
   covers?: string[]
   /** Tuile éteinte (appli pas installée…) : elle marche quand même. */
   muted?: boolean
+  /** Famille de la tuile dans sa section (Nouveautés : 'free', 'articles', 'deals') : les étages du hub (floors/)
+   *  rangent chaque famille dans son propre tiroir. */
+  group?: string
   run: () => void
 }
 
@@ -146,6 +149,7 @@ export function useHomeSections(
           label: game.name,
           sub: now ? 'Gratuit sur Epic' : 'Gratuit bientôt sur Epic',
           image: game.image,
+          group: 'free',
           run: () => actions.current.openNews({ game })
         })
       }
@@ -155,6 +159,7 @@ export function useHomeSections(
           label: article.title,
           sub: article.source,
           image: article.image,
+          group: 'articles',
           run: () => actions.current.openNews({ article })
         })
       }
@@ -164,6 +169,7 @@ export function useHomeSections(
           label: game.name,
           sub: `Promo Steam · ${dealText(game)}`,
           image: game.image,
+          group: 'deals',
           run: () => actions.current.openNews({ game })
         })
       }

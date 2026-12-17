@@ -1,30 +1,29 @@
-// Barre du haut du hub : un bouton « Menu » (☰) tout à gauche, le logo, le nombre de jeux, et le bouton plein écran
-// à droite. Le bouton Menu descend dans les étages du hub, sur les Raccourcis (floors/) : Rechercher, Nouveautés,
-// Partie vocale, Musique, Jeux de ce PC, Vue d'ensemble, Son, Paramètres… ; un 2e clic remonte sur le carrousel.
-// Au clavier : « haut » depuis l'étagère (ou la 1re rangée du mur de jaquettes) monte sur ce bouton, Entrée l'ouvre,
-// bas / Échap redescendent (voir App.tsx, onAction).
-// À la manette, le bouton s'efface : le stick vers le bas, ou le bouton Menu ☰ de la manette, mènent aux étages.
+// Barre du haut du hub : un bouton « Menu » (☰) tout à gauche, le logo, le nombre de jeux, et à droite le BANDEAU
+// (floors/HubBand.tsx : Rechercher, Amis, Son, Paramètres, Plein écran), le haut de la croix du hub.
+// Le bouton Menu descend dans les étages du hub (floors/), sous le carrousel ; un 2e clic remonte sur le carrousel.
+// Le bandeau, lui, s'allume avec « haut » depuis le carrousel (clavier et manette, voir App.tsx, onAction).
+// À la manette, le bouton Menu s'efface : le stick vers le bas, ou le bouton Menu ☰ de la manette, mènent aux étages.
+
+import type { ReactNode } from 'react'
 
 interface Props {
   /** Nombre de jeux de la bibliothèque affichée. */
   count: number
-  /** Le bouton est choisi au clavier. */
-  focus: boolean
-  /** On joue à la manette : le bouton s'efface (le stick vers le bas mène aux étages). */
+  /** On joue à la manette : le bouton Menu s'efface (le stick vers le bas mène aux étages). */
   padUi: boolean
   /** Clic : descend dans les étages (ou remonte sur le carrousel). */
   onOpenMenu: () => void
-  /** Clic sur le plein écran (F11). */
-  onToggleFullscreen: () => void
+  /** Le bandeau, à droite (HubBand.tsx). */
+  band: ReactNode
 }
 
-export default function TopBar({ count, focus, padUi, onOpenMenu, onToggleFullscreen }: Props) {
+export default function TopBar({ count, padUi, onOpenMenu, band }: Props) {
   return (
     <header className={`topbar${padUi ? ' topbar-pad' : ''}`}>
       <button
-        className={`btn topbar-menu${focus ? ' pad-focus' : ''}`}
+        className="btn topbar-menu"
         onClick={onOpenMenu}
-        title="Menu : rechercher, nouveautés, musique, bibliothèques, paramètres…"
+        title="Menu : ce jeu, nouveautés, bibliothèques, musique"
       >
         <span aria-hidden="true">☰</span> Menu
       </button>
@@ -35,9 +34,7 @@ export default function TopBar({ count, focus, padUi, onOpenMenu, onToggleFullsc
         {count} jeu{count > 1 ? 'x' : ''}
       </span>
       <span className="spacer" />
-      <button className="btn btn-ghost" onClick={onToggleFullscreen} title="Plein écran (F11)">
-        ⛶
-      </button>
+      {band}
     </header>
   )
 }

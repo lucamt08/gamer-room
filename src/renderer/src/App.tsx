@@ -30,7 +30,10 @@ import LaunchIntro from './intro/LaunchIntro'
 import LauncherPanel, { useLauncherPanel } from './components/LauncherPanel'
 import TopBar from './components/TopBar'
 import HubFloors from './floors/HubFloors'
-import { useHubFloors, type FloorActions } from './floors/floorList'
+import HubBand from './floors/HubBand'
+import { useHubFloors } from './floors/floorList'
+import { useHubBand, type BandActions } from './floors/bandList'
+import { useHomeSections } from './home/sections'
 import ControlHints, { type ControlHint } from './components/ControlHints'
 import PadGlyph from './components/PadGlyph'
 import SearchPanel from './components/SearchPanel'
@@ -169,12 +172,21 @@ export default function App() {
   const [detailsOpen, setDetailsOpen] = useState(false)
   // Bouton choisi au clavier sous le jeu (index dans FOOTER_BUTTONS), ou null = on est sur l'étagère
   const [footerFocus, setFooterFocus] = useState<number | null>(null)
-  // Bouton « Menu » de la barre du haut choisi au clavier (0), ou null
-  const [topFocus, setTopFocus] = useState<number | null>(null)
-  // Étages du hub (floors/) : l'étage où l'on est (0 = le carrousel), la tuile choisie dans chaque étage, et
-  // « on y est déjà descendu » (les étages ne se remplissent qu'à partir de là : les Nouveautés demandent Internet)
+  // Le hub est une croix (fiche 0035) : en haut le BANDEAU (floors/HubBand.tsx), au milieu le carrousel, en bas les
+  // ÉTAGES (floors/HubFloors.tsx).
+  // Bandeau : la case choisie (null = il dort), l'élément choisi dans son tiroir (-1 = sur la case), « allumé à la
+  // manette ou au clavier » (stick vers le haut : le carrousel recule ; survolé à la souris : il ne bouge pas), et la
+  // dernière case choisie (on la retrouve en y remontant).
+  const [bandFocus, setBandFocus] = useState<number | null>(null)
+  const [bandItem, setBandItem] = useState(-1)
+  const [bandAwake, setBandAwake] = useState(false)
+  const lastBand = useRef(1) // (la 1re fois : « Amis », son tiroir se déroule tout de suite)
+  // Étages du hub (floors/) : l'étage où l'on est (0 = le carrousel), la tuile choisie dans chaque étage, l'élément
+  // choisi dans le tiroir de la tuile choisie (-1 = sur la tuile), et « on y est déjà descendu » (les étages ne se
+  // remplissent qu'à partir de là : les Nouveautés demandent Internet)
   const [floor, setFloor] = useState(0)
   const [floorFocus, setFloorFocus] = useState<number[]>([])
+  const [floorDrawer, setFloorDrawer] = useState(-1)
   // Avant-lancement (A sur le carrousel, LaunchStage.tsx) : 'open' = ouvert ; 'leaving' = en train de se refermer
   // (les infos remontent) ; 'launch' = le jeu se lance depuis lui : la boîte reste où elle est et part de là vers
   // l'écran de chargement (ShelfScene.setStaged), jusqu'à la fin de la partie
@@ -545,7 +557,7 @@ export default function App() {
   /** Résultat de recherche choisi : on ferme la fenêtre et l'étagère va sur ce jeu (carrousel). */
   const pickFromSearch = (game: Game): void => {
     setModal(null)
-    setTopFocus(null)
+    closeBand(false)
     setFooterFocus(null)
     setDetailsOpen(false)
     setGridMode(false)
@@ -647,30 +659,53 @@ export default function App() {
       return
     }
 
-    // 1 bis. On est descendu dans les étages (floors/) : haut / bas changent d'étage (tout en haut, on revient au
-    //        carrousel), gauche / droite choisissent une tuile, A l'ouvre, B ou Menu ramènent aux jeux.
+    // 1 bis. On est descendu dans les étages (floors/) : bas va TOUJOURS à l'étage suivant (jamais dans un tiroir :
+    //        ça cassait la fluidité, a dit Isaac), haut remonte (tout en haut, on revient au carrousel), gauche /
+    //        droite choisissent une tuile, A l'ouvre, B ou Menu ramènent aux jeux.
+    //        Un TIROIR (tuile qui en range plusieurs) : A y entre ; gauche / droite y choisissent (gauche au début :
+    //        retour sur la tuile), A ouvre l'élément choisi, haut ou B ressortent sur la tuile, bas descend d'étage.
     //        Rechercher, LB / RB (bibliothèques) et les Paramètres gardent leur effet ; LT / RT remontent d'abord.
     if (floor > 0) {
       const tiles = floors[floor]?.tiles ?? []
       const at = Math.min(floorFocus[floor] ?? 0, Math.max(0, tiles.length - 1))
+      const items = tiles[at]?.items
+      const inside = !!items && floorDrawer >= 0
       switch (action) {
         case 'up':
+          if (inside) {
+            setFloorDrawer(-1)
+            tick()
+          } else goToFloor(floor - 1)
+          return
         case 'down':
-          goToFloor(floor + (action === 'down' ? 1 : -1))
+          goToFloor(floor + 1)
           return
         case 'left':
         case 'right': {
+          if (inside) {
+            const next = floorDrawer + (action === 'right' ? 1 : -1)
+            if (next < items.length) {
+              setFloorDrawer(Math.max(-1, next))
+              tick()
+            }
+            return
+          }
           const next = at + (action === 'right' ? 1 : -1)
           if (next >= 0 && next < tiles.length) {
             focusFloorTile(floor, next)
-            if (scroll.scrollSound) playTick(scroll.scrollSoundVolume / 10)
+            tick()
           }
           return
         }
         case 'confirm':
-          tiles[at]?.run()
+          runFloorTile(floor, at)
           return
         case 'back':
+          if (inside) {
+            setFloorDrawer(-1)
+            playBack()
+          } else goToFloor(0)
+          return
         case 'menu':
           goToFloor(0)
           return
@@ -689,21 +724,64 @@ export default function App() {
       }
     }
 
-    // Bouton Menu ☰ : descend dans les étages, sur les Raccourcis (pas en mode sélection : il a sa propre barre).
+    // 1 quater. Le BANDEAU est allumé (stick vers le haut depuis le carrousel) : gauche / droite changent de case (le
+    //        tiroir de la case choisie se déroule tout seul), bas entre dans le tiroir et le descend (tout en bas :
+    //        retour au carrousel), haut le remonte, A ouvre, B ressort du tiroir puis ramène au carrousel.
+    //        Les autres boutons (LB / RB, Rechercher, Menu, View…) éteignent le bandeau et gardent leur effet.
+    if (bandFocus !== null) {
+      const entry = band[bandFocus]
+      const items = entry?.items
+      if (!bandAwake) setBandAwake(true) // (il avait été ouvert en le survolant à la souris)
+      switch (action) {
+        case 'left':
+        case 'right': {
+          const next = bandFocus + (action === 'right' ? 1 : -1)
+          if (next >= 0 && next < band.length) {
+            focusBand(next)
+            tick()
+          }
+          return
+        }
+        case 'down':
+          if (items && bandItem < items.length - 1) {
+            setBandItem(bandItem + 1)
+            tick()
+          } else closeBand(true)
+          return
+        case 'up':
+          if (bandItem >= 0) {
+            setBandItem(bandItem - 1)
+            tick()
+          }
+          return
+        case 'confirm':
+          runBandEntry(bandFocus, bandItem)
+          return
+        case 'back':
+          if (bandItem >= 0) {
+            setBandItem(-1)
+            playBack()
+          } else closeBand(true)
+          return
+        default:
+          closeBand(false)
+      }
+    }
+
+    // Bouton Menu ☰ : descend dans les étages, sur le premier (pas en mode sélection : il a sa propre barre).
     // Un ami nous invite en partie vocale (VoiceBadge.tsx) : il ouvre plutôt la partie vocale, pour répondre.
     if (action === 'menu') {
       if (social?.invite) {
         void window.api.openPartyMenu()
         return
       }
-      if (!shelfChecked) goToFloor(shortcutsFloor)
+      if (!shelfChecked) goToFloor(1)
       return
     }
 
-    // À la manette (key absente), les boutons du haut et ceux sous le jeu sont cachés (padUi) : on n'y reste pas,
-    // le bouton pressé agit comme sur l'étagère
+    // À la manette (key absente), les boutons sous le jeu sont cachés (padUi) : on n'y reste pas, le bouton pressé
+    // agit comme sur l'étagère
     const fromPad = key === undefined
-    if (fromPad && topFocus !== null) setTopFocus(null)
     if (fromPad && footerFocus !== null) setFooterFocus(null)
 
     // Ctrl+F / L3 : Rechercher un jeu (key absente = manette : clavier virtuel tout de suite)
@@ -727,26 +805,6 @@ export default function App() {
       return
     }
 
-    // Bouton « Menu » de la barre du haut, atteint au clavier avec « haut » depuis l'étagère
-    if (topFocus !== null && !fromPad) {
-      switch (action) {
-        case 'left':
-        case 'right':
-          return
-        case 'down':
-        case 'back':
-          setTopFocus(null) // retour à l'étagère
-          return
-        case 'up':
-          return
-        case 'confirm':
-          goToFloor(shortcutsFloor)
-          return
-      }
-      // Les autres boutons (Start, View, Y…) : on quitte la barre et ils font la même chose que sur l'étagère
-      setTopFocus(null)
-    }
-
     // Mur de jaquettes : flèches dans la grille, une lettre tapée (ou le stick droit) pour aller à cette lettre,
     // A / B / LT pour revenir au carrousel sur le jeu choisi
     if (gridMode) {
@@ -761,8 +819,8 @@ export default function App() {
           moveInGrid(action)
           break
         case 'up':
-          // Première rangée : on monte sur le bouton « Menu » de la barre du haut (au clavier : à la manette, il est caché)
-          if (!moveInGrid('up') && !fromPad) setTopFocus(0)
+          // Première rangée : on monte dans le bandeau (en haut à droite)
+          if (!moveInGrid('up')) openBand()
           break
         case 'nextLetter':
         case 'prevLetter':
@@ -874,9 +932,8 @@ export default function App() {
         setSelected((i) => Math.min(last, i + 1))
         break
       case 'up':
-        // L'étagère n'a qu'une rangée : on monte dans la barre du haut, sur le bouton « Menu »
-        // (au clavier seulement : à la manette, la barre est cachée, tout est dans les étages)
-        if (!fromPad) setTopFocus(0)
+        // L'étagère n'a qu'une rangée : on monte dans le BANDEAU (le haut de la croix : Rechercher, Amis, Son…)
+        openBand()
         break
       case 'down':
         // Pas de rangée en dessous (l'étagère n'en a qu'une) : à la manette, on descend dans les étages ; au
@@ -1063,8 +1120,12 @@ export default function App() {
       else if (result === 'store') showToast(`${app.name} n'est pas installé : voici sa page du Microsoft Store.`)
     })
   }
-  const floorActions = useRef<FloorActions>(null as unknown as FloorActions)
+  // (les tuiles des étages et les cases du bandeau font les mêmes choses : une seule liste d'actions)
+  const floorActions = useRef<BandActions>(null as unknown as BandActions)
   floorActions.current = {
+    // Bandeau → Son : fait sortir le son par cet appareil (et le dit)
+    setAudioOutput: (device) =>
+      window.api.setAudioOutput(device.id).then(() => showToast(`Le son sort maintenant par : ${device.name}`)),
     // Une bibliothèque : elle s'affiche dans le carrousel, et on y remonte
     openLibraryPage: (index) => {
       showLibrary(index)
@@ -1128,20 +1189,16 @@ export default function App() {
     [selectedGame]
   )
   const playingName = playingNow ? (games.find((g) => g.id === running.gameId)?.name ?? null) : null
-  const floors = useHubFloors(
-    floorsSeen,
-    librarySummaries,
-    playingName,
-    {
-      gamesCount: shelfGames.length,
-      friendsOnline: social?.friends.filter((f) => f.status === 'ok' && f.online).length ?? 0,
-      invited: !!social?.invite
-    },
-    floorGame,
-    floorActions
-  )
-  /** L'étage des Raccourcis (le bouton Menu ☰ y mène) : juste après « Jeu en cours » quand il y en a un. */
-  const shortcutsFloor = Math.max(1, floors.findIndex((f) => f.id === 'shortcuts'))
+  // Le contenu des étages et du bandeau : les sections de l'accueil (home/sections.ts), rangées par floorList.ts et
+  // bandList.ts. (Les Nouveautés ne sont demandées à Internet qu'à la 1re descente dans les étages : floorsSeen)
+  const sections = useHomeSections(floorsSeen, librarySummaries, playingName, floorActions)
+  const floors = useHubFloors(sections, floorGame, floorActions)
+  const band = useHubBand(bandFocus !== null, sections, social?.friends ?? [], !!social?.invite, floorActions)
+
+  /** Petit « tic » quand le choix bouge (comme sur l'étagère), si le son du défilement est activé. */
+  const tick = (): void => {
+    if (scroll.scrollSound) playTick(scroll.scrollSoundVolume / 10)
+  }
 
   /** Va à l'étage `next` (0 = le carrousel), avec son petit son qui descend ou qui monte. */
   const goToFloor = (next: number): void => {
@@ -1150,23 +1207,80 @@ export default function App() {
     playFloor(target > floor)
     if (target > 0) {
       setFloorsSeen(true)
-      setTopFocus(null)
+      closeBand(false)
       setFooterFocus(null)
       setDetailsOpen(false)
       if (gridMode) setGridMode(false)
     }
     setFloor(target)
   }
-  /** Choisit la tuile `index` de l'étage `at`. */
-  const focusFloorTile = (at: number, index: number): void =>
+  /** Choisit la tuile `index` de l'étage `at` (on sort du tiroir où l'on était). */
+  const focusFloorTile = (at: number, index: number): void => {
+    setFloorDrawer(-1)
     setFloorFocus((list) => {
       const next = [...list]
       next[at] = index
       return next
     })
-  // Un jeu se lance ou reprend : on remonte sur le carrousel (la carte du jeu part de sa vraie place)
+  }
+  /** A (ou clic) sur une tuile d'un étage : un tiroir, on y entre (sur son 1er élément) ; sinon, elle s'ouvre. */
+  const runFloorTile = (at: number, index: number): void => {
+    const tile = floors[at]?.tiles[index]
+    if (!tile) return
+    const items = tile.items
+    if (!items) return tile.run()
+    if (floorDrawer >= 0) return items[floorDrawer]?.run()
+    if (items.length === 0) return
+    setFloorDrawer(0)
+    playConfirm()
+  }
+  // (on change d'étage, ou il y en a un de moins : on n'est plus dans aucun tiroir)
   useEffect(() => {
-    if (igniting) setFloor(0)
+    setFloorDrawer(-1)
+  }, [floor])
+
+  /** Allume le bandeau (stick vers le haut depuis le carrousel), sur la dernière case choisie. */
+  const openBand = (): void => {
+    if (band.length === 0) return
+    playFloor(false)
+    setFooterFocus(null)
+    setBandFocus(Math.min(lastBand.current, band.length - 1))
+    setBandItem(-1)
+    setBandAwake(true)
+  }
+  /** Choisit la case `index` du bandeau (son tiroir se déroule). */
+  const focusBand = (index: number): void => {
+    lastBand.current = index
+    setBandFocus(index)
+    setBandItem(-1)
+  }
+  /** Éteint le bandeau (retour au carrousel) ; `sound` : le petit son des étages qui redescend. */
+  const closeBand = (sound: boolean): void => {
+    if (bandFocus === null) return
+    if (sound && bandAwake) playFloor(true)
+    setBandFocus(null)
+    setBandItem(-1)
+    setBandAwake(false)
+  }
+  /** A (ou clic) dans le bandeau : sur une case à tiroir, on y entre ; sinon la case, ou l'élément, s'ouvre. */
+  const runBandEntry = (index: number, item: number): void => {
+    const entry = band[index]
+    if (!entry) return
+    if (!entry.items) return entry.run?.()
+    if (item >= 0) return entry.items[item]?.run()
+    if (entry.items.length === 0) return
+    setBandFocus(index)
+    setBandItem(0)
+    tick()
+  }
+
+  // Un jeu se lance ou reprend : on remonte sur le carrousel (la carte du jeu part de sa vraie place), bandeau éteint
+  useEffect(() => {
+    if (!igniting) return
+    setFloor(0)
+    setBandFocus(null)
+    setBandItem(-1)
+    setBandAwake(false)
   }, [igniting])
   // Moins d'étages qu'avant (fin de la partie : plus de « Jeu en cours ») : on ne reste pas dans le vide
   useEffect(() => {
@@ -1240,10 +1354,39 @@ export default function App() {
     }
     if (stage !== 'off' && !detailsOpen) return []
     if (floor > 0) {
+      const tile = floors[floor]?.tiles[floorFocus[floor] ?? 0]
+      // Dans un tiroir : choisir dedans, l'ouvrir, en ressortir, ou passer à l'étage suivant
+      if (tile?.items && floorDrawer >= 0) {
+        return [
+          { pad: 'dpad-h', keys: ['←→'], label: 'Choisir' },
+          { pad: 'face-down', keys: ['Entrée', 'clic'], label: 'Ouvrir' },
+          { pad: 'face-right', keys: ['Échap', '↑'], label: 'Remonter' },
+          { pad: 'dpad-down', keys: ['↓'], label: 'Étage suivant' }
+        ]
+      }
       return [
         { pad: 'dpad-h', keys: ['←→'], label: 'Choisir' },
         { pad: 'dpad-v', keys: ['↑↓', 'molette'], label: 'Étages' },
-        { pad: 'face-down', keys: ['Entrée', 'clic'], label: 'Ouvrir' },
+        { pad: 'face-down', keys: ['Entrée', 'clic'], label: tile?.items ? 'Ouvrir le tiroir' : 'Ouvrir' },
+        { pad: 'face-right', keys: ['Échap'], label: 'Retour aux jeux' }
+      ]
+    }
+    if (bandFocus !== null && bandAwake) {
+      const entry = band[bandFocus]
+      // Dans le tiroir d'une case : haut / bas dedans (tout en bas : retour aux jeux), A, B pour en ressortir
+      if (entry?.items && bandItem >= 0) {
+        return [
+          { pad: 'dpad-v', keys: ['↑↓'], label: 'Choisir' },
+          { pad: 'face-down', keys: ['Entrée'], label: 'Valider' },
+          { pad: 'dpad-h', keys: ['←→'], label: 'Case voisine' },
+          { pad: 'face-right', keys: ['Échap'], label: 'Remonter' }
+        ]
+      }
+      return [
+        { pad: 'dpad-h', keys: ['←→'], label: 'Choisir' },
+        entry?.items?.length
+          ? { pad: 'dpad-down', keys: ['↓'], label: 'Entrer' }
+          : { pad: 'face-down', keys: ['Entrée'], label: 'Ouvrir' },
         { pad: 'face-right', keys: ['Échap'], label: 'Retour aux jeux' }
       ]
     }
@@ -1285,7 +1428,8 @@ export default function App() {
       { pad: 'face-up', keys: ['E'], label: 'Modifier' },
       { pad: 'face-left', keys: ['C'], label: 'Jaquette' },
       { pad: 'lt', keys: ['Z'], label: "Vue d'ensemble" },
-      { keys: ['Ctrl+F'], label: 'Rechercher' },
+      // (les deux branches de la croix : en haut le bandeau, en bas les étages)
+      { pad: 'dpad-up', keys: ['↑'], label: 'Amis et réglages' },
       { pad: 'dpad-down', label: 'Menu' }
     ]
   }
@@ -1354,7 +1498,7 @@ export default function App() {
 
   return (
     <div
-      className={`app${floor > 0 ? ' floors-open' : ''}${staged ? ' staging' : ''}${stage === 'leaving' ? ' stage-leaving' : ''}`}
+      className={`app${floor > 0 ? ' floors-open' : ''}${bandFocus !== null && bandAwake ? ' band-open' : ''}${staged ? ' staging' : ''}${stage === 'leaving' ? ' stage-leaving' : ''}`}
       // (étage où l'on est : plus on descend, plus le carrousel s'éloigne en haut, floors.css)
       style={{ '--floor': floor } as React.CSSProperties}
       onDragOver={(e) => {
@@ -1392,7 +1536,33 @@ export default function App() {
       <UpdateBanner />
       <FpsCounter />
 
-      <TopBar count={shelfGames.length} focus={topFocus !== null} padUi={padUi} onOpenMenu={() => goToFloor(floor > 0 ? 0 : shortcutsFloor)} onToggleFullscreen={() => window.api.toggleFullscreen()} />
+      <TopBar
+        count={shelfGames.length}
+        padUi={padUi}
+        onOpenMenu={() => goToFloor(floor > 0 ? 0 : 1)}
+        band={
+          // Le haut de la croix : Rechercher, Amis, Son, Paramètres, Plein écran (floors/HubBand.tsx)
+          <HubBand
+            entries={band}
+            focus={bandFocus}
+            item={bandItem}
+            awake={bandAwake}
+            padUi={padUi}
+            onHover={(index) => {
+              if (index === null) {
+                // (la souris quitte le bandeau : il se rendort, sauf s'il a été allumé au clavier / à la manette)
+                if (!bandAwake) closeBand(false)
+              } else focusBand(index)
+            }}
+            onItemHover={(index, item) => {
+              setBandFocus(index)
+              setBandItem(item)
+            }}
+            onRun={(index) => runBandEntry(index, -1)}
+            onRunItem={runBandEntry}
+          />
+        }
+      />
 
       {/* Les bibliothèques (Paramètres → Bibliothèques) : LB / RB à la manette, Tab / Maj+Tab, ou un clic.
           De chaque côté, le contrôle qui y mène (manette : le bouton du dessus allumé ; clavier : la touche) */}
@@ -1558,9 +1728,19 @@ export default function App() {
         floors={floors}
         floor={floor}
         focus={floorFocus}
+        drawer={floorDrawer}
         onFloor={goToFloor}
         onFocus={focusFloorTile}
-        onRun={(at, index) => floors[at]?.tiles[index]?.run()}
+        onRun={(at, index) => {
+          // (clic sur la tuile « parent » d'un tiroir où l'on est : on en ressort, sur elle)
+          if (floorDrawer >= 0 && floors[at]?.tiles[index]?.items) setFloorDrawer(-1)
+          else runFloorTile(at, index)
+        }}
+        onDrawerFocus={(at, index, item) => {
+          if ((floorFocus[at] ?? 0) !== index) focusFloorTile(at, index)
+          setFloorDrawer(item)
+        }}
+        onRunItem={(at, index, item) => floors[at]?.tiles[index]?.items?.[item]?.run()}
       />
 
       {/* Panneau de détails : le jeu à gauche, ses infos (succès, fiche Steam…) à droite */}
