@@ -413,6 +413,17 @@ export interface Settings {
    * flous. Tous réagissent pareil au jeu choisi et au lancement.
    */
   classicBackground: ClassicBackground
+  /**
+   * DA principale : la forme des fenêtres (Paramètres, Modifier, Jeux de ce PC…), au choix (Paramètres → Apparence,
+   * « Versions au choix »). 'side' = un volet collé à droite, sur toute la hauteur de l'écran ; 'full' = tout
+   * l'écran, comme les réglages d'une console. (Styles : renderer theme/da-classic.css.)
+   */
+  classicWindowForm: 'side' | 'full'
+  /**
+   * DA principale : l'allure du menu en jeu (appui long sur le bouton Xbox / PS), au choix. 'words' = pas de panneau,
+   * de grands mots sur un dégradé sombre ; 'rail' = une colonne d'icônes rondes à gauche, celle choisie déplie son nom.
+   */
+  classicOverlayLayout: 'words' | 'rail'
   cinemaBackground: 'poster' | 'blurred' | 'dark'
   popBackground: 'dark' | 'light' | 'color' | 'gradient'
 }

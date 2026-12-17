@@ -375,7 +375,7 @@ export default function GameOverlay() {
             {outputs.map((device, index) => (
               <button
                 key={device.id}
-                className={`game-overlay-item${index === outputIndex ? ' selected' : ''}`}
+                className={`game-overlay-item${index === outputIndex ? ' selected' : ''}${device.isDefault ? ' current' : ''}`}
                 onMouseEnter={() => setOutputIndex(index)}
                 onClick={() => pickOutput(device)}
               >
@@ -401,6 +401,8 @@ export default function GameOverlay() {
                   >
                     {volume?.muted ? ICON_MUTED : ICON_SOUND}
                   </button>
+                  {/* Le mot « Volume » : caché, sauf dans les versions sans bulles de la DA principale (da-classic.css) */}
+                  <span className="game-overlay-volume-label">{item.label}</span>
                   <input
                     type="range"
                     min={0}
@@ -436,7 +438,8 @@ export default function GameOverlay() {
                       <small>{currentOutput}</small>
                     </span>
                   ) : (
-                    item.label
+                    // (toujours dans une balise : la version « Rail d'icônes » ne montre le nom que du choix sélectionné)
+                    <span className="game-overlay-label">{item.label}</span>
                   )}
                 </button>
               )

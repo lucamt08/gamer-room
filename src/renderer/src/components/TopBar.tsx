@@ -3,8 +3,22 @@
 // Le bouton Menu descend dans les étages du hub (floors/), sous le carrousel ; un 2e clic remonte sur le carrousel.
 // Le bandeau, lui, s'allume avec « haut » depuis le carrousel (clavier et manette, voir App.tsx, onAction).
 // À la manette, le bouton Menu s'efface : le stick vers le bas, ou le bouton Menu ☰ de la manette, mènent aux étages.
+// Barre « discrète » (DA de la maquette, theme/da-classic.css) : le bouton Menu n'est plus qu'un rond avec ☰, le logo
+// est empilé (GAMER au-dessus de ROOM), le nombre de jeux s'efface, et l'heure est tout à droite.
 
-import type { ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
+
+const timeNow = (): string => new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+
+/** L'heure, à droite de la barre (relue toutes les 5 s : elle change à la bonne minute, à 5 s près). */
+function Clock() {
+  const [time, setTime] = useState(timeNow)
+  useEffect(() => {
+    const timer = window.setInterval(() => setTime(timeNow()), 5000)
+    return () => window.clearInterval(timer)
+  }, [])
+  return <span className="topbar-clock">{time}</span>
+}
 
 interface Props {
   /** Nombre de jeux de la bibliothèque affichée. */
@@ -25,7 +39,7 @@ export default function TopBar({ count, padUi, onOpenMenu, band }: Props) {
         onClick={onOpenMenu}
         title="Menu : ce jeu, nouveautés, bibliothèques, musique"
       >
-        <span aria-hidden="true">☰</span> Menu
+        <span aria-hidden="true">☰</span> <span className="topbar-menu-label">Menu</span>
       </button>
       <h1 className="logo">
         GAMER<span>ROOM</span>
@@ -35,6 +49,7 @@ export default function TopBar({ count, padUi, onOpenMenu, band }: Props) {
       </span>
       <span className="spacer" />
       {band}
+      <Clock />
     </header>
   )
 }

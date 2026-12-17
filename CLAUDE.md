@@ -75,11 +75,13 @@ exposition dans `preload/index.ts` → utilisation via `window.api.xxx()`.
   (`floors/`) : bandeau en haut (stick vers le haut), étages en bas (stick vers le bas ou bouton Menu ☰),
   `docs/decisions/0032-…` et `0035-…`.
 - **Couleurs** : jamais en dur. Elles viennent de la palette (`shared/palettes.ts`) via `var(--accent)`,
-  `rgba(var(--accent-rgb), …)`, `rgba(var(--glass-rgb), …)`. Fenêtre ou menu = verre (`.glass`), ouverte depuis son
-  bouton (`morph.ts`, déjà fait par `Modal.tsx`). Détails : `docs/fonctionnalites/apparence.md`.
+  `rgba(var(--accent-rgb), …)`, `rgba(var(--glass-rgb), …)`. Fenêtre ou menu = verre (`.glass`), animée par `morph.ts`
+  (déjà fait par `Modal.tsx`) : elle monte du bas dans la DA principale, naît de son bouton dans les DA de test
+  (`docs/decisions/0036-…`). Détails : `docs/fonctionnalites/apparence.md`.
 - **Tout suit la DA choisie** (`theme/look.ts` : classes `da-…` sur `<html>` de TOUTES les fenêtres de l'appli,
   menu en jeu, masque du panneau et notifications compris). Un nouvel élément d'interface a son allure Cinéma et Pop :
-  fenêtres dans `theme/da-windows.css`, le reste dans `theme/da-surfaces.css`. Dessiné par le main
+  fenêtres dans `theme/da-windows.css`, le reste dans `theme/da-surfaces.css` ; et celle de la DA principale (choisie
+  dans la maquette `maquettes/da-originale/`) dans `theme/da-classic.css`, versions au choix en classes `dav-…`. Dessiné par le main
   (`highlight.ts`) : lire `homeStyle` et `palette` dans les réglages. `docs/fonctionnalites/da-cinema-et-pop.md`.
 - **Toujours une solution générale** : l'appli tourne sur d'autres PC (dossiers différents). Ne jamais coder un chemin
   en dur : lire où sont les choses dans les fichiers / le registre du launcher, comme les modules de `pcGames/`.
@@ -311,7 +313,7 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   lueur du jeu choisi faite par la lave ; en fond « Fixe », prévenir la lave (`notifyLava`) quand la lueur change.
   Lumière volontairement DOUCE (plus forte = « discothèque ») ; grain commun (`FilmGrain.tsx`, option
   `filmGrain`) fixe et sans `mix-blend-mode` ; pas de lave DEVANT les cartes (essayée, refusée par Isaac).
-- **Fenêtres qui naissent de leur bouton** (`morph.ts`, `apparence.md`) : les fenêtres ouvertes = une LISTE, jamais un
+- **Fenêtres qui naissent de leur bouton ou montent du bas** (`morph.ts`, `apparence.md`) : les fenêtres ouvertes = une LISTE, jamais un
   compteur (en développement, StrictMode ouvre chaque fenêtre deux fois : hub resté assombri après la fermeture).
 - **Étages du hub** (`floors/`, `docs/fonctionnalites/etages-du-hub.md`) : leur contenu vient des sections
   (`home/sections.ts`, une seule liste pour les deux accueils) ; seul le carrousel remonte (jamais la lave) ; pas de

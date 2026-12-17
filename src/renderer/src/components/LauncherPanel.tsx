@@ -232,12 +232,13 @@ function PadFooter({ pad, state }: { pad: PanelPadState | null; state: LauncherP
   /** Question de Gamer Room en cours (son titre) : les tuiles sont ses réponses, rien d'autre à côté */
   const asking = pad?.choice ?? null
   return (
-    <footer className="launcher-pad">
+    // (classes pour la DA principale, theme/da-classic.css : seule la légende y reste, sauf pour une question)
+    <footer className={`launcher-pad${asking ? ' asking' : ''}`}>
       <div className="launcher-pad-buttons">
         {buttons.map((name, index) => (
           <button
             key={`${index}-${name}`}
-            className={`launcher-tile${choosing && index === pad!.selected ? ' selected' : ''}`}
+            className={`launcher-tile launcher-tile-window${choosing && index === pad!.selected ? ' selected' : ''}`}
             onClick={() => window.api.pressLauncherPanelButton(index)}
           >
             {asking ? <MailIcon /> : <TileIcon name={name} />}
@@ -249,7 +250,7 @@ function PadFooter({ pad, state }: { pad: PanelPadState | null; state: LauncherP
             (main/panelMail.ts). La boîte mail s'ouvre dans le navigateur du joueur, montrée dans ce panneau. */}
         {!asking && state.shown && (
           <button
-            className="launcher-tile"
+            className="launcher-tile launcher-tile-mail"
             onClick={() => window.api.openLauncherPanelMail()}
             title="Lire un code reçu par mail, sans quitter Gamer Room"
           >
@@ -259,7 +260,7 @@ function PadFooter({ pad, state }: { pad: PanelPadState | null; state: LauncherP
         )}
         {!asking && state.canDetach && state.phase === 'embedded' && (
           <button
-            className="launcher-tile"
+            className="launcher-tile launcher-tile-detach"
             onClick={() => window.api.closeLauncherPanel(true)}
             title="Afficher la fenêtre normalement, en dehors de Gamer Room"
           >

@@ -6,6 +6,9 @@
 // À l'ouverture, morphIn() anime la fenêtre depuis la place et la taille de ce bouton. À la fermeture, React a
 // déjà retiré la fenêtre : morphOut() en fait une copie « fantôme » (inerte) qui joue l'animation, puis disparaît.
 // Sans bouton connu (raccourci clavier), la fenêtre apparaît simplement en grandissant au centre.
+//
+// DA principale (« html.da-classic ») : les fenêtres GLISSENT au lieu de naître de leur bouton (choix d'Isaac,
+// docs/decisions/0036-…). Le volet arrive par la droite, le côté où il est collé ; le reste monte du bas.
 
 /** Durée max entre l'appui sur un bouton et l'ouverture de sa fenêtre pour les relier (ms). */
 const TRIGGER_MAX_AGE = 700
@@ -25,6 +28,23 @@ const origins = new WeakMap<Element, HTMLElement>()
 const openWindows = new Set<HTMLElement>()
 
 const reducedMotion = (): boolean => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+/** Durée de la glissade d'ouverture et de fermeture (DA principale). */
+const SLIDE_IN_MS = 500
+const SLIDE_OUT_MS = 300
+
+/**
+ * DA principale : de combien la fenêtre glisse (la place d'où elle arrive), ou null si elle doit naître de son
+ * bouton (les autres DA). Une même fenêtre s'ouvre de plusieurs endroits (Paramètres : bandeau, étages, raccourci),
+ * et la bulle partait parfois d'un bouton inattendu : une glissade est toujours la même.
+ */
+function slideFrom(el: HTMLElement): string | null {
+  const root = document.documentElement
+  if (!root.classList.contains('da-classic')) return null
+  const sidePanel =
+    root.classList.contains('dav-win-side') && el.classList.contains('modal') && !el.classList.contains('search-modal')
+  return sidePanel ? 'translateX(120px)' : 'translateY(70px)'
+}
 
 /** À appeler une fois au démarrage : retient les boutons activés à la souris et au clavier. */
 export function watchMorphTriggers(): void {
@@ -120,6 +140,15 @@ export function morphIn(el: HTMLElement, plain = false, from?: HTMLElement | nul
   // `plain` : la fenêtre gère elle-même son apparition (ex. la fiche d'un jeu, avec sa cascade : GameDetails.tsx)
   if (plain) return
   if (reducedMotion()) return
+  // DA principale : la fenêtre glisse jusqu'à sa place, en apparaissant (le bouton reste où il est)
+  const slide = slideFrom(el)
+  if (slide) {
+    el.animate([{ opacity: 0, transform: slide }, { opacity: 1, transform: 'none' }], {
+      duration: SLIDE_IN_MS,
+      easing: 'cubic-bezier(0.22, 1, 0.36, 1)'
+    })
+    return
+  }
   const content = Array.from(el.children) as HTMLElement[]
   if (!trigger) {
     // Pas de bouton d'origine : la fenêtre grandit doucement au centre
@@ -236,6 +265,19 @@ function playClose(
     }
   }
 
+  // DA principale : la fenêtre repart par où elle est arrivée, en s'effaçant
+  const slide = slideFrom(el)
+  if (slide) {
+    restoreTrigger()
+    ghostEl
+      .animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: slide }], {
+        duration: SLIDE_OUT_MS,
+        easing: 'cubic-bezier(0.4, 0, 1, 1)',
+        fill: 'forwards'
+      })
+      .finished.then(finish, finish)
+    return
+  }
   const target = trigger && trigger.isConnected && trigger.offsetWidth > 0 ? trigger.getBoundingClientRect() : null
   if (!target) {
     fadeContent(200)

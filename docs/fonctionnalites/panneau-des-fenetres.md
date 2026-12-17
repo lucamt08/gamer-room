@@ -47,8 +47,17 @@ panneau. Jamais une fenêtre ouverte « à l'ancienne » par-dessus Gamer Room.
 Le même panneau partout, une **« vitrine de verre »** : la vraie fenêtre du programme au milieu, dans un cadre aux
 coins arrondis, avec une bande en haut (icône du programme, titre, « Fermer ») à la place de sa barre de titre, et
 ses boutons recopiés en **grosses tuiles** dessous. Derrière, le hub flouté et assombri (la lave continue de
-bouger). Dans le hub, la vitrine **naît du bouton cliqué** (« Installer »…) comme les Paramètres, et s'y rétracte à
-la fermeture. Un clic à côté de la vitrine = Échap. Il sert dans plusieurs cas :
+bouger). Dans le hub, la vitrine **monte du bas** comme les Paramètres (dans les DA de test : elle naît du bouton
+cliqué, « Installer »…, et s'y rétracte). Un clic à côté de la vitrine = Échap.
+
+Dans la **DA principale** (choix de la maquette) : pas de plaque de verre autour, seulement la fenêtre dans un fin
+cadre sombre, avec une grande ombre et une lueur de la palette ; le titre plus grand sans l'icône, « Fermer » en
+pilule. Dessous, **seulement la légende** des touches : les tuiles des boutons de la fenêtre et « Mes mails »
+disparaissent (la croix choisit le bouton dans la fenêtre elle-même, avec le cadre lumineux de `highlight.ts`, et
+Menu ☰ ouvre les mails). Elles reviennent pour une question de Gamer Room (« Où sont tes mails ? » : les tuiles sont
+ses réponses), « Ouvrir à part » devient un simple lien. La rangée garde sa place **sous** la légende : la fenêtre
+ne bouge pas quand une question arrive. Le fin cadre doit rester : Windows dessine la fenêtre carrée, avec sa barre
+de titre, et il faut bien les cacher. Il sert dans plusieurs cas :
 
 | Cas | Où | Fonction |
 | --- | --- | --- |

@@ -173,6 +173,7 @@ export default withMermaid(
             { text: '0033 · Avant-lancement', link: '/decisions/0033-confirmer-avant-de-lancer' },
             { text: '0034 · La boîte devient la jaquette', link: '/decisions/0034-la-boite-devient-la-jaquette' },
             { text: '0035 · Le hub en croix', link: '/decisions/0035-hub-en-croix' },
+            { text: '0036 · Les fenêtres montent du bas', link: '/decisions/0036-fenetres-qui-montent-du-bas' },
             { text: 'Modèle de fiche', link: '/decisions/modele' }
           ]
         },

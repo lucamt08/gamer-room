@@ -79,14 +79,15 @@ const SettingsPanel = forwardRef<HTMLDivElement, Props>(function SettingsPanel({
     if (grain !== undefined) previewFilmGrain(grain)
   }, [grain])
 
-  // Le fond de la DA affichée change tout de suite, pour le voir en vrai (comme la palette). Seulement si la DA
+  // Le fond de la DA affichée change tout de suite, pour le voir en vrai (comme la palette), et ses versions au choix
+  // (la fenêtre Paramètres elle-même passe de volet à plein écran). Seulement si la DA
   // choisie dans la fenêtre est celle qui est à l'écran : une autre DA demande de recharger le hub (« Enregistrer »).
   const background = settings ? lookOf(settings) : null
   useEffect(() => {
     if (!background || !savedStyle.current) return
     previewLook(background.style === savedStyle.current ? background : null)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [background?.style, background?.background])
+  }, [background?.style, background?.background, background?.windowForm, background?.overlayLayout])
 
   if (!settings) return null
 

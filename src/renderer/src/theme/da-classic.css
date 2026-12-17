@@ -1,0 +1,966 @@
+/* ==========================================================================
+   DA principale (« Gamer Room (original) ») : l'allure choisie par Isaac dans la maquette de la DA (17/12/2026,
+   maquettes/da-originale, hors de Git). Tout est sous « html.da-classic » (classe posée par theme/look.ts) :
+   Nouvelle DA, Cinéma et Pop ne changent pas. La base (verre, pilules) reste dans styles.css ; ici on la retouche.
+
+   Les choix :
+    - Titres en Unbounded (large et ronde), texte toujours en Outfit fine ; logo empilé (GAMER au-dessus de ROOM).
+    - Barre du haut discrète : un rond ☰, le logo, l'heure à droite ; le nombre de jeux s'efface.
+    - Boutons en texte seul (sans fond) ; le bouton principal est souligné de la couleur de la palette.
+    - Sélection (manette, clavier) : l'élément choisi GROSSIT et se soulève, sans gros anneau blanc.
+    - Aide des touches discrète : plus petite, plus pâle, touches sans pastille.
+    - Fenêtres : volet collé à droite sur toute la hauteur (« dav-win-side ») ou plein écran (« dav-win-full »),
+      au choix dans Paramètres → Apparence ; titre au centre et flèche « retour » à gauche ; onglets en liste à
+      gauche ; interrupteurs, curseurs et champs en relief. Elles glissent en arrivant (components/morph.ts).
+   Couleurs : la palette (var(--accent), rgba(var(--accent-rgb), …), rgba(var(--glass-rgb), …)) et le clair du texte
+   (var(--text)) ; seulement du blanc ou du noir transparents en plus, comme dans styles.css.
+   ========================================================================== */
+
+/* La police des titres : Unbounded (police libre, licence OFL), fichier rangé avec l'appli (pas d'Internet) */
+@font-face {
+  font-family: 'Unbounded Variable';
+  src: url('../assets/fonts/unbounded.woff2') format('woff2');
+  font-weight: 200 900;
+  font-display: swap;
+}
+
+html.da-classic {
+  --font-title: 'Unbounded Variable', 'Outfit Variable', 'Segoe UI', system-ui, sans-serif;
+}
+
+/* ---------- Titres ---------- */
+html.da-classic :is(.logo, .details-title, .modal-header h2, .topbar-clock, .gd-title) {
+  font-family: var(--font-title);
+}
+/* Le nom du jeu sous l'étagère : traits fins (Unbounded est large : un peu plus petit qu'en Outfit) */
+html.da-classic .details-title {
+  font-size: clamp(24px, 3.7vh, 42px);
+  font-weight: 300;
+  letter-spacing: -0.02em;
+}
+
+/* ---------- Barre du haut : discrète, logo empilé ---------- */
+html.da-classic .logo {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  line-height: 0.92;
+  opacity: 0.9;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.45);
+}
+html.da-classic .logo span {
+  margin: 0;
+  font-weight: 800;
+}
+html.da-classic .topbar .count {
+  display: none;
+}
+/* Le bouton Menu : juste ☰, sans fond (boutons en texte seul), souligné comme un bouton principal. Son nom reste
+   lu par les lecteurs d'écran (« title »). */
+html.da-classic .topbar-menu {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 50px;
+  height: 50px;
+  margin-right: 10px;
+  padding: 0;
+  font-size: 22px;
+  background: none;
+  border-color: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  text-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.8),
+    0 0 18px rgba(0, 0, 0, 0.6);
+}
+html.da-classic .topbar-menu::before {
+  content: '';
+  position: absolute;
+  left: 15px;
+  right: 15px;
+  bottom: 8px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+  box-shadow: 0 0 10px rgba(var(--accent-rgb), 0.6);
+}
+html.da-classic .topbar-menu:hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+html.da-classic .topbar-menu-label {
+  display: none;
+}
+/* L'heure, tout à droite */
+.topbar-clock {
+  display: none;
+}
+html.da-classic .topbar-clock {
+  display: block;
+  margin-left: 22px;
+  font-size: 20px;
+  font-weight: 300;
+  letter-spacing: 0.03em;
+  opacity: 0.85;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.5);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Onglets des bibliothèques (au-dessus de l'étagère) : du texte seul, celui affiché souligné de la palette */
+html.da-classic .library-tabs {
+  gap: 4px 22px;
+  padding: 0 6px;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+html.da-classic .library-tab {
+  position: relative;
+  padding: 8px 2px 10px;
+  border-radius: 0;
+  text-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.8),
+    0 0 14px rgba(0, 0, 0, 0.6);
+}
+html.da-classic .library-tab:hover {
+  background: none;
+}
+html.da-classic :is(.library-tab-active, .library-tab-active:hover) {
+  background: none;
+  color: #fff;
+}
+html.da-classic .library-tab-active::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2.5px;
+  border-radius: 2px;
+  background: var(--accent);
+  box-shadow: 0 0 10px var(--accent);
+}
+
+/* ---------- Boutons : texte seul ---------- */
+html.da-classic .btn:not(.topbar-menu, .modal-close) {
+  background: none;
+  border-color: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  padding-inline: 12px;
+  text-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.8),
+    0 0 18px rgba(0, 0, 0, 0.6);
+}
+html.da-classic .btn:not(.topbar-menu, .modal-close):hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+/* Bouton principal (« Enregistrer »…) : texte blanc, souligné de la couleur de la palette */
+html.da-classic .btn-primary {
+  position: relative;
+  color: #fff;
+  font-weight: 500;
+}
+html.da-classic .btn-primary::before {
+  content: '';
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 3px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+  box-shadow: 0 0 10px rgba(var(--accent-rgb), 0.6);
+}
+/* Bouton « allumé » (un choix en cours) : même trait, plus fin */
+html.da-classic .btn.btn-active {
+  color: var(--accent);
+}
+
+/* ---------- Sélection : l'élément choisi grossit et se soulève ---------- */
+html.da-classic :is(.topbar, .details-actions, .details-help) .pad-focus,
+html.da-classic .gd-left .gd-pad-focus {
+  transform: scale(1.1) translateY(-3px);
+  box-shadow:
+    0 18px 36px rgba(0, 0, 0, 0.5),
+    0 0 0 1px rgba(255, 255, 255, 0.4);
+}
+/* Dans une fenêtre, à la manette : plus de gros trait de couleur autour */
+html.da-classic.pad-mode .modal :focus,
+html.da-classic .pad-mode .modal :focus {
+  outline: none;
+}
+html.da-classic.pad-mode .modal :is(.btn, .tab, .palette-card):focus,
+html.da-classic .pad-mode .modal :is(.btn, .tab, .palette-card):focus {
+  transform: scale(1.06);
+  background: rgba(255, 255, 255, 0.1);
+  box-shadow:
+    0 12px 26px rgba(0, 0, 0, 0.4),
+    0 0 0 1px rgba(255, 255, 255, 0.4);
+}
+html.da-classic.pad-mode .modal label.checkbox:focus-within,
+html.da-classic .pad-mode .modal label.checkbox:focus-within {
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  transform: scale(1.02);
+}
+html.da-classic :is(.modal label.checkbox, .modal .palette-card, .modal .tab) {
+  transition:
+    transform 0.3s var(--ease-soft),
+    background 0.3s var(--ease-soft),
+    box-shadow 0.3s var(--ease-soft),
+    color 0.3s var(--ease-soft);
+}
+
+/* ---------- Aide des touches : discrète ---------- */
+html.da-classic .control-hints {
+  gap: 6px 14px;
+  font-size: 11px;
+  opacity: 0.65;
+}
+html.da-classic .control-hints .key-cap {
+  min-width: 0;
+  height: auto;
+  padding: 0 1px;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  font-weight: 700;
+  color: var(--text);
+}
+html.da-classic .control-hints .pad-glyph {
+  height: 15px;
+}
+
+/* ==========================================================================
+   Fenêtres (components/Modal.tsx)
+   ========================================================================== */
+
+/* En-tête : titre au centre, flèche « retour » à gauche (la croix disparaît) */
+.modal-close-back {
+  display: none;
+}
+html.da-classic .modal-header {
+  display: grid;
+  grid-template-columns: 44px 1fr 44px;
+  align-items: center;
+  gap: 12px;
+}
+html.da-classic .modal-header h2 {
+  grid-column: 2;
+  grid-row: 1;
+  text-align: center;
+  font-size: 22px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+html.da-classic .modal-header .modal-close {
+  grid-column: 1;
+  grid-row: 1;
+  width: 44px;
+  height: 44px;
+}
+html.da-classic .modal-close-x {
+  display: none;
+}
+html.da-classic .modal-close-back {
+  display: block;
+  width: 20px;
+  height: 20px;
+}
+
+/* Titres de section : un peu plus d'air */
+html.da-classic .modal .form-section {
+  margin-top: 12px;
+}
+
+/* --- Volet sur le côté (par défaut) : collé à droite, toute la hauteur de l'écran --- */
+html.da-classic.dav-win-side .modal-backdrop:not(:has(.search-modal)) {
+  justify-content: flex-end;
+  align-items: stretch;
+}
+html.da-classic.dav-win-side .modal:not(.search-modal) {
+  width: clamp(600px, 46vw, 900px);
+  height: 100vh;
+  max-height: none;
+  border-radius: 28px 0 0 28px;
+  border-right: 0;
+}
+/* Les grandes fenêtres (Nouveautés, Mes manettes, Radios, Jeux de ce PC) : un volet plus large */
+html.da-classic.dav-win-side .modal:is(.news-modal, .controller-modal, .media-modal-wide, .pc-modal) {
+  width: min(1280px, 72vw);
+}
+html.da-classic.dav-win-side .modal:not(.search-modal) .modal-header {
+  padding-top: 40px;
+}
+
+/* --- Plein écran : comme les réglages d'une console --- */
+html.da-classic.dav-win-full .modal-backdrop:not(:has(.search-modal)) {
+  align-items: stretch;
+  justify-content: stretch;
+}
+html.da-classic.dav-win-full .modal:not(.search-modal) {
+  width: 100vw;
+  height: 100vh;
+  max-height: none;
+  border-radius: 0;
+  border: 0;
+  padding: 30px max(40px, calc((100vw - 1000px) / 2)) 0;
+  background-color: color-mix(in srgb, rgb(var(--glass-rgb)) 55%, rgba(0, 0, 0, 0.5));
+}
+html.da-classic.dav-win-full .modal:is(.news-modal, .controller-modal, .media-modal-wide, .pc-modal) {
+  padding-inline: max(40px, calc((100vw - 1320px) / 2));
+}
+html.da-classic.dav-win-full .modal:not(.search-modal) .modal-header h2 {
+  font-size: 34px;
+}
+
+/* Volet : les cartes (palettes, fonds) par deux */
+html.da-classic.dav-win-side .modal .palette-list {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* Volet et plein écran : le contenu remplit la hauteur, les boutons du bas (Enregistrer…) restent en bas */
+html.da-classic:is(.dav-win-side, .dav-win-full) .modal:not(.search-modal) .modal-body {
+  flex: 1;
+  min-height: 0;
+}
+html.da-classic:is(.dav-win-side, .dav-win-full) .modal:not(.search-modal) .form-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  margin-top: auto;
+  padding: 16px 0 26px;
+  background: linear-gradient(180deg, transparent, rgba(var(--glass-rgb), 0.85) 40%);
+}
+html.da-classic .modal .form-actions .btn {
+  white-space: nowrap;
+}
+html.da-classic .modal .form-actions > .hint {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+html.da-classic:is(.dav-win-side, .dav-win-full) .modal:not(.search-modal) .modal-body > .form {
+  min-height: 100%;
+}
+
+/* ---------- Onglets d'une fenêtre (Paramètres) : en liste à gauche ---------- */
+html.da-classic .modal-body:has(> .tabs[role='tablist']) {
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  gap: 26px;
+  overflow: hidden;
+}
+html.da-classic .modal-body > .tabs[role='tablist'] {
+  flex: none;
+  flex-direction: column;
+  align-self: flex-start;
+  width: 190px;
+  gap: 4px;
+  margin: 0;
+  padding: 0 18px 0 0;
+  background: none;
+  border: 0;
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 0;
+  box-shadow: none;
+}
+html.da-classic .modal-body > .tabs[role='tablist'] .tab {
+  flex: none;
+  padding: 11px 14px;
+  border-radius: 12px;
+  text-align: left;
+  font-size: 14px;
+}
+html.da-classic .modal-body > .tabs[role='tablist'] .tab-active {
+  background: rgba(var(--accent-rgb), 0.2);
+  color: var(--text);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+/* Le contenu de l'onglet défile à côté de la liste */
+html.da-classic .modal-body:has(> .tabs[role='tablist']) > :not(.tabs) {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  padding-right: 6px;
+}
+
+/* Onglet choisi au clavier / à la manette : un fond clair, pas d'anneau */
+html.da-classic .modal-body > .tabs[role='tablist'] .tab:focus-visible {
+  box-shadow: none;
+  background: rgba(255, 255, 255, 0.08);
+}
+html.da-classic .modal-body > .tabs[role='tablist'] .tab-active:focus-visible {
+  background: rgba(var(--accent-rgb), 0.28);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+/* Les autres rangées de choix (Style du hub, Mouvement du fond…) : soulignées, sans rail */
+html.da-classic .modal .tabs:not([role='tablist']) {
+  gap: 22px;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 0;
+  box-shadow: none;
+}
+html.da-classic .modal .tabs:not([role='tablist']) .tab {
+  position: relative;
+  flex: 0 0 auto;
+  padding: 10px 2px 12px;
+  border-radius: 0;
+}
+html.da-classic .modal .tabs:not([role='tablist']) .tab-active {
+  background: none;
+  box-shadow: none;
+  color: var(--text);
+}
+html.da-classic .modal .tabs:not([role='tablist']) .tab-active::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2.5px;
+  border-radius: 2px;
+  background: var(--accent);
+  box-shadow: 0 0 10px var(--accent);
+}
+html.da-classic .modal .tabs.tabs-wrap {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+html.da-classic .modal .tabs.tabs-wrap .tab {
+  flex: 0 0 auto;
+}
+html.da-classic .modal .tabs:not([role='tablist']) {
+  margin-bottom: 8px;
+}
+
+/* « Versions au choix » (Paramètres → Apparence) : le nom à gauche, les deux versions à droite */
+html.da-classic .version-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 16px;
+  row-gap: 2px;
+}
+html.da-classic .version-row .tabs {
+  margin: 0;
+}
+html.da-classic .version-row .hint {
+  grid-column: 1 / -1;
+}
+
+/* ---------- Cases, curseurs, champs : en relief ---------- */
+/* Les cases à cocher des réglages deviennent des interrupteurs bombés, posés à droite de leur texte */
+html.da-classic .form label.checkbox {
+  flex-direction: row-reverse;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 4px 6px;
+}
+html.da-classic .form label.checkbox > input[type='checkbox'] {
+  flex: none;
+  position: relative;
+  width: 54px;
+  height: 30px;
+  margin: 0;
+  appearance: none;
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+  background: rgba(0, 0, 0, 0.35);
+  box-shadow:
+    inset 0 2px 5px rgba(0, 0, 0, 0.5),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.18);
+  transition:
+    background 0.3s var(--ease-soft),
+    box-shadow 0.3s var(--ease-soft);
+}
+html.da-classic .form label.checkbox > input[type='checkbox']::after {
+  content: '';
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff, color-mix(in srgb, var(--text) 82%, #000));
+  box-shadow:
+    0 3px 8px rgba(0, 0, 0, 0.45),
+    inset 0 -2px 3px rgba(0, 0, 0, 0.12);
+  transition: left 0.3s var(--ease-soft);
+}
+html.da-classic .form label.checkbox > input[type='checkbox']:checked {
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  box-shadow:
+    inset 0 2px 5px rgba(0, 0, 0, 0.3),
+    0 0 18px rgba(var(--accent-rgb), 0.45);
+}
+html.da-classic .form label.checkbox > input[type='checkbox']:checked::after {
+  left: 27px;
+}
+html.da-classic .form label.checkbox > input[type='checkbox']:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* Curseurs : rail épais creusé, rempli de la couleur de la palette (--fill, posé par SettingSlider.tsx), gros bouton */
+html.da-classic input[type='range'] {
+  height: 12px;
+  background:
+    linear-gradient(90deg, var(--accent), var(--accent-2)) 0 0 / var(--fill, 100%) 100% no-repeat,
+    rgba(0, 0, 0, 0.35);
+  box-shadow:
+    inset 0 2px 4px rgba(0, 0, 0, 0.5),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.15);
+}
+html.da-classic input[type='range']::-webkit-slider-thumb {
+  width: 26px;
+  height: 26px;
+  background: radial-gradient(circle at 35% 30%, #fff, color-mix(in srgb, var(--text) 82%, #000));
+  box-shadow:
+    0 4px 10px rgba(0, 0, 0, 0.5),
+    inset 0 -2px 3px rgba(0, 0, 0, 0.12);
+}
+
+/* Champs : creusés dans le verre */
+html.da-classic
+  :is(
+    input[type='text'],
+    input[type='password'],
+    input[type='number'],
+    input[type='search'],
+    input:not([type]),
+    textarea,
+    select
+  ) {
+  border-radius: 14px;
+  border: 1px solid transparent;
+  background: rgba(0, 0, 0, 0.35);
+  box-shadow:
+    inset 0 3px 8px rgba(0, 0, 0, 0.5),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.14);
+}
+html.da-classic :is(input, textarea, select):focus {
+  border-color: rgba(var(--accent-rgb), 0.6);
+  box-shadow:
+    inset 0 3px 8px rgba(0, 0, 0, 0.5),
+    0 0 0 3px rgba(var(--accent-rgb), 0.2);
+}
+/* (l'explication sous une rangée de choix, collée à elle) */
+html.da-classic .modal .tabs + .hint {
+  margin-top: 0;
+}
+
+/* ==========================================================================
+   Menu en jeu (GameOverlay.tsx, fenêtre « #overlay ») : deux versions au choix (Paramètres → Apparence →
+   Versions au choix), toutes deux posées à GAUCHE, sans panneau de verre, sur un dégradé sombre :
+   - « Grosses lettres » (dav-ov-words) : les choix en grands mots, une barre de la palette devant celui choisi ;
+   - « Rail d'icônes » (dav-ov-rail) : une colonne de ronds, celui choisi déplie son nom à côté.
+   La page « Partie vocale » garde son panneau de verre (elle a trop de choses pour des grands mots), à gauche.
+   Ouverture et fermeture : le même glissement qu'avant (mêmes durées : main/gameOverlay.ts attend EXIT_MS),
+   seulement depuis la gauche.
+   ========================================================================== */
+html.da-classic:is(.dav-ov-words, .dav-ov-rail) .game-overlay-backdrop {
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0.86), rgba(0, 0, 0, 0.55) 42%, rgba(0, 0, 0, 0.08) 75%);
+}
+html.da-classic.dav-ov-rail .game-overlay-backdrop {
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0.75), rgba(0, 0, 0, 0.3) 40%, rgba(0, 0, 0, 0.04) 65%);
+}
+html.da-classic :is(.game-overlay-clock, .game-overlay-game h2) {
+  font-family: var(--font-title);
+}
+
+/* Le glissement, depuis la gauche */
+html.da-classic:is(.dav-ov-words, .dav-ov-rail) .game-overlay-panel {
+  animation-name: dac-overlay-in;
+}
+html.da-classic:is(.dav-ov-words, .dav-ov-rail) .game-overlay.closing .game-overlay-panel {
+  animation-name: dac-overlay-out;
+}
+@keyframes dac-overlay-in {
+  from {
+    transform: translateX(-60px);
+    opacity: 0;
+  }
+}
+@keyframes dac-overlay-out {
+  to {
+    transform: translateX(-60px);
+    opacity: 0;
+  }
+}
+
+/* La page « Partie vocale » : son panneau de verre, à gauche */
+html.da-classic:is(.dav-ov-words, .dav-ov-rail) .game-overlay-panel.with-party {
+  margin: var(--overlay-gap) auto var(--overlay-gap) var(--overlay-gap);
+}
+
+/* Le menu lui-même : plus de panneau, il prend tout l'écran (seuls ses éléments attrapent la souris : un clic
+   ailleurs tombe sur le fond, qui referme le menu) */
+html.da-classic:is(.dav-ov-words, .dav-ov-rail) .game-overlay-panel:not(.with-party) {
+  flex: 1;
+  width: auto;
+  margin: 0;
+  justify-content: center;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  pointer-events: none;
+}
+html.da-classic:is(.dav-ov-words, .dav-ov-rail) .game-overlay-panel:not(.with-party)::before,
+html.da-classic:is(.dav-ov-words, .dav-ov-rail) .game-overlay-panel:not(.with-party)::after {
+  display: none;
+}
+html.da-classic:is(.dav-ov-words, .dav-ov-rail) .game-overlay-panel:not(.with-party) > * {
+  pointer-events: auto;
+}
+html.da-classic:is(.dav-ov-words, .dav-ov-rail) .game-overlay-panel:not(.with-party) .game-overlay-clock {
+  position: absolute;
+  top: 46px;
+  right: 60px;
+}
+html.da-classic:is(.dav-ov-words, .dav-ov-rail) .game-overlay-panel:not(.with-party) .game-overlay-help {
+  position: absolute;
+  left: var(--dac-ov-left);
+  bottom: 36px;
+  margin: 0;
+}
+
+/* ----- Grosses lettres ----- */
+html.da-classic.dav-ov-words .game-overlay {
+  --dac-ov-left: clamp(70px, 5.5vw, 120px);
+}
+html.da-classic.dav-ov-words .game-overlay-panel:not(.with-party) {
+  gap: 30px;
+  padding: 0 0 0 var(--dac-ov-left);
+}
+/* Le jeu : son nom en petites capitales espacées, au-dessus des choix (sans jaquette) */
+html.da-classic.dav-ov-words .game-overlay-panel:not(.with-party) .game-overlay-cover,
+html.da-classic.dav-ov-words .game-overlay-panel:not(.with-party) .game-overlay-game .hint {
+  display: none;
+}
+html.da-classic.dav-ov-words .game-overlay-panel:not(.with-party) .game-overlay-game h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+html.da-classic.dav-ov-words .game-overlay-panel:not(.with-party) .game-overlay-menu {
+  align-items: flex-start;
+  gap: 2px;
+}
+/* Un choix = un grand mot, pâle ; celui choisi s'allume, avance un peu, et une barre de la palette le désigne */
+html.da-classic.dav-ov-words .game-overlay-panel:not(.with-party) .game-overlay-item {
+  position: relative;
+  padding: 6px 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  font-family: var(--font-title);
+  font-size: clamp(30px, 4.4vh, 62px);
+  font-weight: 300;
+  letter-spacing: -0.01em;
+  color: color-mix(in srgb, var(--text) 40%, transparent);
+  text-shadow: 0 2px 20px rgba(0, 0, 0, 0.6);
+  transition:
+    color 0.3s var(--ease-soft),
+    transform 0.4s var(--ease-soft);
+}
+html.da-classic.dav-ov-words .game-overlay-panel:not(.with-party) .game-overlay-item .game-overlay-icon {
+  display: none;
+}
+html.da-classic.dav-ov-words .game-overlay-panel:not(.with-party) .game-overlay-item.selected {
+  color: var(--text);
+  transform: translateX(16px);
+}
+html.da-classic.dav-ov-words .game-overlay-panel:not(.with-party) .game-overlay-item.danger.selected {
+  color: var(--danger);
+}
+html.da-classic.dav-ov-words .game-overlay-panel:not(.with-party) .game-overlay-item::after {
+  content: '';
+  position: absolute;
+  top: 26%;
+  bottom: 26%;
+  left: -28px;
+  width: 6px;
+  border-radius: 3px;
+  background: var(--accent);
+  box-shadow: 0 0 14px rgba(var(--accent-rgb), 0.8);
+  opacity: 0;
+  transition: opacity 0.3s var(--ease-soft);
+}
+html.da-classic.dav-ov-words .game-overlay-panel:not(.with-party) .game-overlay-item.selected::after {
+  opacity: 1;
+}
+html.da-classic.dav-ov-words .game-overlay-panel:not(.with-party) .game-overlay-item.danger::after {
+  background: var(--danger);
+  box-shadow: 0 0 14px var(--danger);
+}
+/* « Sortie du son » : le nom de la sortie à côté du mot, en petit */
+html.da-classic.dav-ov-words .game-overlay-panel:not(.with-party) .game-overlay-label {
+  flex-direction: row;
+  align-items: baseline;
+  gap: 18px;
+}
+html.da-classic.dav-ov-words .game-overlay-panel:not(.with-party) .game-overlay-label small {
+  max-width: 34vw;
+  font-family: var(--font-ui, inherit);
+  font-size: 16px;
+  color: inherit;
+  opacity: 0.8;
+}
+/* « Volume » : le mot, puis la jauge et la valeur */
+html.da-classic.dav-ov-words .game-overlay-panel:not(.with-party) .game-overlay-volume-label {
+  display: inline;
+}
+html.da-classic.dav-ov-words .game-overlay-panel:not(.with-party) .game-overlay-volume input[type='range'] {
+  flex: none;
+  width: 300px;
+  margin-left: 22px;
+}
+html.da-classic.dav-ov-words .game-overlay-panel:not(.with-party) .game-overlay-volume-value {
+  width: auto;
+  margin-left: 6px;
+  white-space: nowrap;
+  font-family: var(--font-title);
+  font-size: 18px;
+  color: inherit;
+}
+/* Liste des sorties du son : des noms longs, en plus petit */
+html.da-classic.dav-ov-words .game-overlay-panel:not(.with-party) .game-overlay-title {
+  margin: 0 0 6px;
+  font-size: 15px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+html.da-classic.dav-ov-words .game-overlay-panel:not(.with-party) .game-overlay-title ~ .game-overlay-item {
+  font-size: clamp(22px, 2.6vh, 34px);
+}
+/* (la sortie utilisée en ce moment garde sa coche, en petit devant son nom) */
+html.da-classic.dav-ov-words .game-overlay-panel:not(.with-party) .game-overlay-item.current .game-overlay-icon {
+  display: flex;
+  width: 24px;
+  height: 24px;
+  background: none;
+  color: var(--accent);
+}
+/* « Es-tu sûr ? » : la question sur une carte, puis Oui / Non en grands mots côte à côte */
+html.da-classic.dav-ov-words .game-overlay-panel:not(.with-party) .game-overlay-confirm {
+  max-width: 560px;
+}
+html.da-classic.dav-ov-words .game-overlay-panel:not(.with-party) .game-overlay-confirm-buttons {
+  gap: 48px;
+  padding-left: 28px;
+}
+html.da-classic.dav-ov-words .game-overlay-panel:not(.with-party) .game-overlay-confirm-buttons .game-overlay-item {
+  flex: none;
+  padding: 4px 0;
+  font-size: clamp(26px, 3.4vh, 44px);
+}
+
+/* ----- Rail d'icônes ----- */
+html.da-classic.dav-ov-rail .game-overlay {
+  --dac-ov-left: 54px;
+}
+html.da-classic.dav-ov-rail .game-overlay-panel:not(.with-party) {
+  padding: 0 0 0 var(--dac-ov-left);
+}
+/* Le jeu : en bas à gauche, au-dessus des touches */
+html.da-classic.dav-ov-rail .game-overlay-panel:not(.with-party) .game-overlay-game {
+  position: absolute;
+  left: var(--dac-ov-left);
+  bottom: 84px;
+}
+html.da-classic.dav-ov-rail .game-overlay-panel:not(.with-party) .game-overlay-cover {
+  width: 54px;
+}
+html.da-classic.dav-ov-rail .game-overlay-panel:not(.with-party) .game-overlay-menu {
+  align-items: flex-start;
+  gap: 18px;
+}
+/* Un choix = un rond de verre avec son icône ; le nom n'apparaît que pour celui choisi */
+html.da-classic.dav-ov-rail .game-overlay-panel:not(.with-party) .game-overlay-item {
+  position: relative;
+  width: 68px;
+  height: 68px;
+  padding: 0;
+  justify-content: center;
+  border-radius: 50%;
+}
+html.da-classic.dav-ov-rail .game-overlay-panel:not(.with-party) .game-overlay-item .game-overlay-icon {
+  width: 66px;
+  height: 66px;
+  background: none;
+  color: var(--text);
+}
+html.da-classic.dav-ov-rail .game-overlay-panel:not(.with-party) .game-overlay-item .game-overlay-icon svg {
+  width: 24px;
+  height: 24px;
+}
+html.da-classic.dav-ov-rail .game-overlay-panel:not(.with-party) .game-overlay-item.selected .game-overlay-icon {
+  background: linear-gradient(135deg, rgb(var(--accent-rgb)), var(--accent-2));
+}
+html.da-classic.dav-ov-rail .game-overlay-panel:not(.with-party) .game-overlay-item.danger.selected .game-overlay-icon {
+  background: var(--danger);
+}
+/* Les noms (et la jauge du volume) : cachés, sauf pour le rond choisi, dans une pilule à sa droite */
+html.da-classic.dav-ov-rail .game-overlay-panel:not(.with-party) .game-overlay-item > :not(.game-overlay-icon) {
+  display: none;
+}
+html.da-classic.dav-ov-rail .game-overlay-panel:not(.with-party) .game-overlay-item.selected > :not(.game-overlay-icon) {
+  display: flex;
+  position: absolute;
+  top: 50%;
+  translate: 0 -50%;
+  white-space: nowrap;
+  animation: overlay-fade 0.25s var(--ease-soft);
+}
+html.da-classic.dav-ov-rail .game-overlay-panel:not(.with-party) .game-overlay-item.selected > :is(.game-overlay-label, .game-overlay-volume-label),
+html.da-classic.dav-ov-rail .game-overlay-panel:not(.with-party) .game-overlay-item.selected:not(.game-overlay-volume) > :not(.game-overlay-icon) {
+  left: 90px;
+  padding: 10px 20px;
+  border-radius: 999px;
+  background: rgba(var(--glass-rgb), 0.7);
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: var(--text);
+  font-size: 19px;
+}
+html.da-classic.dav-ov-rail .game-overlay-panel:not(.with-party) .game-overlay-item.selected .game-overlay-label small {
+  color: var(--muted);
+}
+html.da-classic.dav-ov-rail .game-overlay-panel:not(.with-party) .game-overlay-volume.selected input[type='range'] {
+  left: 222px;
+  width: 260px;
+}
+html.da-classic.dav-ov-rail .game-overlay-panel:not(.with-party) .game-overlay-volume.selected .game-overlay-volume-value {
+  left: 500px;
+  justify-content: flex-start;
+  text-align: left;
+}
+/* Liste des sorties du son et « Es-tu sûr ? » : pas d'icônes à deviner, la liste normale dans le verre */
+html.da-classic.dav-ov-rail .game-overlay-panel:not(.with-party):has(:is(.game-overlay-title, .game-overlay-confirm)) {
+  pointer-events: auto;
+}
+html.da-classic.dav-ov-rail .game-overlay-panel:not(.with-party) .game-overlay-menu:has(.game-overlay-title),
+html.da-classic.dav-ov-rail .game-overlay-panel:not(.with-party) .game-overlay-confirm {
+  width: min(520px, 36vw);
+  padding: 22px;
+  border-radius: var(--radius-window);
+  background: rgba(var(--glass-rgb), 0.6);
+  backdrop-filter: blur(var(--glass-blur));
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+html.da-classic.dav-ov-rail .game-overlay-panel:not(.with-party) .game-overlay-menu:has(.game-overlay-title) .game-overlay-item,
+html.da-classic.dav-ov-rail .game-overlay-panel:not(.with-party) .game-overlay-confirm .game-overlay-item {
+  width: auto;
+  height: auto;
+  padding: 10px 18px 10px 10px;
+  justify-content: flex-start;
+  border-radius: 999px;
+}
+html.da-classic.dav-ov-rail .game-overlay-panel:not(.with-party) .game-overlay-menu:has(.game-overlay-title) .game-overlay-item > *,
+html.da-classic.dav-ov-rail .game-overlay-panel:not(.with-party) .game-overlay-confirm .game-overlay-item > * {
+  display: flex;
+  position: static;
+  translate: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  backdrop-filter: none;
+}
+html.da-classic.dav-ov-rail .game-overlay-panel:not(.with-party) .game-overlay-menu:has(.game-overlay-title) .game-overlay-icon {
+  width: 34px;
+  height: 34px;
+}
+
+/* ==========================================================================
+   Vitrine des fenêtres des autres programmes (LauncherPanel.tsx) et son masque (PanelMask.tsx, autre fenêtre)
+   Choix de la maquette : la fenêtre « nue » (pas de plaque de verre autour, une grande ombre et une lueur de la
+   palette) et seulement la légende dessous.
+   Le fin cadre sombre reste : Windows dessine la fenêtre carrée, avec sa barre de titre ; il faut bien les cacher
+   (la bande du haut) et arrondir ses coins (le cadre). Le masque et le cadre du hub ont la même couleur
+   (--panel-bezel) : ils ne font qu'un. Leur taille vient du main (main/panelMask.ts) : on ne touche qu'aux couleurs.
+   ========================================================================== */
+html.da-classic {
+  --panel-bezel: color-mix(in srgb, rgb(var(--glass-rgb)) 42%, #000);
+  --panel-well-radius: 22px;
+}
+html.da-classic .launcher-card.glass {
+  background: none;
+  border-color: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+html.da-classic .launcher-card.glass::before,
+html.da-classic .launcher-card.glass::after {
+  display: none;
+}
+html.da-classic .launcher-well {
+  box-shadow:
+    0 40px 110px rgba(0, 0, 0, 0.7),
+    0 0 90px rgba(var(--accent-rgb), 0.28);
+}
+/* Le titre : plus grand, sans l'icône du programme ; « Fermer » en pilule de verre */
+html.da-classic :is(.launcher-well-head, .panel-mask-head) {
+  font-size: 18px;
+  font-weight: 500;
+}
+html.da-classic .panel-mask-icon,
+html.da-classic .launcher-well-head > svg {
+  display: none;
+}
+html.da-classic .panel-mask-close {
+  border-radius: 999px;
+  background: rgba(var(--glass-rgb), 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: var(--text);
+}
+
+/* Dessous : la légende seulement. Les tuiles (boutons de la fenêtre, « Mes mails ») disparaissent : la croix
+   choisit le bouton dans la fenêtre elle-même (cadre lumineux de highlight.ts), Menu ☰ ouvre les mails.
+   Elles restent pour une question de Gamer Room (« Où sont tes mails ? » : les tuiles sont ses réponses).
+   La rangée garde sa place (sous la légende) : la fenêtre ne bouge pas quand une question arrive. */
+html.da-classic .launcher-pad {
+  flex-direction: column-reverse;
+}
+html.da-classic .launcher-pad:not(.asking) :is(.launcher-tile-window, .launcher-tile-mail) {
+  display: none;
+}
+/* « Ouvrir à part » : un simple lien en texte (seulement à la souris, comme avant) */
+html.da-classic .launcher-pad:not(.asking) .launcher-tile-detach {
+  width: auto;
+  height: auto;
+  flex-direction: row;
+  gap: 8px;
+  padding: 8px 14px;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  color: var(--muted);
+  font-size: 13px;
+}
+html.da-classic .launcher-pad:not(.asking) .launcher-tile-detach:hover {
+  color: var(--text);
+}
+html.da-classic .launcher-pad:not(.asking) .launcher-tile-detach svg {
+  width: 16px;
+  height: 16px;
+}

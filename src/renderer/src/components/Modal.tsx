@@ -1,5 +1,7 @@
 // Fenêtre modale générique : une fenêtre de verre centrée, sur un fond légèrement assombri.
-// Elle naît du bouton qui l'a ouverte et s'y rétracte à la fermeture (voir morph.ts).
+// Elle naît du bouton qui l'a ouverte et s'y rétracte à la fermeture (voir morph.ts). Dans la DA principale, elle
+// glisse à la place, en volet à droite ou en plein écran, avec une flèche « retour » à gauche du titre au lieu de
+// la croix (theme/da-classic.css : le bouton porte les deux dessins, la DA choisit lequel se voit).
 import { forwardRef, useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { morphIn, morphOut } from './morph'
 
@@ -45,8 +47,13 @@ const Modal = forwardRef<HTMLDivElement, Props>(function Modal({ title, onClose,
       <div className={`modal${className ? ` ${className}` : ''}`} ref={setBox} role="dialog" aria-label={title}>
         <header className="modal-header">
           <h2>{title}</h2>
-          <button className="btn btn-ghost" onClick={onClose} aria-label="Fermer">
-            ✕
+          <button className="btn btn-ghost modal-close" onClick={onClose} aria-label="Fermer">
+            <span className="modal-close-x" aria-hidden="true">
+              ✕
+            </span>
+            <svg className="modal-close-back" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
           </button>
         </header>
         <div className="modal-body">{children}</div>

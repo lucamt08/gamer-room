@@ -168,6 +168,9 @@ Tous les boutons de l'accueil sont donc atteignables à la manette : aucun n'est
   (`da-pop`, `bg-light`…). Tout le style qui dépend de la DA part de ces deux classes. L'allure est aussi notée
   dans `localStorage` : le **rideau** est une autre fenêtre, qui ne reçoit pas les réglages ; il la lit là, et le
   navigateur le prévient quand elle change (évènement `storage`).
+  Dans la DA principale s'ajoutent les classes de ses **versions au choix** (`dav-win-…`, `dav-ov-…`), et son
+  allure à elle est dans `da-classic.css` (voir [Apparence](./apparence.md#la-da-de-la-maquette)) : un changement
+  d'un fichier commun (`styles.css`, `Modal.tsx`, `morph.ts`…) se vérifie aussi dans la DA principale.
 - **Les fonds** (`da-backgrounds.css`) : chaque fond est rangé dans une variable, `--da-background`, que le hub ET
   le rideau dessinent : ils montrent forcément la même chose.
 - **Le fond blanc de Pop** ne change que deux variables, `--text` et `--muted`, sur ce qui est posé sur le fond
