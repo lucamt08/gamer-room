@@ -85,8 +85,9 @@ arrêté.
 
 - **Image animée** : `animatedHero.ts` demande à SteamGridDB les images animées du jeu (des fichiers de 3 à 70 Mo), lit
   leur poids sans les télécharger, et les range des plus légères aux plus lourdes (celles qui font au plus 1920 de
-  large d'abord). La liste est rangée dans `anim-hero-cache.json` (un jeu sans image animée est redemandé au bout de
-  7 jours). En attendant, on voit la grande image fixe du jeu.
+  large d'abord). La liste est rangée dans `anim-hero-cache.json`, et redemandée **chaque semaine** (quelqu'un a
+  pu ajouter une image animée sur SteamGridDB ; sans Internet, l'ancienne liste reste). En attendant, on voit la grande
+  image fixe du jeu.
 - **Les extraits de vidéo sont écartés** : certaines « images animées » sont en fait un morceau de vidéo, où la caméra
   bouge et les plans changent (les deux de Zelda Ocarina of Time, celle de Forza Horizon 6). Isaac préfère alors
   l'image fixe. La première fois, `animationCheck.ts` regarde l'image (voir plus bas) ; un extrait de vidéo n'est

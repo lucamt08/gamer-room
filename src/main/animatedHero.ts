@@ -5,7 +5,8 @@
 // Parmi les images du jeu, les plus LÉGÈRES d'abord, celles qui font au plus 1920 de large en premier (assez nettes
 // pour un écran, et chargées en 1 à 3 s), sans les images pour adultes ni celles qui clignotent fort (épilepsie).
 // Le poids se lit avec une requête HEAD (sans télécharger l'image). La liste est gardée dans anim-hero-cache.json
-// (userData) : on ne redemande pas à chaque passage sur le jeu. Un jeu sans image animée est retenu 7 jours.
+// (userData) : on ne redemande pas à chaque passage sur le jeu, mais une fois par semaine (REFRESH_MS) : quelqu'un a pu
+// ajouter une image animée sur SteamGridDB. Les images déjà regardées ne le sont pas de nouveau (verdicts par image).
 // L'image elle-même est téléchargée par l'interface (cache du navigateur d'Electron).
 //
 // ⚠️ Certaines « images animées » sont en fait des EXTRAITS DE VIDÉO (caméra qui bouge, plans qui changent : Zelda
@@ -26,8 +27,8 @@ const CHECKS_FILE = 'anim-hero-checks.json'
 const CHECKS_VERSION = 2
 /** Seules les images de SteamGridDB sont acceptées (ce que l'interface regarde passe par cover://sgdb/…, covers.ts). */
 const SGDB_HERO_URL = /^https:\/\/cdn2\.steamgriddb\.com\/hero\/[0-9a-f]{32}\.(webp|png|gif)$/
-/** On redemande l'image d'un jeu qui n'en avait pas au bout de 7 jours (une image peut être ajoutée). */
-const RETRY_EMPTY_MS = 7 * 86_400_000
+/** On redemande la liste des images d'un jeu au bout de 7 jours (une image peut être ajoutée sur SteamGridDB). */
+const REFRESH_MS = 7 * 86_400_000
 /** Largeur au-delà de laquelle une image est trop lourde pour le fond (3840 de large : souvent 30 à 70 Mo). */
 const MAX_WIDTH = 1920
 /** Images dont on lit le poids (les mieux notées). */
@@ -112,15 +113,17 @@ async function findAnimatedHeroes(sgdbGameId: number): Promise<string[] | undefi
  */
 export async function getAnimatedHero(game: Game): Promise<AnimatedHeroCandidate[]> {
   const saved = readCache()[game.id]
-  if (saved?.urls && (saved.urls.length > 0 || Date.now() - saved.at < RETRY_EMPTY_MS)) return candidates(saved.urls)
-  // (sans clé, ou jeu inconnu de SteamGridDB : rien à chercher, et rien à retenir : la clé peut arriver plus tard)
-  if (!game.steamGridDbId || !getSettings().steamGridDbApiKey.trim()) return []
+  if (saved?.urls && Date.now() - saved.at < REFRESH_MS) return candidates(saved.urls)
+  // (sans clé, ou jeu inconnu de SteamGridDB : rien à chercher, et rien à retenir : la clé peut arriver plus tard ;
+  // une ancienne liste reste bonne)
+  if (!game.steamGridDbId || !getSettings().steamGridDbApiKey.trim()) return candidates(saved?.urls ?? [])
 
   let search = pending.get(game.id)
   if (!search) {
     search = findAnimatedHeroes(game.steamGridDbId).then((urls) => {
       pending.delete(game.id)
-      if (urls === undefined) return []
+      // (SteamGridDB injoignable : on garde l'ancienne liste, et on redemandera au prochain passage)
+      if (urls === undefined) return saved?.urls ?? []
       readCache()[game.id] = { urls, at: Date.now() }
       writeJson(CACHE_FILE, cache)
       return urls
