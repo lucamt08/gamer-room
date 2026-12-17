@@ -126,6 +126,15 @@ export function isOverlayOpen(): boolean {
   return !!overlay && !overlay.isDestroyed() && overlay.isVisible()
 }
 
+/**
+ * Le menu est à l'écran et accepte un choix : dessiné (opacité 1), passé ses premiers instants (CHOICE_GRACE) et
+ * pas en train de sortir. Pour le robot testeur (testBridge.ts) : il attend ce moment pour choisir, comme un
+ * joueur qui voit le menu. (La fenêtre existe, invisible, avant d'être dessinée : la première fois, 1 s et plus.)
+ */
+export function isOverlayReadyForChoice(): boolean {
+  return isOverlayOpen() && !closing && overlay!.getOpacity() === 1 && Date.now() - openedAt >= CHOICE_GRACE
+}
+
 /** Envoie un message à l'interface du menu (ex. l'état de la partie vocale). Ignoré si elle n'est pas chargée. */
 export function sendToOverlay(channel: string, payload: unknown): void {
   if (overlay && !overlay.isDestroyed() && ready) overlay.webContents.send(channel, payload)

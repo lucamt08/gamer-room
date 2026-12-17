@@ -28,7 +28,7 @@
 import { createServer } from 'node:http'
 import { bringHubToFront, getHub, isHubFullscreen } from './hub'
 import { getCurtainWindow, isCurtainCovering } from './curtain'
-import { isOverlayOpen } from './gameOverlay'
+import { isOverlayOpen, isOverlayReadyForChoice } from './gameOverlay'
 import { spawn } from 'node:child_process'
 import { dirname } from 'node:path'
 import { describePanel, getPanelTarget, isPanelOpen, openAppPanel } from './launcherEmbed'
@@ -65,6 +65,7 @@ function readState(): Record<string, unknown> {
       : null,
     rideau: { visible: !!curtain, couvre: isCurtainCovering(), opacite: curtain?.getOpacity() ?? 0 },
     menuEnJeu: isOverlayOpen(),
+    menuPret: isOverlayReadyForChoice(), // (dessiné et prêt à recevoir un choix)
     panneau: { hub: isPanelOpen('hub'), rideau: isPanelOpen('curtain'), ...describePanel() },
     clavier: describePanelKeyboard()
   }
