@@ -282,6 +282,10 @@ export function setAudioMuted(muted: boolean): AudioVolume | null {
 //  (IAudioSessionControl2) et son volume (ISimpleAudioVolume).
 //  ⚠️ Windows RETIENT le volume d'un programme d'une fois sur l'autre : on note celui d'avant (`original`) pour
 //  multiplier dessus, et le remettre quand Gamer Room se ferme (restoreProgramVolumes).
+//  ⚠️ Sauf pour les programmes À NOUS (le navigateur à part de la musique sur le web, `isOwn`) : leur volume d'avant
+//  compte pour 100 %. Windows retient UN volume pour tous les chrome.exe : après une fermeture brutale de Gamer Room
+//  (sans restoreProgramVolumes), le volume baissé restait, était noté comme « celui d'avant », et la baisse suivante
+//  se faisait par-dessus (55 % de 55 %… : la musique, et le Chrome du joueur, à 8 %).
 
 const QueryInterface = koffi.proto('int32 __stdcall AudioQueryInterface(void *self, AUDIO_GUID *iid, _Out_ void **object)')
 const GetSessionEnumerator = koffi.proto('int32 __stdcall AudioGetSessionEnum(void *self, _Out_ void **sessions)')
@@ -351,12 +355,18 @@ function forEachSession(use: (pid: number, volume: ComObject) => void): void {
 
 /**
  * Règle le volume des programmes choisis par `isTarget` (pid → oui / non) à `factor` (0 à 1) fois leur volume
- * d'avant. Les autres programmes ne sont pas touchés.
+ * d'avant. Les autres programmes ne sont pas touchés. `isOwn` : programmes de Gamer Room, dont le volume d'avant
+ * compte pour 100 % (et qui sont remis à 100 % à la fermeture).
  */
-export function setProgramVolumes(isTarget: (pid: number) => boolean, factor: number): void {
+export function setProgramVolumes(
+  isTarget: (pid: number) => boolean,
+  factor: number,
+  isOwn: (pid: number) => boolean = () => false
+): void {
   const level = Math.max(0, Math.min(1, factor))
   forEachSession((pid, volume) => {
     if (!isTarget(pid)) return
+    if (!original.has(pid) && isOwn(pid)) original.set(pid, 1)
     if (!original.has(pid)) {
       const current = [1]
       callMethod(volume, VT_SESSION_GET_VOLUME, GetSessionVolume, current)

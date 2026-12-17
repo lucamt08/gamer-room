@@ -1,9 +1,8 @@
 // Volume de la MUSIQUE (menu « Musique et vocal »), à part du volume général de Windows :
 //   - un curseur « Musique » (0 à 100 %, retenu dans music.json) ;
-//   - une baisse automatique, douce, pour profiter des sons de Gamer Room :
-//       · dans le hub (menu, étagère) : la musique passe à HUB_LEVEL (on entend les clics d'un jeu à l'autre) ;
-//       · bande-annonce avec du son sur la fiche d'un jeu : TRAILER_LEVEL ;
-//       · en jeu (hub caché), ou fenêtre d'une appli ouverte dans le panneau (on y choisit sa musique) : 100 %.
+//   - une seule baisse automatique, douce : pendant une bande-annonce avec du son sur la fiche d'un jeu (TRAILER_LEVEL).
+//     Partout ailleurs (hub, jeu, panneau), la musique est au niveau du curseur : PAS de baisse dans le hub (choix
+//     d'Isaac, 17/12/2026 : « je règle moi-même avec le curseur » ; elle y était à 55 %, trop basse à côté du reste).
 //     Le volume glisse vers sa cible (fondu) : plus vite en descendant (DOWN_MS) qu'en remontant (UP_MS).
 //
 // Ce qui est réglé : les applis de musique (Spotify, Deezer, Apple Music… : leur volume dans le « Mélangeur de
@@ -21,8 +20,7 @@ import { reapplyYtMusicVolume, setYtMusicVolume } from './ytMusic'
 import { webPlayerPids } from './webPlayers'
 import * as wm from './windowManager'
 
-/** Musique dans le hub, et pendant une bande-annonce avec du son (fraction du curseur Musique). */
-const HUB_LEVEL = 0.55
+/** Musique pendant une bande-annonce avec du son (fraction du curseur Musique). */
 const TRAILER_LEVEL = 0.12
 /** Durée d'un fondu complet (ms) : la musique s'efface vite devant un son, et revient doucement. */
 const DOWN_MS = 700
@@ -48,29 +46,33 @@ let lastApply = 0
 function target(): number {
   const hub = getHub()
   const hubShown = !!hub && !hub.isDestroyed() && hub.isVisible() && !hub.isMinimized()
-  let duck = 1
-  // Fenêtre d'une appli dans le panneau (Spotify…) : on y choisit sa musique, on veut l'entendre
-  if (hubShown && !isPanelOpen('hub')) duck = trailerAudible ? TRAILER_LEVEL : HUB_LEVEL
+  // Bande-annonce qui fait du son, sur la fiche d'un jeu (pas quand une appli est ouverte dans le panneau : on y
+  // choisit sa musique, on veut l'entendre)
+  const duck = hubShown && !isPanelOpen('hub') && trailerAudible ? TRAILER_LEVEL : 1
   return userLevel * duck
 }
 
-/** Pid → c'est une appli de musique ? (photo des processus gardée quelques secondes) */
-let musicPids: { at: number; pids: Set<number> } | null = null
-function isMusicPid(pid: number): boolean {
+/** Les programmes de musique (photo des processus gardée quelques secondes) ; `own` : ceux du navigateur à part de
+ * Gamer Room (musique sur le web), dont le volume est tout à nous (audioDevices.ts). */
+let musicPids: { at: number; pids: Set<number>; own: Set<number> } | null = null
+function currentMusicPids(): { pids: Set<number>; own: Set<number> } {
   if (!musicPids || Date.now() - musicPids.at > REAPPLY_MS) {
     const processes = wm.snapshotProcesses()
-    const pids = webPlayerPids(processes)
+    const own = webPlayerPids(processes)
+    const pids = new Set(own)
     for (const process of processes.values()) if (isMusicExe(process.exeName)) pids.add(process.pid)
-    musicPids = { at: Date.now(), pids }
+    musicPids = { at: Date.now(), pids, own }
   }
-  return musicPids.pids.has(pid)
+  return musicPids
 }
+const isMusicPid = (pid: number): boolean => currentMusicPids().pids.has(pid)
+const isOwnPlayerPid = (pid: number): boolean => currentMusicPids().own.has(pid)
 
 /** Donne le volume `level` à tout ce qui joue de la musique. */
 function apply(level: number): void {
   lastApply = Date.now()
   try {
-    setProgramVolumes(isMusicPid, level)
+    setProgramVolumes(isMusicPid, level, isOwnPlayerPid)
   } catch (error) {
     console.warn('[musique] Volume des applis impossible à régler :', (error as Error).message)
   }

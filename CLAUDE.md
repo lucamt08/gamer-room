@@ -377,6 +377,9 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   panneau qui prenait la fenêtre de Claude : `noSummons`). Piloté par TUYAU seulement (`--remote-debugging-pipe`),
   jamais un port. Il reste éveillé derrière le hub (options `--disable-background…`, sinon la page ne répond plus).
   Jamais les jetons internes du site de Spotify. Le bouton de la barre des tâches est retiré (`removeTaskbarButton`).
+  Son volume « d'avant » compte pour 100 % (`isOwn`, `setProgramVolumes`) : Windows retient UN volume pour tous les
+  chrome.exe, et les baisses s'empilaient après chaque plantage (musique et Chrome du joueur à 8 %). Musique jamais
+  baissée dans le hub (seulement pendant une bande-annonce qui fait du son).
 - **Amis et partie vocale** (`main/social/`, `docs/decisions/0020-…`) : pas de serveur à nous. Messages chiffrés et
   éphémères par des relais Nostr publics ; voix en direct (WebRTC) dans une fenêtre CACHÉE à part (`#voice`), la seule
   où le micro est autorisé (partition `voice`). La clé secrète (`social-identity.json`) ne quitte JAMAIS le PC. On
