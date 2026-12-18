@@ -20,7 +20,8 @@ import {
   keyboardTarget,
   moveCaret,
   onKeyboardChange,
-  typeText
+  typeText,
+  type TextField
 } from '../input/virtualKeyboard'
 import { moveFocus } from '../input/focusNav'
 import { useGyroPointer } from '../input/useGyroPointer'
@@ -35,7 +36,7 @@ type Shift = KeyboardShift
 const rowsFor = (page: Page): Key[][] => keyboardRows(page, 'field')
 
 /** Ce qu'on affiche comme titre au-dessus du texte : le nom du champ. */
-function fieldLabel(input: HTMLInputElement): string {
+function fieldLabel(input: TextField): string {
   const label = input.closest('label')?.firstChild?.textContent?.trim()
   return input.dataset.vkLabel || label || input.getAttribute('aria-label') || input.placeholder || 'Texte'
 }
@@ -52,7 +53,7 @@ export function virtualKeyboardAction(action: NavAction, key?: string): boolean 
 }
 
 export default function VirtualKeyboard() {
-  const [input, setInput] = useState<HTMLInputElement | null>(keyboardTarget)
+  const [input, setInput] = useState<TextField | null>(keyboardTarget)
   const [page, setPage] = useState<Page>('letters')
   const [shift, setShift] = useState<Shift>('off')
   const [cursor, setCursor] = useState({ row: 1, col: 0 }) // sur le « q »

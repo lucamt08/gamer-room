@@ -83,7 +83,8 @@ mouvement, comme un pointeur. La touche sous l'anneau devient la touche choisie,
 4. On garde les jeux notés au moins 0,5, du meilleur au moins bon.
 
 **Le clavier virtuel** écrit dans le vrai champ de la fenêtre ([virtualKeyboard.ts](../../src/renderer/src/input/virtualKeyboard.ts)).
-React ne voit pas un simple `input.value = …` : on passe par le « setter » d'origine du navigateur puis on envoie
+Il marche aussi dans une zone de texte de plusieurs lignes (`<textarea>`, l'avis du [carnet](./carnet.md)) : elle
+doit avoir `tabIndex={0}` pour que la manette puisse s'y arrêter. React ne voit pas un simple `input.value = …` : on passe par le « setter » d'origine du navigateur puis on envoie
 l'événement `input`, exactement comme une vraie frappe. Pendant qu'il est ouvert, [App.tsx](../../src/renderer/src/App.tsx)
 lui envoie tous les boutons de la manette (étape « 0 ter » de `onAction`).
 

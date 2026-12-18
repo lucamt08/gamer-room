@@ -4,6 +4,7 @@
 //                   directement), puis « Toutes les nouveautés » ;
 //  - Bibliothèque : « Tous les jeux » et une tuile par bibliothèque (Steam, Installés…) : la page des jeux
 //                   (LibraryPage.tsx), puis rechercher, ajouter, jeux de ce PC, gérer ;
+//  - Carnet       : notre carnet de jeux (notes, avis, journal) et le fil de nos amis (carnet/CarnetPanel.tsx) ;
 //  - Musique      : les applis de musique et de vocal (Spotify, Discord…), les radios, YouTube Music, le son ;
 //  - Paramètres   : un onglet des Paramètres par tuile, le son, le plein écran.
 // Pendant une partie (hub ouvert avec le bouton Xbox / PS), une section « Jeu en cours » arrive en premier.
@@ -12,9 +13,12 @@
 
 import { useEffect, useMemo, useState, type MutableRefObject } from 'react'
 import type { MediaApp, NewsArticle, NewsFeed, NewsGame } from '@shared/types'
+import type { CarnetState } from '@shared/carnet'
 import type { TileIconName } from './TileIcon'
 import type { SettingsTab } from '../components/SettingsPanel'
 import type { MediaView } from '../components/MediaPanel'
+import type { CarnetTab } from '../carnet/carnetView'
+import { useCarnet } from '../carnet/useCarnet'
 
 /** Une tuile : une icône (ou une image) et un nom. */
 export interface Tile {
@@ -66,6 +70,8 @@ export interface SectionActions {
   openSettings: (tab: SettingsTab) => void
   /** Fenêtre « Mes manettes » (ControllerMenu.tsx) : la manette dessinée et ses touches. */
   openControllers: () => void
+  /** Fenêtre « Carnet » (carnet/CarnetPanel.tsx), sur cet onglet. */
+  openCarnet: (tab?: CarnetTab) => void
   toggleFullscreen: () => void
   resumeGame: () => void
   killGame: () => void
@@ -83,6 +89,69 @@ export interface LibrarySummary {
 const NEWS_FREE = 4
 const NEWS_ARTICLES = 8
 const NEWS_DEALS = 6
+
+/** Les nouveautés du fil des amis depuis notre dernière visite (0 la toute première fois : tout serait « nouveau »). */
+export function freshFriendEntries(carnet: CarnetState | null): number {
+  if (!carnet?.feedSeenAt) return 0
+  return carnet.friends.reduce((sum, f) => sum + f.entries.filter((e) => e.updatedAt > carnet.feedSeenAt).length, 0)
+}
+
+/** La section Carnet : notre profil, le fil des amis, le journal, la pile « À jouer » (et leurs jaquettes en éventail). */
+function carnetSection(carnet: CarnetState | null, actions: MutableRefObject<SectionActions>): Section {
+  const covers = (list: (string | null)[]): string[] | undefined => {
+    const found = list.filter((cover): cover is string => !!cover).slice(0, 3)
+    return found.length ? found : undefined
+  }
+  const mine = carnet?.mine ?? []
+  const rated = mine.filter((e) => e.rating).length
+  const favorites = (carnet?.favorites ?? []).map((key) => mine.find((e) => e.key === key)?.cover ?? null)
+  const feed = (carnet?.friends ?? []).flatMap((f) => f.entries).sort((a, b) => b.updatedAt - a.updatedAt)
+  const fresh = freshFriendEntries(carnet)
+  const pile = mine.filter((e) => e.status === 'wishlist')
+  const diary = carnet?.diary ?? []
+  return {
+    id: 'carnet',
+    label: 'Carnet',
+    tiles: [
+      {
+        id: 'carnet-profile',
+        label: 'Mon carnet',
+        sub: rated ? `${rated} jeu${rated > 1 ? 'x' : ''} noté${rated > 1 ? 's' : ''}` : 'Note tes jeux',
+        icon: 'book',
+        covers: covers(favorites.length ? favorites : mine.map((e) => e.cover)),
+        run: () => actions.current.openCarnet('profile')
+      },
+      {
+        id: 'carnet-friends',
+        label: 'Fil des amis',
+        sub: fresh ? `${fresh} nouveauté${fresh > 1 ? 's' : ''}` : 'Ce que notent tes amis',
+        icon: 'users',
+        covers: covers(feed.map((e) => e.cover)),
+        run: () => actions.current.openCarnet('friends')
+      },
+      {
+        id: 'carnet-diary',
+        label: 'Journal',
+        sub: diary[0] ? `Dernier : ${diary[0].name}` : 'Jour après jour',
+        icon: 'calendar',
+        covers: covers(diary.map((d) => d.cover)),
+        run: () => actions.current.openCarnet('diary')
+      },
+      {
+        id: 'carnet-pile',
+        label: 'À jouer',
+        sub: pile.length ? `${pile.length} jeu${pile.length > 1 ? 'x' : ''} dans ta pile` : 'Pioche un jeu',
+        icon: 'star',
+        covers: covers(pile.map((e) => e.cover)),
+        run: () => actions.current.openCarnet('pile')
+      }
+    ],
+    summary: [rated && `${rated} jeu${rated > 1 ? 'x' : ''} noté${rated > 1 ? 's' : ''}`, fresh && `${fresh} nouveauté${fresh > 1 ? 's' : ''} des amis`]
+      .filter(Boolean)
+      .join(' · ') || undefined,
+    badge: fresh ? `${fresh} nouveau${fresh > 1 ? 'x' : ''}` : undefined
+  }
+}
 
 /** Choisit l'icône d'une bibliothèque d'après son nom. */
 function libraryIcon(index: number, label: string): TileIconName {
@@ -113,6 +182,7 @@ export function useHomeSections(
   const [news, setNews] = useState<NewsFeed | null>(null)
   const [newsFailed, setNewsFailed] = useState(false)
   const [apps, setApps] = useState<MediaApp[]>([])
+  const carnet = useCarnet()
 
   useEffect(() => {
     if (!ready || news) return
@@ -193,6 +263,8 @@ export function useHomeSections(
       badge: freeNow ? `${freeNow} gratuit${freeNow > 1 ? 's' : ''}` : undefined
     })
 
+    sections.push(carnetSection(carnet, actions))
+
     sections.push({
       id: 'library',
       label: 'Bibliothèque',
@@ -249,5 +321,5 @@ export function useHomeSections(
 
     return sections
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [news, newsFailed, apps, libraries, playing])
+  }, [news, newsFailed, apps, libraries, playing, carnet])
 }

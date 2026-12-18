@@ -2,7 +2,7 @@
 
 **Mots-clés :** étages, bandeau, croix, tiroirs, sous-catégories, menu, sous le carrousel, au-dessus du carrousel,
 tuiles, icônes, rail, profondeur, stick vers le bas, stick vers le haut, bouton Menu, Rechercher, Amis, Son,
-Paramètres, Plein écran, Nouveautés, Jeux gratuits, Actus, Promos, Bibliothèques, Ajouter des jeux, Musique,
+Paramètres, Plein écran, Nouveautés, Jeux gratuits, Actus, Promos, Carnet, Mon avis, Bibliothèques, Ajouter des jeux, Musique,
 Mes applis, Jeu en cours, jeu choisi, fiche du jeu, éventail, jaquettes, animations, ressort, repli des cartes,
 menu console, raccourcis (ancien), menu rapide (ancien)
 
@@ -40,8 +40,9 @@ Un coup de stick vers le bas et le carrousel **remonte** en petit en haut de l'�
 | --- | --- |
 | **Jeux** | Le carrousel (l'étagère en 3D) |
 | **Jeu en cours** | Seulement pendant une partie (hub ouvert avec le bouton Xbox / PS) : Reprendre, Forcer la fermeture |
-| **Le jeu choisi** (son nom) | Sa fiche (sa jaquette : succès, extraits, actus), Modifier, Jaquette |
+| **Le jeu choisi** (son nom) | Sa fiche (sa jaquette : succès, extraits, actus), **Mon avis** (sa note dans le [carnet](./carnet.md), ou « Noter ce jeu »), Modifier, Jaquette |
 | **Nouveautés** | Trois tiroirs, **Jeux gratuits** (Epic), **Actus**, **Promos Steam**, puis « Toutes les nouveautés » |
+| **Carnet** | Mon carnet, Fil des amis (avec le nombre de nouveautés), Journal, À jouer : les 4 onglets du [Carnet de jeux](./carnet.md) |
 | **Bibliothèques** | Une tuile par bibliothèque, avec ses 3 premières jaquettes en éventail (Tous les jeux, Installés, Steam…), puis le tiroir **Ajouter des jeux** (Jeux de ce PC, Ajouter un jeu (.exe), Gérer la bibliothèque) |
 | **Musique** | Le **Lecteur** (ce qui joue, playlists, Spotify et Apple Music sur le web, voir [Musique et vocal](./musique-et-vocal.md)), le tiroir **Mes applis** (Spotify, Deezer, Apple Music, Discord…), les Radios, YouTube Music |
 
@@ -93,7 +94,7 @@ En haut à droite, dans la barre du haut, cinq cases : **Rechercher · Amis · S
   | Case | Son tiroir |
   | --- | --- |
   | **Rechercher** | Pas de tiroir : A ouvre la recherche |
-  | **Amis** | Partie vocale, puis les amis en ligne (4 au plus, puis « N autres en ligne ») ; un point de couleur sur la case quand un ami est en ligne ou qu'on est invité |
+  | **Amis** | Partie vocale, **Leurs avis** (le fil du [carnet](./carnet.md)), puis les amis en ligne (4 au plus, puis « N autres en ligne ») ; un point de couleur sur la case quand un ami est en ligne ou qu'on est invité |
   | **Son** | Le volume, puis les sorties du son de Windows (une coche sur celle par où le son sort) : A en choisit une |
   | **Paramètres** | Un onglet des Paramètres par ligne (Général, Apparence, Mes manettes, Réglages manette, Clavier / Souris, Bibliothèques) |
   | **Plein écran** | Pas de tiroir : A passe le hub en fenêtre ou en plein écran (comme `F11`) |

@@ -13,7 +13,8 @@
 import { useEffect, useMemo, useState, type MutableRefObject } from 'react'
 import type { AudioDevice, AudioVolume, Friend } from '@shared/types'
 import type { TileIconName } from '../home/TileIcon'
-import type { Section } from '../home/sections'
+import { freshFriendEntries, type Section } from '../home/sections'
+import { useCarnet } from '../carnet/useCarnet'
 import type { FloorActions, FloorTile } from './floorList'
 
 /** Une case du bandeau. */
@@ -57,6 +58,7 @@ export function useHubBand(
   const [volume, setVolume] = useState<AudioVolume | null>(null)
   // (relu à chaque ouverture, et après avoir choisi une sortie : la coche passe sur la nouvelle)
   const [reads, setReads] = useState(0)
+  const carnet = useCarnet()
 
   useEffect(() => {
     if (!open) return
@@ -75,6 +77,7 @@ export function useHubBand(
   }, [open, reads])
 
   return useMemo(() => {
+    const fresh = freshFriendEntries(carnet)
     const online = friends.filter((friend) => friend.status === 'ok' && friend.online)
     const friendTiles: FloorTile[] = [
       {
@@ -94,7 +97,15 @@ export function useHubBand(
       })),
       ...(online.length > FRIENDS_SHOWN
         ? [{ id: 'more', label: `${online.length - FRIENDS_SHOWN} autres en ligne`, icon: 'users' as const, run: () => actions.current.openParty() }]
-        : [])
+        : []),
+      // Le fil du carnet de jeux : ce que nos amis ont noté (carnet/)
+      {
+        id: 'carnet',
+        label: 'Leurs avis',
+        sub: fresh ? `${fresh} nouveauté${fresh > 1 ? 's' : ''} dans le carnet` : 'Le carnet de tes amis',
+        icon: 'book' as const,
+        run: () => actions.current.openCarnet('friends')
+      }
     ]
 
     const soundTiles: FloorTile[] = []
@@ -141,5 +152,5 @@ export function useHubBand(
       { id: 'fullscreen', label: 'Plein écran', icon: 'fullscreen', run: () => actions.current.toggleFullscreen() }
     ]
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sections, friends, invited, outputs, volume])
+  }, [sections, friends, invited, outputs, volume, carnet])
 }

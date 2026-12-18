@@ -77,7 +77,7 @@ qu'on voit quand on lance ou qu'on quitte un jeu.
 4. **Au bout de la rangée**, un bouton rond : « Tous les jeux ». Il ouvre la page des jeux sur l'onglet « Tous les jeux »
    (et pas sur le dernier onglet regardé, comme le font les autres DA : le bouton porte ce nom, il doit donc y mener).
    Avec peu de jeux, des cases vides complètent la rangée.
-5. **Dessous, une barre de boutons ronds** colorés : Nouveautés, Rechercher, Jeux de ce PC, Ajouter un jeu, Gérer la
+5. **Dessous, une barre de boutons ronds** colorés : Nouveautés, Carnet de jeux, Rechercher, Jeux de ce PC, Ajouter un jeu, Gérer la
    bibliothèque, Musique et vocal, Sortie du son, Manette, Apparence, Paramètres. Le nom du bouton choisi s'écrit
    dessous. Pendant une partie : Reprendre et Forcer la fermeture arrivent en premier.
 6. **Les sons** sont courts et clairs : un « tic » pour se déplacer, une petite note ronde pour ouvrir, un souffle

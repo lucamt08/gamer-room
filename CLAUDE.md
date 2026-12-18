@@ -51,6 +51,8 @@ src/main/          Processus principal (Node). Un fichier = une responsabilité.
   pcGames/           « + Jeux de ce PC » : un fichier par launcher (Epic, Battle.net, Riot, GOG) + détection générale
   social/            « Partie vocale » : identité, amis (code à 6 chiffres : inviteCode.ts), messages par Nostr, parties à
                      plusieurs (party.ts), fenêtre cachée de la voix (WebRTC), notification en jeu (partyToast.ts)
+  carnet/            « Carnet de jeux » (façon Letterboxd) : notes, avis, journal (carnetStore.ts) ; copie du carnet de
+                     chaque ami, reçue en morceaux par les messages des amis (friendCarnets.ts)
 src/preload/       contextBridge → window.api (fonctions IPC explicites uniquement)
 src/renderer/      Interface React : App.tsx, components/, input/ (clavier + manette), shelf3d/ (étagère three.js), floors/ (le hub en croix : étages sous le carrousel, bandeau en haut), lava/ (fond animé au choix : lampe à lave, bulles, ondes, encre, aurore, cosmos, lucioles), theme/ (palettes)
 src/shared/        Types et règles communs au main et à l'interface (types.ts, ipc.ts, launch.ts, libraries.ts…)
@@ -391,4 +393,8 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   ni retirer la tranche de 10 min (`docs/decisions/0022-…`). Tout se règle dans le menu sur le côté (appui long, en
   jeu ET dans le hub ; en mode hub il ne touche jamais à la pause d'un jeu). Notification en jeu (`partyToast.ts`) :
   `focusable: false` + `showInactive()`, jamais la main prise au jeu.
+- **Carnet de jeux** (`main/carnet/`, `docs/fonctionnalites/carnet.md`, `docs/decisions/0041-…`) : un jeu = son nom
+  normalisé (`carnetKey`), seul repère commun entre deux PC. Messages `carnet-…` acceptés seulement d'un ami ; tout
+  ce qui arrive passe par `sanitizeEntry` ; un morceau ≤ 22 000 caractères (un message chiffré ≤ 64 Ko). La fiche
+  s'enregistre en la quittant, seulement si on y a touché (`dirty`).
 - Pas encore supporté : les raccourcis `.lnk` vers des URL (`steam://…`). Appli non signée → avertissement SmartScreen.

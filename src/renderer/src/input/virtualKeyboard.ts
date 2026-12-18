@@ -11,10 +11,15 @@
 // Attributs à mettre sur un champ pour changer ce que fait la touche « OK » :
 //  - data-vk-submit : OK envoie aussi le formulaire (ex. « Rechercher » de la fenêtre Jaquette) ;
 //  - data-vk-next   : OK passe ensuite à l'élément en dessous (ex. la liste des résultats de recherche).
+// Il remplit aussi les zones de texte sur plusieurs lignes (<textarea>, ex. l'avis sur un jeu du carnet) : il leur
+// faut tabIndex={0} pour qu'on puisse les choisir à la manette (focusNav.ts).
 
 type Listener = () => void
 
-let target: HTMLInputElement | null = null
+/** Un champ que le clavier virtuel sait remplir : une ligne (<input>) ou plusieurs (<textarea>). */
+export type TextField = HTMLInputElement | HTMLTextAreaElement
+
+let target: TextField | null = null
 const listeners = new Set<Listener>()
 
 function notify(): void {
@@ -22,7 +27,7 @@ function notify(): void {
 }
 
 /** Le champ que le clavier virtuel remplit en ce moment (null = clavier fermé). */
-export function keyboardTarget(): HTMLInputElement | null {
+export function keyboardTarget(): TextField | null {
   // Champ disparu (fenêtre fermée à la souris…) : le clavier se ferme
   if (target && !target.isConnected) {
     target = null
@@ -38,12 +43,13 @@ export function onKeyboardChange(listener: Listener): () => void {
 }
 
 /** Les champs qu'on remplit avec le clavier virtuel (pas les cases à cocher, jauges…). */
-export function isTextField(element: Element | null): element is HTMLInputElement {
+export function isTextField(element: Element | null): element is TextField {
+  if (element instanceof HTMLTextAreaElement) return true
   return element instanceof HTMLInputElement && ['text', 'password', 'search', 'number', ''].includes(element.type)
 }
 
 /** Ouvre le clavier virtuel sur ce champ. */
-export function openVirtualKeyboard(input: HTMLInputElement): void {
+export function openVirtualKeyboard(input: TextField): void {
   target = input
   input.focus({ preventScroll: true })
   input.scrollIntoView({ block: 'nearest' })
@@ -59,8 +65,9 @@ export function closeVirtualKeyboard(): void {
 }
 
 /** Remplace tout le texte du champ, comme si on l'avait tapé (React est prévenu). */
-function setValue(input: HTMLInputElement, value: string): void {
-  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+function setValue(input: TextField, value: string): void {
+  const prototype = input instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype
+  const setter = Object.getOwnPropertyDescriptor(prototype, 'value')?.set
   setter?.call(input, value)
   input.dispatchEvent(new Event('input', { bubbles: true }))
 }
@@ -69,13 +76,13 @@ function setValue(input: HTMLInputElement, value: string): void {
  * Où est le curseur de texte. Les champs « nombre » ne le disent pas (selectionStart = null) :
  * on écrit alors toujours à la fin.
  */
-function selection(input: HTMLInputElement): { start: number; end: number } {
+function selection(input: TextField): { start: number; end: number } {
   const length = input.value.length
   return { start: input.selectionStart ?? length, end: input.selectionEnd ?? length }
 }
 
 /** Place le curseur de texte (impossible dans un champ « nombre » : on ignore l'erreur). */
-function setCaret(input: HTMLInputElement, position: number): void {
+function setCaret(input: TextField, position: number): void {
   try {
     input.setSelectionRange(position, position)
   } catch {
@@ -83,12 +90,12 @@ function setCaret(input: HTMLInputElement, position: number): void {
   }
 }
 
-function moveCaretToEnd(input: HTMLInputElement): void {
+function moveCaretToEnd(input: TextField): void {
   setCaret(input, input.value.length)
 }
 
 /** Position du curseur de texte, pour l'afficher dans le clavier. */
-export function caretPosition(input: HTMLInputElement): number {
+export function caretPosition(input: TextField): number {
   return selection(input).start
 }
 

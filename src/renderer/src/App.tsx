@@ -19,6 +19,10 @@ import { usePaintAck } from './usePaintAck'
 import PcImport from './components/PcImport'
 import NewsPanel from './components/NewsPanel'
 import MediaPanel, { type MediaView } from './components/MediaPanel'
+import CarnetPanel from './carnet/CarnetPanel'
+import { useCarnet } from './carnet/useCarnet'
+import { refFromGame, type CarnetOpen } from './carnet/carnetView'
+import { carnetKey, starsText, statusLabel } from '@shared/carnet'
 import { useSocialState } from './social/useSocialState'
 import { useInviteChime } from './party/chime'
 import VoiceBadge from './components/VoiceBadge'
@@ -150,6 +154,7 @@ type ModalState =
   | { kind: 'manage'; initialChecked?: string[] } // « Gérer la bibliothèque » (suppression en masse)
   | { kind: 'search'; withKeyboard: boolean } // « Rechercher un jeu » (clavier virtuel tout de suite à la manette)
   | { kind: 'controllers' } // « Mes manettes » : la manette dessinée et ses touches (ControllerMenu.tsx)
+  | { kind: 'carnet'; open: CarnetOpen } // « Carnet » de jeux : notes, avis, journal, amis (carnet/CarnetPanel.tsx)
 
 /** Infos d'une place libre du carrousel : deux changements plus rapprochés = défilement rapide (ms). */
 const INFO_FAST_MS = 260
@@ -252,6 +257,8 @@ export default function App() {
   const settingsActionRef = useRef<((action: NavAction) => boolean) | null>(null)
   // Pareil pour la fenêtre Musique et vocal (MediaPanel.tsx)
   const mediaActionRef = useRef<((action: NavAction) => boolean) | null>(null)
+  // Et pour le Carnet : B y revient d'abord d'un cran (fiche d'un jeu → onglet), voir carnet/CarnetPanel.tsx
+  const carnetActionRef = useRef<((action: NavAction) => boolean) | null>(null)
   const detailsRef = useRef<HTMLDivElement>(null)
   /** Navigation dans la fiche d'un jeu (manette / flèches), remplie par GameDetails.tsx. */
   const detailsNavRef = useRef<((action: NavAction) => boolean) | null>(null)
@@ -710,6 +717,8 @@ export default function App() {
       if (modal.kind === 'news' && newsActionRef.current?.(action)) return
       // Musique et vocal : B dans Radios / YouTube Music revient à l'accueil de la fenêtre (MediaPanel.tsx)
       if (modal.kind === 'media' && mediaActionRef.current?.(action)) return
+      // Carnet : B revient de la fiche d'un jeu (ou du carnet d'un ami) à l'onglet d'où on venait
+      if (modal.kind === 'carnet' && carnetActionRef.current?.(action)) return
       // Tab : champ suivant (effet normal). LB / RB, Page préc. / suiv. : onglet précédent / suivant (Paramètres)
       if ((action === 'prevLibrary' || action === 'nextLibrary') && key === 'Tab') return false
       if (action === 'search' || action === 'menu') return
@@ -1232,6 +1241,7 @@ export default function App() {
     openSound: () => setModal({ kind: 'sound' }),
     openSettings: (tab) => setModal({ kind: 'settings', tab }),
     openControllers: () => setModal({ kind: 'controllers' }),
+    openCarnet: (tab) => setModal({ kind: 'carnet', open: { tab } }),
     toggleFullscreen: () => window.api.toggleFullscreen(),
     resumeGame: () => {
       goToFloor(0)
@@ -1253,6 +1263,10 @@ export default function App() {
     },
     changeCover: () => {
       if (selectedGame) setModal({ kind: 'cover', gameId: selectedGame.id })
+    },
+    // « Mon avis » : la fiche du jeu choisi dans le carnet (note, coup de cœur, avis)
+    reviewGame: () => {
+      if (selectedGame) setModal({ kind: 'carnet', open: { game: refFromGame(selectedGame) } })
     }
   }
   const librarySummaries = useMemo(
@@ -1268,15 +1282,22 @@ export default function App() {
       })),
     [libraries]
   )
+  // (ce qu'on pense du jeu choisi, d'après le carnet : sous la tuile « Mon avis » de son étage)
+  const carnet = useCarnet()
+  const selectedEntry = selectedGame ? carnet?.mine.find((entry) => entry.key === carnetKey(selectedGame.name)) : undefined
   const floorGame = useMemo(
     () =>
       selectedGame
         ? {
             name: selectedGame.name,
-            cover: selectedGame.coverFile ? `cover://img/${encodeURIComponent(selectedGame.coverFile)}` : null
+            cover: selectedGame.coverFile ? `cover://img/${encodeURIComponent(selectedGame.coverFile)}` : null,
+            review: selectedEntry
+              ? [starsText(selectedEntry.rating), selectedEntry.liked ? '♥' : '', statusLabel(selectedEntry.status)].filter(Boolean).join(' · ') ||
+                'Dans ton carnet'
+              : undefined
           }
         : null,
-    [selectedGame]
+    [selectedGame, selectedEntry]
   )
   const playingName = playingNow ? (games.find((g) => g.id === running.gameId)?.name ?? null) : null
   // Le contenu des étages et du bandeau : les sections de l'accueil (home/sections.ts), rangées par floorList.ts et
@@ -1965,6 +1986,21 @@ export default function App() {
       )}
       {modal?.kind === 'news' && (
         <NewsPanel ref={modalRef} openFirst={modal.first} onClose={() => setModal(null)} actionRef={newsActionRef} />
+      )}
+      {modal?.kind === 'carnet' && (
+        <CarnetPanel
+          key={modal.open.game?.key ?? modal.open.tab ?? 'carnet'}
+          ref={modalRef}
+          games={games}
+          open={modal.open}
+          onClose={() => setModal(null)}
+          actionRef={carnetActionRef}
+          onGoToGame={(gameId) => {
+            setModal(null)
+            setFloor(0)
+            goToGame(gameId)
+          }}
+        />
       )}
       {modal?.kind === 'search' && (
         <SearchPanel

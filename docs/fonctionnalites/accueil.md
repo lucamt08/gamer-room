@@ -45,6 +45,7 @@ Cet accueil est la **nouvelle DA, en test** : on l'allume dans **Paramètres →
 4. **Les sections**, chacune avec sa rangée de tuiles :
    - **Nouveautés** : les vraies cartes (jeux gratuits Epic, actus, promos Steam). A ouvre directement la carte
      (page Steam, ou l'article dans le lecteur), puis « Toutes les nouveautés » ouvre la fenêtre complète ;
+   - **Carnet** : Mon carnet, Fil des amis, Journal, À jouer (voir [Carnet de jeux](./carnet.md)) ;
    - **Bibliothèque** : une tuile par bibliothèque (« Tous les jeux », Steam, Installés…), puis Rechercher, Jeux de
      ce PC, Ajouter un jeu, Gérer la bibliothèque ;
    - **Musique** : les applis (Spotify, Discord…), les radios, YouTube Music, la sortie du son ;

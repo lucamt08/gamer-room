@@ -1,0 +1,1134 @@
+/* Fenêtre « Carnet » (carnet/CarnetPanel.tsx) : profil, journal, fil des amis, pile « À jouer », fiche « Mon avis ».
+   Couleurs : toujours la palette (var(--accent), var(--accent-2), rgba(var(--accent-rgb), …), rgba(var(--glass-rgb), …))
+   et le texte (var(--text), var(--muted)). Les fonds et traits légers sont du texte transparent (color-mix), jamais
+   du blanc : le fond de la DA Pop est blanc (docs/decisions/0025-…). En plus, seulement des ombres noires.
+   Les étoiles sont de la couleur d'accent, les cœurs de la 2e couleur de la palette.
+   Allure des DA : Cinéma et Pop dans theme/da-windows.css, DA principale dans theme/da-classic.css. */
+
+/* (.modal.… : plus fort que la largeur des fenêtres ordinaires, styles.css) */
+.modal.carnet-modal {
+  width: min(1240px, 95vw);
+  height: min(900px, 92vh);
+}
+/* C'est la page (l'onglet, ou la fiche ouverte) qui défile, pas toute la fenêtre : les onglets en haut et les
+   légendes en bas restent en place. La marge des côtés passe donc du corps de la fenêtre à ses morceaux
+   (--cn-pad : plus large dans Pop, theme/da-windows.css). */
+.carnet-modal {
+  --cn-pad: 26px;
+}
+.modal.carnet-modal .modal-body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  padding-inline: 0;
+}
+.carnet-modal :is(.cn-head, .cn-hints) {
+  flex-shrink: 0;
+  padding-inline: var(--cn-pad);
+}
+
+.cn-page[hidden],
+.cn-head[hidden] {
+  display: none;
+}
+.cn-page {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  /* (un peu de place en haut : l'élément choisi grossit un peu et a un halo, il ne doit pas être coupé) */
+  padding: 6px var(--cn-pad) 0;
+  scroll-padding-block: 24px;
+  animation: cn-page-in 0.45s var(--ease-soft) backwards;
+}
+@keyframes cn-page-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+.cn-page-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  padding-bottom: 24px;
+}
+
+.cn-tabs {
+  margin-bottom: 20px;
+}
+.cn-tab-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  margin-left: 7px;
+  padding: 0 5px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #fff;
+  background: var(--accent);
+  vertical-align: 1px;
+}
+
+/* Petits titres de section (« Mes jeux de chevet »…) */
+.cn-label {
+  margin: 0 0 12px;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.cn-label-hint {
+  margin-left: 8px;
+  letter-spacing: 0.04em;
+  text-transform: none;
+  opacity: 0.75;
+}
+.cn-hint,
+.cn-autosave {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.cn-warning {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--accent-2);
+}
+.cn-when {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+/* Petit message en bas, au-dessus des légendes (« Hades est dans ton carnet ★★★★ ») : posé par-dessus la page,
+   il ne pousse rien */
+.cn-flash {
+  position: absolute;
+  bottom: 62px;
+  left: 0;
+  right: 0;
+  z-index: 6;
+  width: fit-content;
+  max-width: calc(100% - 2 * var(--cn-pad));
+  margin: 0 auto;
+  padding: 9px 20px;
+  border-radius: 999px;
+  font-size: 14px;
+  color: var(--text);
+  background: rgba(var(--accent-rgb), 0.3);
+  border: 1px solid rgba(var(--accent-rgb), 0.65);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(14px);
+  animation: cn-flash 3.2s var(--ease-soft) both;
+}
+@keyframes cn-flash {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+  10%,
+  85% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.cn-hints {
+  margin-top: auto;
+  padding-block: 10px 4px;
+}
+
+/* ---------- Boutons faits maison (cartes, lignes) : sans l'allure des boutons ordinaires ---------- */
+.cn-favorite,
+.cn-diary-line,
+.cn-shelf-item,
+.cn-friend-chip,
+.cn-like,
+.cn-cheer,
+.cn-chip,
+.cn-spoiler-veil {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  transition:
+    transform 0.3s var(--ease-soft),
+    background 0.3s var(--ease-soft),
+    border-color 0.3s var(--ease-soft),
+    box-shadow 0.3s var(--ease-soft),
+    color 0.3s var(--ease-soft),
+    opacity 0.3s;
+}
+.cn-favorite,
+.cn-diary-line,
+.cn-shelf-item,
+.cn-friend-chip {
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+
+/* L'élément choisi (manette, clavier) : il se soulève, cerné de la couleur d'accent */
+.carnet-modal :is(.cn-favorite, .cn-diary-line, .cn-shelf-item, .cn-friend-chip, .cn-badge, .cn-numbers, .cn-histogram-box, .cn-top-moods, .cn-received, .cn-memory, .cn-match, .cn-opinion, .cn-spoiler-veil):focus-visible,
+.pad-mode .carnet-modal :is(.cn-favorite, .cn-diary-line, .cn-shelf-item, .cn-friend-chip, .cn-badge, .cn-numbers, .cn-histogram-box, .cn-top-moods, .cn-received, .cn-memory, .cn-match, .cn-opinion, .cn-spoiler-veil):focus {
+  outline: none;
+  transform: translateY(-3px) scale(1.03);
+  box-shadow:
+    0 16px 34px rgba(0, 0, 0, 0.45),
+    0 0 0 1.5px rgba(var(--accent-rgb), 0.9),
+    0 0 26px rgba(var(--accent-rgb), 0.3);
+}
+/* (les grandes zones : pas de zoom, juste le cerne) */
+.carnet-modal :is(.cn-numbers, .cn-histogram-box, .cn-top-moods, .cn-received, .cn-memory, .cn-match):focus-visible,
+.pad-mode .carnet-modal :is(.cn-numbers, .cn-histogram-box, .cn-top-moods, .cn-received, .cn-memory, .cn-match):focus {
+  transform: none;
+}
+.carnet-modal :is(.cn-numbers, .cn-histogram-box, .cn-top-moods, .cn-received, .cn-memory, .cn-match, .cn-opinion, .cn-badge) {
+  border-radius: 18px;
+  transition:
+    transform 0.3s var(--ease-soft),
+    box-shadow 0.3s var(--ease-soft);
+}
+.carnet-modal :is(.cn-chip, .cn-like, .cn-cheer):focus-visible,
+.pad-mode .carnet-modal :is(.cn-chip, .cn-like, .cn-cheer):focus {
+  outline: none;
+  transform: scale(1.08);
+  box-shadow:
+    0 8px 20px rgba(0, 0, 0, 0.35),
+    0 0 0 1.5px rgba(var(--accent-rgb), 0.9);
+}
+
+/* ---------- Étoiles, cœur ---------- */
+.cn-stars {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  vertical-align: middle;
+  line-height: 0;
+}
+.cn-stars svg {
+  width: var(--star-size);
+  height: var(--star-size);
+}
+.cn-stars-empty,
+.cn-stars-full {
+  display: inline-flex;
+}
+.cn-stars-empty path {
+  fill: color-mix(in srgb, var(--text) 14%, transparent);
+}
+.cn-stars-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  overflow: hidden;
+  white-space: nowrap;
+  transition: width 0.22s var(--ease-soft);
+}
+.cn-stars-full path {
+  fill: var(--accent);
+  filter: drop-shadow(0 0 4px rgba(var(--accent-rgb), 0.55));
+}
+
+/* Choisir sa note : une jauge invisible posée sur les étoiles (Stars.tsx) */
+.cn-star-picker {
+  position: relative;
+  display: inline-flex;
+  border-radius: 12px;
+  transition:
+    transform 0.3s var(--ease-soft),
+    box-shadow 0.3s var(--ease-soft);
+}
+.cn-star-picker input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+  background: none;
+  border: 0;
+}
+.cn-star-picker input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 1px;
+  height: 40px;
+}
+.cn-star-picker.is-hovering .cn-stars-full path {
+  opacity: 0.75;
+}
+.cn-star-picker:focus-within {
+  transform: scale(1.06);
+  box-shadow:
+    0 0 0 1.5px rgba(var(--accent-rgb), 0.85),
+    0 0 30px rgba(var(--accent-rgb), 0.3);
+}
+
+.cn-heart {
+  flex: none;
+  vertical-align: middle;
+}
+.cn-heart path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+  transition:
+    fill 0.25s,
+    stroke 0.25s;
+}
+.cn-heart.is-filled path {
+  fill: var(--accent-2);
+  stroke: var(--accent-2);
+  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--accent-2) 60%, transparent));
+}
+
+/* ---------- Jaquettes, pastilles des personnes ---------- */
+.cn-cover {
+  position: relative;
+  display: block;
+  aspect-ratio: 2 / 3;
+  border-radius: 10px;
+  overflow: hidden;
+  background: rgba(var(--glass-rgb), 0.6);
+  box-shadow:
+    0 10px 24px rgba(0, 0, 0, 0.35),
+    inset 0 0 0 1px color-mix(in srgb, var(--text) 8%, transparent);
+}
+.cn-cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* Pas d'image (jeu d'un ami qu'on n'a pas, pas sur Steam) : une affiche faite de son nom */
+.cn-cover.is-blank {
+  display: grid;
+  place-items: center;
+  background: linear-gradient(150deg, rgba(var(--accent-rgb), 0.55), color-mix(in srgb, var(--accent-2) 40%, rgb(var(--glass-rgb))));
+}
+.cn-cover-name {
+  padding: 8px;
+  font-family: var(--font-title);
+  font-size: 13px;
+  line-height: 1.25;
+  text-align: center;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.cn-avatar {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  border-radius: 50%;
+  font-weight: 600;
+  color: var(--text);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) var(--avatar-mix), var(--accent-2)), rgba(var(--glass-rgb), 0.85));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 20%, transparent);
+}
+
+/* ---------- Puces (où j'en suis, humeurs) ---------- */
+.cn-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+}
+.cn-chip {
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--text) 14%, transparent);
+  background: color-mix(in srgb, var(--text) 5%, transparent);
+  color: var(--muted);
+  font-size: 13px;
+}
+.cn-chip:hover:not(:disabled, .is-static) {
+  color: var(--text);
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+}
+.cn-chip.is-on {
+  color: var(--text);
+  background: rgba(var(--accent-rgb), 0.28);
+  border-color: rgba(var(--accent-rgb), 0.8);
+}
+.cn-chip:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.cn-chip.is-static {
+  cursor: default;
+}
+.cn-chips.is-small .cn-chip {
+  padding: 3px 10px;
+  font-size: 11px;
+}
+.cn-chip-count {
+  margin-left: 4px;
+  opacity: 0.6;
+}
+
+/* ---------- Profil ---------- */
+.cn-me {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.cn-me-text {
+  flex: 1;
+  min-width: 0;
+}
+.cn-me-text h3 {
+  margin: 0;
+  font-family: var(--font-title);
+  font-size: 26px;
+  font-weight: 500;
+}
+.cn-me-text p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.cn-share {
+  flex: none;
+}
+
+.cn-profile {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+.cn-favorites {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  max-width: 640px;
+}
+.cn-favorite {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  border-radius: 12px;
+}
+.cn-favorite-name {
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cn-favorite.is-empty .cn-favorite-slot {
+  display: block;
+  aspect-ratio: 2 / 3;
+  border-radius: 10px;
+  border: 1.5px dashed color-mix(in srgb, var(--text) 16%, transparent);
+  background: color-mix(in srgb, var(--text) 2%, transparent);
+}
+
+.cn-numbers {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+  padding: 4px;
+}
+.cn-number {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--text) 4%, transparent);
+  border: 1px solid color-mix(in srgb, var(--text) 7%, transparent);
+}
+.cn-number strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-title);
+  font-size: 26px;
+  font-weight: 500;
+}
+.cn-number span {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.cn-histogram-box {
+  padding: 4px;
+  max-width: 520px;
+}
+.cn-histogram {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+}
+.cn-histogram-end {
+  padding-bottom: 2px;
+}
+.cn-histogram-bars {
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 90px;
+  border-bottom: 1px solid color-mix(in srgb, var(--text) 12%, transparent);
+}
+.cn-bar {
+  flex: 1;
+  border-radius: 4px 4px 0 0;
+  background: rgba(var(--accent-rgb), 0.32);
+  transform-origin: bottom;
+  animation: cn-bar-in 0.7s var(--ease-soft) backwards;
+}
+.cn-bar:nth-child(2n) {
+  animation-delay: 0.04s;
+}
+.cn-bar:nth-child(3n) {
+  animation-delay: 0.08s;
+}
+.cn-bar.is-top {
+  background: var(--accent);
+  box-shadow: 0 0 16px rgba(var(--accent-rgb), 0.5);
+}
+@keyframes cn-bar-in {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+.cn-top-moods,
+.cn-received,
+.cn-memory {
+  padding: 4px;
+}
+.cn-received-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+.cn-memory p:last-child {
+  margin: 0;
+  font-size: 15px;
+  font-style: italic;
+}
+
+.cn-badges {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 10px;
+}
+.cn-badge {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  background: color-mix(in srgb, var(--text) 4%, transparent);
+  border: 1px solid color-mix(in srgb, var(--text) 7%, transparent);
+  opacity: 0.5;
+}
+.cn-badge.is-won {
+  opacity: 1;
+  background: rgba(var(--accent-rgb), 0.12);
+  border-color: rgba(var(--accent-rgb), 0.35);
+}
+.cn-badge:focus,
+.cn-badge:focus-visible {
+  opacity: 1;
+}
+.cn-badge-medal {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+}
+.cn-badge-medal svg {
+  width: 22px;
+  height: 22px;
+}
+.cn-badge-medal path {
+  fill: color-mix(in srgb, var(--text) 35%, transparent);
+}
+.cn-badge.is-won .cn-badge-medal {
+  background: rgba(var(--accent-rgb), 0.3);
+  box-shadow: 0 0 18px rgba(var(--accent-rgb), 0.35);
+}
+.cn-badge.is-won .cn-badge-medal path {
+  fill: var(--accent);
+}
+.cn-badge-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.cn-badge-text strong {
+  font-size: 14px;
+  font-weight: 500;
+}
+.cn-badge-text span {
+  font-size: 12px;
+  color: var(--muted);
+}
+.cn-badge-progress {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+/* ---------- Journal ---------- */
+.cn-diary {
+  gap: 22px;
+}
+.cn-month {
+  margin: 0 0 10px;
+  font-family: var(--font-title);
+  font-size: 18px;
+  text-transform: capitalize;
+}
+.cn-diary-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.cn-diary-line {
+  display: grid;
+  grid-template-columns: 52px 40px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 12px;
+  border-radius: 14px;
+}
+.cn-diary-line:hover {
+  background: color-mix(in srgb, var(--text) 5%, transparent);
+}
+.cn-diary-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.05;
+}
+.cn-diary-day strong {
+  font-family: var(--font-title);
+  font-size: 22px;
+  font-weight: 500;
+}
+.cn-diary-day span {
+  font-size: 11px;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+.cn-diary-cover {
+  width: 40px;
+  border-radius: 6px;
+}
+.cn-diary-cover .cn-cover-name {
+  font-size: 6px;
+  padding: 2px;
+}
+.cn-diary-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.cn-diary-text strong {
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cn-diary-text span {
+  font-size: 12px;
+  color: var(--muted);
+}
+.cn-diary-side {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ---------- Amis : rangée des amis, fil ---------- */
+.cn-friend-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.cn-friend-chip {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 18px 10px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 5%, transparent);
+  border: 1px solid color-mix(in srgb, var(--text) 8%, transparent);
+}
+.cn-friend-chip:hover {
+  background: color-mix(in srgb, var(--text) 9%, transparent);
+}
+.cn-friend-chip.is-waiting {
+  opacity: 0.55;
+}
+.cn-friend-chip-text {
+  display: flex;
+  flex-direction: column;
+}
+.cn-friend-chip-text strong {
+  font-weight: 500;
+}
+.cn-friend-chip-text span {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.cn-feed {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.cn-feed-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+  gap: 16px;
+  padding: 14px;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--text) 4%, transparent);
+  border: 1px solid color-mix(in srgb, var(--text) 7%, transparent);
+}
+.cn-feed-card.is-fresh {
+  border-color: rgba(var(--accent-rgb), 0.45);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.cn-feed-cover {
+  width: 84px;
+}
+.cn-feed-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.cn-feed-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 14px;
+}
+.cn-feed-head strong {
+  font-weight: 600;
+}
+.cn-new {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #fff;
+  background: var(--accent);
+}
+.cn-feed-rating {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+}
+.cn-feed-hours,
+.cn-feed-mine {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.cn-feed-mine {
+  margin-left: auto;
+}
+.cn-feed-review {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.cn-spoiler-veil {
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px dashed color-mix(in srgb, var(--text) 20%, transparent);
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--text) 4%, transparent) 0 8px, color-mix(in srgb, var(--text) 1%, transparent) 8px 16px);
+  color: var(--muted);
+  font-size: 13px;
+  text-align: left;
+}
+.cn-feed-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.cn-cheer,
+.cn-like {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 13px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--text) 12%, transparent);
+  background: color-mix(in srgb, var(--text) 4%, transparent);
+  font-size: 12px;
+  color: var(--muted);
+}
+.cn-cheer:hover,
+.cn-like:hover {
+  color: var(--text);
+  background: color-mix(in srgb, var(--text) 9%, transparent);
+}
+.cn-cheer.is-on,
+.cn-like.is-on {
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--accent-2) 70%, transparent);
+  background: color-mix(in srgb, var(--accent-2) 20%, transparent);
+}
+.cn-like.is-on .cn-heart {
+  animation: cn-beat 0.5s var(--ease-soft);
+}
+@keyframes cn-beat {
+  40% {
+    transform: scale(1.35);
+  }
+}
+
+/* Carnet d'un ami : la compatibilité de goûts */
+.cn-match {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  padding: 16px 18px;
+  background: color-mix(in srgb, var(--text) 4%, transparent);
+  border: 1px solid color-mix(in srgb, var(--text) 7%, transparent);
+}
+.cn-match-ring {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 92px;
+  height: 92px;
+  border-radius: 50%;
+  background: conic-gradient(var(--accent) var(--match), color-mix(in srgb, var(--text) 8%, transparent) 0);
+  box-shadow: 0 0 30px rgba(var(--accent-rgb), 0.3);
+}
+.cn-match-ring::before {
+  content: '';
+  position: absolute;
+  inset: 8px;
+  border-radius: 50%;
+  background: rgba(var(--glass-rgb), 0.95);
+}
+.cn-match-ring strong {
+  position: relative;
+  font-family: var(--font-title);
+  font-size: 20px;
+  font-weight: 500;
+}
+.cn-match-text {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.cn-match-text strong {
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 500;
+}
+.cn-match-fight strong {
+  font-size: 13px;
+}
+
+/* ---------- À jouer : la pioche, les rangées de jaquettes ---------- */
+.cn-draw {
+  display: flex;
+  align-items: center;
+  gap: 26px;
+  padding: 20px;
+  border-radius: 22px;
+  background:
+    radial-gradient(120% 140% at 0% 50%, rgba(var(--accent-rgb), 0.2), transparent 60%),
+    color-mix(in srgb, var(--text) 3%, transparent);
+  border: 1px solid color-mix(in srgb, var(--text) 7%, transparent);
+}
+.cn-draw-stage {
+  flex: none;
+  width: 130px;
+}
+.cn-draw-cover {
+  width: 130px;
+}
+.cn-draw-cover.is-placeholder {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 2 / 3;
+  border-radius: 10px;
+  border: 1.5px dashed color-mix(in srgb, var(--text) 20%, transparent);
+  font-family: var(--font-title);
+  font-size: 44px;
+  color: var(--muted);
+}
+.cn-draw-stage.is-rolling .cn-draw-cover {
+  animation: cn-roll 0.17s linear infinite;
+}
+.cn-draw-stage.is-done .cn-draw-cover {
+  animation: cn-land 0.6s var(--ease-soft);
+  box-shadow:
+    0 18px 40px rgba(0, 0, 0, 0.45),
+    0 0 40px rgba(var(--accent-rgb), 0.45);
+}
+@keyframes cn-roll {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-2deg);
+  }
+  50% {
+    transform: translateY(-4px) rotate(2deg);
+  }
+}
+@keyframes cn-land {
+  0% {
+    transform: scale(0.86);
+  }
+  60% {
+    transform: scale(1.06);
+  }
+}
+.cn-draw-text h3 {
+  margin: 0;
+  font-family: var(--font-title);
+  font-size: 24px;
+  font-weight: 500;
+}
+.cn-draw-text p {
+  margin: 6px 0 14px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.cn-draw-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cn-shelf {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  gap: 18px 16px;
+}
+.cn-shelf-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border-radius: 12px;
+}
+.cn-shelf-name {
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cn-shelf-sub {
+  font-size: 11px;
+  color: var(--muted);
+}
+.cn-add-cover {
+  font-family: var(--font-title);
+  font-size: 40px;
+  color: var(--text);
+  opacity: 0.7;
+}
+
+.cn-search {
+  width: 100%;
+}
+
+/* Rien à montrer */
+.cn-empty {
+  max-width: 560px;
+  margin: 40px auto;
+  text-align: center;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.55;
+}
+.cn-empty-title {
+  margin: 0 0 6px;
+  font-family: var(--font-title);
+  font-size: 20px;
+  color: var(--text);
+}
+
+/* ---------- « Mon avis » (EntryEditor.tsx) ---------- */
+.cn-editor {
+  display: grid;
+  grid-template-columns: minmax(180px, 250px) minmax(0, 1fr);
+  gap: 32px;
+  padding-bottom: 20px;
+}
+.cn-editor-side {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.cn-editor-cover {
+  width: 100%;
+  margin-bottom: 8px;
+  border-radius: 14px;
+  box-shadow:
+    0 24px 50px rgba(0, 0, 0, 0.5),
+    0 0 50px rgba(var(--accent-rgb), 0.18);
+}
+.cn-side-line {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.cn-editor-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.cn-editor-main > .cn-label {
+  margin-top: 22px;
+}
+.cn-editor-title {
+  margin: 0 0 16px;
+  font-family: var(--font-title);
+  font-size: 30px;
+  font-weight: 500;
+  line-height: 1.15;
+}
+.cn-rate-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 18px;
+}
+.cn-rate-value {
+  min-width: 110px;
+  font-size: 15px;
+  color: var(--muted);
+}
+.cn-like {
+  padding: 8px 16px;
+  font-size: 14px;
+}
+.cn-review {
+  display: flex;
+  flex-direction: column;
+  margin-top: 22px;
+}
+.cn-review textarea {
+  min-height: 120px;
+  resize: vertical;
+  line-height: 1.5;
+}
+.cn-review-count {
+  align-self: flex-end;
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.cn-spoiler {
+  margin-top: 8px;
+  font-size: 13px;
+}
+.cn-editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 22px;
+}
+
+.cn-friend-opinions {
+  margin-top: 30px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.cn-opinion {
+  display: flex;
+  gap: 12px;
+  padding: 10px 12px;
+  background: color-mix(in srgb, var(--text) 4%, transparent);
+}
+.cn-opinion-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.cn-opinion-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+.cn-opinion-head strong {
+  font-weight: 500;
+}
+.cn-opinion-review {
+  font-size: 13px;
+  color: var(--muted);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Petite fenêtre (volet étroit) : la fiche passe en une colonne */
+@media (max-width: 900px) {
+  .cn-editor {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cn-editor-side {
+    flex-direction: row;
+    align-items: flex-end;
+    gap: 14px;
+  }
+  .cn-editor-cover {
+    width: 120px;
+  }
+  .cn-numbers {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cn-page,
+  .cn-bar,
+  .cn-draw-stage .cn-draw-cover,
+  .cn-flash {
+    animation: none;
+  }
+}
+
+/* Fiche d'un jeu (GameDetails.tsx) : notre note et celle de nos amis, à côté des avis Steam */
+.gd-carnet {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}

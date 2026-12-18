@@ -3,6 +3,7 @@
 
 import { app, BrowserWindow, dialog, ipcMain, shell, type IpcMainInvokeEvent } from 'electron'
 import type { AnimatedHeroCandidate, GameArt, GameExtras, GameInfo, GamePatch, NewsFeed, PanelSlot, RadioStation, Settings } from '@shared/types'
+import type { CarnetEntryInput } from '@shared/carnet'
 import { getNews } from './news/news'
 import { closeNewsReader, newsReaderBack, openNewsReader, scrollNewsReader, setNewsReaderSlot } from './news/newsReader'
 import { closeLauncherPanel, dismissLauncherPanel, openAppPanel, openInstallPanel, openStorePagePanel, setLauncherPanelSlot } from './launcherEmbed'
@@ -52,6 +53,7 @@ import { isHubFullscreen, sendToHub, setHubFullscreen } from './hub'
 import { isAlreadyInLibrary } from '@shared/duplicates'
 import { getAudioVolume, listAudioOutputs, setAudioMuted, setAudioOutput, setAudioVolume } from './audioDevices'
 import * as social from './social/friends'
+import * as carnet from './carnet/carnet'
 
 /** La fenêtre qui a fait la demande (le hub). */
 function windowOf(event: IpcMainInvokeEvent): BrowserWindow {
@@ -456,6 +458,23 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(IPC.voiceVolume, (_event, id: unknown, level: unknown) => {
     if (typeof id === 'string' && typeof level === 'number') social.setMemberVolume(id, level)
   })
+
+  // --- Carnet de jeux (carnet/carnet.ts) ---
+  ipcMain.handle(IPC.carnetGetState, () => carnet.getCarnetState())
+  ipcMain.handle(IPC.carnetSave, (_event, input: unknown) =>
+    input && typeof input === 'object' ? carnet.saveCarnetEntry(input as CarnetEntryInput) : carnet.getCarnetState()
+  )
+  ipcMain.handle(IPC.carnetRemove, (_event, key: unknown) =>
+    typeof key === 'string' ? carnet.removeCarnetEntry(key) : carnet.getCarnetState()
+  )
+  ipcMain.handle(IPC.carnetFavorite, (_event, key: unknown) =>
+    typeof key === 'string' ? carnet.toggleCarnetFavorite(key) : { ok: false, state: carnet.getCarnetState() }
+  )
+  ipcMain.handle(IPC.carnetCheer, (_event, owner: unknown, key: unknown) =>
+    typeof owner === 'string' && typeof key === 'string' ? carnet.toggleCarnetCheer(owner, key) : carnet.getCarnetState()
+  )
+  ipcMain.handle(IPC.carnetShare, (_event, on: unknown) => carnet.setCarnetSharing(on === true))
+  ipcMain.handle(IPC.carnetFeedSeen, () => carnet.markCarnetFeedSeen())
 
   ipcMain.handle(IPC.getVersion, () => app.getVersion())
 }
