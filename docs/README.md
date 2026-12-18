@@ -44,7 +44,7 @@ La **recherche** (en haut, ou `Ctrl + K`) trouve une page avec un mot incomplet,
 - [Mur de jaquettes](./fonctionnalites/mur-de-jaquettes.md) : la vue d'ensemble en grille, de A à Z.
 - [Navigation : clavier, souris, manette](./fonctionnalites/navigation.md) : touches, molette, élan.
 - [Les étages et le bandeau du hub](./fonctionnalites/etages-du-hub.md) : le hub en croix, comme le menu d'une
-  console. En bas des rangées de tuiles (Ce jeu, Nouveautés, Bibliothèques, Musique) avec des tiroirs, en haut un
+  console. En bas des rangées de tuiles (Ce jeu, Nouveautés, Magasin, Bibliothèques, Musique) avec des tiroirs, en haut un
   bandeau (Rechercher, Amis, Son, Paramètres).
 - [Recherche et clavier virtuel](./fonctionnalites/recherche-et-clavier-virtuel.md) : chercher un jeu (même mal
   écrit), tous les menus à la manette.
@@ -63,6 +63,7 @@ La **recherche** (en haut, ou `Ctrl + K`) trouve une page avec un mot incomplet,
 - [Le rideau des transitions](./fonctionnalites/rideau.md) : jamais de flash ni de bureau.
 - [Panneau des fenêtres](./fonctionnalites/panneau-des-fenetres.md) : Steam, Epic… dans Gamer Room.
 - [Nouveautés](./fonctionnalites/nouveautes.md) : promos, jeux gratuits, sorties et actus du jeu vidéo.
+- [Magasin](./fonctionnalites/magasin.md) : acheter un jeu au meilleur prix (launchers et sites de clés).
 - [Musique et vocal](./fonctionnalites/musique-et-vocal.md) : radios, YouTube Music, Spotify, Deezer, Discord… dans Gamer Room.
 - [Amis et partie vocale](./fonctionnalites/amis-et-partie-vocale.md) : amis (code à 6 chiffres) et parties vocales à plusieurs dans le menu du bouton Xbox / PS, sans serveur.
 - [Bouton Xbox / PS et menu en jeu](./fonctionnalites/bouton-xbox-ps-et-menu-en-jeu.md)

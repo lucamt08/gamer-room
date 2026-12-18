@@ -103,6 +103,11 @@ export const IPC = {
   newsReaderBack: 'news-reader:back',
   newsReaderClose: 'news-reader:close',
   newsReaderState: 'news-reader:state', // main → interface
+  // Magasin : acheter des jeux (voir main/shop/)
+  shopHome: 'shop:home',
+  shopSearch: 'shop:search',
+  shopPage: 'shop:page', // la fiche d'un jeu et où l'acheter
+  shopBuy: 'shop:buy', // ouvre une offre dans le panneau (Steam, ou le navigateur du joueur)
   // Sortie du son (casque, enceintes…) : hub et menu en jeu
   audioOutputs: 'audio:outputs',
   setAudioOutput: 'audio:set-output',

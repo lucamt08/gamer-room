@@ -115,6 +115,7 @@ export default withMermaid(
             { text: 'Le rideau des transitions', link: '/fonctionnalites/rideau' },
             { text: 'Panneau des fenêtres', link: '/fonctionnalites/panneau-des-fenetres' },
             { text: 'Nouveautés', link: '/fonctionnalites/nouveautes' },
+            { text: 'Magasin', link: '/fonctionnalites/magasin' },
             { text: 'Musique et vocal', link: '/fonctionnalites/musique-et-vocal' },
             { text: 'Amis et partie vocale', link: '/fonctionnalites/amis-et-partie-vocale' },
             { text: 'Bouton Xbox / PS et menu en jeu', link: '/fonctionnalites/bouton-xbox-ps-et-menu-en-jeu' },
@@ -178,6 +179,7 @@ export default withMermaid(
             { text: '0037 · La musique sur le web', link: '/decisions/0037-musique-sur-le-web-dans-un-navigateur-a-part' },
             { text: '0038 · Paramètres sans « Enregistrer »', link: '/decisions/0038-parametres-sans-bouton-enregistrer' },
             { text: '0039 · Le fond en retrait', link: '/decisions/0039-fond-du-hub-en-retrait' },
+            { text: '0042 · Les prix du Magasin', link: '/decisions/0042-magasin-prix-par-des-comparateurs' },
             { text: 'Modèle de fiche', link: '/decisions/modele' }
           ]
         },

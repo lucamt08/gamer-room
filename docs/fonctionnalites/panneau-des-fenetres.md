@@ -193,6 +193,13 @@ seule, que son programme s'est arrêté et que le **même programme redémarre**
 « … redémarre (une mise à jour, sûrement)… » et montre la nouvelle fenêtre dès qu'elle arrive (5 minutes au plus).
 Une grande fenêtre de launcher qui se ferme toute seule laisse aussi 6 secondes au lieu de 2 à la suivante.
 
+### Une fenêtre qui en remplace une autre (Steam ouvert près de l'horloge)
+
+Le Magasin ouvre la page d'un jeu dans Steam (`steam://store/…`). Si Steam n'était que près de l'horloge, il montre
+d'abord une fenêtre, puis la **remplace** par celle de sa page du magasin. Le panneau voyait « la fenêtre montrée a
+disparu » et se fermait. Maintenant, si une fenêtre **toute neuve** (vue depuis moins de 5 secondes, `HANDOFF_MS`) du
+même programme est là, le panneau la suit au lieu de se fermer. Un clic sur la croix ferme toujours le panneau.
+
 ### Écrire dans la fenêtre à la manette (clavier virtuel)
 
 Le [clavier virtuel du hub](./recherche-et-clavier-virtuel.md) écrit dans les champs de Gamer Room. Ici la zone de

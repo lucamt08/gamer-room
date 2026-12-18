@@ -50,6 +50,7 @@ déjà faite.
 | [0037](./0037-musique-sur-le-web-dans-un-navigateur-a-part.md) | Spotify et Apple Music sur leur site, dans un navigateur à part piloté par Gamer Room (l'API Spotify mise de côté) | 17/12/2026 |
 | [0038](./0038-parametres-sans-bouton-enregistrer.md) | Les Paramètres s'enregistrent tout seuls, rangés comme une console | 17/12/2026 |
 | [0039](./0039-fond-du-hub-en-retrait.md) | Le fond derrière le carrousel se met en retrait pendant le défilement | 17/12/2026 |
+| [0042](./0042-magasin-prix-par-des-comparateurs.md) | Les prix du Magasin viennent de comparateurs (DLCompare, CheapShark), et on n'achète jamais dans Gamer Room | 18/12/2026 |
 
 *Les fiches 0001 à 0008 ont été reconstituées le 29/11/2026 à partir du code, de ses commentaires et de l'historique
 Git. Les « alternatives écartées » sont celles qu'on peut déduire du code : relisez-les et corrigez-les si vous vous

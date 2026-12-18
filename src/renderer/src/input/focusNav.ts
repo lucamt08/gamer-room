@@ -42,13 +42,13 @@ function gap(a1: number, a2: number, b1: number, b2: number): number {
 
 /** L'élément le plus proche de `from` dans une direction, ou null s'il n'y en a pas. */
 function nearest(items: HTMLElement[], from: HTMLElement, direction: Direction): HTMLElement | null {
-  const a = from.getBoundingClientRect()
+  const a = restingRect(from)
   const ax = (a.left + a.right) / 2
   const ay = (a.top + a.bottom) / 2
   const found: { el: HTMLElement; distance: number; offset: number }[] = []
   for (const el of items) {
     if (el === from) continue
-    const b = el.getBoundingClientRect()
+    const b = restingRect(el)
     const bx = (b.left + b.right) / 2
     const by = (b.top + b.bottom) / 2
     let distance: number // distance dans la direction voulue
@@ -79,6 +79,19 @@ function nearest(items: HTMLElement[], from: HTMLElement, direction: Direction):
     return row.reduce((a, b) => (b.offset < a.offset ? b : a)).el
   }
   return found.reduce((a, b) => (b.distance + b.offset * 2 < a.distance + a.offset * 2 ? b : a)).el
+}
+
+/**
+ * La place d'un élément SANS son propre petit déplacement (une carte choisie ou survolée se soulève de 3 px :
+ * `transform: translateY(-3px)`). Sinon ses voisines de la même rangée semblaient « plus bas » qu'elle, et Bas
+ * allait à gauche au lieu de descendre (Magasin, Nouveautés).
+ */
+function restingRect(el: HTMLElement): DOMRect {
+  const rect = el.getBoundingClientRect()
+  const transform = getComputedStyle(el).transform
+  if (!transform || transform === 'none') return rect
+  const m = new DOMMatrixReadOnly(transform)
+  return new DOMRect(rect.x - m.e, rect.y - m.f, rect.width, rect.height)
 }
 
 /**

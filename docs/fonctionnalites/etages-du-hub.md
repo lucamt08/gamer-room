@@ -2,7 +2,7 @@
 
 **Mots-clés :** étages, bandeau, croix, tiroirs, sous-catégories, menu, sous le carrousel, au-dessus du carrousel,
 tuiles, icônes, rail, profondeur, stick vers le bas, stick vers le haut, bouton Menu, Rechercher, Amis, Son,
-Paramètres, Plein écran, Nouveautés, Jeux gratuits, Actus, Promos, Bibliothèques, Ajouter des jeux, Musique,
+Paramètres, Plein écran, Nouveautés, Jeux gratuits, Actus, Promos, Magasin, Meilleurs prix, Clés en promo, Bibliothèques, Ajouter des jeux, Musique,
 Mes applis, Jeu en cours, jeu choisi, fiche du jeu, éventail, jaquettes, animations, ressort, repli des cartes,
 menu console, raccourcis (ancien), menu rapide (ancien)
 
@@ -42,6 +42,7 @@ Un coup de stick vers le bas et le carrousel **remonte** en petit en haut de l'�
 | **Jeu en cours** | Seulement pendant une partie (hub ouvert avec le bouton Xbox / PS) : Reprendre, Forcer la fermeture |
 | **Le jeu choisi** (son nom) | Sa fiche (sa jaquette : succès, extraits, actus), Modifier, Jaquette |
 | **Nouveautés** | Trois tiroirs, **Jeux gratuits** (Epic), **Actus**, **Promos Steam**, puis « Toutes les nouveautés » |
+| **Magasin** | Deux tiroirs, **Meilleurs prix du moment** et **Clés en promo** (une carte = la fiche du jeu et où l'acheter), puis « Tout le magasin », voir [Magasin](./magasin.md) |
 | **Bibliothèques** | Une tuile par bibliothèque, avec ses 3 premières jaquettes en éventail (Tous les jeux, Installés, Steam…), puis le tiroir **Ajouter des jeux** (Jeux de ce PC, Ajouter un jeu (.exe), Gérer la bibliothèque) |
 | **Musique** | Le **Lecteur** (ce qui joue, playlists, Spotify et Apple Music sur le web, voir [Musique et vocal](./musique-et-vocal.md)), le tiroir **Mes applis** (Spotify, Deezer, Apple Music, Discord…), les Radios, YouTube Music |
 

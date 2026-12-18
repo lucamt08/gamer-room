@@ -62,4 +62,5 @@ au milieu de la fenêtre : haut / bas font défiler la page, **B** revient à la
 
 ## Pour aller plus loin
 
-- [Panneau des fenêtres](./panneau-des-fenetres.md) · [Navigation](./navigation.md)
+- [Panneau des fenêtres](./panneau-des-fenetres.md) · [Navigation](./navigation.md) ·
+  [Magasin](./magasin.md) (il se sert des mêmes listes Steam : `storeItems`, `toNewsGame`, `steamList`)

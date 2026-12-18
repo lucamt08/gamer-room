@@ -21,6 +21,7 @@ export function usePopDock(playing: string | null, actions: MutableRefObject<Sec
     }
     tiles.push(
       { id: 'news', label: 'Nouveautés', icon: 'news', run: () => actions.current.openNews() },
+      { id: 'shop', label: 'Magasin', icon: 'store', run: () => actions.current.openShop() },
       { id: 'search', label: 'Rechercher un jeu', icon: 'search', run: () => actions.current.openSearch() },
       { id: 'pc', label: 'Jeux de ce PC', icon: 'pc', run: () => actions.current.openPcImport() },
       { id: 'add', label: 'Ajouter un jeu (.exe)', icon: 'plus', run: () => actions.current.addGame() },

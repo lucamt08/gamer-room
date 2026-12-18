@@ -1,0 +1,188 @@
+// La fiche d'un jeu du Magasin (dans ShopPanel.tsx) : ses infos et OÙ L'ACHETER.
+//
+//  - en haut : sa grande image, son nom, ses genres, les avis des joueurs ;
+//  - à gauche : « Où l'acheter », le moins cher d'abord, en deux familles :
+//      · le magasin d'un launcher (Steam, GOG, Epic Games, Ubisoft Store…) : le jeu s'y achète directement ;
+//      · les sites de clés (Instant Gaming, G2A, Kinguin…, la plupart d'après DLCompare) : on achète un CODE à entrer
+//        dans le launcher ; sous le prix, le code promo du site et « frais compris » ;
+//  - à droite : la description, les captures d'écran et les infos (développeur, sortie…).
+// A sur une offre l'ouvre dans le panneau des fenêtres (Steam, ou le navigateur du joueur) : c'est là qu'on paie,
+// avec son compte. Gamer Room ne voit aucun paiement. B revient à la liste (ShopPanel.tsx).
+//
+// En attendant les prix, la fiche montre déjà ce que la carte savait (nom, image) : rien ne saute à l'arrivée.
+import { forwardRef } from 'react'
+import type { GameSheet, ShopGame, ShopGamePage, ShopOffer } from '@shared/types'
+import ControlHints from './ControlHints'
+import { ShopOfferRow, offerKind, priceLabel } from './ShopCards'
+
+interface Props {
+  /** La carte qui a ouvert la fiche (affichée tout de suite). */
+  card: ShopGame
+  /** La fiche complète, ou null pendant qu'elle arrive. */
+  page: ShopGamePage | null
+  /** La fiche n'a pas pu être téléchargée (pas d'Internet…). */
+  failed: boolean
+  owned: boolean
+  onBuy: (offer: ShopOffer) => void
+  onBack: () => void
+}
+
+/** Les infos du jeu, toujours dans le même ordre ; une info absente n'est pas affichée. */
+function facts(sheet: GameSheet | null): [string, string][] {
+  if (!sheet) return []
+  const list: [string, string][] = []
+  if (sheet.developers.length) list.push(['Développeur', sheet.developers.join(', ')])
+  if (sheet.publishers.length) list.push(['Éditeur', sheet.publishers.join(', ')])
+  if (sheet.releaseDate) list.push(['Sortie', sheet.releaseDate])
+  if (sheet.modes.length) list.push(['Modes de jeu', sheet.modes.join(', ')])
+  if (sheet.controllerSupport) list.push(['Manette', sheet.controllerSupport === 'full' ? 'Compatible' : 'Compatibilité partielle'])
+  if (sheet.metacritic) list.push(['Metacritic', `${sheet.metacritic} / 100`])
+  return list
+}
+
+/** Une famille d'offres (launchers, sites de clés), avec sa phrase d'explication. */
+function OfferGroup(props: { title: string; hint?: string; offers: ShopOffer[]; bestId: string | null; onBuy: (o: ShopOffer) => void }) {
+  if (props.offers.length === 0) return null
+  return (
+    <div className="shop-offer-group">
+      <h4 className="shop-offer-group-title">{props.title}</h4>
+      {props.hint && <p className="hint shop-offer-group-hint">{props.hint}</p>}
+      {props.offers.map((offer) => (
+        <ShopOfferRow key={offer.id} offer={offer} best={offer.id === props.bestId} onBuy={props.onBuy} />
+      ))}
+    </div>
+  )
+}
+
+const ShopGameView = forwardRef<HTMLDivElement, Props>(function ShopGameView({ card, page, failed, owned, onBuy, onBack }, ref) {
+  const sheet = page?.sheet ?? null
+  const name = page?.name ?? card.name
+  const image = page?.image ?? card.image
+  const offers = page?.offers ?? []
+  const best = offers.find((offer) => offer.price !== null) ?? null
+  const launchers = offers.filter((offer) => offer.kind === 'launcher')
+  const keys = offers.filter((offer) => offer.kind === 'keys')
+  const approximate = offers.some((offer) => offer.approximate)
+  const genres = sheet?.genres ?? []
+
+  return (
+    <div className="shop-page" ref={ref}>
+      <div className="shop-hero">
+        {sheet?.background && <div className="shop-hero-bg" style={{ backgroundImage: `url("${sheet.background}")` }} aria-hidden="true" />}
+        <button type="button" className="btn btn-ghost shop-back" onClick={onBack}>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          Retour au magasin
+        </button>
+        <div className="shop-hero-main">
+          <div className="shop-hero-image">{image ? <img src={image} alt="" draggable={false} /> : <span>{name}</span>}</div>
+          <div className="shop-hero-text">
+            <h3 className="shop-title">{name}</h3>
+            {genres.length > 0 && (
+              <div className="shop-genres">
+                {genres.slice(0, 5).map((genre) => (
+                  <span key={genre} className="shop-genre">
+                    {genre}
+                  </span>
+                ))}
+              </div>
+            )}
+            <div className="shop-hero-line">
+              {owned && <span className="shop-owned shop-owned-inline">Déjà dans ta bibliothèque</span>}
+              {page?.reviews && (
+                <span className="shop-reviews">
+                  Avis Steam : {page.reviews.label} · {page.reviews.percent} % ({page.reviews.count.toLocaleString('fr-FR')})
+                </span>
+              )}
+            </div>
+            {best && (
+              <p className="shop-best">
+                Meilleur prix : <strong>{priceLabel(best.priceText, best.approximate)}</strong> chez {best.store}
+                <span className="shop-best-kind"> ({offerKind(best).toLowerCase()})</span>
+              </p>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <div className="shop-page-cols">
+        <section className="shop-buy" aria-label="Où l'acheter">
+          <h3 className="form-section">Où l’acheter</h3>
+          {!page && !failed && <p className="hint shop-wait">Recherche des meilleurs prix dans les magasins…</p>}
+          {failed && <p className="hint shop-wait">Impossible de lire les prix pour le moment (pas d’Internet, ou les magasins ne répondent pas).</p>}
+          {page && offers.length === 0 && <p className="hint shop-wait">Aucun magasin ne vend ce jeu en ce moment.</p>}
+          <OfferGroup
+            title="Dans le magasin d’un launcher"
+            hint={launchers.length && keys.length ? 'Le jeu s’achète directement dans le launcher où il s’installe.' : undefined}
+            offers={launchers}
+            bestId={best?.id ?? null}
+            onBuy={onBuy}
+          />
+          <OfferGroup
+            title="Sites de clés"
+            hint="Une clé est un code à entrer dans le launcher (Steam le plus souvent) : le jeu s’ajoute à ton compte, comme s’il y avait été acheté."
+            offers={keys}
+            bestId={best?.id ?? null}
+            onBuy={onBuy}
+          />
+          {approximate && (
+            <p className="hint shop-note">≈ : prix américain converti dans ta monnaie. Le prix exact s’affiche sur le site.</p>
+          )}
+          {keys.some((offer) => offer.promoCode || offer.feesIncluded) && (
+            <p className="hint shop-note">
+              Prix des sites de clés : avec le code promo indiqué (à taper au moment de payer) et les frais de paiement
+              du site, d’après le comparateur DLCompare.
+            </p>
+          )}
+          {keys.some((offer) => offer.marketplace) && (
+            <p className="hint shop-note">
+              Place de marché (G2A, Kinguin, Eneba…) : des vendeurs particuliers y revendent leurs clés. Souvent moins cher,
+              mais sans la garantie de l’éditeur : regarde les avis du vendeur.
+            </p>
+          )}
+          <p className="hint shop-note">Le paiement se fait sur le site du magasin, avec ton compte : Gamer Room ne voit rien.</p>
+        </section>
+
+        {/* (focusable : à la manette, on peut y aller pour faire défiler la description) */}
+        <section className="shop-about" tabIndex={0} aria-label="À propos du jeu">
+          {sheet?.shortDescription && <p className="shop-desc">{sheet.shortDescription}</p>}
+          {sheet && sheet.screenshots.length > 0 && (
+            <div className="shop-shots">
+              {/* (par 3 : une rangée pleine, pas une image seule en dessous) */}
+              {sheet.screenshots.slice(0, sheet.screenshots.length >= 6 ? 6 : 3).map((shot) => (
+                <img key={shot} src={shot} alt="" loading="lazy" draggable={false} />
+              ))}
+            </div>
+          )}
+          {facts(sheet).length > 0 && (
+            <dl className="shop-facts">
+              {facts(sheet).map(([label, value]) => (
+                <div key={label} className="shop-fact">
+                  <dt>{label}</dt>
+                  <dd>{value}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+          {sheet && (
+            <p className="gd-source">{sheet.source === 'gog' ? 'Source : page GOG du jeu' : 'Source : page Steam du jeu'}</p>
+          )}
+          {page && !sheet && <p className="hint">Pas d’autres infos sur ce jeu.</p>}
+        </section>
+      </div>
+
+      <ControlHints
+        placement="inline"
+        className="shop-help"
+        hints={[
+          { pad: 'face-down', keys: ['Entrée', 'clic'], label: 'Acheter ici' },
+          { pad: 'stick-right', keys: ['molette'], label: 'Faire défiler' },
+          { pad: 'face-right', keys: ['Échap'], label: 'Retour au magasin' }
+        ]}
+      />
+    </div>
+  )
+})
+
+export default ShopGameView
