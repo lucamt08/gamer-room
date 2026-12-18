@@ -32,20 +32,36 @@ const reducedMotion = (): boolean => window.matchMedia('(prefers-reduced-motion:
 /** Durée de la glissade d'ouverture et de fermeture (DA principale). */
 const SLIDE_IN_MS = 500
 const SLIDE_OUT_MS = 300
+/** Fondu d'apparition des fenêtres qui glissent sur place : court, pour que le verre soit flouté presque tout de suite. */
+const FADE_IN_MS = 160
+
+/**
+ * Glissade de la DA principale : d'où la fenêtre arrive, et si elle apparaît en fondu.
+ * Un verre (backdrop-filter) en fondu laisse voir le hub NET à travers lui : l'opacité mélange l'image floutée et
+ * l'image nette. Avec un fondu de 0,5 s, la fenêtre paraissait « très transparente, puis floutée ». D'où :
+ *  - le volet collé au bord droit sort de DERRIÈRE le bord de l'écran, sans fondu : flouté dès son 1er pixel ;
+ *  - les autres fenêtres apparaissent sur place : un fondu, mais court (FADE_IN_MS), la glissade continue ensuite.
+ */
+interface Slide {
+  /** La place d'où elle arrive (et où elle repart), en transform CSS. */
+  from: string
+  fade: boolean
+}
 
 /**
  * DA principale : de combien la fenêtre glisse (la place d'où elle arrive), ou null si elle doit naître de son
  * bouton (les autres DA). Une même fenêtre s'ouvre de plusieurs endroits (Paramètres : bandeau, étages, raccourci),
  * et la bulle partait parfois d'un bouton inattendu : une glissade est toujours la même.
  */
-function slideFrom(el: HTMLElement): string | null {
+function slideFrom(el: HTMLElement): Slide | null {
   const root = document.documentElement
   if (!root.classList.contains('da-classic')) return null
   // (le petit lecteur de Musique et vocal, en haut à droite, glisse aussi depuis la droite)
-  if (el.classList.contains('media-widget')) return 'translateX(80px)'
+  if (el.classList.contains('media-widget')) return { from: 'translateX(80px)', fade: true }
   const sidePanel =
     root.classList.contains('dav-win-side') && el.classList.contains('modal') && !el.classList.contains('search-modal')
-  return sidePanel ? 'translateX(120px)' : 'translateY(70px)'
+  // (volet : 100 % de sa largeur = juste derrière le bord droit de l'écran, auquel il est collé)
+  return sidePanel ? { from: 'translateX(100%)', fade: false } : { from: 'translateY(70px)', fade: true }
 }
 
 /** À appeler une fois au démarrage : retient les boutons activés à la souris et au clavier. */
@@ -145,10 +161,11 @@ export function morphIn(el: HTMLElement, plain = false, from?: HTMLElement | nul
   // DA principale : la fenêtre glisse jusqu'à sa place, en apparaissant (le bouton reste où il est)
   const slide = slideFrom(el)
   if (slide) {
-    el.animate([{ opacity: 0, transform: slide }, { opacity: 1, transform: 'none' }], {
+    el.animate([{ transform: slide.from }, { transform: 'none' }], {
       duration: SLIDE_IN_MS,
       easing: 'cubic-bezier(0.22, 1, 0.36, 1)'
     })
+    if (slide.fade) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: FADE_IN_MS, easing: 'ease-out' })
     return
   }
   const content = Array.from(el.children) as HTMLElement[]
@@ -232,9 +249,16 @@ function playClose(
     pointerEvents: 'none'
   })
   document.body.appendChild(ghost)
+  // Le fond de la copie (l'assombrissement) s'efface ; son flou seulement s'il en a un. Animer le flou
+  // (backdrop-filter) d'un PARENT empêche le verre de la fenêtre de flouter : Chromium ne lui laisse plus voir le
+  // hub derrière, et le volet repartait transparent.
+  const clearBackdrop: Keyframe =
+    getComputedStyle(ghost).backdropFilter !== 'none'
+      ? { background: 'rgba(0, 0, 0, 0)', backdropFilter: 'none' }
+      : { background: 'rgba(0, 0, 0, 0)' }
   // Fermeture « sur mesure » de la fenêtre (ex. la jaquette qui retourne sur l'étagère) : elle anime la copie
   if (flight) {
-    ghost.animate([{}, { background: 'rgba(0, 0, 0, 0)', backdropFilter: 'none' }], { duration: 380, easing: 'ease-out', fill: 'forwards' })
+    ghost.animate([{}, clearBackdrop], { duration: 380, easing: 'ease-out', fill: 'forwards' })
     const done = (): void => ghost.remove()
     flight(ghost).then(done, done)
     return
@@ -248,7 +272,7 @@ function playClose(
   }
   if (ghost !== ghostEl) {
     const fade = { duration: 500, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' } as const
-    ghost.animate([{}, { background: 'rgba(0, 0, 0, 0)', backdropFilter: 'none' }], fade)
+    ghost.animate([{}, clearBackdrop], fade)
     // (Fond posé à part, sur ::before, ex. le panneau des fenêtres : il s'estompe aussi)
     ghost.animate([{ opacity: 1 }, { opacity: 0 }], { ...fade, pseudoElement: '::before' })
   }
@@ -267,12 +291,15 @@ function playClose(
     }
   }
 
-  // DA principale : la fenêtre repart par où elle est arrivée, en s'effaçant
+  // DA principale : la fenêtre repart par où elle est arrivée (en s'effaçant, sauf le volet : derrière le bord)
   const slide = slideFrom(el)
   if (slide) {
     restoreTrigger()
+    const frames = slide.fade
+      ? [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: slide.from }]
+      : [{ transform: 'none' }, { transform: slide.from }]
     ghostEl
-      .animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: slide }], {
+      .animate(frames, {
         duration: SLIDE_OUT_MS,
         easing: 'cubic-bezier(0.4, 0, 1, 1)',
         fill: 'forwards'

@@ -4,6 +4,7 @@
 // la croix (theme/da-classic.css : le bouton porte les deux dessins, la DA choisit lequel se voit).
 import { forwardRef, useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 import { morphIn, morphOut } from './morph'
+import { focusOptions } from '../input/focusNav'
 
 interface Props {
   title: string
@@ -44,7 +45,7 @@ const Modal = forwardRef<HTMLDivElement, Props>(function Modal({ title, onClose,
     const first =
       root?.querySelector<HTMLElement>('.modal-body :is(input, button, select):not([disabled])') ??
       root?.querySelector<HTMLElement>('button')
-    first?.focus()
+    first?.focus(focusOptions(false)) // (à la manette : cadre toujours dessiné, voir focusNav.ts)
   }, [])
 
   return (

@@ -710,6 +710,52 @@ html.da-pop .music-mini {
   border-radius: 2vh;
   background: color-mix(in srgb, var(--text) 7%, transparent);
 }
+/* La carte du haut d'« En écoute » et la recherche (MusicSearch.tsx) */
+html.da-cinema .music-hero {
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--text) 5%, transparent);
+  box-shadow: none;
+}
+html.da-cinema .music-hero-glow {
+  opacity: 0.35;
+  filter: blur(40px) saturate(1.1);
+}
+html.da-cinema .music-search-field input {
+  border-radius: 6px;
+  box-shadow: none;
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+}
+html.da-cinema :is(.music-search-field:focus-within > svg, .music-search-spin) {
+  color: var(--text);
+  border-top-color: var(--text);
+}
+html.da-cinema .music-bar i::after {
+  box-shadow: none;
+}
+html.da-pop .music-hero {
+  border-radius: 2.4vh;
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+  box-shadow: none;
+}
+html.da-pop .music-hero::after {
+  background: linear-gradient(100deg, transparent, color-mix(in srgb, var(--text) 4%, transparent));
+}
+html.da-pop .music-hero-glow {
+  opacity: 0.4;
+}
+/* (résultats de recherche : pochettes carrées aux coins doux, pas des ronds comme des photos d'artiste) */
+html.da-pop .music-result .music-row-cover {
+  border-radius: 1.2vh;
+}
+html.da-pop .music-search-field input {
+  border: 0;
+  box-shadow: none;
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+}
+html.da-pop .music-bar i::after {
+  background: var(--accent);
+  box-shadow: none;
+}
 
 /* Carnet de jeux (carnet/CarnetPanel.tsx) */
 /* Cinéma : sobre et net. Coins peu arrondis, traits fins, rien ne brille ; l'élément choisi = un trait du clair du texte */

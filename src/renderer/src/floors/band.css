@@ -7,20 +7,33 @@
   display: flex;
   align-items: center;
   gap: 0.6vh;
-  opacity: 0.78;
-  transition:
-    opacity 0.45s var(--ease-soft),
-    transform 0.7s var(--floor-ease);
+  transition: transform 0.7s var(--floor-ease);
 }
 .hub-band.is-awake {
-  opacity: 1;
   transform: translateY(0.6vh);
 }
 /* Dans les étages (on est descendu), le bandeau s'efface : on regarde en bas */
 .app.floors-open .hub-band {
-  opacity: 0;
   transform: translateY(-1vh);
   pointer-events: none;
+}
+
+/* Au repos, le bandeau est un peu effacé ; allumé, entier ; dans les étages, invisible. JAMAIS sur .hub-band
+   lui-même : un parent pas tout à fait opaque empêche le verre du tiroir de flouter (Chromium ne lui laisse voir
+   que l'intérieur du bandeau). Le tiroir paraissait « très transparent, puis flouté », le temps que le bandeau
+   passe de 0,78 à 1. On efface donc le contenu des cases (icône et nom), pas le bandeau. */
+.band-icon,
+.band-label {
+  opacity: 0.78;
+}
+.hub-band.is-awake :is(.band-icon, .band-label) {
+  opacity: 1;
+}
+.app.floors-open .hub-band :is(.band-icon, .band-label) {
+  opacity: 0;
+}
+.band-icon {
+  transition: opacity 0.45s var(--ease-soft);
 }
 
 /* Un tiroir ouvert passe DEVANT les onglets des bibliothèques (qui sont juste sous la barre du haut, au même étage
@@ -88,7 +101,9 @@
 .band-label {
   display: grid;
   grid-template-columns: 1fr;
-  transition: grid-template-columns 0.55s var(--floor-ease);
+  transition:
+    grid-template-columns 0.55s var(--floor-ease),
+    opacity 0.45s var(--ease-soft);
 }
 .band-label-inner {
   display: flex;
@@ -162,17 +177,20 @@
   gap: 0.3vh;
   padding: 0.8vh;
   border-radius: 2.2vh;
-  opacity: 0;
+  /* Fermé : enroulé vers le haut (rien ne dépasse). PAS de fondu : un verre en fondu laisse voir le fond NET à
+     travers lui (« transparent, puis flouté ») ; déroulé, chaque morceau qui apparaît est déjà flouté. */
+  clip-path: inset(0 0 100% 0);
   transform: translateY(-1.2vh) scale(0.97);
   transform-origin: 100% 0;
   pointer-events: none;
   transition:
-    opacity 0.3s var(--ease-soft),
+    clip-path 0.32s var(--ease-soft),
     transform 0.5s var(--floor-ease);
 }
-/* Il se déroule dès que sa case est choisie (au clavier, à la manette ou en la survolant) */
+/* Il se déroule dès que sa case est choisie (au clavier, à la manette ou en la survolant).
+   (Déroulé : la découpe déborde largement de la boîte, pour laisser voir son ombre) */
 .band-slot.is-open .band-drawer {
-  opacity: 1;
+  clip-path: inset(-4vh -5vh -9vh -5vh);
   transform: none;
   pointer-events: auto;
   transition-delay: 0.05s;

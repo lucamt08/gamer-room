@@ -1,11 +1,11 @@
-# Musique et vocal : radios, YouTube Music, Spotify, Deezer, Apple Music, Discord
+# Musique et vocal (le Lecteur audio) : radios, YouTube Music, Spotify, Deezer, Apple Music, Discord
 
 **Mots-clés :** musique, radio, Radio Browser, YouTube Music, Spotify, Deezer, Apple Music, iTunes, TIDAL,
 Amazon Music, Discord, vocal, appel, lecture, pause, morceau suivant, touches multimédia, ce qui joue,
 volume de la musique, baisse automatique, ducking, mélangeur de volume, Microsoft Store, installer, menu Démarrer, Get-StartApps, AppsFolder, Widevine, DRM,
 lecteur, mini lecteur, pochette, playlists, aléatoire, se connecter, compte, Comptes, sur le web, open.spotify.com,
 music.apple.com, MusicKit, navigateur à part, profil, fenêtre d'appli, tuyau, DevTools Protocol, barre des tâches,
-Spotify Connect, PKCE
+Spotify Connect, PKCE, Lecteur audio, rechercher une musique, recherche, catalogue, arrière-plan, en écoute, icônes
 
 **Fichiers :**
 [mediaApps.ts](../../src/main/mediaApps.ts) ·
@@ -25,6 +25,9 @@ Spotify Connect, PKCE
 [MediaPanel.tsx](../../src/renderer/src/components/MediaPanel.tsx) ·
 [MusicNow.tsx](../../src/renderer/src/components/MusicNow.tsx) ·
 [MusicPlaylists.tsx](../../src/renderer/src/components/MusicPlaylists.tsx) ·
+[MusicSearch.tsx](../../src/renderer/src/components/MusicSearch.tsx) ·
+[useMusicSearch.ts](../../src/renderer/src/components/useMusicSearch.ts) ·
+[musicIcons.tsx](../../src/renderer/src/components/musicIcons.tsx) ·
 [useAppleWeb.ts](../../src/renderer/src/components/useAppleWeb.ts) ·
 [useSpotify.ts](../../src/renderer/src/components/useSpotify.ts) ·
 [AccountsSettings.tsx](../../src/renderer/src/components/AccountsSettings.tsx) ·
@@ -46,16 +49,28 @@ Gamer Room (et téléchargées depuis le Microsoft Store si elles manquent).
 
 ## Ce que voit le joueur
 
-- Le **Lecteur** (tuile de l'étage Musique ; dans la DA principale, un panneau en haut à droite, teinté par les
-  couleurs de la pochette), en trois onglets (LB / RB pour passer de l'un à l'autre) :
-  - **En écoute** : ce qui joue, en grand (pochette, titre, artiste, playlist, barre d'avancement), **aléatoire /
-    précédent / lecture-pause / suivant**, le curseur Musique, puis les premières playlists (une pochette = la
-    lancer). Pas de compte connecté : les boutons « Spotify » et « Apple Music » (sur le web) à la place ;
+- Le **Lecteur** (tuile de l'étage Musique ; sa fenêtre s'appelle **« Lecteur audio »** ; dans la DA principale,
+  un panneau en haut à droite, teinté par les couleurs de la pochette). Tout en haut, **« Rechercher un titre, un
+  artiste… »** ; en dessous, trois onglets (LB / RB pour passer de l'un à l'autre) :
+  - **Rechercher** : dès qu'on écrit, les résultats d'Apple Music (tout son catalogue, pas seulement la
+    bibliothèque du joueur) prennent la place des onglets, rangés en **Titres**, **Albums** et **Playlists**, avec
+    leur pochette. Un clic (ou A) lance le résultat ; après un titre, la musique continue avec les titres trouvés
+    suivants. Des barres animées montrent celui qui joue. Apple Music pas encore démarré : il démarre tout seul, en
+    arrière-plan, dès qu'on écrit. À la manette : A sur le champ ouvre le clavier virtuel (son « OK » descend dans
+    les résultats), Bas va dans les résultats, B efface la recherche (encore B ferme le lecteur) ;
+  - **En écoute** : ce qui joue, en grand : la pochette sur une carte qui prend ses couleurs (la même image, très
+    floutée, derrière), titre, artiste, playlist, barre d'avancement avec un point, puis des boutons dessinés
+    **aléatoire / précédent / lecture-pause / suivant**, le curseur Musique, puis les premières playlists (une
+    pochette = la lancer). Pas de compte connecté : les boutons « Spotify » et « Apple Music » (sur le web) à la
+    place. À l'ouverture, la manette est déjà sur « Lecture / Pause » ;
   - **Playlists** : toutes les playlists, une ligne = la lancer, avec un petit lecteur en bas ;
   - **Sources** : radios, YouTube Music, Spotify et Apple Music sur le web, les applis du PC, Discord, et
     « Comptes connectés › » (Paramètres → Comptes).
-- **Apple Music et Spotify sur le web** : le bouton ouvre leur **site officiel** dans le panneau, sans onglets ni
-  barre d'adresse, comme une appli. On s'y connecte **une fois** avec son compte habituel (même si on l'est déjà
+- **Apple Music sur le web, déjà connecté** : le bouton ne montre RIEN, tout se passe en arrière-plan. Le site
+  démarre caché derrière le hub, et on le pilote depuis le Lecteur (onglet Playlists, recherche). Il ne s'affiche
+  (dans le panneau) que s'il faut se connecter.
+- **Apple Music (pour se connecter) et Spotify sur le web** : le bouton ouvre leur **site officiel** dans le
+  panneau, sans onglets ni barre d'adresse, comme une appli. On s'y connecte **une fois** avec son compte habituel (même si on l'est déjà
   dans son navigateur) ; Gamer Room s'en souvient. Fermer le panneau (B, Échap) range la fenêtre derrière le hub :
   **la musique continue**. Elle n'a pas de bouton dans la barre des tâches : on la rouvre depuis le Lecteur.
   - **Apple Music** connecté : Gamer Room affiche ses **playlists** et ce qui joue (pochette comprise), et ses
@@ -116,6 +131,20 @@ Gamer Room (et téléchargées depuis le Microsoft Store si elles manquent).
     musique, **MusicKit**. Gamer Room lui demande, dans la page, si le joueur est connecté (toutes les 3 s), ce qui
     joue (chaque seconde, seulement quand le Lecteur est affiché), ses playlists (`/v1/me/library/playlists`), et
     appuie sur ses boutons (`setQueue` pour lancer une playlist). Rien ne sort du PC, aucun jeton n'est gardé.
+    - **Recherche** (`searchAppleWeb`) : le catalogue d'Apple, dans la page, `/v1/catalog/<pays>/search`
+      (pays du compte), titres, albums et playlists (8 de chaque). L'interface attend une pause de 0,38 s dans la
+      frappe, à partir de 2 lettres, et ignore une réponse arrivée après une recherche plus récente
+      (`useMusicSearch.ts`). Ce qui est cherché n'est **jamais écrit dans le journal**.
+    - **Lancer un résultat** (`playAppleWebItem`) : un titre = `setQueue({ songs: [lui, puis les suivants] })`
+      (25 au plus) ; un album ou une playlist = `setQueue({ album })` / `{ playlist }`. Les numéros sont vérifiés
+      (lettres, chiffres, point, tiret) avant d'entrer dans la page.
+    - **Ce qui joue** a son numéro (`itemId`) : les barres animées vont sur le BON titre, même quand plusieurs
+      résultats ont le même nom (trois « Energy » s'allumaient ensemble).
+    - **Démarrage en arrière-plan** (`startAppleWeb`, `startWebPlayerHidden`, `webPlayers.ts`) : le hub passe
+      « toujours au-dessus », le navigateur démarre derrière lui, puis `keepBehindHub` le renvoie derrière s'il
+      prend la main (toutes les 0,1 s, 20 s au plus, ou 6 s après sa fenêtre vue). Gamer Room attend ensuite de
+      savoir si le joueur est connecté (15 s au plus) : connecté → onglet Playlists ; pas connecté → le panneau
+      s'ouvre pour se connecter.
 14. **Le curseur Musique** règle aussi ces navigateurs (tous leurs programmes, `webPlayerPids`) dans le Mélangeur
     de volume : jamais le navigateur du joueur (ses vidéos ne baissent pas).
 15. **La couleur de la pochette** (`coverTint.ts`) : la pochette réduite à 24 × 24 pixels, la moyenne des
@@ -146,6 +175,10 @@ Gamer Room (et téléchargées depuis le Microsoft Store si elles manquent).
 - **Profil neuf = anglais et bulle « Traduire ? »** : le navigateur reçoit la langue de Windows (`--lang`,
   `--accept-lang`), la traduction est coupée, et Apple Music s'ouvre sur le catalogue du pays de Windows
   (`music.apple.com/fr/home`), sinon c'était le catalogue américain tant qu'on n'est pas connecté.
+- **La page d'Apple Music passait devant le hub** ~6 s après le clic « Apple Music » : au moment où le hub
+  arrêtait d'être « toujours au-dessus », Windows remettait le navigateur devant lui. Maintenant, ses fenêtres sont
+  d'abord envoyées tout en bas (`wm.sendToBack`), et SEULEMENT ensuite le hub redevient normal. Vérifié en
+  filmant l'écran 17 s : aucune image de la page.
 - **Apple Music piloté par sa page n'est pas « officiel »** (Apple fait payer son outil pour les applis). Si Apple
   change son site, les playlists ou la pochette peuvent manquer ; la fenêtre, elle, marche toujours.
 - **Spotify sur le web : pas ses playlists dans le Lecteur.** Son site n'offre pas d'outil comme MusicKit ; on
@@ -174,12 +207,16 @@ Gamer Room (et téléchargées depuis le Microsoft Store si elles manquent).
   et toutes les 2,5 s.
 - Fenêtre d'un autre programme = **toujours dans le panneau**
  (règle de `CLAUDE.md`), Store compris.
+- **Les icônes du Lecteur sont dessinées** (`musicIcons.tsx`, couleur du texte) : les symboles ⏮ ⏭ ▶ d'avant
+  sortaient petits et irréguliers selon la police, et sur certains PC Windows les dessine en couleur (emoji).
 
 ## Pour aller plus loin
 
 - Parler avec ses amis Gamer Room sans Discord : [Amis et partie vocale](./amis-et-partie-vocale.md).
 - Le choix du navigateur à part, et l'API Spotify mise de côté :
   [décision 0037](../decisions/0037-musique-sur-le-web-dans-un-navigateur-a-part.md).
+- Apple Music en arrière-plan et la recherche par MusicKit :
+  [décision 0040](../decisions/0040-apple-music-en-arriere-plan-et-recherche.md).
 - À faire : les playlists de Spotify sur le web, la musique dans le menu en jeu (appui long sur le bouton Xbox /
   PS), le défilement de YouTube Music à la manette, les radios HLS (avec hls.js, déjà utilisé pour les
   bandes-annonces).

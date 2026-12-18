@@ -27,7 +27,7 @@ export function usePopDock(playing: string | null, actions: MutableRefObject<Sec
       { id: 'add', label: 'Ajouter un jeu (.exe)', icon: 'plus', run: () => actions.current.addGame() },
       { id: 'manage', label: 'Gérer la bibliothèque', icon: 'list', run: () => actions.current.openManage() },
       { id: 'party', label: 'Partie vocale', icon: 'headset', run: () => actions.current.openParty() },
-      { id: 'media', label: 'Musique et vocal', icon: 'note', run: () => actions.current.openMedia('home') },
+      { id: 'media', label: 'Lecteur audio', icon: 'note', run: () => actions.current.openMedia('home') },
       { id: 'sound', label: 'Sortie du son', icon: 'speaker', run: () => actions.current.openSound() },
       { id: 'controllers', label: 'Mes manettes', icon: 'pad', run: () => actions.current.openControllers() },
       { id: 'appearance', label: 'Apparence', icon: 'palette', run: () => actions.current.openSettings('appearance') },

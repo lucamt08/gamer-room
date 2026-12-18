@@ -980,9 +980,10 @@ html.da-classic .modal-backdrop:has(.media-widget) {
   padding: 92px 44px 0 0;
 }
 html.da-classic .modal.media-widget {
-  width: 460px;
-  /* (hauteur fixe, comme la maquette : la carte ne change pas de taille d'un onglet à l'autre) */
-  height: min(640px, calc(100vh - 140px));
+  width: 480px;
+  /* (hauteur fixe, comme la maquette : la carte ne change pas de taille d'un onglet à l'autre, ni pendant une
+     recherche. Le champ de recherche en haut lui a ajouté un peu de hauteur) */
+  height: min(750px, calc(100vh - 130px));
   max-height: none;
   border-radius: 26px;
 }
@@ -1044,6 +1045,21 @@ html.da-classic .modal .music-tabs .tab-active::after {
 }
 html.da-classic .media-widget .media-apps {
   grid-template-columns: 1fr;
+}
+/* La recherche remplit la carte : la liste des résultats défile seule, le petit lecteur reste en bas */
+html.da-classic .modal.media-widget .modal-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+html.da-classic .media-widget .music-search {
+  flex: 1;
+}
+html.da-classic .media-widget .music-search-results {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
 }
 
 /* ---------- Carnet de jeux (carnet/CarnetPanel.tsx, carnet/carnet.css) ----------

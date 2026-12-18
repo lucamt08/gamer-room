@@ -296,7 +296,8 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   une DualSense / DS4 en Bluetooth « mode complet » (gyroscope, après Steam ou un jeu) est invisible pour Chromium,
   le main la relaie (`padRelay.ts`, `docs/decisions/0030-…`). Rôle d'un bouton : toujours `actionFor(famille, bouton)`
   (`padRemap.ts`, touches changées dans « Mes manettes »), jamais un numéro de bouton en dur ; « Valider » et « Retour »
-  restent toujours sur un bouton (`docs/fonctionnalites/mes-manettes.md`).
+  restent toujours sur un bouton (`docs/fonctionnalites/mes-manettes.md`). Donner le focus : toujours
+  `focusOptions()` (`focusNav.ts` : cadre dessiné à la manette, sinon sélection invisible après un clic de souris).
 - **Riot** (`docs/decisions/0005-…`) : lancement seulement par `riotLaunch.ts` (lockfile du Riot Client +
   `POST /product-launcher/v1/products/<produit>/patchlines/<version>`). Ne JAMAIS rien utiliser d'autre de cette
   interface (rien qui touche au compte). **Epic** : pas de temps de jeu sur le PC ; ses jeux installés
@@ -318,7 +319,9 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   Lumière volontairement DOUCE (plus forte = « discothèque ») ; grain commun (`FilmGrain.tsx`, option
   `filmGrain`) fixe et sans `mix-blend-mode` ; pas de lave DEVANT les cartes (essayée, refusée par Isaac).
 - **Fenêtres qui naissent de leur bouton ou montent du bas** (`morph.ts`, `apparence.md`) : les fenêtres ouvertes = une LISTE, jamais un
-  compteur (en développement, StrictMode ouvre chaque fenêtre deux fois : hub resté assombri après la fermeture).
+  compteur (en développement, StrictMode ouvre chaque fenêtre deux fois : hub resté assombri après la fermeture). Verre
+  (`backdrop-filter`) : JAMAIS `opacity` < 1, `filter`, `mask`, `clip-path`, `will-change` sur un de ses PARENTS, ni de
+  long fondu sur lui (fond net visible : « transparent, puis flouté », `apparence.md`).
 - **Paramètres** (`SettingsPanel.tsx`, `parametres.md`, `docs/decisions/0038-…`) : pas de bouton « Enregistrer »,
   chaque changement part seul par `update(morceau)` → `saveSettings(morceau)`, JAMAIS tout l'objet (le main relancerait
   la priorité du bouton Xbox / PS, le suivi hors appli, les jaquettes). Nouveau réglage = une ligne `SettingsItem`
@@ -335,7 +338,8 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   Tuile = carte (image), éventail (jaquettes) ou rond, jamais un grand carré vide. La souris ne choisit une tuile que
   si elle BOUGE (`movementX`) : sinon une souris immobile vole le choix de la manette. Bas va TOUJOURS à l'étage
   suivant, jamais dans un tiroir (A y entre, `docs/decisions/0035-…`) ; un tiroir montre son contenu dessous dès
-  qu'on s'y arrête. A dans le tiroir Son du bandeau change la sortie du son du PC : jamais dans un test automatique.
+  qu'on s'y arrête. A dans le tiroir Son du bandeau change la sortie du son du PC : jamais dans un test automatique. Voile sous les étages :
+  à côté de `.hub-floors` (`.hub-floors-veil`), jamais son `::before` (il rétrécit avec le hub : bande claire aux bords).
 - **Avant-lancement** (`LaunchStage.tsx`, `docs/fonctionnalites/avant-lancement.md`, `docs/decisions/0033-…`) : dans
   l'accueil principal, A / Entrée sur le carrousel l'ouvre, un 2e A lance (pas avant 450 ms ; Entrée répétée ignorée).
   Pendant une partie, A reprend le jeu sans lui. C'est la boîte 3D qui bouge (`ShelfScene.setStaged`) : JAMAIS de
@@ -383,7 +387,9 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   Jamais les jetons internes du site de Spotify. Le bouton de la barre des tâches est retiré (`removeTaskbarButton`).
   Son volume « d'avant » compte pour 100 % (`isOwn`, `setProgramVolumes`) : Windows retient UN volume pour tous les
   chrome.exe, et les baisses s'empilaient après chaque plantage (musique et Chrome du joueur à 8 %). Musique jamais
-  baissée dans le hub (seulement pendant une bande-annonce qui fait du son).
+  baissée dans le hub (seulement pendant une bande-annonce qui fait du son). Apple Music connecté : démarré CACHÉ
+  derrière le hub (`startWebPlayerHidden`, `docs/decisions/0040-…`) ; ses fenêtres envoyées en bas (`sendToBack`) AVANT
+  de relâcher le « toujours au-dessus » du hub (sinon elles passent devant). Ce qui est cherché ne va jamais au journal.
 - **Amis et partie vocale** (`main/social/`, `docs/decisions/0020-…`) : pas de serveur à nous. Messages chiffrés et
   éphémères par des relais Nostr publics ; voix en direct (WebRTC) dans une fenêtre CACHÉE à part (`#voice`), la seule
   où le micro est autorisé (partition `voice`). La clé secrète (`social-identity.json`) ne quitte JAMAIS le PC. On

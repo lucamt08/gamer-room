@@ -93,8 +93,9 @@ export default function VirtualKeyboard() {
 
   // Gyroscope : le pointeur qui vise les touches quand on bouge une manette PlayStation
   const keysRef = useRef<HTMLDivElement>(null)
+  const pointerRef = useRef<HTMLSpanElement>(null)
   const activeCol = Math.min(cursor.col, rows[cursor.row].length - 1)
-  const pointer = useGyroPointer(!!input, keysRef, `${cursor.row}:${activeCol}`, (row, col) =>
+  const pointerShown = useGyroPointer(!!input, keysRef, pointerRef, `${cursor.row}:${activeCol}`, (row, col) =>
     setCursor((c) => (c.row === row && c.col === col ? c : { row, col }))
   )
 
@@ -256,7 +257,8 @@ export default function VirtualKeyboard() {
             })}
           </div>
         ))}
-        {pointer && <span className="vkb-gyro-pointer" style={{ left: pointer.x, top: pointer.y }} />}
+        {/* (toujours là, caché tant que le gyroscope n'a pas bougé : useGyroPointer le déplace lui-même) */}
+        <span ref={pointerRef} className={`vkb-gyro-pointer${pointerShown ? ' is-shown' : ''}`} aria-hidden="true" />
       </div>
       {/* (les autres boutons de la manette sont dessinés en petit sur les touches) */}
       <ControlHints
