@@ -69,39 +69,43 @@ export default function HubFloors(props: Props) {
   const room = chosen?.items ? (chosen.items.some((item) => item.image) ? DRAWER_ROOM_CARDS : DRAWER_ROOM_CHIPS) : '0vh'
 
   return (
-    <div className={`hub-floors${open ? ' is-open' : ''}`} onWheel={onWheel} style={{ '--drawer-room': room } as CSSProperties}>
-      {/* Le haut de l'écran (le carrousel remonté en petit) : un clic y ramène */}
-      {open && <button className="hub-floors-back" aria-label="Revenir aux jeux" onClick={() => onFloor(0)} />}
+    <>
+      {/* Le voile sous les rangées : à part, pour qu'il ne recule pas avec elles quand une fenêtre s'ouvre (floors.css) */}
+      <div className={`hub-floors-veil${open ? ' is-open' : ''}`} aria-hidden="true" />
+      <div className={`hub-floors${open ? ' is-open' : ''}`} onWheel={onWheel} style={{ '--drawer-room': room } as CSSProperties}>
+        {/* Le haut de l'écran (le carrousel remonté en petit) : un clic y ramène */}
+        {open && <button className="hub-floors-back" aria-label="Revenir aux jeux" onClick={() => onFloor(0)} />}
 
-      {floors.map((row, index) =>
-        index === 0 ? null : (
-          <FloorRow
-            key={row.id}
-            {...props}
-            row={row}
-            index={index}
-            offset={index - floor}
-            rowFocus={focus[index] ?? 0}
-            drawer={index === floor ? drawer : -1}
-          />
-        )
-      )}
+        {floors.map((row, index) =>
+          index === 0 ? null : (
+            <FloorRow
+              key={row.id}
+              {...props}
+              row={row}
+              index={index}
+              offset={index - floor}
+              rowFocus={focus[index] ?? 0}
+              drawer={index === floor ? drawer : -1}
+            />
+          )
+        )}
 
-      {/* Le rail des étages, sur la droite */}
-      <nav className="floor-rail" aria-label="Étages du hub">
-        {floors.map((row, index) => (
-          <button
-            key={row.id}
-            className={`floor-rail-item${index === floor ? ' is-current' : ''}`}
-            onClick={() => onFloor(index)}
-            tabIndex={open ? 0 : -1}
-          >
-            <span className="floor-rail-dot" />
-            <span className="floor-rail-label">{row.label}</span>
-          </button>
-        ))}
-      </nav>
-    </div>
+        {/* Le rail des étages, sur la droite */}
+        <nav className="floor-rail" aria-label="Étages du hub">
+          {floors.map((row, index) => (
+            <button
+              key={row.id}
+              className={`floor-rail-item${index === floor ? ' is-current' : ''}`}
+              onClick={() => onFloor(index)}
+              tabIndex={open ? 0 : -1}
+            >
+              <span className="floor-rail-dot" />
+              <span className="floor-rail-label">{row.label}</span>
+            </button>
+          ))}
+        </nav>
+      </div>
+    </>
   )
 }
 

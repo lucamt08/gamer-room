@@ -8,10 +8,10 @@
 // change son site, ces infos peuvent manquer ; la fenêtre, elle, marche toujours.
 
 import { IPC } from '@shared/ipc'
-import type { AppleWebStatus, MusicControl, MusicPlayback, MusicPlayResult, MusicPlaylist } from '@shared/types'
+import type { AppleWebStart, AppleWebStatus, MusicControl, MusicSearchKind, MusicSearchResult, MusicPlayback, MusicPlayResult, MusicPlaylist } from '@shared/types'
 import { sendToHub } from './hub'
 import { tintOf } from './coverTint'
-import { isWebPlayerRunning, onWebPlayerChange, webPlayerPipe } from './webPlayers'
+import { isWebPlayerRunning, onWebPlayerChange, openWebPlayer, startWebPlayerHidden, webPlayerPipe } from './webPlayers'
 
 /** Le site : seules ses pages sont lues */
 const SITE = 'https://music.apple.com/'
@@ -76,11 +76,38 @@ onWebPlayerChange((id, running) => {
   statusTimer = setInterval(() => void readStatus(), STATUS_MS)
 })
 
+/** Temps laissé à la page pour dire si le joueur est connecté, au démarrage en arrière-plan (ms) */
+const START_STATUS_MS = 15_000
+
+/**
+ * « Apple Music » dans le Lecteur : démarré EN ARRIÈRE-PLAN, sans que la page se voie (le Lecteur le pilote). La page
+ * n'est montrée (dans le panneau) que s'il faut s'y connecter, la première fois : ensuite le profil s'en souvient.
+ * Réponse : 'connected' (prêt), 'signed-out' (page montrée pour se connecter), 'loading' (la page charge encore :
+ * l'état arrive tout seul au Lecteur) ou 'shown' (pas de navigateur de la famille Chrome : page montrée).
+ */
+export async function startAppleWeb(): Promise<AppleWebStart> {
+  if (!(await startWebPlayerHidden('applemusic'))) {
+    await openWebPlayer('applemusic')
+    return 'shown'
+  }
+  const until = Date.now() + START_STATUS_MS
+  while (status.state === 'closed' && Date.now() < until && isWebPlayerRunning('applemusic')) {
+    await readStatus()
+    if (status.state === 'closed') await new Promise((resolve) => setTimeout(resolve, 500))
+  }
+  if (status.state === 'signed-out') {
+    console.log('[apple-web] Pas connecté : la page est montrée pour se connecter')
+    await openWebPlayer('applemusic')
+  }
+  return status.state === 'closed' ? 'loading' : status.state
+}
+
 // ---------------------------------------------------------------------------------------------------------
 //  Ce qui joue
 // ---------------------------------------------------------------------------------------------------------
 
 interface PageItem {
+  id: string | null
   title: string
   artist: string
   image: string | null
@@ -99,6 +126,7 @@ async function readPlayback(): Promise<MusicPlayback | null> {
     if (!i) return null
     const art = ${ARTWORK(300)}
     return {
+      id: i.id ? String(i.id) : null,
       title: i.title || (i.attributes && i.attributes.name) || '',
       artist: i.artistName || (i.attributes && i.attributes.artistName) || '',
       image: art(i.artwork || (i.attributes && i.attributes.artwork)),
@@ -121,6 +149,7 @@ async function readPlayback(): Promise<MusicPlayback | null> {
     durationMs: Math.round(item.duration * 1000),
     device: 'Apple Music sur le web',
     contextUri: item.container,
+    itemId: item.id,
     tint: await tintOf(item.image ? item.image.replace(/\/\d+x\d+/, '/64x64') : null)
   }
 }
@@ -214,6 +243,90 @@ export async function playAppleWeb(uri: string): Promise<MusicPlayResult> {
   } catch (error) {
     console.warn('[apple-web] Playlist pas lancée :', (error as Error).message)
     return { ok: false, message: "Apple Music n'a pas lancé la playlist." }
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------
+//  Recherche (le champ « Rechercher un titre, un artiste… » du Lecteur)
+// ---------------------------------------------------------------------------------------------------------
+
+/** Résultats de chaque sorte (titres, albums, playlists) */
+const SEARCH_LIMIT = 8
+/** Un numéro d'Apple Music : lettres, chiffres, points, tirets (rien d'autre n'entre dans la page) */
+const ID = /^[\w.-]{1,64}$/
+
+/**
+ * Cherche dans le CATALOGUE d'Apple Music (toute la musique, pas seulement la bibliothèque du joueur) : titres, albums,
+ * playlists. C'est la page d'Apple qui cherche, comme quand on tape dans son champ « Rechercher ». Le texte cherché
+ * n'est pas écrit dans le journal.
+ */
+export async function searchAppleWeb(term: string): Promise<MusicSearchResult | { error: string }> {
+  const text = term.trim().slice(0, 100)
+  if (!text) return { songs: [], albums: [], playlists: [] }
+  if (status.state !== 'connected') return { error: "Apple Music n'est pas encore prêt." }
+  try {
+    const result = await inPage<MusicSearchResult>(
+      `(async () => {
+        const m = MusicKit.getInstance()
+        // (le pays du compte : le catalogue n'est pas le même partout)
+        const country = m.storefrontId || m.storefrontCountryCode || 'us'
+        const r = await m.api.music('/v1/catalog/' + country + '/search', {
+          term: ${JSON.stringify(text)},
+          types: 'songs,albums,playlists',
+          limit: ${SEARCH_LIMIT}
+        })
+        const art = ${ARTWORK(120)}
+        const found = (r.data && r.data.results) || {}
+        const pick = (group, kind) =>
+          ((found[group] && found[group].data) || []).map((x) => {
+            const a = x.attributes || {}
+            return {
+              kind,
+              id: String(x.id),
+              title: a.name || '',
+              subtitle: kind === 'playlist' ? a.curatorName || 'Apple Music' : a.artistName || '',
+              image: art(a.artwork),
+              durationMs: typeof a.durationInMillis === 'number' ? a.durationInMillis : null
+            }
+          })
+        return { songs: pick('songs', 'song'), albums: pick('albums', 'album'), playlists: pick('playlists', 'playlist') }
+      })()`,
+      12_000
+    )
+    return result ?? { error: "La fenêtre d'Apple Music n'est pas ouverte." }
+  } catch (error) {
+    console.warn('[apple-web] Recherche impossible :', (error as Error).message)
+    return { error: "Apple Music n'a pas répondu. Réessaie dans un instant." }
+  }
+}
+
+/**
+ * Lance un résultat de la recherche. Un titre : lui, puis les titres trouvés après lui (`next`), pour que la musique
+ * continue ; un album ou une playlist : en entier.
+ */
+export async function playAppleWebItem(kind: MusicSearchKind, id: string, next: string[] = []): Promise<MusicPlayResult> {
+  if (!ID.test(id)) return { ok: false, message: 'Musique inconnue.' }
+  const songs = [id, ...next.filter((n) => ID.test(n) && n !== id)].slice(0, 25)
+  const queue =
+    kind === 'song' ? `{ songs: ${JSON.stringify(songs)} }` : kind === 'album' ? `{ album: '${id}' }` : `{ playlist: '${id}' }`
+  try {
+    const done = await inPage<boolean>(
+      `(async () => {
+        const m = MusicKit.getInstance()
+        // (jamais d'attente sans fin : la page répond toujours à Gamer Room)
+        const within = (promise, ms) =>
+          Promise.race([promise, new Promise((_, fail) => setTimeout(() => fail(new Error('trop long')), ms))])
+        await within(m.setQueue(${queue}), 8000)
+        m.play().catch(() => undefined)
+        return true
+      })()`,
+      12_000
+    )
+    refreshSoon()
+    return done ? { ok: true } : { ok: false, message: "Apple Music n'a pas lancé cette musique." }
+  } catch (error) {
+    console.warn('[apple-web] Musique pas lancée :', (error as Error).message)
+    return { ok: false, message: "Apple Music n'a pas lancé cette musique." }
   }
 }
 

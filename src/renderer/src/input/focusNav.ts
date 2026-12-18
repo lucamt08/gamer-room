@@ -16,6 +16,7 @@
 
 import type { NavAction } from './actions'
 import { isTextField, openVirtualKeyboard } from './virtualKeyboard'
+import { getInputMode } from './inputMode'
 
 const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), select:not([disabled]), a[href], [tabindex="0"]'
 
@@ -29,9 +30,19 @@ function focusables(root: HTMLElement): HTMLElement[] {
   })
 }
 
+/**
+ * Les options pour donner le focus. À la manette, on demande à Chromium de TOUJOURS dessiner le cadre de
+ * sélection (`focusVisible`) : sinon, après un clic de souris, il ne le dessine plus (`:focus-visible`) jusqu'à
+ * la prochaine touche du clavier, et la manette déplaçait une sélection invisible (« la manette ne répond plus »).
+ * Au clavier et à la souris, Chromium décide comme d'habitude.
+ */
+export function focusOptions(preventScroll = true): FocusOptions {
+  return getInputMode() === 'pad' ? { preventScroll, focusVisible: true } : { preventScroll }
+}
+
 /** Donne le focus à un élément et fait défiler la fenêtre juste assez pour le voir. */
 export function focusElement(el: HTMLElement): void {
-  el.focus({ preventScroll: true })
+  el.focus(focusOptions())
   el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' })
 }
 

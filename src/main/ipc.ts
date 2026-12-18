@@ -3,6 +3,7 @@
 
 import { app, BrowserWindow, dialog, ipcMain, shell, type IpcMainInvokeEvent } from 'electron'
 import type { AnimatedHeroCandidate, GameArt, GameExtras, GameInfo, GamePatch, NewsFeed, PanelSlot, RadioStation, Settings } from '@shared/types'
+import type { CarnetEntryInput } from '@shared/carnet'
 import { getNews } from './news/news'
 import { buyShopOffer, getShopHome, getShopPage, searchShop } from './shop/shop'
 import { closeNewsReader, newsReaderBack, openNewsReader, scrollNewsReader, setNewsReaderSlot } from './news/newsReader'
@@ -21,7 +22,16 @@ import { hideYtMusic, openYtMusic, setYtMusicSlot } from './ytMusic'
 import { getMusicVolume, setMusicVolume, setTrailerAudible } from './musicVolume'
 import { watchNowPlaying } from './nowPlaying'
 import { openWebPlayer } from './webPlayers'
-import { controlAppleWeb, getAppleWebPlaylists, getAppleWebStatus, playAppleWeb, watchAppleWebPlayback } from './appleMusicWeb'
+import {
+  controlAppleWeb,
+  getAppleWebPlaylists,
+  getAppleWebStatus,
+  playAppleWeb,
+  playAppleWebItem,
+  searchAppleWeb,
+  startAppleWeb,
+  watchAppleWebPlayback
+} from './appleMusicWeb'
 import { getSpotifyStatus, loginToSpotify, logoutFromSpotify } from './spotify/spotifyAccount'
 import { controlSpotify, getSpotifyPlaylists, playSpotify, watchSpotifyPlayback } from './spotify/spotifyPlayer'
 import { listGameControllers, sendMediaKey } from './windowManager'
@@ -53,6 +63,7 @@ import { isHubFullscreen, sendToHub, setHubFullscreen } from './hub'
 import { isAlreadyInLibrary } from '@shared/duplicates'
 import { getAudioVolume, listAudioOutputs, setAudioMuted, setAudioOutput, setAudioVolume } from './audioDevices'
 import * as social from './social/friends'
+import * as carnet from './carnet/carnet'
 
 /** La fenêtre qui a fait la demande (le hub). */
 function windowOf(event: IpcMainInvokeEvent): BrowserWindow {
@@ -407,6 +418,7 @@ export function registerIpcHandlers(): void {
     if (id === 'spotify' || id === 'applemusic') return openWebPlayer(id)
   })
   ipcMain.handle(IPC.appleWebGetStatus, () => getAppleWebStatus())
+  ipcMain.handle(IPC.appleWebStart, () => startAppleWeb())
   ipcMain.handle(IPC.appleWebWatch, (_event, on: boolean) => watchAppleWebPlayback(on === true))
   ipcMain.handle(IPC.appleWebPlaylists, () => getAppleWebPlaylists())
   ipcMain.handle(IPC.appleWebControl, (_event, control: string) => {
@@ -416,6 +428,16 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(IPC.appleWebPlay, (_event, uri: unknown) =>
     typeof uri === 'string' ? playAppleWeb(uri) : { ok: false, message: 'Playlist inconnue.' }
   )
+  ipcMain.handle(IPC.appleWebSearch, (_event, term: unknown) =>
+    typeof term === 'string' ? searchAppleWeb(term) : { error: 'Recherche vide.' }
+  )
+  ipcMain.handle(IPC.appleWebPlayItem, (_event, kind: unknown, id: unknown, next: unknown) => {
+    if ((kind !== 'song' && kind !== 'album' && kind !== 'playlist') || typeof id !== 'string') {
+      return { ok: false, message: 'Musique inconnue.' }
+    }
+    const rest = Array.isArray(next) ? next.filter((n): n is string => typeof n === 'string') : []
+    return playAppleWebItem(kind, id, rest)
+  })
   ipcMain.handle(IPC.mediaKey, (_event, key: string) => {
     if (key === 'playPause' || key === 'next' || key === 'previous') sendMediaKey(key)
   })
@@ -471,6 +493,23 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(IPC.voiceVolume, (_event, id: unknown, level: unknown) => {
     if (typeof id === 'string' && typeof level === 'number') social.setMemberVolume(id, level)
   })
+
+  // --- Carnet de jeux (carnet/carnet.ts) ---
+  ipcMain.handle(IPC.carnetGetState, () => carnet.getCarnetState())
+  ipcMain.handle(IPC.carnetSave, (_event, input: unknown) =>
+    input && typeof input === 'object' ? carnet.saveCarnetEntry(input as CarnetEntryInput) : carnet.getCarnetState()
+  )
+  ipcMain.handle(IPC.carnetRemove, (_event, key: unknown) =>
+    typeof key === 'string' ? carnet.removeCarnetEntry(key) : carnet.getCarnetState()
+  )
+  ipcMain.handle(IPC.carnetFavorite, (_event, key: unknown) =>
+    typeof key === 'string' ? carnet.toggleCarnetFavorite(key) : { ok: false, state: carnet.getCarnetState() }
+  )
+  ipcMain.handle(IPC.carnetCheer, (_event, owner: unknown, key: unknown) =>
+    typeof owner === 'string' && typeof key === 'string' ? carnet.toggleCarnetCheer(owner, key) : carnet.getCarnetState()
+  )
+  ipcMain.handle(IPC.carnetShare, (_event, on: unknown) => carnet.setCarnetSharing(on === true))
+  ipcMain.handle(IPC.carnetFeedSeen, () => carnet.markCarnetFeedSeen())
 
   ipcMain.handle(IPC.getVersion, () => app.getVersion())
 }

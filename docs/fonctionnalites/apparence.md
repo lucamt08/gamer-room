@@ -317,6 +317,15 @@ d'elle) est une police « variable » : un seul fichier pour toutes les épaisse
 - **Le verre (`backdrop-filter`) floute ce qui est derrière dans la même fenêtre.** Le menu en jeu (une autre fenêtre,
   transparente, par-dessus le jeu) ne peut pas flouter le vrai jeu, mais il affiche en fond une **capture** du jeu
   prise à l'ouverture : son verre floute cette capture.
+- ⚠️ **Un verre ne floute que si AUCUN de ses parents n'a `opacity` < 1, `filter`, `mask`, `clip-path`,
+  `will-change` ni de `backdrop-filter` animé.** Sinon Chromium ne lui laisse voir que l'intérieur de ce parent : il
+  floute du vide, et on voit le fond NET. Vu deux fois (17-18/12/2026) : le tiroir du bandeau et le volet des
+  Paramètres paraissaient « très transparents, puis floutés ». De même, un verre **en fondu** laisse voir le fond net
+  à travers lui (l'opacité mélange l'image floutée et l'image nette). D'où, dans `morph.ts` :
+  - le volet collé au bord droit (Paramètres) sort de **derrière le bord de l'écran**, sans fondu : flouté dès son
+    premier pixel ;
+  - les autres fenêtres de la DA principale glissent sur place avec un fondu très court (`FADE_IN_MS`, 160 ms) ;
+  - le fantôme de fermeture n'anime son `backdrop-filter` que s'il en a un (`clearBackdrop`).
 - **Le rideau a sa propre lave**, qui ne se dessine que quand il est visible (pas figé derrière le jeu, pas sous le
   noir, pas sous la jaquette floutée du chargement). Deux lampes à lave qui bougent ne peuvent pas être identiques
   au même instant : au lancement, le passage du hub au rideau se fait donc sur du noir

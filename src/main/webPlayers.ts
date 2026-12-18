@@ -2,6 +2,8 @@
 // music.apple.com) dans un navigateur que Gamer Room démarre LUI-MÊME, montré dans le panneau. Le joueur s'y
 // connecte une fois avec son compte habituel ; la musique continue quand le panneau se ferme (la fenêtre est rangée
 // derrière le hub, pas fermée).
+// Apple Music depuis le Lecteur : démarré EN ARRIÈRE-PLAN (startWebPlayerHidden), sa fenêtre n'est jamais montrée.
+// Le Lecteur le pilote (appleMusicWeb.ts) ; la page n'est montrée que s'il faut s'y connecter.
 //
 // Pourquoi pas DANS Gamer Room, comme YouTube Music ? Ces deux sites protègent leur musique (Widevine), et Electron
 // n'a pas ce module : la page s'afficherait mais rien ne jouerait. Les navigateurs (Chrome, Edge…) l'ont.
@@ -28,7 +30,8 @@ import type { Readable, Writable } from 'node:stream'
 import { app, shell } from 'electron'
 import * as wm from './windowManager'
 import { readRegistryTreeAsync } from './pcGames/registry'
-import { openAppPanel, openBrowserPagePanel } from './launcherEmbed'
+import { isPanelOpen, openAppPanel, openBrowserPagePanel } from './launcherEmbed'
+import { bringHubToFront, getHub } from './hub'
 import { CdpPipe } from './cdpPipe'
 
 export type WebPlayerId = 'spotify' | 'applemusic'
@@ -187,6 +190,64 @@ export async function openWebPlayer(id: WebPlayerId): Promise<void> {
     },
     { keepWindow: true, noSummons: true }
   )
+}
+
+/** Temps laissé au navigateur pour ouvrir sa fenêtre, en arrière-plan (ms) */
+const HIDDEN_START_MS = 20_000
+/** Une fois sa fenêtre là, le hub la garde encore derrière lui un moment : Chrome repasse parfois devant (ms) */
+const HIDDEN_GUARD_MS = 6_000
+
+/**
+ * Démarre le navigateur de ce site EN ARRIÈRE-PLAN : le Lecteur le pilote, la page n'a pas besoin d'être vue. Sa
+ * fenêtre naît DERRIÈRE le hub et y reste (comme après la fermeture du panneau). Pour qu'elle ne se voie jamais,
+ * même un instant par-dessus lui, le hub est « toujours au-dessus » le temps qu'elle arrive, puis il reprend la main.
+ * Déjà ouvert : rien ne change. false : pas de navigateur de la famille Chrome (la page doit alors être montrée).
+ */
+export async function startWebPlayerHidden(id: WebPlayerId): Promise<boolean> {
+  if (instances.has(id)) return true
+  const browser = await appWindowBrowser()
+  if (!browser) return false
+  if (instances.has(id)) return true // (deux clics pendant la recherche du navigateur)
+  const hub = getHub()
+  const hubHwnd = hub && hub.isVisible() ? wm.hwndFromBuffer(hub.getNativeWindowHandle()) : null
+  if (hubHwnd !== null) wm.setTopmost(hubHwnd, true)
+  startInstance(id, browser)
+  console.log(`[web] ${WEB_PLAYERS[id].name} démarré en arrière-plan (fenêtre derrière le hub, jamais montrée)`)
+  keepBehindHub(id, hubHwnd)
+  return true
+}
+
+/**
+ * Pendant le démarrage en arrière-plan : si la fenêtre du navigateur prend la main, elle repasse derrière le hub et
+ * le hub reprend la main (clavier, manette). Le hub cesse d'être « toujours au-dessus » à la fin. Si le panneau
+ * s'ouvre entre-temps (il faut se connecter), c'est lui qui s'occupe de tout : on s'arrête sans rien toucher.
+ */
+function keepBehindHub(id: WebPlayerId, hubHwnd: wm.Hwnd | null): void {
+  const startedAt = Date.now()
+  let seenAt = 0
+  const tick = (): void => {
+    if (isPanelOpen('hub')) return
+    const instance = instances.get(id)
+    const now = Date.now()
+    const over = !instance || now - startedAt > HIDDEN_START_MS || (seenAt > 0 && now - seenAt > HIDDEN_GUARD_MS)
+    if (over) {
+      // D'ABORD ses fenêtres tout au fond de la pile, PUIS le hub n'est plus « toujours au-dessus ». Dans l'autre
+      // ordre, Windows remettait la fenêtre du navigateur DEVANT le hub au moment où il lâchait sa place : la page
+      // d'Apple Music apparaissait 6 s après le clic.
+      if (instance) for (const w of wm.listAppWindows(true)) if (w.pid === instance.pid) wm.sendToBack(w.hwnd)
+      if (hubHwnd !== null && wm.windowExists(hubHwnd)) wm.setTopmost(hubHwnd, false)
+      return
+    }
+    const own = wm.listAppWindows(true).filter((w) => w.pid === instance.pid)
+    if (own.length > 0 && seenAt === 0) seenAt = now
+    const foreground = wm.getForegroundWindow()
+    if (foreground !== null && wm.getWindowPid(foreground) === instance.pid) {
+      if (hubHwnd !== null) for (const w of own) wm.placeBehind(w.hwnd, hubHwnd)
+      bringHubToFront()
+    }
+    setTimeout(tick, 100)
+  }
+  tick()
 }
 
 /** La télécommande du navigateur de ce site, s'il tourne */

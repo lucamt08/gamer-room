@@ -110,6 +110,8 @@ Pas de base de données : de simples fichiers dans le dossier de l'appli sur cha
 | `settings.json` | Les paramètres, dont la **clé SteamGridDB** (⚠️ jamais dans Git) |
 | `covers/` | Les jaquettes téléchargées (et les jaquettes carrées de la DA Pop) |
 | `square-covers.json` | Quelle jaquette carrée va avec quel jeu (DA Pop, `squareCover.ts`) |
+| `carnet.json` | Le [carnet de jeux](./fonctionnalites/carnet.md) : notes, avis, journal, jeux de chevet |
+| `carnet-amis.json` | La copie du carnet de chaque ami (reçue par les messages chiffrés des amis) |
 | `game-info/` | Les fiches de jeux gardées 7 jours (Steam, Wikipédia) |
 | `lecteur-web/` | Le profil du navigateur à part de Spotify et Apple Music sur le web (leur connexion, [Musique et vocal](./fonctionnalites/musique-et-vocal.md)) : ⚠️ jamais dans Git |
 | `spotify-auth.json` | Connexion à l'API Spotify, chiffrée par Windows (seulement si l'appli Gamer Room est inscrite chez Spotify) |

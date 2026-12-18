@@ -5,11 +5,15 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import { IPC } from '@shared/ipc'
 import type { PanelKeyboardState } from '@shared/keyboardLayout'
+import type { CarnetEntryInput, CarnetState } from '@shared/carnet'
 import type {
+  AppleWebStart,
   AppleWebStatus,
   MusicControl,
   MusicPlayback,
   MusicPlayResult,
+  MusicSearchKind,
+  MusicSearchResult,
   MusicPlaylist,
   SpotifyStatus,
   AudioDevice,
@@ -248,6 +252,8 @@ const api = {
   openWebPlayer: (id: 'spotify' | 'applemusic'): Promise<void> => ipcRenderer.invoke(IPC.mediaOpenWeb, id),
   /** Apple Music sur le web (main/appleMusicWeb.ts) : connecté ou pas, ce qui joue, playlists, boutons */
   appleWebStatus: (): Promise<AppleWebStatus> => ipcRenderer.invoke(IPC.appleWebGetStatus),
+  /** Apple Music démarré en arrière-plan (la page n'est montrée que pour se connecter) */
+  appleWebStart: (): Promise<AppleWebStart> => ipcRenderer.invoke(IPC.appleWebStart),
   onAppleWebStatus: (cb: (status: AppleWebStatus) => void) => listen(IPC.appleWebStatus, cb),
   watchAppleWeb: (on: boolean): Promise<void> => ipcRenderer.invoke(IPC.appleWebWatch, on),
   onAppleWebPlayback: (cb: (state: MusicPlayback | null) => void) => listen(IPC.appleWebPlayback, cb),
@@ -255,6 +261,11 @@ const api = {
   appleWebControl: (control: 'playPause' | 'next' | 'previous' | 'shuffle'): Promise<MusicPlayResult> =>
     ipcRenderer.invoke(IPC.appleWebControl, control),
   appleWebPlay: (uri: string): Promise<MusicPlayResult> => ipcRenderer.invoke(IPC.appleWebPlay, uri),
+  /** Recherche de musique du Lecteur (catalogue d'Apple Music) */
+  appleWebSearch: (term: string): Promise<MusicSearchResult | { error: string }> => ipcRenderer.invoke(IPC.appleWebSearch, term),
+  /** Lance un résultat de la recherche (un titre : puis les suivants trouvés, `next`) */
+  appleWebPlayItem: (kind: MusicSearchKind, id: string, next?: string[]): Promise<MusicPlayResult> =>
+    ipcRenderer.invoke(IPC.appleWebPlayItem, kind, id, next ?? []),
   /** Radios en ligne : les plus écoutées d'un pays ('top', code pays), d'un genre ('tag') ou par nom. */
   searchRadios: (kind: 'top' | 'tag' | 'name', text: string): Promise<RadioStation[]> =>
     ipcRenderer.invoke(IPC.radioSearch, kind, text),
@@ -334,6 +345,20 @@ const api = {
   /** Notification par-dessus le jeu seulement (PartyToast.tsx) : son contenu, et le clic dessus. */
   onPartyToast: (cb: (content: PartyToastContent) => void) => listen(IPC.partyToast, cb),
   partyToastClick: (): void => ipcRenderer.send(IPC.partyToastClick),
+
+  // --- Carnet de jeux (main/carnet/) ---
+  /** Notre carnet (fiches, journal, jeux de chevet) et celui de nos amis. */
+  carnetState: (): Promise<CarnetState> => ipcRenderer.invoke(IPC.carnetGetState),
+  onCarnetState: (cb: (state: CarnetState) => void) => listen(IPC.carnetState, cb),
+  /** Enregistre la fiche d'un jeu (une fiche vide est retirée du carnet). */
+  saveCarnetEntry: (input: CarnetEntryInput): Promise<CarnetState> => ipcRenderer.invoke(IPC.carnetSave, input),
+  removeCarnetEntry: (key: string): Promise<CarnetState> => ipcRenderer.invoke(IPC.carnetRemove, key),
+  /** Met un jeu dans nos 4 jeux de chevet, ou l'en retire (ok : false si les 4 places sont prises). */
+  toggleCarnetFavorite: (key: string): Promise<{ ok: boolean; state: CarnetState }> => ipcRenderer.invoke(IPC.carnetFavorite, key),
+  /** « J'aime » l'avis d'un ami sur un jeu (ou ne l'aime plus). */
+  toggleCarnetCheer: (owner: string, key: string): Promise<CarnetState> => ipcRenderer.invoke(IPC.carnetCheer, owner, key),
+  setCarnetSharing: (on: boolean): Promise<CarnetState> => ipcRenderer.invoke(IPC.carnetShare, on),
+  markCarnetFeedSeen: (): Promise<void> => ipcRenderer.invoke(IPC.carnetFeedSeen),
 
   getVersion: (): Promise<string> => ipcRenderer.invoke(IPC.getVersion)
 }

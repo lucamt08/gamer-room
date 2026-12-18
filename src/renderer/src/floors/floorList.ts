@@ -8,12 +8,14 @@
 //
 //  0. Jeux          : le carrousel (il n'a pas de tuiles ici : c'est l'étagère en 3D) ;
 //  -  Jeu en cours  : pendant une partie (hub ouvert avec le bouton Xbox / PS) : Reprendre, Forcer la fermeture ;
-//  1. Ce jeu        : sa fiche (succès, extraits, actus ; aussi au bouton View), Modifier, Jaquette ;
+//  1. Ce jeu        : sa fiche (succès, extraits, actus ; aussi au bouton View), Mon avis (le carnet), Modifier,
+//                    Jaquette ;
 //  2. Nouveautés    : trois TIROIRS (jeux gratuits, actus, promos Steam), puis « Toutes les nouveautés » ;
-//  -  Magasin       : deux tiroirs (meilleurs prix du moment, clés en promo : une carte = la fiche du jeu et où
+//  3. Magasin       : deux tiroirs (meilleurs prix du moment, clés en promo : une carte = la fiche du jeu et où
 //                    l'acheter), puis « Tout le magasin » ;
-//  3. Bibliothèques : une tuile par bibliothèque (ses jaquettes en éventail), et le tiroir « Ajouter des jeux » ;
-//  4. Musique       : le lecteur (Musique et vocal : en écoute, playlists Spotify), le tiroir « Mes applis »
+//  4. Carnet        : notre carnet de jeux, le fil des amis, le journal, la pile « À jouer » (carnet/) ;
+//  5. Bibliothèques : une tuile par bibliothèque (ses jaquettes en éventail), et le tiroir « Ajouter des jeux » ;
+//  6. Musique       : le lecteur (Musique et vocal : en écoute, playlists Spotify), le tiroir « Mes applis »
 //                    (Spotify, Discord…), les radios, YouTube Music.
 //
 // Un TIROIR = une tuile qui en range plusieurs (elle a des `items`). Quand on s'arrête dessus, son contenu se devine
@@ -61,6 +63,8 @@ export interface FloorActions extends SectionActions {
   openGamePage: () => void
   editGame: () => void
   changeCover: () => void
+  /** « Mon avis » : la fiche du jeu choisi dans le carnet (carnet/EntryEditor.tsx). */
+  reviewGame: () => void
 }
 
 /** Le jeu choisi dans le carrousel (son étage). */
@@ -68,6 +72,8 @@ export interface FloorGame {
   name: string
   /** Adresse de sa jaquette (cover://), s'il en a une. */
   cover: string | null
+  /** Ce qu'on en pense dans le carnet (« ★★★★ · Terminé »), absent : pas encore noté. */
+  review?: string
 }
 
 /** Les tiroirs des Nouveautés, dans l'ordre (famille `group` des tuiles de home/sections.ts). */
@@ -132,6 +138,13 @@ export function useHubFloors(
             covers: game.cover ? [game.cover] : undefined,
             run: () => actions.current.openGamePage()
           },
+          {
+            id: 'review',
+            label: 'Mon avis',
+            sub: game.review ?? 'Noter ce jeu',
+            icon: 'star',
+            run: () => actions.current.reviewGame()
+          },
           { id: 'edit', label: 'Modifier', sub: 'Nom, options du lancement', icon: 'pencil', run: () => actions.current.editGame() },
           { id: 'cover', label: 'Jaquette', sub: "Changer l'image", icon: 'image', run: () => actions.current.changeCover() }
         ]
@@ -164,6 +177,10 @@ export function useHubFloors(
       floors.push({ id: 'shop', label: shop.label, icon: 'store', kind: 'cards', tiles, emptyText: shop.emptyText })
     }
 
+    // Carnet : notre carnet, le fil des amis, le journal, la pile « À jouer »
+    const carnet = find('carnet')
+    if (carnet) floors.push({ id: 'carnet', label: carnet.label, icon: 'book', kind: 'cards', tiles: carnet.tiles, summary: carnet.summary })
+
     // Bibliothèques : une tuile par bibliothèque, puis le tiroir « Ajouter des jeux »
     const library = find('library')
     if (library) {
@@ -193,5 +210,5 @@ export function useHubFloors(
 
     return floors
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sections, game?.name, game?.cover])
+  }, [sections, game?.name, game?.cover, game?.review])
 }

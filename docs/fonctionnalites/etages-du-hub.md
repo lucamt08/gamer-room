@@ -2,7 +2,8 @@
 
 **Mots-clés :** étages, bandeau, croix, tiroirs, sous-catégories, menu, sous le carrousel, au-dessus du carrousel,
 tuiles, icônes, rail, profondeur, stick vers le bas, stick vers le haut, bouton Menu, Rechercher, Amis, Son,
-Paramètres, Plein écran, Nouveautés, Jeux gratuits, Actus, Promos, Magasin, Meilleurs prix, Clés en promo, Bibliothèques, Ajouter des jeux, Musique,
+Paramètres, Plein écran, Nouveautés, Jeux gratuits, Actus, Promos, Magasin, Meilleurs prix, Clés en promo, Carnet, Mon avis,
+Bibliothèques, Ajouter des jeux, Musique,
 Mes applis, Jeu en cours, jeu choisi, fiche du jeu, éventail, jaquettes, animations, ressort, repli des cartes,
 menu console, raccourcis (ancien), menu rapide (ancien)
 
@@ -40,9 +41,10 @@ Un coup de stick vers le bas et le carrousel **remonte** en petit en haut de l'�
 | --- | --- |
 | **Jeux** | Le carrousel (l'étagère en 3D) |
 | **Jeu en cours** | Seulement pendant une partie (hub ouvert avec le bouton Xbox / PS) : Reprendre, Forcer la fermeture |
-| **Le jeu choisi** (son nom) | Sa fiche (sa jaquette : succès, extraits, actus), Modifier, Jaquette |
+| **Le jeu choisi** (son nom) | Sa fiche (sa jaquette : succès, extraits, actus), **Mon avis** (sa note dans le [carnet](./carnet.md), ou « Noter ce jeu »), Modifier, Jaquette |
 | **Nouveautés** | Trois tiroirs, **Jeux gratuits** (Epic), **Actus**, **Promos Steam**, puis « Toutes les nouveautés » |
 | **Magasin** | Deux tiroirs, **Meilleurs prix du moment** et **Clés en promo** (une carte = la fiche du jeu et où l'acheter), puis « Tout le magasin », voir [Magasin](./magasin.md) |
+| **Carnet** | Mon carnet, Fil des amis (avec le nombre de nouveautés), Journal, À jouer : les 4 onglets du [Carnet de jeux](./carnet.md) |
 | **Bibliothèques** | Une tuile par bibliothèque, avec ses 3 premières jaquettes en éventail (Tous les jeux, Installés, Steam…), puis le tiroir **Ajouter des jeux** (Jeux de ce PC, Ajouter un jeu (.exe), Gérer la bibliothèque) |
 | **Musique** | Le **Lecteur** (ce qui joue, playlists, Spotify et Apple Music sur le web, voir [Musique et vocal](./musique-et-vocal.md)), le tiroir **Mes applis** (Spotify, Deezer, Apple Music, Discord…), les Radios, YouTube Music |
 
@@ -94,7 +96,7 @@ En haut à droite, dans la barre du haut, cinq cases : **Rechercher · Amis · S
   | Case | Son tiroir |
   | --- | --- |
   | **Rechercher** | Pas de tiroir : A ouvre la recherche |
-  | **Amis** | Partie vocale, puis les amis en ligne (4 au plus, puis « N autres en ligne ») ; un point de couleur sur la case quand un ami est en ligne ou qu'on est invité |
+  | **Amis** | Partie vocale, **Leurs avis** (le fil du [carnet](./carnet.md)), puis les amis en ligne (4 au plus, puis « N autres en ligne ») ; un point de couleur sur la case quand un ami est en ligne ou qu'on est invité |
   | **Son** | Le volume, puis les sorties du son de Windows (une coche sur celle par où le son sort) : A en choisit une |
   | **Paramètres** | Un onglet des Paramètres par ligne (Général, Apparence, Mes manettes, Réglages manette, Clavier / Souris, Bibliothèques) |
   | **Plein écran** | Pas de tiroir : A passe le hub en fenêtre ou en plein écran (comme `F11`) |
@@ -223,6 +225,17 @@ bandeau.
   doit jamais y appuyer sur A (le robot de test des étages n'appuie sur A que dans les étages).
 - **Le carrousel ne remonte pas plus haut** à chaque étage, il rapetisse seulement : sinon il passait sous les
   onglets des bibliothèques.
+- ⚠️ **Le voile sombre sous les étages est À CÔTÉ de `.hub-floors`, pas dedans** (`.hub-floors-veil`,
+  `HubFloors.tsx`). Il était son `::before` : quand une fenêtre s'ouvre, le hub rétrécit (`html.window-open`), le
+  voile rétrécissait avec lui et laissait une **bande claire sur les bords** de l'écran (vu à l'ouverture du
+  Lecteur, 18/12/2026). À part, il reste sur toute la largeur et s'assombrit seulement.
+- **Les ronds avec une pile derrière** (tuile « Mes applis ») : la pile d'icônes est découpée par un masque rond
+  (`mask-image`) juste à la taille du rond (`--disc-size`). Avant, le rond de la pile se voyait à l'intérieur du
+  rond de la tuile : un double cercle.
+- ⚠️ **Le bandeau n'est jamais à moitié transparent** (`opacity` < 1) : seulement ses icônes et ses noms. Un parent
+  pas tout à fait opaque empêche le verre de son tiroir de flouter : le tiroir paraissait « très transparent, puis
+  flouté ». Le tiroir s'ouvre en se déroulant (`clip-path`), sans fondu, pour la même raison (voir
+  [Apparence](./apparence.md), le verre).
 - **Chaque étage se souvient de sa tuile**, et le bandeau de sa case : en y revenant, on retrouve l'endroit où l'on
   était (comme sur une console). En changeant d'étage, on ressort du tiroir.
 - **Essayé à la manette sans manette** : une fausse manette « standard » branchée dans la page (`navigator.getGamepads`

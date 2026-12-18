@@ -987,6 +987,9 @@ export interface AppleWebStatus {
   state: 'closed' | 'signed-out' | 'connected'
 }
 
+/** « Apple Music » dans le Lecteur, démarré en arrière-plan (main/appleMusicWeb.ts, startAppleWeb) */
+export type AppleWebStart = 'connected' | 'signed-out' | 'loading' | 'shown'
+
 /** Une playlist du joueur : Spotify (main/spotify/spotifyPlayer.ts) ou Apple Music sur le web (main/appleMusicWeb.ts). */
 export interface MusicPlaylist {
   /** Ce qu'il faut jouer : adresse Spotify (spotify:playlist:…, 'liked' pour les titres likés), ou numéro Apple (p.…) */
@@ -1015,6 +1018,8 @@ export interface MusicPlayback {
   device: string
   /** La playlist qui joue (même adresse que MusicPlaylist.uri, 'liked' pour les titres likés), ou null */
   contextUri: string | null
+  /** Le numéro du titre qui joue (Apple Music) : reconnaître LE bon résultat de recherche, même si deux ont le même nom */
+  itemId?: string | null
   /**
    * Couleurs tirées de la pochette (« r, g, b ») : `accent` vive, `glass` sombre. La DA principale en teinte le
    * lecteur (maquette : « Couleur de la pochette »). null : pas de pochette.
@@ -1024,6 +1029,29 @@ export interface MusicPlayback {
 
 /** Réponse à « joue cette playlist » : `waiting` = l'appli Spotify s'ouvre, la musique part dès qu'elle est prête. */
 export type MusicPlayResult = { ok: true; waiting?: boolean } | { ok: false; message: string }
+
+/** Ce qu'on peut chercher et lancer depuis le Lecteur (catalogue d'Apple Music, main/appleMusicWeb.ts) */
+export type MusicSearchKind = 'song' | 'album' | 'playlist'
+
+/** Un résultat de la recherche de musique du Lecteur */
+export interface MusicSearchItem {
+  kind: MusicSearchKind
+  /** Son numéro chez Apple Music */
+  id: string
+  title: string
+  /** L'artiste (titre, album) ou qui a fait la playlist */
+  subtitle: string
+  image: string | null
+  /** Durée d'un titre (null : album, playlist) */
+  durationMs: number | null
+}
+
+/** Les résultats d'une recherche, par sorte (les meilleurs d'abord, comme sur le site) */
+export interface MusicSearchResult {
+  songs: MusicSearchItem[]
+  albums: MusicSearchItem[]
+  playlists: MusicSearchItem[]
+}
 
 /** Les boutons du lecteur (Spotify : main/spotify/spotifyPlayer.ts ; Apple Music sur le web : main/appleMusicWeb.ts). */
 export type MusicControl = 'playPause' | 'next' | 'previous' | 'shuffle' | 'volume'

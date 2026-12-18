@@ -177,6 +177,11 @@ Pourquoi ce choix plutôt qu'un autre : [décision 0030](../decisions/0030-manet
   manette ET clavier : jamais de `<kbd>A</kbd>` écrit à la main (il s'afficherait aussi à la souris).
 - Le passage « au clavier » ignore les touches tapées par le clavier virtuel (`isTrusted`) : sinon la légende
   sauterait au clavier à chaque lettre tapée à la manette.
+- ⚠️ **Donner le focus : toujours `focusOptions()`** (`focusNav.ts`), jamais `el.focus()` tout seul. À la manette,
+  il demande à Chromium de dessiner le cadre de sélection (`focusVisible: true`). Sans lui, après un clic de souris,
+  Chromium ne dessine plus le cadre (`:focus-visible`) jusqu'à la prochaine touche du clavier : la manette déplaçait
+  une sélection **invisible**, et Isaac croyait que « la manette ne répond plus » (après les Paramètres ouverts
+  depuis le bandeau, 17/12/2026). Le mode actuel hors de React : `getInputMode()` (`inputMode.ts`).
 
 ## Pour aller plus loin
 

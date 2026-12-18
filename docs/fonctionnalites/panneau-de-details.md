@@ -44,7 +44,8 @@ lancer un jeu à la manette ou au clavier, c'est [l'avant-lancement](./avant-lan
   - pour tous les jeux : d'où il vient (Steam, Epic…), temps de jeu, dernière partie, taille ;
   - le bouton **« Voir l'extrait »** et l'interrupteur **« Bande-annonce »** ;
   - des pastilles : **âge conseillé** (logo PEGI et ses raisons : violence, langage…), **avis Steam** (« Très
-    positives », en vert / jaune / rouge), **joueurs en ligne** maintenant ;
+    positives », en vert / jaune / rouge), **joueurs en ligne** maintenant ; **ta note** et la **moyenne de tes amis**
+    si le jeu est dans un [carnet](./carnet.md) ;
   - la **fiche** : description, développeur, éditeur, date de sortie, genres, modes de jeu, note Metacritic… ;
   - les **actualités** récentes du jeu (lien vers l'article) ;
   - pour les jeux Steam : les **succès** débloqués ou non, avec leur rareté (« 3,2 % des joueurs »).

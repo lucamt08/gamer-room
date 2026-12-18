@@ -9,6 +9,8 @@
 //  - Présence : toutes les minutes, on dit à chaque ami qu'on est là, à quoi on joue, et dans quelle partie vocale
 //    on est (il peut alors la rejoindre). Sans nouvelles depuis 2 min 30 : hors ligne.
 //  - Partie vocale à plusieurs : tout est dans party.ts ; ici on lui passe ses messages et on la montre.
+//  - Carnet de jeux (notes, avis) : la présence dit la version de notre carnet ; ses messages vont à
+//    carnet/friendCarnets.ts.
 //
 // Tous les messages passent par nostrLink.ts (chiffrés, signés). On n'écoute que nos amis, sauf pour « bonjour »,
 // la réponse à un code qu'on vient de taper, et les membres de notre partie vocale (amis de nos amis).
@@ -27,6 +29,8 @@ import { cancelInviteCode, createInviteCode, getInviteCode, inviteCodeAddresses 
 import { isLinkConnected, sendTo, startLink, stopLink, type LinkMessage } from './nostrLink'
 import { initVoiceWindow } from './voiceWindow'
 import { hidePartyToast, initPartyToast, showPartyToast } from './partyToast'
+import { broadcastCarnet, carnetNotice, setCarnetAnnouncer } from '../carnet/carnet'
+import { forgetFriendCarnet, initCarnetSharing, myPresenceVersion, onCarnetMessage, onFriendPresence } from '../carnet/friendCarnets'
 
 /** Toutes les combien on redit « je suis là » à chaque ami. */
 const PRESENCE_EVERY_MS = 60_000
@@ -124,6 +128,8 @@ function presenceMessage(ask = false): LinkMessage {
     playing: lastPlaying,
     steamAppId: lastPlayingSteamAppId,
     party: party.presenceParty(),
+    // (version de notre carnet de jeux : l'ami nous le redemande s'il a changé, carnet/friendCarnets.ts)
+    cv: myPresenceVersion(),
     online: true,
     ask
   }
@@ -197,6 +203,13 @@ function onMessage(from: string, message: LinkMessage): void {
   if (friend.status === 'pending' && message.t === 'presence') store.putFriend({ ...friend, status: 'ok' })
   if (name && name !== friend.name) store.putFriend({ ...store.getFriend(from)!, name })
 
+  // Carnet de jeux : seulement entre amis confirmés
+  if (message.t.startsWith('carnet-')) {
+    const current = store.getFriend(from)
+    if (current?.status === 'ok') onCarnetMessage(from, current.name, message)
+    return
+  }
+
   if (message.t !== 'presence') return
   const wasOnline = isOnline(from)
   if (message.online === false) {
@@ -210,6 +223,9 @@ function onMessage(from: string, message: LinkMessage): void {
     seen(from, playing, steamAppId, parsePresenceParty(message.party))
     // Il vient d'arriver (ou il le demande) : on lui répond tout de suite qu'on est là aussi
     if (message.ask === true || !wasOnline) send(from, presenceMessage())
+    // Son carnet de jeux a changé depuis notre copie : on le lui redemande
+    const current = store.getFriend(from)
+    if (current?.status === 'ok') onFriendPresence(from, current.name, message.cv)
   }
   broadcast()
 }
@@ -363,7 +379,9 @@ export function removeFriendById(id: string): void {
   party.forgetPerson(id)
   store.removeFriend(id)
   live.delete(id)
+  forgetFriendCarnet(id)
   broadcast()
+  broadcastCarnet()
 }
 
 export function changeMyName(name: string): void {
@@ -433,6 +451,8 @@ export function startSocial(): void {
   })
   initPartyToast()
   initVoiceWindow(party.onVoiceEvent)
+  initCarnetSharing({ send, myId: () => getIdentity().publicKey, changed: broadcastCarnet, notice: carnetNotice })
+  setCarnetAnnouncer(sendPresenceNow)
   startLink(onMessage)
   // Laisse le temps aux relais de se connecter, puis : « je suis là, et vous ? »
   setTimeout(() => {

@@ -20,7 +20,8 @@ import {
   keyboardTarget,
   moveCaret,
   onKeyboardChange,
-  typeText
+  typeText,
+  type TextField
 } from '../input/virtualKeyboard'
 import { moveFocus } from '../input/focusNav'
 import { useGyroPointer } from '../input/useGyroPointer'
@@ -35,7 +36,7 @@ type Shift = KeyboardShift
 const rowsFor = (page: Page): Key[][] => keyboardRows(page, 'field')
 
 /** Ce qu'on affiche comme titre au-dessus du texte : le nom du champ. */
-function fieldLabel(input: HTMLInputElement): string {
+function fieldLabel(input: TextField): string {
   const label = input.closest('label')?.firstChild?.textContent?.trim()
   return input.dataset.vkLabel || label || input.getAttribute('aria-label') || input.placeholder || 'Texte'
 }
@@ -52,7 +53,7 @@ export function virtualKeyboardAction(action: NavAction, key?: string): boolean 
 }
 
 export default function VirtualKeyboard() {
-  const [input, setInput] = useState<HTMLInputElement | null>(keyboardTarget)
+  const [input, setInput] = useState<TextField | null>(keyboardTarget)
   const [page, setPage] = useState<Page>('letters')
   const [shift, setShift] = useState<Shift>('off')
   const [cursor, setCursor] = useState({ row: 1, col: 0 }) // sur le « q »
@@ -92,8 +93,9 @@ export default function VirtualKeyboard() {
 
   // Gyroscope : le pointeur qui vise les touches quand on bouge une manette PlayStation
   const keysRef = useRef<HTMLDivElement>(null)
+  const pointerRef = useRef<HTMLSpanElement>(null)
   const activeCol = Math.min(cursor.col, rows[cursor.row].length - 1)
-  const pointer = useGyroPointer(!!input, keysRef, `${cursor.row}:${activeCol}`, (row, col) =>
+  const pointerShown = useGyroPointer(!!input, keysRef, pointerRef, `${cursor.row}:${activeCol}`, (row, col) =>
     setCursor((c) => (c.row === row && c.col === col ? c : { row, col }))
   )
 
@@ -255,7 +257,8 @@ export default function VirtualKeyboard() {
             })}
           </div>
         ))}
-        {pointer && <span className="vkb-gyro-pointer" style={{ left: pointer.x, top: pointer.y }} />}
+        {/* (toujours là, caché tant que le gyroscope n'a pas bougé : useGyroPointer le déplace lui-même) */}
+        <span ref={pointerRef} className={`vkb-gyro-pointer${pointerShown ? ' is-shown' : ''}`} aria-hidden="true" />
       </div>
       {/* (les autres boutons de la manette sont dessinés en petit sur les touches) */}
       <ControlHints

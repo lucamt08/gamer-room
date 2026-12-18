@@ -163,6 +163,10 @@ Sept scénarios vérifient [la règle des fenêtres appelées](./fonctionnalites
 
 Le panneau du **hub** s'ouvre sur un faux launcher par `POST /panneau` (comme le menu « Musique » ouvre une appli).
 
+Le **gyroscope** du clavier virtuel du hub (manette PlayStation) se teste sans manette : `POST /gyro` avec
+`{ "droite": 5, "haut": 0 }` fait comme si la manette avait tourné de 5° vers la droite (seulement quand le clavier
+virtuel est ouvert ; la réponse dit à combien de fenêtres le mouvement est parti).
+
 Deux scénarios vérifient **« Mes mails »** (`hub-panneau-mes-mails`, `mes-mails-pendant-un-lancement`) : la question
 « Où sont tes mails ? » la première fois (et Échap qui l'annule sans fermer le panneau), le choix retenu, la boîte
 montrée dans le panneau puis rendue. Le robot n'ouvre **jamais la vraie boîte mail** : `POST /mails` fait ouvrir la

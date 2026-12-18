@@ -290,8 +290,8 @@ html.da-classic.dav-win-side .modal:not(.search-modal, .media-widget) {
   border-radius: 28px 0 0 28px;
   border-right: 0;
 }
-/* Les grandes fenêtres (Nouveautés, Mes manettes, Radios, Jeux de ce PC) : un volet plus large */
-html.da-classic.dav-win-side .modal:is(.news-modal, .shop-modal, .controller-modal, .media-modal-wide, .pc-modal) {
+/* Les grandes fenêtres (Nouveautés, Magasin, Mes manettes, Radios, Jeux de ce PC, Carnet) : un volet plus large */
+html.da-classic.dav-win-side .modal:is(.news-modal, .shop-modal, .controller-modal, .media-modal-wide, .pc-modal, .carnet-modal) {
   width: min(1280px, 72vw);
 }
 html.da-classic.dav-win-side .modal:not(.search-modal, .media-widget) .modal-header {
@@ -312,7 +312,7 @@ html.da-classic.dav-win-full .modal:not(.search-modal, .media-widget) {
   padding: 30px max(40px, calc((100vw - 1000px) / 2)) 0;
   background-color: color-mix(in srgb, rgb(var(--glass-rgb)) 55%, rgba(0, 0, 0, 0.5));
 }
-html.da-classic.dav-win-full .modal:is(.news-modal, .shop-modal, .controller-modal, .media-modal-wide, .pc-modal) {
+html.da-classic.dav-win-full .modal:is(.news-modal, .shop-modal, .controller-modal, .media-modal-wide, .pc-modal, .carnet-modal) {
   padding-inline: max(40px, calc((100vw - 1320px) / 2));
 }
 html.da-classic.dav-win-full .modal:not(.search-modal, .media-widget) .modal-header h2 {
@@ -980,9 +980,10 @@ html.da-classic .modal-backdrop:has(.media-widget) {
   padding: 92px 44px 0 0;
 }
 html.da-classic .modal.media-widget {
-  width: 460px;
-  /* (hauteur fixe, comme la maquette : la carte ne change pas de taille d'un onglet à l'autre) */
-  height: min(640px, calc(100vh - 140px));
+  width: 480px;
+  /* (hauteur fixe, comme la maquette : la carte ne change pas de taille d'un onglet à l'autre, ni pendant une
+     recherche. Le champ de recherche en haut lui a ajouté un peu de hauteur) */
+  height: min(750px, calc(100vh - 130px));
   max-height: none;
   border-radius: 26px;
 }
@@ -1044,4 +1045,38 @@ html.da-classic .modal .music-tabs .tab-active::after {
 }
 html.da-classic .media-widget .media-apps {
   grid-template-columns: 1fr;
+}
+/* La recherche remplit la carte : la liste des résultats défile seule, le petit lecteur reste en bas */
+html.da-classic .modal.media-widget .modal-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+html.da-classic .media-widget .music-search {
+  flex: 1;
+}
+html.da-classic .media-widget .music-search-results {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+}
+
+/* ---------- Carnet de jeux (carnet/CarnetPanel.tsx, carnet/carnet.css) ----------
+   Titres en Unbounded (déjà pris par var(--font-title)) ; les cartes du fil et les chiffres sans cadre, posés sur le
+   verre comme le reste des fenêtres ; la puce choisie soulignée de la couleur de la palette, comme les onglets. */
+html.da-classic .carnet-modal :is(.cn-feed-card, .cn-number, .cn-badge, .cn-match, .cn-opinion) {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--text) 4%, transparent);
+}
+html.da-classic .carnet-modal .cn-chip {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+}
+html.da-classic .carnet-modal .cn-chip.is-on {
+  background: rgba(var(--accent-rgb), 0.22);
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+html.da-classic .carnet-modal .cn-tabs {
+  margin-bottom: 22px;
 }

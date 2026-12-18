@@ -22,6 +22,8 @@ import UpdateBanner from './components/UpdateBanner'
 import { usePaintAck } from './usePaintAck'
 import PcImport from './components/PcImport'
 import NewsPanel from './components/NewsPanel'
+import CarnetPanel from './carnet/CarnetPanel'
+import type { CarnetOpen } from './carnet/carnetView'
 import ShopPanel from './components/ShopPanel'
 import MediaPanel, { type MediaView } from './components/MediaPanel'
 import GameDetails from './components/GameDetails'
@@ -136,6 +138,7 @@ type ModalState =
   | { kind: 'manage'; initialChecked?: string[] } // « Gérer la bibliothèque » (suppression en masse)
   | { kind: 'search'; withKeyboard: boolean } // « Rechercher un jeu » (clavier virtuel tout de suite à la manette)
   | { kind: 'controllers' } // « Mes manettes » : la manette dessinée et ses touches (ControllerMenu.tsx)
+  | { kind: 'carnet'; open: CarnetOpen } // « Carnet » de jeux : notes, avis, journal, amis (carnet/CarnetPanel.tsx)
 
 /** Où est le cadre sur la page « Tous les jeux » : dans la grille, ou sur la barre au-dessus (recherche, tri…). */
 type PageZone = 'grid' | 'toolbar'
@@ -209,6 +212,8 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
   const settingsActionRef = useRef<((action: NavAction) => boolean) | null>(null)
   // Pareil pour la fenêtre Musique et vocal (MediaPanel.tsx)
   const mediaActionRef = useRef<((action: NavAction) => boolean) | null>(null)
+  // Et pour le Carnet : B y revient d'abord d'un cran (fiche d'un jeu → onglet), voir carnet/CarnetPanel.tsx
+  const carnetActionRef = useRef<((action: NavAction) => boolean) | null>(null)
   const detailsRef = useRef<HTMLDivElement>(null)
   /** Navigation dans la fiche d'un jeu (manette / flèches), remplie par GameDetails.tsx. */
   const detailsNavRef = useRef<((action: NavAction) => boolean) | null>(null)
@@ -537,6 +542,7 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
     openSound: () => setModal({ kind: 'sound' }),
     openSettings: (tab) => setModal({ kind: 'settings', tab }),
     openControllers: () => setModal({ kind: 'controllers' }),
+    openCarnet: (tab) => setModal({ kind: 'carnet', open: { tab } }),
     toggleFullscreen: () => window.api.toggleFullscreen(),
     resumeGame: resumeFromHub,
     killGame: () => window.api.killGame()
@@ -925,6 +931,8 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
       if (modal.kind === 'shop' && shopActionRef.current?.(action)) return
       // Musique et vocal : B dans Radios / YouTube Music revient à l'accueil de la fenêtre (MediaPanel.tsx)
       if (modal.kind === 'media' && mediaActionRef.current?.(action)) return
+      // Carnet : B revient de la fiche d'un jeu (ou du carnet d'un ami) à l'onglet d'où on venait
+      if (modal.kind === 'carnet' && carnetActionRef.current?.(action)) return
       // Tab : champ suivant (effet normal). LB / RB, Page préc. / suiv. : onglet précédent / suivant (Paramètres)
       if ((action === 'prevLibrary' || action === 'nextLibrary') && key === 'Tab') return false
       if (action === 'search' || action === 'menu') return
@@ -1468,6 +1476,21 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
       {modal?.kind === 'news' && (
         <NewsPanel ref={modalRef} openFirst={modal.first} onClose={() => setModal(null)} actionRef={newsActionRef} />
       )}
+      {modal?.kind === 'carnet' && (
+        <CarnetPanel
+          key={modal.open.game?.key ?? modal.open.tab ?? 'carnet'}
+          ref={modalRef}
+          games={games}
+          open={modal.open}
+          onClose={() => setModal(null)}
+          actionRef={carnetActionRef}
+          onGoToGame={(gameId) => {
+            setModal(null)
+            setDetailsOpen(false)
+            if (!goToGame(gameId)) showToast(`Ce jeu n'est dans aucune des bibliothèques affichées.`)
+          }}
+          />
+        )}
       {modal?.kind === 'shop' && (
         <ShopPanel
           ref={modalRef}
