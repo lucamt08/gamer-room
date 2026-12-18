@@ -19,8 +19,13 @@ const STILL_DELAY = 0.2
 /** Vitesse d'apprentissage du biais : il rejoint la mesure en ~1 s (0,2 s tant qu'il n'a jamais été appris). */
 const BIAS_TIME = 1
 const FIRST_BIAS_TIME = 0.2
-/** Petits tremblements (°/s) ignorés, pour que le pointeur reste immobile quand on ne bouge pas. */
-const DEADZONE = 0.8
+/**
+ * Petits tremblements (°/s) : sous DEADZONE, ignorés (le pointeur reste immobile, même manette posée) ; entre DEADZONE
+ * et FULL_SPEED, réduits en douceur ; au-dessus, le mouvement passe EN ENTIER. (Avant, on retirait 0,8 °/s à tout :
+ * les mouvements lents, ceux qui visent une touche voisine, étaient freinés.)
+ */
+const DEADZONE = 0.5
+const FULL_SPEED = 1.6
 /** Plus de ce temps (s) entre deux mesures : la manette s'était arrêtée d'envoyer, on ne compte pas l'écart. */
 const MAX_GAP = 0.1
 
@@ -66,7 +71,8 @@ export function addGyroSample(path: string, gyro: Vector, sensorTime: number | n
   // Pas encore de biais connu (manette tout juste vue) : on ne bouge rien, il serait faux
   if (!pad.biasLearned) return
 
-  const soft = (v: number): number => (Math.abs(v) <= DEADZONE ? 0 : v - Math.sign(v) * DEADZONE)
+  const soft = (v: number): number =>
+    Math.abs(v) <= DEADZONE ? 0 : v * Math.min(1, (Math.abs(v) - DEADZONE) / (FULL_SPEED - DEADZONE))
   // Horizontal : tourner OU incliner comme un volant, le mouvement le plus franc des deux (jamais les deux
   // additionnés : ils se feraient doubler)
   const turn = Math.abs(speed.y) >= Math.abs(speed.z) ? speed.y : speed.z

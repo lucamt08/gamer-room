@@ -20,7 +20,16 @@ import { hideYtMusic, openYtMusic, setYtMusicSlot } from './ytMusic'
 import { getMusicVolume, setMusicVolume, setTrailerAudible } from './musicVolume'
 import { watchNowPlaying } from './nowPlaying'
 import { openWebPlayer } from './webPlayers'
-import { controlAppleWeb, getAppleWebPlaylists, getAppleWebStatus, playAppleWeb, watchAppleWebPlayback } from './appleMusicWeb'
+import {
+  controlAppleWeb,
+  getAppleWebPlaylists,
+  getAppleWebStatus,
+  playAppleWeb,
+  playAppleWebItem,
+  searchAppleWeb,
+  startAppleWeb,
+  watchAppleWebPlayback
+} from './appleMusicWeb'
 import { getSpotifyStatus, loginToSpotify, logoutFromSpotify } from './spotify/spotifyAccount'
 import { controlSpotify, getSpotifyPlaylists, playSpotify, watchSpotifyPlayback } from './spotify/spotifyPlayer'
 import { listGameControllers, sendMediaKey } from './windowManager'
@@ -392,6 +401,7 @@ export function registerIpcHandlers(): void {
     if (id === 'spotify' || id === 'applemusic') return openWebPlayer(id)
   })
   ipcMain.handle(IPC.appleWebGetStatus, () => getAppleWebStatus())
+  ipcMain.handle(IPC.appleWebStart, () => startAppleWeb())
   ipcMain.handle(IPC.appleWebWatch, (_event, on: boolean) => watchAppleWebPlayback(on === true))
   ipcMain.handle(IPC.appleWebPlaylists, () => getAppleWebPlaylists())
   ipcMain.handle(IPC.appleWebControl, (_event, control: string) => {
@@ -401,6 +411,16 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(IPC.appleWebPlay, (_event, uri: unknown) =>
     typeof uri === 'string' ? playAppleWeb(uri) : { ok: false, message: 'Playlist inconnue.' }
   )
+  ipcMain.handle(IPC.appleWebSearch, (_event, term: unknown) =>
+    typeof term === 'string' ? searchAppleWeb(term) : { error: 'Recherche vide.' }
+  )
+  ipcMain.handle(IPC.appleWebPlayItem, (_event, kind: unknown, id: unknown, next: unknown) => {
+    if ((kind !== 'song' && kind !== 'album' && kind !== 'playlist') || typeof id !== 'string') {
+      return { ok: false, message: 'Musique inconnue.' }
+    }
+    const rest = Array.isArray(next) ? next.filter((n): n is string => typeof n === 'string') : []
+    return playAppleWebItem(kind, id, rest)
+  })
   ipcMain.handle(IPC.mediaKey, (_event, key: string) => {
     if (key === 'playPause' || key === 'next' || key === 'previous') sendMediaKey(key)
   })

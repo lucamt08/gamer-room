@@ -6,10 +6,13 @@ import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import { IPC } from '@shared/ipc'
 import type { PanelKeyboardState } from '@shared/keyboardLayout'
 import type {
+  AppleWebStart,
   AppleWebStatus,
   MusicControl,
   MusicPlayback,
   MusicPlayResult,
+  MusicSearchKind,
+  MusicSearchResult,
   MusicPlaylist,
   SpotifyStatus,
   AudioDevice,
@@ -235,6 +238,8 @@ const api = {
   openWebPlayer: (id: 'spotify' | 'applemusic'): Promise<void> => ipcRenderer.invoke(IPC.mediaOpenWeb, id),
   /** Apple Music sur le web (main/appleMusicWeb.ts) : connecté ou pas, ce qui joue, playlists, boutons */
   appleWebStatus: (): Promise<AppleWebStatus> => ipcRenderer.invoke(IPC.appleWebGetStatus),
+  /** Apple Music démarré en arrière-plan (la page n'est montrée que pour se connecter) */
+  appleWebStart: (): Promise<AppleWebStart> => ipcRenderer.invoke(IPC.appleWebStart),
   onAppleWebStatus: (cb: (status: AppleWebStatus) => void) => listen(IPC.appleWebStatus, cb),
   watchAppleWeb: (on: boolean): Promise<void> => ipcRenderer.invoke(IPC.appleWebWatch, on),
   onAppleWebPlayback: (cb: (state: MusicPlayback | null) => void) => listen(IPC.appleWebPlayback, cb),
@@ -242,6 +247,11 @@ const api = {
   appleWebControl: (control: 'playPause' | 'next' | 'previous' | 'shuffle'): Promise<MusicPlayResult> =>
     ipcRenderer.invoke(IPC.appleWebControl, control),
   appleWebPlay: (uri: string): Promise<MusicPlayResult> => ipcRenderer.invoke(IPC.appleWebPlay, uri),
+  /** Recherche de musique du Lecteur (catalogue d'Apple Music) */
+  appleWebSearch: (term: string): Promise<MusicSearchResult | { error: string }> => ipcRenderer.invoke(IPC.appleWebSearch, term),
+  /** Lance un résultat de la recherche (un titre : puis les suivants trouvés, `next`) */
+  appleWebPlayItem: (kind: MusicSearchKind, id: string, next?: string[]): Promise<MusicPlayResult> =>
+    ipcRenderer.invoke(IPC.appleWebPlayItem, kind, id, next ?? []),
   /** Radios en ligne : les plus écoutées d'un pays ('top', code pays), d'un genre ('tag') ou par nom. */
   searchRadios: (kind: 'top' | 'tag' | 'name', text: string): Promise<RadioStation[]> =>
     ipcRenderer.invoke(IPC.radioSearch, kind, text),

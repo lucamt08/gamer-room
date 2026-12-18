@@ -4,10 +4,13 @@
 //  - sinon : ce que Windows dit de la musique (titre, artiste, l'appli), et les boutons sont les touches
 //    multimédia de Windows. En bas : Spotify et Apple Music sur le web (leur site, dans le panneau,
 //    main/webPlayers.ts), ou, si l'appli Gamer Room est inscrite chez Spotify, relier son compte.
-// Aussi le petit lecteur en bas de l'onglet Playlists (MusicMini).
+// En haut, la pochette en grand sur un fond qui en reprend les couleurs (la même image, très floutée).
+// Aussi le petit lecteur en bas de l'onglet Playlists et des résultats de recherche (MusicMini).
+// Les dessins des boutons : musicIcons.tsx.
 import { useEffect, useState, type ReactElement } from 'react'
 import type { NowPlaying, MusicPlaylist } from '@shared/types'
 import MusicVolumeSlider from './MusicVolumeSlider'
+import { NextIcon, PauseIcon, PlayIcon, PreviousIcon, ShuffleIcon } from './musicIcons'
 import { formatTime, type MusicView } from './useSpotify'
 
 /** Ce que le lecteur affiche, d'où que ça vienne */
@@ -24,6 +27,8 @@ export interface Track {
   progressMs: number
   durationMs: number
   contextUri: string | null
+  /** Le numéro du titre chez son service (Apple Music), s'il le donne */
+  itemId: string | null
 }
 
 /** Ce qui joue : le service (s'il joue, ou si rien d'autre ne joue), sinon ce que dit Windows. */
@@ -41,7 +46,8 @@ export function currentTrack(music: MusicView, nowPlaying: NowPlaying | null, ap
       shuffle: s.shuffle,
       progressMs: s.progressMs,
       durationMs: s.durationMs,
-      contextUri: s.contextUri
+      contextUri: s.contextUri,
+      itemId: s.itemId ?? null
     }
   }
   if (!nowPlaying) return null
@@ -55,7 +61,8 @@ export function currentTrack(music: MusicView, nowPlaying: NowPlaying | null, ap
     shuffle: false,
     progressMs: 0,
     durationMs: 0,
-    contextUri: null
+    contextUri: null,
+    itemId: null
   }
 }
 
@@ -87,15 +94,6 @@ export function Equalizer({ className = '' }: { className?: string }): ReactElem
       <i />
       <i />
     </span>
-  )
-}
-
-/** Dessin « aléatoire » (deux flèches croisées) */
-function ShuffleIcon(): ReactElement {
-  return (
-    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />
-    </svg>
   )
 }
 
@@ -171,13 +169,15 @@ export default function MusicNow({ track, music, controls, onPlay, onShowLists, 
   const lists = Array.isArray(music.playlists) ? music.playlists.slice(0, 4) : []
   return (
     <div className="music-now">
-      <div className="music-top">
+      {/* La pochette en grand ; derrière, la même image très floutée : ses couleurs (nouvelle image = fondu, key) */}
+      <div className={`music-hero${track?.image ? ' has-art' : ''}`}>
+        {track?.image && <img key={track.image} className="music-hero-glow" src={track.image} alt="" aria-hidden="true" draggable={false} />}
         <span className="music-cover">
           <TrackArt track={track} />
         </span>
         <span className="music-text">
           <b className="music-title">{track?.title ?? 'Rien ne joue'}</b>
-          <span className="music-artist">{track ? track.artist : 'Choisis une musique ci-dessous, ou dans Sources.'}</span>
+          <span className="music-artist">{track ? track.artist : 'Cherche une musique en haut, ou lance une playlist.'}</span>
           {track?.from && (
             <small className="music-from">
               {track.controlled ? '♫ ' : ''}
@@ -190,11 +190,12 @@ export default function MusicNow({ track, music, controls, onPlay, onShowLists, 
 
       {track?.controlled && <Progress track={track} at={music.playbackAt} />}
 
-      {/* Les boutons marchent même si rien n'est affiché : Windows les donne au dernier lecteur utilisé */}
+      {/* Les boutons marchent même si rien n'est affiché : Windows les donne au dernier lecteur utilisé.
+          L'aléatoire à gauche, une place vide à droite : lecture reste bien au milieu. */}
       <div className="music-controls">
-        {track?.controlled && (
+        {track?.controlled ? (
           <button
-            className={`btn btn-ghost music-shuffle${track.shuffle ? ' on' : ''}`}
+            className={`btn btn-ghost music-ctl music-shuffle${track.shuffle ? ' on' : ''}`}
             onClick={controls.shuffle}
             aria-label="Aléatoire"
             aria-pressed={track.shuffle}
@@ -202,9 +203,11 @@ export default function MusicNow({ track, music, controls, onPlay, onShowLists, 
           >
             <ShuffleIcon />
           </button>
+        ) : (
+          <span className="music-shuffle-space" aria-hidden="true" />
         )}
-        <button className="btn btn-ghost" onClick={controls.previous} aria-label="Morceau précédent" title="Morceau précédent">
-          ⏮
+        <button className="btn btn-ghost music-ctl" onClick={controls.previous} aria-label="Morceau précédent" title="Morceau précédent">
+          <PreviousIcon size={24} />
         </button>
         <button
           className="btn media-play music-play"
@@ -212,12 +215,12 @@ export default function MusicNow({ track, music, controls, onPlay, onShowLists, 
           aria-label={track?.playing ? 'Pause' : 'Lecture'}
           title={track?.playing ? 'Pause' : 'Lecture'}
         >
-          {track?.playing ? '⏸' : '▶'}
+          {track?.playing ? <PauseIcon size={28} /> : <PlayIcon size={28} />}
         </button>
-        <button className="btn btn-ghost" onClick={controls.next} aria-label="Morceau suivant" title="Morceau suivant">
-          ⏭
+        <button className="btn btn-ghost music-ctl" onClick={controls.next} aria-label="Morceau suivant" title="Morceau suivant">
+          <NextIcon size={24} />
         </button>
-        {track?.controlled && <span className="music-shuffle-space" aria-hidden="true" />}
+        <span className="music-shuffle-space" aria-hidden="true" />
       </div>
 
       <MusicVolumeSlider />
@@ -280,11 +283,11 @@ export function MusicMini({ track, controls }: { track: Track | null; controls: 
         <b className="music-mini-title">{track.title}</b>
         <span className="music-artist">{track.artist}</span>
       </span>
-      <button className="btn btn-ghost" onClick={controls.playPause} aria-label={track.playing ? 'Pause' : 'Lecture'}>
-        {track.playing ? '⏸' : '▶'}
+      <button className="btn btn-ghost music-ctl" onClick={controls.playPause} aria-label={track.playing ? 'Pause' : 'Lecture'}>
+        {track.playing ? <PauseIcon size={20} /> : <PlayIcon size={20} />}
       </button>
-      <button className="btn btn-ghost" onClick={controls.next} aria-label="Morceau suivant">
-        ⏭
+      <button className="btn btn-ghost music-ctl" onClick={controls.next} aria-label="Morceau suivant">
+        <NextIcon size={20} />
       </button>
     </div>
   )

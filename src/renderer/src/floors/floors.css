@@ -78,11 +78,15 @@
   perspective-origin: 50% 45%;
 }
 
-/* Un voile sous les rangées : le texte se lit bien sur la lave, même claire. Il monte avec les étages. */
-.hub-floors::before {
-  content: '';
+/* Un voile sous les rangées : le texte se lit bien sur la lave, même claire. Il monte avec les étages.
+   C'est un élément à part, posé juste avant .hub-floors (même plan) : quand une fenêtre s'ouvre, les étages
+   reculent (scale 0,97, plus bas). Le voile, lui, ne recule pas : il prend toute la largeur de l'écran, et en
+   rétrécissant il découvrait une bande claire sur les bords. Il s'assombrit seulement, comme le reste. */
+.hub-floors-veil {
   position: absolute;
   inset: 36vh 0 0;
+  z-index: 4;
+  pointer-events: none;
   background: linear-gradient(
     to bottom,
     transparent,
@@ -94,11 +98,15 @@
   transform: translateY(8vh);
   transition:
     opacity 0.7s var(--ease-soft),
-    transform 1s var(--floor-ease-soft);
+    transform 1s var(--floor-ease-soft),
+    filter 0.6s var(--ease-soft);
 }
-.hub-floors.is-open::before {
+.hub-floors-veil.is-open {
   opacity: 1;
   transform: none;
+}
+html.window-open .hub-floors-veil {
+  filter: brightness(0.75) saturate(0.9);
 }
 
 /* Le haut de l'écran (le carrousel remonté) : un clic y ramène (sous la barre du haut, qui reste cliquable) */
@@ -409,11 +417,12 @@
   gap: 1.3vh;
 }
 .floor-disc {
+  --disc-size: 10.5vh;
   position: relative;
   display: grid;
   place-items: center;
-  width: 10.5vh;
-  height: 10.5vh;
+  width: var(--disc-size);
+  height: var(--disc-size);
   border-radius: 50%;
   background:
     radial-gradient(circle at 34% 24%, rgba(255, 255, 255, 0.16), transparent 58%),
@@ -688,8 +697,20 @@
   opacity: 0.55;
   transform: translateY(-1.9vh) scale(0.8);
 }
-/* (bouton rond : des disques ; carte : des cartes) */
+/* (bouton rond : des disques ; carte : des cartes)
+   Le bouton rond est en verre, on voit à travers : les disques de la pile se voyaient DANS le bouton (un 2e rond
+   plus sombre, décalé vers le haut). Seul ce qui DÉPASSE du bouton doit se montrer : la pile est plus grande que
+   lui (--stack-room de chaque côté, pour que ce qui dépasse ne soit pas coupé), et un masque rond y découpe la place
+   exacte du bouton (il grandit avec lui quand il est choisi : la pile est dedans). */
 .floor-disc .floor-stack {
+  --stack-room: 4vh;
+  inset: calc(-1 * var(--stack-room));
+  border-radius: 0;
+  mask-image: radial-gradient(circle calc(var(--disc-size) / 2 + 1px) at 50% 50%, transparent 97%, #000 100%);
+}
+.floor-disc .floor-stack::before,
+.floor-disc .floor-stack::after {
+  inset: var(--stack-room);
   border-radius: 50%;
 }
 .floor-tile-card .floor-stack {

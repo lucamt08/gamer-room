@@ -22,6 +22,8 @@
 //                                  { reel: true } remet le vrai navigateur (avec une `url` d'essai, jamais une boîte mail)
 //   POST /clavier  { ouvrir } / { touche } / { fermer } → le clavier virtuel de la manette dans le panneau
 //                                  (le robot n'a pas de manette : il fait comme si on avait appuyé)
+//   POST /gyro     { droite, haut } → comme si la manette PlayStation avait tourné de ces degrés (pointeur du clavier
+//                                  virtuel du hub, input/useGyroPointer.ts ; seulement s'il est ouvert)
 //   POST /panneau  { titre, exe, args, reste } → ouvre le panneau sur ce programme, comme le menu « Musique »
 //                                  (`reste` : le panneau attend la fenêtre suivante, comme pour une installation)
 
@@ -32,6 +34,7 @@ import { isOverlayOpen, isOverlayReadyForChoice } from './gameOverlay'
 import { spawn } from 'node:child_process'
 import { dirname } from 'node:path'
 import { describePanel, getPanelTarget, isPanelOpen, openAppPanel } from './launcherEmbed'
+import { sendMotionForTests } from './padRelay'
 import { closePanelKeyboard, describePanelKeyboard, openPanelKeyboard, testPanelKeyboard } from './panelKeyboard'
 import { openPanelMail, setMailOpenerForTests } from './panelMail'
 import { getSettings, saveSettings } from './settings'
@@ -130,6 +133,21 @@ export function startTestBridge(guide: GuideHandlers): void {
             // (comme le bouton Menu de la manette : la fenêtre du launcher garde la main, pas le hub)
             if (ouvrir) openPanelMail()
             reply(200, { ok: true, messagerie: getSettings().mailUrl })
+          } catch (error) {
+            reply(500, { erreur: String(error) })
+          }
+        })
+        return
+      }
+      if (request.method === 'POST' && request.url === '/gyro') {
+        let body = ''
+        request.on('data', (chunk) => (body += chunk))
+        request.on('end', () => {
+          try {
+            const { droite, haut } = JSON.parse(body) as { droite?: number; haut?: number }
+            const right = Number(droite) || 0
+            const up = Number(haut) || 0
+            reply(200, { ok: true, fenetres: sendMotionForTests({ right, up }) })
           } catch (error) {
             reply(500, { erreur: String(error) })
           }

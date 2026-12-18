@@ -44,6 +44,11 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener)
 }
 
+/** Le mode actuel, hors d'un composant React (ex. focusNav.ts). */
+export function getInputMode(): InputMode {
+  return mode
+}
+
 /** Le mode actuel, pour un composant React (il se redessine quand le mode change). */
 export function useInputMode(): InputMode {
   return useSyncExternalStore(subscribe, () => mode)

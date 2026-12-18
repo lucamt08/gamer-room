@@ -7,6 +7,7 @@ import type { ReactElement } from 'react'
 import type { MusicPlaylist } from '@shared/types'
 import { Equalizer, MusicMini, PlaylistArt, WebPlayerButtons, type Controls, type Track } from './MusicNow'
 import type { MusicView } from './useSpotify'
+import { PlayIcon } from './musicIcons'
 
 interface Props {
   music: MusicView
@@ -71,7 +72,7 @@ export default function MusicPlaylists({ music, track, controls, onPlay, onOpenA
             </span>
             {track?.contextUri === p.uri && track.playing && <Equalizer className="music-row-eq" />}
             <span className="music-row-play" aria-hidden="true">
-              ▶
+              <PlayIcon size={16} />
             </span>
           </button>
         ))}
