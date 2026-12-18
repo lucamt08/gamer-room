@@ -20,6 +20,9 @@ import { handOffToDetails, handOffToShelf, release } from './coverHandoff'
 import TrailerBackground from './TrailerBackground'
 import TrailerVolume, { useTrailerVolume } from './TrailerVolume'
 import TrailerTimeline, { seekVideo, togglePlay } from './TrailerTimeline'
+import { useCarnet } from '../carnet/useCarnet'
+import { Heart, Stars } from '../carnet/Stars'
+import { carnetKey } from '@shared/carnet'
 
 interface Props {
   game: Game
@@ -290,6 +293,14 @@ const GameDetails = forwardRef<HTMLDivElement, Props>(function GameDetails(
       cancelled = true
     }
   }, [game.id, game.name])
+
+  // Ce qu'on pense de ce jeu, et nos amis, d'après le carnet de jeux
+  const carnet = useCarnet()
+  const key = carnetKey(game.name)
+  const myEntry = carnet?.mine.find((entry) => entry.key === key)
+  const friendRatings = (carnet?.friends ?? [])
+    .map((friend) => friend.entries.find((entry) => entry.key === key)?.rating ?? 0)
+    .filter((rating) => rating > 0)
 
   const sheet = info?.sheet ?? null
   const achievements = info?.achievements ?? null
@@ -578,9 +589,25 @@ const GameDetails = forwardRef<HTMLDivElement, Props>(function GameDetails(
           </div>
         )}
 
-        {/* Avis des joueurs, joueurs en ligne, âge : de la page Steam du jeu (aussi pour un jeu Epic qui y est) */}
-        {(reviews || playersNow !== null || ageRating) && (
+        {/* Avis des joueurs, joueurs en ligne, âge : de la page Steam du jeu (aussi pour un jeu Epic qui y est) ;
+            notre note et celle de nos amis : le carnet de jeux (carnet/) */}
+        {(reviews || playersNow !== null || ageRating || myEntry || friendRatings.length > 0) && (
           <div className="gd-badges">
+            {myEntry?.rating ? (
+              <span className="gd-badge gd-carnet">
+                <Stars rating={myEntry.rating} size={14} />
+                {myEntry.liked && <Heart filled size={14} />}
+                <span className="gd-badge-sub">ta note</span>
+              </span>
+            ) : null}
+            {friendRatings.length > 0 && (
+              <span className="gd-badge gd-carnet">
+                <Stars rating={Math.round(friendRatings.reduce((sum, r) => sum + r, 0) / friendRatings.length)} size={14} />
+                <span className="gd-badge-sub">
+                  {friendRatings.length > 1 ? `${friendRatings.length} amis` : 'un ami'}
+                </span>
+              </span>
+            )}
             {ageRating && (
               <span className="gd-age" title={ratingReasons(ageRating) || undefined}>
                 {ageRating.imageUrl ? (

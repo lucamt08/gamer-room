@@ -117,6 +117,7 @@ export default withMermaid(
             { text: 'Nouveautés', link: '/fonctionnalites/nouveautes' },
             { text: 'Musique et vocal', link: '/fonctionnalites/musique-et-vocal' },
             { text: 'Amis et partie vocale', link: '/fonctionnalites/amis-et-partie-vocale' },
+            { text: 'Carnet de jeux', link: '/fonctionnalites/carnet' },
             { text: 'Bouton Xbox / PS et menu en jeu', link: '/fonctionnalites/bouton-xbox-ps-et-menu-en-jeu' },
             { text: 'Son : volume et sortie', link: '/fonctionnalites/sortie-du-son' },
             { text: 'Flawless Widescreen', link: '/fonctionnalites/flawless-widescreen' }
@@ -179,6 +180,7 @@ export default withMermaid(
             { text: '0038 · Paramètres sans « Enregistrer »', link: '/decisions/0038-parametres-sans-bouton-enregistrer' },
             { text: '0039 · Le fond en retrait', link: '/decisions/0039-fond-du-hub-en-retrait' },
             { text: '0040 · Apple Music en arrière-plan', link: '/decisions/0040-apple-music-en-arriere-plan-et-recherche' },
+            { text: '0041 · Le carnet partagé entre amis', link: '/decisions/0041-carnet-partage-par-les-amis' },
             { text: 'Modèle de fiche', link: '/decisions/modele' }
           ]
         },

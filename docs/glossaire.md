@@ -126,6 +126,20 @@ descendent d'en haut à côté d'elle, et un 2e A lance le jeu. Évite de lancer
 [L'avant-lancement](./fonctionnalites/avant-lancement.md).
 *Code : [LaunchStage.tsx](../src/renderer/src/components/LaunchStage.tsx)*
 
+### Carnet de jeux
+L'endroit de Gamer Room où l'on note ses jeux (de ½ à 5 étoiles), écrit ses avis et tient le journal de ce qu'on a
+joué, un peu comme Letterboxd pour les films. Les amis voient le carnet des uns des autres. Voir
+[Carnet de jeux](./fonctionnalites/carnet.md). *Code : [carnet/](../src/renderer/src/carnet/CarnetPanel.tsx)*
+
+### Jeux de chevet
+Les 4 jeux qu'on met en avant en haut de son profil du carnet (ses préférés). Un coup de cœur y va tout seul s'il
+reste de la place. Voir [Carnet de jeux](./fonctionnalites/carnet.md).
+
+### Goûts en commun (compatibilité)
+Le pourcentage affiché à côté d'un ami dans le carnet : 100 % = vous avez mis les mêmes notes aux jeux que vous avez
+notés tous les deux (3 au moins). Chaque étoile d'écart en moyenne retire 25 %. *Code : `tasteMatch` dans
+[carnet.ts](../src/shared/carnet.ts)*
+
 ### Homographie
 La transformation que subit une image plate quand on la regarde en perspective (un peu tournée) : ses 4 coins
 bougent, et tout le reste suit, comme une photo d'un tableau prise de biais. Elle est fixée par 4 points. Gamer Room

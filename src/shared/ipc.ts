@@ -173,6 +173,15 @@ export const IPC = {
   voiceEvent: 'voice:event', // fenêtre cachée de la voix → main
   partyToast: 'party-toast:content', // main → notification par-dessus le jeu (main/social/partyToast.ts)
   partyToastClick: 'party-toast:click', // clic sur la notification : ouvre la partie vocale
+  // Carnet de jeux : notes, avis, journal, et le carnet des amis (main/carnet/)
+  carnetGetState: 'carnet:get-state',
+  carnetState: 'carnet:state', // main → interface (notre carnet a changé, ou celui d'un ami est arrivé)
+  carnetSave: 'carnet:save', // enregistrer la fiche d'un jeu (note, coup de cœur, avis…)
+  carnetRemove: 'carnet:remove', // retirer un jeu du carnet
+  carnetFavorite: 'carnet:favorite', // mettre un jeu dans nos 4 jeux de chevet, ou l'en retirer
+  carnetCheer: 'carnet:cheer', // « J'aime » l'avis d'un ami
+  carnetShare: 'carnet:share', // partager (ou non) notre carnet avec nos amis
+  carnetFeedSeen: 'carnet:feed-seen', // on vient de regarder le fil des amis
 
   getVersion: 'app:version'
 } as const

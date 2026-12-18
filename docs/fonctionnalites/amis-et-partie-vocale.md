@@ -97,7 +97,8 @@ et on se parle dans une **partie vocale** jusqu'à 6, façon console. Tout ça *
      Le « bonjour » est renvoyé toutes les minutes tant qu'il n'a pas répondu ;
    - **présence** : toutes les minutes (et tout de suite quand quelque chose change), on dit à chaque ami « je suis
      là », avec le jeu en cours et, si on est en partie vocale, son numéro et le nombre de membres (d'où
-     « Rejoindre sa partie »). Sans nouvelles depuis 2 min 30 : hors ligne.
+     « Rejoindre sa partie »), et la **version de son carnet** (`cv`, voir [Carnet de jeux](./carnet.md) : les
+     messages `carnet-…` ne sont acceptés que d'un ami). Sans nouvelles depuis 2 min 30 : hors ligne.
 5. **La partie vocale** (`party.ts`, [décision 0023](../decisions/0023-parties-vocales-en-maillage.md)) : une partie
    est un simple **numéro tiré au hasard**. Il n'y a pas de chef ni de serveur : **chaque membre est relié en direct
    à chacun des autres** (un « maillage »), 6 personnes au plus.
@@ -160,3 +161,4 @@ et on se parle dans une **partie vocale** jusqu'à 6, façon console. Tout ça *
   secours, répondre à une invitation directement depuis la notification.
 - Le choix de Nostr plutôt qu'un serveur à nous : [décision 0027](../decisions/0027-amis-sans-serveur-par-nostr.md).
 - Discord reste disponible dans [Musique et vocal](./musique-et-vocal.md).
+- Les notes et avis partagés entre amis : [Carnet de jeux](./carnet.md).

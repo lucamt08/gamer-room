@@ -51,6 +51,7 @@ déjà faite.
 | [0038](./0038-parametres-sans-bouton-enregistrer.md) | Les Paramètres s'enregistrent tout seuls, rangés comme une console | 17/12/2026 |
 | [0039](./0039-fond-du-hub-en-retrait.md) | Le fond derrière le carrousel se met en retrait pendant le défilement | 17/12/2026 |
 | [0040](./0040-apple-music-en-arriere-plan-et-recherche.md) | Apple Music tourne en arrière-plan, et la recherche passe par MusicKit | 18/12/2026 |
+| [0041](./0041-carnet-partage-par-les-amis.md) | Le carnet de jeux se partage entre amis, par copies entières envoyées en morceaux | 18/12/2026 |
 
 *Les fiches 0001 à 0008 ont été reconstituées le 29/11/2026 à partir du code, de ses commentaires et de l'historique
 Git. Les « alternatives écartées » sont celles qu'on peut déduire du code : relisez-les et corrigez-les si vous vous

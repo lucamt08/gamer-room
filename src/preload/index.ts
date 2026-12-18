@@ -5,6 +5,7 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import { IPC } from '@shared/ipc'
 import type { PanelKeyboardState } from '@shared/keyboardLayout'
+import type { CarnetEntryInput, CarnetState } from '@shared/carnet'
 import type {
   AppleWebStart,
   AppleWebStatus,
@@ -331,6 +332,20 @@ const api = {
   /** Notification par-dessus le jeu seulement (PartyToast.tsx) : son contenu, et le clic dessus. */
   onPartyToast: (cb: (content: PartyToastContent) => void) => listen(IPC.partyToast, cb),
   partyToastClick: (): void => ipcRenderer.send(IPC.partyToastClick),
+
+  // --- Carnet de jeux (main/carnet/) ---
+  /** Notre carnet (fiches, journal, jeux de chevet) et celui de nos amis. */
+  carnetState: (): Promise<CarnetState> => ipcRenderer.invoke(IPC.carnetGetState),
+  onCarnetState: (cb: (state: CarnetState) => void) => listen(IPC.carnetState, cb),
+  /** Enregistre la fiche d'un jeu (une fiche vide est retirée du carnet). */
+  saveCarnetEntry: (input: CarnetEntryInput): Promise<CarnetState> => ipcRenderer.invoke(IPC.carnetSave, input),
+  removeCarnetEntry: (key: string): Promise<CarnetState> => ipcRenderer.invoke(IPC.carnetRemove, key),
+  /** Met un jeu dans nos 4 jeux de chevet, ou l'en retire (ok : false si les 4 places sont prises). */
+  toggleCarnetFavorite: (key: string): Promise<{ ok: boolean; state: CarnetState }> => ipcRenderer.invoke(IPC.carnetFavorite, key),
+  /** « J'aime » l'avis d'un ami sur un jeu (ou ne l'aime plus). */
+  toggleCarnetCheer: (owner: string, key: string): Promise<CarnetState> => ipcRenderer.invoke(IPC.carnetCheer, owner, key),
+  setCarnetSharing: (on: boolean): Promise<CarnetState> => ipcRenderer.invoke(IPC.carnetShare, on),
+  markCarnetFeedSeen: (): Promise<void> => ipcRenderer.invoke(IPC.carnetFeedSeen),
 
   getVersion: (): Promise<string> => ipcRenderer.invoke(IPC.getVersion)
 }

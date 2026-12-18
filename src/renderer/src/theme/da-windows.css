@@ -756,3 +756,87 @@ html.da-pop .music-bar i::after {
   background: var(--accent);
   box-shadow: none;
 }
+
+/* Carnet de jeux (carnet/CarnetPanel.tsx) */
+/* Cinéma : sobre et net. Coins peu arrondis, traits fins, rien ne brille ; l'élément choisi = un trait du clair du texte */
+html.da-cinema .carnet-modal :is(.cn-cover, .cn-favorite-slot, .cn-draw-cover.is-placeholder) {
+  border-radius: 4px;
+}
+html.da-cinema .carnet-modal :is(.cn-feed-card, .cn-number, .cn-badge, .cn-match, .cn-opinion, .cn-draw, .cn-spoiler-veil) {
+  border-radius: 8px;
+  background: transparent;
+  border: 1px solid color-mix(in srgb, var(--text) 14%, transparent);
+}
+html.da-cinema .carnet-modal :is(.cn-chip, .cn-cheer, .cn-like, .cn-friend-chip) {
+  border-radius: 6px;
+  background: transparent;
+  border: 1px solid color-mix(in srgb, var(--text) 18%, transparent);
+}
+html.da-cinema .carnet-modal :is(.cn-chip, .cn-cheer, .cn-like).is-on {
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+  border-color: var(--text);
+}
+html.da-cinema .carnet-modal :is(.cn-stars-full path, .cn-heart.is-filled path, .cn-bar.is-top, .cn-match-ring, .cn-editor-cover) {
+  filter: none;
+  box-shadow: none;
+}
+html.da-cinema .carnet-modal .cn-bar {
+  border-radius: 1px;
+}
+html.da-cinema .carnet-modal .cn-feed-card.is-fresh {
+  box-shadow: inset 2px 0 0 var(--text);
+}
+html.da-cinema .carnet-modal :is(.cn-favorite, .cn-diary-line, .cn-shelf-item, .cn-friend-chip, .cn-badge, .cn-opinion, .cn-spoiler-veil, .cn-chip, .cn-like, .cn-cheer):focus-visible,
+html.da-cinema.pad-mode .carnet-modal :is(.cn-favorite, .cn-diary-line, .cn-shelf-item, .cn-friend-chip, .cn-badge, .cn-opinion, .cn-spoiler-veil, .cn-chip, .cn-like, .cn-cheer):focus,
+html.da-cinema .carnet-modal .cn-star-picker:focus-within {
+  transform: none;
+  box-shadow: 0 0 0 1px var(--text);
+}
+html.da-cinema.pad-mode .carnet-modal :is(.cn-numbers, .cn-histogram-box, .cn-top-moods, .cn-received, .cn-memory, .cn-match):focus {
+  box-shadow: 0 0 0 1px var(--text);
+}
+
+/* Pop : plein et rond. Des aplats, de gros arrondis ; l'élément choisi = dans un cadre de couleur détaché, avec un
+   petit « pop » (comme les boutons) */
+html.da-pop .carnet-modal {
+  --cn-pad: 32px; /* (comme les autres fenêtres de Pop) */
+}
+html.da-pop .carnet-modal :is(.cn-cover, .cn-favorite-slot, .cn-draw-cover.is-placeholder) {
+  border-radius: 2vh;
+  box-shadow: none;
+}
+html.da-pop .carnet-modal :is(.cn-feed-card, .cn-number, .cn-badge, .cn-match, .cn-opinion, .cn-draw, .cn-spoiler-veil) {
+  border: 0;
+  border-radius: 2.4vh;
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+}
+html.da-pop .carnet-modal :is(.cn-chip, .cn-cheer, .cn-like, .cn-friend-chip) {
+  border: 0;
+  background: color-mix(in srgb, var(--text) 9%, transparent);
+  color: var(--text);
+  font-weight: 600;
+}
+html.da-pop .carnet-modal :is(.cn-chip, .cn-cheer, .cn-like).is-on {
+  background: var(--accent);
+  color: #fff;
+}
+html.da-pop .carnet-modal .cn-feed-card.is-fresh {
+  box-shadow: 0 0 0 0.35vh var(--accent);
+}
+html.da-pop .carnet-modal :is(.cn-favorite, .cn-diary-line, .cn-shelf-item, .cn-friend-chip, .cn-badge, .cn-opinion, .cn-spoiler-veil, .cn-chip, .cn-like, .cn-cheer):focus-visible,
+html.da-pop.pad-mode .carnet-modal :is(.cn-favorite, .cn-diary-line, .cn-shelf-item, .cn-friend-chip, .cn-badge, .cn-opinion, .cn-spoiler-veil, .cn-chip, .cn-like, .cn-cheer):focus,
+html.da-pop .carnet-modal .cn-star-picker:focus-within {
+  transform: none;
+  scale: 1.05;
+  box-shadow:
+    0 0 0 0.35vh rgb(var(--glass-rgb)),
+    0 0 0 0.75vh var(--accent);
+}
+html.da-pop.pad-mode .carnet-modal :is(.cn-numbers, .cn-histogram-box, .cn-top-moods, .cn-received, .cn-memory, .cn-match):focus {
+  box-shadow:
+    0 0 0 0.35vh rgb(var(--glass-rgb)),
+    0 0 0 0.75vh var(--accent);
+}
+html.da-pop .carnet-modal :is(.cn-month, .cn-editor-title, .cn-me-text h3, .cn-draw-text h3) {
+  font-weight: 700;
+}
