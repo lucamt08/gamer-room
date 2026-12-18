@@ -1,6 +1,6 @@
 // Composant principal : l'étagère + les fenêtres modales + la navigation.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { Game, InstallProgress, MediaApp, NewsArticle, NewsGame, RunningState, SgdbGame, Settings } from '@shared/types'
+import type { Game, InstallProgress, MediaApp, NewsArticle, NewsGame, RunningState, SgdbGame, Settings, ShopGame } from '@shared/types'
 import { formatPlaytime, formatSize, playtimeFromSteam, totalPlaytimeSeconds } from '@shared/playtime'
 import { DEFAULT_SCROLL_SETTINGS, type ScrollSettings } from '@shared/scroll'
 import { storeName } from '@shared/launch'
@@ -18,6 +18,7 @@ import UpdateBanner from './components/UpdateBanner'
 import { usePaintAck } from './usePaintAck'
 import PcImport from './components/PcImport'
 import NewsPanel from './components/NewsPanel'
+import ShopPanel from './components/ShopPanel'
 import MediaPanel, { type MediaView } from './components/MediaPanel'
 import CarnetPanel from './carnet/CarnetPanel'
 import { useCarnet } from './carnet/useCarnet'
@@ -151,6 +152,7 @@ type ModalState =
   | { kind: 'pc' }
   | { kind: 'media'; view?: MediaView } // « Musique et vocal » : Spotify, Deezer, Discord… (MediaPanel.tsx)
   | { kind: 'news'; first?: { game?: NewsGame; article?: NewsArticle } } // « Nouveautés » (NewsPanel.tsx)
+  | { kind: 'shop'; first?: ShopGame } // « Magasin » : acheter des jeux (ShopPanel.tsx)
   | { kind: 'manage'; initialChecked?: string[] } // « Gérer la bibliothèque » (suppression en masse)
   | { kind: 'search'; withKeyboard: boolean } // « Rechercher un jeu » (clavier virtuel tout de suite à la manette)
   | { kind: 'controllers' } // « Mes manettes » : la manette dessinée et ses touches (ControllerMenu.tsx)
@@ -253,6 +255,8 @@ export default function App() {
   const modalRef = useRef<HTMLDivElement>(null)
   // La fenêtre Nouveautés reçoit les actions avant la navigation normale (son lecteur d'articles : voir NewsPanel.tsx)
   const newsActionRef = useRef<((action: NavAction) => boolean) | null>(null)
+  // Pareil pour le Magasin : B sur la fiche d'un jeu revient à la liste (ShopPanel.tsx)
+  const shopActionRef = useRef<((action: NavAction) => boolean) | null>(null)
   /** Paramètres : la fenêtre a sa navigation à elle (rubriques à gauche, lignes et pages à droite, SettingsPanel.tsx). */
   const settingsActionRef = useRef<((action: NavAction) => boolean) | null>(null)
   // Pareil pour la fenêtre Musique et vocal (MediaPanel.tsx)
@@ -715,6 +719,9 @@ export default function App() {
     if (modal) {
       // Nouveautés : son lecteur d'articles prend d'abord les actions (haut / bas défilent, B revient à la liste)
       if (modal.kind === 'news' && newsActionRef.current?.(action)) return
+      // Magasin : le stick droit fait défiler, B sur la fiche d'un jeu revient à la liste, B pendant une recherche
+      // l'efface (ShopPanel.tsx)
+      if (modal.kind === 'shop' && shopActionRef.current?.(action)) return
       // Musique et vocal : B dans Radios / YouTube Music revient à l'accueil de la fenêtre (MediaPanel.tsx)
       if (modal.kind === 'media' && mediaActionRef.current?.(action)) return
       // Carnet : B revient de la fiche d'un jeu (ou du carnet d'un ami) à l'onglet d'où on venait
@@ -1235,6 +1242,7 @@ export default function App() {
     openPcImport: () => setModal({ kind: 'pc' }),
     openManage: () => setModal({ kind: 'manage' }),
     openNews: (first) => setModal({ kind: 'news', first }),
+    openShop: (first) => setModal({ kind: 'shop', first }),
     openMedia: (view) => setModal({ kind: 'media', view }),
     openMediaApp,
     openParty: () => void window.api.openPartyMenu(),
@@ -2000,6 +2008,16 @@ export default function App() {
             setFloor(0)
             goToGame(gameId)
           }}
+          />
+        )}
+      {modal?.kind === 'shop' && (
+        <ShopPanel
+          ref={modalRef}
+          openFirst={modal.first}
+          library={games}
+          onClose={() => setModal(null)}
+          actionRef={shopActionRef}
+          onMessage={(text) => showToast(text)}
         />
       )}
       {modal?.kind === 'search' && (

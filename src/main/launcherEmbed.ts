@@ -90,6 +90,12 @@ const SLOT_HEADER_CSS = 300
  */
 const CLOSE_CHECK_MS = 1_500
 /**
+ * Fenêtre montrée qui se cache juste après l'arrivée d'une AUTRE fenêtre du programme (depuis moins que ce temps) :
+ * le programme la remplace, le panneau la suit au lieu de se fermer. Ex. Steam rangé près de l'horloge à qui l'on
+ * demande une page du magasin : il montre une 1re fenêtre, puis la remplace par celle de la page.
+ */
+const HANDOFF_MS = 5_000
+/**
  * Epic : après un clic sur « Annuler » (voir cancelEpicDialogs), temps laissé à Epic pour fermer sa boîte avant
  * de regarder s'il en reste une, puis de ranger sa fenêtre derrière Gamer Room et de la fermer.
  */
@@ -829,7 +835,15 @@ function tick(s: PanelSession): void {
       // Fermée par SA croix (clic dans son coin en haut à droite juste avant) : le joueur annule. Même
       // fermeture que B / Échap, tout de suite, sans écran de chargement (rien d'autre ne viendra).
       const closedByCross = Date.now() - s.crossClickAt < CROSS_CLICK_MS
-      if (s.closeWhenGone || closedByCross) {
+      // Une autre fenêtre du programme vient d'arriver : elle remplace celle-ci (voir HANDOFF_MS), on l'attend
+      const shownHwnd = BigInt(s.current.hwnd)
+      const replaced = windows.some(
+        (w) => BigInt(w.hwnd) !== shownHwnd && Date.now() - (s.firstSeen.get(BigInt(w.hwnd)) ?? 0) < HANDOFF_MS
+      )
+      if (replaced && s.closeWhenGone && !closedByCross) {
+        console.log('[launcher-panel] Une nouvelle fenêtre la remplace : le panneau la suit')
+      }
+      if ((s.closeWhenGone && !replaced) || closedByCross) {
         if (closedByCross) console.log('[launcher-panel] Fermée par sa croix : panneau fermé')
         s.current = null // (déjà fermée : rien à rendre)
         return closeLauncherPanel(true)

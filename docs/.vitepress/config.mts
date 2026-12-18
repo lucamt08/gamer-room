@@ -115,6 +115,7 @@ export default withMermaid(
             { text: 'Le rideau des transitions', link: '/fonctionnalites/rideau' },
             { text: 'Panneau des fenêtres', link: '/fonctionnalites/panneau-des-fenetres' },
             { text: 'Nouveautés', link: '/fonctionnalites/nouveautes' },
+            { text: 'Magasin', link: '/fonctionnalites/magasin' },
             { text: 'Musique et vocal', link: '/fonctionnalites/musique-et-vocal' },
             { text: 'Amis et partie vocale', link: '/fonctionnalites/amis-et-partie-vocale' },
             { text: 'Carnet de jeux', link: '/fonctionnalites/carnet' },
@@ -181,6 +182,7 @@ export default withMermaid(
             { text: '0039 · Le fond en retrait', link: '/decisions/0039-fond-du-hub-en-retrait' },
             { text: '0040 · Apple Music en arrière-plan', link: '/decisions/0040-apple-music-en-arriere-plan-et-recherche' },
             { text: '0041 · Le carnet partagé entre amis', link: '/decisions/0041-carnet-partage-par-les-amis' },
+            { text: '0042 · Les prix du Magasin', link: '/decisions/0042-magasin-prix-par-des-comparateurs' },
             { text: 'Modèle de fiche', link: '/decisions/modele' }
           ]
         },

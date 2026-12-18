@@ -45,6 +45,10 @@ import type {
   DetectedGame,
   NewsFeed,
   NewsReaderState,
+  ShopGame,
+  ShopGamePage,
+  ShopHome,
+  ShopPageRequest,
   MediaApp,
   NowPlaying,
   RadioState,
@@ -219,6 +223,15 @@ const api = {
   newsReaderBack: (): Promise<void> => ipcRenderer.invoke(IPC.newsReaderBack),
   closeNewsReader: (): Promise<void> => ipcRenderer.invoke(IPC.newsReaderClose),
   onNewsReader: (cb: (state: NewsReaderState) => void) => listen(IPC.newsReaderState, cb),
+  // --- Magasin (acheter des jeux) ---
+  /** Les onglets du magasin (gardés 15 min ; `refresh` : retélécharger). */
+  shopHome: (refresh = false): Promise<ShopHome> => ipcRenderer.invoke(IPC.shopHome, refresh),
+  /** Cherche un jeu à acheter (Steam, puis GOG). */
+  shopSearch: (query: string): Promise<ShopGame[]> => ipcRenderer.invoke(IPC.shopSearch, query),
+  /** La fiche d'un jeu du magasin et où l'acheter, le moins cher d'abord. */
+  shopPage: (request: ShopPageRequest): Promise<ShopGamePage> => ipcRenderer.invoke(IPC.shopPage, request),
+  /** Ouvre une offre (son numéro, donné par shopPage) dans le panneau. false : offre inconnue. */
+  shopBuy: (offerId: string): Promise<boolean> => ipcRenderer.invoke(IPC.shopBuy, offerId),
   // --- Sortie du son (casque, enceintes…) ---
   /** Les sorties du son branchées, avec celle utilisée en ce moment. */
   audioOutputs: (): Promise<AudioDevice[]> => ipcRenderer.invoke(IPC.audioOutputs),

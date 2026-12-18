@@ -2,9 +2,11 @@
 // tuiles. Tout ce qui était rangé dans des fenêtres et dans le menu est ici, à un geste de la rangée de jeux :
 //  - Nouveautés   : les jeux gratuits Epic, les actus, les promos Steam (une tuile = une carte : elle s'ouvre
 //                   directement), puis « Toutes les nouveautés » ;
+//  - Magasin      : les meilleurs prix du moment et des clés en promo (une tuile = la fiche du jeu, où l'acheter),
+//                   puis « Tout le magasin » ;
+//  - Carnet       : notre carnet de jeux (notes, avis, journal) et le fil de nos amis (carnet/CarnetPanel.tsx) ;
 //  - Bibliothèque : « Tous les jeux » et une tuile par bibliothèque (Steam, Installés…) : la page des jeux
 //                   (LibraryPage.tsx), puis rechercher, ajouter, jeux de ce PC, gérer ;
-//  - Carnet       : notre carnet de jeux (notes, avis, journal) et le fil de nos amis (carnet/CarnetPanel.tsx) ;
 //  - Musique      : les applis de musique et de vocal (Spotify, Discord…), les radios, YouTube Music, le son ;
 //  - Paramètres   : un onglet des Paramètres par tuile, le son, le plein écran.
 // Pendant une partie (hub ouvert avec le bouton Xbox / PS), une section « Jeu en cours » arrive en premier.
@@ -12,7 +14,7 @@
 // Ce fichier dit QUOI afficher (useHomeSections) ; l'affichage est dans TileRow.tsx, la navigation dans App.tsx.
 
 import { useEffect, useMemo, useState, type MutableRefObject } from 'react'
-import type { MediaApp, NewsArticle, NewsFeed, NewsGame } from '@shared/types'
+import type { MediaApp, NewsArticle, NewsFeed, NewsGame, ShopGame, ShopHome } from '@shared/types'
 import type { CarnetState } from '@shared/carnet'
 import type { TileIconName } from './TileIcon'
 import type { SettingsTab } from '../components/SettingsPanel'
@@ -62,6 +64,8 @@ export interface SectionActions {
   openManage: () => void
   /** Fenêtre Nouveautés ; `first` : la carte à ouvrir tout de suite. */
   openNews: (first?: { game?: NewsGame; article?: NewsArticle }) => void
+  /** Fenêtre Magasin ; `first` : le jeu dont la fiche s'ouvre tout de suite. */
+  openShop: (first?: ShopGame) => void
   openMedia: (view: MediaView) => void
   openMediaApp: (app: MediaApp) => void
   /** Menu de la partie vocale (sur le côté, voir main/social/). */
@@ -89,6 +93,8 @@ export interface LibrarySummary {
 const NEWS_FREE = 4
 const NEWS_ARTICLES = 8
 const NEWS_DEALS = 6
+/** Nombre de cartes de chaque sorte dans « Magasin » (la dernière tuile ouvre tout). */
+const SHOP_CARDS = 6
 
 /** Les nouveautés du fil des amis depuis notre dernière visite (0 la toute première fois : tout serait « nouveau »). */
 export function freshFriendEntries(carnet: CarnetState | null): number {
@@ -163,9 +169,10 @@ function libraryIcon(index: number, label: string): TileIconName {
   return 'store'
 }
 
-/** Prix d'une promo, ex. « -75 % · 4,99€ ». */
-function dealText(game: NewsGame): string {
-  return [game.discountPercent ? `-${game.discountPercent} %` : '', game.price ?? ''].filter(Boolean).join(' · ')
+/** Prix d'une promo, ex. « -75 % · 4,99€ » (« ≈ 4,99 € » pour un prix converti depuis le dollar). */
+function dealText(game: NewsGame | ShopGame): string {
+  const price = game.price && 'approximate' in game && game.approximate ? `≈ ${game.price}` : (game.price ?? '')
+  return [game.discountPercent ? `-${game.discountPercent} %` : '', price].filter(Boolean).join(' · ')
 }
 
 /**
@@ -181,6 +188,8 @@ export function useHomeSections(
 ): Section[] {
   const [news, setNews] = useState<NewsFeed | null>(null)
   const [newsFailed, setNewsFailed] = useState(false)
+  const [shop, setShop] = useState<ShopHome | null>(null)
+  const [shopFailed, setShopFailed] = useState(false)
   const [apps, setApps] = useState<MediaApp[]>([])
   const carnet = useCarnet()
 
@@ -195,6 +204,14 @@ export function useHomeSections(
       .then(setApps)
       .catch(() => setApps([]))
   }, [ready, news])
+
+  useEffect(() => {
+    if (!ready || shop) return
+    window.api
+      .shopHome(false)
+      .then(setShop)
+      .catch(() => setShopFailed(true))
+  }, [ready, shop])
 
   return useMemo(() => {
     const sections: Section[] = []
@@ -263,6 +280,27 @@ export function useHomeSections(
       badge: freeNow ? `${freeNow} gratuit${freeNow > 1 ? 's' : ''}` : undefined
     })
 
+    // Magasin : les meilleurs prix du moment, puis des clés en promo (une tuile = la fiche du jeu).
+    // (Sous le nom : la promo et le site, ex. « -45 % · ≈ 22,05 € · GameBillet » ; le tiroir dit déjà de quoi il s'agit)
+    const shopTiles: Tile[] = []
+    const shopRow = (tabId: string) => shop?.tabs.find((tab) => tab.id === tabId)?.sections[0]?.games ?? []
+    for (const group of ['best', 'keys'] as const) {
+      for (const game of shopRow(group).slice(0, SHOP_CARDS)) {
+        shopTiles.push({
+          id: `${group}-${game.id}`,
+          label: game.name,
+          sub: [dealText(game), game.store].filter(Boolean).join(' · '),
+          image: game.image,
+          group,
+          run: () => actions.current.openShop(game)
+        })
+      }
+    }
+    if (shop || shopFailed) {
+      shopTiles.push({ id: 'all-shop', label: 'Tout le magasin', icon: 'store', run: () => actions.current.openShop() })
+    }
+    sections.push({ id: 'shop', label: 'Magasin', tiles: shopTiles, emptyText: 'Ouverture du magasin…' })
+
     sections.push(carnetSection(carnet, actions))
 
     sections.push({
@@ -321,5 +359,5 @@ export function useHomeSections(
 
     return sections
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [news, newsFailed, apps, libraries, playing, carnet])
+  }, [news, newsFailed, shop, shopFailed, apps, libraries, playing, carnet])
 }

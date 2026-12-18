@@ -5,6 +5,7 @@ import { app, BrowserWindow, dialog, ipcMain, shell, type IpcMainInvokeEvent } f
 import type { AnimatedHeroCandidate, GameArt, GameExtras, GameInfo, GamePatch, NewsFeed, PanelSlot, RadioStation, Settings } from '@shared/types'
 import type { CarnetEntryInput } from '@shared/carnet'
 import { getNews } from './news/news'
+import { buyShopOffer, getShopHome, getShopPage, searchShop } from './shop/shop'
 import { closeNewsReader, newsReaderBack, openNewsReader, scrollNewsReader, setNewsReaderSlot } from './news/newsReader'
 import { closeLauncherPanel, dismissLauncherPanel, openAppPanel, openInstallPanel, openStorePagePanel, setLauncherPanelSlot } from './launcherEmbed'
 import {
@@ -341,6 +342,20 @@ export function registerIpcHandlers(): void {
   })
   ipcMain.handle(IPC.newsReaderBack, () => newsReaderBack())
   ipcMain.handle(IPC.newsReaderClose, () => closeNewsReader())
+  // --- Magasin (voir main/shop/) ---
+  ipcMain.handle(IPC.shopHome, (_event, refresh: unknown) => getShopHome(refresh === true))
+  ipcMain.handle(IPC.shopSearch, (_event, query: unknown) => (typeof query === 'string' ? searchShop(query) : []))
+  ipcMain.handle(IPC.shopPage, (_event, request: unknown) => {
+    const r = request as { name?: unknown; steamAppId?: unknown; gogId?: unknown; image?: unknown } | null
+    if (!r || typeof r.name !== 'string' || !r.name.trim()) throw new Error('Jeu inconnu')
+    return getShopPage({
+      name: r.name.slice(0, 200),
+      steamAppId: typeof r.steamAppId === 'number' && Number.isInteger(r.steamAppId) && r.steamAppId > 0 ? r.steamAppId : undefined,
+      gogId: typeof r.gogId === 'string' && /^\d+$/.test(r.gogId) ? r.gogId : undefined,
+      image: typeof r.image === 'string' && /^https:\/\//.test(r.image) ? r.image : null
+    })
+  })
+  ipcMain.handle(IPC.shopBuy, (_event, offerId: unknown) => (typeof offerId === 'string' ? buyShopOffer(offerId) : false))
   // --- Sortie du son (hub et menu en jeu) ---
   ipcMain.handle(IPC.audioOutputs, () => listAudioOutputs())
   ipcMain.handle(IPC.setAudioOutput, (_event, id: string) => {

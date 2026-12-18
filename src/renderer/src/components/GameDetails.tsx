@@ -647,7 +647,11 @@ const GameDetails = forwardRef<HTMLDivElement, Props>(function GameDetails(
         {sheet?.shortDescription && <p className="gd-desc">{sheet.shortDescription}</p>}
         {sheet && (
           <p className="gd-source">
-            {sheet.source === 'steam' ? 'Source : page Steam du jeu' : 'Source : Wikipédia et Wikidata (licence CC BY-SA)'}
+            {sheet.source === 'steam'
+              ? 'Source : page Steam du jeu'
+              : sheet.source === 'gog'
+                ? 'Source : page GOG du jeu'
+                : 'Source : Wikipédia et Wikidata (licence CC BY-SA)'}
           </p>
         )}
 

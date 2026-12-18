@@ -9,6 +9,7 @@
 //
 // Le pays vient de Windows (app.getLocaleCountryCode) : prix et promos sont ceux du joueur, où qu'il soit.
 // Les jeux « pour adultes » (contenu sexuel, numéros 3 et 4 de Steam) et les DLC sont écartés.
+// Le magasin (main/shop/steamShop.ts) se sert aussi de ces listes et de GetItems (storeItems, toNewsGame).
 
 import { app } from 'electron'
 import type { NewsGame } from '@shared/types'
@@ -39,7 +40,7 @@ async function searchAppIds(params: string): Promise<number[]> {
 }
 
 /** Ce que GetItems renvoie pour un jeu (seulement ce qu'on lit). */
-interface StoreItem {
+export interface StoreItem {
   appid?: number
   type?: number // 0 = jeu, 4 = DLC…
   name?: string
@@ -53,7 +54,14 @@ interface StoreItem {
     coming_soon_display?: string // date_full, date_month, date_quarter, date_year, text_comingsoon…
     custom_release_date_message?: string
   }
+  /** Jeu gratuit (free-to-play) */
+  is_free?: boolean
+  /** Avis des joueurs (demandés avec include_reviews) */
+  reviews?: { summary_filtered?: { review_count?: number; percent_positive?: number; review_score_label?: string } }
   best_purchase_option?: {
+    /** Prix en centimes, dans la monnaie du pays (texte : « 3899 ») */
+    final_price_in_cents?: string
+    original_price_in_cents?: string
     formatted_final_price?: string
     formatted_original_price?: string
     discount_pct?: number
@@ -61,13 +69,13 @@ interface StoreItem {
   }
 }
 
-/** Détails de plusieurs jeux d'un coup. */
-async function storeItems(appIds: number[]): Promise<StoreItem[]> {
+/** Détails de plusieurs jeux d'un coup. `reviews` : avec les avis des joueurs (fiche du magasin). */
+export async function storeItems(appIds: number[], reviews = false): Promise<StoreItem[]> {
   if (appIds.length === 0) return []
   const input = {
     ids: appIds.map((appid) => ({ appid })),
     context: { language: 'french', country_code: country() },
-    data_request: { include_assets: true, include_release: true }
+    data_request: { include_assets: true, include_release: true, ...(reviews ? { include_reviews: true } : {}) }
   }
   const url = `https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=${encodeURIComponent(JSON.stringify(input))}`
   const data = (await getJson(url)) as { response?: { store_items?: StoreItem[] } } | null
@@ -94,7 +102,7 @@ function releaseText(release: StoreItem['release']): string | null {
 }
 
 /** Un jeu du magasin → une carte du menu Nouveautés (null s'il ne faut pas le montrer). */
-function toNewsGame(item: StoreItem): NewsGame | null {
+export function toNewsGame(item: StoreItem): NewsGame | null {
   if (!item.appid || !item.name || item.visible === false || item.type !== 0) return null
   if (item.content_descriptorids?.some((id) => ADULT_DESCRIPTORS.includes(id))) return null
   const file = item.assets?.header ?? item.assets?.main_capsule
@@ -110,7 +118,8 @@ function toNewsGame(item: StoreItem): NewsGame | null {
     url: `https://store.steampowered.com/${item.store_url_path ?? `app/${item.appid}`}`,
     steamAppId: item.appid,
     discountPercent: discount,
-    price: offer?.formatted_final_price ?? null,
+    // (jeu gratuit, free-to-play : Steam n'a pas d'offre à vendre, seulement « is_free »)
+    price: offer?.formatted_final_price ?? (item.is_free ? 'Gratuit' : null),
     originalPrice: discount > 0 ? (offer?.formatted_original_price ?? null) : null,
     endsAt: discount > 0 && end ? end * 1000 : null,
     startsAt: release?.steam_release_date ? release.steam_release_date * 1000 : null,
@@ -118,8 +127,8 @@ function toNewsGame(item: StoreItem): NewsGame | null {
   }
 }
 
-/** Une liste de jeux Steam, dans l'ordre de la recherche du magasin. */
-async function steamList(params: string, keep: (game: NewsGame) => boolean): Promise<NewsGame[]> {
+/** Une liste de jeux Steam, dans l'ordre de la recherche du magasin (`params` : voir searchAppIds). */
+export async function steamList(params: string, keep: (game: NewsGame) => boolean): Promise<NewsGame[]> {
   const ids = await searchAppIds(params)
   const items = await storeItems(ids.slice(0, LIST_SIZE * 2)) // en trop : certains sont écartés (DLC…)
   const byId = new Map(items.map((item) => [item.appid, item]))

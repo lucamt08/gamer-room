@@ -290,8 +290,8 @@ html.da-classic.dav-win-side .modal:not(.search-modal, .media-widget) {
   border-radius: 28px 0 0 28px;
   border-right: 0;
 }
-/* Les grandes fenêtres (Nouveautés, Mes manettes, Radios, Jeux de ce PC, Carnet) : un volet plus large */
-html.da-classic.dav-win-side .modal:is(.news-modal, .controller-modal, .media-modal-wide, .pc-modal, .carnet-modal) {
+/* Les grandes fenêtres (Nouveautés, Magasin, Mes manettes, Radios, Jeux de ce PC, Carnet) : un volet plus large */
+html.da-classic.dav-win-side .modal:is(.news-modal, .shop-modal, .controller-modal, .media-modal-wide, .pc-modal, .carnet-modal) {
   width: min(1280px, 72vw);
 }
 html.da-classic.dav-win-side .modal:not(.search-modal, .media-widget) .modal-header {
@@ -312,7 +312,7 @@ html.da-classic.dav-win-full .modal:not(.search-modal, .media-widget) {
   padding: 30px max(40px, calc((100vw - 1000px) / 2)) 0;
   background-color: color-mix(in srgb, rgb(var(--glass-rgb)) 55%, rgba(0, 0, 0, 0.5));
 }
-html.da-classic.dav-win-full .modal:is(.news-modal, .controller-modal, .media-modal-wide, .pc-modal, .carnet-modal) {
+html.da-classic.dav-win-full .modal:is(.news-modal, .shop-modal, .controller-modal, .media-modal-wide, .pc-modal, .carnet-modal) {
   padding-inline: max(40px, calc((100vw - 1320px) / 2));
 }
 html.da-classic.dav-win-full .modal:not(.search-modal, .media-widget) .modal-header h2 {

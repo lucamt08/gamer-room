@@ -277,6 +277,22 @@ le launcher sur la page du jeu.
 Petit programme qui démarre avant certains jeux en ligne (BattlEye, EasyAntiCheat, Vanguard…) pour empêcher la
 triche. Gamer Room ne le prend jamais pour le jeu et ne le saute jamais.
 
+### Clé (de jeu)
+Un code (ex. « ABCDE-12345-FGHIJ ») vendu par un site de clés (Instant Gaming, G2A…) : on l'entre dans un launcher
+(Steam le plus souvent) et le jeu s'ajoute au compte, comme s'il y avait été acheté. Souvent moins cher que le
+magasin du launcher. Voir [Magasin](./fonctionnalites/magasin.md).
+
+### Place de marché
+Un site de clés où ce sont des particuliers et des revendeurs qui vendent (G2A, Kinguin, Eneba, K4G…) : le site
+n'est qu'un intermédiaire. Souvent le moins cher, mais sans la garantie de l'éditeur. Le contraire : un magasin
+« officiel », qui achète ses clés aux éditeurs (Green Man Gaming, Fanatical…). *Code :
+[dlCompare.ts](../src/main/shop/dlCompare.ts) (`MARKETPLACES`)*
+
+### Comparateur de prix
+Un site qui suit les prix d'un jeu chez des dizaines de magasins (DLCompare, CheapShark…). Le Magasin de Gamer Room
+lit leurs listes, plutôt que chaque magasin un par un (beaucoup refusent les programmes). Voir
+[la décision 0042](./decisions/0042-magasin-prix-par-des-comparateurs.md).
+
 ### Écran d'accueil (splash)
 La petite image qu'un programme affiche pendant qu'il démarre (ex. le logo du Riot Client).
 

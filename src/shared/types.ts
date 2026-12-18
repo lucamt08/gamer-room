@@ -680,7 +680,7 @@ export interface SteamAchievement {
  * Un champ vide (liste vide, null) n'est simplement pas affiché. Voir gameInfo.ts.
  */
 export interface GameSheet {
-  source: 'steam' | 'wikipedia'
+  source: 'steam' | 'wikipedia' | 'gog'
   /** Lien vers la page d'origine (page Steam ou article Wikipédia). */
   sourceUrl: string | null
   shortDescription: string
@@ -858,6 +858,85 @@ export interface NewsReaderState {
   title: string
   loading: boolean
   canGoBack: boolean
+}
+
+// --- Magasin : acheter des jeux (voir main/shop/ ; interface : components/ShopPanel.tsx) ---
+
+/** Une carte du magasin : un jeu, avec son meilleur prix connu (celui de la liste où il est). */
+export interface ShopGame extends NewsGame {
+  /** Où est le prix affiché (« Steam », « GOG », « Instant Gaming »…), ou null s'il n'y en a pas. */
+  store: string | null
+  /** Prix converti depuis une autre monnaie (prix américain de CheapShark) : approché, l'interface écrit « ≈ ». */
+  approximate?: boolean
+  /** Numéro du jeu sur GOG (jeu trouvé sur GOG), pour sa fiche s'il n'est pas sur Steam. */
+  gogId?: string
+}
+
+/** Une rangée du magasin (« Meilleurs prix du moment », « Promos Steam »…). */
+export interface ShopSection {
+  id: string
+  label: string
+  /** Une phrase sous le titre (d'où viennent les prix…). */
+  hint?: string
+  games: ShopGame[]
+}
+
+/** Les onglets du magasin, déjà remplis. */
+export interface ShopHome {
+  /** Les onglets, dans l'ordre ; chacun a une ou plusieurs rangées. */
+  tabs: { id: string; label: string; sections: ShopSection[] }[]
+  /** Quand ces infos ont été téléchargées (ms) */
+  fetchedAt: number
+}
+
+/** Un endroit où acheter un jeu : le magasin d'un launcher (Steam, GOG, Epic…) ou un site de clés. */
+export interface ShopOffer {
+  /** Identifiant donné par le main : l'interface le renvoie pour acheter (jamais une adresse). */
+  id: string
+  /** Nom du magasin, ex. « Steam », « Instant Gaming », « Green Man Gaming ». */
+  store: string
+  /** `launcher` : le magasin du launcher lui-même ; `keys` : un site qui vend une clé (un code à activer). */
+  kind: 'launcher' | 'keys'
+  /** Le launcher où le jeu s'installe (« Steam », « Ubisoft Connect »…), quand on le sait. */
+  activatesOn: string | null
+  /** Prix dans la monnaie du joueur (pour trier), ou null (pas encore en vente). */
+  price: number | null
+  /** Prix écrit (« 32,99 € », « Gratuit », « Bientôt »). */
+  priceText: string
+  originalPriceText: string | null
+  discountPercent: number
+  /** Prix converti depuis le dollar : approché (le vrai prix est sur le site). */
+  approximate: boolean
+  /** Fin de la promo (ms), ou null. */
+  endsAt: number | null
+  /** Code promo à taper sur le site pour avoir ce prix (sites de clés, d'après DLCompare), ou null. */
+  promoCode?: string | null
+  /** Le prix compte les frais de paiement du site (le moins cher des moyens de paiement). */
+  feesIncluded?: boolean
+  /** Place de marché (G2A, Kinguin, Eneba…) : ce sont des vendeurs particuliers, pas le site lui-même. */
+  marketplace?: boolean
+}
+
+/** Ce que l'interface envoie pour ouvrir la fiche d'un jeu du magasin : la carte choisie (ce qui sert à le trouver). */
+export interface ShopPageRequest {
+  name: string
+  steamAppId?: number
+  gogId?: string
+  image?: string | null
+}
+
+/** La fiche d'un jeu du magasin : ses infos et où l'acheter. */
+export interface ShopGamePage {
+  name: string
+  steamAppId: number | null
+  /** Bannière du jeu (460 × 215), ou null. */
+  image: string | null
+  /** Infos du jeu (page Steam, sinon GOG), ou null. */
+  sheet: GameSheet | null
+  /** Avis des joueurs Steam (« Très positives », 93 %), ou null. */
+  reviews: { label: string; percent: number; count: number } | null
+  /** Où l'acheter, le moins cher d'abord. */
+  offers: ShopOffer[]
 }
 
 // --- Menu « Musique et vocal » (main/mediaApps.ts, nowPlaying.ts ; interface : MediaPanel.tsx) ---

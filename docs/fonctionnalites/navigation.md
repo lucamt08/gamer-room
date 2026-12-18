@@ -166,6 +166,12 @@ Pourquoi ce choix plutôt qu'un autre : [décision 0030](../decisions/0030-manet
   DualSense en Bluetooth passée en mode complet (après Steam ou un jeu) redevient invisible à cet endroit.
 - **Pas d'« Annuler » à la manette sur l'écran de chargement** : un appui par erreur sur B fermerait le jeu en plein
   démarrage (le bouton reste cliquable à la souris).
+- **Une carte qui se soulève** quand on la choisit (`transform: translateY(-3px)`, cartes des Nouveautés et du
+  Magasin) faussait la navigation spatiale : vue d'elle, ses voisines semblaient « plus bas », et bas allait à gauche.
+  `nearest` ([focusNav.ts](../../src/renderer/src/input/focusNav.ts)) compare donc les places **au repos**
+  (`restingRect` retire le déplacement du `transform`).
+- **Stick droit dans une fenêtre** : il envoie `prevLetter` / `nextLetter` (lettre d'avant / d'après dans le mur de
+  jaquettes). Une fenêtre peut s'en servir pour faire défiler (le Magasin, voir [Magasin](./magasin.md)).
 - Pendant qu'on écrit dans une zone de texte, les touches du clavier ne déclenchent pas d'action.
 - **Une nouvelle légende** passe toujours par `ControlHints` (ou `ControlKey` dans un bouton), avec sa version
   manette ET clavier : jamais de `<kbd>A</kbd>` écrit à la main (il s'afficherait aussi à la souris).
