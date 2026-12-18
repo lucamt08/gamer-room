@@ -58,15 +58,16 @@ Dans « Rechercher », OK descend dans les résultats ; dans la fenêtre Jaquett
 
 **Viser les touches au gyroscope** (manette PlayStation : DualSense ou DualShock 4). Quand le clavier est ouvert, il
 suffit de **bouger la manette** : un petit anneau de la couleur de la palette apparaît sur les touches et suit le
-mouvement, comme un pointeur. La touche sous l'anneau devient la touche choisie, et Croix la tape.
+mouvement, comme un pointeur. La touche sous l'anneau devient la touche choisie, et Croix la tape. L'anneau part
+**toujours du milieu du clavier** : on sait où il est sans le chercher.
 
 - **Gauche / droite** : tourner la manette (comme une lampe torche) **ou** l'incliner comme un volant, au choix.
 - **Haut / bas** : lever ou baisser le haut de la manette.
 - La croix et le stick marchent toujours : après eux, l'anneau **saute** sur la touche choisie, et repart de là.
 - Ça marche aussi dans le **menu en jeu** (appui long sur le bouton PS), qui utilise le même clavier.
 - Réglages dans **Paramètres › Manette** : la case « Clavier virtuel : viser les touches en bougeant la manette »
-  (cochée au départ) et la **sensibilité** de 1 à 9. À 5 (moyen), tourner la manette d'environ 30° traverse tout le
-  clavier ; vers 1 il faut bouger plus (1 ≈ 60°), vers 9 moins (9 ≈ 15°).
+  (cochée au départ) et la **sensibilité** de 1 à 9. À 5 (moyen), tourner la manette d'environ 24° traverse tout le
+  clavier ; vers 1 il faut bouger plus (1 ≈ 48°), vers 9 moins (9 ≈ 12°).
 - Une manette Xbox n'a pas de gyroscope : rien ne change pour elle.
 
 ## Comment ça marche
@@ -108,8 +109,10 @@ flowchart LR
      change avec la température). Quand la manette ne bouge presque pas depuis 0,2 s, Gamer Room apprend ce biais
      petit à petit et le retire de chaque mesure. Tant qu'il n'est pas appris (manette tout juste vue), l'anneau ne
      bouge pas : sinon il glisserait tout seul ;
-   - **la zone morte** : les tout petits tremblements (moins de 0,8 °/s) sont ignorés, pour que l'anneau reste
-     immobile quand on tient la manette sans bouger ;
+   - **la zone morte** : les tout petits tremblements (moins de 0,5 °/s) sont ignorés, pour que l'anneau reste
+     immobile quand on tient la manette sans bouger. Entre 0,5 et 1,6 °/s, le mouvement est réduit en douceur ;
+     au-dessus, il passe **en entier** (avant, 0,8 °/s étaient retirés de TOUT mouvement : les gestes lents, ceux qui
+     visent la touche d'à côté, étaient freinés d'un tiers) ;
    - **tourner OU incliner** : pour l'horizontal, on garde le plus franc des deux mouvements, jamais les deux
      additionnés (sinon un geste qui fait un peu des deux irait deux fois trop loin).
 3. **Envoyer à l'interface** ([padRelay.ts](../../src/main/padRelay.ts)) : environ 60 fois par seconde, le cumul
@@ -121,6 +124,10 @@ flowchart LR
    est sous l'anneau (`elementFromPoint`), grâce aux attributs `data-row` / `data-col` de chaque touche
    ([VirtualKeyboard.tsx](../../src/renderer/src/components/VirtualKeyboard.tsx)) ; entre deux touches, on garde la
    précédente. L'anneau est `.vkb-gyro-pointer` dans `styles.css` (`pointer-events: none` : il ne gêne pas la souris).
+   **Fluide** : les mesures arrivent par à-coups (une soixantaine par seconde, pas régulières) et l'écran se
+   redessine plus souvent. Les mesures déplacent donc une **cible**, et l'anneau la rejoint à chaque image de
+   l'écran (`requestAnimationFrame`), en douceur (63 % du chemin en 40 ms : trop court pour sentir un retard).
+   Il est déplacé directement (son `transform`), sans redessiner tout le clavier à chaque image.
 
 **La navigation spatiale** ([focusNav.ts](../../src/renderer/src/input/focusNav.ts)) mesure la position des éléments à
 l'écran. Haut / bas : la rangée la plus proche, puis l'élément le plus proche sur le côté. Gauche / droite : la même
@@ -148,7 +155,12 @@ ligne seulement ; s'il n'y a rien, l'élément précédent / suivant.
   [Navigation](./navigation.md#les-manettes-playstation-passent-par-le-processus-principal) et la
   [décision 0030](../decisions/0030-manettes-playstation-relayees-par-le-main.md)).
 - **L'anneau n'apparaît qu'au premier mouvement** : tant que la manette ne bouge pas, rien n'est envoyé, donc rien
-  ne s'affiche. Il part du milieu de la touche choisie.
+  ne s'affiche. Il part alors du **milieu du clavier**, sur la touche la plus proche du milieu (qui devient la touche
+  choisie). Avant, il partait de la touche choisie, le « q » tout à gauche : il fallait d'abord le retrouver.
+- **La croix ou le stick fait sauter l'anneau** sur la touche choisie d'un coup, sans glisser : en glissant, il
+  choisirait au passage les touches de son chemin.
+- **Tester sans manette** : la prise de test du robot sait faire « comme si la manette avait tourné »
+  (`POST /gyro`, [robot testeur](../robot-testeur.md)).
 - Le **deuxième clavier** (celui qui écrit dans la fenêtre d'un autre programme, dans le panneau) n'a pas le
   gyroscope.
 - Une fenêtre ouverte met maintenant le focus sur son premier élément de contenu, pas sur la croix ✕

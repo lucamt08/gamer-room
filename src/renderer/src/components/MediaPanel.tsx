@@ -1,5 +1,8 @@
-// Fenêtre « Musique et vocal » du hub (bouton ♫ de la barre du haut, ou tuile « Musique » des étages du hub), en
-// trois onglets (LB / RB, comme la maquette de la DA) :
+// Fenêtre « Lecteur audio » du hub (son ancien nom, « Musique et vocal », reste dans la doc et les commentaires),
+// ouverte par le bouton ♫ de la barre du haut ou la tuile « Musique » des étages du hub,
+// en trois onglets (LB / RB, comme la maquette de la DA) :
+// Tout en haut, le champ « Rechercher un titre, un artiste… » (MusicSearch.tsx) : tant qu'il y a du texte, les
+// résultats (Apple Music) prennent la place des onglets ; B ou la croix efface la recherche.
 //   - En écoute (MusicNow.tsx) : ce qui joue en ce moment, en grand. Spotify connecté (Paramètres → Comptes,
 //     main/spotify/) : pochette, avancement, aléatoire, playlists. Sinon ce que dit Windows (Deezer, une radio,
 //     YouTube Music, un navigateur…), et « précédent / lecture-pause / suivant » sont les touches multimédia ;
@@ -12,8 +15,8 @@
 // Dans la DA principale, la fenêtre est un petit lecteur en haut à droite, teinté de la pochette (theme/da-classic.css).
 // B / Échap dans Radios ou YouTube Music revient ici (actionRef, voir App.tsx), puis ferme la fenêtre.
 // Côté Windows : main/mediaApps.ts (trouver / ouvrir les applis) et main/nowPlaying.ts (ce qui joue).
-import { forwardRef, useCallback, useEffect, useState, type CSSProperties, type MutableRefObject, type ReactElement } from 'react'
-import type { MediaApp, NowPlaying, MusicPlaylist } from '@shared/types'
+import { forwardRef, useCallback, useEffect, useRef, useState, type CSSProperties, type MutableRefObject, type ReactElement } from 'react'
+import type { MediaApp, NowPlaying, MusicPlaylist, MusicSearchItem } from '@shared/types'
 import type { NavAction } from '../input/actions'
 import Modal from './Modal'
 import RadioBrowser from './RadioBrowser'
@@ -22,6 +25,9 @@ import MusicNow, { currentTrack, type Controls } from './MusicNow'
 import MusicPlaylists from './MusicPlaylists'
 import { useSpotify, type MusicView } from './useSpotify'
 import { useAppleWeb } from './useAppleWeb'
+import { MusicSearchField, MusicSearchResults } from './MusicSearch'
+import { useMusicSearch } from './useMusicSearch'
+import { focusOptions } from '../input/focusNav'
 
 interface Props {
   onClose: () => void
@@ -49,7 +55,7 @@ export type MediaView = 'home' | 'radios' | 'youtube'
 type View = MediaView
 
 const TITLES: Record<View, string> = {
-  home: 'Musique et vocal',
+  home: 'Lecteur audio',
   radios: 'Radios',
   youtube: 'YouTube Music'
 }
@@ -91,6 +97,41 @@ const MediaPanel = forwardRef<HTMLDivElement, Props>(function MediaPanel({ onClo
   const [apps, setApps] = useState<MediaApp[] | null>(lastApps)
   const [nowPlaying, setNowPlaying] = useState<NowPlaying | null>(lastNowPlaying)
   const goHome = useCallback(() => setView('home'), [])
+  // La recherche de musique : tant qu'il y a du texte, ses résultats remplacent les onglets
+  const [query, setQuery] = useState('')
+  const searchRef = useRef<HTMLInputElement>(null)
+  const searching = view === 'home' && query.trim().length > 0
+  const search = useMusicSearch(query, apple.connected)
+  // Apple Music pas encore démarré : on le démarre tout seul (en arrière-plan, rien ne se voit) dès qu'on tape une
+  // recherche ; ses résultats arrivent quand il est prêt. Une fois par ouverture du Lecteur. Pas connecté : la page
+  // d'Apple Music est montrée (main/appleMusicWeb.ts, startAppleWeb), il faut s'y connecter une fois.
+  const [appleStarting, setAppleStarting] = useState(false)
+  const triedStart = useRef(false)
+  useEffect(() => {
+    if (!searching || query.trim().length < 2 || triedStart.current) return
+    if (apple.connected || apple.state === 'signed-out') return
+    triedStart.current = true
+    setAppleStarting(true)
+    void window.api.appleWebStart().then((result) => {
+      setAppleStarting(false)
+      if (result === 'signed-out') onMessage("Connecte-toi une fois à Apple Music : ensuite, il démarrera en arrière-plan.")
+    })
+  }, [searching, query, apple.connected, apple.state, onMessage])
+  const clearSearch = (): void => {
+    setQuery('')
+    searchRef.current?.focus(focusOptions())
+  }
+
+  // À l'ouverture, la manette est déjà sur ce qu'on vient faire : lecture / pause (En écoute), la 1re playlist, la
+  // 1re source. (Modal.tsx a mis le focus sur le 1er élément, ici le champ de recherche : on le déplace, une fois.)
+  useEffect(() => {
+    if (view !== 'home') return
+    const root = document.querySelector('.modal.media-widget')
+    const wanted = tab === 'now' ? '.music-play' : tab === 'lists' ? '.music-row' : '.media-app'
+    const target = root?.querySelector<HTMLElement>(wanted)
+    if (target) target.focus(focusOptions(false))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   useEffect(() => {
     window.api
@@ -119,12 +160,18 @@ const MediaPanel = forwardRef<HTMLDivElement, Props>(function MediaPanel({ onClo
         setView('home')
         return true
       }
+      // (B avec une recherche : on l'efface, et on revient au champ ; un 2e B ferme la fenêtre)
+      if (action === 'back' && query) {
+        setQuery('')
+        searchRef.current?.focus(focusOptions())
+        return true
+      }
       return false
     }
     return () => {
       actionRef.current = null
     }
-  }, [actionRef, view])
+  }, [actionRef, view, query])
 
   const open = (app: MediaApp): void => {
     onClose()
@@ -156,8 +203,22 @@ const MediaPanel = forwardRef<HTMLDivElement, Props>(function MediaPanel({ onClo
     shuffle: () => serviceButton('shuffle')
   }
 
-  /** Le site de Spotify ou d'Apple Music, dans le navigateur à part de Gamer Room montré dans le panneau (main/webPlayers.ts) */
-  const openWeb = (id: 'spotify' | 'applemusic'): void => void window.api.openWebPlayer(id)
+  /**
+   * Spotify : son site, dans le navigateur à part de Gamer Room montré dans le panneau (main/webPlayers.ts).
+   * Apple Music : démarré EN ARRIÈRE-PLAN, piloté d'ici (sa page n'est montrée que pour se connecter, la 1re fois).
+   */
+  const openWeb = (id: 'spotify' | 'applemusic'): void => {
+    if (id === 'spotify') return void window.api.openWebPlayer(id)
+    if (apple.connected) {
+      setTab('lists')
+      return
+    }
+    void window.api.appleWebStart().then((result) => {
+      if (result === 'connected') setTab('lists')
+      else if (result === 'loading') onMessage('Apple Music démarre en arrière-plan : tes playlists arrivent dans un instant.')
+      else if (result === 'signed-out') onMessage("Connecte-toi une fois à Apple Music : ensuite, il démarrera en arrière-plan.")
+    })
+  }
 
   /** Lance une playlist : dans la fenêtre d'Apple Music, ou sur l'appli Spotify du PC (ouverte dans le panneau si besoin) */
   const play = (playlist: MusicPlaylist): void => {
@@ -171,6 +232,19 @@ const MediaPanel = forwardRef<HTMLDivElement, Props>(function MediaPanel({ onClo
       if (!result.ok) onMessage(result.message)
       else if (result.waiting) onMessage(`Spotify s'ouvre : « ${playlist.name} » démarre dès qu'il est prêt.`)
     })
+  }
+
+  /** Lance un résultat de la recherche (un titre : suivi des titres trouvés après lui) */
+  const playItem = (item: MusicSearchItem, songs: MusicSearchItem[]): void => {
+    const next = item.kind === 'song' ? songs.slice(songs.indexOf(item) + 1).map((song) => song.id) : []
+    void window.api.appleWebPlayItem(item.kind, item.id, next).then((result) => {
+      if (!result.ok) onMessage(result.message)
+    })
+  }
+
+  /** Entrée dans le champ : on descend sur le 1er résultat */
+  const focusFirstResult = (): void => {
+    document.querySelector<HTMLElement>('.music-search-results .music-row')?.focus(focusOptions())
   }
 
   const renderApp = (app: MediaApp): ReactElement => (
@@ -208,7 +282,7 @@ const MediaPanel = forwardRef<HTMLDivElement, Props>(function MediaPanel({ onClo
     >
       {view !== 'home' && (
         <button className="btn btn-ghost media-back" onClick={goHome}>
-          ← Musique et vocal
+          ← Lecteur audio
         </button>
       )}
 
@@ -216,6 +290,23 @@ const MediaPanel = forwardRef<HTMLDivElement, Props>(function MediaPanel({ onClo
       {view === 'youtube' && <YtMusicView onBack={goHome} />}
 
       {view === 'home' && (
+        <MusicSearchField ref={searchRef} value={query} onChange={setQuery} onClear={clearSearch} onSubmit={focusFirstResult} />
+      )}
+
+      {searching && (
+        <MusicSearchResults
+          query={query}
+          search={search}
+          appleState={apple.state}
+          appleStarting={appleStarting}
+          track={track}
+          controls={controls}
+          onPlay={playItem}
+          onStartApple={() => openWeb('applemusic')}
+        />
+      )}
+
+      {view === 'home' && !searching && (
         <div className="tabs music-tabs" role="tablist">
           {TABS.map((t) => (
             <button
@@ -232,7 +323,7 @@ const MediaPanel = forwardRef<HTMLDivElement, Props>(function MediaPanel({ onClo
         </div>
       )}
 
-      {view === 'home' && tab === 'now' && (
+      {view === 'home' && !searching && tab === 'now' && (
         <MusicNow
           track={track}
           music={musicView}
@@ -244,7 +335,7 @@ const MediaPanel = forwardRef<HTMLDivElement, Props>(function MediaPanel({ onClo
         />
       )}
 
-      {view === 'home' && tab === 'lists' && (
+      {view === 'home' && !searching && tab === 'lists' && (
         <MusicPlaylists
           music={musicView}
           track={track}
@@ -255,7 +346,7 @@ const MediaPanel = forwardRef<HTMLDivElement, Props>(function MediaPanel({ onClo
         />
       )}
 
-      {view === 'home' && tab === 'sources' && (
+      {view === 'home' && !searching && tab === 'sources' && (
         <>
           <p className="form-section">Sans rien installer</p>
           <div className="media-apps">

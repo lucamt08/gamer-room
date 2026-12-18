@@ -222,6 +222,17 @@ bandeau.
   doit jamais y appuyer sur A (le robot de test des étages n'appuie sur A que dans les étages).
 - **Le carrousel ne remonte pas plus haut** à chaque étage, il rapetisse seulement : sinon il passait sous les
   onglets des bibliothèques.
+- ⚠️ **Le voile sombre sous les étages est À CÔTÉ de `.hub-floors`, pas dedans** (`.hub-floors-veil`,
+  `HubFloors.tsx`). Il était son `::before` : quand une fenêtre s'ouvre, le hub rétrécit (`html.window-open`), le
+  voile rétrécissait avec lui et laissait une **bande claire sur les bords** de l'écran (vu à l'ouverture du
+  Lecteur, 18/12/2026). À part, il reste sur toute la largeur et s'assombrit seulement.
+- **Les ronds avec une pile derrière** (tuile « Mes applis ») : la pile d'icônes est découpée par un masque rond
+  (`mask-image`) juste à la taille du rond (`--disc-size`). Avant, le rond de la pile se voyait à l'intérieur du
+  rond de la tuile : un double cercle.
+- ⚠️ **Le bandeau n'est jamais à moitié transparent** (`opacity` < 1) : seulement ses icônes et ses noms. Un parent
+  pas tout à fait opaque empêche le verre de son tiroir de flouter : le tiroir paraissait « très transparent, puis
+  flouté ». Le tiroir s'ouvre en se déroulant (`clip-path`), sans fondu, pour la même raison (voir
+  [Apparence](./apparence.md), le verre).
 - **Chaque étage se souvient de sa tuile**, et le bandeau de sa case : en y revenant, on retrouve l'endroit où l'on
   était (comme sur une console). En changeant d'étage, on ressort du tiroir.
 - **Essayé à la manette sans manette** : une fausse manette « standard » branchée dans la page (`navigator.getGamepads`

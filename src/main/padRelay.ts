@@ -67,6 +67,20 @@ function tick(): void {
   }
 }
 
+/**
+ * Prise de test (testBridge.ts) : comme si la manette avait tourné de ces degrés (le robot n'a pas de gyroscope).
+ * Renvoie à combien de fenêtres le mouvement est parti (0 : aucun clavier virtuel ouvert ne le demande).
+ */
+export function sendMotionForTests(motion: PadMotion): number {
+  let sent = 0
+  for (const contents of motionWanted) {
+    if (contents.isDestroyed()) continue
+    contents.send(IPC.padMotion, motion)
+    sent++
+  }
+  return sent
+}
+
 /** Arrondi des sticks : un stick au repos tremble un peu, inutile d'envoyer chaque tremblement. */
 const round = (v: number): number => Math.round(v * 50) / 50
 

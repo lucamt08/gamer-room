@@ -8,6 +8,7 @@ import type { AudioDevice, AudioVolume } from '@shared/types'
 import Modal from './Modal'
 import { ICON_MUTED, ICON_SOUND } from './soundIcons'
 import MusicVolumeSlider from './MusicVolumeSlider'
+import { focusOptions } from '../input/focusNav'
 
 /** Un cran de la jauge du volume (%) : à la manette, 20 appuis pour aller de 0 à 100. */
 export const VOLUME_STEP = 5
@@ -29,7 +30,7 @@ const AudioPicker = forwardRef<HTMLDivElement, Props>(function AudioPicker({ onC
   useEffect(() => {
     if (volume && !focusedOnce.current && sliderRef.current) {
       focusedOnce.current = true
-      sliderRef.current.focus()
+      sliderRef.current.focus(focusOptions(false)) // (à la manette : cadre toujours dessiné, voir focusNav.ts)
     }
   }, [volume])
 
