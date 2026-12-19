@@ -11,12 +11,11 @@
 //  1. Ce jeu        : sa fiche (succès, extraits, actus ; aussi au bouton View), Mon avis (le carnet), Modifier,
 //                    Jaquette ;
 //  2. Nouveautés    : trois TIROIRS (jeux gratuits, actus, promos Steam), puis « Toutes les nouveautés » ;
-//  3. Magasin       : deux tiroirs (meilleurs prix du moment, clés en promo : une carte = la fiche du jeu et où
-//                    l'acheter), puis « Tout le magasin » ;
-//  4. Carnet        : notre carnet de jeux, le fil des amis, le journal, la pile « À jouer » (carnet/) ;
-//  5. Bibliothèques : une tuile par bibliothèque (ses jaquettes en éventail), et le tiroir « Ajouter des jeux » ;
-//  6. Musique       : le lecteur (Musique et vocal : en écoute, playlists Spotify), le tiroir « Mes applis »
+//  3. Bibliothèques : une tuile par bibliothèque (ses jaquettes en éventail), et le tiroir « Ajouter des jeux » ;
+//  4. Musique       : le lecteur (Musique et vocal : en écoute, playlists Spotify), le tiroir « Mes applis »
 //                    (Spotify, Discord…), les radios, YouTube Music.
+// Le Magasin et le Carnet n'ont PLUS d'étage : ils ont chacun leur page en plein écran, à côté des jeux (gâchettes
+// LT / RT, pages/hubPages.ts). Leurs sections (home/sections.ts) restent, pour les DA de test.
 //
 // Un TIROIR = une tuile qui en range plusieurs (elle a des `items`). Quand on s'arrête dessus, son contenu se devine
 // juste en dessous ; A (ou un clic) y entre, gauche / droite y choisissent, haut ou B en ressortent, bas passe à
@@ -81,12 +80,6 @@ const NEWS_DRAWERS: { group: string; id: string; label: string; icon: TileIconNa
   { group: 'free', id: 'free', label: 'Jeux gratuits', icon: 'gift', count: (n) => `${n} jeu${n > 1 ? 'x' : ''} sur Epic` },
   { group: 'articles', id: 'articles', label: 'Actus', icon: 'news', count: (n) => `${n} article${n > 1 ? 's' : ''}` },
   { group: 'deals', id: 'deals', label: 'Promos Steam', icon: 'tag', count: (n) => `${n} promo${n > 1 ? 's' : ''}` }
-]
-
-/** Les tiroirs du Magasin, dans l'ordre (famille `group` des tuiles de home/sections.ts). */
-const SHOP_DRAWERS: { group: string; id: string; label: string; icon: TileIconName; count: (n: number) => string }[] = [
-  { group: 'best', id: 'best', label: 'Meilleurs prix du moment', icon: 'tag', count: (n) => `${n} promo${n > 1 ? 's' : ''}` },
-  { group: 'keys', id: 'keys', label: 'Clés en promo', icon: 'tag', count: (n) => `${n} clé${n > 1 ? 's' : ''} Steam` }
 ]
 
 /** Tuiles de la Bibliothèque qui vont dans le tiroir « Ajouter des jeux » (Rechercher est dans le bandeau). */
@@ -164,22 +157,7 @@ export function useHubFloors(
       floors.push({ id: 'news', label: news.label, icon: 'news', kind: 'cards', tiles, summary: news.summary, emptyText: news.emptyText })
     }
 
-    // Magasin : un tiroir par famille, puis « Tout le magasin »
-    const shop = find('shop')
-    if (shop) {
-      const tiles: FloorTile[] = []
-      for (const family of SHOP_DRAWERS) {
-        const items = shop.tiles.filter((tile) => tile.group === family.group)
-        const tile = drawer(family.id, family.label, family.icon, family.count(items.length), items)
-        if (tile) tiles.push(tile)
-      }
-      tiles.push(...shop.tiles.filter((tile) => !tile.group))
-      floors.push({ id: 'shop', label: shop.label, icon: 'store', kind: 'cards', tiles, emptyText: shop.emptyText })
-    }
-
-    // Carnet : notre carnet, le fil des amis, le journal, la pile « À jouer »
-    const carnet = find('carnet')
-    if (carnet) floors.push({ id: 'carnet', label: carnet.label, icon: 'book', kind: 'cards', tiles: carnet.tiles, summary: carnet.summary })
+    // (Magasin et Carnet : plus d'étage, ils ont leur page à côté des jeux : pages/)
 
     // Bibliothèques : une tuile par bibliothèque, puis le tiroir « Ajouter des jeux »
     const library = find('library')

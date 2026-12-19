@@ -1,4 +1,5 @@
-// Barre du haut du hub : un bouton « Menu » (☰) tout à gauche, le logo, le nombre de jeux, et à droite le BANDEAU
+// Barre du haut du hub : un bouton « Menu » (☰) tout à gauche, le logo, les onglets des PAGES (Carnet · Jeux ·
+// Magasin : pages/PageTabs.tsx), le nombre de jeux, et à droite le BANDEAU
 // (floors/HubBand.tsx : Rechercher, Amis, Son, Paramètres, Plein écran), le haut de la croix du hub.
 // Le bouton Menu descend dans les étages du hub (floors/), sous le carrousel ; un 2e clic remonte sur le carrousel.
 // Le bandeau, lui, s'allume avec « haut » depuis le carrousel (clavier et manette, voir App.tsx, onAction).
@@ -29,9 +30,11 @@ interface Props {
   onOpenMenu: () => void
   /** Le bandeau, à droite (HubBand.tsx). */
   band: ReactNode
+  /** Les onglets des pages du hub, après le logo (pages/PageTabs.tsx). */
+  pages?: ReactNode
 }
 
-export default function TopBar({ count, padUi, onOpenMenu, band }: Props) {
+export default function TopBar({ count, padUi, onOpenMenu, band, pages }: Props) {
   return (
     <header className={`topbar${padUi ? ' topbar-pad' : ''}`}>
       <button
@@ -44,6 +47,7 @@ export default function TopBar({ count, padUi, onOpenMenu, band }: Props) {
       <h1 className="logo">
         GAMER<span>ROOM</span>
       </h1>
+      {pages}
       <span className="count">
         {count} jeu{count > 1 ? 'x' : ''}
       </span>

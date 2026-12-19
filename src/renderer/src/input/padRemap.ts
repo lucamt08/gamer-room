@@ -21,8 +21,8 @@ export const DEFAULT_BUTTON_ACTIONS: Partial<Record<number, NavAction>> = {
   3: 'edit',
   4: 'prevLibrary', // LB / L1 : bibliothèque précédente
   5: 'nextLibrary', // RB / R1 : bibliothèque suivante
-  6: 'zoomOut', // LT / L2 : dézoomer (mur de jaquettes)
-  7: 'zoomIn', // RT / R2 : rezoomer (retour au carrousel)
+  6: 'pagePrev', // LT / L2 : page de gauche du hub (Carnet ← Jeux → Magasin : pages/hubPages.ts)
+  7: 'pageNext', // RT / R2 : page de droite du hub
   8: 'details', // View / Share : panneau de détails
   9: 'menu', // Menu ☰ (Start / Options) : étages du hub (floors/)
   10: 'search', // clic du stick gauche (L3) : Rechercher un jeu
@@ -37,8 +37,8 @@ export const GUIDE_BUTTON = 16
 
 /**
  * Les actions qu'on peut donner à un bouton, avec leur nom pour le joueur (dans l'ordre du menu). Dans le clavier
- * virtuel, certaines changent de sens : Menu = OK, Jaquette = effacer, Modifier = espace, Vue d'ensemble = symboles,
- * Retour au carrousel = majuscule (VirtualKeyboard.tsx).
+ * virtuel, certaines changent de sens : Menu = OK, Jaquette = effacer, Modifier = espace, Page de gauche = symboles,
+ * Page de droite = majuscule (VirtualKeyboard.tsx).
  */
 export const ASSIGNABLE_ACTIONS: { action: NavAction | 'none'; label: string }[] = [
   { action: 'confirm', label: 'Valider' },
@@ -54,8 +54,9 @@ export const ASSIGNABLE_ACTIONS: { action: NavAction | 'none'; label: string }[]
   { action: 'edit', label: 'Modifier le jeu' },
   { action: 'prevLibrary', label: 'Bibliothèque précédente' },
   { action: 'nextLibrary', label: 'Bibliothèque suivante' },
-  { action: 'zoomOut', label: "Vue d'ensemble" },
-  { action: 'zoomIn', label: 'Retour au carrousel' },
+  { action: 'pagePrev', label: 'Page de gauche (Carnet)' },
+  { action: 'pageNext', label: 'Page de droite (Magasin)' },
+  { action: 'zoom', label: "Vue d'ensemble" },
   { action: 'settings', label: 'Paramètres' },
   { action: 'add', label: 'Ajouter un jeu' },
   { action: 'none', label: 'Rien' }
@@ -63,6 +64,12 @@ export const ASSIGNABLE_ACTIONS: { action: NavAction | 'none'; label: string }[]
 
 /** Ces actions doivent toujours rester sur au moins un bouton : sinon on ne pourrait plus rien faire à la manette. */
 export const REQUIRED_ACTIONS: NavAction[] = ['confirm', 'back']
+
+/**
+ * Anciens noms d'actions, encore dans les réglages de qui avait changé ses touches avant les pages du hub : les
+ * gâchettes dézoomaient / rezoomaient (mur de jaquettes). Elles changent maintenant de page.
+ */
+const LEGACY_ACTIONS: Record<string, NavAction> = { zoomOut: 'pagePrev', zoomIn: 'pageNext' }
 
 let remap: PadRemap = {}
 let loaded = false
@@ -93,7 +100,8 @@ export function actionFor(family: string, index: number): NavAction | undefined 
   load()
   const changed = remap[family]?.[String(index)]
   if (changed === undefined) return DEFAULT_BUTTON_ACTIONS[index]
-  return changed === 'none' ? undefined : (changed as NavAction)
+  if (changed === 'none') return undefined
+  return LEGACY_ACTIONS[changed] ?? (changed as NavAction)
 }
 
 /** Les touches changées en ce moment (pour le menu « Mes manettes »). */

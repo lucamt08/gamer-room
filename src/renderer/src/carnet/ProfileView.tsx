@@ -1,5 +1,7 @@
 // Le haut d'un profil du carnet, pour nous ou pour un ami : ses 4 jeux de chevet, ses chiffres (jeux notés, moyenne,
 // coups de cœur, terminés), l'histogramme de ses notes (comme sur Letterboxd) et ses humeurs préférées.
+// En plein écran (pages/CarnetPage.tsx), ces morceaux sont à deux endroits : les chiffres, les notes et les humeurs
+// sur notre carte, à gauche ; les jeux de chevet dans l'onglet Mon profil (`parts`).
 import { MAX_FAVORITES, averageRating, moodLabel, ratingHistogram, ratingNumber, type CarnetCard } from '@shared/carnet'
 import { GameCover, Heart, Stars } from './Stars'
 import { plural } from './carnetView'
@@ -10,10 +12,15 @@ interface Props {
   /** Nous (textes « tu ») ou un ami (son pseudo). */
   who: 'me' | string
   onOpen: (card: CarnetCard) => void
+  /** Ce qu'on montre : tout (par défaut), seulement les jeux de chevet, ou seulement les chiffres, notes et humeurs. */
+  parts?: 'all' | 'favorites' | 'stats'
 }
 
-export default function ProfileView({ entries, favorites, who, onOpen }: Props) {
+export default function ProfileView({ entries, favorites, who, onOpen, parts = 'all' }: Props) {
   const me = who === 'me'
+  // (ces blocs se choisissent à la manette pour faire défiler la page jusqu'à eux ; sur notre carte du plein écran,
+  // toujours visible, ce serait un arrêt pour rien)
+  const stop = parts === 'stats' ? undefined : 0
   const favoriteCards = favorites
     .map((key) => entries.find((e) => e.key === key))
     .filter((card): card is CarnetCard => !!card)
@@ -32,6 +39,7 @@ export default function ProfileView({ entries, favorites, who, onOpen }: Props) 
 
   return (
     <div className="cn-profile">
+      {parts !== 'stats' && (
       <section>
         <p className="cn-label">{me ? 'Mes jeux de chevet' : `Les jeux de chevet de ${who}`}</p>
         <div className="cn-favorites">
@@ -54,8 +62,11 @@ export default function ProfileView({ entries, favorites, who, onOpen }: Props) 
           <p className="cn-hint">Un coup de cœur y va tout seul ; ou choisis-le dans la fiche du jeu (« Mettre dans mes jeux de chevet »).</p>
         )}
       </section>
+      )}
 
-      <section className="cn-numbers" tabIndex={0} aria-label="Mes chiffres">
+      {parts !== 'favorites' && (
+      <>
+      <section className="cn-numbers" tabIndex={stop} aria-label="Mes chiffres">
         <div className="cn-number">
           <strong>{rated.length}</strong>
           <span>{rated.length > 1 ? 'jeux notés' : 'jeu noté'}</span>
@@ -82,7 +93,7 @@ export default function ProfileView({ entries, favorites, who, onOpen }: Props) 
 
       <section
         className="cn-histogram-box"
-        tabIndex={0}
+        tabIndex={stop}
         aria-label={`Répartition des notes : ${plural(rated.length, 'note')}${average ? `, ${ratingNumber(Math.round(average))} de moyenne` : ''}`}
       >
         <p className="cn-label">{me ? 'Mes notes' : 'Ses notes'}</p>
@@ -107,7 +118,7 @@ export default function ProfileView({ entries, favorites, who, onOpen }: Props) 
       </section>
 
       {topMoods.length > 0 && (
-        <section className="cn-top-moods" tabIndex={0} aria-label="Humeurs préférées">
+        <section className="cn-top-moods" tabIndex={stop} aria-label="Humeurs préférées">
           <p className="cn-label">{me ? 'Mes humeurs de joueur' : 'Ses humeurs de joueur'}</p>
           <div className="cn-chips">
             {topMoods.map(([mood, count], index) => (
@@ -117,6 +128,8 @@ export default function ProfileView({ entries, favorites, who, onOpen }: Props) 
             ))}
           </div>
         </section>
+      )}
+      </>
       )}
     </div>
   )

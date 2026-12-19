@@ -18,8 +18,8 @@ export type NavAction =
   | 'prevLibrary' // Maj+Tab / bouton LB (L1) : bibliothèque précédente (voir shared/libraries.ts)
   | 'nextLibrary' // Tab / bouton RB (R1) : bibliothèque suivante
   | 'zoom' // touche Z : mur de jaquettes (vue d'ensemble) ↔ carrousel
-  | 'zoomOut' // gâchette LT (L2) : dézoomer, vers le mur de jaquettes
-  | 'zoomIn' // gâchette RT (R2) : rezoomer, retour au carrousel
+  | 'pagePrev' // gâchette LT (L2) / Ctrl+← : page de gauche du hub (Carnet ← Jeux → Magasin, voir pages/hubPages.ts)
+  | 'pageNext' // gâchette RT (R2) / Ctrl+→ : page de droite du hub
   | 'prevLetter' // stick droit vers le haut : lettre précédente (mur de jaquettes)
   | 'nextLetter' // stick droit vers le bas : lettre suivante (mur de jaquettes)
   | 'letter' // une lettre ou un chiffre tapé au clavier (mur de jaquettes : aller à cette lettre)

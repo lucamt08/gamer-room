@@ -47,7 +47,7 @@ export interface StoreItem {
   visible?: boolean
   store_url_path?: string
   content_descriptorids?: number[]
-  assets?: { asset_url_format?: string; header?: string; main_capsule?: string }
+  assets?: { asset_url_format?: string; header?: string; main_capsule?: string; library_hero?: string }
   release?: {
     steam_release_date?: number
     is_coming_soon?: boolean
@@ -107,6 +107,9 @@ export function toNewsGame(item: StoreItem): NewsGame | null {
   if (item.content_descriptorids?.some((id) => ADULT_DESCRIPTORS.includes(id))) return null
   const file = item.assets?.header ?? item.assets?.main_capsule
   const image = file && item.assets?.asset_url_format ? ASSETS + item.assets.asset_url_format.replace('${FILENAME}', file) : null
+  // (la très grande image, sans titre dessus : le fond de la page Magasin, pages/ShopPage.tsx)
+  const heroFile = item.assets?.library_hero
+  const hero = heroFile && item.assets?.asset_url_format ? ASSETS + item.assets.asset_url_format.replace('${FILENAME}', heroFile) : null
   const offer = item.best_purchase_option
   const discount = offer?.discount_pct ?? 0
   const end = offer?.active_discounts?.[0]?.discount_end_date
@@ -115,6 +118,7 @@ export function toNewsGame(item: StoreItem): NewsGame | null {
     id: `steam-${item.appid}`,
     name: item.name,
     image,
+    hero,
     url: `https://store.steampowered.com/${item.store_url_path ?? `app/${item.appid}`}`,
     steamAppId: item.appid,
     discountPercent: discount,

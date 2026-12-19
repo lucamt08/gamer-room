@@ -43,10 +43,11 @@ Un coup de stick vers le bas et le carrousel **remonte** en petit en haut de l'�
 | **Jeu en cours** | Seulement pendant une partie (hub ouvert avec le bouton Xbox / PS) : Reprendre, Forcer la fermeture |
 | **Le jeu choisi** (son nom) | Sa fiche (sa jaquette : succès, extraits, actus), **Mon avis** (sa note dans le [carnet](./carnet.md), ou « Noter ce jeu »), Modifier, Jaquette |
 | **Nouveautés** | Trois tiroirs, **Jeux gratuits** (Epic), **Actus**, **Promos Steam**, puis « Toutes les nouveautés » |
-| **Magasin** | Deux tiroirs, **Meilleurs prix du moment** et **Clés en promo** (une carte = la fiche du jeu et où l'acheter), puis « Tout le magasin », voir [Magasin](./magasin.md) |
-| **Carnet** | Mon carnet, Fil des amis (avec le nombre de nouveautés), Journal, À jouer : les 4 onglets du [Carnet de jeux](./carnet.md) |
 | **Bibliothèques** | Une tuile par bibliothèque, avec ses 3 premières jaquettes en éventail (Tous les jeux, Installés, Steam…), puis le tiroir **Ajouter des jeux** (Jeux de ce PC, Ajouter un jeu (.exe), Gérer la bibliothèque) |
 | **Musique** | Le **Lecteur** (ce qui joue, playlists, Spotify et Apple Music sur le web, voir [Musique et vocal](./musique-et-vocal.md)), le tiroir **Mes applis** (Spotify, Deezer, Apple Music, Discord…), les Radios, YouTube Music |
+
+Le **Magasin** et le **Carnet de jeux** ne sont plus des étages (19/12/2026) : ils ont chacun leur page en plein
+écran, à côté des jeux, à une gâchette du carrousel. Voir [Les pages du hub](./pages-du-hub.md).
 
 - **L'étage choisi** est au milieu de l'écran. **Celui du dessous se devine**, plus petit et plus pâle : on sait
   qu'il y a encore quelque chose plus bas (c'est la « profondeur »). Ceux du dessus s'effacent.
@@ -124,8 +125,8 @@ En haut à droite, dans la barre du haut, cinq cases : **Rechercher · Amis · S
 
 Le bouton Menu ☰ mène directement au premier étage (pendant une partie, « Jeu en cours » ; sinon le jeu choisi).
 La fiche du jeu s'ouvre aussi depuis l'étage du jeu (tuile « Fiche du jeu »), en plus du bouton View.
-LB / RB (bibliothèques), Rechercher (`Ctrl+F`, L3) et LT / RT (vue d'ensemble) marchent aussi depuis les étages et le
-bandeau.
+LB / RB (bibliothèques), Rechercher (`Ctrl+F`, L3) et LT / RT (les [pages](./pages-du-hub.md) Carnet et Magasin)
+marchent aussi depuis les étages et le bandeau.
 
 ## Comment ça marche
 
@@ -250,4 +251,5 @@ bandeau.
 - Garder l'étage où l'on était d'une ouverture du hub à l'autre.
 
 Pourquoi des étages plutôt qu'un menu en liste : [décision 0032](../decisions/0032-hub-en-etages.md). Pourquoi la
-croix, le bandeau et les tiroirs : [décision 0035](../decisions/0035-hub-en-croix.md).
+croix, le bandeau et les tiroirs : [décision 0035](../decisions/0035-hub-en-croix.md). Pourquoi le Magasin et le
+Carnet en sont sortis : [décision 0043](../decisions/0043-magasin-et-carnet-en-pages.md).

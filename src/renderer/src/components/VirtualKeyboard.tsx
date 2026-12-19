@@ -184,10 +184,10 @@ export default function VirtualKeyboard() {
       case 'edit': // Y : espace
         typeText(' ')
         break
-      case 'zoomIn': // RT : majuscule
+      case 'pageNext': // RT : majuscule
         press({ label: '⇧', action: 'shift', width: 1 })
         break
-      case 'zoomOut': // LT : symboles et accents
+      case 'pagePrev': // LT : symboles et accents
         setPage(page === 'letters' ? 'symbols' : 'letters')
         break
       case 'prevLibrary': // LB

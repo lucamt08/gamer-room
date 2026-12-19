@@ -10,26 +10,23 @@
 // A sur une carte ouvre la FICHE du jeu (ShopGameView.tsx) dans cette fenêtre : ses infos et tous les endroits où
 // l'acheter, le moins cher d'abord ; A sur l'un d'eux l'ouvre dans le panneau des fenêtres. B revient à la liste
 // (voir `actionRef`, appelé par App.tsx), puis ferme. Le stick droit fait défiler la fenêtre (`scrollWindow`).
-// Les infos viennent du processus principal (main/shop/), gardées 15 min.
-import { forwardRef, useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
-import type { Game, ShopGame, ShopGamePage, ShopHome, ShopOffer } from '@shared/types'
-import { gameKey } from '@shared/duplicates'
+// Les infos viennent du processus principal (main/shop/), gardées 15 min (useShop.ts).
+// Dans la DA principale, le Magasin est une PAGE en plein écran (pages/ShopPage.tsx) : cette fenêtre sert aux DA de
+// test. Les deux partagent leurs données (useShop.ts) et la manette dans la fiche (shopSheetNav.ts).
+import { forwardRef, useEffect, useRef, useState, type MutableRefObject } from 'react'
+import type { Game, ShopGame } from '@shared/types'
 import type { NavAction } from '../input/actions'
 import Modal from './Modal'
 import ShopGameView from './ShopGameView'
 import { ShopCard } from './ShopCards'
 import { timeAgo } from './NewsCards'
 import { focusElement } from '../input/focusNav'
+import { useShop } from './useShop'
+import { SCROLL_STEP, focusSheetStart, shopSheetNav, useStepScroll } from './shopSheetNav'
 import './shop.css'
 
-/** Attente après la dernière lettre tapée avant de chercher (ms) */
-const SEARCH_DELAY = 450
 /** Onglet de la recherche (il n'apparaît que quand on cherche) */
 const SEARCH_TAB = 'search'
-/** Stick droit (et Haut / Bas sur le texte de la fiche) : la fenêtre défile de ce nombre de pixels à chaque cran */
-const SCROLL_STEP = 260
-/** Deux crans plus proches que ça (ms) s'additionnent (le défilement doux du précédent n'est pas encore fini) */
-const SCROLL_CHAIN_MS = 450
 
 interface Props {
   onClose: () => void
@@ -47,81 +44,18 @@ interface Props {
 }
 
 const ShopPanel = forwardRef<HTMLDivElement, Props>(function ShopPanel({ onClose, actionRef, library, openFirst, onMessage }, ref) {
-  const [home, setHome] = useState<ShopHome | null>(null)
-  const [loading, setLoading] = useState(true)
+  const shop = useShop(library, onMessage)
+  const { home, loading, load, query, setQuery, results, searching, searchMode, open, closeGame, owned, buy } = shop
   const [tab, setTab] = useState('best')
-  const [query, setQuery] = useState('')
-  /** Résultats de la recherche (null : pas de recherche en cours) */
-  const [results, setResults] = useState<ShopGame[] | null>(null)
-  const [searching, setSearching] = useState(false)
-  /** Fiche ouverte : la carte, puis la fiche complète quand elle arrive */
-  const [open, setOpen] = useState<{ card: ShopGame; page: ShopGamePage | null; failed: boolean } | null>(null)
   /** Carte ouverte en dernier : on y revient en fermant la fiche */
   const lastCard = useRef<string | null>(null)
   const bodyRef = useRef<HTMLDivElement>(null)
   const pageRef = useRef<HTMLDivElement>(null)
-  /** Numéro de la fiche demandée (une réponse en retard d'une fiche déjà fermée est ignorée) */
-  const pageRequest = useRef(0)
 
-  // Les jeux déjà dans la bibliothèque : par numéro Steam, et par nom (jeux Epic, GOG…)
-  const owned = useMemo(() => {
-    const names = new Set<string>()
-    const steamIds = new Set<number>()
-    for (const game of library) {
-      names.add(gameKey(game.name))
-      if (game.steamAppId) steamIds.add(game.steamAppId)
-    }
-    return (game: { name: string; steamAppId?: number | null }): boolean =>
-      (!!game.steamAppId && steamIds.has(game.steamAppId)) || names.has(gameKey(game.name))
-  }, [library])
-
-  const load = useCallback((refresh: boolean): void => {
-    setLoading(true)
-    window.api
-      .shopHome(refresh)
-      .then(setHome)
-      .catch(() => setHome(null))
-      .finally(() => setLoading(false))
-  }, [])
-  useEffect(() => load(false), [load])
-
-  // Recherche : un peu après la dernière lettre (pas à chaque lettre)
-  useEffect(() => {
-    const text = query.trim()
-    if (text.length < 2) {
-      setResults(null)
-      setSearching(false)
-      return
-    }
-    setSearching(true)
-    let stale = false
-    const timer = setTimeout(() => {
-      window.api
-        .shopSearch(text)
-        .then((games) => !stale && setResults(games))
-        .catch(() => !stale && setResults([]))
-        .finally(() => !stale && setSearching(false))
-    }, SEARCH_DELAY)
-    return () => {
-      stale = true
-      clearTimeout(timer)
-    }
-  }, [query])
-
-  const openGame = useCallback((card: ShopGame): void => {
+  const openGame = (card: ShopGame): void => {
     lastCard.current = card.id
-    const request = ++pageRequest.current
-    setOpen({ card, page: null, failed: false })
-    window.api
-      .shopPage({ name: card.name, steamAppId: card.steamAppId, gogId: card.gogId, image: card.image })
-      .then((page) => request === pageRequest.current && setOpen({ card, page, failed: false }))
-      .catch(() => request === pageRequest.current && setOpen({ card, page: null, failed: true }))
-  }, [])
-
-  const closeGame = useCallback((): void => {
-    pageRequest.current++
-    setOpen(null)
-  }, [])
+    shop.openGame(card)
+  }
 
   // Carte choisie sur l'accueil : sa fiche s'ouvre tout de suite (une seule fois)
   useEffect(() => {
@@ -136,12 +70,7 @@ const ShopPanel = forwardRef<HTMLDivElement, Props>(function ShopPanel({ onClose
     const scroller = bodyRef.current?.closest('.modal-body')
     if (open) {
       scroller?.scrollTo({ top: 0 })
-      const back = pageRef.current?.querySelector<HTMLElement>('.shop-back')
-      const firstOffer =
-        pageRef.current?.querySelector<HTMLElement>('.shop-offer-best') ?? pageRef.current?.querySelector<HTMLElement>('.shop-offer')
-      const focused = document.activeElement
-      const free = !focused || focused === document.body || focused === back || !pageRef.current?.contains(focused)
-      if (free) focusElement(firstOffer ?? back ?? pageRef.current!)
+      focusSheetStart(pageRef.current)
       return
     }
     if (!lastCard.current) return
@@ -150,22 +79,8 @@ const ShopPanel = forwardRef<HTMLDivElement, Props>(function ShopPanel({ onClose
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [!!open, offersReady])
 
-  /**
-   * Fait défiler la fenêtre de `step` pixels, en douceur. Renvoie false si elle ne peut pas aller plus loin.
-   * (Les crans rapprochés s'additionnent : sinon chaque cran repartait de la position du défilement en cours.)
-   */
-  const scrollTarget = useRef({ top: 0, at: 0 })
-  const scrollWindow = (step: number): boolean => {
-    const scroller = bodyRef.current?.closest<HTMLElement>('.modal-body')
-    if (!scroller) return false
-    const chained = Date.now() - scrollTarget.current.at < SCROLL_CHAIN_MS
-    const from = chained ? scrollTarget.current.top : scroller.scrollTop
-    const top = Math.max(0, Math.min(scroller.scrollHeight - scroller.clientHeight, from + step))
-    if (Math.abs(top - from) < 1) return false
-    scrollTarget.current = { top, at: Date.now() }
-    scroller.scrollTo({ top, behavior: 'smooth' })
-    return true
-  }
+  /** Fait défiler la fenêtre de `step` pixels, en douceur (false : elle ne peut pas aller plus loin). */
+  const scrollWindow = useStepScroll(() => bodyRef.current?.closest<HTMLElement>('.modal-body'))
   /** Dernière offre choisie avant d'aller lire la fiche (Gauche y revient) */
   const lastOffer = useRef<HTMLElement | null>(null)
 
@@ -177,39 +92,7 @@ const ShopPanel = forwardRef<HTMLDivElement, Props>(function ShopPanel({ onClose
         scrollWindow(action === 'nextLetter' ? SCROLL_STEP : -SCROLL_STEP)
         return true
       }
-      const focused = document.activeElement instanceof HTMLElement ? document.activeElement : null
-      if (open && focused) {
-        const onAbout = focused.classList.contains('shop-about')
-        const onOffer = focused.classList.contains('shop-offer')
-        // Sur le texte de la fiche : Haut / Bas le font défiler (tout en haut, Haut remonte au bouton Retour)
-        if (onAbout && (action === 'down' || action === 'up')) {
-          if (scrollWindow(action === 'down' ? SCROLL_STEP : -SCROLL_STEP) || action === 'down') return true
-        }
-        // Gauche depuis le texte : retour à l'offre d'où l'on venait
-        if (onAbout && action === 'left' && lastOffer.current?.isConnected) {
-          focusElement(lastOffer.current)
-          return true
-        }
-        // Sur une offre : Droite va au texte (on retient l'offre) ; Gauche ne mène nulle part (pas d'offre à gauche)
-        if (onOffer && action === 'right') lastOffer.current = focused
-        if (onOffer && action === 'left') return true
-        // Haut / Bas passent d'une offre à l'autre, dans l'ordre de la liste. (La navigation « à l'écran » prenait
-        // parfois le grand bloc de texte d'à côté : il est à la fois au-dessus et en dessous des offres du milieu.)
-        // Tout en haut : le bouton Retour ; tout en bas : la fenêtre défile pour montrer la fin.
-        const offers = [...(pageRef.current?.querySelectorAll<HTMLElement>('.shop-offer') ?? [])]
-        const back = pageRef.current?.querySelector<HTMLElement>('.shop-back')
-        if (onOffer && (action === 'up' || action === 'down')) {
-          const next = offers[offers.indexOf(focused) + (action === 'down' ? 1 : -1)] ?? (action === 'up' ? back : null)
-          if (next) focusElement(next)
-          else scrollWindow(SCROLL_STEP)
-          return true
-        }
-        // Bouton Retour : Bas va à la première offre
-        if (focused === back && action === 'down' && offers[0]) {
-          focusElement(offers[0])
-          return true
-        }
-      }
+      if (open && shopSheetNav(action, pageRef.current, scrollWindow, lastOffer)) return true
       if (action !== 'back') return false
       if (open) {
         closeGame()
@@ -226,12 +109,6 @@ const ShopPanel = forwardRef<HTMLDivElement, Props>(function ShopPanel({ onClose
     }
   }, [actionRef, open, query, closeGame])
 
-  const buy = (offer: ShopOffer): void => {
-    void window.api.shopBuy(offer.id).then((ok) => {
-      if (!ok) onMessage('Cette offre est trop ancienne : rouvre la fiche du jeu pour voir les prix à jour.')
-    })
-  }
-
   const showTab = (id: string): void => {
     setTab(id)
     if (query) setQuery('')
@@ -246,7 +123,6 @@ const ShopPanel = forwardRef<HTMLDivElement, Props>(function ShopPanel({ onClose
   )
 
   const noInternet = 'Rien à afficher pour le moment (pas d’Internet, ou les magasins ne répondent pas). Réessaie avec « Actualiser ».'
-  const searchMode = query.trim().length >= 2
   const current = home?.tabs.find((t) => t.id === tab) ?? home?.tabs[0]
 
   const content = () => {

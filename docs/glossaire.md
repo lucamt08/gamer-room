@@ -109,6 +109,12 @@ le bas fait remonter le carrousel et les montre. Ils remplacent l'ancien **menu 
 la gauche avec le bouton Menu ☰). Voir [Les étages et le bandeau du hub](./fonctionnalites/etages-du-hub.md).
 *Code : [floors/](../src/renderer/src/floors/HubFloors.tsx)*
 
+### Pages du hub
+Les trois grands écrans posés côte à côte dans la DA principale : Carnet à gauche, Jeux (le carrousel) au milieu,
+Magasin à droite. Les gâchettes (LT / RT) font glisser de l'un à l'autre. Voir
+[Les pages du hub](./fonctionnalites/pages-du-hub.md).
+*Code : [pages/](../src/renderer/src/pages/hubPages.ts)*
+
 ### Bandeau du hub
 La rangée de cases en haut à droite du hub : Rechercher, Amis, Son, Paramètres, Plein écran. Stick vers le haut depuis
 le carrousel : il s'allume, et le tiroir de la case choisie se déroule dessous. Avec les étages en bas, il fait du hub

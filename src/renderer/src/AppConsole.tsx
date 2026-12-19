@@ -755,7 +755,7 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
         setModal({ kind: 'settings' })
         break
       case 'back':
-      case 'zoomIn':
+      case 'pageNext': // (RT : retour à l'accueil, comme avant les pages du hub de la DA principale)
         backToHome()
         break
     }
@@ -770,7 +770,7 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
       return
     }
     // LT : la page « Tous les jeux », directement
-    if (action === 'zoomOut' || action === 'zoom') {
+    if (action === 'pagePrev' || action === 'zoom') {
       openLibraryPage(libraryIndex)
       return
     }

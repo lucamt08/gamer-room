@@ -12,7 +12,10 @@ trophées, badges, pioche un jeu, hasard, à noter, partage, Nostr, morceaux, ve
 [carnet.ts (main)](../../src/main/carnet/carnet.ts) ·
 [friends.ts](../../src/main/social/friends.ts) (la version du carnet dans la présence, les messages `carnet-…`) ·
 [ipc.ts](../../src/main/ipc.ts) · [preload/index.ts](../../src/preload/index.ts) · [ipc.ts (shared)](../../src/shared/ipc.ts) ·
-[CarnetPanel.tsx](../../src/renderer/src/carnet/CarnetPanel.tsx) ·
+[CarnetPage.tsx](../../src/renderer/src/pages/CarnetPage.tsx) (la page en plein écran, DA principale) ·
+[CarnetPanel.tsx](../../src/renderer/src/carnet/CarnetPanel.tsx) (la fenêtre, autres DA) ·
+[useCarnetBook.ts](../../src/renderer/src/carnet/useCarnetBook.ts) ·
+[CarnetSheets.tsx](../../src/renderer/src/carnet/CarnetSheets.tsx) ·
 [ProfileTab.tsx](../../src/renderer/src/carnet/ProfileTab.tsx) ·
 [ProfileView.tsx](../../src/renderer/src/carnet/ProfileView.tsx) ·
 [DiaryTab.tsx](../../src/renderer/src/carnet/DiaryTab.tsx) ·
@@ -29,7 +32,7 @@ trophées, badges, pioche un jeu, hasard, à noter, partage, Nostr, morceaux, ve
 [carnet.css](../../src/renderer/src/carnet/carnet.css) ·
 [App.tsx](../../src/renderer/src/App.tsx) · [AppConsole.tsx](../../src/renderer/src/AppConsole.tsx) (la fenêtre du carnet) ·
 [sections.ts](../../src/renderer/src/home/sections.ts) (la section « Carnet ») ·
-[floorList.ts](../../src/renderer/src/floors/floorList.ts) (l'étage Carnet, la tuile « Mon avis ») ·
+[floorList.ts](../../src/renderer/src/floors/floorList.ts) (la tuile « Mon avis ») ·
 [bandList.ts](../../src/renderer/src/floors/bandList.ts) (« Leurs avis » dans le tiroir Amis) ·
 [dockItems.ts](../../src/renderer/src/pop/dockItems.ts) (Pop) ·
 [GameDetails.tsx](../../src/renderer/src/components/GameDetails.tsx) (ta note et celle des amis dans la fiche) ·
@@ -44,12 +47,14 @@ pensé, on garde un journal de ce qu'on a joué, et on voit ce que notent ses am
 
 ### Où ça se trouve
 
-- **DA principale** : un étage **Carnet** sous le carrousel (stick vers le bas ou bouton Menu ☰), avec 4 tuiles :
-  Mon carnet, Fil des amis, Journal, À jouer. L'étage du jeu choisi a une tuile **« Mon avis »** (une étoile), qui
-  ouvre directement la fiche du jeu ; si on l'a déjà noté, la tuile montre la note.
+- **DA principale** : une **page en plein écran**, à gauche des jeux : gâchette **LT** (`Ctrl+←`, ou « Carnet » dans
+  la barre du haut). Notre carte à gauche, les 4 onglets en grand à droite : voir
+  [Les pages du hub](./pages-du-hub.md). Jusqu'au 19/12/2026, c'était un étage sous le carrousel, qui ouvrait une
+  fenêtre. L'étage du jeu choisi garde sa tuile **« Mon avis »** (une étoile), qui mène à cette page, directement
+  sur la fiche du jeu ; si on l'a déjà noté, la tuile montre la note.
 - **Bandeau du haut** : dans le tiroir **Amis**, une tuile **« Leurs avis »** avec le nombre de nouveautés.
-- **DA de test** : une section **Carnet** dans l'accueil (même liste que les étages : `home/sections.ts`), et un bouton
-  « Carnet de jeux » dans la barre d'icônes de Pop.
+- **DA de test** : une **fenêtre**, ouverte par la section **Carnet** de l'accueil (`home/sections.ts`) ou par le
+  bouton « Carnet de jeux » de la barre d'icônes de Pop.
 - **La fiche d'un jeu** (Infos) : un badge « ta note » et la moyenne des notes des amis.
 
 ### Les quatre onglets (LB / RB, ou Page↑ / Page↓)
@@ -109,8 +114,11 @@ pensé, on garde un journal de ce qu'on a joué, et on voit ce que notent ses am
 6. **Les petits messages** (« Luca a noté Hades ★★★★½. », « Luca aime ton avis sur Celeste. ») ne s'affichent que
    si le hub est à l'écran et a la main, et jamais à la toute première réception d'un carnet (sinon des dizaines
    d'un coup).
-7. **L'interface** (`useCarnet.ts`) garde le dernier état reçu du main : la fenêtre, les étages et la fiche du jeu
-   s'affichent tout de suite, et sont prévenus à chaque changement (`carnetState`).
+7. **L'interface** (`useCarnet.ts`) garde le dernier état reçu du main : la page, la fenêtre, les étages et la fiche
+   du jeu s'affichent tout de suite, et sont prévenus à chaque changement (`carnetState`).
+8. **Deux habillages, un seul contenu** : la page (`pages/CarnetPage.tsx`) et la fenêtre (`CarnetPanel.tsx`) se
+   partagent ce qui s'y passe (`useCarnetBook.ts` : l'onglet affiché, la pile d'écrans ouverts, les gestes) et ce
+   qu'on y voit (`CarnetSheets.tsx`). Un changement se vérifie dans les deux.
 
 ## Pièges et choses à savoir
 

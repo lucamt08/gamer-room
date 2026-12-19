@@ -59,6 +59,13 @@ export function useKeyboard(
         if (handler.current('search', event.key) !== false) event.preventDefault()
         return
       }
+      // Ctrl+← / Ctrl+→ : page de gauche / de droite du hub (pages/hubPages.ts), comme LT / RT à la manette.
+      // (Pas dans un champ de texte : Ctrl+flèche y saute d'un mot.)
+      if (event.ctrlKey && !event.altKey && !event.shiftKey && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+        if (isTyping(event.target)) return
+        if (handler.current(event.key === 'ArrowLeft' ? 'pagePrev' : 'pageNext', event.key) !== false) event.preventDefault()
+        return
+      }
       if (event.ctrlKey || event.altKey || event.metaKey) return
       const action = actionFor(event)
       if (!action) return

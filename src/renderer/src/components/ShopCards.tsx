@@ -11,7 +11,7 @@ export function priceLabel(text: string, approximate?: boolean): string {
 }
 
 /** La ligne sous le nom : prix (ou date de sortie, ou « Gratuit jusqu'au… »), puis où. */
-function PriceLine({ game }: { game: ShopGame }) {
+export function PriceLine({ game }: { game: ShopGame }) {
   const now = Date.now()
   // Jeu offert (Epic) : gratuit maintenant ou bientôt
   if (game.discountPercent === 100 && game.price === 'Gratuit') {

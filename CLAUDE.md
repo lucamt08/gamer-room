@@ -56,7 +56,7 @@ src/main/          Processus principal (Node). Un fichier = une responsabilité.
   carnet/            « Carnet de jeux » (façon Letterboxd) : notes, avis, journal (carnetStore.ts) ; copie du carnet de
                      chaque ami, reçue en morceaux par les messages des amis (friendCarnets.ts)
 src/preload/       contextBridge → window.api (fonctions IPC explicites uniquement)
-src/renderer/      Interface React : App.tsx, components/, input/ (clavier + manette), shelf3d/ (étagère three.js), floors/ (le hub en croix : étages sous le carrousel, bandeau en haut), lava/ (fond animé au choix : lampe à lave, bulles, ondes, encre, aurore, cosmos, lucioles), theme/ (palettes)
+src/renderer/      Interface React : App.tsx, components/, input/ (clavier + manette), shelf3d/ (étagère three.js), floors/ (le hub en croix : étages sous le carrousel, bandeau en haut), pages/ (Carnet ← Jeux → Magasin : pages en plein écran, aux gâchettes), lava/ (fond animé au choix : lampe à lave, bulles, ondes, encre, aurore, cosmos, lucioles), theme/ (palettes)
 src/shared/        Types et règles communs au main et à l'interface (types.ts, ipc.ts, launch.ts, libraries.ts…)
 docs/              Doc pour les humains (VitePress) : fonctionnalites/, decisions/ (le « pourquoi »), glossaire.md
 scripts/docs-check.mjs  Pages de docs/ à relire pour des fichiers modifiés
@@ -79,7 +79,8 @@ exposition dans `preload/index.ts` → utilisation via `window.api.xxx()`.
   manette (`pad`, icône `PadGlyph`) et clavier (`keys`) ; seule celle de l'appareil utilisé s'affiche
   (`inputMode.ts`). Jamais de « A », « B », « Croix » écrits en texte. À la manette, le hub est une croix
   (`floors/`) : bandeau en haut (stick vers le haut), étages en bas (stick vers le bas ou bouton Menu ☰),
-  `docs/decisions/0032-…` et `0035-…`.
+  `docs/decisions/0032-…` et `0035-…` ; plus trois pages côte à côte (`pages/` : Carnet ← Jeux → Magasin, gâchettes
+  LT / RT, `docs/decisions/0043-…`).
 - **Couleurs** : jamais en dur. Elles viennent de la palette (`shared/palettes.ts`) via `var(--accent)`,
   `rgba(var(--accent-rgb), …)`, `rgba(var(--glass-rgb), …)`. Fenêtre ou menu = verre (`.glass`), animée par `morph.ts`
   (déjà fait par `Modal.tsx`) : elle monte du bas dans la DA principale, naît de son bouton dans les DA de test
@@ -348,6 +349,13 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   suivant, jamais dans un tiroir (A y entre, `docs/decisions/0035-…`) ; un tiroir montre son contenu dessous dès
   qu'on s'y arrête. A dans le tiroir Son du bandeau change la sortie du son du PC : jamais dans un test automatique. Voile sous les étages :
   à côté de `.hub-floors` (`.hub-floors-veil`), jamais son `::before` (il rétrécit avec le hub : bande claire aux bords).
+- **Pages du hub** (`pages/`, `docs/fonctionnalites/pages-du-hub.md`, `docs/decisions/0043-…`) : Carnet ← Jeux →
+  Magasin, DA principale seulement ; glissement 100 % CSS (`--page-at`, `translate`). Rien ne défile jamais sur le
+  côté : `overflow: clip` sur `#root` (pas sur `.app`, des voiles en dépassent exprès). `pages.css` RECOPIE les
+  listes de transitions de `.shelf-scroll`, `.library-tabs` et `.details` : changer une durée ailleurs = la changer
+  là aussi. Pas de verre dans une page, pas de boîte autour de la page des jeux (le lancement efface chaque enfant
+  de `.app`). Magasin et Carnet : un contenu, deux habillages (page ici, fenêtre dans les DA de test) : tout passe
+  par `useShop.ts` / `shopSheetNav.ts` et `useCarnetBook.ts` / `CarnetSheets.tsx`, à vérifier dans les deux.
 - **Avant-lancement** (`LaunchStage.tsx`, `docs/fonctionnalites/avant-lancement.md`, `docs/decisions/0033-…`) : dans
   l'accueil principal, A / Entrée sur le carrousel l'ouvre, un 2e A lance (pas avant 450 ms ; Entrée répétée ignorée).
   Pendant une partie, A reprend le jeu sans lui. C'est la boîte 3D qui bouge (`ShelfScene.setStaged`) : JAMAIS de

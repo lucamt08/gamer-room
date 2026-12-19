@@ -1,9 +1,11 @@
 // Onglet « Mon profil » du carnet : notre carte (pseudo, partage avec les amis), nos jeux de chevet et nos chiffres
 // (ProfileView.tsx), les amis qui ont aimé nos avis, un souvenir du journal, et les petits trophées du carnet.
+// En plein écran (pages/CarnetPage.tsx, `layout` « page »), notre carte et nos chiffres sont déjà sur le côté : ici,
+// seulement nos jeux de chevet (en grand), puis nos derniers jeux notés.
 import type { CarnetCard, CarnetState } from '@shared/carnet'
 import { starsText } from '@shared/carnet'
 import { applyCarnetState } from './useCarnet'
-import { Avatar } from './Stars'
+import { Avatar, GameCover, Stars } from './Stars'
 import ProfileView from './ProfileView'
 import { carnetBadges } from './carnetBadges'
 import { plural, relativeDay } from './carnetView'
@@ -12,9 +14,12 @@ interface Props {
   state: CarnetState
   myName: string
   onOpen: (card: CarnetCard) => void
+  layout?: 'window' | 'page'
 }
 
 const DAY = 86_400_000
+/** Plein écran : nombre de « derniers jeux notés » montrés */
+const RECENT = 8
 
 /** Un souvenir du journal : il y a un an jour pour jour (à 3 jours près), sinon notre toute première ligne. */
 function memory(state: CarnetState): string | null {
@@ -26,7 +31,15 @@ function memory(state: CarnetState): string | null {
   return null
 }
 
-export default function ProfileTab({ state, myName, onOpen }: Props) {
+export default function ProfileTab({ state, myName, onOpen, layout = 'window' }: Props) {
+  const page = layout === 'page'
+  // (les derniers jeux qu'on a notés ou sur lesquels on a écrit, le plus récent d'abord)
+  const recent = page
+    ? [...state.mine]
+        .filter((entry) => entry.rating || entry.review)
+        .sort((a, b) => b.updatedAt - a.updatedAt)
+        .slice(0, RECENT)
+    : []
   const badges = carnetBadges(state)
   const won = badges.filter((badge) => badge.progress >= badge.goal).length
   const remembered = memory(state)
@@ -34,6 +47,7 @@ export default function ProfileTab({ state, myName, onOpen }: Props) {
 
   return (
     <div className="cn-page-inner">
+      {!page && (
       <section className="cn-me">
         <Avatar name={myName} size={64} />
         <div className="cn-me-text">
@@ -53,8 +67,24 @@ export default function ProfileTab({ state, myName, onOpen }: Props) {
           Mes amis voient mon carnet
         </label>
       </section>
+      )}
 
-      <ProfileView entries={state.mine} favorites={state.favorites} who="me" onOpen={onOpen} />
+      <ProfileView entries={state.mine} favorites={state.favorites} who="me" onOpen={onOpen} parts={page ? 'favorites' : 'all'} />
+
+      {recent.length > 0 && (
+        <section>
+          <p className="cn-label">Mes derniers jeux notés</p>
+          <div className="cnp-recent">
+            {recent.map((card) => (
+              <button key={card.key} className="cn-favorite" onClick={() => onOpen(card)} aria-label={card.name}>
+                <GameCover cover={card.cover} name={card.name} />
+                <span className="cn-favorite-name">{card.name}</span>
+                <Stars rating={card.rating} size={12} />
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
 
       {state.received.length > 0 && (
         <section className="cn-received" tabIndex={0} aria-label="Ils ont aimé tes avis">
