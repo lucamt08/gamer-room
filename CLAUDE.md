@@ -330,7 +330,10 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
 - **Fenêtres qui naissent de leur bouton ou montent du bas** (`morph.ts`, `apparence.md`) : les fenêtres ouvertes = une LISTE, jamais un
   compteur (en développement, StrictMode ouvre chaque fenêtre deux fois : hub resté assombri après la fermeture). Verre
   (`backdrop-filter`) : JAMAIS `opacity` < 1, `filter`, `mask`, `clip-path`, `will-change` sur un de ses PARENTS, ni de
-  long fondu sur lui (fond net visible : « transparent, puis flouté », `apparence.md`).
+  long fondu sur lui (fond net visible : « transparent, puis flouté », `apparence.md`). La barre du haut contient du
+  verre (tiroirs du bandeau) : assombrie par `--hub-dim`, jamais par un `filter` ; ses tiroirs se déroulent en hauteur
+  (grille `0fr` → `1fr`), jamais par `clip-path`. En développement, `theme/glassGuard.ts` écrit « [verre] » dans la
+  console quand un verre ne floute plus.
 - **Paramètres** (`SettingsPanel.tsx`, `parametres.md`, `docs/decisions/0038-…`) : pas de bouton « Enregistrer »,
   chaque changement part seul par `update(morceau)` → `saveSettings(morceau)`, JAMAIS tout l'objet (le main relancerait
   la priorité du bouton Xbox / PS, le suivi hors appli, les jaquettes). Nouveau réglage = une ligne `SettingsItem`

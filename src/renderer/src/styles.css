@@ -4090,8 +4090,19 @@ html.vkb-open .modal {
 
 /* ---------- Fenêtres qui naissent de leur bouton (components/morph.ts) ---------- */
 
-/* Tant qu'une fenêtre est ouverte, le hub recule un peu et s'assombrit derrière (profondeur, comme sur iPhone) */
-.topbar,
+/* Tant qu'une fenêtre est ouverte, le hub recule un peu et s'assombrit derrière (profondeur, comme sur iPhone).
+   Assombri par un filter… mais JAMAIS sur un PARENT d'un verre : le verre ne pourrait plus flouter ce qu'il y a
+   derrière lui (theme/glassGuard.ts). La barre du haut contient les tiroirs du bandeau (du verre) : avec un filter
+   sur elle, en revenant des Paramètres, le tiroir était « transparent, puis flouté » le temps que l'assombrissement
+   s'en aille. Elle ne fait donc que TRANSMETTRE l'assombrissement (--hub-dim, qui glisse de 1 à 0,75) : ce sont ses
+   morceaux qui l'appliquent (les cases du bandeau, et le tiroir lui-même : un filter sur le verre LUI-MÊME ne
+   l'empêche pas de flouter, il assombrit le tout). */
+@property --hub-dim {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 1;
+}
+
 .library-tabs,
 .shelf-scroll,
 .details {
@@ -4099,13 +4110,31 @@ html.vkb-open .modal {
     transform 0.6s var(--ease-soft),
     filter 0.6s var(--ease-soft);
 }
+.topbar {
+  transition:
+    transform 0.6s var(--ease-soft),
+    --hub-dim 0.6s var(--ease-soft);
+}
 
 html.window-open .topbar,
 html.window-open .library-tabs,
 html.window-open .shelf-scroll,
 html.window-open .details {
   transform: scale(0.97);
+}
+html.window-open .library-tabs,
+html.window-open .shelf-scroll,
+html.window-open .details {
   filter: brightness(0.75) saturate(0.9);
+}
+html.window-open .topbar {
+  --hub-dim: 0.75;
+}
+/* (saturate : de 1 à 0,9 en même temps que la luminosité va de 1 à 0,75) */
+.topbar > :not(.hub-band),
+.band-pill,
+.band-drawer {
+  filter: brightness(var(--hub-dim)) saturate(calc(0.6 + 0.4 * var(--hub-dim)));
 }
 
 /* Copie inerte d'une fenêtre qui se referme (elle joue l'animation de retour, puis disparaît) */

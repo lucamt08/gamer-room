@@ -220,6 +220,10 @@ marchent aussi depuis les étages et le bandeau.
 - **Le tiroir du bandeau passe devant les onglets des bibliothèques** : ils sont juste sous la barre du haut et plus
   loin dans la page, ils le recouvraient. La barre du haut monte d'un cran quand un tiroir est ouvert
   (`.topbar:has(.band-slot.is-open)`, band.css).
+- **Un tiroir du bandeau se déroule en grandissant** (sa vraie hauteur, une grille de `0fr` à `1fr`), jamais avec une
+  découpe (`clip-path`) ni en fondu : c'est du verre, et il doit flouter dès son premier pixel. Quand on passe à une
+  autre case, l'ancien tiroir disparaît d'un coup et seul le nouveau se déroule (sinon, en passant vite, plusieurs
+  tiroirs à moitié roulés s'empilaient). L'histoire : [Apparence](./apparence.md), « Un verre ne floute que si… ».
 - **Les tiroirs du bandeau s'alignent sur le bord DROIT de leur case** : le bandeau est à droite de l'écran, un tiroir
   aligné à gauche sortait de l'écran.
 - ⚠️ **A dans le tiroir « Son » change la sortie du son de TOUT le PC** (comme le menu Son). Un test automatique ne
