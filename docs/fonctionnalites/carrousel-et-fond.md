@@ -77,6 +77,32 @@ haut, à gauche ou au milieu. À gauche, le jeu choisi est le premier : ceux d'a
 est **continu** : pendant un défilement, une carte glisse d'une place à l'autre sans saut. Les étages, le mur de
 jaquettes et l'avant-lancement marchent à toutes les places.
 
+La hauteur de la carte du jeu choisi est écrite à **deux endroits qui doivent rester égaux** : `freeCardHeight`
+(`carouselLayout.ts`, pour dessiner les cartes) et `--free-card-h` (`carouselPlaces.css`, pour poser les infos du jeu
+juste à côté). En 3D : 38 % de la hauteur de l'écran en bas, 30 % en haut ; à plat : 31 % et 24 %.
+
+### Les étages, à toutes les places
+
+Quand on descend dans les [étages](./etages-du-hub.md), le carrousel remonte en petit en haut de l'écran et ses cartes
+se replient. Aux autres places que celle du début, trois choses changent :
+
+- **Les cartes repliées forment un paquet serré** derrière la carte choisie (`FOLD_REACH`, `FOLD_DEPTH_POSED`,
+  `FOLD_STACK` dans `ShelfScene.ts`). Une rangée à plat fait toute la largeur de l'écran : seulement rapprochée du
+  centre, comme dans le carrousel du début, elle restait une longue bande de cartes entassées. Plus une carte est
+  loin, plus elle se rapproche, et l'ordre des cartes ne change jamais.
+- **Une carte qui recule ne part pas vers le milieu de l'écran.** En perspective, tout ce qui recule glisse vers le
+  point de fuite (le milieu). Carrousel dans un coin : la carte partait vers le milieu pendant que le repli la tirait
+  vers la carte choisie, d'où un trajet en zigzag. Elle est repoussée d'autant : à l'écran, elle ne bouge que par le
+  repli. La lueur derrière la carte choisie est recalée de la même façon (sinon, tache claire d'un seul côté).
+- **Les infos du jeu attendent leur place** à la remontée (classe `floors-leaving`, posée 0,7 s sur `.app` par
+  `App.tsx`) : carrousel en bas, il redescend en passant PAR elles ; carrousel en haut, elles sont là où les tuiles de
+  l'étage finissent de s'effacer.
+
+Autre différence avec le carrousel du début : les cartes de côté sont **côte à côte, toutes lisibles**. Leur voile ne
+grandit donc presque pas avec la distance (`FAR_SHADE_POSED`), sinon les dernières étaient grises. Et la brume colorée
+sur les cartes de côté n'existe que **devant la lave** (`hazeShare`) : devant une image du jeu, elle prenait la
+couleur de l'image, et sur une image claire un voile blanc délavait les jaquettes.
+
 ### L'image du jeu en fond
 
 `HubBackdrop.tsx` empile les images : chaque nouvelle image arrive **au-dessus** de l'ancienne, en fondu, et celles
@@ -140,6 +166,16 @@ seule fois.
   à s'effacer : sinon on verrait une lave figée.
 - Une fenêtre d'essai qui n'a pas la main (pilotée par le protocole DevTools) a sa lave en pause : c'est voulu (le hub
   ne dessine que s'il est devant). Pour une photo, émuler le focus (`Emulation.setFocusEmulationEnabled`).
+- ⚠️ **Le point autour duquel le carrousel rapetisse** (`transform-origin` de `.shelf-scroll`, `carouselPlaces.css`)
+  est posé **tout le temps**, pas seulement pendant les étages. Avant (19/12/2026), il n'était posé que pendant les
+  étages : à la remontée, il revenait d'un coup en haut au milieu de l'écran, et le carrousel, encore petit, **sautait
+  tout en haut** avant de redescendre à sa place.
+- **La classe `floors-leaving` est calculée pendant le rendu**, pas dans un effet (`App.tsx`) : elle doit être là à la
+  MÊME image que le retour au carrousel, sinon la transition des infos du jeu est déjà partie sans son attente.
+- **Le dépli des cartes part de l'arrêt** (`FOLD_OUT` avec `SETTLE`) : les cartes repliées sont à l'écran, et avec la
+  courbe des cartes qui reviennent de HORS de l'écran (`RETURN_EASE`) elles repartaient d'un coup à pleine vitesse.
+- **En bas à gauche, le logo du jeu rétrécit sur un petit écran** : les infos sont au-dessus du carrousel, elles
+  doivent rester sous les onglets des bibliothèques.
 - La maquette qui a servi à choisir est dans `maquettes/carrousel-fond`.
 
 ## Pour aller plus loin

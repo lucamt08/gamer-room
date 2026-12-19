@@ -78,8 +78,24 @@ const PREPARE_GAP_MS = 40
  */
 const HAZE_AMOUNT = 0.7
 const HAZE_DARK = 0.45
+/**
+ * Sans brume (une image du jeu est derrière le carrousel, pas la lave) : la part du voile qui assombrit la carte.
+ * La brume prenait la couleur de l'image : sur une image claire, un voile blanc délavait les jaquettes de côté.
+ */
+const VEIL_DARK_NO_HAZE = 0.85
+/**
+ * Voile le plus fort d'une carte loin du jeu choisi. Carrousel du début : les cartes du fond s'empilent et se
+ * fondent dans la lave (0,6). Autres dispositions (carouselLayout.ts) : les cartes sont côte à côte, toutes
+ * lisibles ; un voile qui grandit avec la distance rendait les dernières grises.
+ */
+const FAR_SHADE = 0.6
+const FAR_SHADE_POSED = 0.22
+/** Carrousel du début devant une image du jeu : sans brume, un voile de 0,6 rendait les cartes du fond toutes noires. */
+const FAR_SHADE_NO_HAZE = 0.3
 /** Force de l'ancienne lueur (image floue de la jaquette) quand c'est la lave qui fait la lueur : un léger renfort. */
 const AMBIENT_WITH_LAVA = 0.3
+/** Cette lueur est posée derrière la carte, à cette distance (px). */
+const AMBIENT_BACK = 60
 /** Flottement de la carte du centre (px) et légère ondulation des autres, au rythme de la lave. */
 const FLOAT_HEIGHT = 7
 const FLOAT_DRIFT = 3
@@ -203,11 +219,23 @@ function waveDone(wave: Wave, now: number): boolean {
 // comme un jeu de cartes qu'on rassemble, l'une après l'autre en partant du centre ; au retour, elles se
 // redéploient en glissant jusqu'à leur place (sans rebond). Le repli part de l'arrêt en douceur (SETTLE) : avec
 // SMOOTH, qui démarre à pleine vitesse, les premières cartes « sautaient » derrière celle du centre (16/12/2026).
+// Le dépli aussi part de l'arrêt (SETTLE) : les cartes repliées sont à l'écran, et avec RETURN_EASE (fait pour des
+// cartes qui reviennent de HORS de l'écran) elles repartaient d'un coup à pleine vitesse (19/12/2026).
 const FOLD_IN = { cardMs: 720, staggerMs: 50, maxRank: 4, ease: SETTLE }
-const FOLD_OUT = { cardMs: 760, staggerMs: 45, maxRank: 6, ease: RETURN_EASE }
+const FOLD_OUT = { cardMs: 800, staggerMs: 40, maxRank: 6, ease: SETTLE }
 /** Repliées : les cartes de côté se rapprochent du centre (part de leur écart), reculent et tournent un peu plus. */
 const FOLD_GATHER = 0.6
 const FOLD_DEPTH = 110
+/**
+ * Autres dispositions que le carrousel du début (carouselLayout.ts) : les cartes repliées forment un PAQUET serré
+ * derrière la carte choisie. Elles ne dépassent pas de plus de `FOLD_REACH` largeurs de carte (une rangée à plat
+ * fait toute la largeur de l'écran : rapprochée de 60 % seulement, elle restait une longue bande de cartes
+ * entassées). Elles reculent moins (`FOLD_DEPTH_POSED`), chacune un peu plus que la précédente (`FOLD_STACK`) :
+ * la plus proche reste devant.
+ */
+const FOLD_REACH = 1.1
+const FOLD_DEPTH_POSED = 60
+const FOLD_STACK = 7
 const FOLD_TURN = 0.45
 const FOLD_SINK = 14
 /** La carte du centre « respire » pendant le mouvement (grandit un peu à mi-chemin). */
@@ -399,6 +427,8 @@ export class ShelfScene {
    */
   private placement: Placement = TODAY_PLACEMENT
   private free = false
+  /** Part de brume dans le voile des cartes de côté : 1 devant la lave, 0 devant une image du jeu (en douceur). */
+  private hazeShare = lavaLink.covered ? 0 : 1
   private freeTopInset = 0
   private frontGeometry = new PlaneGeometry(1, 1)
   private shadowGeometry = new PlaneGeometry(1, 1)
@@ -1539,7 +1569,7 @@ export class ShelfScene {
       new MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false, opacity: 0 })
     )
     // Placée un peu derrière la boîte, légèrement plus grande, alignée sur le bas
-    ambient.position.set(0, -this.boxH * 0.04, -60)
+    ambient.position.set(0, -this.boxH * 0.04, -AMBIENT_BACK)
     ambient.scale.setScalar(1.05)
     item.snap.add(ambient)
     item.ambient = ambient
@@ -1679,7 +1709,15 @@ export class ShelfScene {
     }
     // Autre place que celle du début (carouselLayout.ts) : où est la carte du jeu choisi au repos (les cartes s'y
     // replient quand on descend dans les étages)
-    const anchorX = this.poseAt(0)?.x ?? 0
+    const restPose = this.poseAt(0)
+    const anchorX = restPose?.x ?? 0
+    /** Jusqu'où dépasse le paquet de cartes repliées (px) : un peu plus que la largeur de la carte choisie. */
+    const foldReach = (restPose?.scale ?? 1) * w * FOLD_REACH
+    // Brume seulement devant la lave : devant une image du jeu, le voile des cartes de côté redevient sombre
+    this.hazeShare += ((lavaLink.covered ? 0 : 1) - this.hazeShare) * (1 - Math.exp(-Math.min(dt, 0.1) * 6))
+    if (Math.abs((lavaLink.covered ? 0 : 1) - this.hazeShare) < 0.002) this.hazeShare = lavaLink.covered ? 0 : 1
+    const hazeShare = this.hazeShare
+    const veilDark = HAZE_DARK + (VEIL_DARK_NO_HAZE - HAZE_DARK) * (1 - hazeShare)
     this.items.forEach((item, index) => {
       // Écart (avec virgule) entre cette boîte et la position de l'étagère : 0 = au centre
       const offset = index - this.position
@@ -1715,11 +1753,27 @@ export class ShelfScene {
       // écart continu. Une autre place, ou à plat : carouselLayout.ts (la carte est centrée sur sa place).
       const pose = this.poseAt(offset)
       const spread = dist <= 1 ? offset * w * 1.3 : Math.sign(offset) * (w * 1.3 + (dist - 1) * w * 0.34)
-      const x = pose ? anchorX + (pose.x - anchorX) * (1 - FOLD_GATHER * fold) : spread * (1 - FOLD_GATHER * fold)
+      let x = spread * (1 - FOLD_GATHER * fold)
+      if (pose) {
+        // (paquet serré : plus une carte est loin, plus elle se rapproche ; l'ordre des cartes ne change jamais)
+        const away = pose.x - anchorX
+        const packed = Math.sign(away) * foldReach * (1 - Math.exp(-Math.abs(away) / foldReach))
+        x = anchorX + away + (packed - away) * fold
+      }
       const carouselScale = pose ? pose.scale : 1 + (FOCUS_SCALE - 1) * centered
       // (la carte grandit depuis son bas : son pied est posé de façon que son CENTRE soit à sa place)
-      const carouselY = (pose ? pose.y + h / 2 - (carouselScale * h) / 2 : h / 2) - FOLD_SINK * fold * aside * (pose ? pose.scale / FOCUS_SCALE : 1)
-      const carouselZ = (pose ? pose.z : Math.min(dist, 1) * -170 - dist * 4) - FOLD_DEPTH * fold * aside
+      let carouselY = (pose ? pose.y + h / 2 - (carouselScale * h) / 2 : h / 2) - FOLD_SINK * fold * aside * (pose ? pose.scale / FOCUS_SCALE : 1)
+      const foldBack = pose ? (FOLD_DEPTH_POSED + Math.min(dist, 10) * FOLD_STACK) * fold * aside : FOLD_DEPTH * fold * aside
+      const carouselZ = (pose ? pose.z : Math.min(dist, 1) * -170 - dist * 4) - foldBack
+      if (pose && foldBack > 0) {
+        // Une carte qui recule glisse vers le point de fuite (le milieu de l'écran). Carrousel dans un coin : elle
+        // partait vers le milieu pendant que le repli la tirait vers la carte choisie (trajet en zigzag). On la
+        // repousse d'autant : à l'écran, elle ne bouge que par le repli.
+        const k = (PERSPECTIVE - carouselZ) / (PERSPECTIVE - pose.z)
+        const centerY = this.floorY + carouselY - h / 2 + (carouselScale * h) / 2
+        x *= k
+        carouselY += centerY * (k - 1)
+      }
       const carouselTurn = (pose ? pose.rotY : side * -40 * DEG) * (1 + FOLD_TURN * fold)
       // (bout du carrousel, carte d'avant quand il est à gauche : elle s'efface ; toutes visibles dans le mur)
       const fade = pose ? mix(pose.fade, 1) : 1
@@ -1804,13 +1858,14 @@ export class ShelfScene {
       // Dans le mur : toutes un peu voilées, sauf la boîte choisie et celle sous la souris.
       // Ce voile n'est plus tout noir : une part est de la BRUME, de la couleur de la lave derrière la carte
       // (cardLight.ts), l'autre assombrit encore un peu la carte. Une carte du fond se fond dans la lampe.
-      const shade = dist < 1 ? 0.155 * dist : Math.min(dist * 0.035 + 0.12, 0.6)
+      const farShade = pose ? FAR_SHADE_POSED : FAR_SHADE_NO_HAZE + (FAR_SHADE - FAR_SHADE_NO_HAZE) * hazeShare
+      const shade = dist < 1 ? 0.155 * dist : Math.min(dist * 0.035 + 0.12, farShade)
       // (Dans le mur, toutes les cartes sont à la même distance : pas de brume, le voile reste sombre comme avant.)
       const carouselVeil = shade + (0.02 - shade) * hover * (1 - centered)
       const veil = mix(carouselVeil, 0.28 * (1 - Math.max(focus, hover)))
-      item.frontMaterial.color.setScalar(Math.pow(1 - mix(carouselVeil * HAZE_DARK, veil), 2.2)) // couleurs « linéaires »
+      item.frontMaterial.color.setScalar(Math.pow(1 - mix(carouselVeil * veilDark, veil), 2.2)) // couleurs « linéaires »
       const lightUniforms = item.light.material.uniforms
-      lightUniforms.uHaze.value = carouselVeil * HAZE_AMOUNT * carousel
+      lightUniforms.uHaze.value = carouselVeil * HAZE_AMOUNT * hazeShare * carousel
       // (la carte du jeu qui se lance perd sa lumière : elle rejoint l'image fixe de l'écran de chargement)
       lightUniforms.uLight.value = (1 - veil * 0.5) * (index === this.selected ? calm : 1)
       lightUniforms.uSide.value = Math.abs(side) * carousel
@@ -1825,6 +1880,13 @@ export class ShelfScene {
         const opacity = item.ambientOpacity.value(now) * carousel * ambientScale * fade // (pas de lueur dans le mur)
         ;(item.ambient.material as MeshBasicMaterial).opacity = opacity
         item.ambient.visible = opacity > 0.001
+        // Autre place que le milieu de l'écran : la carte est loin du point de fuite, et la lueur, plus loin
+        // qu'elle, se voyait décalée vers le milieu (tache claire d'un seul côté de la carte). On la pousse
+        // d'autant vers l'extérieur : elle reste pile derrière la carte.
+        const pull = this.free ? AMBIENT_BACK / (PERSPECTIVE - item.root.position.z) : 0
+        const centerY = this.floorY + item.root.position.y - h / 2 + (item.wrap.scale.x * h) / 2
+        item.ambient.position.x = item.root.position.x * pull
+        item.ambient.position.y = -this.boxH * 0.04 + centerY * pull
       }
       // (passée dans la fiche du jeu : calculée comme d'habitude, mais pas dessinée)
       if (this.handoffHidden && index === this.selected && !this.solo) item.root.visible = false

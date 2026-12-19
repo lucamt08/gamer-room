@@ -1,23 +1,23 @@
 /* Les places du carrousel (Paramètres → Apparence, shared/carousel.ts), classes posées sur .app par App.tsx :
    cp-<place> (cp-center = au milieu, en grand : la place du début, rien ne change ici), cp-free pour les autres,
    cs-3d / cs-flat pour le style. Les cartes elles-mêmes sont posées par shelf3d/carouselLayout.ts : les hauteurs
-   ci-dessous (34vh, 27vh…) sont les mêmes que là-bas (freeCardHeight), pour mettre les infos du jeu juste à côté.
+   ci-dessous (38vh, 31vh…) sont les mêmes que là-bas (freeCardHeight), pour mettre les infos du jeu juste à côté.
    Maquette qui a servi à choisir : maquettes/carrousel-fond. */
 
 .app {
   /* hauteur de la carte du jeu choisi dans une place libre (3D / à plat, en bas / en haut) */
-  --free-card-h: 34vh;
+  --free-card-h: 38vh;
 }
 .app.cs-flat {
-  --free-card-h: 27vh;
+  --free-card-h: 31vh;
 }
 .app.cp-top-left,
 .app.cp-top-center {
-  --free-card-h: 26vh;
+  --free-card-h: 30vh;
 }
 .app.cs-flat.cp-top-left,
 .app.cs-flat.cp-top-center {
-  --free-card-h: 20vh;
+  --free-card-h: 24vh;
 }
 
 /* ---------------------------------------------------------------------------------------------------------------
@@ -71,7 +71,7 @@
 }
 /* En bas à gauche : au-dessus du carrousel */
 .app.cp-bottom-left .details {
-  bottom: calc(10vh + var(--free-card-h) + 4.5vh);
+  bottom: calc(9vh + var(--free-card-h) + 4.5vh);
 }
 /* En haut : en bas à gauche de l'écran */
 .app.cp-top-left .details,
@@ -80,7 +80,7 @@
 }
 /* En bas, au milieu : en haut à gauche, sous la barre du haut */
 .app.cp-bottom-center .details {
-  top: 20vh;
+  top: 18vh;
 }
 
 /* Le logo du jeu (son nom dessiné), à la place du nom écrit, quand on le connaît */
@@ -99,7 +99,12 @@
 }
 .app.cp-top-left .details-logo,
 .app.cp-top-center .details-logo {
-  max-height: 19vh;
+  max-height: 17vh;
+}
+/* En bas à gauche, les infos sont AU-DESSUS du carrousel : sur un petit écran, le logo rétrécit pour rester sous les
+   onglets (290px = barre du haut et onglets + magasin, temps de jeu et bouton Jouer, qui ne rétrécissent pas) */
+.app.cp-bottom-left .details-logo {
+  max-height: min(16vh, calc(100vh - 9vh - var(--free-card-h) - 4.5vh - 290px));
 }
 @keyframes details-logo-in {
   from {
@@ -142,19 +147,32 @@
    Étages du hub (floors/) : le carrousel remonte en petit en haut de l'écran, d'où qu'il parte (floors.css le fait
    pour la place du début)
    --------------------------------------------------------------------------------------------------------------- */
-.app.cp-bottom-left.floors-open .shelf-scroll {
+/* Le point autour duquel le carrousel rapetisse : là où IL est, et le même que les étages soient ouverts ou non.
+   (Avant, il n'était posé que pendant les étages : à la remontée, il revenait d'un coup en haut au milieu de l'écran,
+   et le carrousel, encore petit, sautait tout en haut avant de redescendre à sa place, 19/12/2026.) */
+.app.cp-bottom-left .shelf-scroll {
   transform-origin: 6% 90%;
-  transform: translateY(-50vh) scale(calc(0.6 - var(--depth) * 0.03));
 }
-.app.cp-bottom-center.floors-open .shelf-scroll {
+.app.cp-bottom-center .shelf-scroll {
   transform-origin: 50% 90%;
+}
+.app.cp-top-left .shelf-scroll {
+  transform-origin: 6% 15%;
+}
+.app.cp-top-center .shelf-scroll {
+  transform-origin: 50% 15%;
+}
+.app.cp-bottom-left.floors-open .shelf-scroll,
+.app.cp-bottom-center.floors-open .shelf-scroll {
   transform: translateY(-50vh) scale(calc(0.6 - var(--depth) * 0.03));
 }
-.app.cp-top-left.floors-open .shelf-scroll {
-  transform-origin: 6% 15%;
+.app.cp-top-left.floors-open .shelf-scroll,
+.app.cp-top-center.floors-open .shelf-scroll {
   transform: translateY(-2vh) scale(calc(0.72 - var(--depth) * 0.03));
 }
-.app.cp-top-center.floors-open .shelf-scroll {
-  transform-origin: 50% 15%;
-  transform: translateY(-2vh) scale(calc(0.72 - var(--depth) * 0.03));
+/* À la remontée des étages, les infos du jeu attendent que leur place soit libre pour revenir (floors-leaving : posé
+   un court instant par App.tsx). Carrousel en bas : il redescend en passant par elles, le logo s'affichait par-dessus
+   les cartes. Carrousel en haut : elles sont en bas, là où les tuiles de l'étage finissent de s'effacer. */
+.app.cp-free.floors-leaving .details {
+  transition-delay: 0.32s;
 }
