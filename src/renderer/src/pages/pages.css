@@ -170,6 +170,12 @@
     transform 0.6s var(--floor-ease-soft),
     filter 0.6s var(--ease-soft);
 }
+/* À la remontée des étages, le nom du jeu attend que sa place soit libre (floors-leaving, carouselPlaces.css). Mais
+   quand on quitte les étages EN CHANGEANT DE PAGE, il doit glisser tout de suite avec le carrousel : l'attente ne
+   vaut pas pour `translate` (le 1er de la liste ci-dessus). */
+.app.app.app.cp-free.floors-leaving .details:not(.details-swapping) {
+  transition-delay: 0s, 0.32s, 0.32s, 0.32s;
+}
 /* Sur une autre page, les jeux ne prennent plus les clics (ils sont hors de l'écran, mais leurs fenêtres non) */
 .app:not(.page-games) :is(.shelf-scroll, .library-tabs, .details) {
   pointer-events: none;

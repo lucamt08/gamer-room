@@ -164,7 +164,9 @@ marchent aussi depuis les étages et le bandeau.
     cible, en un seul mouvement qui ralentit, avec un petit retard d'autant plus grand qu'elle est loin du centre.
     Le repli part de l'arrêt (`SETTLE`, un ressort sans rebond) : avec une courbe qui démarre à pleine vitesse, les
     premières cartes « sautaient » derrière celle du centre ;
-  - au retour, les cartes se redéploient avec la courbe `RETURN_EASE`, celle du retour des cartes après une partie.
+  - au retour, les cartes se redéploient en partant de l'arrêt elles aussi (`SETTLE`). Jusqu'au 19/12/2026, c'était
+    la courbe `RETURN_EASE`, celle des cartes qui reviennent de HORS de l'écran après une partie : des cartes repliées,
+    donc visibles, repartaient d'un coup à pleine vitesse.
     Avant (16/12/2026), une courbe à rebond (`SNAP`) par carte, décalées l'une après l'autre, faisait **trembler** le
     redéploiement (aucune image perdue : c'étaient les rebonds qui se chevauchaient), et la valeur sautait si on
     remontait avant la fin du repli ;
@@ -228,6 +230,9 @@ marchent aussi depuis les étages et le bandeau.
   aligné à gauche sortait de l'écran.
 - ⚠️ **A dans le tiroir « Son » change la sortie du son de TOUT le PC** (comme le menu Son). Un test automatique ne
   doit jamais y appuyer sur A (le robot de test des étages n'appuie sur A que dans les étages).
+- **Carrousel à une autre place que celle du début** (Paramètres → Apparence) : les cartes se replient en paquet
+  serré et les infos du jeu attendent leur place à la remontée, voir
+  [Le carrousel et le fond du hub](./carrousel-et-fond.md), « Les étages, à toutes les places ».
 - **Le carrousel ne remonte pas plus haut** à chaque étage, il rapetisse seulement : sinon il passait sous les
   onglets des bibliothèques.
 - ⚠️ **Le voile sombre sous les étages est À CÔTÉ de `.hub-floors`, pas dedans** (`.hub-floors-veil`,

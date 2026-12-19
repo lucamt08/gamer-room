@@ -231,6 +231,21 @@ export default function App() {
   // choisi dans le tiroir de la tuile choisie (-1 = sur la tuile), et « on y est déjà descendu » (les étages ne se
   // remplissent qu'à partir de là : les Nouveautés demandent Internet)
   const [floor, setFloor] = useState(0)
+  // « On remonte des étages » : vrai un court instant après le retour au carrousel. Carrousel en bas de l'écran
+  // (carouselPlaces.css) : il redescend en passant PAR la place des infos du jeu, qui attendent qu'il soit passé.
+  // (Calculé pendant le rendu, pas dans un effet : la classe doit être là à la MÊME image que le retour, sinon la
+  // transition des infos est déjà partie sans son attente.)
+  const [lastFloor, setLastFloor] = useState(0)
+  const [floorsLeaving, setFloorsLeaving] = useState(false)
+  if (lastFloor !== floor) {
+    setLastFloor(floor)
+    setFloorsLeaving(floor === 0 && lastFloor > 0)
+  }
+  useEffect(() => {
+    if (!floorsLeaving) return
+    const timer = setTimeout(() => setFloorsLeaving(false), 700)
+    return () => clearTimeout(timer)
+  }, [floorsLeaving])
   const [floorFocus, setFloorFocus] = useState<number[]>([])
   const [floorDrawer, setFloorDrawer] = useState(-1)
   // Avant-lancement (A sur le carrousel, LaunchStage.tsx) : 'open' = ouvert ; 'leaving' = en train de se refermer
@@ -1679,7 +1694,7 @@ export default function App() {
 
   return (
     <div
-      className={`app hub-pages page-${page}${floor > 0 ? ' floors-open' : ''}${bandFocus !== null && bandAwake ? ' band-open' : ''}${staged ? ' staging' : ''}${stage === 'leaving' ? ' stage-leaving' : ''} cp-${placement.place} cs-${placement.style}${freePlace ? ' cp-free' : ''}${gridMode ? ' grid-open' : ''}` /* (place et style du carrousel : components/carouselPlaces.css) */}
+      className={`app hub-pages page-${page}${floor > 0 ? ' floors-open' : ''}${floorsLeaving ? ' floors-leaving' : ''}${bandFocus !== null && bandAwake ? ' band-open' : ''}${staged ? ' staging' : ''}${stage === 'leaving' ? ' stage-leaving' : ''} cp-${placement.place} cs-${placement.style}${freePlace ? ' cp-free' : ''}${gridMode ? ' grid-open' : ''}` /* (place et style du carrousel : components/carouselPlaces.css) */}
       // (étage où l'on est : plus on descend, plus le carrousel s'éloigne en haut, floors.css ; page affichée :
       // -1 Carnet, 0 Jeux, 1 Magasin, tout glisse sur le côté, pages/pages.css)
       style={{ '--floor': floor, '--page-at': pagePlace(page) } as React.CSSProperties}
