@@ -60,7 +60,7 @@ const clamp01 = (t: number): number => Math.max(0, Math.min(1, t))
 /** Marge à gauche du carrousel quand il est à gauche (part de la largeur de l'écran), comme les infos du jeu. */
 export const LEFT_MARGIN = 0.06
 /** Bas du carrousel quand il est en bas (part de la hauteur de l'écran, depuis le bas). */
-const BOTTOM_MARGIN = 0.1
+const BOTTOM_MARGIN = 0.09
 /** Haut du carrousel quand il est en haut (part de la hauteur de l'écran), s'il n'est pas sous la barre du haut. */
 const TOP_MARGIN = 0.15
 
@@ -70,8 +70,8 @@ const TOP_MARGIN = 0.15
  */
 export function freeCardHeight(placement: Placement, screenHeight: number): number {
   const top = isTopPlace(placement.place)
-  if (placement.style === 'flat') return (top ? 0.2 : 0.27) * screenHeight
-  return (top ? 0.26 : 0.34) * screenHeight
+  if (placement.style === 'flat') return (top ? 0.24 : 0.31) * screenHeight
+  return (top ? 0.3 : 0.38) * screenHeight
 }
 
 /** Haut du carrousel dans une place du haut (px) : sous la barre du haut et les onglets, jamais collé à eux. */
@@ -125,7 +125,7 @@ export function freePose(placement: Placement, d: number, frame: FreeFrame): Car
   } else if (left) {
     // 3D, à gauche : une pile de cartes à droite du jeu choisi, à peine tournées, qui s'enfoncent l'une derrière l'autre
     const side = 0.66
-    const step = (top ? 0.048 : 0.06) * H
+    const step = 0.18 * hb // (l'écart suit la taille des cartes)
     const cx0 = L + wb / 2
     const cy0 = top ? topY + hb / 2 : H - BOTTOM_MARGIN * H - hb / 2
     const first = wb / 2 + 0.032 * H + (wb * side) / 2
@@ -139,7 +139,7 @@ export function freePose(placement: Placement, d: number, frame: FreeFrame): Car
   } else {
     // 3D, au milieu (en bas ou en haut) : un éventail des deux côtés, les cartes de côté bien tournées
     const cx0 = W / 2
-    const cy0 = top ? topY + hb / 2 : H - 0.09 * H - hb / 2
+    const cy0 = top ? topY + hb / 2 : H - BOTTOM_MARGIN * H - hb / 2
     const first = wb * 0.78
     const step = wb * 0.3
     const x = a <= 1 ? first * t : first + (a - 1) * step
