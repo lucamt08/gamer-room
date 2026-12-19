@@ -34,7 +34,8 @@ changer ce que fait chaque bouton **dans Gamer Room**.
   et la ligne du bouton s'allume dans la liste.
 - **Plusieurs manettes** : un onglet par manette (LB / RB pour passer de l'une à l'autre).
 - **Changer une touche** : dans la liste, chaque bouton a une liste déroulante (gauche / droite à la manette) :
-  Valider, Retour, Menu (étages du hub), Rechercher, Fiche du jeu… ou Rien. Le bouton choisi est mis en avant sur le dessin.
+  Valider, Retour, Menu (étages du hub), Rechercher, Fiche du jeu, Page de gauche (Carnet), Page de droite (Magasin),
+  Vue d'ensemble (le mur de jaquettes, qui n'a plus de bouton d'origine)… ou Rien. Le bouton choisi est mis en avant sur le dessin.
   Un petit point devant son nom = il ne fait plus son rôle d'origine. « Remettre les touches d'origine » annule tout.
 - **Les légendes suivent** : si « Valider » est passé sur un autre bouton, les légendes en bas de l'écran
   dessinent CE bouton.

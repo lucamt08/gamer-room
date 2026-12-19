@@ -41,7 +41,8 @@ le reste de l'interface ne réagit qu'à ces actions, sans savoir d'où elles vi
 | Modifier | `E` | Y | Triangle |
 | Détails du jeu | `I` | View | Share |
 | Bibliothèque précédente / suivante | `Maj+Tab` / `Tab` (ou `Page↑` / `Page↓`) | LB / RB | L1 / R1 |
-| Mur de jaquettes (dézoomer / rezoomer) | `Z` (ou `Ctrl` + molette) | LT / RT | L2 / R2 |
+| Page de gauche (Carnet) / de droite (Magasin), voir [Les pages du hub](./pages-du-hub.md) | `Ctrl+←` / `Ctrl+→`, ou les onglets en haut | LT / RT | L2 / R2 |
+| Mur de jaquettes (dézoomer / rezoomer) | `Z` (ou `Ctrl` + molette) | — (à choisir dans [Mes manettes](./mes-manettes.md)) | — |
 | Lettre précédente / suivante (mur) | Taper la lettre | Stick droit haut / bas | Stick droit haut / bas |
 | Ajouter un jeu | `A` | — | — |
 | Étages du hub (Ce jeu, Nouveautés, Bibliothèques, Musique) | `↓` deux fois, ou clic sur « ☰ Menu » en haut à gauche | Stick / croix vers le bas, ou Menu ☰ (Start) | Bas, ou Options |

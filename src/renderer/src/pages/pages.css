@@ -1,0 +1,260 @@
+/* Les PAGES du hub (hubPages.ts) : Carnet ← Jeux → Magasin, côte à côte, glissées avec les gâchettes.
+   Ici : les onglets de la barre du haut (PageTabs.tsx), le GLISSEMENT d'une page à l'autre, et ce qui est commun aux
+   pages (cadre de sélection à la manette, légende). L'intérieur de chaque page : shopPage.css, carnetPage.css.
+   Ces pages n'existent que dans la DA principale (App.tsx) : leur allure est donc écrite ici, pas dans da-classic.css.
+   Couleurs : celles de la palette (--accent, --accent-2, --glass-rgb, --text, --muted). Blanc et noir transparents
+   seulement pour les reflets et les ombres, comme les étages (floors.css).
+   Mouvement : seulement `translate`, `transform` et `opacity` (la carte graphique les anime seule), avec les courbes
+   « ressort » des étages (--floor-ease…, définies sur .app dans floors.css). Pas de flou (backdrop-filter) dans une
+   page : elle couvre tout l'écran, par-dessus la lave. */
+
+.app {
+  /* La page affichée : -1 (Carnet), 0 (Jeux), 1 (Magasin). Posée par App.tsx. */
+  --page-at: 0;
+  --page-ms: 0.8s;
+  --page-ease: var(--floor-ease-soft);
+}
+
+/* ---------------------------------------------------------------------------------------------------------------
+   Les onglets, dans la barre du haut : du texte seul, la page affichée soulignée de la couleur de la palette
+   (comme les onglets des bibliothèques). Le trait s'étire depuis le milieu quand on arrive sur la page.
+   --------------------------------------------------------------------------------------------------------------- */
+.page-tabs {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  margin-left: 38px;
+}
+.page-tab {
+  position: relative;
+  padding: 8px 2px 10px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-family: var(--font-title, inherit);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.55;
+  cursor: pointer;
+  text-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.8),
+    0 0 14px rgba(0, 0, 0, 0.6);
+  transition:
+    opacity 0.35s var(--ease-soft),
+    transform 0.5s var(--floor-ease-pop);
+}
+.page-tab:hover {
+  opacity: 0.9;
+}
+.page-tab::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2.5px;
+  border-radius: 2px;
+  background: var(--accent);
+  box-shadow: 0 0 10px var(--accent);
+  transform: scaleX(0);
+  transition: transform 0.5s var(--ease-soft);
+}
+.page-tab-active {
+  opacity: 1;
+  transform: scale(1.08);
+}
+.page-tab-active::after {
+  transform: scaleX(1);
+}
+/* La gâchette (ou la touche) qui mène à la page voisine ; presque effacée au bout de la rangée */
+.page-tabs-key {
+  --glyph-cut: rgba(0, 0, 0, 0.6);
+  display: flex;
+  align-items: center;
+  opacity: 0.85;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6));
+  transition: opacity 0.35s var(--ease-soft);
+}
+.page-tabs-key.is-off {
+  opacity: 0.2;
+}
+.page-tabs-key kbd {
+  padding: 2px 6px;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: 5px;
+  background: rgba(0, 0, 0, 0.2);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+/* ---------------------------------------------------------------------------------------------------------------
+   Le glissement
+   --------------------------------------------------------------------------------------------------------------- */
+
+/* Une page : tout l'écran, rangée à gauche (--page-place: -1) ou à droite (1) des jeux. Elle glisse à sa place
+   quand --page-at prend sa valeur. Sous la barre du haut (5) et la légende des contrôles (6), comme les étages. */
+.hub-page {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  translate: calc((var(--page-place) - var(--page-at)) * 100vw) 0;
+  /* (rangée, elle n'est plus dessinée ni cliquable : seulement une fois partie, d'où le délai) */
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    translate var(--page-ms) var(--page-ease),
+    visibility 0s linear var(--page-ms),
+    transform 0.6s var(--ease-soft),
+    filter 0.6s var(--ease-soft),
+    opacity 0.45s var(--ease-soft);
+}
+.hub-page.is-active {
+  visibility: visible;
+  pointer-events: auto;
+  transition:
+    translate var(--page-ms) var(--page-ease),
+    visibility 0s,
+    transform 0.6s var(--ease-soft),
+    filter 0.6s var(--ease-soft),
+    opacity 0.45s var(--ease-soft);
+}
+.hub-page-carnet {
+  --page-place: -1;
+}
+.hub-page-shop {
+  --page-place: 1;
+}
+
+/* La page des jeux (onglets des bibliothèques, carrousel, nom du jeu) part de l'autre côté, du même mouvement.
+   Ces trois éléments ont déjà chacun leur liste de transitions (floors.css, band.css, launchStage.css,
+   carouselPlaces.css) : une liste ne se complète pas, il faut la réécrire en entier avec `translate` en plus, par un
+   sélecteur plus fort que les leurs (d'où `.app.app.app`). Les durées sont les leurs, recopiées. Pas de conteneur
+   autour d'eux : le lancement d'un jeu efface « chaque enfant de .app » (styles.css, html.launching). */
+.app.app.app .shelf-scroll {
+  translate: calc(var(--page-at) * -100vw) 0;
+  transition:
+    translate var(--page-ms) var(--page-ease),
+    transform 1.05s var(--floor-ease-soft),
+    opacity 0.7s var(--ease-soft),
+    filter 0.7s var(--ease-soft),
+    clip-path 0.9s var(--floor-ease-soft);
+}
+.app.app.app .library-tabs {
+  translate: calc(var(--page-at) * -100vw) 0;
+  transition:
+    translate var(--page-ms) var(--page-ease),
+    transform 0.7s var(--floor-ease-soft),
+    filter 0.6s var(--ease-soft),
+    opacity 0.45s var(--ease-soft);
+}
+.app.app.app .details {
+  translate: calc(var(--page-at) * -100vw) 0;
+}
+.app.app.app .details:not(.details-swapping) {
+  transition:
+    translate var(--page-ms) var(--page-ease),
+    transform 0.9s var(--floor-ease-soft),
+    opacity 0.45s var(--ease-soft),
+    filter 0.6s var(--ease-soft);
+}
+/* (carrousel à une place libre : le nom du jeu a ses durées à lui, carouselPlaces.css) */
+.app.app.app.cp-free .details:not(.details-swapping) {
+  transition:
+    translate var(--page-ms) var(--page-ease),
+    opacity 0.35s var(--ease-soft),
+    transform 0.6s var(--floor-ease-soft),
+    filter 0.6s var(--ease-soft);
+}
+/* À la remontée des étages, le nom du jeu attend que sa place soit libre (floors-leaving, carouselPlaces.css). Mais
+   quand on quitte les étages EN CHANGEANT DE PAGE, il doit glisser tout de suite avec le carrousel : l'attente ne
+   vaut pas pour `translate` (le 1er de la liste ci-dessus). */
+.app.app.app.cp-free.floors-leaving .details:not(.details-swapping) {
+  transition-delay: 0s, 0.32s, 0.32s, 0.32s;
+}
+/* Sur une autre page, les jeux ne prennent plus les clics (ils sont hors de l'écran, mais leurs fenêtres non) */
+.app:not(.page-games) :is(.shelf-scroll, .library-tabs, .details) {
+  pointer-events: none;
+}
+
+/* Une fenêtre s'ouvre par-dessus une page : elle recule et s'assombrit, comme le reste du hub (morph.ts) */
+html.window-open .hub-page {
+  transform: scale(0.97);
+  filter: brightness(0.75) saturate(0.9);
+}
+/* Le bandeau allumé (stick vers le haut) : la page s'efface à moitié et descend un peu, comme le carrousel */
+.app.band-open .hub-page {
+  transform: translateY(2.4vh) scale(0.985);
+  opacity: 0.45;
+}
+.app.band-open .hub-page .control-hints {
+  opacity: 0;
+}
+
+/* ---------------------------------------------------------------------------------------------------------------
+   Commun aux pages
+   --------------------------------------------------------------------------------------------------------------- */
+
+/* Une page rangée dépasse de l'écran, à droite. « hidden » ne suffit pas : choisir un élément d'une page encore en
+   train d'arriver (focusElement fait défiler jusqu'à lui) ferait défiler tout le hub sur le côté, pour de bon.
+   « clip » : rien ne défile jamais ici. (Sur #root et pas sur .app : des voiles dépassent exprès du hub quand il
+   rétrécit, floors.css.) */
+#root:has(> .hub-pages) {
+  overflow: clip;
+}
+
+/* La légende des contrôles d'une page : dans son coin en bas à droite (elle glisse avec elle) */
+.hub-page .control-hints-corner {
+  position: absolute;
+}
+
+/* Un texte d'attente au milieu de la page (« Ouverture du magasin… ») */
+.hub-page-wait {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 0 10vw;
+  text-align: center;
+  font-size: 15px;
+  color: var(--muted);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+}
+
+/* À la manette : l'élément choisi grossit un peu et s'éclaire (pas de gros trait de couleur), comme dans les
+   fenêtres de la DA principale (da-classic.css) */
+.pad-mode .hub-page :focus {
+  outline: none;
+}
+.hub-page :is(.btn, .tab):focus-visible,
+.pad-mode .hub-page :is(.btn, .tab):focus {
+  transform: scale(1.06);
+  background: rgba(255, 255, 255, 0.1);
+  box-shadow:
+    0 12px 26px rgba(0, 0, 0, 0.4),
+    0 0 0 1px rgba(255, 255, 255, 0.4);
+  outline: none;
+}
+.pad-mode .hub-page label.checkbox:focus-within {
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+}
+.hub-page :is(.btn, .tab, label.checkbox) {
+  transition:
+    transform 0.3s var(--ease-soft),
+    background 0.3s var(--ease-soft),
+    box-shadow 0.3s var(--ease-soft),
+    color 0.3s var(--ease-soft);
+}
+
+/* Animations réduites (réglage de Windows) : les pages changent sans glisser */
+@media (prefers-reduced-motion: reduce) {
+  .app {
+    --page-ms: 0.01s;
+  }
+}

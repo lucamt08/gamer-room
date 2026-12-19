@@ -808,6 +808,8 @@ export interface NewsGame {
   name: string
   /** Image en largeur (bannière du magasin), ou null */
   image: string | null
+  /** Très grande image du jeu, sans son titre dessus (Steam : « library_hero »), si on la connaît : la page Magasin */
+  hero?: string | null
   /** Page du jeu sur le magasin (https://…) */
   url: string
   /** Numéro Steam : la page s'ouvre alors dans Steam (panneau des fenêtres) si Steam est installé */

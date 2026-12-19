@@ -18,9 +18,7 @@ import UpdateBanner from './components/UpdateBanner'
 import { usePaintAck } from './usePaintAck'
 import PcImport from './components/PcImport'
 import NewsPanel from './components/NewsPanel'
-import ShopPanel from './components/ShopPanel'
 import MediaPanel, { type MediaView } from './components/MediaPanel'
-import CarnetPanel from './carnet/CarnetPanel'
 import { useCarnet } from './carnet/useCarnet'
 import { refFromGame, type CarnetOpen } from './carnet/carnetView'
 import { carnetKey, starsText, statusLabel } from '@shared/carnet'
@@ -36,6 +34,10 @@ import LauncherPanel, { useLauncherPanel } from './components/LauncherPanel'
 import TopBar from './components/TopBar'
 import HubFloors from './floors/HubFloors'
 import HubBand from './floors/HubBand'
+import ShopPage from './pages/ShopPage'
+import CarnetPage from './pages/CarnetPage'
+import PageTabs from './pages/PageTabs'
+import { neighbourPage, pagePlace, type HubPageId, type PageAction } from './pages/hubPages'
 import { useHubFloors } from './floors/floorList'
 import { useHubBand, type BandActions } from './floors/bandList'
 import { useHomeSections } from './home/sections'
@@ -142,7 +144,10 @@ const SPLASH_TIME = 900
 const FOOTER_BUTTONS = ['play', 'infos', 'edit', 'cover', 'kill'] as const
 type FooterButton = (typeof FOOTER_BUTTONS)[number]
 
-/** Quelle fenêtre modale est ouverte (au plus une à la fois). */
+/**
+ * Quelle fenêtre modale est ouverte (au plus une à la fois). Le Magasin et le Carnet n'en sont plus : ce sont des
+ * PAGES du hub, à côté des jeux (pages/hubPages.ts).
+ */
 type ModalState =
   | null
   | { kind: 'edit'; gameId: string }
@@ -152,11 +157,9 @@ type ModalState =
   | { kind: 'pc' }
   | { kind: 'media'; view?: MediaView } // « Musique et vocal » : Spotify, Deezer, Discord… (MediaPanel.tsx)
   | { kind: 'news'; first?: { game?: NewsGame; article?: NewsArticle } } // « Nouveautés » (NewsPanel.tsx)
-  | { kind: 'shop'; first?: ShopGame } // « Magasin » : acheter des jeux (ShopPanel.tsx)
   | { kind: 'manage'; initialChecked?: string[] } // « Gérer la bibliothèque » (suppression en masse)
   | { kind: 'search'; withKeyboard: boolean } // « Rechercher un jeu » (clavier virtuel tout de suite à la manette)
   | { kind: 'controllers' } // « Mes manettes » : la manette dessinée et ses touches (ControllerMenu.tsx)
-  | { kind: 'carnet'; open: CarnetOpen } // « Carnet » de jeux : notes, avis, journal, amis (carnet/CarnetPanel.tsx)
 
 /** Infos d'une place libre du carrousel : deux changements plus rapprochés = défilement rapide (ms). */
 const INFO_FAST_MS = 260
@@ -257,6 +260,14 @@ export default function App() {
   const stageLaunchSeen = useRef(false)
   const staged = stage === 'open' || stage === 'launch'
   const [floorsSeen, setFloorsSeen] = useState(false)
+  // Les PAGES du hub, côte à côte : Carnet ← Jeux → Magasin (gâchettes LT / RT, pages/hubPages.ts). Celle qu'on regarde,
+  // ce qu'une page doit ouvrir en arrivant (demandé ailleurs : tuile « Mon avis », carte d'un jeu à acheter ; `id`
+  // change à chaque demande), et la fonction que chaque page remplit pour recevoir les boutons de la manette.
+  const [page, setPage] = useState<HubPageId>('games')
+  const [shopRequest, setShopRequest] = useState<{ game: ShopGame; id: number } | null>(null)
+  const [carnetRequest, setCarnetRequest] = useState<{ open: CarnetOpen; id: number } | null>(null)
+  const shopPageRef = useRef<PageAction | null>(null)
+  const carnetPageRef = useRef<PageAction | null>(null)
   // À la manette, le hub cache ce qui est fait pour la souris (boutons du haut, boutons sous le jeu) : tout se fait
   // avec les boutons de la manette et les étages. Les légendes ne montrent que la manette (input/inputMode.ts).
   const padUi = useInputMode() === 'pad'
@@ -270,14 +281,10 @@ export default function App() {
   const modalRef = useRef<HTMLDivElement>(null)
   // La fenêtre Nouveautés reçoit les actions avant la navigation normale (son lecteur d'articles : voir NewsPanel.tsx)
   const newsActionRef = useRef<((action: NavAction) => boolean) | null>(null)
-  // Pareil pour le Magasin : B sur la fiche d'un jeu revient à la liste (ShopPanel.tsx)
-  const shopActionRef = useRef<((action: NavAction) => boolean) | null>(null)
   /** Paramètres : la fenêtre a sa navigation à elle (rubriques à gauche, lignes et pages à droite, SettingsPanel.tsx). */
   const settingsActionRef = useRef<((action: NavAction) => boolean) | null>(null)
   // Pareil pour la fenêtre Musique et vocal (MediaPanel.tsx)
   const mediaActionRef = useRef<((action: NavAction) => boolean) | null>(null)
-  // Et pour le Carnet : B y revient d'abord d'un cran (fiche d'un jeu → onglet), voir carnet/CarnetPanel.tsx
-  const carnetActionRef = useRef<((action: NavAction) => boolean) | null>(null)
   const detailsRef = useRef<HTMLDivElement>(null)
   /** Navigation dans la fiche d'un jeu (manette / flèches), remplie par GameDetails.tsx. */
   const detailsNavRef = useRef<((action: NavAction) => boolean) | null>(null)
@@ -671,6 +678,7 @@ export default function App() {
   /** Résultat de recherche choisi : on ferme la fenêtre et l'étagère va sur ce jeu (carrousel). */
   const pickFromSearch = (game: Game): void => {
     setModal(null)
+    showPage('games')
     closeBand(false)
     setFooterFocus(null)
     setDetailsOpen(false)
@@ -734,13 +742,8 @@ export default function App() {
     if (modal) {
       // Nouveautés : son lecteur d'articles prend d'abord les actions (haut / bas défilent, B revient à la liste)
       if (modal.kind === 'news' && newsActionRef.current?.(action)) return
-      // Magasin : le stick droit fait défiler, B sur la fiche d'un jeu revient à la liste, B pendant une recherche
-      // l'efface (ShopPanel.tsx)
-      if (modal.kind === 'shop' && shopActionRef.current?.(action)) return
       // Musique et vocal : B dans Radios / YouTube Music revient à l'accueil de la fenêtre (MediaPanel.tsx)
       if (modal.kind === 'media' && mediaActionRef.current?.(action)) return
-      // Carnet : B revient de la fiche d'un jeu (ou du carnet d'un ami) à l'onglet d'où on venait
-      if (modal.kind === 'carnet' && carnetActionRef.current?.(action)) return
       // Tab : champ suivant (effet normal). LB / RB, Page préc. / suiv. : onglet précédent / suivant (Paramètres)
       if ((action === 'prevLibrary' || action === 'nextLibrary') && key === 'Tab') return false
       if (action === 'search' || action === 'menu') return
@@ -780,12 +783,19 @@ export default function App() {
       return
     }
 
+    // 1 quinquies. Gâchettes (LT / RT ; Ctrl+← / Ctrl+→) : la page de gauche / de droite du hub, d'où qu'on soit
+    //        (carrousel, étages, bandeau, mur de jaquettes). Pas pendant la grande fiche d'un jeu ni le mode sélection.
+    if (action === 'pagePrev' || action === 'pageNext') {
+      if (!detailsOpen && !shelfChecked && stage === 'off') stepPage(action === 'pageNext' ? 1 : -1)
+      return
+    }
+
     // 1 bis. On est descendu dans les étages (floors/) : bas va TOUJOURS à l'étage suivant (jamais dans un tiroir :
     //        ça cassait la fluidité, a dit Isaac), haut remonte (tout en haut, on revient au carrousel), gauche /
     //        droite choisissent une tuile, A l'ouvre, B ou Menu ramènent aux jeux.
     //        Un TIROIR (tuile qui en range plusieurs) : A y entre ; gauche / droite y choisissent (gauche au début :
     //        retour sur la tuile), A ouvre l'élément choisi, haut ou B ressortent sur la tuile, bas descend d'étage.
-    //        Rechercher, LB / RB (bibliothèques) et les Paramètres gardent leur effet ; LT / RT remontent d'abord.
+    //        Rechercher, LB / RB (bibliothèques) et les Paramètres gardent leur effet ; la touche Z remonte d'abord.
     if (floor > 0) {
       const tiles = floors[floor]?.tiles ?? []
       const at = Math.min(floorFocus[floor] ?? 0, Math.max(0, tiles.length - 1))
@@ -831,8 +841,6 @@ export default function App() {
           goToFloor(0)
           return
         case 'zoom':
-        case 'zoomOut':
-        case 'zoomIn':
           goToFloor(0)
           break
         case 'search':
@@ -889,6 +897,23 @@ export default function App() {
       }
     }
 
+    // 1 sexies. Une autre page que les jeux (Carnet, Magasin : pages/) : c'est ELLE qui répond (rangées, onglets,
+    //        fiche d'un jeu…). Ce qu'elle ne prend pas : Haut tout en haut allume le bandeau, B ramène aux jeux.
+    //        Le bouton Menu ☰ n'y fait rien (les étages sont sous les jeux), sauf répondre à une invitation.
+    if (page !== 'games') {
+      if (action === 'menu') {
+        if (social?.invite) void window.api.openPartyMenu()
+        return
+      }
+      const pageAction = page === 'shop' ? shopPageRef.current : carnetPageRef.current
+      if (pageAction?.(action, key)) return
+      if (action === 'up') openBand()
+      else if (action === 'back') showPage('games')
+      else if (action === 'settings') setModal({ kind: 'settings' })
+      else return false
+      return
+    }
+
     // Bouton Menu ☰ : descend dans les étages, sur le premier (pas en mode sélection : il a sa propre barre).
     // Un ami nous invite en partie vocale (VoiceBadge.tsx) : il ouvre plutôt la partie vocale, pour répondre.
     if (action === 'menu') {
@@ -919,15 +944,15 @@ export default function App() {
       return
     }
 
-    // LT / touche Z : mur de jaquettes ↔ carrousel
-    // (LT dézoome, RT rezoome ; la touche Z passe de l'un à l'autre)
-    if (action === 'zoom' || action === 'zoomOut' || action === 'zoomIn') {
-      setGrid(action === 'zoom' ? !gridMode : action === 'zoomOut')
+    // Touche Z : mur de jaquettes ↔ carrousel. (Les gâchettes LT / RT ne s'en occupent plus : elles changent de
+    // page. À la manette, le mur s'ouvre depuis les étages : tuile « Vue d'ensemble ».)
+    if (action === 'zoom') {
+      setGrid(!gridMode)
       return
     }
 
     // Mur de jaquettes : flèches dans la grille, une lettre tapée (ou le stick droit) pour aller à cette lettre,
-    // A / B / LT pour revenir au carrousel sur le jeu choisi
+    // A / B pour revenir au carrousel sur le jeu choisi
     if (gridMode) {
       if (key && /^[a-z0-9]$/i.test(key)) {
         if (showLetters) jumpToLetter(/[0-9]/.test(key) ? '#' : key.toUpperCase())
@@ -1227,6 +1252,7 @@ export default function App() {
   useEffect(() => {
     if (!playingNow || !hubVisible) return
     if (running.gameId) goToGame(running.gameId)
+    setPage('games')
     setDetailsOpen(false)
     setGridMode(false)
     setFooterFocus(FOOTER_BUTTONS.indexOf('play'))
@@ -1257,14 +1283,23 @@ export default function App() {
     openPcImport: () => setModal({ kind: 'pc' }),
     openManage: () => setModal({ kind: 'manage' }),
     openNews: (first) => setModal({ kind: 'news', first }),
-    openShop: (first) => setModal({ kind: 'shop', first }),
+    // Magasin et Carnet : leur page, à côté des jeux (une carte d'un jeu à acheter : sa fiche s'y ouvre tout de suite)
+    openShop: (first) => {
+      if (first) setShopRequest({ game: first, id: Date.now() })
+      setModal(null)
+      showPage('shop')
+    },
     openMedia: (view) => setModal({ kind: 'media', view }),
     openMediaApp,
     openParty: () => void window.api.openPartyMenu(),
     openSound: () => setModal({ kind: 'sound' }),
     openSettings: (tab) => setModal({ kind: 'settings', tab }),
     openControllers: () => setModal({ kind: 'controllers' }),
-    openCarnet: (tab) => setModal({ kind: 'carnet', open: { tab } }),
+    openCarnet: (tab) => {
+      if (tab) setCarnetRequest({ open: { tab }, id: Date.now() })
+      setModal(null)
+      showPage('carnet')
+    },
     toggleFullscreen: () => window.api.toggleFullscreen(),
     resumeGame: () => {
       goToFloor(0)
@@ -1289,7 +1324,9 @@ export default function App() {
     },
     // « Mon avis » : la fiche du jeu choisi dans le carnet (note, coup de cœur, avis)
     reviewGame: () => {
-      if (selectedGame) setModal({ kind: 'carnet', open: { game: refFromGame(selectedGame) } })
+      if (!selectedGame) return
+      setCarnetRequest({ open: { game: refFromGame(selectedGame) }, id: Date.now() })
+      showPage('carnet')
     }
   }
   const librarySummaries = useMemo(
@@ -1347,6 +1384,27 @@ export default function App() {
       if (gridMode) setGridMode(false)
     }
     setFloor(target)
+  }
+  /**
+   * Montre une page du hub (pages/hubPages.ts) : tout glisse sur le côté (pages.css). On quitte d'abord ce qu'on
+   * faisait sur l'ancienne : étages, bandeau, grande fiche, mur de jaquettes, boutons sous le jeu.
+   */
+  const showPage = (next: HubPageId): void => {
+    if (next === page) return
+    // (le son des étages : il descend vers la droite, il monte vers la gauche)
+    playFloor(pagePlace(next) > pagePlace(page))
+    closeBand(false)
+    setFloor(0)
+    setFooterFocus(null)
+    setDetailsOpen(false)
+    setGridMode(false)
+    setPage(next)
+  }
+  /** Gâchette : la page de gauche (-1) ou de droite (1). Au bout de la rangée, rien (on ne fait pas le tour). */
+  const stepPage = (step: -1 | 1): void => {
+    const next = neighbourPage(page, step)
+    if (next) showPage(next)
+    else playDeny()
   }
   /** Choisit la tuile `index` de l'étage `at` (on sort du tiroir où l'on était). */
   const focusFloorTile = (at: number, index: number): void => {
@@ -1408,9 +1466,11 @@ export default function App() {
     tick()
   }
 
-  // Un jeu se lance ou reprend : on remonte sur le carrousel (la carte du jeu part de sa vraie place), bandeau éteint
+  // Un jeu se lance ou reprend : on revient à la page des jeux, sur le carrousel (la carte du jeu part de sa vraie
+  // place), bandeau éteint
   useEffect(() => {
     if (!igniting) return
+    setPage('games')
     setFloor(0)
     setBandFocus(null)
     setBandItem(-1)
@@ -1521,7 +1581,8 @@ export default function App() {
         entry?.items?.length
           ? { pad: 'dpad-down', keys: ['↓'], label: 'Entrer' }
           : { pad: 'face-down', keys: ['Entrée'], label: 'Ouvrir' },
-        { pad: 'face-right', keys: ['Échap'], label: 'Retour aux jeux' }
+        // (le bandeau s'éteint : on retrouve la page d'où l'on venait)
+        { pad: 'face-right', keys: ['Échap'], label: page === 'shop' ? 'Retour au magasin' : page === 'carnet' ? 'Retour au carnet' : 'Retour aux jeux' }
       ]
     }
     if (shelfChecked) {
@@ -1544,7 +1605,7 @@ export default function App() {
         { pad: 'dpad', keys: ['↑↓←→'], label: 'Choisir' },
         showLetters && { pad: 'stick-right', keys: ['A…Z'], label: 'Lettre' },
         { pad: 'face-down', keys: ['Entrée', 'clic'], label: 'Ouvrir' },
-        { pad: 'rt', keys: ['Z'], label: 'Carrousel' },
+        { pad: 'face-right', keys: ['Z'], label: 'Carrousel' },
         menu
       ].filter((hint): hint is ControlHint => !!hint)
     }
@@ -1561,7 +1622,8 @@ export default function App() {
       { pad: 'view', keys: ['I'], label: 'Infos' },
       { pad: 'face-up', keys: ['E'], label: 'Modifier' },
       { pad: 'face-left', keys: ['C'], label: 'Jaquette' },
-      { pad: 'lt', keys: ['Z'], label: "Vue d'ensemble" },
+      // (les pages voisines, Carnet et Magasin : leurs gâchettes sont dans la barre du haut, PageTabs.tsx)
+      { keys: ['Z'], label: "Vue d'ensemble" },
       // (les deux branches de la croix : en haut le bandeau, en bas les étages)
       { pad: 'dpad-up', keys: ['↑'], label: 'Amis et réglages' },
       { pad: 'dpad-down', label: 'Menu' }
@@ -1632,9 +1694,10 @@ export default function App() {
 
   return (
     <div
-      className={`app${floor > 0 ? ' floors-open' : ''}${floorsLeaving ? ' floors-leaving' : ''}${bandFocus !== null && bandAwake ? ' band-open' : ''}${staged ? ' staging' : ''}${stage === 'leaving' ? ' stage-leaving' : ''} cp-${placement.place} cs-${placement.style}${freePlace ? ' cp-free' : ''}${gridMode ? ' grid-open' : ''}` /* (place et style du carrousel : components/carouselPlaces.css) */}
-      // (étage où l'on est : plus on descend, plus le carrousel s'éloigne en haut, floors.css)
-      style={{ '--floor': floor } as React.CSSProperties}
+      className={`app hub-pages page-${page}${floor > 0 ? ' floors-open' : ''}${floorsLeaving ? ' floors-leaving' : ''}${bandFocus !== null && bandAwake ? ' band-open' : ''}${staged ? ' staging' : ''}${stage === 'leaving' ? ' stage-leaving' : ''} cp-${placement.place} cs-${placement.style}${freePlace ? ' cp-free' : ''}${gridMode ? ' grid-open' : ''}` /* (place et style du carrousel : components/carouselPlaces.css) */}
+      // (étage où l'on est : plus on descend, plus le carrousel s'éloigne en haut, floors.css ; page affichée :
+      // -1 Carnet, 0 Jeux, 1 Magasin, tout glisse sur le côté, pages/pages.css)
+      style={{ '--floor': floor, '--page-at': pagePlace(page) } as React.CSSProperties}
       onDragOver={(e) => {
         // Seulement pour des fichiers venus de Windows : glisser une image ou un texte
         // de l'appli (souris qui bouge pendant un clic) ne doit pas afficher le cadre
@@ -1667,7 +1730,7 @@ export default function App() {
       <HubBackdrop
         mode={backdrop}
         game={selectedGame}
-        shown={!cardsOut}
+        shown={!cardsOut && page === 'games' /* (sur le Carnet ou le Magasin : la lave seule, l'image s'efface) */}
         active={hubVisible}
         onCoveringChange={setBackdropCovering}
       />
@@ -1683,7 +1746,22 @@ export default function App() {
       <TopBar
         count={shelfGames.length}
         padUi={padUi}
-        onOpenMenu={() => goToFloor(floor > 0 ? 0 : 1)}
+        onOpenMenu={() => {
+          // (depuis le Carnet ou le Magasin : les étages sont sous les jeux, on y revient d'abord)
+          if (page === 'games') return goToFloor(floor > 0 ? 0 : 1)
+          showPage('games')
+          setFloorsSeen(true)
+          setFloor(1)
+        }}
+        pages={
+          <PageTabs
+            page={page}
+            padUi={padUi}
+            onPick={(next) => {
+              if (!shelfChecked && stage === 'off') showPage(next)
+            }}
+          />
+        }
         band={
           // Le haut de la croix : Rechercher, Amis, Son, Paramètres, Plein écran (floors/HubBand.tsx)
           <HubBand
@@ -1868,7 +1946,8 @@ export default function App() {
       )}
 
       {/* Légende des contrôles, dans le coin en bas à droite (seulement ceux de la manette OU du clavier) */}
-      {!modal && !launcherPanel && <ControlHints hints={hubHints()} />}
+      {/* (sur le Carnet ou le Magasin, la page a sa propre légende ; celle-ci ne revient que pour le bandeau allumé) */}
+      {!modal && !launcherPanel && (page === 'games' || (bandFocus !== null && bandAwake)) && <ControlHints hints={hubHints()} />}
 
       {/* Les étages sous le carrousel (stick vers le bas, ou bouton Menu ☰) : voir floors/ */}
       <HubFloors
@@ -1888,6 +1967,28 @@ export default function App() {
           setFloorDrawer(item)
         }}
         onRunItem={(at, index, item) => floors[at]?.tiles[index]?.items?.[item]?.run()}
+      />
+
+      {/* Les pages à côté des jeux (pages/) : le Carnet à gauche (LT), le Magasin à droite (RT). Toujours là, rangées
+          hors de l'écran : elles glissent à leur place quand on y va, et ne se remplissent qu'à la 1re visite. */}
+      <CarnetPage
+        active={page === 'carnet'}
+        games={games}
+        request={carnetRequest}
+        actionRef={carnetPageRef}
+        onGoToGame={(gameId) => {
+          showPage('games')
+          goToGame(gameId)
+        }}
+        onExit={() => showPage('games')}
+      />
+      <ShopPage
+        active={page === 'shop'}
+        library={games}
+        request={shopRequest}
+        actionRef={shopPageRef}
+        onMessage={showToast}
+        onTick={tick}
       />
 
       {/* Panneau de détails : le jeu à gauche, ses infos (succès, fiche Steam…) à droite */}
@@ -2009,31 +2110,6 @@ export default function App() {
       )}
       {modal?.kind === 'news' && (
         <NewsPanel ref={modalRef} openFirst={modal.first} onClose={() => setModal(null)} actionRef={newsActionRef} />
-      )}
-      {modal?.kind === 'carnet' && (
-        <CarnetPanel
-          key={modal.open.game?.key ?? modal.open.tab ?? 'carnet'}
-          ref={modalRef}
-          games={games}
-          open={modal.open}
-          onClose={() => setModal(null)}
-          actionRef={carnetActionRef}
-          onGoToGame={(gameId) => {
-            setModal(null)
-            setFloor(0)
-            goToGame(gameId)
-          }}
-          />
-        )}
-      {modal?.kind === 'shop' && (
-        <ShopPanel
-          ref={modalRef}
-          openFirst={modal.first}
-          library={games}
-          onClose={() => setModal(null)}
-          actionRef={shopActionRef}
-          onMessage={(text) => showToast(text)}
-        />
       )}
       {modal?.kind === 'search' && (
         <SearchPanel

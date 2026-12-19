@@ -13,7 +13,10 @@ l'acheter, monnaie, euros, dollars, ≈, stick droit, défiler
 [instantGaming.ts](../../src/main/shop/instantGaming.ts) ·
 [dlCompare.ts](../../src/main/shop/dlCompare.ts) ·
 [shopMoney.ts](../../src/main/shop/shopMoney.ts) ·
-[ShopPanel.tsx](../../src/renderer/src/components/ShopPanel.tsx) ·
+[ShopPage.tsx](../../src/renderer/src/pages/ShopPage.tsx) (la page en plein écran, DA principale) ·
+[ShopPanel.tsx](../../src/renderer/src/components/ShopPanel.tsx) (la fenêtre, autres DA) ·
+[useShop.ts](../../src/renderer/src/components/useShop.ts) ·
+[shopSheetNav.ts](../../src/renderer/src/components/shopSheetNav.ts) ·
 [ShopGameView.tsx](../../src/renderer/src/components/ShopGameView.tsx) ·
 [ShopCards.tsx](../../src/renderer/src/components/ShopCards.tsx) ·
 [shop.css](../../src/renderer/src/components/shop.css) ·
@@ -28,11 +31,16 @@ launcher (Steam, GOG, Epic…) ou un site de clés (Instant Gaming, G2A, Kinguin
 
 ## Ce que voit le joueur
 
-**Dans le hub**, l'étage **Magasin** (sous Nouveautés, voir [les étages du hub](./etages-du-hub.md)) a deux tiroirs,
-**Meilleurs prix du moment** et **Clés en promo** (une carte = la fiche du jeu), puis **Tout le magasin**, qui ouvre
-la fenêtre. Dans la DA « Pop », un bouton rond **Magasin** de la barre l'ouvre aussi.
+**Dans la DA principale**, le Magasin est une **page en plein écran**, à droite des jeux : gâchette **RT**
+(`Ctrl+→`, ou « Magasin » dans la barre du haut). Elle montre le jeu choisi en grand avec sa grande image, les
+catégories, puis des rangées de cartes. Sa mise en page et ses commandes : [Les pages du hub](./pages-du-hub.md).
+Jusqu'au 19/12/2026, c'était un étage sous le carrousel, qui ouvrait une fenêtre.
 
-**La fenêtre** a des onglets (**LB / RB** à la manette) et une recherche :
+**Dans les autres DA** (Nouvelle DA, Cinéma, Pop), c'est une **fenêtre** : une section **Magasin** dans l'accueil, et
+dans Pop un bouton rond **Magasin** dans la barre.
+
+La page et la fenêtre montrent **les mêmes jeux**, rangés dans les mêmes catégories (des onglets dans la fenêtre,
+**LB / RB** à la manette), avec une recherche :
 
 | Onglet | Contenu |
 | --- | --- |
@@ -54,6 +62,8 @@ familles :
 - **Sites de clés** : on achète un **code** à entrer dans le launcher (Steam le plus souvent). Chaque ligne dit ce
   qu'on achète (« Clé Steam »), « place de marché » si c'en est une, et sous le prix le **code promo** à taper sur
   le site et « frais compris ». La moins chère porte « Meilleur prix ».
+
+Dans la fiche d'un jeu (et, pour la fenêtre, dans la liste) :
 
 | Manette | Clavier | Dans le Magasin |
 | --- | --- | --- |
@@ -92,6 +102,10 @@ qu'on paie, avec son compte : **Gamer Room n'achète rien et ne voit aucun paiem
   l'applique au prix plein du jeu chez le joueur (un jeu à 59,99 $ coûte 59,99 € en France, pas 56 €).
 - **L'interface ne reçoit jamais d'adresse** : seulement un numéro d'offre. Le processus principal retrouve l'adresse
   (`buyShopOffer`) : une page ne peut pas faire ouvrir n'importe quel site.
+- **Deux habillages, un seul contenu** : la page (`pages/ShopPage.tsx`) et la fenêtre (`ShopPanel.tsx`) prennent
+  leurs données au même endroit, [useShop.ts](../../src/renderer/src/components/useShop.ts) (l'accueil du magasin, la
+  recherche, la fiche ouverte, « Acheter »), et la manette dans la fiche est écrite une seule fois
+  ([shopSheetNav.ts](../../src/renderer/src/components/shopSheetNav.ts)). Un changement se vérifie dans les deux.
 - **Le chemin d'un clic** : interface (`window.api.shopHome`, `shopSearch`, `shopPage`, `shopBuy`) →
   [preload](../../src/preload/index.ts) → canaux `shop:…` ([ipc.ts](../../src/main/ipc.ts)) → `main/shop/`.
 

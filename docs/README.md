@@ -44,8 +44,10 @@ La **recherche** (en haut, ou `Ctrl + K`) trouve une page avec un mot incomplet,
 - [Mur de jaquettes](./fonctionnalites/mur-de-jaquettes.md) : la vue d'ensemble en grille, de A à Z.
 - [Navigation : clavier, souris, manette](./fonctionnalites/navigation.md) : touches, molette, élan.
 - [Les étages et le bandeau du hub](./fonctionnalites/etages-du-hub.md) : le hub en croix, comme le menu d'une
-  console. En bas des rangées de tuiles (Ce jeu, Nouveautés, Magasin, Bibliothèques, Musique) avec des tiroirs, en haut un
+  console. En bas des rangées de tuiles (Ce jeu, Nouveautés, Bibliothèques, Musique) avec des tiroirs, en haut un
   bandeau (Rechercher, Amis, Son, Paramètres).
+- [Les pages du hub](./fonctionnalites/pages-du-hub.md) : Carnet ← Jeux → Magasin, trois écrans côte à côte qu'on
+  fait glisser avec les gâchettes.
 - [Recherche et clavier virtuel](./fonctionnalites/recherche-et-clavier-virtuel.md) : chercher un jeu (même mal
   écrit), tous les menus à la manette.
 - [L'avant-lancement](./fonctionnalites/avant-lancement.md) : A sur un jeu montre son résumé, un 2e A le lance.

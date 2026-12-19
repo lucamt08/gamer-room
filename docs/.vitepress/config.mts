@@ -97,6 +97,7 @@ export default withMermaid(
             { text: 'Mur de jaquettes', link: '/fonctionnalites/mur-de-jaquettes' },
             { text: 'Navigation : clavier, souris, manette', link: '/fonctionnalites/navigation' },
             { text: 'Les étages et le bandeau du hub', link: '/fonctionnalites/etages-du-hub' },
+            { text: 'Les pages du hub (Carnet, Jeux, Magasin)', link: '/fonctionnalites/pages-du-hub' },
             { text: 'Recherche et clavier virtuel', link: '/fonctionnalites/recherche-et-clavier-virtuel' },
             { text: "L'avant-lancement (A, puis A)", link: '/fonctionnalites/avant-lancement' },
             { text: 'Mes manettes', link: '/fonctionnalites/mes-manettes' },
@@ -183,6 +184,7 @@ export default withMermaid(
             { text: '0040 · Apple Music en arrière-plan', link: '/decisions/0040-apple-music-en-arriere-plan-et-recherche' },
             { text: '0041 · Le carnet partagé entre amis', link: '/decisions/0041-carnet-partage-par-les-amis' },
             { text: '0042 · Les prix du Magasin', link: '/decisions/0042-magasin-prix-par-des-comparateurs' },
+            { text: '0043 · Magasin et Carnet en pages', link: '/decisions/0043-magasin-et-carnet-en-pages' },
             { text: 'Modèle de fiche', link: '/decisions/modele' }
           ]
         },

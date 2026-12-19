@@ -24,13 +24,16 @@ face et plus petites, pour voir beaucoup de jeux d'un coup. Une colonne de lettr
 
 | Pour… | Clavier / souris | Manette |
 | --- | --- | --- |
-| Ouvrir le mur | `Z`, `Ctrl` + molette vers soi, ou le bouton « ▦ Vue d'ensemble » | LT / L2 |
-| Revenir au carrousel | `Z`, `Ctrl` + molette, `Entrée`, `Échap`, ou un clic sur une boîte | RT / R2, A, B |
+| Ouvrir le mur | `Z`, `Ctrl` + molette vers soi, ou le bouton « ▦ Vue d'ensemble » | — (voir dessous) |
+| Revenir au carrousel | `Z`, `Ctrl` + molette, `Entrée`, `Échap`, ou un clic sur une boîte | A, B |
 | Se déplacer dans la grille | Flèches | Croix / stick gauche |
 | Aller à une lettre | Taper la lettre (un chiffre = `#`), ou cliquer dans la colonne | Stick droit haut / bas |
 | Faire défiler la grille | Molette | — |
 | Détails du jeu choisi | — (`I` va à la lettre I) | View / Share |
 
+- **Les gâchettes n'ouvrent plus le mur** (19/12/2026) : dans la DA principale, LT et RT changent de
+  [page](./pages-du-hub.md) (Carnet, Magasin). À la manette, on peut remettre le mur sur un bouton dans
+  [Mes manettes](./mes-manettes.md) (« Vue d'ensemble »).
 - Le passage carrousel ↔ mur est **animé** : les boîtes glissent vers leur place (un peu plus d'une demi-seconde).
 - Le mur s'ouvre directement sur la rangée du jeu choisi. Revenir au carrousel garde ce jeu au centre.
 - Les lettres sans aucun jeu sont grisées.
@@ -60,7 +63,8 @@ nouvelle DA, voir [L'étagère 3D](./etagere-3d.md)).
 
 - **LT / RT** sont des **gâchettes progressives** (de 0 à 1). Chromium les dit « enfoncées » dès 12 % environ : une
   gâchette à moitié appuyée tremblait autour de ce seuil et comptait comme des dizaines d'appuis. Gamer Room demande
-  donc **60 %** pour un appui, et attend qu'elle redescende sous **30 %** pour la relâcher.
+  donc **60 %** pour un appui, et attend qu'elle redescende sous **30 %** pour la relâcher. (Écrit pour le mur ;
+  les gâchettes servent maintenant aux pages du hub, avec la même règle.)
 - **Stick droit** haut / bas : lettre précédente / suivante. Seulement en disposition « standard » : sur d'autres
   manettes, ces axes peuvent être les gâchettes.
 - Le stick droit se répète quand on le maintient, comme les directions.
