@@ -21,6 +21,7 @@ import '@fontsource-variable/outfit' // police de l'interface, rangée dans l'ap
 import './theme/theme' // pose tout de suite les couleurs de la dernière palette choisie
 import { applyLook, lookOf } from './theme/look' // …et la DA choisie, avec son fond (classes sur <html>)
 import { watchMorphTriggers } from './components/morph'
+import { watchGlass } from './theme/glassGuard'
 import { initPointerVisibility } from './input/pointerVisibility'
 import './styles.css'
 // Les DA de test : leurs fonds, leurs fenêtres, leur rideau et leurs transitions (APRÈS styles.css : à force
@@ -36,6 +37,8 @@ import { introStarted } from './intro/introBoot'
 import { startVoiceEngine } from './voice/voiceEngine'
 
 watchMorphTriggers()
+// En développement : signale dans la console tout verre qui ne peut pas flouter (voir theme/glassGuard.ts)
+watchGlass()
 // Souris cachée à la manette, dans toutes les fenêtres à la fois (voir input/pointerVisibility.ts)
 initPointerVisibility()
 

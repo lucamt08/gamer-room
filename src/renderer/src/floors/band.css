@@ -165,35 +165,58 @@
   border-color: rgba(var(--accent-rgb), 0.6);
 }
 
-/* Le tiroir : une liste dans du verre, sous sa case, alignée sur son bord droit */
+/* Le tiroir : une liste dans du verre, sous sa case, alignée sur son bord droit.
+   Il se DÉROULE : sa vraie hauteur grandit (grille 0fr → 1fr), avec ses coins arrondis, son bord et son ombre. À
+   chaque image, c'est un petit verre entier, flouté dès son premier pixel.
+   - PAS de fondu : un verre en fondu laisse voir le fond NET à travers lui (« transparent, puis flouté ») ;
+   - PAS de découpe (clip-path) : son bord droit coupait le verre et son ombre en rectangle, et en passant vite d'une
+     case à l'autre, ces morceaux carrés restaient à l'écran (« des bouts de fenêtre bizarres », vidéo d'Isaac du
+     19/12/2026). */
 .band-drawer {
   position: absolute;
   top: calc(100% + 1.2vh);
   right: -0.4vh;
   min-width: 28vh;
   max-width: 44vh;
+  display: grid;
+  grid-template-rows: 0fr;
+  padding: 0 0.8vh;
+  border-radius: 2.2vh;
+  /* Le contenu ne dépasse pas sous le verre pendant qu'il se déroule (« clip » et pas « hidden » : rien ne défile).
+     Seulement en hauteur : l'élément choisi grandit un peu et sort sur les côtés du tiroir (DA principale), son
+     cadre et son anneau ne doivent pas être coupés. (La petite marge : son anneau, quand c'est le premier.) */
+  overflow-x: visible;
+  overflow-y: clip;
+  overflow-clip-margin: 0.6vh;
+  transform: translateY(-1.2vh) scale(0.97);
+  transform-origin: 100% 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    grid-template-rows 0.32s var(--ease-soft),
+    padding 0.32s var(--ease-soft),
+    transform 0.5s var(--floor-ease),
+    visibility 0s linear 0.32s;
+}
+.band-drawer-list {
+  min-height: 0;
   display: flex;
   flex-direction: column;
   gap: 0.3vh;
-  padding: 0.8vh;
-  border-radius: 2.2vh;
-  /* Fermé : enroulé vers le haut (rien ne dépasse). PAS de fondu : un verre en fondu laisse voir le fond NET à
-     travers lui (« transparent, puis flouté ») ; déroulé, chaque morceau qui apparaît est déjà flouté. */
-  clip-path: inset(0 0 100% 0);
-  transform: translateY(-1.2vh) scale(0.97);
-  transform-origin: 100% 0;
-  pointer-events: none;
-  transition:
-    clip-path 0.32s var(--ease-soft),
-    transform 0.5s var(--floor-ease);
 }
-/* Il se déroule dès que sa case est choisie (au clavier, à la manette ou en la survolant).
-   (Déroulé : la découpe déborde largement de la boîte, pour laisser voir son ombre) */
+/* Il se déroule dès que sa case est choisie (au clavier, à la manette ou en la survolant) */
 .band-slot.is-open .band-drawer {
-  clip-path: inset(-4vh -5vh -9vh -5vh);
+  grid-template-rows: 1fr;
+  padding: 0.8vh;
   transform: none;
+  visibility: visible;
   pointer-events: auto;
-  transition-delay: 0.05s;
+  transition-delay: 0.05s, 0.05s, 0.05s, 0s;
+}
+/* On passe à une autre case : l'ancien tiroir s'efface d'un coup (comme les menus d'un ordinateur), seul le nouveau
+   se déroule. Sinon, en passant vite, plusieurs tiroirs à moitié roulés s'empilaient sous le bandeau. */
+.hub-band:has(.band-slot.is-open) .band-slot:not(.is-open) .band-drawer {
+  transition: none;
 }
 .band-empty {
   margin: 0;

@@ -75,28 +75,31 @@ export default function HubBand({ entries, focus, item, awake, padUi, onHover, o
             </button>
             {entry.items && (
               <div className="band-drawer glass" aria-hidden={!chosen}>
-                {entry.items.length === 0 && <p className="band-empty">{entry.emptyText}</p>}
-                {entry.items.map((tile, j) => (
-                  <button
-                    key={tile.id}
-                    type="button"
-                    tabIndex={-1}
-                    className={`band-item${inside && j === item ? ' pad-focus' : ''}${tile.checked ? ' is-checked' : ''}`}
-                    style={{ '--j': j } as CSSProperties}
-                    onMouseMove={(e) => {
-                      if (chosen && !(inside && j === item) && moved(e)) onItemHover(i, j)
-                    }}
-                    onClick={() => onRunItem(i, j)}
-                  >
-                    {tile.icon && <FloorIcon name={tile.icon} size={22} />}
-                    <span className="band-item-text">
-                      <span className="band-item-label">{tile.label}</span>
-                      {tile.sub && <span className="band-item-sub">{tile.sub}</span>}
-                    </span>
-                    {tile.badge && <span className="band-badge">{tile.badge}</span>}
-                    {tile.checked && <span className="band-check" aria-label="choisi" />}
-                  </button>
-                ))}
+                {/* (une seule boîte dedans : le tiroir se déroule en faisant grandir sa hauteur, band.css) */}
+                <div className="band-drawer-list">
+                  {entry.items.length === 0 && <p className="band-empty">{entry.emptyText}</p>}
+                  {entry.items.map((tile, j) => (
+                    <button
+                      key={tile.id}
+                      type="button"
+                      tabIndex={-1}
+                      className={`band-item${inside && j === item ? ' pad-focus' : ''}${tile.checked ? ' is-checked' : ''}`}
+                      style={{ '--j': j } as CSSProperties}
+                      onMouseMove={(e) => {
+                        if (chosen && !(inside && j === item) && moved(e)) onItemHover(i, j)
+                      }}
+                      onClick={() => onRunItem(i, j)}
+                    >
+                      {tile.icon && <FloorIcon name={tile.icon} size={22} />}
+                      <span className="band-item-text">
+                        <span className="band-item-label">{tile.label}</span>
+                        {tile.sub && <span className="band-item-sub">{tile.sub}</span>}
+                      </span>
+                      {tile.badge && <span className="band-badge">{tile.badge}</span>}
+                      {tile.checked && <span className="band-check" aria-label="choisi" />}
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
           </div>
