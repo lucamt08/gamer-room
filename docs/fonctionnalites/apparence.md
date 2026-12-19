@@ -138,6 +138,7 @@ lave en 3D**, des fenêtres et des menus en **verre** à travers lesquels on voi
 | [morph.ts](../../src/renderer/src/components/morph.ts) | Les fenêtres qui montent du bas (DA principale) ou naissent de leur bouton (DA de test) |
 | [da-classic.css](../../src/renderer/src/theme/da-classic.css) | L'allure de la maquette pour la DA principale : titres, boutons, fenêtres en volet ou plein écran, menu en jeu, vitrine |
 | [styles.css](../../src/renderer/src/styles.css) | Le verre (`.glass`), les boutons, la police, les réglages communs (flou, rayons, courbe d'animation) |
+| [glassGuard.ts](../../src/renderer/src/theme/glassGuard.ts) | Le garde-fou du verre, en développement seulement : il écrit « [verre] » dans la console dès qu'un verre ne peut plus flouter |
 
 ### Plusieurs fonds animés
 
@@ -326,6 +327,23 @@ d'elle) est une police « variable » : un seul fichier pour toutes les épaisse
     premier pixel ;
   - les autres fenêtres de la DA principale glissent sur place avec un fondu très court (`FADE_IN_MS`, 160 ms) ;
   - le fantôme de fermeture n'anime son `backdrop-filter` que s'il en a un (`clearBackdrop`).
+
+  Vu une troisième fois (19/12/2026), dans les **tiroirs du bandeau** :
+  - **le hub assombri derrière une fenêtre** : il l'était par un `filter` sur la barre du haut… qui contient les
+    tiroirs (du verre). En revenant des Paramètres, le tiroir était « transparent, puis flouté » le temps que
+    l'assombrissement s'en aille. La barre du haut ne fait plus que **transmettre** l'assombrissement (la variable
+    `--hub-dim`, qui glisse de 1 à 0,75, `styles.css`) : ce sont ses morceaux qui l'appliquent (les cases du bandeau,
+    et le tiroir lui-même). Un `filter` posé sur le verre LUI-MÊME ne l'empêche pas de flouter ;
+  - **le tiroir qui se déroule** : il était découpé par un `clip-path`. Le verre et son ombre étaient coupés en
+    rectangle, et en passant vite d'une case à l'autre, ces morceaux carrés restaient à l'écran (« des bouts de
+    fenêtre bizarres »). Maintenant sa **vraie hauteur** grandit (une grille qui passe de `0fr` à `1fr`, `band.css`) :
+    à chaque image, c'est un petit verre entier, avec ses coins et son ombre. Et quand on change de case, l'ancien
+    tiroir s'efface **d'un coup** : seul le nouveau se déroule.
+- **Le garde-fou du verre** ([glassGuard.ts](../../src/renderer/src/theme/glassGuard.ts)) : ce piège est revenu trois
+  fois, alors en développement (`npm run dev`) l'appli se surveille elle-même. Dès qu'un verre (fenêtre, menu ou
+  tiroir d'au moins 100 pixels) a un parent avec `opacity` < 1, `filter`, `clip-path`, `mask` ou `mix-blend-mode`, ou
+  qu'un verre part dans un fondu de plus de 200 ms, la console l'écrit : « [verre] tel élément ne floute pas : son
+  parent a tel réglage ». Rien n'est surveillé dans l'appli installée.
 - **Le rideau a sa propre lave**, qui ne se dessine que quand il est visible (pas figé derrière le jeu, pas sous le
   noir, pas sous la jaquette floutée du chargement). Deux lampes à lave qui bougent ne peuvent pas être identiques
   au même instant : au lancement, le passage du hub au rideau se fait donc sur du noir
