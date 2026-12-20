@@ -370,10 +370,10 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   là aussi. Pas de verre dans une page, pas de boîte autour de la page des jeux (le lancement efface chaque enfant
   de `.app`). Magasin et Carnet : un contenu, deux habillages (page ici, fenêtre dans les DA de test) : tout passe
   par `useShop.ts` / `shopSheetNav.ts` et `useCarnetBook.ts` / `CarnetSheets.tsx`, à vérifier dans les deux.
-  Carnet et Magasin sont posés sur un fond net et FIXE (`.hub-pages-ground`, `docs/decisions/0046-…`) : jamais de
-  voile ni de grande surface teintée qui glisse avec une page (bande verticale qui traverse l'écran, « flou
-  bizarre »). La lave se met en pause sous ce fond (`lavaUnderGround`), repart AVANT qu'il s'efface, jamais en pause
-  pendant un lancement.
+  Carnet et Magasin sont posés sur le fond animé, NET (`docs/decisions/0046-…`) : jamais de voile, de grande surface
+  sombre ou teintée, ni d'ombre en dégradé sur toute la largeur dans une page (elle glisse avec la page : bande
+  verticale qui traverse l'écran, « flou bizarre » ; fond uni et fixe refusé par Isaac). Un fondu sur un bord = un
+  MASQUE (`mask-image`) ; texte lisible par `--page-text-shadow` (`.hub-page`).
 - **Avant-lancement** (`LaunchStage.tsx`, `docs/fonctionnalites/avant-lancement.md`, `docs/decisions/0033-…`) : dans
   l'accueil principal, A / Entrée sur le carrousel l'ouvre, un 2e A lance (pas avant 450 ms ; Entrée répétée ignorée).
   Pendant une partie, le hub revient sur lui À CHAQUE appui court (`openStageInGame`, « Reprendre le jeu »,

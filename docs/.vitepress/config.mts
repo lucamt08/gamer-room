@@ -188,7 +188,7 @@ export default withMermaid(
             { text: '0043 · Magasin et Carnet en pages', link: '/decisions/0043-magasin-et-carnet-en-pages' },
             { text: '0044 · Les clips', link: '/decisions/0044-clips-des-30-dernieres-secondes' },
             { text: '0045 · Avant-lancement pendant la partie', link: '/decisions/0045-avant-lancement-pendant-la-partie' },
-            { text: '0046 · Le fond net des pages', link: '/decisions/0046-fond-net-et-fixe-des-pages' },
+            { text: '0046 · Les pages sans voile', link: '/decisions/0046-pages-sur-le-fond-anime-sans-voile' },
             { text: 'Modèle de fiche', link: '/decisions/modele' }
           ]
         },

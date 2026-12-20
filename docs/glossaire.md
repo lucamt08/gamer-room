@@ -155,9 +155,10 @@ jamais la vidéo (trop lourde pour les messages des amis). Voir [Les clips](./fo
 Le nombre de semaines d'affilée où l'on a écrit quelque chose dans son carnet (une note, un avis, un clip publié).
 Affichée sous notre carte, dans la page du Carnet. Voir [Carnet de jeux](./fonctionnalites/carnet.md).
 
-### Fond des pages
-La surface sombre et nette sur laquelle sont posés le Carnet et le Magasin dans la DA principale. Elle ne glisse pas
-avec les pages : elle arrive et repart en fondu. Voir [Les pages du hub](./fonctionnalites/pages-du-hub.md).
+### Masque (CSS)
+Une façon d'**effacer** un élément sur un bord, en douceur, sans rien poser par-dessus (`mask-image`). Les pages du
+hub s'en servent à la place d'un voile ou d'une ombre : un masque n'a pas de couleur, donc pas de bord qui se voit
+quand la page glisse. Voir [Les pages du hub](./fonctionnalites/pages-du-hub.md).
 
 ### Numéro de programme (pid)
 Le numéro que Windows donne à chaque programme qui tourne. Gamer Room suit ceux du jeu pour savoir quand la partie
