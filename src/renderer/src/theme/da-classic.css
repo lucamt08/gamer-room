@@ -1062,21 +1062,14 @@ html.da-classic .media-widget .music-search-results {
   max-height: none;
 }
 
-/* ---------- Carnet de jeux (carnet/CarnetPanel.tsx, carnet/carnet.css) ----------
-   Titres en Unbounded (déjà pris par var(--font-title)) ; les cartes du fil et les chiffres sans cadre, posés sur le
-   verre comme le reste des fenêtres ; la puce choisie soulignée de la couleur de la palette, comme les onglets. */
-html.da-classic .carnet-modal :is(.cn-feed-card, .cn-number, .cn-badge, .cn-match, .cn-opinion) {
-  border-color: transparent;
-  background: color-mix(in srgb, var(--text) 4%, transparent);
+/* ---------- Carnet de jeux (pages/CarnetPage.tsx, carnet/carnet.css) ----------
+   L'allure du carnet dans la DA principale EST celle de carnet/carnet.css, reprise de la maquette choisie par Isaac
+   (maquettes/carnet/ : police Revue, visages, détails dessinés, lueur du jeu). Ici, seulement ce qui la relie au reste
+   de la DA : l'élément choisi à la manette grossit un peu, comme partout ailleurs dans cette DA. */
+html.da-classic .ck-stage :is(.ck-cover, .ck-story, .ck-face-rate, .ck-reco-friend, .ck-slot):is(:focus-visible),
+html.da-classic.pad-mode .ck-stage :is(.ck-cover, .ck-story, .ck-face-rate, .ck-reco-friend, .ck-slot):focus {
+  transform: translateY(-3px) scale(1.04);
 }
-html.da-classic .carnet-modal .cn-chip {
-  border-color: transparent;
-  background: color-mix(in srgb, var(--text) 6%, transparent);
-}
-html.da-classic .carnet-modal .cn-chip.is-on {
-  background: rgba(var(--accent-rgb), 0.22);
-  box-shadow: inset 0 -2px 0 var(--accent);
-}
-html.da-classic .carnet-modal .cn-tabs {
-  margin-bottom: 22px;
+html.da-classic .ck-stage :is(.ck-story, .ck-face-rate, .ck-reco-friend) {
+  transition: transform 0.3s var(--ease-soft);
 }

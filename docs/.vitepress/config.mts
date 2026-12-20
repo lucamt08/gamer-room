@@ -189,6 +189,7 @@ export default withMermaid(
             { text: '0044 · Les clips', link: '/decisions/0044-clips-des-30-dernieres-secondes' },
             { text: '0045 · Avant-lancement pendant la partie', link: '/decisions/0045-avant-lancement-pendant-la-partie' },
             { text: '0046 · Les pages sans voile', link: '/decisions/0046-pages-sur-le-fond-anime-sans-voile' },
+            { text: '0047 · Le carnet public', link: '/decisions/0047-carnet-public-sur-nostr' },
             { text: 'Modèle de fiche', link: '/decisions/modele' }
           ]
         },

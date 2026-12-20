@@ -114,6 +114,8 @@ Pas de base de données : de simples fichiers dans le dossier de l'appli sur cha
 | `square-covers.json` | Quelle jaquette carrée va avec quel jeu (DA Pop, `squareCover.ts`) |
 | `carnet.json` | Le [carnet de jeux](./fonctionnalites/carnet.md) : notes, avis, journal, jeux de chevet |
 | `carnet-amis.json` | La copie du carnet de chaque ami (reçue par les messages chiffrés des amis) |
+| `carnet-public.json` | Ce que notre carnet public a déjà envoyé aux relais (pour ne renvoyer que ce qui change) |
+| `carnet-public-cache.json` | Les carnets publics lus sur les relais (amis publics, « Tout le monde », réactions) |
 | `clips/` | Les [clips](./fonctionnalites/clips.md) : une vidéo `.webm` et une image `.jpg` par clip |
 | `clips.json` | La liste des clips (quel jeu, quand, quel passage de la vidéo jouer) |
 | `game-info/` | Les fiches de jeux gardées 7 jours (Steam, Wikipédia) |

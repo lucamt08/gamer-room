@@ -82,6 +82,7 @@ Un hub de console, ça s'**entend** : de petits sons répondent à ce qu'on fait
 | **Lancement** (3 cloches qui montent) | on lance un jeu | `uiSounds.ts` |
 | **Retour au hub** (3 cloches qui descendent) | le rideau se lève après une partie | `uiSounds.ts` |
 | **Notification** (une cloche) | prévue pour les messages d'amis et les appels ; pas encore branchée | `uiSounds.ts` |
+| **Sons du Carnet** (une note par demi-étoile, « pop » du J'aime…) | les gestes du [carnet](./carnet.md) | [carnetSounds.ts](../../src/renderer/src/carnet/carnetSounds.ts) (lit le volume par `uiSoundVolume`) |
 
 - Les deux réglages (case + volume de 1 à 10) sont dans **Paramètres → Général → Son**, sous ceux du clic. Le volume
   est donné **une seule fois** à `setUiSoundVolume` (au démarrage et à l'enregistrement) : les endroits qui jouent un

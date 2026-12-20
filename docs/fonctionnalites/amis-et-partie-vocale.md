@@ -86,6 +86,8 @@ et on se parle dans une **partie vocale** jusqu'à 6, façon console. Tout ça *
    **relais** (des serveurs gratuits tenus par des bénévoles). On en utilise 5 en même temps. Chaque message est
    **chiffré pour une seule personne** (NIP-44) : les relais ne voient que du charabia. Ce sont des messages
    **éphémères** (sorte 25418) : le relais les transmet à ceux qui écoutent en ce moment et ne les garde pas.
+   Seule exception : le [carnet public](./carnet.md), en messages **durables** (lisibles par tous, gardés par les
+   relais, [décision 0047](../decisions/0047-carnet-public-sur-nostr.md)), qui passent aussi par `nostrLink.ts`.
 3. **Le code à 6 chiffres** (`inviteCode.ts`, [décision 0022](../decisions/0022-code-d-invitation-a-6-chiffres.md)) :
    les six chiffres (plus la tranche de 10 minutes en cours) sont transformés, par un calcul volontairement lent
    (**scrypt**), en une **identité de passage** : une adresse de boîte aux lettres que seuls ceux qui connaissent le
@@ -150,7 +152,11 @@ et on se parle dans une **partie vocale** jusqu'à 6, façon console. Tout ça *
   d'origine) : leurs fenêtres reçoivent les mêmes classes que le hub (`theme/look.ts`), habillées par
   [da-surfaces.css](../../src/renderer/src/theme/da-surfaces.css). Voir [Les DA Cinéma et Pop](./da-cinema-et-pop.md).
 - Un relais peut répondre « ephemeral: will not be stored » : c'est normal, il transmet quand même.
-- Les relais publics peuvent changer ou fermer : la liste est en haut de `nostrLink.ts` (testés le 06/12/2026).
+- Les relais publics peuvent changer ou fermer : la liste est en haut de `nostrLink.ts` (testés le 06/12/2026, et
+  encore le 20/12/2026 pour le carnet public).
+- **Les relais limitent leur débit** : `relay.damus.io` refuse plus d'environ 8 messages par minute, puis bloque
+  celui qui insiste. Un relais qui répond « trop vite » (ou « bloqué ») est laissé tranquille 15 min, pour l'envoi
+  comme pour la lecture (« Ne pas fâcher les relais », `nostrLink.ts`) ; les autres relais continuent.
 - Testé le 11/12/2026 avec trois copies de Gamer Room sur le même PC (faux micros) : code à 6 chiffres, partie à
   trois dont un « ami d'ami », micro coupé, départ, notifications. **Pas encore essayé entre deux vrais PC** avec
   cette version.

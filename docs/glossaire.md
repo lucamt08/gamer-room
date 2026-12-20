@@ -135,7 +135,8 @@ c'est aussi l'écran sur lequel le hub revient (appui court sur le bouton Xbox /
 
 ### Carnet de jeux
 L'endroit de Gamer Room où l'on note ses jeux (de ½ à 5 étoiles), écrit ses avis et tient le journal de ce qu'on a
-joué, un peu comme Letterboxd pour les films. Les amis voient le carnet des uns des autres. Voir
+joué, un peu comme Letterboxd pour les films, construit comme un réseau social (fil, réactions, conseils). Les amis
+voient le carnet des uns des autres ; un carnet public, tout le monde. Voir
 [Carnet de jeux](./fonctionnalites/carnet.md). *Code : [carnet/](../src/renderer/src/carnet/CarnetPanel.tsx)*
 
 ### Clip
@@ -144,8 +145,8 @@ on peut le **publier** dans son carnet. Voir [Les clips](./fonctionnalites/clips
 *Code : [clips.ts](../src/main/clips/clips.ts), [clipRecorder.ts](../src/renderer/src/clips/clipRecorder.ts)*
 
 ### Fil (du carnet)
-Le premier onglet du carnet : ce que les amis ont noté, écrit ou publié, et nos propres clips, du plus récent au plus
-ancien. Voir [Carnet de jeux](./fonctionnalites/carnet.md). *Code : [feed.ts](../src/renderer/src/carnet/feed.ts)*
+Le premier écran du carnet : ce que les amis ont noté, écrit ou publié, et nos propres clips, du plus récent au plus
+ancien (onglet « Amis »), ou les derniers avis publics des autres (« Tout le monde »). Voir [Carnet de jeux](./fonctionnalites/carnet.md). *Code : [feed.ts](../src/renderer/src/carnet/feed.ts)*
 
 ### Publication (du carnet)
 Un clip qu'on a choisi de montrer à ses amis, avec quelques mots. Les amis en reçoivent l'**image** et le texte,
@@ -153,7 +154,34 @@ jamais la vidéo (trop lourde pour les messages des amis). Voir [Les clips](./fo
 
 ### Série (du carnet)
 Le nombre de semaines d'affilée où l'on a écrit quelque chose dans son carnet (une note, un avis, un clip publié).
-Affichée sous notre carte, dans la page du Carnet. Voir [Carnet de jeux](./fonctionnalites/carnet.md).
+N'est plus affichée depuis la refonte du Carnet (20/12/2026). Voir [Carnet de jeux](./fonctionnalites/carnet.md).
+
+### Réaction rapide (du carnet)
+Un petit mot qu'on pose sous l'avis d'un autre d'un seul geste : « Pareil ! », « Faut que j'essaie », « GG », « Mdr »,
+« Pas d'accord ». Comme un J'aime, il fait partie du carnet de celui qui réagit. Voir [Carnet de jeux](./fonctionnalites/carnet.md).
+
+### Conseil (du carnet)
+Un jeu qu'on conseille à un ou plusieurs amis, avec un petit mot. Il ne part que vers l'ami choisi, jamais en public ;
+l'ami peut dire « Merci ! », et on voit dans l'Activité s'il l'a suivi. *Code : [RecoSheet.tsx](../src/renderer/src/carnet/RecoSheet.tsx)*
+
+### Carnet public
+Un carnet que tous les joueurs de Gamer Room peuvent lire, même quand le PC de son auteur est éteint : ses fiches
+restent sur les relais Nostr (messages durables). Éteint au départ. Voir la
+[décision 0047](./decisions/0047-carnet-public-sur-nostr.md). *Code : [publicCarnet.ts](../src/main/carnet/publicCarnet.ts)*
+
+### Message éphémère / message durable (Nostr)
+Un message **éphémère** est transmis par le relais à ceux qui écoutent à ce moment-là, puis oublié (les messages
+des amis). Un message **durable** est gardé par le relais : on peut le lire plus tard (le carnet public). Les nôtres
+sont « remplaçables » : le relais ne garde que le dernier de chaque fiche.
+
+### Pierre tombale
+Un message qui remplace une fiche publiée par « effacé » (`{"gone":true}`). Comme le relais ne garde que le dernier
+message d'une fiche, la pierre tombale l'efface chez lui. *Code : [publicCarnet.ts](../src/main/carnet/publicCarnet.ts)*
+
+### Limite de débit (« rate limit »)
+Le nombre de messages qu'un serveur accepte par minute. Au-delà, il répond « trop vite », et s'il insiste, il le
+bloque un moment (« banned »). Gamer Room laisse tranquille un relais qui dit « trop vite » (15 min) et ne lui envoie
+jamais plus que son budget. *Code : [nostrLink.ts](../src/main/social/nostrLink.ts)*
 
 ### Masque (CSS)
 Une façon d'**effacer** un élément sur un bord, en douceur, sans rien poser par-dessus (`mask-image`). Les pages du
@@ -418,7 +446,8 @@ Un site communautaire de jaquettes de jeux. Gamer Room utilise son API, avec une
 
 ### Nostr (relais)
 Un réseau public et gratuit de **relais** : des serveurs tenus par des bénévoles qui font passer des messages
-signés d'une identité à une autre. Gamer Room s'en sert comme boîte aux lettres pour les amis (messages chiffrés).
+signés d'une identité à une autre. Gamer Room s'en sert comme boîte aux lettres pour les amis (messages chiffrés),
+et pour le carnet public (messages durables, lisibles par tous).
 Voir [Amis et partie vocale](./fonctionnalites/amis-et-partie-vocale.md). *Code : [nostrLink.ts](../src/main/social/nostrLink.ts)*
 
 ### Partie vocale (maillage)

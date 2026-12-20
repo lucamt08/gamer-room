@@ -11,11 +11,32 @@
 //  Les messages sont « éphémères » (les relais ne les gardent pas) : les deux PC doivent être allumés en même temps.
 //  C'est pour ça qu'on garde la copie, et qu'on redemande à chaque présence tant qu'on n'a pas la bonne version.
 //
-// On n'accepte que des amis confirmés (friends.ts vérifie) et on vérifie TOUT ce qui arrive (sanitizeEntry).
+// Chacun reçoit la même chose (fiches, J'aime, réactions, clips), SAUF nos conseils et nos « Merci ! » : un ami ne
+// reçoit que ceux qui lui sont adressés (le conseil d'un jeu à Noa ne part que vers Noa).
+//
+// On n'accepte que des amis confirmés (friends.ts vérifie) et on vérifie TOUT ce qui arrive (sanitizeEntry…).
 
 import { randomUUID } from 'node:crypto'
 import { readJson, writeJson } from '../jsonStore'
-import { MAX_FAVORITES, MAX_SHARED_POSTS, carnetKey, postCheerKey, sanitizeEntry, sanitizePost, starsText, type CarnetEntry, type CarnetPost, type Cheer } from '@shared/carnet'
+import {
+  MAX_FAVORITES,
+  MAX_SHARED_POSTS,
+  carnetKey,
+  postCheerKey,
+  reactionLabel,
+  sanitizeEntry,
+  sanitizePost,
+  sanitizeReaction,
+  sanitizeReco,
+  sanitizeThanks,
+  starsText,
+  type CarnetEntry,
+  type CarnetPost,
+  type CarnetReco,
+  type Cheer,
+  type Reaction,
+  type RecoThanks
+} from '@shared/carnet'
 import * as mine from './carnetStore'
 
 const FILE = 'carnet-amis.json'
@@ -32,6 +53,8 @@ const PARTS_TIMEOUT_MS = 60_000
 /** Garde-fous sur ce qu'on garde d'un ami. */
 const MAX_ENTRIES = 1500
 const MAX_CHEERS = 3000
+const MAX_REACTIONS = 3000
+const MAX_RECOS = 200
 const MAX_PARTS = 200
 
 export interface StoredFriendCarnet {
@@ -42,6 +65,12 @@ export interface StoredFriendCarnet {
   cheers: Cheer[]
   /** Ses publications (clips : l'image et la légende, pas la vidéo). Absent : copie d'avant les clips. */
   posts?: CarnetPost[]
+  /** Ses réactions rapides (sur nos avis et sur ceux de ses autres amis). Absent : copie d'avant les réactions. */
+  reactions?: Reaction[]
+  /** Les jeux qu'il NOUS conseille (seulement ceux-là : il ne nous envoie pas ceux des autres). */
+  recos?: CarnetReco[]
+  /** Ses « Merci ! » pour NOS conseils. */
+  thanks?: RecoThanks[]
   /** Version de son carnet qu'on a (voir 1. plus haut). */
   version: number
   syncedAt: number
@@ -149,25 +178,36 @@ interface Chunk {
   entries: CarnetEntry[]
   cheers: Cheer[]
   posts: CarnetPost[]
+  reactions: Reaction[]
+  recos: CarnetReco[]
+  thanks: RecoThanks[]
 }
+type ChunkItem = CarnetEntry | Cheer | CarnetPost | Reaction | CarnetReco | RecoThanks
 
-function chunks(): Chunk[] {
-  const { entries, cheers, posts } = mine.publicCarnet()
+const emptyChunk = (): Chunk => ({ entries: [], cheers: [], posts: [], reactions: [], recos: [], thanks: [] })
+
+/** Notre carnet en morceaux, pour CET ami (nos conseils et nos merci : seulement ceux qui le concernent). */
+function chunks(friendId: string): Chunk[] {
+  const { entries, cheers, posts, reactions } = mine.publicCarnet()
+  const { recos, thanks } = mine.privateFor(friendId)
   const list: Chunk[] = []
-  let current: Chunk = { entries: [], cheers: [], posts: [] }
+  let current = emptyChunk()
   let size = 0
-  const push = (kind: keyof Chunk, item: CarnetEntry | Cheer | CarnetPost): void => {
+  const push = (kind: keyof Chunk, item: ChunkItem): void => {
     const length = JSON.stringify(item).length + 1
-    if (size + length > CHUNK_CHARS && (current.entries.length || current.cheers.length || current.posts.length)) {
+    if (size + length > CHUNK_CHARS && Object.values(current).some((items) => items.length > 0)) {
       list.push(current)
-      current = { entries: [], cheers: [], posts: [] }
+      current = emptyChunk()
       size = 0
     }
-    ;(current[kind] as (CarnetEntry | Cheer | CarnetPost)[]).push(item)
+    ;(current[kind] as ChunkItem[]).push(item)
     size += length
   }
   for (const entry of entries) push('entries', entry)
   for (const cheer of cheers) push('cheers', cheer)
+  for (const reaction of reactions) push('reactions', reaction)
+  for (const reco of recos) push('recos', reco)
+  for (const item of thanks) push('thanks', item)
   // (une publication porte son image : elle pèse lourd, souvent un morceau à elle seule)
   for (const post of posts) push('posts', post)
   list.push(current)
@@ -183,7 +223,7 @@ function sendMyCarnet(friendId: string): void {
   const now = Date.now()
   if (now - (lastSend.get(friendId) ?? 0) < SEND_AGAIN_MS) return
   lastSend.set(friendId, now)
-  const parts = chunks()
+  const parts = chunks(friendId)
   const sync = randomUUID()
   const version = mine.getVersion()
   parts.forEach((part, index) => {
@@ -197,6 +237,9 @@ function sendMyCarnet(friendId: string): void {
         entries: part.entries,
         cheers: part.cheers,
         posts: part.posts,
+        reactions: part.reactions,
+        recos: part.recos,
+        thanks: part.thanks,
         ...(index === 0 ? { favorites: mine.getFavorites() } : {})
       })
     }, index * CHUNK_GAP_MS)
@@ -223,7 +266,11 @@ function receivePart(friendId: string, friendName: string, message: Record<strin
   const entries = new Map<string, CarnetEntry>()
   const cheers: Cheer[] = []
   const posts = new Map<string, CarnetPost>()
+  const reactions = new Map<string, Reaction>()
+  const recos = new Map<string, CarnetReco>()
+  const thanks = new Map<string, RecoThanks>()
   let favorites: string[] = []
+  const me = deps?.myId() ?? ''
   for (let index = 0; index < pending.parts; index++) {
     const piece = pending.got.get(index)!
     if (Array.isArray(piece.entries)) {
@@ -246,6 +293,26 @@ function receivePart(friendId: string, friendName: string, message: Record<strin
         if (post && posts.size < MAX_SHARED_POSTS) posts.set(post.id, post)
       }
     }
+    if (Array.isArray(piece.reactions)) {
+      for (const raw of piece.reactions) {
+        const reaction = sanitizeReaction(raw)
+        // (une seule réaction par avis : la dernière reçue)
+        if (reaction && reactions.size < MAX_REACTIONS) reactions.set(`${reaction.owner} ${reaction.key}`, reaction)
+      }
+    }
+    // Ses conseils et ses merci : seulement ceux qui NOUS sont adressés (il ne devrait pas envoyer les autres)
+    if (Array.isArray(piece.recos)) {
+      for (const raw of piece.recos) {
+        const reco = sanitizeReco(raw)
+        if (reco && reco.to === me && recos.size < MAX_RECOS) recos.set(reco.id, reco)
+      }
+    }
+    if (Array.isArray(piece.thanks)) {
+      for (const raw of piece.thanks) {
+        const item = sanitizeThanks(raw)
+        if (item && item.from === me && thanks.size < MAX_RECOS) thanks.set(item.id, item)
+      }
+    }
     if (index === 0 && Array.isArray(piece.favorites)) {
       favorites = piece.favorites.filter((f): f is string => typeof f === 'string' && f.length <= 200).slice(0, MAX_FAVORITES)
     }
@@ -260,6 +327,9 @@ function receivePart(friendId: string, friendName: string, message: Record<strin
     favorites,
     cheers,
     posts: [...posts.values()].sort((a, b) => b.at - a.at),
+    reactions: [...reactions.values()],
+    recos: [...recos.values()].sort((a, b) => b.at - a.at),
+    thanks: [...thanks.values()],
     version: pending.version,
     syncedAt: Date.now()
   }
@@ -269,32 +339,77 @@ function receivePart(friendId: string, friendName: string, message: Record<strin
   deps?.changed()
 }
 
-/** Ce qui est nouveau chez un ami depuis notre dernière copie : un petit message (pas la toute 1re fois). */
+/** Au plus tant de petits messages pour un carnet reçu (les plus importants d'abord). */
+const NOTICES_MAX = 3
+
+/** Ce qui est nouveau chez un ami depuis notre dernière copie : de petits messages (pas la toute 1re fois). */
 function announceNews(before: StoredFriendCarnet, after: StoredFriendCarnet): void {
   if (!deps) return
-  const fresh = after.entries.filter((e) => e.updatedAt > before.version && (e.rating || e.review))
+  const notices: string[] = []
   const me = deps.myId()
+  const who = after.name
+  /** Le jeu d'un de nos avis ou de nos clips, d'après la clé de son « J'aime » ou de sa réaction. */
+  const ours = (key: string): { clip: boolean; game: string | undefined } => {
+    const clip = mine.listPosts().find((post) => postCheerKey(post.id) === key)
+    return { clip: !!clip, game: clip?.name ?? mine.getEntry(key)?.name }
+  }
+
+  // 1. Il nous conseille un jeu
+  const knownRecos = new Set((before.recos ?? []).map((reco) => reco.id))
+  const newRecos = (after.recos ?? []).filter((reco) => !knownRecos.has(reco.id))
+  if (newRecos.length > 0) {
+    notices.push(newRecos.length === 1 ? `${who} te conseille ${newRecos[0].name}.` : `${who} te conseille ${newRecos.length} jeux.`)
+  }
+
+  // 2. Il a suivi un de nos conseils (commencé, ou mis dans sa pile, depuis notre dernière copie)
+  for (const reco of mine.listRecos().filter((r) => r.to === after.id)) {
+    const entry = after.entries.find((e) => e.key === reco.key)
+    if (!entry || entry.updatedAt <= before.version || entry.updatedAt < reco.at) continue
+    const was = before.entries.find((e) => e.key === reco.key)
+    if (entry.status && entry.status !== 'wishlist' && (!was?.status || was.status === 'wishlist')) {
+      notices.push(`${who} a commencé ${entry.name}, sur ton conseil.`)
+    } else if (entry.status === 'wishlist' && !was) {
+      notices.push(`${who} a mis ${entry.name} dans sa pile, sur ton conseil.`)
+    }
+  }
+
+  // 3. Ses « J'aime » et ses réactions sur nos avis et nos clips
   const newCheers = after.cheers.filter((c) => c.owner === me && c.at > before.version)
   if (newCheers.length > 0) {
-    const clip = mine.listPosts().find((post) => postCheerKey(post.id) === newCheers[0].key)
-    const game = clip?.name ?? mine.getEntry(newCheers[0].key)?.name
-    deps.notice(
-      newCheers.length === 1 && game
-        ? `${after.name} aime ton ${clip ? 'clip' : 'avis'} sur ${game}.`
-        : `${after.name} a aimé ${newCheers.length} choses de ton carnet.`
+    const { clip, game } = ours(newCheers[0].key)
+    notices.push(newCheers.length === 1 && game ? `${who} aime ton ${clip ? 'clip' : 'avis'} sur ${game}.` : `${who} a aimé ${newCheers.length} choses de ton carnet.`)
+  }
+  const newReactions = (after.reactions ?? []).filter((r) => r.owner === me && r.at > before.version)
+  if (newReactions.length > 0) {
+    const { clip, game } = ours(newReactions[0].key)
+    notices.push(
+      newReactions.length === 1 && game
+        ? `${who} a réagi « ${reactionLabel(newReactions[0].r)} » à ton ${clip ? 'clip' : 'avis'} sur ${game}.`
+        : `${who} a réagi à ${newReactions.length} choses de ton carnet.`
     )
   }
+
+  // 4. Il nous dit merci pour un conseil
+  const knownThanks = new Set((before.thanks ?? []).map((item) => item.id))
+  const newThanks = (after.thanks ?? []).filter((item) => !knownThanks.has(item.id))
+  if (newThanks.length > 0) {
+    const reco = mine.listRecos().find((r) => r.id === newThanks[0].id)
+    notices.push(reco ? `${who} te dit merci pour ton conseil : ${reco.name}.` : `${who} te dit merci pour tes conseils.`)
+  }
+
+  // 5. Ses nouveaux clips, ses nouvelles notes
   const known = new Set((before.posts ?? []).map((post) => post.id))
   const newPosts = (after.posts ?? []).filter((post) => !known.has(post.id))
   if (newPosts.length > 0) {
-    deps.notice(newPosts.length === 1 ? `${after.name} a publié un clip de ${newPosts[0].name}.` : `${after.name} a publié ${newPosts.length} clips.`)
+    notices.push(newPosts.length === 1 ? `${who} a publié un clip de ${newPosts[0].name}.` : `${who} a publié ${newPosts.length} clips.`)
   }
+  const fresh = after.entries.filter((e) => e.updatedAt > before.version && (e.rating || e.review))
   if (fresh.length === 1) {
     const entry = fresh[0]
-    deps.notice(
-      entry.rating ? `${after.name} a noté ${entry.name} ${starsText(entry.rating)}.` : `${after.name} a donné son avis sur ${entry.name}.`
-    )
+    notices.push(entry.rating ? `${who} a noté ${entry.name} ${starsText(entry.rating)}.` : `${who} a donné son avis sur ${entry.name}.`)
   } else if (fresh.length > 1) {
-    deps.notice(`${after.name} a ${fresh.length} nouveautés dans son carnet.`)
+    notices.push(`${who} a ${fresh.length} nouveautés dans son carnet.`)
   }
+
+  for (const text of notices.slice(0, NOTICES_MAX)) deps.notice(text)
 }

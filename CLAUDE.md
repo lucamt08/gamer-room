@@ -441,7 +441,11 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
 - **Carnet de jeux** (`main/carnet/`, `docs/fonctionnalites/carnet.md`, `docs/decisions/0041-…`) : un jeu = son nom
   normalisé (`carnetKey`), seul repère commun entre deux PC. Messages `carnet-…` acceptés seulement d'un ami ; tout
   ce qui arrive passe par `sanitizeEntry` ; un morceau ≤ 22 000 caractères (un message chiffré ≤ 64 Ko). La fiche
-  s'enregistre en la quittant, seulement si on y a touché (`dirty`). Il s'ouvre sur le Fil (`feed.ts`).
+  s'enregistre en la quittant, seulement si on y a touché (`dirty`). Carnet PUBLIC (`publicCarnet.ts`,
+  `publicReader.ts`, `docs/decisions/0047-…`) : éteint au départ ; jamais les conseils, « Merci ! » ni clips ; nos
+  réactions seulement sur les avis de gens publics. Relais : jamais plus que le budget par relais, et un relais qui
+  dit « trop vite » est laissé tranquille 15 min (`nostrLink.ts` ; damus bloque au-delà de ~8 messages / min). Zones
+  qui défilent (`.ck-scroll`, `.ck-aside`) : garder `--ck-ring-room`, sinon les cadres de sélection sont coupés. Il s'ouvre sur le Fil (`feed.ts`).
 - **Clips** (`main/clips/`, `docs/fonctionnalites/clips.md`, `docs/decisions/0044-…`) : réglage `clips`, éteint au
   départ. Une fenêtre CACHÉE à part (`#clips`, partition `clips`) est la seule à avoir le droit de capturer l'écran ;
   elle garde toujours les 30 dernières secondes (deux enregistreurs décalés). Le menu en jeu GÈLE le film dès qu'il

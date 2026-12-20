@@ -3,7 +3,7 @@
 **Mots-clés :** pages, plein écran, gâchettes, LT, RT, L2, R2, Ctrl + flèche, onglets de la barre du haut, glisser,
 horizontal, à gauche des jeux, à droite des jeux, page Magasin, page Carnet, grande image, rangées de cartes,
 catégories, ma carte, Noter un jeu, retour aux jeux, fond des pages, fond animé net, ondes adoucies, voile, flou
-teinté, bande verticale, masque, ombre du texte, lisible, Pénombre, point du nouveau, série
+teinté, bande verticale, masque, ombre du texte, lisible, Pénombre, point du nouveau, rail
 
 **Fichiers :**
 [hubPages.ts](../../src/renderer/src/pages/hubPages.ts) ·
@@ -80,14 +80,15 @@ carrousel) au milieu, le **Magasin** à droite. Une **gâchette** suffit pour gl
 
 ### La page Carnet (à gauche)
 
-- **À gauche, notre carte**, toujours là : pseudo, notre **série** (« 3 semaines d'affilée dans ton carnet », avec
-  les 8 dernières semaines en petites cases), nos chiffres (jeux notés, moyenne, coups de cœur…), nos notes en
-  barres, nos humeurs de joueur, le bouton « Noter un jeu » et le partage avec les amis.
-- **À droite, les quatre onglets en grand** (LB / RB) : **Fil** (le premier : ce que font les amis, nos clips),
-  Mon profil (jeux de chevet, derniers jeux notés, trophées), Journal, À jouer.
-- **Par-dessus s'ouvrent des écrans** sur toute la largeur : la fiche d'un jeu (« Mon avis »), le carnet d'un ami,
-  « Noter un jeu », un [clip](./clips.md) en grand (haut / bas passent au clip voisin). B revient d'un cran ; quand
-  il n'y a plus rien à refermer, il ramène aux jeux.
+Refaite le 20/12/2026 « façon réseau social » :
+
+- **À gauche, le rail** (LB / RB) : **Fil** (le premier : ce que font les amis, et « Tout le monde »), Profil,
+  À jouer, Activité, et le bouton « Noter un jeu ».
+- **Au milieu, l'écran du rail** ; dans le Fil, une colonne à droite (« Tu en as pensé quoi ? », nos clips à publier,
+  nos amis).
+- **Par-dessus s'ouvrent des écrans** : la fiche d'un jeu (« Mon avis »), le profil d'un ami ou d'un inconnu, un
+  [clip](./clips.md) en grand (haut / bas passent au clip voisin) ; et au-dessus de tout, des calques (« Ton avis »,
+  « Noter un jeu », « Conseiller »). B revient d'un cran ; quand il n'y a plus rien à refermer, il ramène aux jeux.
 - Clic du stick gauche (L3) ou `Ctrl+F` : « Noter un jeu ».
 - La tuile **« Mon avis »** de l'étage du jeu choisi, et **« Leurs avis »** du tiroir Amis, mènent à cette page, déjà
   sur le bon écran. Ce qu'on y fait est décrit dans [Carnet de jeux](./carnet.md).
@@ -167,8 +168,8 @@ carrousel) au milieu, le **Magasin** à droite. Une **gâchette** suffit pour gl
   volait le choix de la manette dès que la rangée glissait sous elle.
 - **Carnet : un écran ouvert se referme une fois la page rangée** (`LEAVE_MS`, un peu plus long que le glissement).
   Avant, en revenant sur le Carnet, on retombait sur une vieille fiche « Mon avis », onglets cachés.
-- **Carnet : Bas depuis un onglet va au contenu**, pas sur notre carte à gauche (ses blocs ne prennent pas le focus,
-  `ProfileView` avec `parts="stats"`).
+- **Carnet : les touches passent toutes par `useCarnetBook.ts`** (`handleAction`), le même code que la fenêtre des
+  DA de test.
 - **Les anciens réglages de « Mes manettes »** qui parlaient de `zoomOut` / `zoomIn` sont lus comme page de gauche /
   page de droite (`LEGACY_ACTIONS`, `padRemap.ts`).
 - **Le mur de jaquettes n'est plus sur les gâchettes** : touche `Z`, `Ctrl` + molette, ou le bouton « Vue

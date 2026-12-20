@@ -16,7 +16,7 @@ display-capture, son du PC, loopback, gel, freeze, vignette, cover://clip, Range
 [carnet.ts (main)](../../src/main/carnet/carnet.ts) (publier) ·
 [ClipScreen.tsx](../../src/renderer/src/carnet/ClipScreen.tsx) ·
 [ClipPlayer.tsx](../../src/renderer/src/carnet/ClipPlayer.tsx) ·
-[ClipCard.tsx](../../src/renderer/src/carnet/ClipCard.tsx) ·
+[Post.tsx](../../src/renderer/src/carnet/Post.tsx) (le clip dans le fil) ·
 [feed.ts](../../src/renderer/src/carnet/feed.ts) ·
 [GeneralSettings.tsx](../../src/renderer/src/components/GeneralSettings.tsx) (l'interrupteur) ·
 [index.html](../../src/renderer/index.html) (la permission de lire `cover:` en vidéo) ·
@@ -41,13 +41,14 @@ bouton « Partager » d'une console).
    - **Publier dans mon carnet** (choisi d'avance : un seul appui suffit) ;
    - **Garder sans publier** (aussi le bouton Retour) : il attend dans le carnet ;
    - **Effacer ce clip**.
-3. **Dans le [carnet](./carnet.md)**, onglet **Fil** : nos clips pas encore publiés sont en haut (« un geste pour les
-   publier »), et les clips publiés (les nôtres et ceux des amis) sont mêlés au fil.
+3. **Dans le [carnet](./carnet.md)**, écran **Fil** : nos clips pas encore publiés sont dans la colonne de droite
+   (« un geste pour les publier »), et les clips publiés (les nôtres et ceux des amis) sont mêlés au fil, image en
+   grand. Un clip ne part jamais en public : seulement chez les amis.
 4. **Un clip en grand** : la vidéo joue toute seule, en boucle. À côté : de qui il est, de quel jeu, ses quelques
    mots. **Haut / bas passent au clip voisin**, comme on fait défiler des vidéos sur un téléphone.
    - notre clip pas publié : « Publier dans mon carnet », avec quelques mots si on veut (200 caractères au plus) ;
    - notre clip publié : combien d'amis l'ont aimé, changer les quelques mots, le retirer du carnet, l'effacer ;
-   - le clip d'un ami : « J'aime », et mettre le jeu dans notre pile.
+   - le clip d'un ami : « J'aime », réagir (« GG »…), et mettre le jeu dans notre pile.
 5. **L'interrupteur** est aussi dans Paramètres → Général : « Clips des 30 dernières secondes ». Il est **éteint au
    départ** : filmer demande un peu de travail à la carte graphique.
 
