@@ -74,10 +74,10 @@ export default function ClipPlayer({ video, poster, volume = 0.6 }: Props) {
   }, [url, start, end])
 
   return (
-    <div className="cn-clip-player">
-      {poster && <img className="cn-clip-poster" src={poster} alt="" draggable={false} />}
+    <div className="ck-clip-player">
+      {poster && <img className="ck-clip-poster" src={poster} alt="" draggable={false} />}
       <video ref={ref} className={ready ? 'is-ready' : ''} playsInline preload="auto" />
-      <span className="cn-clip-progress" aria-hidden="true">
+      <span className="ck-clip-progress" aria-hidden="true">
         <span style={{ transform: `scaleX(${progress})` }} />
       </span>
     </div>

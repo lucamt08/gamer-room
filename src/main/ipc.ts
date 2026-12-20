@@ -520,6 +520,36 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(IPC.carnetUnpublish, (_event, postId: unknown) =>
     typeof postId === 'string' ? carnet.unpublishClip(postId) : carnet.getCarnetState()
   )
+  ipcMain.handle(IPC.carnetReact, (_event, owner: unknown, key: unknown, r: unknown) =>
+    typeof owner === 'string' && typeof key === 'string'
+      ? carnet.setCarnetReaction(owner, key, typeof r === 'string' ? r : null)
+      : carnet.getCarnetState()
+  )
+  ipcMain.handle(IPC.carnetReco, (_event, to: unknown, game: unknown, word: unknown) => {
+    const g = game as { key?: unknown; name?: unknown; steamAppId?: unknown } | null
+    if (!Array.isArray(to) || !g || typeof g.key !== 'string' || typeof g.name !== 'string') return carnet.getCarnetState()
+    return carnet.sendCarnetReco(
+      to.filter((id): id is string => typeof id === 'string').slice(0, 20),
+      { key: g.key, name: g.name, steamAppId: typeof g.steamAppId === 'number' ? g.steamAppId : null },
+      typeof word === 'string' ? word : ''
+    )
+  })
+  ipcMain.handle(IPC.carnetThanks, (_event, from: unknown, id: unknown) =>
+    typeof from === 'string' && typeof id === 'string' ? carnet.thankCarnetReco(from, id) : carnet.getCarnetState()
+  )
+  ipcMain.handle(IPC.carnetActivitySeen, () => carnet.markCarnetActivitySeen())
+  ipcMain.handle(IPC.carnetPublic, (_event, on: unknown) => carnet.setCarnetPublic(on === true))
+  ipcMain.handle(IPC.carnetDiscover, () => carnet.carnetDiscover())
+  ipcMain.handle(IPC.carnetPublicGame, (_event, key: unknown) =>
+    typeof key === 'string' && key ? carnet.carnetPublicGame(key) : true
+  )
+  ipcMain.handle(IPC.carnetPublicPerson, (_event, id: unknown) =>
+    typeof id === 'string' ? carnet.carnetPublicPerson(id) : true
+  )
+  ipcMain.handle(IPC.carnetMute, (_event, id: unknown, muted: unknown) =>
+    typeof id === 'string' ? carnet.muteCarnetPerson(id, muted !== false) : carnet.getCarnetState()
+  )
+  ipcMain.handle(IPC.carnetAddFriend, (_event, id: unknown) => (typeof id === 'string' ? social.addFriendById(id) : "Ce n'est pas quelqu'un de Gamer Room."))
 
   // --- Clips : les 30 dernières secondes d'une partie (clips/clips.ts) ---
   ipcMain.handle(IPC.clipStatus, () => clips.clipStatus())

@@ -16,6 +16,7 @@
 // la réponse à un code qu'on vient de taper, et les membres de notre partie vocale (amis de nos amis).
 
 import { randomUUID } from 'node:crypto'
+import * as nip19 from 'nostr-tools/nip19'
 import { clipboard } from 'electron'
 import { IPC } from '@shared/ipc'
 import type { Friend, InviteCode, RedeemResult, SocialState } from '@shared/types'
@@ -29,7 +30,7 @@ import { cancelInviteCode, createInviteCode, getInviteCode, inviteCodeAddresses 
 import { isLinkConnected, sendTo, startLink, stopLink, type LinkMessage } from './nostrLink'
 import { initVoiceWindow } from './voiceWindow'
 import { hidePartyToast, initPartyToast, showPartyToast } from './partyToast'
-import { broadcastCarnet, carnetNotice, setCarnetAnnouncer } from '../carnet/carnet'
+import { broadcastCarnet, carnetNameChanged, carnetNotice, setCarnetAnnouncer, startPublicCarnet } from '../carnet/carnet'
 import { forgetFriendCarnet, initCarnetSharing, myPresenceVersion, onCarnetMessage, onFriendPresence } from '../carnet/friendCarnets'
 
 /** Toutes les combien on redit « je suis là » à chaque ami. */
@@ -269,6 +270,12 @@ export function addFriend(code: string): string | null {
   return null
 }
 
+/** Demande en ami quelqu'un vu dans le carnet public (sa clé publique) : il reçoit une demande d'ami normale. */
+export function addFriendById(id: string): string | null {
+  if (!/^[0-9a-f]{64}$/.test(id)) return "Ce n'est pas quelqu'un de Gamer Room."
+  return addFriend(nip19.npubEncode(id))
+}
+
 /** Ajoute l'ami dont le code permanent est dans le presse-papiers. Renvoie un message d'erreur, ou null. */
 export async function addFriendFromClipboard(): Promise<string | null> {
   const text = String(await clipboard.readText()).trim()
@@ -388,6 +395,8 @@ export function changeMyName(name: string): void {
   setMyName(name)
   sayHello()
   broadcast()
+  // (notre profil public, si le carnet l'est, porte notre pseudo)
+  carnetNameChanged()
 }
 
 /** Invite un ami dans notre partie vocale (créée s'il n'y en a pas encore). */
@@ -454,6 +463,7 @@ export function startSocial(): void {
   initCarnetSharing({ send, myId: () => getIdentity().publicKey, changed: broadcastCarnet, notice: carnetNotice })
   setCarnetAnnouncer(sendPresenceNow)
   startLink(onMessage)
+  startPublicCarnet()
   // Laisse le temps aux relais de se connecter, puis : « je suis là, et vous ? »
   setTimeout(() => {
     sayHello(true)

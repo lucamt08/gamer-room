@@ -62,7 +62,7 @@ export interface FloorActions extends SectionActions {
   openGamePage: () => void
   editGame: () => void
   changeCover: () => void
-  /** « Mon avis » : la fiche du jeu choisi dans le carnet (carnet/EntryEditor.tsx). */
+  /** « Mon avis » : la fiche du jeu choisi dans le carnet (carnet/GameView.tsx). */
   reviewGame: () => void
 }
 

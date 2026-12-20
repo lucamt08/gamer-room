@@ -366,6 +366,27 @@ const api = {
   setPostCaption: (postId: string, caption: string): Promise<CarnetState> => ipcRenderer.invoke(IPC.carnetCaption, postId, caption),
   /** Retire une publication du carnet (le clip reste sur le PC). */
   unpublishClip: (postId: string): Promise<CarnetState> => ipcRenderer.invoke(IPC.carnetUnpublish, postId),
+  /** Réaction rapide sur l'avis (ou le clip) d'un ami ; la même encore, ou null : retirée. */
+  setCarnetReaction: (owner: string, key: string, r: string | null): Promise<CarnetState> => ipcRenderer.invoke(IPC.carnetReact, owner, key, r),
+  /** Conseille un jeu à des amis, avec un des petits mots tout prêts (ou ''). */
+  sendCarnetReco: (to: string[], game: { key: string; name: string; steamAppId: number | null }, word: string): Promise<CarnetState> =>
+    ipcRenderer.invoke(IPC.carnetReco, to, game, word),
+  /** « Merci ! » pour un conseil reçu. */
+  thankCarnetReco: (from: string, id: string): Promise<CarnetState> => ipcRenderer.invoke(IPC.carnetThanks, from, id),
+  markCarnetActivitySeen: (): Promise<void> => ipcRenderer.invoke(IPC.carnetActivitySeen),
+  /** Carnet public : tout le monde le voit (sur les relais Nostr), ou non (tout y est effacé). */
+  setCarnetPublic: (on: boolean): Promise<CarnetState> => ipcRenderer.invoke(IPC.carnetPublic, on),
+  /**
+   * Va lire sur les relais : « Tout le monde » (les derniers avis publics), les avis publics sur un jeu, le carnet public
+   * de quelqu'un. Le résultat arrive dans l'état du carnet (publicSeen) ; renvoie false si aucun relais n'a répondu.
+   */
+  carnetDiscover: (): Promise<boolean> => ipcRenderer.invoke(IPC.carnetDiscover),
+  carnetPublicGame: (key: string): Promise<boolean> => ipcRenderer.invoke(IPC.carnetPublicGame, key),
+  carnetPublicPerson: (id: string): Promise<boolean> => ipcRenderer.invoke(IPC.carnetPublicPerson, id),
+  /** Masque (ou réaffiche) quelqu'un du carnet public. */
+  muteCarnetPerson: (id: string, muted: boolean): Promise<CarnetState> => ipcRenderer.invoke(IPC.carnetMute, id, muted),
+  /** Demande en ami quelqu'un vu dans le carnet public. Renvoie un message d'erreur, ou null. */
+  addCarnetFriend: (id: string): Promise<string | null> => ipcRenderer.invoke(IPC.carnetAddFriend, id),
 
   // --- Clips : les 30 dernières secondes d'une partie (main/clips/) ---
   /** Où en est l'enregistrement (menu en jeu). */
