@@ -4,8 +4,8 @@
 //   node scripts/docs-check.mjs <fichier modifié> <fichier modifié> …
 //
 // Chaque page de docs/ cite, dans sa liste « **Fichiers :** », les fichiers du code qu'elle explique (liens vers
-// ../../src/…). Pour chaque fichier de
-// src/ modifié, on liste les pages qui le citent. On écrit un petit message en Markdown (vide s'il n'y a rien à dire) :
+// ../../src/… ou ../../server/…). Pour chaque fichier de
+// src/ ou server/ modifié, on liste les pages qui le citent. On écrit un petit message en Markdown (vide s'il n'y a rien à dire) :
 //  - les pages à relire (✅ si elles sont déjà modifiées dans la même PR) ;
 //  - les fichiers modifiés qu'aucune page ne cite (partie pas encore documentée).
 // C'est seulement un rappel : il ne bloque jamais la PR.
@@ -30,7 +30,7 @@ function markdownFiles(folder) {
 const slash = (path) => path.split(sep).join('/')
 
 /**
- * Fichiers du code qu'une page explique : les liens vers src/… de sa liste « **Fichiers :** » (jusqu'à la première
+ * Fichiers du code qu'une page explique : les liens vers src/… ou server/… de sa liste « **Fichiers :** » (jusqu'à la première
  * ligne vide), ramenés à un chemin depuis la racine. Les autres liens de la page (un renvoi en passant, le glossaire…)
  * ne comptent pas : sinon presque chaque PR ferait relire le glossaire.
  */
@@ -38,14 +38,14 @@ function citedFiles(page) {
   const block = /\*\*Fichiers :\*\*([\s\S]*?)(?:\r?\n\s*\r?\n|$)/.exec(readFileSync(page, 'utf8'))
   const cited = new Set()
   if (!block) return cited
-  for (const match of block[1].matchAll(/\]\(((?:\.\.\/)+src\/[^)#\s]+)/g)) {
+  for (const match of block[1].matchAll(/\]\(((?:\.\.\/)+(?:src|server)\/[^)#\s]+)/g)) {
     cited.add(slash(normalize(relative('.', join(dirname(page), match[1])))))
   }
   return cited
 }
 
 const changed = process.argv.slice(2).map(slash)
-const changedCode = changed.filter((f) => f.startsWith('src/'))
+const changedCode = changed.filter((f) => f.startsWith('src/') || f.startsWith('server/'))
 if (changedCode.length === 0) process.exit(0) // pas de code modifié : rien à dire
 
 const pages = markdownFiles(DOCS).map((page) => ({ page: slash(page), cited: citedFiles(page) }))

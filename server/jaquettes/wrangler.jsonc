@@ -1,0 +1,24 @@
+// Réglages du serveur des jaquettes (src/index.js) pour Cloudflare. Lu par l'outil « wrangler » de Cloudflare.
+//
+// Les commandes se lancent DANS ce dossier (server/jaquettes). Avant de mettre en ligne : node verifier.mjs
+//   npx wrangler login                          se connecter à son compte Cloudflare (ouvre le navigateur)
+//   npx wrangler deploy                         mettre le serveur en ligne (ou sa nouvelle version)
+//   npx wrangler secret put STEAMGRIDDB_KEY     donner (ou changer) la clé SteamGridDB : tapée à la main, jamais écrite ici
+//   npx wrangler tail                           voir en direct ce que fait le serveur (son journal)
+{
+  // Le nom du serveur : son adresse sera https://gamer-room-jaquettes.<ton-nom>.workers.dev
+  "name": "gamer-room-jaquettes",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-20",
+
+  // Limite par adresse Internet : 300 demandes par minute au plus. Assez pour le premier import d'une grosse
+  // bibliothèque (l'appli cherche 4 jaquettes à la fois, COVER_SEARCHES_AT_ONCE, et attend puis réessaie si elle va
+  // trop vite), mais un abus est vite freiné.
+  "ratelimits": [
+    {
+      "name": "LIMITE",
+      "namespace_id": "1001",
+      "simple": { "limit": 300, "period": 60 }
+    }
+  ]
+}

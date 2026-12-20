@@ -19,8 +19,8 @@ function linksToGitHub(md: { renderer: { rules: Record<string, any> } }): void {
   md.renderer.rules.link_open = (tokens: any[], idx: number, options: unknown, env: unknown, self: any) => {
     const token = tokens[idx]
     const href: string = token.attrGet('href') ?? ''
-    // Fichiers du projet hors de docs/ : le code (src/…), les réglages GitHub et Claude, et quelques fichiers de la racine
-    const code = /^(?:\.\.\/)+((?:src|scripts|\.github|\.claude)\/.*|CLAUDE\.md|package\.json|electron-builder\.yml)$/.exec(href)
+    // Fichiers du projet hors de docs/ : le code (src/…, server/…), les réglages GitHub et Claude, et quelques fichiers de la racine
+    const code = /^(?:\.\.\/)+((?:src|server|scripts|\.github|\.claude)\/.*|CLAUDE\.md|package\.json|electron-builder\.yml)$/.exec(href)
     if (code) {
       token.attrSet('href', GITHUB_CODE + code[1])
       token.attrSet('target', '_blank')
@@ -39,10 +39,11 @@ export default withMermaid(
     // Sur le site, c'est la page d'accueil.
     rewrites: { 'README.md': 'index.md', 'decisions/README.md': 'decisions/index.md' },
 
-    // Les liens vers le code (src/…) sont transformés en liens GitHub : ce ne sont pas des liens cassés
+    // Les liens vers le code (src/…, server/…) sont transformés en liens GitHub : ce ne sont pas des liens cassés
     // (et l'adresse du site lui-même, http://localhost:5199, citée dans le sommaire)
     ignoreDeadLinks: [
       /(?:^|\/)src\//,
+      /(?:^|\/)server\//,
       /(?:^|\/)scripts\//,
       /\.github\//,
       /\.claude\//,
@@ -81,7 +82,8 @@ export default withMermaid(
           items: [
             { text: 'Détection des jeux du PC', link: '/fonctionnalites/detection-des-jeux-du-pc' },
             { text: 'Ajouter un jeu à la main', link: '/fonctionnalites/ajouter-un-jeu-a-la-main' },
-            { text: 'Jaquettes (SteamGridDB)', link: '/fonctionnalites/jaquettes' }
+            { text: 'Jaquettes (SteamGridDB)', link: '/fonctionnalites/jaquettes' },
+            { text: 'Le serveur des jaquettes', link: '/fonctionnalites/serveur-des-jaquettes' }
           ]
         },
         {
@@ -185,6 +187,7 @@ export default withMermaid(
             { text: '0041 · Le carnet partagé entre amis', link: '/decisions/0041-carnet-partage-par-les-amis' },
             { text: '0042 · Les prix du Magasin', link: '/decisions/0042-magasin-prix-par-des-comparateurs' },
             { text: '0043 · Magasin et Carnet en pages', link: '/decisions/0043-magasin-et-carnet-en-pages' },
+            { text: '0049 · Un serveur pour les jaquettes', link: '/decisions/0049-serveur-des-jaquettes' },
             { text: 'Modèle de fiche', link: '/decisions/modele' }
           ]
         },

@@ -386,7 +386,30 @@ qualités : le lecteur choisit la qualité selon la vitesse de la connexion. Les
 (fichier `.m3u8`), lues par la bibliothèque **hls.js**. Voir [Panneau de détails](./fonctionnalites/panneau-de-details.md).
 
 ### SteamGridDB
-Un site communautaire de jaquettes de jeux. Gamer Room utilise son API, avec une clé personnelle (jamais dans Git).
+Un site communautaire de jaquettes de jeux. Gamer Room utilise son API, avec la clé du joueur s'il en a mis une,
+sinon par le [serveur des jaquettes](#serveur-des-jaquettes). Une clé n'est jamais dans Git.
+
+### Serveur des jaquettes
+Notre petit programme chez [Cloudflare](#worker-cloudflare-workers-dev) qui garde la clé SteamGridDB de Gamer Room :
+un joueur sans clé lui envoie ses demandes de jaquettes. Voir
+[Le serveur des jaquettes](./fonctionnalites/serveur-des-jaquettes.md). *Code : [index.js](../server/jaquettes/src/index.js)*
+
+### Worker Cloudflare (workers.dev)
+Un petit programme que Cloudflare fait tourner pour nous dans ses centres du monde entier, sans machine à louer
+(gratuit jusqu'à 100 000 demandes par jour). Son adresse finit par `.workers.dev`. On le met en ligne avec
+[wrangler](#wrangler).
+
+### wrangler
+L'outil de Cloudflare, en ligne de commande : `npx wrangler deploy` met le serveur en ligne,
+`npx wrangler secret put` lui donne un [secret](#secret-cloudflare), `npx wrangler tail` montre son journal en direct.
+
+### Secret (Cloudflare)
+Une valeur cachée (ex. une clé API) rangée chez Cloudflare et lue par le serveur seulement. Elle n'est écrite ni
+dans le code ni dans Git, et personne ne peut la relire ensuite, même pas nous (on peut seulement la remplacer).
+
+### Limite de demandes (« rate limit », 429)
+Un nombre maximum de demandes par minute. Au-delà, le serveur répond « 429 : trop de demandes ». Le serveur des
+jaquettes en met une par adresse Internet, pour qu'on ne puisse pas s'en servir comme d'une clé gratuite.
 
 ### Nostr (relais)
 Un réseau public et gratuit de **relais** : des serveurs tenus par des bénévoles qui font passer des messages

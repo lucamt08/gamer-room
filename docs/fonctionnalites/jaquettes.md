@@ -24,7 +24,10 @@ orthographes.
   officiel (« HorizonForbiddenWest_x64 » devient « Horizon Forbidden West »).
 - **À la main** : bouton « Jaquette » (touche `C`, bouton X / Carré). Étape 1 : choisir le bon jeu dans les
   résultats. Étape 2 : choisir l'image parmi celles proposées.
-- **Sans clé SteamGridDB** : les boîtes restent d'une couleur unie (calculée à partir du nom du jeu).
+- **Sans clé SteamGridDB** : les jaquettes arrivent quand même, par le
+  [serveur des jaquettes](./serveur-des-jaquettes.md). Sans clé ET sans serveur (en panne, pas d'Internet), les
+  boîtes restent d'une couleur unie (calculée à partir du nom du jeu).
+- **Après « + Jeux de ce PC »**, les jaquettes sont cherchées 4 à la fois (`COVER_SEARCHES_AT_ONCE`).
 - **Clé ajoutée après les jeux** : dès qu'on enregistre la clé, les jaquettes des jeux qui n'en ont pas arrivent
   toutes seules, sans rien relancer. Que la clé soit mise avant ou après l'ajout des jeux, le résultat est le même.
 
@@ -32,8 +35,10 @@ orthographes.
 
 ### La clé API
 
-Chaque utilisateur a **sa propre clé** SteamGridDB (gratuite : steamgriddb.com → Préférences → API), collée dans
-les Paramètres. Elle est rangée dans `settings.json` sur le PC, **jamais** dans le code ni dans Git.
+Un joueur peut mettre **sa propre clé** SteamGridDB (gratuite : steamgriddb.com → Préférences → API) dans les
+Paramètres. Elle est rangée dans `settings.json` sur le PC, **jamais** dans le code ni dans Git. Elle est
+**facultative** : sans elle, Gamer Room passe par le [serveur des jaquettes](./serveur-des-jaquettes.md), qui a la clé
+de Gamer Room (`canFetchArt()` : clé du joueur OU serveur). Avec elle, le joueur ne dépend que de lui.
 
 ### La recherche automatique (`autoCover`)
 
@@ -58,12 +63,13 @@ La recherche automatique a lieu au moment où le jeu est ajouté. Sur un nouveau
 Maintenant, `fillMissingCovers` repasse sur tous les jeux **sans jaquette**, un par un, en arrière-plan :
 
 - quand on **enregistre une nouvelle clé** dans les Paramètres ([ipc.ts](../../src/main/ipc.ts)) ;
-- au **démarrage** s'il y a une clé ([index.ts](../../src/main/index.ts)), juste après la correction des noms de
-  launchers : ça rattrape aussi une recherche ratée (pas d'internet…).
+- au **démarrage** s'il y a une clé ou le serveur des jaquettes ([index.ts](../../src/main/index.ts)), juste après la
+  correction des noms de launchers : ça rattrape aussi une recherche ratée (pas d'internet, serveur en panne…).
 
 Chaque jaquette trouvée est envoyée tout de suite à l'interface (`gameUpdated`). Si plusieurs jeux SteamGridDB
 correspondent, on ne demande rien (sinon une fenêtre par jeu !) : la boîte reste unie, et le joueur choisit avec
-le bouton « Jaquette ». Si la clé est refusée (401), on s'arrête : inutile d'essayer les autres jeux.
+le bouton « Jaquette ». Si la clé est refusée (401) ou si le serveur des jaquettes est en panne, on s'arrête
+(`isFatalArtError`) : inutile d'essayer les autres jeux.
 
 ### Retrouver le bon nom ([gameNames.ts](../../src/main/gameNames.ts))
 
@@ -94,7 +100,10 @@ un extrait de vidéo (voir [Le carrousel et le fond du hub](./carrousel-et-fond.
 
 ## Pièges et choses à savoir
 
-- **Clé refusée (erreur 401)** : la clé est fausse ou a été changée sur le site.
+- **Clé refusée (erreur 401)** : la clé du joueur est fausse ou a été changée sur le site.
+- **Jeu sans jaquette après un import** : normal si SteamGridDB ne le connaît pas (*Magic: Legends*), si c'est un
+  contenu en plus et pas un jeu (*ARK Valguero*), ou si plusieurs jeux ont un nom proche (*Auto Chess*, *CRSED*) :
+  Gamer Room ne devine pas. Le joueur choisit avec le bouton « Jaquette ».
 - Un jeu qui porte le nom de son **launcher** (« Longshot ») est recherché avec les noms du vrai jeu d'abord.
 - Le nom officiel n'est appliqué que si le résultat est **sûr**. Sinon, c'est le joueur qui choisit.
 - **Jaquettes carrées** : la DA « Pop » a des tuiles carrées. Pour elles, `squareCover.ts` télécharge EN PLUS une

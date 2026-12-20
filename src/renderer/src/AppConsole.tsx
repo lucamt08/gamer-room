@@ -41,7 +41,7 @@ import { useKeyboard } from './input/useKeyboard'
 import { useGamepad } from './input/useGamepad'
 import { useInputMode } from './input/inputMode'
 import { handleModalNav } from './input/focusNav'
-import { cleanError, countColumns } from './utils'
+import { cleanError, countColumns, COVER_SEARCHES_AT_ONCE, forEachFewAtATime } from './utils'
 import { playTick } from './sound'
 import ConsoleBackground from './home/ConsoleBackground'
 import LaunchBlack, { useLaunchSteps, type LaunchKind } from './components/LaunchBlack'
@@ -503,7 +503,8 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
     if (added.length === 0) return
     setGames((list) => [...list, ...added])
     showToast(`${added.length} jeu${added.length > 1 ? 'x' : ''} ajouté${added.length > 1 ? 's' : ''}`)
-    for (const game of added) await findCover(game, added.length === 1)
+    // (plusieurs à la fois : une par une, une grosse bibliothèque attendait ses jaquettes de longues minutes)
+    await forEachFewAtATime(added, COVER_SEARCHES_AT_ONCE, (game) => findCover(game, added.length === 1))
   }
 
   /** Ouvre « Rechercher un jeu ». `withKeyboard` : ouverte à la manette, le clavier virtuel s'affiche tout de suite. */

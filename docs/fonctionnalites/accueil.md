@@ -101,7 +101,8 @@ Cet accueil est la **nouvelle DA, en test** : on l'allume dans **Paramètres →
   est décrit une seule fois, dans `homeProps.ts`.
 - **Les images du jeu** viennent de `gameArt.ts` (processus principal). D'abord les images de la bibliothèque Steam du
   jeu (`library_hero.jpg` et `logo.png`), même pour un jeu Epic ou GOG qui existe sur Steam sous le même nom ; puis
-  SteamGridDB (« heroes », « logos ») si le joueur a mis sa clé. On vérifie qu'une image existe avant de la donner
+  SteamGridDB (« heroes », « logos »), avec la clé du joueur ou par le
+  [serveur des jaquettes](./serveur-des-jaquettes.md). On vérifie qu'une image existe avant de la donner
   (certains jeux n'en ont pas). Le résultat est gardé dans `art-cache.json` (userData) ; un jeu sans image est
   redemandé au bout de 7 jours.
 - **Le genre et l'année** viennent de la fiche du jeu (la même que le [panneau de détails](./panneau-de-details.md)).

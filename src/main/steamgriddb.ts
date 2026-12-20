@@ -1,11 +1,15 @@
 // Client minimal pour l'API SteamGridDB v2 (https://www.steamgriddb.com/api/v2).
 // Documentation : https://www.steamgriddb.com/api/v2
 //
-// Chaque utilisateur a SA clé API (gratuite) : steamgriddb.com → Préférences → API.
-// La clé est lue depuis les paramètres locaux (settings.ts), jamais depuis le code.
+// Deux façons de demander :
+//  - avec la clé du joueur, s'il en a mis une (gratuite : steamgriddb.com → Préférences → API), lue dans les
+//    paramètres locaux (settings.ts), jamais dans le code. Elle passe en premier : elle ne dépend que de lui ;
+//  - sinon par le serveur des jaquettes de Gamer Room (server/jaquettes, adresse dans shared/artServer.ts) : mêmes
+//    adresses, mais c'est le serveur qui ajoute la clé. L'appli ne la voit jamais.
 
 import { net } from 'electron'
 import type { AutoCoverResult, Game, SgdbGame, SgdbGrid, SgdbSearchResult } from '@shared/types'
+import { ART_SERVER_URL } from '@shared/artServer'
 import { getSettings } from './settings'
 import { downloadCover, coverPath } from './covers'
 import { getGame, guessName, updateGame } from './library'
@@ -24,15 +28,50 @@ import { rmSync } from 'node:fs'
 
 const API = 'https://www.steamgriddb.com/api/v2'
 
-/** Appelle l'API avec la clé de l'utilisateur et renvoie le champ `data` de la réponse. */
+/** Début du message quand le serveur des jaquettes ne peut pas répondre (voir isFatalArtError). */
+const SERVER_TROUBLE = 'Le serveur des jaquettes ne répond pas'
+
+/** Trop de demandes d'un coup au serveur (réponse 429) : on attend ce temps avant de réessayer, 2 fois au plus. */
+const SERVER_RETRY_MS = 20_000
+
+/** Peut-on demander des images à SteamGridDB ? Oui avec la clé du joueur, ou par le serveur des jaquettes. */
+export function canFetchArt(): boolean {
+  return !!getSettings().steamGridDbApiKey.trim() || !!ART_SERVER_URL
+}
+
+/**
+ * Cette erreur touche-t-elle TOUTES les demandes (clé du joueur refusée, serveur des jaquettes en panne) ?
+ * Alors inutile d'essayer les jeux suivants (coverCatchUp.ts).
+ */
+export function isFatalArtError(message: string): boolean {
+  return message.includes('(401)') || message.startsWith(SERVER_TROUBLE)
+}
+
+/** Demande au serveur des jaquettes. S'il dit « trop de demandes » (premier import d'une grosse bibliothèque), on attend. */
+async function fetchFromServer(path: string): Promise<Response> {
+  for (let attempt = 0; ; attempt++) {
+    const response = await net.fetch(`${ART_SERVER_URL}/api/v2${path}`)
+    if (response.status !== 429 || attempt >= 2) return response
+    await new Promise((resolve) => setTimeout(resolve, SERVER_RETRY_MS))
+  }
+}
+
+/** Appelle l'API (clé du joueur, sinon serveur des jaquettes) et renvoie le champ `data` de la réponse. */
 async function call<T>(path: string): Promise<T> {
   const key = getSettings().steamGridDbApiKey.trim()
-  if (!key) throw new Error('Aucune clé API SteamGridDB. Ajoute-la dans les Paramètres.')
+  const viaServer = !key
+  if (viaServer && !ART_SERVER_URL) throw new Error('Aucune clé API SteamGridDB. Ajoute-la dans les Paramètres.')
 
-  const response = await net.fetch(`${API}${path}`, {
-    headers: { Authorization: `Bearer ${key}` }
-  })
-  if (response.status === 401) throw new Error('Clé API SteamGridDB refusée (401). Vérifie-la dans les Paramètres.')
+  const response = viaServer
+    ? await fetchFromServer(path)
+    : await net.fetch(`${API}${path}`, { headers: { Authorization: `Bearer ${key}` } })
+  if (!viaServer && response.status === 401) {
+    throw new Error('Clé API SteamGridDB refusée (401). Vérifie-la dans les Paramètres.')
+  }
+  // (le serveur répond 502 / 503 quand SA clé ou SteamGridDB a un problème, 429 s'il est débordé)
+  if (viaServer && (response.status >= 500 || response.status === 429)) {
+    throw new Error(`${SERVER_TROUBLE} (HTTP ${response.status})`)
+  }
   if (!response.ok) throw new Error(`Erreur SteamGridDB (HTTP ${response.status})`)
 
   const body = (await response.json()) as { success: boolean; data: T; errors?: string[] }
@@ -178,7 +217,7 @@ async function findMatch(name: string): Promise<{ match: SgdbGame | null; result
  *  4. dès qu'un jeu est trouvé avec certitude → on applique sa première jaquette et on renomme
  *     le jeu avec son nom officiel ("launcher" devient "The Last of Us Part I") ;
  *  5. sinon, plusieurs résultats possibles → on renvoie la liste, l'interface demande à l'utilisateur ;
- *     aucun résultat / pas de clé → la boîte générique reste affichée.
+ *     aucun résultat / pas de clé ni de serveur des jaquettes → la boîte générique reste affichée.
  * Cas particuliers :
  *  - jeu Steam : on demande directement le jeu par son numéro Steam (résultat exact) ;
  *  - launcher ou relais : on cherche d'abord avec les noms du VRAI jeu (son .exe, la config du launcher),
@@ -193,7 +232,7 @@ export async function autoCover(gameId: string): Promise<AutoCoverResult> {
   const publisher = (game.realExePath && readExeInfo(game.realExePath).publisher) || info.publisher
   if (publisher && !game.publisher) updateGame(gameId, { publisher })
 
-  if (!getSettings().steamGridDbApiKey.trim()) return { status: 'no-key' }
+  if (!canFetchArt()) return { status: 'no-key' }
 
   try {
     // Jeu Steam : SteamGridDB le connaît par son numéro Steam

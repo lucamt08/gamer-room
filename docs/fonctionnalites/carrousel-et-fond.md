@@ -158,7 +158,8 @@ seule fois.
   laissée passer. Changer la façon de regarder = augmenter `CHECKS_VERSION` (`animatedHero.ts`) : tout est regardé de
   nouveau.
 - **Pas de caméra qui glisse sur l'image fixe** : essayée dans la maquette, refusée par Isaac (ce n'est pas une vraie
-  animation). Les vraies images animées viennent de SteamGridDB, il faut donc la clé SteamGridDB.
+  animation). Les vraies images animées viennent de SteamGridDB (clé du joueur, ou
+  [serveur des jaquettes](./serveur-des-jaquettes.md)).
 - **Pendant le défilement, pas de choix** : une image se met toujours en retrait. Changer l'image à chaque jeu
   faisait clignoter tout l'écran (voir la [fiche 0039](../decisions/0039-fond-du-hub-en-retrait.md)). Le fond animé,
   lui, ne se met **jamais** en retrait : il n'a pas d'image qui change, il prenait du recul pour rien (choix d'Isaac).

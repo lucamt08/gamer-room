@@ -245,7 +245,7 @@ Tous les boutons de l'accueil sont donc atteignables à la manette : aucun n'est
   bas étaient coupés (titres tronqués). Maintenant, `PopCover.tsx` demande au main une **jaquette carrée**
   (`squareCover.ts` : SteamGridDB, formats 512x512 et 1024x1024). Elle est **téléchargée** dans `covers/` comme les
   autres (affichée tout de suite ensuite, même sans Internet) et retenue dans `square-covers.json`. Pas de carré
-  (ou pas de clé SteamGridDB) : l'image de fond et le logo de l'accueil (`gameArt.ts`, Steam puis SteamGridDB),
+  (ou SteamGridDB injoignable) : l'image de fond et le logo de l'accueil (`gameArt.ts`, Steam puis SteamGridDB),
   assombris vers le bas pour que le logo se lise. Essayé avant, puis écarté par Isaac : la jaquette entière au
   milieu sur la même image floutée. Elle ne reste que pour un jeu sans image de fond.
   Le temps de la réponse, la tuile reste vide (au plus 1,2 s), pour ne pas voir l'image changer sous nos yeux.

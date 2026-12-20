@@ -111,6 +111,9 @@ invalide), l'écran le dit.
 
 ## Pièges et choses à savoir
 
+- **La clé SteamGridDB est facultative** : sans elle, les images viennent du
+  [serveur des jaquettes](./serveur-des-jaquettes.md) (la ligne affiche « Facultative » au lieu de « À ajouter »).
+
 ::: danger Ne jamais commiter settings.json
 Il contient la **clé API SteamGridDB** personnelle. Il vit dans `%APPDATA%\Gamer Room\`, hors du projet, et le
 `.gitignore` l'exclut aussi par sécurité.
