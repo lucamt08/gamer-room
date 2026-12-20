@@ -5,7 +5,7 @@
 //  1. Steam : les images de la bibliothèque Steam du jeu (library_hero.jpg, logo.png). Marche aussi pour un jeu
 //     Epic, GOG… qui existe sur Steam sous le même nom (steamAppIdOf, gameInfo.ts). Certains jeux n'en ont pas :
 //     on vérifie que l'image existe (requête HEAD) avant de la donner ;
-//  2. SteamGridDB (si le joueur a mis sa clé) : la première image « heroes » / « logos » du jeu.
+//  2. SteamGridDB (clé du joueur, ou serveur des jaquettes) : la première image « heroes » / « logos » du jeu.
 // Le résultat est gardé dans art-cache.json (userData) : on ne redemande pas à chaque fois qu'on passe sur le jeu.
 // Un jeu sans rien est retenu aussi, mais seulement 7 jours (une image peut être ajoutée plus tard).
 
@@ -13,8 +13,7 @@ import { net } from 'electron'
 import type { Game, GameArt } from '@shared/types'
 import { readJson, writeJson } from './jsonStore'
 import { steamAppIdOf } from './gameInfo'
-import { getFirstArt } from './steamgriddb'
-import { getSettings } from './settings'
+import { canFetchArt, getFirstArt } from './steamgriddb'
 
 const CACHE_FILE = 'art-cache.json'
 /** On redemande les images d'un jeu qui n'en avait pas au bout de 7 jours. */
@@ -61,8 +60,8 @@ async function findArt(game: Game): Promise<GameArt> {
     if (logoOk) art.logo = logo
   }
 
-  // 2. SteamGridDB, pour ce qui manque encore (seulement avec la clé du joueur)
-  if ((!art.hero || !art.logo) && game.steamGridDbId && getSettings().steamGridDbApiKey.trim()) {
+  // 2. SteamGridDB, pour ce qui manque encore (clé du joueur, ou serveur des jaquettes)
+  if ((!art.hero || !art.logo) && game.steamGridDbId && canFetchArt()) {
     const id = game.steamGridDbId
     const [hero, logo] = await Promise.all([
       art.hero ? Promise.resolve(art.hero) : getFirstArt('heroes', id).catch(() => null),

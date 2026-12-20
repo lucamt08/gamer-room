@@ -62,6 +62,8 @@ src/main/          Processus principal (Node). Un fichier = une responsabilité.
 src/preload/       contextBridge → window.api (fonctions IPC explicites uniquement)
 src/renderer/      Interface React : App.tsx, components/, input/ (clavier + manette), shelf3d/ (étagère three.js), floors/ (le hub en croix : étages sous le carrousel, bandeau en haut), pages/ (Carnet ← Jeux → Magasin : pages en plein écran, aux gâchettes), carnet/ (le carnet, son fil, les clips), clips/ (l'enregistreur de la fenêtre cachée), lava/ (fond animé au choix : lampe à lave, bulles, ondes, encre, aurore, cosmos, lucioles, pénombre), theme/ (palettes)
 src/shared/        Types et règles communs au main et à l'interface (types.ts, ipc.ts, launch.ts, libraries.ts…)
+server/jaquettes/  Serveur des jaquettes (Worker Cloudflare, PAS dans l'installateur : mis en ligne à part,
+                   docs/fonctionnalites/serveur-des-jaquettes.md) ; son adresse : shared/artServer.ts
 docs/              Doc pour les humains (VitePress) : fonctionnalites/, decisions/ (le « pourquoi »), glossaire.md
 scripts/docs-check.mjs  Pages de docs/ à relire pour des fichiers modifiés
 scripts/robot/     Robot testeur : faux jeux, espion d'écran, scénarios rejoués tout seuls (docs/robot-testeur.md)
@@ -201,8 +203,9 @@ Publier une version (`main` est protégée, PR obligatoire) : sur une branche, `
 
 ## Règles (IMPORTANT)
 
-1. **Ne JAMAIS commiter de clé API, mot de passe, token ou fichier `settings.json`.** La clé SteamGridDB vit
-   uniquement dans `userData` sur le PC de chacun. Vérifier `git status` / `git diff --staged` avant chaque commit.
+1. **Ne JAMAIS commiter de clé API, mot de passe, token ou fichier `settings.json`.** La clé SteamGridDB d'un joueur
+   vit uniquement dans `userData` sur son PC ; celle de Gamer Room uniquement dans le secret Cloudflare du serveur des
+   jaquettes (`npx wrangler secret put STEAMGRIDDB_KEY`, collée DANS la question). Vérifier `git status` / `git diff --staged` avant chaque commit.
 2. **Ne jamais travailler directement sur `main`** (elle est protégée : un push direct est refusé). Créer une branche (`git checkout -b nom-de-la-tache`),
    commiter dessus, pousser, puis ouvrir une Pull Request (`gh pr create`).
 3. **Tester avant de commiter** : `npm run typecheck` + vérifier dans `npm run dev` que la fonctionnalité marche.
@@ -318,6 +321,13 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   sont lus à TOUS les endroits connus (`pcGames/epicSources.ts` : l'ancien et le nouveau launcher), et un jeu qu'Epic
   ne liste plus mais qui est toujours sur le disque reste « installé » (`stillOnDisk`, `epicInstalls.ts`). **Battle.net** : pas de liste des
   jeux achetés (d'où `CATALOG`).
+- **Serveur des jaquettes** (`server/jaquettes/`, `docs/fonctionnalites/serveur-des-jaquettes.md`, `docs/decisions/0049-…`) :
+  sans clé du joueur, l'appli passe par lui (`canFetchArt()`, jamais « a-t-il une clé ? »). Il ne fait que LIRE 5 sortes
+  d'adresses, tout le reste est refusé. Jamais garder une réponse vide ou illisible de SteamGridDB (gardée un jour, elle
+  privait de jaquettes tous les jeux hors Steam) ; réponses à l'appli en `no-store` ; tout faire oublier = `CACHE_VERSION`.
+  Changer `index.js` : `node server/jaquettes/verifier.mjs`, puis `npx wrangler deploy` (compte Cloudflare d'Isaac, depuis
+  l'onglet Terminal) : rien ne change pour les joueurs avant. Après un import, 4 jaquettes à la fois
+  (`COVER_SEARCHES_AT_ONCE`), pas plus : limite du serveur, 300 demandes par minute et par adresse.
 - **Fiches de jeux** : recherche Steam (`storesearch`) seulement avec un pays (`cc`), nom identique seulement
   (`gameKey`). Wikidata : noms souvent en langue `mul`, numéro Steam (P1733) pas fiable. Garder l'adresse du projet
   dans le User-Agent (`httpJson.ts`) : Wikipédia limite très fort sans.

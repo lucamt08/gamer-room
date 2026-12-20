@@ -96,7 +96,7 @@ Le même code React affiche plusieurs fenêtres différentes :
 | `src/renderer/src/input/` | Clavier, manette, molette, glisser |
 | `src/renderer/src/shelf3d/` | L'étagère 3D (WebGL) |
 | `src/renderer/src/styles.css` | Tout le style de l'interface (couleurs, tailles, animations) |
-| `src/renderer/src/utils.ts` | Petites fonctions de l'interface (ex. raccourcir un message d'erreur) |
+| `src/renderer/src/utils.ts` | Petites fonctions de l'interface (ex. raccourcir un message d'erreur, faire plusieurs tâches à la fois) |
 | `src/shared/` | Ce qui sert aux deux côtés : les types (`types.ts`), les noms des canaux IPC (`ipc.ts`), des règles communes |
 | `docs/` | Cette documentation |
 | `build/`, `scripts/` | L'icône de l'appli, de petits scripts (icône, rappel de documentation) |

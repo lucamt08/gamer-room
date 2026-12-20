@@ -21,6 +21,9 @@ secrets.json
 *.key
 *.pem
 electron-builder.env
+# Serveur des jaquettes (server/jaquettes) : clé pour les essais en local, et dossier de travail de wrangler
+.dev.vars*
+.wrangler/
 
 # --- Réglages personnels de Claude Code (le CLAUDE.md, lui, est partagé) ---
 .claude/settings.local.json

@@ -1,0 +1,6 @@
+{
+  "name": "gamer-room-jaquettes",
+  "private": true,
+  "description": "Serveur des jaquettes de Gamer Room (Worker Cloudflare). Voir docs/fonctionnalites/serveur-des-jaquettes.md",
+  "type": "module"
+}

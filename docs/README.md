@@ -27,6 +27,8 @@ La **recherche** (en haut, ou `Ctrl + K`) trouve une page avec un mot incomplet,
   Battle.net, GOG, Riot, jeux sans launcher).
 - [Ajouter un jeu à la main](./fonctionnalites/ajouter-un-jeu-a-la-main.md) : glisser un `.exe`, jeu ou launcher ?
 - [Jaquettes (SteamGridDB)](./fonctionnalites/jaquettes.md) : trouver l'image et le vrai nom du jeu.
+- [Le serveur des jaquettes](./fonctionnalites/serveur-des-jaquettes.md) : des jaquettes sans clé, par notre petit
+  serveur chez Cloudflare (mise en ligne, clé, pannes).
 
 ### Le hub
 - [L'écran de lancement](./fonctionnalites/ecran-de-lancement.md) : l'animation d'ouverture, son clic et son ding.

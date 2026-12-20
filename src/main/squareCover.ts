@@ -17,8 +17,7 @@ import { existsSync, rmSync } from 'node:fs'
 import type { Game } from '@shared/types'
 import { readJson, writeJson } from './jsonStore'
 import { coverPath, downloadCover } from './covers'
-import { findBySteamId, getFirstSquareGrid } from './steamgriddb'
-import { getSettings } from './settings'
+import { canFetchArt, findBySteamId, getFirstSquareGrid } from './steamgriddb'
 
 const CACHE_FILE = 'square-covers.json'
 /** On recherche une jaquette carrée pour un jeu qui n'en avait pas au bout de 7 jours. */
@@ -61,8 +60,9 @@ async function findSquare(game: Game, sgdbId: number | null): Promise<string | n
  * Gardé en cache. Ne lance jamais d'erreur.
  */
 export async function getSquareCover(game: Game): Promise<string | null> {
-  // Sans clé, on ne peut rien demander à SteamGridDB (et on ne retient rien : la clé peut arriver plus tard)
-  if (!getSettings().steamGridDbApiKey.trim()) return readCache()[game.id]?.file ?? null
+  // Ni clé ni serveur des jaquettes : on ne peut rien demander à SteamGridDB (et on ne retient rien : la clé peut
+  // arriver plus tard)
+  if (!canFetchArt()) return readCache()[game.id]?.file ?? null
 
   const saved = readCache()[game.id]
   const stillGood =

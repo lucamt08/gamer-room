@@ -4,6 +4,7 @@
 // d'écrire).
 import type { FwsStatus } from '@shared/types'
 import { MAIL_PROVIDERS } from '@shared/mailProviders'
+import { ART_SERVER_URL } from '@shared/artServer'
 import SettingSlider from './SettingSlider'
 import FlawlessSettings from './FlawlessSettings'
 import { SettingsSwitch, type SettingsContext, type SettingsItem } from './settingsItems'
@@ -28,7 +29,8 @@ export function generalItems(ctx: SettingsContext, extra: { fws: FwsStatus | nul
       kind: 'page',
       id: 'sgdb',
       label: 'Clé SteamGridDB',
-      value: settings.steamGridDbApiKey.trim() ? 'Enregistrée' : 'À ajouter',
+      // (avec le serveur des jaquettes, la clé du joueur n'est plus obligatoire : shared/artServer.ts)
+      value: settings.steamGridDbApiKey.trim() ? 'Enregistrée' : ART_SERVER_URL ? 'Facultative' : 'À ajouter',
       render: () => (
         <label>
           Clé API SteamGridDB
@@ -45,6 +47,8 @@ export function generalItems(ctx: SettingsContext, extra: { fws: FwsStatus | nul
               steamgriddb.com → Préférences → API
             </a>
             . Elle est stockée uniquement sur ce PC.
+            {ART_SERVER_URL &&
+              ' Facultative : sans elle, Gamer Room demande les images par son propre serveur. Avec la tienne, tu ne dépends que de toi.'}
           </span>
         </label>
       )

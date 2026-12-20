@@ -1,6 +1,7 @@
 // L'image ANIMÉE d'un jeu, pour le fond du hub (Paramètres → Apparence → Fond : « Image animée »,
 // renderer components/HubBackdrop.tsx). Ce sont les « heroes » animés de SteamGridDB : des WEBP ou APNG animés faits
-// par la communauté (en 1920 × 620 ou 3840 × 1240), de 3 à 70 Mo. Il faut la clé SteamGridDB du joueur.
+// par la communauté (en 1920 × 620 ou 3840 × 1240), de 3 à 70 Mo. Il faut la clé SteamGridDB du joueur, ou le
+// serveur des jaquettes (steamgriddb.ts).
 //
 // Parmi les images du jeu, les plus LÉGÈRES d'abord, celles qui font au plus 1920 de large en premier (assez nettes
 // pour un écran, et chargées en 1 à 3 s), sans les images pour adultes ni celles qui clignotent fort (épilepsie).
@@ -17,8 +18,7 @@
 import { net } from 'electron'
 import type { AnimatedHeroCandidate, Game } from '@shared/types'
 import { readJson, writeJson } from './jsonStore'
-import { getAnimatedHeroes, type SgdbAnimatedHero } from './steamgriddb'
-import { getSettings } from './settings'
+import { canFetchArt, getAnimatedHeroes, type SgdbAnimatedHero } from './steamgriddb'
 
 const CACHE_FILE = 'anim-hero-cache.json'
 /** Verdict de l'interface pour chaque image regardée : true = vraie image animée, false = extrait de vidéo. */
@@ -116,7 +116,7 @@ export async function getAnimatedHero(game: Game): Promise<AnimatedHeroCandidate
   if (saved?.urls && Date.now() - saved.at < REFRESH_MS) return candidates(saved.urls)
   // (sans clé, ou jeu inconnu de SteamGridDB : rien à chercher, et rien à retenir : la clé peut arriver plus tard ;
   // une ancienne liste reste bonne)
-  if (!game.steamGridDbId || !getSettings().steamGridDbApiKey.trim()) return candidates(saved?.urls ?? [])
+  if (!game.steamGridDbId || !canFetchArt()) return candidates(saved?.urls ?? [])
 
   let search = pending.get(game.id)
   if (!search) {

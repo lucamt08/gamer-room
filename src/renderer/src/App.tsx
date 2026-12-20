@@ -52,7 +52,7 @@ import { useKeyboard } from './input/useKeyboard'
 import { useGamepad } from './input/useGamepad'
 import { useInputMode } from './input/inputMode'
 import { handleModalNav } from './input/focusNav'
-import { cleanError } from './utils'
+import { cleanError, COVER_SEARCHES_AT_ONCE, forEachFewAtATime } from './utils'
 import { playTick } from './sound'
 import { playBack, playConfirm, playDeny, playFloor, playLaunch, playReturn, setUiSoundVolume } from './uiSounds'
 import LavaBackground from './lava/LavaBackground'
@@ -657,7 +657,8 @@ export default function App() {
     if (added.length === 0) return
     setGames((list) => [...list, ...added])
     showToast(`${added.length} jeu${added.length > 1 ? 'x' : ''} ajouté${added.length > 1 ? 's' : ''}`)
-    for (const game of added) await findCover(game, added.length === 1)
+    // (plusieurs à la fois : une par une, une grosse bibliothèque attendait ses jaquettes de longues minutes)
+    await forEachFewAtATime(added, COVER_SEARCHES_AT_ONCE, (game) => findCover(game, added.length === 1))
   }
 
   /** Un bouton sous le jeu : clic à la souris, ou A / Entrée quand il est choisi à la manette / au clavier. */
