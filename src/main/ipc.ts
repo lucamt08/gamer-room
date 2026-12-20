@@ -43,7 +43,7 @@ import { getSquareCover } from './squareCover'
 import { IPC } from '@shared/ipc'
 import * as library from './library'
 import * as sgdb from './steamgriddb'
-import { launchGame, killRunningGame, resumeGame, showLauncher } from './gameLauncher'
+import { getPlayingGame, launchGame, killRunningGame, resumeGame, showLauncher } from './gameLauncher'
 import { onPainted } from './paintAck'
 import { getPadMode, setPadMode } from './padMode'
 import { getInstallProgress, installGame } from './steamInstalls'
@@ -64,6 +64,7 @@ import { isAlreadyInLibrary } from '@shared/duplicates'
 import { getAudioVolume, listAudioOutputs, setAudioMuted, setAudioOutput, setAudioVolume } from './audioDevices'
 import * as social from './social/friends'
 import * as carnet from './carnet/carnet'
+import * as clips from './clips/clips'
 
 /** La fenêtre qui a fait la demande (le hub). */
 function windowOf(event: IpcMainInvokeEvent): BrowserWindow {
@@ -510,6 +511,30 @@ export function registerIpcHandlers(): void {
   )
   ipcMain.handle(IPC.carnetShare, (_event, on: unknown) => carnet.setCarnetSharing(on === true))
   ipcMain.handle(IPC.carnetFeedSeen, () => carnet.markCarnetFeedSeen())
+  ipcMain.handle(IPC.carnetPublishClip, (_event, clipId: unknown, caption: unknown) =>
+    typeof clipId === 'string' ? carnet.publishClip(clipId, typeof caption === 'string' ? caption : '') : carnet.getCarnetState()
+  )
+  ipcMain.handle(IPC.carnetCaption, (_event, postId: unknown, caption: unknown) =>
+    typeof postId === 'string' && typeof caption === 'string' ? carnet.setPostCaption(postId, caption) : carnet.getCarnetState()
+  )
+  ipcMain.handle(IPC.carnetUnpublish, (_event, postId: unknown) =>
+    typeof postId === 'string' ? carnet.unpublishClip(postId) : carnet.getCarnetState()
+  )
+
+  // --- Clips : les 30 dernières secondes d'une partie (clips/clips.ts) ---
+  ipcMain.handle(IPC.clipStatus, () => clips.clipStatus())
+  ipcMain.handle(IPC.clipEnable, (_event, on: unknown) => clips.setClipsEnabled(on === true))
+  ipcMain.handle(IPC.clipSave, async () => {
+    // (seulement pendant une partie : le clip porte le nom du jeu en cours)
+    const playing = getPlayingGame()
+    if (!playing) return null
+    const saved = await clips.saveClip(playing.game)
+    if (saved) carnet.clipAdded()
+    return saved
+  })
+  ipcMain.handle(IPC.clipRemove, (_event, clipId: unknown) =>
+    typeof clipId === 'string' ? carnet.removeClipEverywhere(clipId) : carnet.getCarnetState()
+  )
 
   ipcMain.handle(IPC.getVersion, () => app.getVersion())
 }

@@ -120,6 +120,7 @@ export default withMermaid(
             { text: 'Musique et vocal', link: '/fonctionnalites/musique-et-vocal' },
             { text: 'Amis et partie vocale', link: '/fonctionnalites/amis-et-partie-vocale' },
             { text: 'Carnet de jeux', link: '/fonctionnalites/carnet' },
+            { text: 'Clips (30 dernières secondes)', link: '/fonctionnalites/clips' },
             { text: 'Bouton Xbox / PS et menu en jeu', link: '/fonctionnalites/bouton-xbox-ps-et-menu-en-jeu' },
             { text: 'Son : volume et sortie', link: '/fonctionnalites/sortie-du-son' },
             { text: 'Flawless Widescreen', link: '/fonctionnalites/flawless-widescreen' }
@@ -185,6 +186,9 @@ export default withMermaid(
             { text: '0041 · Le carnet partagé entre amis', link: '/decisions/0041-carnet-partage-par-les-amis' },
             { text: '0042 · Les prix du Magasin', link: '/decisions/0042-magasin-prix-par-des-comparateurs' },
             { text: '0043 · Magasin et Carnet en pages', link: '/decisions/0043-magasin-et-carnet-en-pages' },
+            { text: '0044 · Les clips', link: '/decisions/0044-clips-des-30-dernieres-secondes' },
+            { text: '0045 · Avant-lancement pendant la partie', link: '/decisions/0045-avant-lancement-pendant-la-partie' },
+            { text: '0046 · Les pages sans voile', link: '/decisions/0046-pages-sur-le-fond-anime-sans-voile' },
             { text: 'Modèle de fiche', link: '/decisions/modele' }
           ]
         },

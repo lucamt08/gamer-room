@@ -7,7 +7,8 @@
 import { IPC } from '@shared/ipc'
 import { gameKey } from '@shared/duplicates'
 import type { Game } from '@shared/types'
-import type { CarnetCard, CarnetEntry, CarnetEntryInput, CarnetState, FriendCarnetView, ReceivedCheer } from '@shared/carnet'
+import { postCheerKey, type CarnetCard, type CarnetEntry, type CarnetEntryInput, type CarnetPost, type CarnetState, type FriendCarnetView, type PostCard, type ReceivedCheer } from '@shared/carnet'
+import { clipView, getClip, listClips, pruneClips, removeClip } from '../clips/clipStore'
 import { getHub, sendToHub } from '../hub'
 import { getGames } from '../library'
 import { getIdentity } from '../social/identity'
@@ -68,6 +69,19 @@ function toCard(entry: CarnetEntry, index: ReturnType<typeof libraryIndex>): Car
   return { ...entry, cover, gameId: game?.id ?? null }
 }
 
+/** Une publication prête à montrer. `mine` : la vidéo est sur ce PC (si le clip n'a pas été effacé). */
+function toPostCard(post: CarnetPost, index: ReturnType<typeof libraryIndex>, mine: boolean): PostCard {
+  const { game, cover } = findGame(post.key, post.steamAppId, index)
+  const clip = mine ? getClip(post.id) : undefined
+  return {
+    ...post,
+    cover,
+    gameId: game?.id ?? null,
+    poster: clip ? `cover://clip/${clip.id}.jpg` : post.thumb || null,
+    video: clip ? { url: `cover://clip/${clip.id}.webm`, start: clip.start, end: clip.end } : null
+  }
+}
+
 // ---------- État pour l'interface ----------
 
 export function getCarnetState(): CarnetState {
@@ -94,28 +108,45 @@ export function getCarnetState(): CarnetState {
       name: okFriends.get(copy.id) ?? copy.name,
       entries: copy.entries.map((entry) => toCard(entry, index)),
       favorites: copy.favorites,
+      posts: (copy.posts ?? []).map((post) => toPostCard(post, index, false)),
       cheers,
       syncedAt: copy.syncedAt
     }
   })
 
-  // Les amis qui ont aimé NOS avis
+  // Les amis qui ont aimé NOS avis et NOS clips
+  const myPosts = store.listPosts()
+  const postByCheerKey = new Map(myPosts.map((post) => [postCheerKey(post.id), post]))
+  const postCheers: Record<string, number> = {}
   const received: ReceivedCheer[] = []
   for (const copy of copies) {
     for (const cheer of copy.cheers) {
       if (cheer.owner !== me) continue
+      const friendName = okFriends.get(copy.id) ?? copy.name
+      const post = postByCheerKey.get(cheer.key)
+      if (post) {
+        postCheers[post.id] = (postCheers[post.id] ?? 0) + 1
+        received.push({ friendId: copy.id, friendName, key: cheer.key, gameName: post.name, at: cheer.at, clip: true })
+        continue
+      }
       const entry = store.getEntry(cheer.key)
       if (!entry) continue
-      received.push({ friendId: copy.id, friendName: okFriends.get(copy.id) ?? copy.name, key: cheer.key, gameName: entry.name, at: cheer.at })
+      received.push({ friendId: copy.id, friendName, key: cheer.key, gameName: entry.name, at: cheer.at })
     }
   }
   received.sort((a, b) => b.at - a.at)
+  const published = new Set(myPosts.map((post) => post.id))
 
   return {
     mine: store.listEntries().map((entry) => toCard(entry, index)),
     diary: store.listDiary().map((item) => ({ ...item, cover: findGame(item.key, item.steamAppId, index).cover })),
     favorites: store.getFavorites(),
     share: store.isSharing(),
+    posts: myPosts.map((post) => toPostCard(post, index, true)),
+    postCheers,
+    drafts: listClips()
+      .filter((clip) => !published.has(clip.id))
+      .map((clip) => clipView(clip, null)),
     friends,
     received: received.slice(0, RECEIVED_SHOWN),
     feedSeenAt: store.getFeedSeenAt()
@@ -161,6 +192,54 @@ export function toggleCarnetCheer(owner: string, key: string): CarnetState {
   if (!listFriends().some((f) => f.id === owner && f.status === 'ok')) return getCarnetState()
   store.toggleCheer(owner, key)
   return changed()
+}
+
+// ---------- Publications (clips) ----------
+
+/** Publie un de nos clips dans notre carnet, avec quelques mots. Nos amis en reçoivent l'image, pas la vidéo. */
+export function publishClip(clipId: string, caption: string): CarnetState {
+  const clip = getClip(clipId)
+  if (!clip) return getCarnetState()
+  store.addPost({
+    id: clip.id,
+    key: clip.key,
+    name: clip.name,
+    steamAppId: clip.steamAppId,
+    at: Date.now(),
+    caption,
+    seconds: Math.max(1, Math.round(clip.end - clip.start)),
+    thumb: clip.thumb
+  })
+  return changed()
+}
+
+export function setPostCaption(postId: string, caption: string): CarnetState {
+  store.setPostCaption(postId, caption)
+  return changed()
+}
+
+/** Retire une publication (le clip reste sur le PC, dans « Mes clips »). */
+export function unpublishClip(postId: string): CarnetState {
+  store.removePost(postId)
+  return changed()
+}
+
+/** Efface un clip de ce PC, et sa publication s'il était publié. */
+export function removeClipEverywhere(clipId: string): CarnetState {
+  const wasPublished = !!store.getPost(clipId)
+  store.removePost(clipId)
+  removeClip(clipId)
+  if (!wasPublished) {
+    broadcastCarnet()
+    return getCarnetState()
+  }
+  return changed()
+}
+
+/** Un clip vient d'être enregistré : l'interface le montre dans « Mes clips », et les plus vieux font de la place. */
+export function clipAdded(): void {
+  pruneClips(new Set(store.listPosts().map((post) => post.id)))
+  broadcastCarnet()
 }
 
 export function setCarnetSharing(on: boolean): CarnetState {

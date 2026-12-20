@@ -7,10 +7,14 @@ import { totalPlaytimeSeconds } from '@shared/playtime'
 /** Les onglets du carnet (LB / RB à la manette). */
 export type CarnetTab = 'profile' | 'diary' | 'friends' | 'pile'
 
+/**
+ * Le FIL vient en premier (« friends » : ce que font nos amis, nos clips, les « J'aime » reçus) : c'est ce qui change
+ * d'une visite à l'autre, donc ce qu'on vient voir. Le reste (profil, journal, pile) est à nous et bouge moins.
+ */
 export const CARNET_TABS: { id: CarnetTab; label: string }[] = [
+  { id: 'friends', label: 'Fil' },
   { id: 'profile', label: 'Mon profil' },
   { id: 'diary', label: 'Journal' },
-  { id: 'friends', label: 'Amis' },
   { id: 'pile', label: 'À jouer' }
 ]
 
@@ -79,6 +83,20 @@ export function hoursText(minutes: number | null): string {
   if (!minutes) return ''
   if (minutes < 60) return `${minutes} min`
   return `${Math.round(minutes / 60).toLocaleString('fr-FR')} h`
+}
+
+/** « à l'instant », « il y a 12 min », « il y a 3 h », puis comme relativeDay : pour le fil, où l'heure compte. */
+export function relativeTime(at: number): string {
+  const minutes = Math.floor((Date.now() - at) / 60_000)
+  if (minutes < 2) return "à l'instant"
+  if (minutes < 60) return `il y a ${minutes} min`
+  if (minutes < 24 * 60) return `il y a ${Math.floor(minutes / 60)} h`
+  return relativeDay(at)
+}
+
+/** « 0:30 » : la durée d'un clip. */
+export function clipLength(seconds: number): string {
+  return `${Math.floor(seconds / 60)}:${String(Math.round(seconds % 60)).padStart(2, '0')}`
 }
 
 /** « 1 jeu », « 3 jeux » (et les autres mots qui prennent un s). */

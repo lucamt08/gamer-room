@@ -389,6 +389,12 @@ export interface Settings {
    */
   filmGrain: boolean
   /**
+   * Clips : pendant une partie, Gamer Room filme l'écran du jeu et garde la dernière minute en mémoire, pour
+   * pouvoir enregistrer « les 30 dernières secondes » depuis le menu en jeu (main/clips/). Coupé par défaut :
+   * filmer demande un peu de travail à la carte graphique.
+   */
+  clips: boolean
+  /**
    * Style du hub : 'classic' = la DA d'origine de Gamer Room (étagère 3D, lampe à lave, étages sous le carrousel) ;
    * 'console' = la nouvelle DA de test (accueil en sections, jaquettes plates : home/) ;
    * 'cinema' = la DA « Cinéma » (le jeu en plein écran, bandeau de vignettes : cinema/) ;
@@ -411,7 +417,8 @@ export interface Settings {
    * dans renderer lava/backgroundStyles.ts). 'lava' = la lampe à lave d'origine ; 'bubbles' = la même cire, sans les
    * amas en haut et en bas ; 'waves' = des rubans de fils de lumière ; 'ink' = des volutes d'encre dans l'eau ;
    * 'aurora' = une aurore boréale ; 'cosmos' = une nébuleuse et des étoiles ; 'fireflies' = des points de lumière
-   * flous. Tous réagissent pareil au jeu choisi et au lancement.
+   * flous ; 'shade' = presque noir, sans motif, de légères nuances de couleur. Tous réagissent pareil au jeu
+   * choisi et au lancement.
    */
   classicBackground: ClassicBackground
   /**
@@ -460,6 +467,8 @@ export interface OverlayInfo {
   paintId?: number
   /** Page à montrer tout de suite à la place du menu (absent : le menu). */
   view?: OverlayView
+  /** Où en est l'enregistrement des clips (seulement en jeu, voir shared/clips.ts). */
+  clips?: import('./clips').ClipStatus
 }
 
 /** Les pages du menu qu'on peut ouvrir directement : 'party' = la partie vocale (amis, invitations). */

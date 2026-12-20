@@ -4,24 +4,12 @@
    soulignés de la palette, sélection qui grossit, comme le reste de cette DA).
    Couleurs : celles de la palette (--accent, --glass-rgb, --text, --muted, --bg) ; les fonds légers sont du texte
    transparent (color-mix), comme dans carnet.css. Blanc et noir transparents seulement pour reflets et ombres.
-   Pas de flou (backdrop-filter) : la page couvre tout l'écran, par-dessus la lave. */
+   Pas de flou (backdrop-filter) : la page couvre tout l'écran. Pas de voile non plus : elle est posée sur le fond
+   animé, net et adouci, qui ne glisse pas avec elle (pages.css). */
 
 .hub-page-carnet {
   --cn-pad: 0px;
   overflow: hidden;
-}
-
-/* Un voile sombre sur toute la page : le carnet se lit (beaucoup de texte), la lave se devine derrière */
-.cnp-veil {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: linear-gradient(
-    to bottom,
-    rgba(var(--glass-rgb), 0.3),
-    rgba(var(--glass-rgb), 0.66) 20%,
-    rgba(var(--glass-rgb), 0.76)
-  );
 }
 
 /* Deux colonnes sous la barre du haut : notre carte, et les onglets */
@@ -299,4 +287,206 @@
   max-width: 60vw;
   backdrop-filter: none;
   background: color-mix(in srgb, var(--accent) 34%, rgb(var(--glass-rgb)));
+}
+
+/* ---------------------------------------------------------------------------------------------------------------
+   Page Carnet : une allure de PAGE, pas de tableau de bord. Moins de boîtes et de pastilles : des traits fins, du
+   texte, de la place. (La fenêtre des autres DA garde l'allure de carnet.css.)
+   --------------------------------------------------------------------------------------------------------------- */
+/* Notre carte n'est plus une boîte : une colonne, séparée du reste par un trait */
+.cnp-side {
+  padding: 1vh 2vw 2vh 0.4vw;
+  border: 0;
+  border-right: 1px solid color-mix(in srgb, var(--text) 9%, transparent);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+/* Nos chiffres : plus de tuiles, deux colonnes de nombres séparés par des traits */
+.cnp-side .cn-numbers {
+  gap: 0 1.4vw;
+  padding: 0;
+}
+/* (« html.da-classic … .carnet-modal » : pour passer devant l'allure de la fenêtre écrite dans da-classic.css) */
+html.da-classic .hub-page-carnet.carnet-modal .cnp-side .cn-number {
+  flex-direction: row;
+  align-items: baseline;
+  gap: 10px;
+  padding: 1.1vh 0;
+  border: 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--text) 8%, transparent);
+  border-radius: 0;
+  background: none;
+}
+.cnp-side .cn-number strong {
+  min-width: 2.2ch;
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+}
+.cnp-side .cn-number:last-child:nth-child(odd) {
+  border-bottom: 0;
+}
+/* La série : les 8 dernières semaines en petits traits (pleins : on a écrit dans le carnet cette semaine-là) */
+.cnp-streak {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9vh;
+  margin: 0;
+}
+.cnp-streak-weeks {
+  display: flex;
+  gap: 5px;
+}
+.cnp-streak-weeks span {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--text) 12%, transparent);
+}
+.cnp-streak-weeks span.is-on {
+  background: var(--accent);
+}
+/* (cette semaine, pas encore remplie : elle attend) */
+.cnp-streak-weeks span.is-now:not(.is-on) {
+  background: none;
+  box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), 0.7);
+}
+.cnp-streak-text {
+  font-size: 13px;
+  color: var(--muted);
+}
+.cnp-streak-text strong {
+  font-weight: 600;
+  color: var(--text);
+}
+
+/* Le fil : des lignes séparées par un trait, pas des cartes empilées */
+.hub-page-carnet .cn-feed {
+  gap: 0;
+}
+html.da-classic .hub-page-carnet.carnet-modal .cn-feed-card {
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 1.4vw;
+  padding: 2.4vh 0.4vw;
+  border: 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--text) 8%, transparent);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.hub-page-carnet .cn-feed-card:last-child {
+  border-bottom: 0;
+}
+.hub-page-carnet .cn-feed-cover {
+  width: 64px;
+}
+.hub-page-carnet .cn-feed-head {
+  font-size: 15px;
+}
+/* « Nouveau » : un simple point de la couleur de la palette */
+.hub-page-carnet .cn-new {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  padding: 0;
+  overflow: hidden;
+  font-size: 0;
+  box-shadow: 0 0 8px rgba(var(--accent-rgb), 0.8);
+}
+.hub-page-carnet .cn-feed-review {
+  max-width: 78ch;
+  font-size: 15px;
+  line-height: 1.55;
+}
+/* Les humeurs, dans le fil : des mots, pas des pastilles */
+.hub-page-carnet .cn-feed .cn-chips.is-small {
+  gap: 0;
+  margin: 0;
+}
+html.da-classic .hub-page-carnet.carnet-modal .cn-feed .cn-chip.is-static {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 13px;
+  color: var(--muted);
+}
+.hub-page-carnet .cn-feed .cn-chip.is-static + .cn-chip.is-static::before {
+  content: '·';
+  margin: 0 8px;
+}
+/* Les gestes d'une ligne (J'aime, + À jouer…) : du texte discret, sans cadre */
+.hub-page-carnet .cn-feed-actions,
+.hub-page-carnet .cn-clip-actions {
+  gap: 4px 6px;
+}
+.hub-page-carnet :is(.cn-feed-actions, .cn-clip-actions) .cn-cheer {
+  padding: 6px 10px;
+  margin-left: -10px;
+  margin-right: 10px;
+  border-color: transparent;
+  background: none;
+  font-size: 13px;
+}
+.hub-page-carnet :is(.cn-feed-actions, .cn-clip-actions) .cn-cheer:hover {
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+}
+.hub-page-carnet :is(.cn-feed-actions, .cn-clip-actions) .cn-cheer.is-on {
+  border-color: transparent;
+  background: none;
+  color: var(--text);
+}
+.hub-page-carnet .cn-cheer.is-on .cn-heart {
+  color: var(--accent-2);
+}
+/* Nos humeurs de joueur, dans notre carte : des mots et leur nombre, pas des pastilles */
+.cnp-side .cn-top-moods .cn-chips {
+  gap: 0.6vh 16px;
+}
+html.da-classic .hub-page-carnet.carnet-modal .cnp-side .cn-chip.is-static {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  font-size: 14px;
+  color: var(--muted);
+}
+html.da-classic .hub-page-carnet.carnet-modal .cnp-side .cn-chip.is-static.is-on {
+  color: var(--text);
+}
+.cnp-side .cn-chip-count {
+  margin-left: 3px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.7;
+}
+/* Les amis, en haut du fil : leur rond, leur nom dessous (plus de pilule) */
+.hub-page-carnet .cn-friend-row {
+  gap: 1.4vw;
+}
+.hub-page-carnet .cn-friend-chip {
+  flex-direction: column;
+  gap: 8px;
+  width: 104px;
+  padding: 8px 4px;
+  border: 0;
+  border-radius: 16px;
+  background: none;
+  text-align: center;
+}
+.hub-page-carnet .cn-friend-chip-text {
+  align-items: center;
+  max-width: 100%;
+}
+.hub-page-carnet .cn-friend-chip-text strong,
+.hub-page-carnet .cn-friend-chip-text span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Un clip en grand : la vidéo prend la place, le texte à côté */
+.hub-page-carnet .cn-clip-view {
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 22vw);
+  gap: 3vw;
 }

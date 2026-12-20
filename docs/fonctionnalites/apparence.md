@@ -3,7 +3,7 @@
 **Mots-clés :** direction artistique, DA, thème, couleurs, palette, fond, lampe à lave, lave, gouttes, shader,
 raymarching, verre, flou, glass, blur, frosted, police, Outfit, Unbounded, boutons, animations, menus qui grandissent, ressort,
 fond animé, ralenti, fixe, performances, couleurs du jeu, fond aux couleurs de la jaquette, carte graphique, bulles, ondes, rubans, fils, encre, fluide, aurore,
-aurore boréale, cosmos, étoiles, nébuleuse, espace, lucioles, bokeh, changer de fond, maquette, volet, plein écran,
+aurore boréale, cosmos, étoiles, nébuleuse, espace, lucioles, bokeh, pénombre, fond noir, presque noir, sobre, changer de fond, maquette, volet, plein écran,
 versions au choix, fenêtres qui montent, horloge
 
 **Fichiers :**
@@ -19,6 +19,7 @@ versions au choix, fenêtres qui montent, horloge
 [auroraShader.ts](../../src/renderer/src/lava/auroraShader.ts) ·
 [cosmosShader.ts](../../src/renderer/src/lava/cosmosShader.ts) ·
 [firefliesShader.ts](../../src/renderer/src/lava/firefliesShader.ts) ·
+[shadeShader.ts](../../src/renderer/src/lava/shadeShader.ts) ·
 [backgrounds.ts](../../src/shared/backgrounds.ts) ·
 [look.ts](../../src/renderer/src/theme/look.ts) ·
 [coverColor.ts](../../src/renderer/src/lava/coverColor.ts) ·
@@ -99,7 +100,7 @@ lave en 3D**, des fenêtres et des menus en **verre** à travers lesquels on voi
     [Le carrousel et le fond du hub](./carrousel-et-fond.md) ;
   - la **palette** (Braise, Aurore, Ambre, Ardoise) ;
   - avec la DA d'origine, le **fond animé**, en cartes avec un aperçu : « Lampe à lave » (celui du départ),
-    « Bulles », « Ondes », « Encre », « Aurore », « Cosmos » ou « Lucioles » (voir
+    « Bulles », « Ondes », « Encre », « Aurore », « Cosmos », « Lucioles » ou « Pénombre » (voir
     [Plusieurs fonds animés](#plusieurs-fonds-animes)), réglage `classicBackground` ;
   - le **mouvement du fond** : Animé, Ralenti, ou Fixe (une image immobile, pour les PC moins puissants). Dans la
     DA « Cinéma », ce réglage règle les poussières de lumière ;
@@ -131,6 +132,7 @@ lave en 3D**, des fenêtres et des menus en **verre** à travers lesquels on voi
 | [auroraShader.ts](../../src/renderer/src/lava/auroraShader.ts) | Le dessin « Aurore » : des rideaux de lumière dans un ciel étoilé |
 | [cosmosShader.ts](../../src/renderer/src/lava/cosmosShader.ts) | Le dessin « Cosmos » : une nébuleuse et des étoiles qui approchent |
 | [firefliesShader.ts](../../src/renderer/src/lava/firefliesShader.ts) | Le dessin « Lucioles » : des points de lumière flous qui flottent |
+| [shadeShader.ts](../../src/renderer/src/lava/shadeShader.ts) | Le dessin « Pénombre » : presque noir, avec trois grandes lueurs floues qui dérivent lentement |
 | [look.ts](../../src/renderer/src/theme/look.ts) | Retient le fond choisi et prévient le rideau (une autre fenêtre) |
 | [coverColor.ts](../../src/renderer/src/lava/coverColor.ts) | La couleur dominante d'une jaquette (lueur derrière la carte, lancement) |
 | [coverPalette.ts](../../src/renderer/src/lava/coverPalette.ts) | Les 4 couleurs principales d'une jaquette : le fond animé prend celles du jeu choisi |
@@ -154,6 +156,7 @@ un dans Paramètres → Apparence → « Fond animé ».
 | **Aurore** | Des rideaux de lumière qui ondulent dans le haut de l'écran, comme une aurore boréale : des rayons montent de leur bord, sur un ciel où scintillent des étoiles | De la lumière qui bouge, sans aucune forme solide |
 | **Cosmos** | Une nébuleuse qui tourne lentement et des étoiles vers lesquelles on avance. Au lancement d'un jeu, les étoiles s'étirent en traits : le saut dans l'espace | De la profondeur, et le lancement le plus spectaculaire |
 | **Lucioles** | Des points de lumière plus ou moins flous ([bokeh](../glossaire.md#bokeh)) qui flottent et montent doucement, en petits groupes | Le plus calme, et le plus léger pour la carte graphique |
+| **Pénombre** | Presque noir, sans aucun motif : trois grandes lueurs très floues (plus grandes que la moitié de l'écran, on n'en voit jamais le bord), chacune d'une couleur de la palette, qui dérivent si lentement qu'on les remarque à peine. Au lancement, elles s'allument et remplissent l'écran | Un fond sobre, demandé par Isaac le 20/12/2026 : presque noir, mais pas tout à fait (un fond tout noir était « trop sombre ») ni monotone. Sur le Carnet et le Magasin, il n'est pas adouci ([Les pages du hub](./pages-du-hub.md)) |
 
 L'histoire : le 17/12/2026, Isaac a trouvé que les fonds manquaient de qualité, et que la lampe à lave et « Bulles »
 se ressemblaient trop. « Ondes » et « Encre » ont été refaits (avant : de simples rubans flous et une encre plate),

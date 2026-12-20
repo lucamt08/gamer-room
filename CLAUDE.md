@@ -53,10 +53,12 @@ src/main/          Processus principal (Node). Un fichier = une responsabilité.
   pcGames/           « + Jeux de ce PC » : un fichier par launcher (Epic, Battle.net, Riot, GOG) + détection générale
   social/            « Partie vocale » : identité, amis (code à 6 chiffres : inviteCode.ts), messages par Nostr, parties à
                      plusieurs (party.ts), fenêtre cachée de la voix (WebRTC), notification en jeu (partyToast.ts)
-  carnet/            « Carnet de jeux » (façon Letterboxd) : notes, avis, journal (carnetStore.ts) ; copie du carnet de
-                     chaque ami, reçue en morceaux par les messages des amis (friendCarnets.ts)
+  carnet/            « Carnet de jeux » (façon Letterboxd) : notes, avis, journal, clips publiés (carnetStore.ts) ; copie
+                     du carnet de chaque ami, reçue en morceaux par les messages des amis (friendCarnets.ts)
+  clips/             Clips des 30 dernières secondes d'une partie : fenêtre cachée qui filme (clipWindow.ts), chef
+                     d'orchestre (clips.ts), fichiers rangés sur le PC (clipStore.ts)
 src/preload/       contextBridge → window.api (fonctions IPC explicites uniquement)
-src/renderer/      Interface React : App.tsx, components/, input/ (clavier + manette), shelf3d/ (étagère three.js), floors/ (le hub en croix : étages sous le carrousel, bandeau en haut), pages/ (Carnet ← Jeux → Magasin : pages en plein écran, aux gâchettes), lava/ (fond animé au choix : lampe à lave, bulles, ondes, encre, aurore, cosmos, lucioles), theme/ (palettes)
+src/renderer/      Interface React : App.tsx, components/, input/ (clavier + manette), shelf3d/ (étagère three.js), floors/ (le hub en croix : étages sous le carrousel, bandeau en haut), pages/ (Carnet ← Jeux → Magasin : pages en plein écran, aux gâchettes), carnet/ (le carnet, son fil, les clips), clips/ (l'enregistreur de la fenêtre cachée), lava/ (fond animé au choix : lampe à lave, bulles, ondes, encre, aurore, cosmos, lucioles, pénombre), theme/ (palettes)
 src/shared/        Types et règles communs au main et à l'interface (types.ts, ipc.ts, launch.ts, libraries.ts…)
 docs/              Doc pour les humains (VitePress) : fonctionnalites/, decisions/ (le « pourquoi »), glossaire.md
 scripts/docs-check.mjs  Pages de docs/ à relire pour des fichiers modifiés
@@ -208,6 +210,7 @@ Publier une version (`main` est protégée, PR obligatoire) : sur une branche, `
    **Toujours demander l'accord du joueur dans le chat avant de le lancer** (dire ce qu'il va tester et combien de
    temps, et que le PC ne doit plus servir), puis ajouter `--accord` à la commande (sans lui, le robot refuse).
    Ne lancer que les scénarios utiles à la modification (`tester <filtre>`), pas toute la série par défaut.
+   Jamais le filtre `mes-mails` seul : il attrape aussi `mes-mails-navigateur-reel`, qui ouvre le vrai navigateur.
 
 ## Points fragiles à connaître
 
@@ -257,6 +260,12 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   La garde ferme par `wm.terminateProcess` après avoir caché les fenêtres (`taskkill` met 0,3 s : fenêtre de
   l'anti-triche visible), rend la main au hub, et le tient « toujours au-dessus » tant qu'il est seul (Steam qui
   finit de démarrer ouvrait sa fenêtre par-dessus) ; elle le lâche dès que le joueur va dans un autre programme.
+- **Fin de partie** (`gameLauncher.ts`, `docs/fonctionnalites/lancement-d-un-jeu.md`, « Fermer le jeu ») : la partie
+  finit quand plus aucun programme suivi ne tourne. Windows REDONNE les numéros (pid) des programmes fermés : toujours
+  noter l'heure de démarrage (`pidBorn`) et oublier un numéro repris (`dropReusedPids`) ou fermé (`dropClosedPids`),
+  sinon « Retour à Gamer Room… » reste affiché sans fin (Zelda). Fenêtre du jeu fermée : ses programmes restés sans
+  fenêtre ne sont attendus que 3 s après « Quitter », 15 s sinon, 30 s dans les premières secondes du jeu ; jamais
+  fermés de force.
 - **Fenêtre du jeu toute blanche** (Elden Ring, 3 à 4 s) : l'écran de chargement reste (`gameWindowStillBlank`,
   8 s au plus). La « photo » (`wm.isWindowBlankWhite`) se prend dans un autre fil, et on attend sa PREMIÈRE
   réponse jusqu'à 4 s (un jeu occupé la retarde ; 0,7 s ne suffisait pas). **Jeu lent à se fermer** après
@@ -361,9 +370,18 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   là aussi. Pas de verre dans une page, pas de boîte autour de la page des jeux (le lancement efface chaque enfant
   de `.app`). Magasin et Carnet : un contenu, deux habillages (page ici, fenêtre dans les DA de test) : tout passe
   par `useShop.ts` / `shopSheetNav.ts` et `useCarnetBook.ts` / `CarnetSheets.tsx`, à vérifier dans les deux.
+  Carnet et Magasin sont posés sur le fond animé, NET (`docs/decisions/0046-…`) : jamais de voile, de grande surface
+  sombre ou teintée, ni d'ombre en dégradé sur toute la largeur dans une page (elle glisse avec la page : bande
+  verticale qui traverse l'écran, « flou bizarre » ; fond uni et fixe refusé par Isaac). Un fondu sur un bord = un
+  MASQUE (`mask-image`) ; texte lisible par `--page-text-shadow` (`.hub-page`) et par les ondes adoucies : un calque
+  FIXE hors des pages (`.hub-pages-calm`, couleur du fond de la palette, jamais teintée, `--pages-calm`), qui arrive
+  en fondu, jamais posé dans une page ; à 0 pour le fond « Pénombre ».
 - **Avant-lancement** (`LaunchStage.tsx`, `docs/fonctionnalites/avant-lancement.md`, `docs/decisions/0033-…`) : dans
   l'accueil principal, A / Entrée sur le carrousel l'ouvre, un 2e A lance (pas avant 450 ms ; Entrée répétée ignorée).
-  Pendant une partie, A reprend le jeu sans lui. C'est la boîte 3D qui bouge (`ShelfScene.setStaged`) : JAMAIS de
+  Pendant une partie, le hub revient sur lui À CHAQUE appui court (`openStageInGame`, « Reprendre le jeu »,
+  `docs/decisions/0045-…`) : dans l'état `launch` il doit RÉPONDRE dès que le hub est à l'écran (`stageLive`, sinon
+  écran sourd : joueur bloqué) ; la boîte y revient d'un seul trajet (`raiseStage`, jamais « carrousel puis
+  avant-lancement »). C'est la boîte 3D qui bouge (`ShelfScene.setStaged`) : JAMAIS de
   copie de la jaquette qui vole par-dessus l'étagère (le raccord entre les deux se voit). La zone de l'étagère coupe
   avec un `clip-path` (pas `overflow`), qui s'ouvre en douceur pendant l'avant-lancement. Cartes qui se replient /
   s'écartent : une « vague » qui part de la valeur actuelle de chaque carte, sans rebond (un rebond par carte décalée
@@ -423,5 +441,11 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
 - **Carnet de jeux** (`main/carnet/`, `docs/fonctionnalites/carnet.md`, `docs/decisions/0041-…`) : un jeu = son nom
   normalisé (`carnetKey`), seul repère commun entre deux PC. Messages `carnet-…` acceptés seulement d'un ami ; tout
   ce qui arrive passe par `sanitizeEntry` ; un morceau ≤ 22 000 caractères (un message chiffré ≤ 64 Ko). La fiche
-  s'enregistre en la quittant, seulement si on y a touché (`dirty`).
+  s'enregistre en la quittant, seulement si on y a touché (`dirty`). Il s'ouvre sur le Fil (`feed.ts`).
+- **Clips** (`main/clips/`, `docs/fonctionnalites/clips.md`, `docs/decisions/0044-…`) : réglage `clips`, éteint au
+  départ. Une fenêtre CACHÉE à part (`#clips`, partition `clips`) est la seule à avoir le droit de capturer l'écran ;
+  elle garde toujours les 30 dernières secondes (deux enregistreurs décalés). Le menu en jeu GÈLE le film dès qu'il
+  s'ouvre (`freezeClips`), sinon le clip finit sur le menu. Publier = envoyer aux amis l'image et la légende
+  (`sanitizePost`), JAMAIS la vidéo (un message chiffré ≤ 64 Ko). `video.volume` borné entre 0 et 1, comme la
+  bande-annonce.
 - Pas encore supporté : les raccourcis `.lnk` vers des URL (`steam://…`). Appli non signée → avertissement SmartScreen.

@@ -179,10 +179,33 @@ prend pas la main et ne clignote pas.
 `magasin-ouvre-navigateur-reel` (à la demande aussi) : un faux magasin ouvre `https://example.com` **pendant un
 lancement**, comme un jeu qui demande une permission dans le navigateur (`FauxJeu.exe --ouvre <lien>`).
 
+::: warning Ne jamais demander `tester mes-mails` tout seul
+Un scénario est joué si son nom **contient** le filtre : `mes-mails` attrape aussi `mes-mails-navigateur-reel`, qui
+ouvre le vrai navigateur du joueur. Pour les deux scénarios aux fausses pages : `tester hub-panneau-mes-mails
+mes-mails-pendant` (on peut donner plusieurs filtres à la suite).
+:::
+
 Un autre scénario, `navigateur-reel`, fait la même chose avec le **vrai navigateur** du joueur (une page d'essai
 rangée dans `.robot/`). Il n'est joué que si on le demande (`tester navigateur-reel`) : il laisse un onglet ouvert
 dans le navigateur (le robot ne ferme que ses faux programmes), et une fenêtre qui était agrandie se retrouve
 réduite dans la barre des tâches.
+
+### Le bouton Xbox / PS pendant la partie, et la fin de partie
+
+- `bouton-court-puis-reprendre` et `bouton-court-apres-avant-lancement` : l'appui court ramène le hub sur
+  l'[avant-lancement](./fonctionnalites/avant-lancement.md#pendant-une-partie) du jeu en cours, avec « Reprendre le
+  jeu », et il **répond** aux flèches. Le second rejoue le parcours d'Isaac du 20/12/2026 : avant-lancement refermé,
+  jeu repris depuis le carrousel, nouvel appui… il doit revenir **à chaque fois** (trois appuis, une photo à chacun
+  pour comparer la place de la boîte).
+- `quitter-programme-qui-reste` et `programme-qui-reste-jeu-ferme-seul` (faux jeux `reste` et `reste-seul`, option
+  `--reste-apres` de `FauxJeu.exe`) : la fenêtre du jeu se ferme, mais son programme reste ouvert 40 s sans rien
+  montrer. Le hub doit revenir en moins de 12 s après « Quitter le jeu », et en moins de 21 s quand le jeu ferme sa
+  fenêtre tout seul (voir [Lancement d'un jeu](./fonctionnalites/lancement-d-un-jeu.md#fermer-le-jeu)).
+
+Les **clips** s'essaient sans vrai jeu par `POST /clips` : `{ "filmer": true }` filme l'écran principal,
+`{ "geler": true }` fait comme l'ouverture du menu en jeu, `{ "reprendre": true }` comme sa fermeture, et
+`{ "enregistrer": "Nom du jeu" }` range un clip (la réponse dit où en est l'enregistrement, et le clip rangé). Il
+n'y a pas encore de scénario qui les rejoue tout seul.
 
 ## La campagne « menus »
 
@@ -223,8 +246,13 @@ Le détail de chacun est dans [Lancement d'un jeu](./fonctionnalites/lancement-d
 | « Installer » fermé : le clavier reste 8 s à la fenêtre invisible d'Epic (10 clics sur un « Annuler » qui n'obéit pas) | A Short Hike (Epic en attente de sa mise à jour) | Arrêt après 2 clics sans effet (1,7 s) |
 | Appui court en jeu : la dernière image du jeu reste sur tout l'écran, le hub est derrière, plus rien d'accessible (PC redémarré) | Divinity 2 (plein écran exclusif) | Le jeu n'est figé qu'une fois passé derrière le hub ; garde-fou qui relance un jeu figé resté devant |
 
+| « Quitter le jeu » : le jeu est fermé, mais « Retour à Gamer Room… » reste affiché sans fin | Zelda (un Chrome du PC avait repris le numéro d'un programme du jeu) | Un numéro de programme repris est oublié ; un programme du jeu resté sans fenêtre n'est attendu que quelques secondes |
+| Appui court en jeu : le hub revient sur l'avant-lancement, qui ne répond à rien | Zelda (lancé par l'avant-lancement) | L'avant-lancement répond pendant la partie, avec « Reprendre le jeu », et revient à chaque appui |
+
 Les deux d'Elden Ring, celui de Battle.net et celui de Divinity 2 ont maintenant leur faux jeu (`blanc`,
-`ferme-lentement`, `magasin-erreur`, `exclusif` et `exclusif-tetu`) : ils sont rejoués par `tester`.
+`ferme-lentement`, `magasin-erreur`, `exclusif` et `exclusif-tetu`) : ils sont rejoués par `tester`. Pour Zelda : le
+programme qui reste a ses faux jeux (`reste`, `reste-seul`) ; le **numéro repris par un autre programme**, lui, ne se
+commande pas : cette correction-là n'a été vérifiée qu'en relisant le code.
 
 Le blocage de Divinity 2 est **passé sous le nez du robot** la première fois (5 passages « sans problème ») : il
 vérifiait que le hub était « affiché et avec la main », ce qui était vrai… sous la fenêtre figée du jeu. Isaac l'a

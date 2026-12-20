@@ -35,6 +35,7 @@ import './theme/da-transitions.css'
 import './theme/da-classic.css'
 import { introStarted } from './intro/introBoot'
 import { startVoiceEngine } from './voice/voiceEngine'
+import { startClipRecorder } from './clips/clipRecorder'
 
 watchMorphTriggers()
 // En développement : signale dans la console tout verre qui ne peut pas flouter (voir theme/glassGuard.ts)
@@ -58,8 +59,11 @@ if (isPanelMask || isToast || isPanelKeyboard) document.documentElement.classLis
 // Fenêtre de la voix : rien à afficher, seulement le moteur du son
 const isVoice = window.location.hash === '#voice'
 if (isVoice) startVoiceEngine()
+// Fenêtre des clips : rien à afficher non plus, elle filme l'écran du jeu (main/clips/clipWindow.ts)
+const isClips = window.location.hash === '#clips'
+if (isClips) startClipRecorder()
 
-const isHub = !isOverlay && !isCurtain && !isPanelMask && !isToast && !isVoice && !isPanelKeyboard
+const isHub = !isOverlay && !isCurtain && !isPanelMask && !isToast && !isVoice && !isClips && !isPanelKeyboard
 
 /** Les styles du hub affichés par AppConsole.tsx (les autres valeurs, ou une valeur inconnue : App.tsx). */
 const CONSOLE_STYLES: readonly HubVariant[] = ['console', 'cinema', 'pop']
@@ -86,7 +90,7 @@ void Promise.all([introStarted, hubStyle()]).then(([, style]) => {
   // Pour les styles propres à ces DA (home/home.css, cinema/cinema.css, pop/pop.css)
   if (style !== 'classic') document.documentElement.classList.add('hub-console')
   const hub = style === 'classic' ? <App /> : <AppConsole variant={style} />
-  if (isVoice) return
+  if (isVoice || isClips) return
   createRoot(document.getElementById('root')!).render(
     <StrictMode>{isOverlay ? <GameOverlay /> : isCurtain ? <CurtainApp /> : isPanelMask ? <PanelMask /> : isToast ? <PartyToast /> : isPanelKeyboard ? <PanelKeyboard /> : hub}</StrictMode>
   )

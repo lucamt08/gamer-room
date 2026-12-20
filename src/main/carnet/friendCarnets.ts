@@ -15,7 +15,7 @@
 
 import { randomUUID } from 'node:crypto'
 import { readJson, writeJson } from '../jsonStore'
-import { MAX_FAVORITES, carnetKey, sanitizeEntry, starsText, type CarnetEntry, type Cheer } from '@shared/carnet'
+import { MAX_FAVORITES, MAX_SHARED_POSTS, carnetKey, postCheerKey, sanitizeEntry, sanitizePost, starsText, type CarnetEntry, type CarnetPost, type Cheer } from '@shared/carnet'
 import * as mine from './carnetStore'
 
 const FILE = 'carnet-amis.json'
@@ -40,6 +40,8 @@ export interface StoredFriendCarnet {
   entries: CarnetEntry[]
   favorites: string[]
   cheers: Cheer[]
+  /** Ses publications (clips : l'image et la légende, pas la vidéo). Absent : copie d'avant les clips. */
+  posts?: CarnetPost[]
   /** Version de son carnet qu'on a (voir 1. plus haut). */
   version: number
   syncedAt: number
@@ -143,23 +145,31 @@ export function onCarnetMessage(friendId: string, friendName: string, message: R
 // ---------- Envoi de notre carnet ----------
 
 /** Coupe notre carnet en morceaux qui tiennent dans un message. */
-function chunks(): { entries: CarnetEntry[]; cheers: Cheer[] }[] {
-  const { entries, cheers } = mine.publicCarnet()
-  const list: { entries: CarnetEntry[]; cheers: Cheer[] }[] = []
-  let current = { entries: [] as CarnetEntry[], cheers: [] as Cheer[] }
+interface Chunk {
+  entries: CarnetEntry[]
+  cheers: Cheer[]
+  posts: CarnetPost[]
+}
+
+function chunks(): Chunk[] {
+  const { entries, cheers, posts } = mine.publicCarnet()
+  const list: Chunk[] = []
+  let current: Chunk = { entries: [], cheers: [], posts: [] }
   let size = 0
-  const push = (kind: 'entries' | 'cheers', item: CarnetEntry | Cheer): void => {
+  const push = (kind: keyof Chunk, item: CarnetEntry | Cheer | CarnetPost): void => {
     const length = JSON.stringify(item).length + 1
-    if (size + length > CHUNK_CHARS && (current.entries.length || current.cheers.length)) {
+    if (size + length > CHUNK_CHARS && (current.entries.length || current.cheers.length || current.posts.length)) {
       list.push(current)
-      current = { entries: [], cheers: [] }
+      current = { entries: [], cheers: [], posts: [] }
       size = 0
     }
-    ;(current[kind] as (CarnetEntry | Cheer)[]).push(item)
+    ;(current[kind] as (CarnetEntry | Cheer | CarnetPost)[]).push(item)
     size += length
   }
   for (const entry of entries) push('entries', entry)
   for (const cheer of cheers) push('cheers', cheer)
+  // (une publication porte son image : elle pèse lourd, souvent un morceau à elle seule)
+  for (const post of posts) push('posts', post)
   list.push(current)
   return list.slice(0, MAX_PARTS)
 }
@@ -186,6 +196,7 @@ function sendMyCarnet(friendId: string): void {
         version,
         entries: part.entries,
         cheers: part.cheers,
+        posts: part.posts,
         ...(index === 0 ? { favorites: mine.getFavorites() } : {})
       })
     }, index * CHUNK_GAP_MS)
@@ -211,6 +222,7 @@ function receivePart(friendId: string, friendName: string, message: Record<strin
   // Tous les morceaux sont là : on assemble et on vérifie tout
   const entries = new Map<string, CarnetEntry>()
   const cheers: Cheer[] = []
+  const posts = new Map<string, CarnetPost>()
   let favorites: string[] = []
   for (let index = 0; index < pending.parts; index++) {
     const piece = pending.got.get(index)!
@@ -228,6 +240,12 @@ function receivePart(friendId: string, friendName: string, message: Record<strin
         cheers.push({ owner: raw.owner, key: carnetKey(raw.key) || raw.key, at: raw.at })
       }
     }
+    if (Array.isArray(piece.posts)) {
+      for (const raw of piece.posts) {
+        const post = sanitizePost(raw)
+        if (post && posts.size < MAX_SHARED_POSTS) posts.set(post.id, post)
+      }
+    }
     if (index === 0 && Array.isArray(piece.favorites)) {
       favorites = piece.favorites.filter((f): f is string => typeof f === 'string' && f.length <= 200).slice(0, MAX_FAVORITES)
     }
@@ -241,6 +259,7 @@ function receivePart(friendId: string, friendName: string, message: Record<strin
     entries: [...entries.values()],
     favorites,
     cheers,
+    posts: [...posts.values()].sort((a, b) => b.at - a.at),
     version: pending.version,
     syncedAt: Date.now()
   }
@@ -257,10 +276,18 @@ function announceNews(before: StoredFriendCarnet, after: StoredFriendCarnet): vo
   const me = deps.myId()
   const newCheers = after.cheers.filter((c) => c.owner === me && c.at > before.version)
   if (newCheers.length > 0) {
-    const game = mine.getEntry(newCheers[0].key)?.name
+    const clip = mine.listPosts().find((post) => postCheerKey(post.id) === newCheers[0].key)
+    const game = clip?.name ?? mine.getEntry(newCheers[0].key)?.name
     deps.notice(
-      newCheers.length === 1 && game ? `${after.name} aime ton avis sur ${game}.` : `${after.name} aime ${newCheers.length} de tes avis.`
+      newCheers.length === 1 && game
+        ? `${after.name} aime ton ${clip ? 'clip' : 'avis'} sur ${game}.`
+        : `${after.name} a aimé ${newCheers.length} choses de ton carnet.`
     )
+  }
+  const known = new Set((before.posts ?? []).map((post) => post.id))
+  const newPosts = (after.posts ?? []).filter((post) => !known.has(post.id))
+  if (newPosts.length > 0) {
+    deps.notice(newPosts.length === 1 ? `${after.name} a publié un clip de ${newPosts[0].name}.` : `${after.name} a publié ${newPosts.length} clips.`)
   }
   if (fresh.length === 1) {
     const entry = fresh[0]

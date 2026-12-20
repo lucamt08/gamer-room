@@ -100,11 +100,53 @@ export interface Cheer {
   at: number
 }
 
+/**
+ * Une PUBLICATION : un clip d'une partie (les 30 dernières secondes, shared/clips.ts) qu'on montre à ses amis.
+ * Nos amis en reçoivent l'IMAGE et la légende ; la vidéo, trop lourde pour les messages des amis, reste sur notre PC.
+ */
+export interface CarnetPost {
+  /** 12 lettres et chiffres : le numéro du clip sur le PC de son auteur. */
+  id: string
+  key: string
+  name: string
+  steamAppId: number | null
+  at: number
+  /** Quelques mots ('' : aucun). */
+  caption: string
+  /** Durée du clip, en secondes. */
+  seconds: number
+  /** Petite image du clip (JPEG en « data: », 320 px de large), '' : aucune. */
+  thumb: string
+}
+
+/** Longueurs maximales d'une publication (aussi le garde-fou pour ce qui arrive des amis). */
+export const MAX_CAPTION = 200
+export const MAX_THUMB_CHARS = 16_000
+/** Au plus tant de publications partagées avec les amis (les plus récentes). */
+export const MAX_SHARED_POSTS = 20
+
+/** La clé d'un « J'aime » posé sur une publication (elle doit rester la même après carnetKey : voir friendCarnets.ts). */
+export function postCheerKey(postId: string): string {
+  return `clip ${postId}`
+}
+
 /** Ce qu'on partage avec nos amis (et qu'on reçoit d'eux). */
 export interface PublicCarnet {
   entries: CarnetEntry[]
   favorites: string[]
   cheers: Cheer[]
+  posts: CarnetPost[]
+}
+
+/** Une publication telle que l'interface l'affiche. */
+export interface PostCard extends CarnetPost {
+  /** Jaquette du jeu, et son numéro dans notre bibliothèque (null : on ne l'a pas). */
+  cover: string | null
+  gameId: string | null
+  /** L'image à montrer (la grande si le clip est sur ce PC, sinon la petite reçue de l'ami), null : aucune. */
+  poster: string | null
+  /** La vidéo, seulement si le clip est sur ce PC (les nôtres) : son adresse et le passage à jouer. */
+  video: { url: string; start: number; end: number } | null
 }
 
 /** Une fiche telle que l'interface l'affiche : avec sa jaquette trouvée par le main. */
@@ -123,17 +165,20 @@ export interface FriendCarnetView {
   favorites: string[]
   /** Combien de nos amis ont aimé chacun de ses avis (clé du jeu → nombre), et si on l'a aimé. */
   cheers: Record<string, { count: number; mine: boolean }>
+  /** Ses publications (clips), les plus récentes d'abord. */
+  posts: PostCard[]
   /** Dernière fois qu'on a reçu son carnet (millisecondes). */
   syncedAt: number
 }
 
-/** Une réaction reçue : un ami a aimé un de NOS avis. */
+/** Une réaction reçue : un ami a aimé un de NOS avis, ou un de nos clips (`clip`). */
 export interface ReceivedCheer {
   friendId: string
   friendName: string
   key: string
   gameName: string
   at: number
+  clip?: boolean
 }
 
 /** Tout ce que l'interface affiche (main → interface). */
@@ -144,7 +189,12 @@ export interface CarnetState {
   /** On partage notre carnet avec nos amis (réglable dans le carnet). */
   share: boolean
   friends: FriendCarnetView[]
-  /** Les amis qui ont aimé nos avis (les plus récents d'abord). */
+  /** Nos publications (clips publiés), les plus récentes d'abord, et combien d'amis ont aimé chacune (numéro → nombre). */
+  posts: PostCard[]
+  postCheers: Record<string, number>
+  /** Nos clips pas (encore) publiés, les plus récents d'abord. */
+  drafts: import('./clips').ClipView[]
+  /** Les amis qui ont aimé nos avis et nos clips (les plus récents d'abord). */
   received: ReceivedCheer[]
   /** Dernière fois qu'on a regardé le fil des amis : ce qui est plus récent est « nouveau ». */
   feedSeenAt: number
@@ -210,7 +260,61 @@ export function sanitizeEntry(raw: unknown, now = Date.now()): CarnetEntry | nul
   }
 }
 
+/** Une publication propre (types justes, tailles bornées), ou null si elle est inutilisable. */
+export function sanitizePost(raw: unknown, now = Date.now()): CarnetPost | null {
+  const value = raw as Partial<CarnetPost> | null
+  if (!value || typeof value !== 'object') return null
+  if (typeof value.id !== 'string' || !/^[0-9a-z]{6,24}$/.test(value.id)) return null
+  const name = cleanText(value.name, MAX_NAME).replace(/\s+/g, ' ').trim()
+  const key = name ? carnetKey(name) : ''
+  if (!key) return null
+  const steamAppId = cleanNumber(value.steamAppId)
+  const seconds = cleanNumber(value.seconds)
+  // (l'image : seulement un JPEG écrit en « data: », rien d'autre ne s'affiche jamais)
+  const thumb = typeof value.thumb === 'string' && value.thumb.length <= MAX_THUMB_CHARS && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(value.thumb) ? value.thumb : ''
+  return {
+    id: value.id,
+    key,
+    name,
+    steamAppId: steamAppId && Number.isInteger(steamAppId) && steamAppId > 0 ? steamAppId : null,
+    at: Math.min(cleanNumber(value.at) ?? now, now),
+    caption: cleanText(value.caption, MAX_CAPTION).replace(/\s+/g, ' ').trim(),
+    seconds: seconds && seconds > 0 ? Math.min(60, Math.round(seconds)) : 30,
+    thumb
+  }
+}
+
 // ---------- Petits calculs pour l'affichage ----------
+
+/** Le lundi (minuit) de la semaine de ce moment, en numéro de semaine depuis 1970 (pour compter les semaines). */
+function weekNumber(time: number): number {
+  const date = new Date(time)
+  date.setHours(0, 0, 0, 0)
+  // (lundi = 0 … dimanche = 6)
+  date.setDate(date.getDate() - ((date.getDay() + 6) % 7))
+  return Math.round(date.getTime() / (7 * 86_400_000))
+}
+
+/** Les `count` dernières semaines, de la plus ancienne à celle-ci : a-t-on écrit dans le carnet cette semaine-là ? */
+export function recentWeeks(times: number[], count: number, now = Date.now()): boolean[] {
+  const weeks = new Set(times.map((time) => weekNumber(time)))
+  const current = weekNumber(now)
+  return Array.from({ length: count }, (_, index) => weeks.has(current - (count - 1 - index)))
+}
+
+/**
+ * La SÉRIE : nombre de semaines d'affilée où l'on a écrit dans son carnet (une note, un avis, un clip…), en
+ * comptant celle-ci. Une semaine en cours encore vide ne casse pas la série (on a jusqu'à dimanche).
+ * `alive` : on a déjà écrit cette semaine.
+ */
+export function weekStreak(times: number[], now = Date.now()): { weeks: number; alive: boolean } {
+  const weeks = new Set(times.map((time) => weekNumber(time)))
+  const current = weekNumber(now)
+  const alive = weeks.has(current)
+  let count = 0
+  for (let week = alive ? current : current - 1; weeks.has(week); week--) count++
+  return { weeks: count, alive }
+}
 
 /** Nombre de notes par demi-étoile (index 0 = ½, index 9 = ★★★★★) : l'histogramme du profil. */
 export function ratingHistogram(entries: CarnetEntry[]): number[] {
