@@ -186,7 +186,7 @@ export default withMermaid(
             { text: '0041 · Le carnet partagé entre amis', link: '/decisions/0041-carnet-partage-par-les-amis' },
             { text: '0042 · Les prix du Magasin', link: '/decisions/0042-magasin-prix-par-des-comparateurs' },
             { text: '0043 · Magasin et Carnet en pages', link: '/decisions/0043-magasin-et-carnet-en-pages' },
-            { text: '0044 · Les sauvegardes façon Ludusavi', link: '/decisions/0044-sauvegardes-facon-ludusavi' },
+            { text: '0047 · Les sauvegardes façon Ludusavi', link: '/decisions/0047-sauvegardes-facon-ludusavi' },
             { text: 'Modèle de fiche', link: '/decisions/modele' }
           ]
         },

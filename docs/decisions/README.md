@@ -54,7 +54,7 @@ déjà faite.
 | [0041](./0041-carnet-partage-par-les-amis.md) | Le carnet de jeux se partage entre amis, par copies entières envoyées en morceaux | 18/12/2026 |
 | [0042](./0042-magasin-prix-par-des-comparateurs.md) | Les prix du Magasin viennent de comparateurs (DLCompare, CheapShark), et on n'achète jamais dans Gamer Room | 18/12/2026 |
 | [0043](./0043-magasin-et-carnet-en-pages.md) | Le Magasin et le Carnet deviennent des pages en plein écran, aux gâchettes | 19/12/2026 |
-| [0044](./0044-sauvegardes-facon-ludusavi.md) | Les sauvegardes façon Ludusavi, et chaque joueur ses parties échangées au lancement | 20/12/2026 |
+| [0047](./0047-sauvegardes-facon-ludusavi.md) | Les sauvegardes façon Ludusavi, et chaque joueur ses parties échangées au lancement | 20/12/2026 |
 
 *Les fiches 0001 à 0008 ont été reconstituées le 29/11/2026 à partir du code, de ses commentaires et de l'historique
 Git. Les « alternatives écartées » sont celles qu'on peut déduire du code : relisez-les et corrigez-les si vous vous

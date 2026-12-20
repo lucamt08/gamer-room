@@ -1,4 +1,4 @@
-# 0044. Les sauvegardes façon Ludusavi, et un joueur = ses parties échangées au lancement
+# 0047. Les sauvegardes façon Ludusavi, et un joueur = ses parties échangées au lancement
 
 - **Date :** 20/12/2026
 - **Statut :** Acceptée

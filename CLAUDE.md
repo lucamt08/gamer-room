@@ -426,7 +426,7 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   normalisé (`carnetKey`), seul repère commun entre deux PC. Messages `carnet-…` acceptés seulement d'un ami ; tout
   ce qui arrive passe par `sanitizeEntry` ; un morceau ≤ 22 000 caractères (un message chiffré ≤ 64 Ko). La fiche
   s'enregistre en la quittant, seulement si on y a touché (`dirty`).
-- **Sauvegardes** (`main/saves/`, `docs/fonctionnalites/sauvegardes.md`, `docs/decisions/0044-…`) : JAMAIS toucher aux
+- **Sauvegardes** (`main/saves/`, `docs/fonctionnalites/sauvegardes.md`, `docs/decisions/0047-…`) : JAMAIS toucher aux
   fichiers d'un jeu ouvert (`isGameOpenNow`, à l'instant même). Tout changement de partie (retour, autre joueur) garde
   D'ABORD celle d'avant dans un point vérifié (« Avant le retour » / point du joueur), puis vérifie chaque fichier et
   remet tout comme avant au moindre écart ; un travail à la fois par jeu (`queued`). Seulement les fichiers « save »
