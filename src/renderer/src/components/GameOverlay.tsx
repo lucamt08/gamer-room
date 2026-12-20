@@ -6,6 +6,9 @@
 // Navigation : haut/bas pour choisir, A (croix) pour valider, B (rond) ou le bouton Xbox / PS pour fermer.
 // « Volume » : gauche / droite règlent le son de Windows (5 % par cran), A le coupe ou le remet.
 // « Sortie du son » ouvre la liste des sorties (casque, enceintes…) à la place du menu : B y revient au menu.
+// « Clip des 30 dernières secondes » (seulement en jeu, main/clips/) : la première fois, il ALLUME les clips (Gamer
+// Room se met à filmer la partie) ; ensuite il enregistre les 30 dernières secondes, puis demande quoi en faire :
+// le publier dans son carnet (un seul geste), le garder pour soi, ou l'effacer.
 // Fermeture : le main donne le rythme (onOverlayClosing) : le panneau sort par la droite, puis la photo du jeu
 // s'efface sur le vrai jeu reparti (hideOverlay dans main/gameOverlay.ts, « .game-overlay.closing » dans styles.css).
 // Apparence : celle de la DA choisie (theme/look.ts pose « da-… » sur <html>, theme/da-surfaces.css l'habille).
@@ -13,6 +16,7 @@
 // sur le bouton choisi. Couleurs : toujours la palette.
 import { useEffect, useRef, useState, type ReactElement } from 'react'
 import type { AudioDevice, AudioVolume, Game, OverlayAction, OverlayInfo, SocialState } from '@shared/types'
+import type { ClipSaved, ClipStatus } from '@shared/clips'
 import { ICON_MUTED, ICON_SOUND } from './soundIcons'
 import { VOLUME_STEP } from './AudioPicker'
 import type { NavAction } from '../input/actions'
@@ -29,8 +33,8 @@ import VirtualKeyboard, { virtualKeyboardAction } from './VirtualKeyboard'
 import { closeVirtualKeyboard, keyboardTarget } from '../input/virtualKeyboard'
 
 interface MenuItem {
-  /** Envoyé au main, sauf 'party', 'volume' et 'sound' (réglés ici, dans le menu). */
-  action: OverlayAction | 'party' | 'volume' | 'sound'
+  /** Envoyé au main, sauf 'party', 'volume', 'sound' et 'clip' (réglés ici, dans le menu). */
+  action: OverlayAction | 'party' | 'volume' | 'sound' | 'clip'
   label: string
   icon: ReactElement
   danger?: boolean
@@ -48,13 +52,31 @@ const ICON_FULLSCREEN = svg(<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />)
 const ICON_QUIT = svg(<path d="M6 6l12 12M18 6L6 18" />)
 const ICON_HEADPHONES = svg(<path d="M4 16v-4a8 8 0 0 1 16 0v4M4 15h3v5H4zM17 15h3v5h-3z" />)
 const ICON_CHECK = svg(<path d="M5 12.5l4.5 4.5L19 7.5" />)
+const ICON_CLIP = svg(
+  <>
+    <rect x="3" y="6.5" width="12.5" height="11" rx="2.5" />
+    <path d="M15.5 10.5l5-3v9l-5-3z" />
+  </>
+)
 
 const ITEM_PARTY: MenuItem = { action: 'party', label: 'Partie vocale', icon: ICON_PARTY }
 const ITEM_VOLUME: MenuItem = { action: 'volume', label: 'Volume', icon: ICON_SOUND }
 const ITEM_SOUND: MenuItem = { action: 'sound', label: 'Sortie du son', icon: ICON_HEADPHONES }
 
+/** Ce qu'on peut faire d'un clip qui vient d'être enregistré (dans cet ordre : publier est choisi d'avance). */
+const CLIP_CHOICES = ['Publier dans mon carnet', 'Garder sans publier', 'Effacer ce clip']
+
+/** Ce qui se passe côté clips, en une ligne sous « Clip des 30 dernières secondes ». */
+function clipSummary(status: ClipStatus, busy: boolean): string {
+  if (busy) return 'Enregistrement…'
+  if (status === 'off') return 'Clips éteints : valider pour les allumer'
+  if (status === 'waiting') return 'Ça filme… encore quelques secondes'
+  return 'Puis publie-le dans ton carnet'
+}
+
 const ITEMS: MenuItem[] = [
   { action: 'resume', label: 'Reprendre le jeu', icon: ICON_PLAY },
+  { action: 'clip', label: 'Clip des 30 dernières secondes', icon: ICON_CLIP },
   { action: 'fullscreen', label: 'Remettre en plein écran', icon: ICON_FULLSCREEN },
   ITEM_PARTY,
   ITEM_VOLUME,
@@ -110,6 +132,14 @@ export default function GameOverlay() {
   /** Amis et partie vocale (main/social/) ; notre bibliothèque sert aux jaquettes des jeux des amis. */
   const social = useSocialState()
   const [games, setGames] = useState<Game[]>([])
+  /** Les clips : éteints, en train de filmer, ou prêts (shared/clips.ts). */
+  const [clipStatus, setClipStatus] = useState<ClipStatus>('off')
+  /** Un clip est en train d'être enregistré (le fichier s'écrit). */
+  const [clipBusy, setClipBusy] = useState(false)
+  /** Le clip qui vient d'être enregistré : on demande quoi en faire (à la place du menu). */
+  const [savedClip, setSavedClip] = useState<ClipSaved | null>(null)
+  /** Réponse choisie pour ce clip (index dans CLIP_CHOICES). */
+  const [clipAnswer, setClipAnswer] = useState(0)
   /** Petit message de la partie vocale (« Luca a rejoint la partie vocale »), quelques secondes. */
   const [notice, setNotice] = useState<string | null>(null)
   useInviteChime(social?.invite)
@@ -145,6 +175,9 @@ export default function GameOverlay() {
           setSelected(0)
           setConfirmQuit(false)
           setOutputs(null)
+          setClipStatus(opened.clips ?? 'off')
+          setClipBusy(false)
+          setSavedClip(null)
           setNow(Date.now())
           setNotice(null)
           closeVirtualKeyboard()
@@ -205,7 +238,52 @@ export default function GameOverlay() {
     void window.api.setAudioOutput(device.id)
   }
 
+  /** « Clip des 30 dernières secondes » : allume les clips la première fois, sinon enregistre. */
+  const makeClip = (): void => {
+    if (clipBusy) return
+    if (clipStatus === 'off') {
+      void window.api.setClipsEnabled(true).then(setClipStatus)
+      setNotice('Clips allumés : Gamer Room garde maintenant les 30 dernières secondes de tes parties.')
+      return
+    }
+    if (clipStatus === 'waiting') {
+      void window.api.clipStatus().then(setClipStatus)
+      setNotice('Pas encore assez d’images : reprends ta partie et reviens dans un instant.')
+      return
+    }
+    setClipBusy(true)
+    void window.api
+      .saveClip()
+      .then((saved) => {
+        if (!saved) return setNotice('Le clip n’a pas pu être enregistré.')
+        setClipAnswer(0)
+        setSavedClip(saved)
+      })
+      .catch(() => setNotice('Le clip n’a pas pu être enregistré.'))
+      .finally(() => setClipBusy(false))
+  }
+
+  /** Ce qu'on fait du clip enregistré : 0 = le publier, 1 = le garder pour soi, 2 = l'effacer. Puis retour au menu. */
+  const answerClip = (choice: number): void => {
+    const saved = savedClip
+    setSavedClip(null)
+    if (!saved) return
+    if (choice === 0) {
+      void window.api.publishClip(saved.clip.id, '')
+      setNotice('Clip publié dans ton carnet.')
+    } else if (choice === 2) {
+      void window.api.removeClip(saved.clip.id)
+      setNotice('Clip effacé.')
+    } else {
+      setNotice('Clip gardé : tu le retrouveras dans ton carnet, à publier quand tu veux.')
+    }
+  }
+
   const choose = (item: MenuItem): void => {
+    if (item.action === 'clip') {
+      makeClip()
+      return
+    }
     if (item.action === 'party') {
       setPartyOpen(true)
       return
@@ -253,6 +331,24 @@ export default function GameOverlay() {
           break
         case 'back':
           setOutputs(null)
+          break
+      }
+      return
+    }
+    // Un clip vient d'être enregistré : haut/bas pour choisir quoi en faire, B le garde sans le publier
+    if (savedClip) {
+      switch (action) {
+        case 'up':
+          setClipAnswer((a) => (a - 1 + CLIP_CHOICES.length) % CLIP_CHOICES.length)
+          break
+        case 'down':
+          setClipAnswer((a) => (a + 1) % CLIP_CHOICES.length)
+          break
+        case 'confirm':
+          answerClip(clipAnswer)
+          break
+        case 'back':
+          answerClip(1)
           break
       }
       return
@@ -341,7 +437,26 @@ export default function GameOverlay() {
           </div>
         </div>
 
-        {confirmQuit ? (
+        {savedClip ? (
+          // Le clip vient d'être enregistré : son image, et quoi en faire (publier est choisi d'avance)
+          <div className="game-overlay-confirm game-overlay-clip">
+            <img className="game-overlay-clip-image" src={savedClip.clip.poster} alt="" />
+            <p>Clip enregistré · {savedClip.seconds} s</p>
+            <p>Le publier dans ton carnet ? Tes amis le verront dans leur fil.</p>
+            <nav className="game-overlay-menu">
+              {CLIP_CHOICES.map((label, index) => (
+                <button
+                  key={label}
+                  className={`game-overlay-item${index === clipAnswer ? ' selected' : ''}${index === 2 ? ' danger' : ''}`}
+                  onMouseEnter={() => setClipAnswer(index)}
+                  onClick={() => answerClip(index)}
+                >
+                  <span className="game-overlay-label">{label}</span>
+                </button>
+              ))}
+            </nav>
+          </div>
+        ) : confirmQuit ? (
           // Confirmation : quitter depuis ici ferme la fenêtre du jeu (comme sa croix). Le jeu peut alors
           // ne pas sauvegarder : mieux vaut passer par son propre menu « Quitter ».
           <div className="game-overlay-confirm">
@@ -432,6 +547,11 @@ export default function GameOverlay() {
                       {item.label}
                       <small>{partySummary(social)}</small>
                     </span>
+                  ) : item.action === 'clip' ? (
+                    <span className="game-overlay-label">
+                      {item.label}
+                      <small>{clipSummary(clipStatus, clipBusy)}</small>
+                    </span>
                   ) : item.action === 'sound' && currentOutput ? (
                     <span className="game-overlay-label">
                       {item.label}
@@ -453,7 +573,7 @@ export default function GameOverlay() {
           hints={[
             { pad: 'face-down', keys: ['Entrée', 'clic'], label: 'Valider' },
             !outputs && items[selected]?.action === 'volume' && { pad: 'dpad-h', keys: ['← →'], label: 'Volume' },
-            { pad: 'face-right', keys: ['Échap'], label: outputs ? 'Retour' : 'Fermer' },
+            { pad: 'face-right', keys: ['Échap'], label: savedClip ? 'Garder sans publier' : outputs ? 'Retour' : 'Fermer' },
             // (maintenir le bouton central de la manette referme aussi le menu)
             { pad: 'guide', label: 'Maintenir : fermer' }
           ]}

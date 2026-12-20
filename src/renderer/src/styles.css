@@ -1849,6 +1849,16 @@ html.overlay-window body {
   padding: 12px 18px;
 }
 
+/* Un clip vient d'être enregistré : son image, puis quoi en faire (GameOverlay.tsx) */
+.game-overlay-clip-image {
+  display: block;
+  width: 100%;
+  border-radius: 10px;
+}
+.game-overlay-clip .game-overlay-menu {
+  margin-top: 6px;
+}
+
 /* Aide en bas : les touches de la manette, en petites pastilles */
 .control-hints.game-overlay-help {
   margin-top: auto;

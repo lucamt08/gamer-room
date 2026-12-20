@@ -1,5 +1,5 @@
 // La grande image du jeu choisi, en haut à droite de la page Magasin (ShopPage.tsx). Elle s'efface vers la gauche et
-// vers le bas : le fond animé du hub se voit autour.
+// vers le bas, dans le fond des pages (sombre et uni, pages.css).
 //
 // Elle ne change JAMAIS d'un coup : la nouvelle image est d'abord chargée (cachée), puis posée par-dessus l'ancienne
 // en fondu ; l'ancienne n'est retirée qu'ensuite. Pas d'écran vide entre deux jeux, pas d'image qui se remplit sous

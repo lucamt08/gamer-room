@@ -32,6 +32,7 @@ import { startTaskbarControl } from './taskbar'
 import { startSplashGuard } from './splashGuard'
 import { noteInstallProgress } from './launcherEmbed'
 import { closeOverlayOnStateChange, hideOverlay, isOverlayOpen, registerOverlayIpc, toggleOverlay } from './gameOverlay'
+import { initClips, onGameRunning } from './clips/clips'
 import { getPlayingGame, initGameLauncher, isGameRunning, openHubDuringGame, setGamePaused } from './gameLauncher'
 import { stopNowPlaying } from './nowPlaying'
 import { closeWebPlayers } from './webPlayers'
@@ -77,10 +78,12 @@ app.whenReady().then(() => {
   void listMediaApps()
   // Rideau des transitions (hub ↔ jeu) : créé tout de suite, caché, pour être prêt au premier lancement
   createCurtain()
+  initClips()
   initGameLauncher((state) => {
     sendToHub(IPC.runningState, state)
     sendToCurtain(IPC.runningState, state)
     closeOverlayOnStateChange(state.running) // jeu fermé (ou lancé, si le menu était ouvert hors jeu) : on ferme le menu
+    onGameRunning(state.running) // clips : on filme la partie si le réglage est allumé (clips/clips.ts)
     noteGameChanged() // les amis voient à quoi on joue (social/friends.ts)
   })
   initUpdater((status) => sendToHub(IPC.updateStatus, status))

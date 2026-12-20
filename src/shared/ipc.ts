@@ -187,6 +187,26 @@ export const IPC = {
   carnetCheer: 'carnet:cheer', // « J'aime » l'avis d'un ami
   carnetShare: 'carnet:share', // partager (ou non) notre carnet avec nos amis
   carnetFeedSeen: 'carnet:feed-seen', // on vient de regarder le fil des amis
+  carnetPublishClip: 'carnet:publish-clip', // publier un clip dans notre carnet (avec quelques mots)
+  carnetCaption: 'carnet:caption', // changer les quelques mots d'une publication
+  carnetUnpublish: 'carnet:unpublish', // retirer une publication (le clip reste sur le PC)
+  carnetReact: 'carnet:react', // réaction rapide (« GG ») sur l'avis ou le clip d'un ami
+  carnetReco: 'carnet:reco', // conseiller un jeu à des amis
+  carnetThanks: 'carnet:thanks', // « Merci ! » pour un conseil reçu
+  carnetActivitySeen: 'carnet:activity-seen', // on vient de regarder notre Activité
+  carnetPublic: 'carnet:public', // carnet public (tout le monde le voit, sur les relais Nostr) ou non
+  carnetDiscover: 'carnet:discover', // « Tout le monde » : les derniers avis publics
+  carnetPublicGame: 'carnet:public-game', // les avis publics sur un jeu
+  carnetPublicPerson: 'carnet:public-person', // le carnet public de quelqu'un
+  carnetMute: 'carnet:mute', // masquer (ou réafficher) quelqu'un du carnet public
+  carnetAddFriend: 'carnet:add-friend', // demander en ami quelqu'un vu dans le carnet public
+  // Clips : les 30 dernières secondes d'une partie (main/clips/)
+  clipCommand: 'clip:command', // main → fenêtre cachée qui filme
+  clipEvent: 'clip:event', // fenêtre cachée qui filme → main
+  clipStatus: 'clip:status', // menu en jeu : où en est l'enregistrement ?
+  clipEnable: 'clip:enable', // allumer / couper les clips
+  clipSave: 'clip:save', // menu en jeu : enregistrer les 30 dernières secondes
+  clipRemove: 'clip:remove', // effacer un clip (et sa publication)
 
   // Sauvegardes : les points de sauvegarde de chaque jeu (main/saves/)
   savesGet: 'saves:get', // les points d'un jeu et où en sont ses fichiers

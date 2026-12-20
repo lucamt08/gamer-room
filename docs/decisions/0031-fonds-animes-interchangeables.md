@@ -55,6 +55,7 @@ remplacé par celui du départ).
 ## Liens
 
 - Fichiers concernés : `src/renderer/src/lava/backgroundStyles.ts`, `shaderCommon.ts`, `wavesShader.ts`,
-  `inkShader.ts`, `auroraShader.ts`, `cosmosShader.ts`, `firefliesShader.ts`, `lavaShader.ts`, `LavaRenderer.ts`,
+  `inkShader.ts`, `auroraShader.ts`, `cosmosShader.ts`, `firefliesShader.ts`, `shadeShader.ts` (« Pénombre »,
+  ajouté le 20/12/2026), `lavaShader.ts`, `LavaRenderer.ts`,
   `src/shared/backgrounds.ts`, `src/renderer/src/theme/look.ts`
 - Page de la doc : [Apparence](../fonctionnalites/apparence.md#plusieurs-fonds-animes)

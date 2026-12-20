@@ -52,6 +52,16 @@ interface Props {
   onTick: () => void
 }
 
+/**
+ * Le sur-titre du jeu choisi : sa catégorie, puis sa rangée (« Clés en promo · Les clés les moins chères… »).
+ * Quand le nom de la rangée dit déjà la catégorie (« Meilleurs prix » et « Meilleurs prix du moment »), il est
+ * seul : on ne lit pas deux fois la même chose.
+ */
+function eyebrowOf(row: ShopRow): string {
+  const plain = (text: string): string => text.trim().toLocaleLowerCase('fr')
+  return plain(row.label).includes(plain(row.tabLabel)) ? row.label : `${row.tabLabel} · ${row.label}`
+}
+
 export default function ShopPage({ active, library, request, actionRef, onMessage, onTick }: Props) {
   // Rien n'est demandé à Internet avant la 1re visite de la page
   const [seen, setSeen] = useState(false)
@@ -271,14 +281,13 @@ export default function ShopPage({ active, library, request, actionRef, onMessag
       aria-hidden={!active}
     >
       <ShopHero game={open?.card ?? game} />
-      <div className="shp-veil" aria-hidden="true" />
 
       {/* Les rangées (elles restent dessous quand la fiche s'ouvre : on retrouve sa carte en revenant) */}
       <div className="shp-list">
         {game && current && (
           <ShopSpotlight
             game={game}
-            eyebrow={current.tabLabel === current.label ? current.label : `${current.tabLabel} · ${current.label}`}
+            eyebrow={eyebrowOf(current)}
             owned={owned(game)}
             onOpen={() => shop.openGame(game)}
           />
@@ -304,6 +313,29 @@ export default function ShopPage({ active, library, request, actionRef, onMessag
             {searchMode && <span className="shp-tab shp-tab-active">Recherche</span>}
             {tabs.length > 1 && <span className="shp-tabs-key">{padUi ? <PadGlyph name="rb" size={18} /> : <kbd>Tab</kbd>}</span>}
           </nav>
+          {/* (de quand datent les prix ; un clic les retélécharge) */}
+          {home && !searchMode && (
+            <button
+              type="button"
+              tabIndex={-1}
+              className="shp-refresh"
+              onClick={() => load(true)}
+              disabled={loading}
+              title="Retélécharger les prix"
+            >
+              {loading ? 'Chargement…' : `Prix mis à jour ${timeAgo(home.fetchedAt)}`}
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4h-4"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </button>
+          )}
           <label className="shp-search">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" strokeWidth="2" />
@@ -324,18 +356,6 @@ export default function ShopPage({ active, library, request, actionRef, onMessag
             />
             <span className="shp-search-key">{padUi ? <PadGlyph name="stick-left-click" size={18} /> : <kbd>Ctrl+F</kbd>}</span>
           </label>
-          {home && !searchMode && (
-            <button
-              type="button"
-              tabIndex={-1}
-              className="shp-refresh"
-              onClick={() => load(true)}
-              disabled={loading}
-              title="Retélécharger les prix"
-            >
-              {loading ? 'Chargement…' : `Prix mis à jour ${timeAgo(home.fetchedAt)} · ↻`}
-            </button>
-          )}
         </div>
 
         <ShopRows

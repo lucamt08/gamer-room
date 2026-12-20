@@ -21,6 +21,7 @@ import { bringHubToFront, getHub } from './hub'
 import { watchRenderer } from './rendererWatch'
 import { newPaintRequest } from './paintAck'
 import { getPlayingGame, isGameRunning, quitGameFromMenu, setGamePaused } from './gameLauncher'
+import { clipStatus, freezeClips, resumeClips } from './clips/clips'
 
 let overlay: BrowserWindow | null = null
 /** La fenêtre a fini de charger l'interface ? (avant, on ne peut pas lui envoyer de message) */
@@ -234,10 +235,15 @@ export async function showOverlay(view?: OverlayView): Promise<void> {
   // demi-seconde) puis encore 300 ms sous le menu : la photo, plus vieille que le jeu, le faisait « sauter » en
   // arrière en apparaissant. Figé, le jeu ne peut pas non plus réagir à la perte de la main.
   if (playing) setGamePaused(true)
+  // Les clips s'arrêtent de filmer ICI : « les 30 dernières secondes » finissent avant le menu (clips/clips.ts)
+  if (playing) freezeClips()
   const background = playing ? await captureScreen(display, monitor) : null
   const capturedAt = Date.now()
   opening = false
-  if (playing && !getPlayingGame()) return setGamePaused(false) // jeu fermé pendant la capture
+  if (playing && !getPlayingGame()) {
+    resumeClips()
+    return setGamePaused(false) // jeu fermé pendant la capture
+  }
   if (!playing && !overHub && isGameRunning()) return // un jeu s'est lancé pendant ce temps
   inGameMode = !!playing
   openedWhileRunning = isGameRunning()
@@ -256,7 +262,8 @@ export async function showOverlay(view?: OverlayView): Promise<void> {
     startedAt: playing?.startedAt,
     background: background ?? undefined,
     paintId: painted.id,
-    view
+    view,
+    clips: playing ? clipStatus() : undefined
   }
 
   // Elle apparaît SANS prendre la main (showInactive) : le jeu la garde tant que le menu n'est pas dessiné.
@@ -313,6 +320,7 @@ function closeNow(refocusGame: boolean): void {
   closing = false
   if (!overlay || overlay.isDestroyed() || !overlay.isVisible()) return
   overlay.hide()
+  resumeClips() // (le menu est parti : les clips refilment le jeu)
   if (givenBack) setGamePaused(false) // (au cas où l'animation a été coupée avant : un jeu ne reste jamais figé)
   else giveBackToGame(refocusGame)
   // Menu du hub : la main revient au hub (sinon la manette ne marche plus : une page sans le focus

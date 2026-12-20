@@ -45,6 +45,12 @@ interface Props {
   onStep: (step: 1 | -1) => void
 }
 
+/** La première phrase d'une explication (« Grosses réductions sur des jeux bien notés, tous magasins confondus. »). */
+function firstSentence(text: string): string {
+  const end = text.indexOf('. ')
+  return end < 0 ? text : text.slice(0, end + 1)
+}
+
 export default function ShopRows({ rows, row, places, owned, onPick, onOpen, onStep }: Props) {
   return (
     <div className="shp-rows" onWheel={(event) => event.deltaY !== 0 && onStep(event.deltaY > 0 ? 1 : -1)}>
@@ -57,9 +63,16 @@ export default function ShopRows({ rows, row, places, owned, onPick, onOpen, onS
         return (
           <section key={item.id} className={`shp-row ${state}`} style={{ '--offset': offset } as CSSProperties} aria-label={item.label}>
             <h3 className="shp-row-title">
-              {item.label}
-              <span className="shp-row-count">{item.games.length}</span>
-              {item.hint && <span className="shp-row-hint">{item.hint}</span>}
+              <span className="shp-row-name">{item.label}</span>
+              <span className="shp-row-count">
+                {item.games.length} {item.games.length > 1 ? 'jeux' : 'jeu'}
+              </span>
+              {/* (sa première phrase seulement : la suite, plus longue, se lit en laissant la souris dessus) */}
+              {item.hint && (
+                <span className="shp-row-hint" title={item.hint}>
+                  {firstSentence(item.hint)}
+                </span>
+              )}
             </h3>
             <div className="shp-track" style={{ '--shift': place.shift } as CSSProperties}>
               {item.games.map((game, col) => (

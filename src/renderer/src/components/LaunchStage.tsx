@@ -36,8 +36,10 @@ interface Props {
   /** Classe de couleur de l'étiquette du launcher (comme sous le jeu : `origin-steam`…). */
   originClass: string
   facts: GameFact[]
-  /** « Jouer », « Installer » ou « Installation… 42 % ». */
+  /** « Jouer », « Installer », « Installation… 42 % », ou « Reprendre le jeu » (partie en cours). */
   playLabel: string
+  /** Ce jeu est en cours de partie (hub rouvert par le bouton Xbox / PS) : « Partie en cours » au lieu de « Prêt à jouer ». */
+  playing: boolean
   /** Bouton choisi (numéro dans STAGE_BUTTONS). */
   focus: number
   /** En train de se refermer : les infos remontent et s'effacent. */
@@ -102,6 +104,7 @@ export default function LaunchStage({
   originClass,
   facts,
   playLabel,
+  playing,
   focus,
   leaving,
   launching,
@@ -153,7 +156,7 @@ export default function LaunchStage({
       <div className="launch-stage-panel" style={place ? { left: place.left, top: place.top } : undefined}>
         <div className="launch-stage-eyebrow">
           <span className={`origin-tag ${originClass}`}>{origin}</span>
-          <span className="launch-stage-ready">{notInstalled ? 'À installer' : 'Prêt à jouer'}</span>
+          <span className="launch-stage-ready">{notInstalled ? 'À installer' : playing ? 'Partie en cours' : 'Prêt à jouer'}</span>
         </div>
         <h2 className="launch-stage-title">{game.name}</h2>
         <div className="launch-stage-rule" />

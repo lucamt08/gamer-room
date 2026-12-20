@@ -170,4 +170,4 @@ le dernier qui a joué). Un jeu lancé sans Gamer Room prend la partie du dernie
 
 - [Avant-lancement](./avant-lancement.md) · [Étages du hub](./etages-du-hub.md) (le bandeau) ·
   [Paramètres](./parametres.md) · [Lancement d'un jeu](./lancement-d-un-jeu.md) · [Temps de jeu](./temps-de-jeu.md)
-- Décision : [0047 · Les sauvegardes façon Ludusavi](../decisions/0047-sauvegardes-facon-ludusavi.md)
+- Décision : [0048 · Les sauvegardes façon Ludusavi](../decisions/0048-sauvegardes-facon-ludusavi.md)

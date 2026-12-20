@@ -15,6 +15,11 @@ export function setUiSoundVolume(v: number): void {
   volume = Math.max(0, Math.min(1, v))
 }
 
+/** Le volume des sons de l'interface (0 = coupés), pour ceux qui fabriquent leurs propres sons (carnet/carnetSounds.ts). */
+export function uiSoundVolume(): number {
+  return volume
+}
+
 /** Moment (en ms) du dernier son joué, pour ne pas empiler deux sons identiques à la même seconde. */
 const lastPlayed = new Map<string, number>()
 function tooSoon(name: string, gapMs = 60): boolean {

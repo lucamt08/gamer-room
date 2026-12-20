@@ -111,6 +111,11 @@ qu'on paie, avec son compte : **Gamer Room n'achète rien et ne voit aucun paiem
 
 ## Pièges et choses à savoir
 
+- **Tous les prix s'écrivent pareil** (`tidyPrice` dans `ShopCards.tsx`) : Steam écrit « 20,23€ », les autres
+  « 20,23 € ». Sans ça, deux prix voisins ne s'alignaient pas. Un ancien prix qui vaut zéro n'est jamais barré
+  (`oldPriceLabel` : certains jeux offerts arrivent avec « 0 »). Les grands nombres (« 121 135 avis ») : l'espace fine
+  que met `toLocaleString` n'est pas dessinée par la police de l'appli (on lisait « 121135 »), elle est remplacée par
+  une espace ordinaire qui ne se coupe pas.
 - **Un jeu n'est reconnu qu'à son nom identique** (`gameKey`) : mieux vaut pas de prix qu'un autre jeu. DLCompare
   écrit les numéros en chiffres romains (« Baldur's Gate III ») : `nameKey` les change en chiffres.
 - **DLCompare range les DLC dans la même liste que le jeu** : Crimson Desert apparaissait à 2,65 €… prix d'un

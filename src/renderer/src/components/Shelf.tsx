@@ -228,7 +228,8 @@ const Shelf = forwardRef<HTMLDivElement, Props>(function Shelf(
 
   // Lancement d'un jeu : les autres cartes s'en vont, celle du jeu se place pour l'écran de chargement
   useEffect(() => {
-    scene.current?.setLaunching(launching, launchMirror)
+    // (avant-lancement encore ouvert au retour des cartes : la carte du jeu y revient, voir setLaunching)
+    scene.current?.setLaunching(launching, launchMirror, staged)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [launching, empty])
 

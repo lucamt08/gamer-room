@@ -19,6 +19,7 @@ import { INK_FRAGMENT } from './inkShader'
 import { AURORA_FRAGMENT } from './auroraShader'
 import { COSMOS_FRAGMENT } from './cosmosShader'
 import { FIREFLIES_FRAGMENT } from './firefliesShader'
+import { SHADE_FRAGMENT } from './shadeShader'
 
 export type BackgroundStyle = ClassicBackground
 
@@ -66,6 +67,12 @@ export const BACKGROUND_STYLES: { id: BackgroundStyle; label: string; hint: stri
     label: 'Lucioles',
     hint: 'Des points de lumière qui flottent et montent doucement, plus ou moins flous. Le plus calme.',
     fragment: FIREFLIES_FRAGMENT
+  },
+  {
+    id: 'shade',
+    label: 'Pénombre',
+    hint: 'Presque noir, sans motif : de légères nuances de couleur qui glissent très lentement. Le plus sobre.',
+    fragment: SHADE_FRAGMENT
   }
 ]
 

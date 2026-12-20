@@ -1,34 +1,43 @@
 // Le jeu choisi, en GRAND, en haut à gauche de la page Magasin (ShopPage.tsx) : d'où il vient (catégorie, rangée),
 // son nom, sa réduction et son prix, où il est à ce prix, et le bouton qui ouvre sa fiche (« Voir les prix »).
 // Il change avec la carte choisie dans les rangées ; sa grande image est à côté (ShopHero.tsx).
+//
+// La ligne du prix se lit dans le même ordre que sous les cartes (ShopRows.tsx) : réduction, prix, ancien prix
+// barré, puis où et jusqu'à quand. La pastille de la réduction a le même dessin aux deux endroits (shopPage.css).
 import type { ShopGame } from '@shared/types'
 import { ControlKey } from '../components/ControlHints'
 import { shortDate } from '../components/NewsCards'
-import { priceLabel } from '../components/ShopCards'
+import { oldPriceLabel, priceLabel } from '../components/ShopCards'
 
 interface Props {
   game: ShopGame
-  /** « Meilleurs prix · Les plus grosses réductions » : la catégorie et la rangée d'où vient le jeu. */
+  /** « Clés en promo · Les clés les moins chères… » : la catégorie et la rangée d'où vient le jeu. */
   eyebrow: string
   /** Déjà dans la bibliothèque du joueur. */
   owned: boolean
   onOpen: () => void
 }
 
-/** Le prix en grand : gratuit (jeu offert), pas encore sorti (sa date), ou réduction, ancien prix et prix. */
+/** Les morceaux d'une phrase (« chez Steam », « jusqu'au 4 janv. »), séparés par un point médian. */
+function joined(parts: (string | false | null | undefined)[]): string {
+  return parts.filter(Boolean).join(' · ')
+}
+
+/** Le prix en grand : gratuit (jeu offert), pas encore sorti (sa date), ou réduction, prix et ancien prix. */
 function Price({ game }: { game: ShopGame }) {
   const now = Date.now()
+  const oldText = oldPriceLabel(game.originalPrice)
+  const oldPrice = oldText && <s className="shp-price-old">{oldText}</s>
   // Jeu offert (Epic) : gratuit maintenant, ou bientôt
   if (game.discountPercent === 100 && game.price === 'Gratuit') {
     const soon = !!game.startsAt && game.startsAt > now
+    const when = soon && game.startsAt ? `dès le ${shortDate(game.startsAt)}` : game.endsAt ? `jusqu'au ${shortDate(game.endsAt)}` : ''
+    const where = joined([game.store && `chez ${game.store}`, when])
     return (
       <div className="shp-price">
         <span className="shp-price-now">{soon ? 'Bientôt gratuit' : 'Gratuit'}</span>
-        {game.originalPrice && <s className="shp-price-old">{game.originalPrice}</s>}
-        <span className="shp-price-where">
-          {soon && game.startsAt ? `dès le ${shortDate(game.startsAt)}` : game.endsAt ? `jusqu'au ${shortDate(game.endsAt)}` : ''}
-          {game.store ? ` · ${game.store}` : ''}
-        </span>
+        {oldPrice}
+        {where && <span className="shp-price-where">{where}</span>}
       </div>
     )
   }
@@ -41,15 +50,14 @@ function Price({ game }: { game: ShopGame }) {
       </div>
     ) : null
   }
+  const until = !!game.endsAt && game.endsAt > now && `jusqu'au ${shortDate(game.endsAt)}`
+  const where = joined([game.store && `chez ${game.store}`, until])
   return (
     <div className="shp-price">
-      {game.discountPercent > 0 && <span className="shp-price-cut">-{game.discountPercent} %</span>}
+      {game.discountPercent > 0 && <span className="shp-cut shp-price-cut">-{game.discountPercent} %</span>}
       <span className="shp-price-now">{priceLabel(game.price, game.approximate)}</span>
-      {game.originalPrice && <s className="shp-price-old">{game.originalPrice}</s>}
-      <span className="shp-price-where">
-        {game.store ? `chez ${game.store}` : ''}
-        {game.endsAt && game.endsAt > now ? ` · jusqu'au ${shortDate(game.endsAt)}` : ''}
-      </span>
+      {oldPrice}
+      {where && <span className="shp-price-where">{where}</span>}
     </div>
   )
 }
@@ -66,7 +74,7 @@ export default function ShopSpotlight({ game, eyebrow, owned, onOpen }: Props) {
           <ControlKey pad="face-down" keyName="Entrée" size={18} />
           Voir les prix
         </button>
-        {owned && <span className="shop-owned shop-owned-inline">Déjà dans ta bibliothèque</span>}
+        {owned && <span className="shp-owned">Déjà dans ta bibliothèque</span>}
       </div>
     </div>
   )

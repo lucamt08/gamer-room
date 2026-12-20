@@ -18,7 +18,21 @@ import { JOURNAL, PAGE_ARGS, PAGE_EXE, PAGE_PLACE, SHOP_ARGS, SHOP_EXE } from '.
 /** Clique sur une grosse tuile sous la fenêtre du panneau (« Mes mails », « Gmail »…), dans la page `where`. */
 async function clickTile(r, where, label) {
   const page = await r.page(where)
-  const done = await page.click(`[...document.querySelectorAll('.launcher-tile')].find((b) => b.textContent.trim() === ${JSON.stringify(label)})`)
+  const find = `[...document.querySelectorAll('.launcher-tile')].find((b) => b.textContent.trim() === ${JSON.stringify(label)})`
+  // DA principale : la tuile « Mes mails » n'est pas affichée (seule la légende reste, theme/da-classic.css), on la
+  // demande donc comme le bouton Menu de la manette. (Un clic sur une tuile cachée partait dans le coin de l'écran :
+  // il fermait le panneau.)
+  const hidden = await page.eval(`(() => { const tile = ${find}; return !!tile && tile.offsetParent === null })()`)
+  if (hidden && label === 'Mes mails') {
+    await r.mails({ ouvrir: true })
+    r.step('« Mes mails » demandé comme à la manette (tuile cachée dans cette DA)')
+    return true
+  }
+  if (hidden) {
+    r.fail(`La tuile « ${label} » existe mais n’est pas affichée`)
+    return false
+  }
+  const done = await page.click(find)
   r.expect(done, `Pas de tuile « ${label} » sous la fenêtre du panneau`)
   r.step(`Clic sur la tuile « ${label} »`)
   return done
@@ -316,6 +330,18 @@ export const SCENARIOS = [
       await r.until('Hub ouvert pendant la partie', (s) => s.hub?.visible && s.hub.aLaMain && !s.rideau.couvre, 15_000)
       r.step('Hub à l’écran')
       await r.sleep(2_000)
+      // Jeu lancé SANS l'avant-lancement (commande directe, comme la fiche du jeu) : le hub revient quand même sur
+      // l'avant-lancement du jeu en cours, avec « Reprendre le jeu » (DA principale)
+      const hub = await r.page('hub')
+      if (await hub.eval(`document.documentElement.classList.contains('da-classic')`)) {
+        r.photo('hub-pendant-la-partie')
+        r.expect(
+          await hub.eval(`!!document.querySelector('.launch-stage:not(.is-leaving):not(.is-launching)')`),
+          'Hub rouvert pendant la partie (jeu lancé sans l’avant-lancement) : l’avant-lancement n’est pas là'
+        )
+        const label = await hub.eval(`document.querySelector('.launch-stage .is-focus')?.textContent?.trim() ?? ''`)
+        r.expect(/Reprendre le jeu/.test(label), `Hub rouvert pendant la partie : le bouton choisi dit « ${label} » au lieu de « Reprendre le jeu »`)
+      }
       await r.resume()
       await r.until('Jeu repris', (s) => s.enJeu && !s.hub?.visible && !s.rideau.couvre, 15_000)
       r.step('Jeu repris')
@@ -329,6 +355,112 @@ export const SCENARIOS = [
         const resumed = seen({ from: 'Jeu repris', to: 'appui long', after: 500 })
         r.expect(resumed.jeu.some((e) => e.max >= 0.9), 'Après « Reprendre », le jeu n’est pas revenu en plein écran')
       })
+    }
+  },
+  // Le jeu lancé PAR L'AVANT-LANCEMENT (Entrée sur le carrousel, puis Entrée sur « Jouer ») : le geste normal du joueur,
+  // alors que les autres scénarios passent par la commande directe. L'avant-lancement restait ouvert toute la partie :
+  // le bouton Xbox / PS ramenait le hub avec « Jouer / Infos / Retour » par-dessus le carrousel, et plus aucun bouton
+  // n'écoutait (joueur bloqué, Zelda le 19/12). Ici, comme lui : hub rouvert, puis Entrée sur le carrousel pour reprendre.
+  {
+    name: 'bouton-court-apres-avant-lancement',
+    title: 'Jeu lancé par l’avant-lancement (Entrée, Entrée) : appui court, l’avant-lancement revient avec « Reprendre le jeu », utilisable',
+    async run(r) {
+      const hub = await r.page('hub')
+      const staged = `(!!document.querySelector('.launch-stage') || !!document.querySelector('.app')?.classList.contains('staging'))`
+      // D'abord revenir sur le carrousel : après une partie où le hub a été rouvert (scénario d'avant), le clavier est
+      // resté sur le bouton « Jouer » sous le jeu, et Entrée y lance le jeu directement, sans avant-lancement.
+      await hub.key('Escape')
+      await r.sleep(300)
+      // Le faux jeu « Jeu normal » choisi dans le carrousel, aux flèches (vers la droite, puis vers la gauche)
+      const onGame = async () => (await hub.eval(`document.querySelector('.details-title')?.textContent ?? ''`)) === 'Jeu normal'
+      for (let i = 0; i < 180 && !(await onGame()); i++) {
+        await hub.key(i < 60 ? 'ArrowRight' : 'ArrowLeft')
+        await r.sleep(220)
+      }
+      if (!(await onGame())) return r.fail('« Jeu normal » introuvable dans le carrousel (DA principale ? bibliothèque du robot ?)')
+      await hub.key('Enter')
+      await r.sleep(1_200) // (l'avant-lancement s'installe ; un 2e appui trop rapproché ne compte pas)
+      if (!(await hub.eval(`!!document.querySelector('.launch-stage:not(.is-leaving)')`))) return r.fail('Entrée sur le carrousel n’a pas ouvert l’avant-lancement')
+      r.step('Lancer « normal » par l’avant-lancement')
+      r.launchedAt = Date.now()
+      await hub.key('Enter')
+      if (!(await inGame(r))) return
+      await r.sleep(2_500)
+      await r.shortPress()
+      await r.until('Hub ouvert pendant la partie', (s) => s.hub?.visible && s.hub.aLaMain && !s.rideau.couvre, 15_000)
+      r.step('Hub à l’écran')
+      await r.sleep(2_500) // (le temps que les cartes reviennent)
+      r.photo('hub-pendant-la-partie')
+      // L'avant-lancement du jeu est revenu, et il RÉPOND (avant : affiché mais sourd, le joueur restait bloqué devant)
+      const live = `!!document.querySelector('.launch-stage:not(.is-leaving):not(.is-launching)')`
+      const focused = `document.querySelector('.launch-stage .is-focus')?.textContent?.trim() ?? ''`
+      r.expect(await hub.eval(live), 'Hub rouvert pendant la partie : l’avant-lancement n’est pas là, ou il ne répond pas (is-launching)')
+      const playLabel = await hub.eval(`document.querySelector('.launch-stage-play')?.textContent ?? ''`)
+      r.expect(/Reprendre le jeu/.test(playLabel), `Le bouton de l’avant-lancement dit « ${playLabel.trim()} » au lieu de « Reprendre le jeu »`)
+      r.expect(/Reprendre le jeu/.test(await hub.eval(focused)), 'À l’arrivée, le bouton choisi n’est pas « Reprendre le jeu »')
+      await hub.key('ArrowRight')
+      await r.sleep(350)
+      r.expect((await hub.eval(focused)) === 'Infos', 'Flèche droite ne choisit pas « Infos » : l’avant-lancement ne répond pas')
+      await hub.key('ArrowLeft')
+      await r.sleep(350)
+      r.expect(/Reprendre le jeu/.test(await hub.eval(focused)), 'Flèche gauche ne revient pas sur « Reprendre le jeu »')
+      r.step('« Reprendre le jeu » (Entrée sur l’avant-lancement)')
+      await hub.key('Enter')
+      const resume = async (label) => {
+        if (await r.until(label, (s) => s.enJeu && !s.hub?.visible && !s.rideau.couvre, 12_000)) return
+        // (bloqué : on reprend par la commande directe, pour pouvoir quitter le jeu proprement)
+        await r.resume()
+        await r.until('Jeu repris', (s) => s.enJeu && !s.hub?.visible && !s.rideau.couvre, 15_000)
+      }
+      await resume('Jeu repris avec Entrée')
+      r.step('Jeu repris')
+      await r.sleep(2_500)
+
+      // 2e fois : « Retour » (Échap) ramène au carrousel ; Entrée sur le jeu en cours y rouvre l'avant-lancement
+      await r.shortPress()
+      await r.until('Hub ouvert une 2e fois', (s) => s.hub?.visible && s.hub.aLaMain && !s.rideau.couvre, 15_000)
+      await r.sleep(2_500)
+      r.photo('hub-pendant-la-partie-2')
+      r.expect(await hub.eval(live), '2e appui court : l’avant-lancement n’est pas revenu (ou ne répond pas)')
+      await hub.key('Escape')
+      await r.sleep(1_500)
+      r.expect(!(await hub.eval(staged)), '« Retour » (Échap) n’a pas refermé l’avant-lancement')
+      r.photo('carrousel-pendant-la-partie')
+      // (au clavier, le choix est resté sur le bouton « Reprendre le jeu » sous le jeu : Échap revient sur le carrousel.
+      //  À la manette, ce bouton ne compte pas : A est toujours « sur le carrousel ».)
+      await hub.key('Escape')
+      await r.sleep(300)
+      r.step('Entrée sur le jeu en cours, dans le carrousel')
+      await hub.key('Enter')
+      await r.sleep(1_500)
+      r.expect(await hub.eval(live), 'Entrée sur le jeu en cours, dans le carrousel, n’a pas rouvert l’avant-lancement')
+      r.expect(/Reprendre le jeu/.test(await hub.eval(focused)), 'Avant-lancement rouvert depuis le carrousel : le bouton choisi n’est pas « Reprendre le jeu »')
+      r.photo('avant-lancement-rouvert')
+
+      // 3e fois, comme Isaac le 20/12 : il referme l'avant-lancement, se promène, reprend le jeu depuis le carrousel
+      // (« Retour au jeu »), puis rappuie sur le bouton : l'avant-lancement doit revenir (il ne revenait qu'une fois),
+      // avec la boîte du jeu à la même place que la 1re fois (photo).
+      await hub.key('Escape')
+      await r.sleep(1_500)
+      r.expect(!(await hub.eval(staged)), '« Retour » (Échap) n’a pas refermé l’avant-lancement rouvert')
+      r.step('« Retour au jeu » (Échap sur le carrousel)')
+      await hub.key('Escape')
+      await resume('Jeu repris depuis le carrousel')
+      await r.sleep(2_500)
+      await r.shortPress()
+      await r.until('Hub ouvert une 3e fois', (s) => s.hub?.visible && s.hub.aLaMain && !s.rideau.couvre, 15_000)
+      await r.sleep(2_500)
+      r.photo('hub-pendant-la-partie-3')
+      r.expect(await hub.eval(live), '3e appui court (avant-lancement refermé avant de reprendre) : il n’est pas revenu')
+      r.expect(/Reprendre le jeu/.test(await hub.eval(focused)), '3e appui court : le bouton choisi n’est pas « Reprendre le jeu »')
+      r.step('« Reprendre le jeu » (Entrée sur l’avant-lancement revenu)')
+      await hub.key('Enter')
+      await resume('Jeu repris une dernière fois')
+      await r.sleep(2_000)
+      await quitFromMenu(r)
+      await r.untilHubBack()
+      await r.sleep(1_500)
+      r.expect(!(await hub.eval(staged)), 'Après la partie, l’avant-lancement est resté affiché sur le hub')
     }
   },
   // Jeu en plein écran EXCLUSIF (fenêtre « toujours au-dessus », comme Divinity: Original Sin 2) : figé trop tôt par
@@ -600,6 +732,40 @@ export const SCENARIOS = [
       if (!(await inGame(r))) return
       await r.sleep(2_000)
       await quitFromMenu(r)
+    }
+  },
+  {
+    // Zelda (19/12/2026) : après « Quitter le jeu », « Retour à Gamer Room… » restait affiché sans fin alors que la
+    // fenêtre du jeu était fermée : un programme compté comme « le jeu » tournait encore. Gamer Room ne l'attend
+    // plus que quelques secondes (LEFTOVER_WAIT_AFTER_QUIT, gameLauncher.ts), et ne le ferme pas.
+    name: 'quitter-programme-qui-reste',
+    title: '« Quitter le jeu » : la fenêtre se ferme, le programme reste ouvert 40 s sans rien montrer, le hub revient vite',
+    mayRemain: /RobotReste/,
+    async run(r) {
+      await r.launch('reste')
+      if (!(await inGame(r))) return
+      await r.sleep(2_000)
+      await quitFromMenu(r)
+      await r.untilJournal(/^fenetre-fermee/, 10_000)
+      r.step('Fenêtre du jeu fermée')
+      const back = await r.untilHubBack(20_000)
+      const waited = Date.now() - r.timeOf('Fenêtre du jeu fermée')
+      r.expect(!back || waited < 12_000, `Le hub a mis ${(waited / 1000).toFixed(0)} s à revenir alors que la fenêtre du jeu était fermée (« Retour à Gamer Room… » figé)`)
+    }
+  },
+  {
+    // (le même, quand le jeu ferme sa fenêtre tout seul : l'attente est plus longue, mais elle a une fin)
+    name: 'programme-qui-reste-jeu-ferme-seul',
+    title: 'Le joueur quitte par le menu du jeu : la fenêtre se ferme, le programme reste ouvert 40 s, le hub revient',
+    mayRemain: /RobotReste/,
+    async run(r) {
+      await r.launch('reste-seul')
+      if (!(await inGame(r))) return
+      await r.untilJournal(/^fenetre-fermee/, 25_000)
+      r.step('Fenêtre du jeu fermée')
+      const back = await r.untilHubBack(30_000)
+      const waited = Date.now() - r.timeOf('Fenêtre du jeu fermée')
+      r.expect(!back || waited < 21_000, `Le hub a mis ${(waited / 1000).toFixed(0)} s à revenir alors que la fenêtre du jeu était fermée`)
     }
   },
   {

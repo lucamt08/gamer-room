@@ -4,7 +4,7 @@
 //  - l'interface (renderer lava/backgroundStyles.ts), qui donne à chacun son nom, sa phrase et son dessin.
 // Ajouter un fond : son identifiant ici, puis sa ligne dans backgroundStyles.ts (voir ce fichier).
 
-export const CLASSIC_BACKGROUNDS = ['lava', 'bubbles', 'waves', 'ink', 'aurora', 'cosmos', 'fireflies'] as const
+export const CLASSIC_BACKGROUNDS = ['lava', 'bubbles', 'waves', 'ink', 'aurora', 'cosmos', 'fireflies', 'shade'] as const
 
 export type ClassicBackground = (typeof CLASSIC_BACKGROUNDS)[number]
 
