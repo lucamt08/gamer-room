@@ -9,7 +9,7 @@
    Tailles en vh / vw : la page se lit de loin, sur une télé, et garde ses proportions sur tous les écrans.
    Mouvement : `translate`, `transform`, `opacity` seulement, avec les courbes « ressort » des étages (floors.css).
    Pas de flou (backdrop-filter) : la page couvre tout l'écran. Pas de voile ni de grande surface sombre non plus : la
-   page est posée sur le fond animé, net, qui ne glisse pas avec elle (pages.css). Ce qui doit s'effacer en bas ou sur
+   page est posée sur le fond animé, net et adouci, qui ne glisse pas avec elle (pages.css). Ce qui doit s'effacer en bas ou sur
    un côté s'efface par un MASQUE (aucune couleur posée, donc aucun bord qui glisse). */
 
 .hub-page-shop {

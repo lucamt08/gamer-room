@@ -417,7 +417,8 @@ export interface Settings {
    * dans renderer lava/backgroundStyles.ts). 'lava' = la lampe à lave d'origine ; 'bubbles' = la même cire, sans les
    * amas en haut et en bas ; 'waves' = des rubans de fils de lumière ; 'ink' = des volutes d'encre dans l'eau ;
    * 'aurora' = une aurore boréale ; 'cosmos' = une nébuleuse et des étoiles ; 'fireflies' = des points de lumière
-   * flous. Tous réagissent pareil au jeu choisi et au lancement.
+   * flous ; 'shade' = presque noir, sans motif, de légères nuances de couleur. Tous réagissent pareil au jeu
+   * choisi et au lancement.
    */
   classicBackground: ClassicBackground
   /**

@@ -5,7 +5,7 @@
    Couleurs : celles de la palette (--accent, --glass-rgb, --text, --muted, --bg) ; les fonds légers sont du texte
    transparent (color-mix), comme dans carnet.css. Blanc et noir transparents seulement pour reflets et ombres.
    Pas de flou (backdrop-filter) : la page couvre tout l'écran. Pas de voile non plus : elle est posée sur le fond
-   animé, net, qui ne glisse pas avec elle (pages.css). */
+   animé, net et adouci, qui ne glisse pas avec elle (pages.css). */
 
 .hub-page-carnet {
   --cn-pad: 0px;

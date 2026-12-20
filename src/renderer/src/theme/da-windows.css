@@ -189,6 +189,13 @@
     radial-gradient(circle at 90% 74%, rgba(var(--accent-rgb), 0.8) 1.5px, transparent 2.5px),
     radial-gradient(circle at 8% 80%, rgba(var(--accent-rgb), 0.55) 1.5px, transparent 2.5px), var(--bg);
 }
+/* Pénombre : presque noir, deux nuances très douces, sans aucune forme */
+.look-preview-classic-shade {
+  background:
+    radial-gradient(70% 95% at 28% 38%, rgba(var(--accent-rgb), 0.16), transparent 72%),
+    radial-gradient(65% 90% at 76% 70%, rgba(var(--accent-2-rgb), 0.13), transparent 72%),
+    var(--bg);
+}
 
 /* ================= Cinéma ================= */
 html.da-cinema {

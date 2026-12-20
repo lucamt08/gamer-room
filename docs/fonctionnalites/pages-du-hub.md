@@ -2,8 +2,8 @@
 
 **Mots-clés :** pages, plein écran, gâchettes, LT, RT, L2, R2, Ctrl + flèche, onglets de la barre du haut, glisser,
 horizontal, à gauche des jeux, à droite des jeux, page Magasin, page Carnet, grande image, rangées de cartes,
-catégories, ma carte, Noter un jeu, retour aux jeux, fond des pages, fond animé net, voile, flou teinté, bande
-verticale, masque, ombre du texte, point du nouveau, série
+catégories, ma carte, Noter un jeu, retour aux jeux, fond des pages, fond animé net, ondes adoucies, voile, flou
+teinté, bande verticale, masque, ombre du texte, lisible, Pénombre, point du nouveau, série
 
 **Fichiers :**
 [hubPages.ts](../../src/renderer/src/pages/hubPages.ts) ·
@@ -50,7 +50,9 @@ carrousel) au milieu, le **Magasin** à droite. Une **gâchette** suffit pour gl
 - **Toute la page des jeux glisse** (onglets des bibliothèques, carrousel, nom du jeu) pendant que la nouvelle page
   arrive de l'autre côté, d'un seul mouvement. Le fond animé, lui, ne bouge pas.
 - **Le Carnet et le Magasin sont posés directement sur le fond animé**, net : pas de voile ni de surface teintée
-  entre les deux ([décision 0046](../decisions/0046-pages-sur-le-fond-anime-sans-voile.md)).
+  entre les deux. Le fond y est seulement **moins éclatant** (moitié moins fort), pour que les petits textes se
+  lisent ([décision 0046](../decisions/0046-pages-sur-le-fond-anime-sans-voile.md)). Avec le fond « Pénombre », déjà
+  presque noir, il n'est pas adouci.
 - **« Carnet » porte un point** de la couleur de la palette quand il y a du nouveau dans son fil depuis notre
   dernière visite (un ami a noté un jeu, publié un clip, aimé un de nos avis). Il s'efface quand on y est.
 - Les gâchettes marchent aussi depuis les étages, le bandeau et le mur de jaquettes. Elles ne font rien pendant
@@ -101,7 +103,13 @@ carrousel) au milieu, le **Magasin** à droite. Une **gâchette** suffit pour gl
   JavaScript pendant l'animation : la carte graphique l'anime seule.
 - **Une page rangée n'est plus dessinée** (`visibility: hidden`), mais seulement **une fois partie** (un délai égal
   à la durée du glissement).
-- **Le fond des pages, c'est le fond animé du hub**, tel quel. Rien n'est posé entre lui et le contenu d'une page :
+- **Le fond des pages, c'est le fond animé du hub**, adouci. Aucun voile ne glisse avec une page :
+  - **les ondes sont adoucies par un calque FIXE** (`.hub-pages-calm`, dans `App.tsx` entre la lave et l'image du
+    jeu ; règles dans `pages.css`) : la couleur du fond de la palette (presque noire dans toutes), à moitié
+    transparente (`--pages-calm: 0.5`). Il ne glisse pas : il arrive et repart en fondu (0,6 s) pendant que seul le
+    contenu glisse, donc aucun bord ne traverse l'écran. Avec une image du jeu derrière le carrousel, il se pose
+    d'un coup sous l'image tant qu'elle couvre tout l'écran (`bd-covering`), et au retour aux jeux il attend 0,8 s
+    qu'elle soit revenue par-dessus lui (`bd-image`). Fond « Pénombre » : `--pages-calm: 0` (`html.bg-shade`) ;
   - ce qui doit **s'effacer sur un bord** le fait avec un **masque** (`mask-image`) posé sur lui : la grande image du
     Magasin (`.shp-hero` : à gauche, en bas, un peu en haut), le bas des rangées (`.shp-rows`), le haut de la fiche
     d'un jeu (`.shp-sheet`), le bas du Carnet (`.cn-page`). Un masque ne pose aucune couleur ;
@@ -148,6 +156,9 @@ carrousel) au milieu, le **Magasin** à droite. Une **gâchette** suffit pour gl
   une ombre posée.
 - **Un texte posé dans une page compte sur l'ombre portée de `.hub-page`** pour rester lisible sur une partie claire
   du fond animé : ne pas la retirer sans donner un fond à l'élément.
+- **Fond animé net, mais adouci** : sans rien du tout, Isaac trouvait le texte « peu lisible » (les fines lignes
+  claires des Ondes brouillaient les petits textes gris). L'adoucissement est un calque **fixe**, de la couleur du
+  fond de la palette, jamais teintée (sinon le « flou bleuté » revient) et jamais posé dans une page (il glisserait).
 - **Un clic sur un onglet de page ne lui donne pas le focus** (`tabIndex={-1}` et `preventDefault` sur l'appui de la
   souris) : sinon les flèches du clavier restaient « dans l'onglet » au lieu d'aller dans la page.
 - **La grande image du Magasin ne change jamais d'un coup** : la nouvelle est d'abord chargée, cachée, puis posée en
@@ -168,7 +179,8 @@ carrousel) au milieu, le **Magasin** à droite. Une **gâchette** suffit pour gl
   DevTools). Les fenêtres du Magasin et du Carnet revérifiées dans la DA Pop
   seulement (Nouvelle DA et Cinéma : même code, pas essayées).
 - Les pages sans voile : vérifiées le 20/12/2026 dans une copie d'essai (films des quatre glissements, onglets du
-  Carnet, fiche d'un jeu du Magasin). **Pas encore vues par Isaac** dans sa vraie appli au moment du commit.
+  Carnet, fiche d'un jeu du Magasin). Puis les ondes adoucies : revérifiées pareil (photos, films des quatre
+  glissements avec une bande-annonce derrière le carrousel), et gardées par Isaac.
 
 ## Pour aller plus loin
 
