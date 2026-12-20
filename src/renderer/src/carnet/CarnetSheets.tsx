@@ -11,6 +11,7 @@ import PileTab from './PileTab'
 import EntryEditor from './EntryEditor'
 import FriendProfile from './FriendProfile'
 import GamePicker from './GamePicker'
+import ClipScreen from './ClipScreen'
 
 interface Props {
   book: CarnetBook
@@ -39,6 +40,7 @@ export default function CarnetSheets({ book, games, onGoToGame, layout = 'window
             onCheer={book.cheer}
             onAddToPile={book.addToPile}
             onOpenMine={book.openCard}
+            book={book}
           />
         )}
         {tab === 'pile' && (
@@ -55,7 +57,9 @@ export default function CarnetSheets({ book, games, onGoToGame, layout = 'window
       </div>
 
       {screen && (
-        <div className="cn-page cn-screen" ref={book.screenRef} key={`${screens.length}-${screen.kind}`}>
+        <div className={`cn-page cn-screen${screen.kind === 'clip' ? ' cn-screen-clip' : ''}`} ref={book.screenRef} key={`${screens.length}-${screen.kind}`}>
+          {screen.kind === 'clip' &&
+            (book.clip ? <ClipScreen key={`${screen.owner}-${screen.id}`} book={book} clip={book.clip} state={state} /> : <p className="cn-hint">Ce clip n'existe plus.</p>)}
           {screen.kind === 'entry' && <EntryEditor game={screen.game} state={state} onBack={() => void book.back()} onSaved={book.say} />}
           {screen.kind === 'friend' &&
             (friend ? (

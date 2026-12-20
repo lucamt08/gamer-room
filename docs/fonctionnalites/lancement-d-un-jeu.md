@@ -3,7 +3,8 @@
 **Mots-clés :** Jouer, lancer, démarrer, écran de chargement, launcher, Steam, Epic, Battle.net, Riot, Valorant,
 trouver la fenêtre du jeu, vrai .exe, sauter le launcher, REDlauncher, anti-triche, BattlEye, EasyAntiCheat,
 fin de partie, retour au hub, fermeture forcée, bouclier, installateur, .NET, Larian, LariLauncher, deviner le jeu,
-annuler un lancement, garde d'après annulation, jeu qui plante au démarrage, jeu qui ne démarre pas
+annuler un lancement, garde d'après annulation, jeu qui plante au démarrage, jeu qui ne démarre pas, numéro de
+programme repris, pid réutilisé, Retour à Gamer Room figé, programme resté en arrière-plan
 
 **Fichiers :**
 [gameLauncher.ts](../../src/main/gameLauncher.ts) ·
@@ -132,6 +133,22 @@ le nom du `.exe`), ou au **titre de sa fenêtre** (« LariLauncher », dessinée
 ### Fermer le jeu
 
 - **Normalement** : le joueur quitte le jeu ; Gamer Room voit qu'il ne tourne plus et revient au hub.
+- **Comment Gamer Room sait que le jeu est fermé** (`startProcessWatch`, une fois par seconde) : il suit les
+  **numéros** (pid) des programmes du jeu, et la partie est finie quand plus aucun ne tourne. Deux pièges :
+  - **Windows redonne les numéros des programmes fermés.** Le 19/12/2026, après « Quitter » sur Zelda, un Chrome du
+    PC avait reçu le numéro d'un ancien programme du jeu (le journal le comptait parmi les « programmes du jeu
+    encore ouverts ») : Gamer Room croyait que le jeu tournait encore, et « Retour à Gamer Room… » restait affiché
+    sans fin (il a fallu fermer l'appli). Depuis, l'**heure de
+    démarrage** de chaque programme suivi est notée (`dropReusedPids`) : même numéro mais autre heure = un autre
+    programme, on l'oublie. Et un programme suivi qui se ferme est oublié tout de suite (`dropClosedPids`), avant
+    que son numéro puisse resservir.
+  - **Un programme du jeu peut rester ouvert sans rien montrer** (envoi d'un rapport d'erreur, service en
+    arrière-plan). Une fois la fenêtre du jeu fermée, on ne l'attend pas indéfiniment : **3 s** après « Quitter le
+    jeu » (`LEFTOVER_WAIT_AFTER_QUIT`), **15 s** si le jeu a fermé sa fenêtre tout seul (`LEFTOVER_WAIT` : il en
+    rouvre parfois une autre, changement de mode d'affichage ou redémarrage), **30 s** si c'était dans ses toutes
+    premières secondes (`LEFTOVER_WAIT_EARLY`). Si un de ses programmes montre une fenêtre (une question, une
+    nouvelle fenêtre du jeu), le compte repart de zéro. Ces programmes ne sont **pas fermés de force** : Gamer Room
+    arrête seulement de les attendre, et le journal dit lesquels.
 - **Depuis le menu en jeu** : voir [Bouton Xbox / PS et menu en jeu](./bouton-xbox-ps-et-menu-en-jeu.md).
 - **De force** : le raccourci `Ctrl+Alt+F4` (voir [Paramètres](./parametres.md)). Si le jeu est à l'écran, le
   rideau couvre **d'abord** l'écran, **puis** le jeu est fermé derrière lui (comme « Quitter le jeu »). Avant, le jeu

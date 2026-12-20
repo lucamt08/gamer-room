@@ -15,6 +15,7 @@
 // haut, Haut monte dans le bandeau (on répond false). Clic du stick gauche (L3) : « Noter un jeu ».
 import { useEffect, useRef, type MutableRefObject } from 'react'
 import type { Game } from '@shared/types'
+import { recentWeeks, weekStreak } from '@shared/carnet'
 import ControlHints, { ControlKey } from '../components/ControlHints'
 import PadGlyph from '../components/PadGlyph'
 import { focusElement, handleModalNav, moveFocus } from '../input/focusNav'
@@ -109,6 +110,10 @@ export default function CarnetPage({ active, games, request, actionRef, onGoToGa
         if (!screen) handleModalNav(root, action)
         return true
       }
+      // Un clip en grand : haut / bas passent au clip voisin, comme on fait défiler des vidéos
+      if (screen?.kind === 'clip' && (action === 'up' || action === 'down') && !(document.activeElement instanceof HTMLInputElement)) {
+        if (book.stepClip(action === 'down' ? 1 : -1) || action === 'down') return true
+      }
       if (action === 'up') {
         // (rien au-dessus : on répond false, App.tsx allume le bandeau)
         const focused = document.activeElement instanceof HTMLElement && root.contains(document.activeElement) ? document.activeElement : null
@@ -137,6 +142,10 @@ export default function CarnetPage({ active, games, request, actionRef, onGoToGa
 
   const fresh = state ? freshFriendCards(state) : 0
   const since = state ? state.mine.reduce((min, entry) => Math.min(min, entry.createdAt), Date.now()) : 0
+  // La série : les semaines d'affilée où l'on a écrit dans le carnet (une ligne du journal, un clip publié)
+  const written = state ? [...state.diary.map((line) => line.at), ...(state.posts ?? []).map((post) => post.at)] : []
+  const streak = weekStreak(written)
+  const weeks = recentWeeks(written, 8)
 
   return (
     <section
@@ -146,7 +155,6 @@ export default function CarnetPage({ active, games, request, actionRef, onGoToGa
       aria-label="Carnet"
       aria-hidden={!active}
     >
-      <div className="cnp-veil" aria-hidden="true" />
       {!state ? (
         <p className="hub-page-wait">Ouverture du carnet…</p>
       ) : (
@@ -164,6 +172,19 @@ export default function CarnetPage({ active, games, request, actionRef, onGoToGa
                 </p>
               </div>
             </div>
+            {streak.weeks > 0 && (
+              <p className="cnp-streak" title="Les 8 dernières semaines">
+                <span className="cnp-streak-weeks" aria-hidden="true">
+                  {weeks.map((on, index) => (
+                    <span key={index} className={`${on ? 'is-on' : ''}${index === weeks.length - 1 ? ' is-now' : ''}`} />
+                  ))}
+                </span>
+                <span className="cnp-streak-text">
+                  <strong>{plural(streak.weeks, 'semaine')} d'affilée</strong>
+                  {streak.alive ? ' dans ton carnet' : ' · note un jeu avant dimanche pour continuer'}
+                </span>
+              </p>
+            )}
             <ProfileView entries={state.mine} favorites={state.favorites} who="me" onOpen={book.openCard} parts="stats" />
             <button type="button" className="cnp-rate" onClick={() => book.push({ kind: 'picker' })}>
               <ControlKey pad="stick-left-click" keyName="Ctrl+F" size={18} />
@@ -227,6 +248,7 @@ export default function CarnetPage({ active, games, request, actionRef, onGoToGa
             { pad: 'face-down', keys: ['Entrée', 'clic'], label: 'Choisir' },
             !screen && { pad: 'lb-rb', keys: ['Page↑', 'Page↓'], label: 'Onglets' },
             !screen && { pad: 'stick-left-click', keys: ['Ctrl+F'], label: 'Noter un jeu' },
+            screen?.kind === 'clip' && book.clips.length > 1 && { pad: 'dpad-v', keys: ['↑↓'], label: 'Clip suivant' },
             { pad: 'face-right', keys: ['Échap'], label: screen ? 'Revenir' : 'Retour aux jeux' }
           ]}
         />

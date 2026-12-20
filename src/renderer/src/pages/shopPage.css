@@ -1,11 +1,16 @@
 /* La page MAGASIN du hub (ShopPage.tsx, ShopHero.tsx, ShopSpotlight.tsx, ShopRows.tsx).
    Elle n'existe que dans la DA principale : son allure est écrite ici (titres en Unbounded, texte seul, sélection
    qui grossit et se soulève, comme le reste de cette DA).
+   Peu de boîtes : le texte est posé sur le fond, les choses sont séparées par de l'espace et des traits fins
+   (--shp-line). Une seule forme pour les images (--shp-radius), une seule pour les petites étiquettes (.shp-cut).
+   Les chiffres ont tous la même largeur (tabular-nums) : deux prix l'un sous l'autre s'alignent.
    Couleurs : celles de la palette (--accent, --glass-rgb, --text, --muted, --bg). Blanc et noir transparents
    seulement pour les reflets et les ombres.
    Tailles en vh / vw : la page se lit de loin, sur une télé, et garde ses proportions sur tous les écrans.
    Mouvement : `translate`, `transform`, `opacity` seulement, avec les courbes « ressort » des étages (floors.css).
-   Pas de flou (backdrop-filter) : la page couvre tout l'écran, par-dessus la lave. */
+   Pas de flou (backdrop-filter) : la page couvre tout l'écran. Pas de voile ni de grande surface sombre non plus : la
+   page est posée sur le fond animé, net, qui ne glisse pas avec elle (pages.css). Ce qui doit s'effacer en bas ou sur
+   un côté s'efface par un MASQUE (aucune couleur posée, donc aucun bord qui glisse). */
 
 .hub-page-shop {
   /* largeur d'une carte et écart entre deux : 5 cartes entières, la 6e dépasse (ShopRows.tsx, VISIBLE_CARDS) */
@@ -14,7 +19,34 @@
   --shp-pad: 6vw;
   /* écart entre le haut de deux rangées */
   --shp-row-h: 31.5vh;
+  /* le coin arrondi de toutes les images de la page (cartes, fiche), et de ce qui s'éclaire quand on le choisit */
+  --shp-radius: calc(var(--radius-card) * 0.6);
+  /* les traits fins qui séparent (sous les catégories, entre les offres de la fiche) */
+  --shp-line: color-mix(in srgb, var(--text) 12%, transparent);
   overflow: hidden;
+}
+
+/* L'étiquette d'une réduction (« -38 % », « Gratuit ») : le MÊME dessin partout, en grand près du prix du jeu
+   choisi, en petit sous les cartes et dans la fiche. Tout est en « em » : elle grandit avec son texte. */
+.hub-page-shop :is(.shp-cut, .news-badge) {
+  padding: 0.12em 0.48em 0.14em;
+  border-radius: 0.4em;
+  background: var(--accent);
+  color: var(--bg);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+  white-space: nowrap;
+  text-shadow: none;
+}
+.hub-page-shop .news-badge-soon {
+  background: rgba(var(--accent-rgb), 0.2);
+  color: var(--accent);
+}
+/* (un ancien prix barré : un trait fin, pas le gros trait par défaut) */
+.hub-page-shop :is(.shp-price-old, .news-old-price) {
+  color: var(--muted);
+  text-decoration-thickness: 1px;
 }
 
 /* ---------------------------------------------------------------------------------------------------------------
@@ -27,7 +59,13 @@
   width: 74vw;
   height: 68vh;
   pointer-events: none;
-  mask-image: linear-gradient(to right, transparent 2%, #000 58%), linear-gradient(to bottom, #000 48%, transparent 98%);
+  /* Elle s'efface dans le fond animé par un MASQUE, sur trois côtés : à gauche (le texte du jeu choisi), en bas (les
+     rangées se lisent dessous, sans elle) et un peu en haut (la barre du haut se lit). Jamais de voile ou d'ombre
+     sombre par-dessus : il glisserait avec la page, et son bord se verrait pendant le glissement. */
+  mask-image:
+    linear-gradient(to right, transparent 2%, #000 58%),
+    linear-gradient(to bottom, #000 48%, rgba(0, 0, 0, 0.84) 56%, rgba(0, 0, 0, 0.22) 78%, rgba(0, 0, 0, 0.08) 90%, transparent 98%),
+    linear-gradient(to bottom, rgba(0, 0, 0, 0.3), rgba(0, 0, 0, 0.65) 6vh, #000 20vh);
   mask-composite: intersect;
   transition: opacity 0.6s var(--ease-soft);
 }
@@ -37,15 +75,6 @@
   background-size: cover;
   background-position: 50% 22%;
   animation: shp-hero-in 0.7s var(--ease-soft) backwards;
-}
-/* Une ombre en haut de l'image : la barre du haut (Rechercher, Amis, l'heure…) se lit même sur une image claire */
-.shp-hero::after {
-  content: '';
-  position: absolute;
-  inset: 0 0 auto;
-  height: 24vh;
-  z-index: 1;
-  background: linear-gradient(to bottom, rgba(var(--glass-rgb), 0.78), rgba(var(--glass-rgb), 0.4) 45%, transparent);
 }
 /* (petite image agrandie : floutée, elle ne donne que ses couleurs ; elle déborde pour ne pas montrer ses bords) */
 .shp-hero-layer.is-soft {
@@ -59,23 +88,10 @@
     transform: scale(1.035);
   }
 }
-/* La fiche d'un jeu ouverte : l'image reste, plus discrète, derrière elle */
+/* La fiche d'un jeu ouverte : l'image reste, bien plus discrète, derrière elle (pas de voile sur toute la fiche : il
+   glisserait avec la page) */
 .hub-page-shop.has-sheet .shp-hero {
-  opacity: 0.55;
-}
-
-/* Un voile sous les rangées : le texte se lit bien sur la lave, même claire (comme sous les étages du hub) */
-.shp-veil {
-  position: absolute;
-  inset: 38vh 0 0;
-  pointer-events: none;
-  background: linear-gradient(
-    to bottom,
-    transparent,
-    rgba(var(--glass-rgb), 0.46) 24%,
-    rgba(var(--glass-rgb), 0.66) 70%,
-    rgba(var(--glass-rgb), 0.76)
-  );
+  opacity: 0.3;
 }
 
 /* ---------------------------------------------------------------------------------------------------------------
@@ -111,9 +127,9 @@
 }
 .shp-eyebrow {
   margin: 0;
-  font-size: 1.45vh;
+  font-size: 1.35vh;
   font-weight: 600;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--accent);
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75);
@@ -123,7 +139,7 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow: hidden;
-  margin: 1vh 0 1.8vh;
+  margin: 1.1vh 0 1.6vh;
   /* (un peu de place sous la ligne : les jambages de Unbounded ne sont pas coupés) */
   padding-bottom: 0.4vh;
   font-family: var(--font-title, inherit);
@@ -136,46 +152,47 @@
     0 2px 6px rgba(0, 0, 0, 0.6),
     0 0 30px rgba(0, 0, 0, 0.45);
 }
+/* La ligne du prix : réduction, prix, ancien prix barré, puis où. Tout est posé sur la même ligne de base ;
+   seule l'étiquette de la réduction est centrée sur la hauteur des chiffres du prix. */
 .shp-price {
   display: flex;
   align-items: baseline;
   flex-wrap: wrap;
-  gap: 0.6vh 1.1vw;
+  gap: 0.6vh 0.85vw;
+  font-variant-numeric: tabular-nums;
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
 }
-/* « -75 % » : pastille de la couleur de la palette */
 .shp-price-cut {
   align-self: center;
-  padding: 0.45vh 1.2vh;
-  border-radius: 999px;
-  background: var(--accent);
-  color: var(--bg);
-  font-size: 2vh;
-  font-weight: 700;
-  text-shadow: none;
+  font-size: 1.85vh;
 }
 .shp-price-now {
   font-family: var(--font-title, inherit);
   font-size: 3.5vh;
   font-weight: 500;
   letter-spacing: -0.01em;
+  line-height: 1.2;
+  /* (l'espace avant « € » est très large dans cette police : on la resserre) */
+  word-spacing: -0.06em;
 }
 .shp-price-old {
-  font-size: 2vh;
-  color: var(--muted);
+  font-size: 1.85vh;
 }
+/* (« chez Steam · jusqu'au 4 janv. » : un peu à l'écart des chiffres) */
 .shp-price-where {
-  font-size: 1.7vh;
+  margin-left: 0.4vw;
+  font-size: 1.6vh;
   color: var(--muted);
 }
 .shp-price-date {
+  margin-left: 0;
   font-size: 2.2vh;
   color: var(--text);
 }
 .shp-spot-actions {
   display: flex;
   align-items: center;
-  gap: 1.2vw;
+  gap: 1.3vw;
   margin-top: 2.6vh;
 }
 /* « Voir les prix » : la fiche du jeu. Bouton plein, de la couleur de la palette. */
@@ -184,18 +201,16 @@
   display: inline-flex;
   align-items: center;
   gap: 0.9vh;
-  padding: 1.15vh 2.3vh;
+  padding: 1.1vh 2.2vh 1.1vh 1.6vh;
   border: 0;
   border-radius: 999px;
   background: var(--accent);
   color: var(--bg);
   font: inherit;
-  font-size: 1.7vh;
+  font-size: 1.65vh;
   font-weight: 600;
   cursor: pointer;
-  box-shadow:
-    0 1.2vh 3vh rgba(0, 0, 0, 0.4),
-    0 0 3vh rgba(var(--accent-rgb), 0.35);
+  box-shadow: 0 1vh 2.6vh rgba(0, 0, 0, 0.4);
   transition:
     transform 0.45s var(--floor-ease-pop),
     box-shadow 0.35s var(--ease-soft);
@@ -209,37 +224,59 @@
   color: inherit;
   box-shadow: none;
 }
+/* « Déjà dans ta bibliothèque » : du texte seul, avec une petite coche dessinée devant */
+.shp-owned {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.8vh;
+  font-size: 1.5vh;
+  font-weight: 500;
+  color: var(--accent);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75);
+}
+.shp-owned::before {
+  content: '';
+  width: 0.9vh;
+  height: 0.45vh;
+  margin-top: -0.3vh;
+  border: solid currentColor;
+  border-width: 0 0 2px 2px;
+  rotate: -45deg;
+}
 
-/* --- Les catégories et la recherche --- */
+/* --- Les catégories et la recherche : posées sur un même trait fin --- */
 .shp-bar {
   position: absolute;
   left: var(--shp-pad);
   right: var(--shp-pad);
   top: 47.5vh;
   display: flex;
-  align-items: center;
+  align-items: stretch;
   gap: 1.6vw;
   height: 5vh;
+  border-bottom: 1px solid var(--shp-line);
 }
 .shp-tabs {
   display: flex;
-  align-items: center;
+  align-items: stretch;
   gap: 1.7vw;
   min-width: 0;
 }
-/* Du texte seul ; la catégorie de la rangée choisie est soulignée de la couleur de la palette */
+/* Du texte seul ; la catégorie de la rangée choisie est soulignée de la couleur de la palette, SUR le trait */
 .shp-tab {
   position: relative;
-  padding: 0.8vh 0 1vh;
+  display: flex;
+  align-items: center;
+  padding: 0;
   border: 0;
   background: none;
   color: var(--text);
   font: inherit;
   font-size: 1.6vh;
   font-weight: 500;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.02em;
   white-space: nowrap;
-  opacity: 0.55;
+  opacity: 0.6;
   cursor: pointer;
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75);
   transition: opacity 0.35s var(--ease-soft);
@@ -252,11 +289,9 @@
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 0;
-  height: 2.5px;
-  border-radius: 2px;
+  bottom: -1px;
+  height: 2px;
   background: var(--accent);
-  box-shadow: 0 0 10px var(--accent);
   transform: scaleX(0);
   transition: transform 0.45s var(--ease-soft);
 }
@@ -271,64 +306,26 @@
   --glyph-cut: rgba(0, 0, 0, 0.6);
   display: flex;
   align-items: center;
-  opacity: 0.8;
+  flex-shrink: 0;
+  opacity: 0.7;
 }
 :is(.shp-tabs-key, .shp-search-key) kbd {
   padding: 2px 6px;
-  border: 1px solid rgba(255, 255, 255, 0.4);
+  border: 1px solid color-mix(in srgb, var(--text) 32%, transparent);
   border-radius: 5px;
-  background: rgba(0, 0, 0, 0.2);
   color: var(--text);
   font-family: inherit;
   font-size: 10px;
   white-space: nowrap;
 }
-/* La recherche : une pilule sombre (pas de verre flouté), qui s'éclaire quand on y écrit */
-.shp-search {
+/* De quand datent les prix (un clic les retélécharge) : une petite ligne discrète, poussée à droite */
+.shp-refresh {
   display: flex;
   align-items: center;
-  gap: 0.6vw;
-  width: min(24vw, 440px);
+  gap: 0.7vh;
+  flex-shrink: 0;
   margin-left: auto;
-  padding: 0.75vh 1vw;
-  border: 1px solid color-mix(in srgb, var(--text) 14%, transparent);
-  border-radius: 999px;
-  background: rgba(var(--glass-rgb), 0.62);
-  color: var(--muted);
-  cursor: text;
-  transition:
-    border-color 0.3s var(--ease-soft),
-    background 0.3s var(--ease-soft);
-}
-.shp-search:focus-within {
-  border-color: rgba(var(--accent-rgb), 0.75);
-  background: rgba(var(--glass-rgb), 0.82);
-  color: var(--text);
-}
-.shp-search svg {
-  flex-shrink: 0;
-  width: 1.9vh;
-  height: 1.9vh;
-}
-.shp-search input {
-  flex: 1;
-  min-width: 0;
-  border: 0;
-  outline: none;
-  background: none;
-  color: var(--text);
-  font: inherit;
-  font-size: 1.6vh;
-}
-.shp-search input::placeholder {
-  color: var(--muted);
-}
-.shp-search input::-webkit-search-cancel-button {
-  display: none;
-}
-.shp-refresh {
-  flex-shrink: 0;
-  padding: 0.6vh 0.4vw;
+  padding: 0;
   border: 0;
   background: none;
   color: var(--muted);
@@ -339,8 +336,74 @@
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
   transition: color 0.3s var(--ease-soft);
 }
+.shp-refresh svg {
+  width: 1.5vh;
+  height: 1.5vh;
+}
 .shp-refresh:hover:not(:disabled) {
   color: var(--text);
+}
+/* La recherche : UN seul champ, sans boîte. Une loupe, le texte, la touche ; il est posé sur le trait des
+   catégories, qui prend la couleur de la palette dessous quand on y écrit (comme sous la catégorie choisie). */
+.shp-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.7vw;
+  width: min(21vw, 400px);
+  margin-left: auto;
+  color: var(--muted);
+  cursor: text;
+  transition: color 0.3s var(--ease-soft);
+}
+.shp-refresh + .shp-search {
+  margin-left: 0.6vw;
+}
+.shp-search::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  background: var(--accent);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  transition: transform 0.45s var(--ease-soft);
+}
+.shp-search:focus-within {
+  color: var(--text);
+}
+.shp-search:focus-within::after {
+  transform: scaleX(1);
+}
+.shp-search svg {
+  flex-shrink: 0;
+  width: 1.8vh;
+  height: 1.8vh;
+}
+/* (le champ lui-même n'a rien : ni fond, ni bord, ni reflet. Assez précis pour passer devant l'allure des champs
+   du reste de l'appli, styles.css) */
+.hub-page-shop .shp-search input[type='search'] {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  background: none;
+  box-shadow: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 1.55vh;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+}
+.shp-search input::placeholder {
+  color: var(--muted);
+}
+.shp-search input::-webkit-search-cancel-button {
+  display: none;
 }
 
 /* --- Les rangées --- */
@@ -350,16 +413,20 @@
   right: 0;
   top: 55.5vh;
   bottom: 0;
-}
-/* Tout en bas, une ombre par-dessus la rangée suivante : la légende des contrôles s'y lit */
-.shp-rows::after {
-  content: '';
-  position: absolute;
-  inset: auto 0 0;
-  height: 13vh;
-  z-index: 3;
-  pointer-events: none;
-  background: linear-gradient(to top, rgba(var(--glass-rgb), 0.94) 18%, transparent);
+  /* Tout en bas, la rangée suivante s'efface dans le fond animé (et la légende des contrôles s'y lit). Un MASQUE et
+     pas une ombre : une ombre sombre sur toute la largeur glisserait avec la page, et son bord se verrait.
+     Le masque est plus grand que les rangées (vers le haut et sur les côtés, « no-clip ») : la rangée qu'on quitte
+     remonte un peu au-dessus d'elles en s'effaçant, elle ne doit pas y être coupée net. */
+  mask-image: linear-gradient(
+    to bottom,
+    #000 calc(100% - 15vh),
+    rgba(0, 0, 0, 0.4) calc(100% - 7.2vh),
+    rgba(0, 0, 0, 0.04) calc(100% - 2.1vh)
+  );
+  mask-size: 100% 300%;
+  mask-position: center bottom;
+  mask-repeat: repeat-x;
+  mask-clip: no-clip;
 }
 /* Une rangée, à sa place dans la pile (--offset : 0 = la rangée choisie, 1 = celle du dessous…) */
 .shp-row {
@@ -380,7 +447,7 @@
 }
 /* celle du dessous se devine, plus pâle : un clic dessus y descend */
 .shp-row.is-next {
-  opacity: 0.36;
+  opacity: 0.5;
   pointer-events: auto;
 }
 /* celle qu'on vient de quitter remonte un peu et s'efface vite (elle ne passe pas sur les catégories) */
@@ -388,10 +455,11 @@
   translate: 0 -9vh;
   transition-duration: 0.6s, 0.22s;
 }
+/* Le titre d'une rangée : son nom, puis en petit le nombre de jeux et une phrase sur ces prix */
 .shp-row-title {
   display: flex;
   align-items: baseline;
-  gap: 0.8vw;
+  gap: 0.75vw;
   /* (de la place dessous : la carte choisie grossit et se soulève, sans passer sur le titre) */
   margin: 0 var(--shp-pad) 2.7vh;
   font-size: 1.95vh;
@@ -400,24 +468,35 @@
   white-space: nowrap;
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75);
 }
-.shp-row-count {
-  font-size: 1.4vh;
+.shp-row-name {
+  flex-shrink: 0;
+}
+.shp-row-count,
+.shp-row-hint {
+  font-size: 1.3vh;
   font-weight: 400;
+  letter-spacing: 0.02em;
   color: var(--muted);
 }
-/* (d'où viennent ces prix : seulement pour la rangée choisie) */
+.shp-row-count {
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+/* (d'où viennent ces prix : seulement pour la rangée choisie ; trop longue, elle finit par « … ») */
 .shp-row-hint {
   min-width: 0;
+  margin-left: -0.3vw;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-size: 1.35vh;
-  font-weight: 400;
-  color: var(--muted);
   opacity: 0;
   transition: opacity 0.4s var(--ease-soft);
 }
+.shp-row-hint::before {
+  content: '·';
+  margin-right: 0.45vw;
+}
 .shp-row.is-current .shp-row-hint {
-  opacity: 0.9;
+  opacity: 1;
 }
 /* Les cartes : la rangée glisse pour garder la carte choisie à l'écran (--shift : numéro de la 1re carte visible) */
 .shp-track {
@@ -429,43 +508,22 @@
   transition: translate 0.65s var(--floor-ease-soft);
 }
 
-/* Une carte : l'image du jeu, son nom, la ligne du prix. Sombre et opaque (pas de verre flouté). */
+/* Une carte : l'image du jeu, et dessous son nom et la ligne du prix, posés sur le fond (pas de boîte autour).
+   Le texte commence au bord de l'image : il est aligné avec le titre de la rangée. */
 .shp-card {
   position: relative;
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
+  gap: 1.35vh;
   width: var(--shp-card-w);
   padding: 0;
-  border: 1px solid color-mix(in srgb, var(--text) 10%, transparent);
-  border-radius: var(--radius-card);
-  background: rgba(var(--glass-rgb), 0.7);
+  border: 0;
+  background: none;
   color: var(--text);
   font: inherit;
   text-align: left;
   cursor: pointer;
-  overflow: hidden;
-  transform-origin: 50% 70%;
-  transition:
-    transform 0.55s var(--floor-ease-pop),
-    border-color 0.35s var(--ease-soft),
-    background 0.35s var(--ease-soft),
-    box-shadow 0.35s var(--ease-soft),
-    opacity 0.35s var(--ease-soft);
-}
-.shp-row.is-current .shp-card:not(.is-chosen) {
-  opacity: 0.86;
-}
-/* La carte choisie grossit, se soulève et s'entoure de la couleur de la palette */
-.shp-card.is-chosen {
-  z-index: 2;
-  transform: translateY(-0.6vh) scale(1.07);
-  border-color: rgba(var(--accent-rgb), 0.8);
-  background: rgba(var(--glass-rgb), 0.9);
-  box-shadow:
-    0 2.4vh 5vh rgba(0, 0, 0, 0.5),
-    0 0 0 1px rgba(var(--accent-rgb), 0.35),
-    0 0 4vh rgba(var(--accent-rgb), 0.25);
 }
 /* Image des magasins (format bannière 460 × 215) */
 .shp-card-image {
@@ -473,10 +531,28 @@
   display: grid;
   place-items: center;
   aspect-ratio: 460 / 215;
-  background: rgba(0, 0, 0, 0.3);
+  border-radius: var(--shp-radius);
+  background: rgba(var(--glass-rgb), 0.8);
   color: var(--muted);
   font-size: 1.4vh;
   text-align: center;
+  overflow: hidden;
+  /* (l'anneau de la carte choisie : invisible au repos, à 3 px de l'image) */
+  outline: 2px solid transparent;
+  outline-offset: 3px;
+  box-shadow: 0 0.8vh 2vh rgba(0, 0, 0, 0.32);
+  transform-origin: 50% 100%;
+  transition:
+    transform 0.55s var(--floor-ease-pop),
+    outline-color 0.3s var(--ease-soft),
+    box-shadow 0.35s var(--ease-soft);
+}
+/* La carte choisie : son IMAGE grossit (depuis son bord du bas : elle monte) et s'entoure d'un anneau net de la
+   couleur de la palette. Le texte dessous ne bouge pas : il reste net, et aligné avec le titre de la rangée. */
+.shp-card.is-chosen .shp-card-image {
+  transform: scale(1.06);
+  outline-color: var(--accent);
+  box-shadow: 0 1.8vh 3.6vh rgba(0, 0, 0, 0.5);
 }
 .shp-card-image img {
   width: 100%;
@@ -484,26 +560,72 @@
   object-fit: cover;
   display: block;
 }
+/* (un filet clair tout au bord de l'image : ses coins restent nets sur un fond sombre) */
+.shp-card-image::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 10%, transparent);
+  pointer-events: none;
+}
+/* « Dans ta bibliothèque », sur l'image : même forme que l'étiquette d'une réduction */
+.shp-card .shop-owned {
+  top: 0.8vh;
+  left: 0.8vh;
+  padding: 0.25vh 0.7vh 0.3vh;
+  border-radius: 0.5vh;
+  background: rgba(var(--glass-rgb), 0.88);
+  font-size: 1.15vh;
+  letter-spacing: 0.02em;
+}
+/* (devant les images : l'ombre de l'image choisie ne passe pas sur les noms, qui en devenaient gris) */
 .shp-card-text {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
-  gap: 0.8vh;
-  padding: 1.1vh 0.9vw 1.3vh;
+  gap: 0.55vh;
   min-width: 0;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
 }
 .shp-card-name {
-  font-size: 1.55vh;
-  font-weight: 450;
+  font-size: 1.6vh;
+  font-weight: 500;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* La ligne du prix (PriceLine, components/ShopCards.tsx) : réduction, prix, ancien prix barré ; le magasin, discret,
+   tout à droite. (`order` : le prix passe avant l'ancien prix, comme pour le jeu choisi en grand.) */
 .shp-card .news-card-line {
+  align-items: baseline;
   flex-wrap: nowrap;
   gap: 0.5vw;
-  font-size: 1.3vh;
+  font-size: 1.35vh;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
   overflow: hidden;
+}
+.shp-card .news-badge {
+  font-size: 1.2vh;
+}
+.shp-card .news-price {
+  order: 1;
+  font-weight: 600;
+}
+.shp-card .news-old-price {
+  order: 2;
+}
+.shp-card .news-when {
+  order: 3;
+}
+.shp-card .shop-card-store {
+  order: 4;
+  min-width: 0;
+  padding-left: 0.4vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* Rien à montrer (ouverture, recherche sans résultat, pas d'Internet) : à la place des rangées */
@@ -514,26 +636,26 @@
 }
 
 /* ---------------------------------------------------------------------------------------------------------------
-   La fiche d'un jeu (components/ShopGameView.tsx, shop.css), par-dessus : elle défile, sous la barre du haut
+   La fiche d'un jeu (components/ShopGameView.tsx, shop.css), par-dessus : elle défile, sous la barre du haut.
+   Le même contenu que dans la fenêtre des autres DA, habillé pour la page : deux colonnes qui gardent les mêmes
+   bords du haut en bas (image puis offres à gauche ; nom, meilleur prix puis description à droite), pas de boîte.
    --------------------------------------------------------------------------------------------------------------- */
 .shp-sheet {
+  /* les deux colonnes de la fiche, et l'écart entre elles : les mêmes pour l'en-tête et pour la suite */
+  --shp-sheet-cols: minmax(340px, 0.9fr) minmax(0, 1.1fr);
+  --shp-sheet-gap: 2.8vw;
   position: absolute;
   inset: 0;
   padding: 11.5vh max(5vw, calc((100vw - 1480px) / 2)) 7vh;
   overflow-y: auto;
   scroll-padding-block: 14vh 8vh;
-  /* (un voile sombre : la fiche se lit sur la grande image du jeu et la lave) */
-  background: rgba(var(--glass-rgb), 0.6);
+  /* (pas de voile : la grande image du jeu s'efface derrière elle, .has-sheet .shp-hero) */
   /* (elle s'efface en haut : en défilant, elle ne passe pas sous la barre du haut) */
   mask-image: linear-gradient(to bottom, transparent 5.5vh, #000 10.5vh);
   animation: shp-sheet-in 0.45s var(--ease-soft) backwards;
 }
 .shp-sheet::-webkit-scrollbar {
   display: none;
-}
-/* (hors d'une fenêtre, ce titre n'a plus la marge de celles-ci : il passait sur la ligne suivante) */
-.shp-sheet .shop-buy .form-section {
-  margin: 0 0 1.4vh;
 }
 @keyframes shp-sheet-in {
   from {
@@ -544,39 +666,371 @@
 .shp-sheet .shop-help {
   display: none;
 }
-.shp-sheet .shop-title {
-  font-family: var(--font-title, inherit);
-  font-size: clamp(26px, 4vh, 46px);
-  font-weight: 300;
-  letter-spacing: -0.02em;
+.shp-sheet .shop-page {
+  gap: 4.2vh;
+}
+
+/* --- L'en-tête : plus de boîte ni de 2e image de fond (la grande image de la page est déjà derrière) --- */
+.shp-sheet .shop-hero {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  overflow: visible;
+}
+.shp-sheet .shop-hero-bg {
+  display: none;
+}
+/* « Retour au magasin » : du texte seul (pas de verre dans une page), aligné sur le bord des colonnes */
+.shp-sheet .shop-back {
+  margin: 0 0 1.5vh -1.1vh;
+  padding: 0.7vh 1.4vh 0.7vh 0.7vh;
+  color: var(--muted);
+  font-size: 1.4vh;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+.shp-sheet .shop-back:is(:hover, :focus) {
+  color: var(--text);
+}
+.shp-sheet .shop-back svg {
+  width: 1.7vh;
+  height: 1.7vh;
 }
 .shp-sheet .shop-hero-main {
   grid-template-columns: minmax(280px, 30vw) minmax(0, 1fr);
-  gap: 2.4vw;
+  gap: var(--shp-sheet-gap);
+  align-items: stretch;
 }
-.shp-sheet .shop-page-cols {
-  gap: 2.6vw;
+.shp-sheet .shop-hero-image {
+  align-self: start;
+  border-radius: var(--shp-radius);
+  box-shadow: 0 1.6vh 4vh rgba(0, 0, 0, 0.4);
 }
-.shp-sheet .shop-desc {
-  font-size: 16px;
+/* Le texte de l'en-tête : le nom en haut, au niveau du haut de l'image ; le meilleur prix en bas, au niveau du bas */
+.shp-sheet .shop-hero-text {
+  gap: 1vh;
 }
-/* À la manette : l'offre choisie s'éclaire et se soulève (comme au survol), le texte de la fiche s'entoure */
+.shp-sheet .shop-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  /* (remonté un peu : le haut des lettres arrive au haut de l'image ; de la place dessous pour les jambages) */
+  margin: -0.9vh 0 0;
+  padding-bottom: 0.4vh;
+  font-family: var(--font-title, inherit);
+  font-size: clamp(28px, 4.8vh, 56px);
+  font-weight: 300;
+  letter-spacing: -0.02em;
+  line-height: 1.12;
+}
+/* Les genres : du texte discret, séparé par des points (plus de pastilles) */
+.shp-sheet .shop-genres {
+  gap: 0;
+  font-size: 1.5vh;
+  color: var(--muted);
+}
+.shp-sheet .shop-genre {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  font-size: inherit;
+}
+.shp-sheet .shop-genre + .shop-genre::before {
+  content: '·';
+  margin: 0 0.55em;
+}
+.shp-sheet .shop-hero-line {
+  gap: 0.4vh 1.2vw;
+  font-size: 1.45vh;
+}
+/* (« Déjà dans ta bibliothèque » : du texte seul avec une coche, comme sur la page) */
+.shp-sheet .shop-owned-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.8vh;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  font-size: inherit;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.shp-sheet .shop-owned-inline::before {
+  content: '';
+  width: 0.9vh;
+  height: 0.45vh;
+  margin-top: -0.3vh;
+  border: solid currentColor;
+  border-width: 0 0 2px 2px;
+  rotate: -45deg;
+}
+/* LE MEILLEUR PRIX : la réponse que le joueur cherche, donc la grande information de l'en-tête. Un petit titre,
+   puis le prix en grand, et à côté où (« chez K4G ») et ce qu'on y achète (« clé Steam »). */
+.shp-sheet .shop-best {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.7vw;
+  /* (poussé en bas de l'en-tête ; un peu plus bas encore : la ligne des chiffres arrive au bas de l'image) */
+  margin: auto 0 -1vh;
+  padding-top: 2vh;
+  font-size: 1.7vh;
+}
+.shp-sheet .shop-best-label {
+  flex-basis: 100%;
+  margin-bottom: 0.2vh;
+  font-size: 1.25vh;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.shp-sheet .shop-best-colon {
+  display: none;
+}
+.shp-sheet .shop-best strong {
+  margin-right: 0.3vw;
+  font-family: var(--font-title, inherit);
+  font-size: clamp(26px, 4.4vh, 52px);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  color: var(--text);
+}
+.shp-sheet .shop-best-kind {
+  font-size: 1.5vh;
+}
+
+/* --- Les deux colonnes : où l'acheter, puis le jeu --- */
+@media (min-width: 1101px) {
+  .shp-sheet .shop-hero-main,
+  .shp-sheet .shop-page-cols {
+    grid-template-columns: var(--shp-sheet-cols);
+    gap: var(--shp-sheet-gap);
+  }
+}
+/* « Où l'acheter » : le titre de la colonne. Dessous, chaque famille a son petit titre et sa phrase. */
+.shp-sheet .shop-buy .form-section {
+  margin: 0 0 2.4vh;
+  font-family: var(--font-title, inherit);
+  font-size: 1.9vh;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text);
+}
+.shp-sheet .shop-wait {
+  padding: 0;
+  font-size: 1.45vh;
+}
+.shp-sheet .shop-offer-group + .shop-offer-group {
+  margin-top: 3.4vh;
+}
+.shp-sheet .shop-offer-group-title {
+  margin: 0;
+  font-size: 1.2vh;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  color: var(--muted);
+}
+.shp-sheet .shop-offer-group-hint {
+  margin: 0.7vh 0 0;
+  font-size: 1.35vh;
+  line-height: 1.45;
+}
+/* Une offre : une LIGNE d'une liste (pas une boîte). Un trait fin la sépare de la précédente. Elle dépasse un peu
+   de la colonne des deux côtés : son texte reste aligné avec les titres, et la ligne choisie a de l'air autour.
+   Le nom du magasin, le prix et « Acheter » sont écrits sur la même ligne de base ; dessous, les précisions. */
+.shp-sheet .shop-offer {
+  --offer-pad: 0.8vw;
+  position: relative;
+  align-items: baseline;
+  gap: 1.2vw;
+  width: calc(100% + var(--offer-pad) * 2);
+  margin: 0 calc(var(--offer-pad) * -1);
+  padding: 1.35vh var(--offer-pad);
+  border: 0;
+  border-radius: var(--shp-radius);
+  background: none;
+  box-shadow: none;
+  transform: none;
+  transition:
+    background 0.25s var(--ease-soft),
+    box-shadow 0.25s var(--ease-soft);
+}
+.shp-sheet .shop-offer-group-title + .shop-offer,
+.shp-sheet .shop-offer-group-hint + .shop-offer {
+  margin-top: 1.3vh;
+}
+/* (le trait au-dessus de chaque ligne, et un dernier sous la dernière : de la largeur du texte) */
+.shp-sheet .shop-offer::before,
+.shp-sheet .shop-offer:last-child::after {
+  content: '';
+  position: absolute;
+  left: var(--offer-pad);
+  right: var(--offer-pad);
+  top: 0;
+  height: 1px;
+  background: var(--shp-line);
+  transition: opacity 0.25s var(--ease-soft);
+}
+.shp-sheet .shop-offer:last-child::after {
+  top: auto;
+  bottom: 0;
+}
+.shp-sheet .shop-offer:hover {
+  background: color-mix(in srgb, var(--text) 5%, transparent);
+}
+/* L'offre choisie (manette, clavier) : la ligne s'éclaire de la couleur de la palette et s'entoure d'un filet net.
+   Elle ne bouge pas (la navigation se sert de la place des lignes). Ses traits, et celui de la suivante, s'effacent. */
+.shp-sheet .shop-offer:focus-visible,
 .pad-mode .hub-page .shop-offer:focus {
-  border-color: rgba(var(--accent-rgb), 0.7);
-  background: rgba(var(--accent-rgb), 0.12);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.3);
-  transform: translateY(-2px);
+  background: rgba(var(--accent-rgb), 0.16);
+  box-shadow: inset 0 0 0 1.5px rgba(var(--accent-rgb), 0.85);
+  transform: none;
   outline: none;
 }
+.shp-sheet .shop-offer:is(:hover, :focus-visible)::before,
+.shp-sheet .shop-offer:is(:hover, :focus-visible)::after,
+.shp-sheet .shop-offer:is(:hover, :focus-visible) + .shop-offer::before,
+.pad-mode .hub-page .shop-offer:focus::before,
+.pad-mode .hub-page .shop-offer:focus::after,
+.pad-mode .hub-page .shop-offer:focus + .shop-offer::before {
+  opacity: 0;
+}
+.shp-sheet .shop-offer-store {
+  gap: 0.35vh;
+}
+.shp-sheet .shop-offer-name {
+  gap: 0.4vh 0.8vw;
+  font-size: 1.6vh;
+}
+.shp-sheet .shop-offer-kind {
+  font-size: 1.3vh;
+}
+/* Le meilleur prix : pas de boîte teintée. Une mention en petites capitales près du magasin, et son prix de la
+   couleur de la palette. */
+.shp-sheet .shop-offer-tag {
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  font-size: 1.1vh;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.shp-sheet .shop-offer-best .shop-offer-amount {
+  color: var(--accent);
+}
+/* Les prix : chiffres de même largeur, alignés à droite. Une offre en promotion range sa réduction, son ancien
+   prix et son prix dans trois colonnes, les mêmes d'une ligne à l'autre. */
+.shp-sheet .shop-offer-price {
+  gap: 0.6vw;
+  font-size: 1.35vh;
+  font-variant-numeric: tabular-nums;
+}
+.shp-sheet .shop-offer-price:has(.news-badge, .news-old-price) {
+  display: grid;
+  grid-template-columns: 3.3em 4.4em 7.4em;
+  justify-items: end;
+  align-items: baseline;
+}
+.shp-sheet .shop-offer-price .news-badge {
+  grid-column: 1;
+  font-size: 1.2vh;
+}
+.shp-sheet .shop-offer-price .news-old-price {
+  grid-column: 2;
+}
+.shp-sheet .shop-offer-total {
+  grid-column: 3;
+  gap: 0.3vh;
+}
+.shp-sheet .shop-offer-amount {
+  font-size: 1.8vh;
+}
+.shp-sheet .shop-offer-extra {
+  font-size: 1.2vh;
+}
+/* « Acheter › » : discret au repos (il est sur toutes les lignes), de la couleur de la palette sur la ligne
+   choisie. Toujours de la même largeur (« Voir › » est plus court) : les prix restent alignés. */
+.shp-sheet .shop-offer-go {
+  justify-content: flex-end;
+  min-width: 5.2em;
+  color: var(--muted);
+  font-size: 1.35vh;
+  transition: color 0.25s var(--ease-soft);
+}
+.shp-sheet .shop-offer:is(:hover, :focus-visible) .shop-offer-go,
+.pad-mode .hub-page .shop-offer:focus .shop-offer-go {
+  color: var(--accent);
+}
+.shp-sheet .shop-offer-go svg {
+  width: 1.6vh;
+  height: 1.6vh;
+}
+/* Les petites notes sous les offres */
+.shp-sheet .shop-note {
+  max-width: 68ch;
+  margin: 0.9vh 0 0;
+  font-size: 1.25vh;
+  line-height: 1.5;
+}
+/* (la première note : à l'écart de ce qui la précède, les offres ou le texte d'attente) */
+.shp-sheet :not(.shop-note) + .shop-note {
+  margin-top: 2.6vh;
+}
+
+/* --- Le jeu : description, captures, infos --- */
+.shp-sheet .shop-about {
+  gap: 2.4vh;
+  border-radius: var(--shp-radius);
+}
+/* (à la manette, on peut choisir ce texte pour le faire défiler : un filet autour, un peu à l'écart) */
+.shp-sheet .shop-about:focus-visible,
 .pad-mode .hub-page .shop-about:focus {
-  box-shadow: 0 0 0 2px rgba(var(--accent-rgb), 0.45);
+  outline: 1.5px solid rgba(var(--accent-rgb), 0.7);
+  outline-offset: 1.2vh;
+  box-shadow: none;
+}
+.shp-sheet .shop-desc {
+  /* (remonté un peu : sa première ligne est au niveau de « Où l'acheter », à gauche) */
+  margin-top: -0.3vh;
+  font-size: 1.65vh;
+  line-height: 1.55;
+}
+.shp-sheet .shop-shots {
+  gap: 0.9vh;
+}
+.shp-sheet .shop-shots img {
+  border-radius: var(--shp-radius);
+}
+.shp-sheet .shop-facts {
+  gap: 1.6vh 2vw;
+  padding-top: 2.2vh;
+  border-top: 1px solid var(--shp-line);
+}
+.shp-sheet .shop-fact dt {
+  font-size: 1.15vh;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+}
+.shp-sheet .shop-fact dd {
+  margin-top: 0.4vh;
+  font-size: 1.5vh;
+}
+.shp-sheet .gd-source {
+  margin: 0;
+  font-size: 1.25vh;
 }
 
 /* Animations réduites (réglage de Windows) */
 @media (prefers-reduced-motion: reduce) {
   .shp-row,
   .shp-track,
-  .shp-card {
+  .shp-card-image {
     transition-duration: 0.01s !important;
   }
   .shp-hero-layer,

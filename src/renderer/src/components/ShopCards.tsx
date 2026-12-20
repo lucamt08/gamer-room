@@ -5,21 +5,39 @@
 import type { ShopGame, ShopOffer } from '@shared/types'
 import { shortDate } from './NewsCards'
 
+/**
+ * Le même dessin pour tous les prix : « 20,23€ » (Steam) et « 20,23 € » (les autres magasins) s'écrivent pareil,
+ * avec une espace qui ne se coupe pas avant le signe de la monnaie (sinon deux prix voisins ne s'alignent pas).
+ */
+export function tidyPrice(text: string): string {
+  return text.replace(/(\d)\s*€/g, '$1\u00a0€')
+}
+
+/**
+ * L'ancien prix à barrer, bien écrit ; null s'il n'y en a pas ou s'il vaut zéro (certains jeux offerts arrivent avec
+ * un ancien prix « 0 » : un zéro barré ne dit rien).
+ */
+export function oldPriceLabel(text: string | null | undefined): string | null {
+  return text && /[1-9]/.test(text) ? tidyPrice(text) : null
+}
+
 /** « ≈ 14,99 € » pour un prix converti depuis une autre monnaie, sinon le prix tel quel. */
 export function priceLabel(text: string, approximate?: boolean): string {
-  return approximate && text !== 'Gratuit' ? `≈ ${text}` : text
+  const price = tidyPrice(text)
+  return approximate && price !== 'Gratuit' ? `≈ ${price}` : price
 }
 
 /** La ligne sous le nom : prix (ou date de sortie, ou « Gratuit jusqu'au… »), puis où. */
 export function PriceLine({ game }: { game: ShopGame }) {
   const now = Date.now()
+  const oldPrice = oldPriceLabel(game.originalPrice)
   // Jeu offert (Epic) : gratuit maintenant ou bientôt
   if (game.discountPercent === 100 && game.price === 'Gratuit') {
     const soon = !!game.startsAt && game.startsAt > now
     return (
       <div className="news-card-line">
         <span className={`news-badge${soon ? ' news-badge-soon' : ''}`}>{soon ? 'Bientôt' : 'Gratuit'}</span>
-        {game.originalPrice && <s className="news-old-price">{game.originalPrice}</s>}
+        {oldPrice && <s className="news-old-price">{oldPrice}</s>}
         <span className="news-when">
           {soon && game.startsAt ? `dès le ${shortDate(game.startsAt)}` : game.endsAt ? `jusqu'au ${shortDate(game.endsAt)}` : ''}
         </span>
@@ -37,7 +55,7 @@ export function PriceLine({ game }: { game: ShopGame }) {
   return (
     <div className="news-card-line">
       {game.discountPercent > 0 && <span className="news-badge">-{game.discountPercent} %</span>}
-      {game.originalPrice && <s className="news-old-price">{game.originalPrice}</s>}
+      {oldPrice && <s className="news-old-price">{oldPrice}</s>}
       {game.price && <span className="news-price">{priceLabel(game.price, game.approximate)}</span>}
       {game.store && <span className="news-when shop-card-store">{game.store}</span>}
     </div>
@@ -85,6 +103,7 @@ interface OfferProps {
 
 /** Une ligne « où l'acheter » de la fiche : le magasin, ce qu'on y achète, le prix, et « Acheter ». */
 export function ShopOfferRow({ offer, best, onBuy }: OfferProps) {
+  const oldPrice = oldPriceLabel(offer.originalPriceText)
   return (
     <button className={`shop-offer${best ? ' shop-offer-best' : ''}`} data-offer-id={offer.id} onClick={() => onBuy(offer)}>
       <span className="shop-offer-store">
@@ -100,7 +119,7 @@ export function ShopOfferRow({ offer, best, onBuy }: OfferProps) {
       </span>
       <span className="shop-offer-price">
         {offer.discountPercent > 0 && <span className="news-badge">-{offer.discountPercent} %</span>}
-        {offer.originalPriceText && <s className="news-old-price">{offer.originalPriceText}</s>}
+        {oldPrice && <s className="news-old-price">{oldPrice}</s>}
         <span className="shop-offer-total">
           <span className="shop-offer-amount">{priceLabel(offer.priceText, offer.approximate)}</span>
           {offerExtra(offer) && <span className="shop-offer-extra">{offerExtra(offer)}</span>}

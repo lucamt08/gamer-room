@@ -83,12 +83,14 @@ Le même code React affiche plusieurs fenêtres différentes :
 | --- | --- |
 | `src/main/` | Le processus principal. **Un fichier = une responsabilité** (chaque fichier commence par un commentaire qui dit son rôle) |
 | `src/main/social/` | Amis et partie vocale : identité, liste d'amis, messages par Nostr, fenêtre cachée de la voix |
+| `src/main/carnet/` | Le [carnet de jeux](./fonctionnalites/carnet.md) : nos notes et nos avis, la copie du carnet de chaque ami |
+| `src/main/clips/` | Les [clips](./fonctionnalites/clips.md) : la fenêtre cachée qui filme la partie (`#clips`), et les clips rangés sur le PC |
 | `src/main/pcGames/` | Les launchers autres que Steam : trouver leurs jeux, les lancer, suivre leurs installations |
 | `src/main/shop/` | Le Magasin : listes de jeux à acheter, fiche d'un jeu et ses prix (Steam, GOG, DLCompare, Instant Gaming, CheapShark) |
 | `src/main/windowManager.ts` | **Tout** le code qui parle à Windows (fenêtres, processus, manettes, barre des tâches) |
 | `src/preload/` | Le pont : `index.ts` (les fonctions de `window.api`) et `index.d.ts` (leurs types, pour l'interface) |
 | `src/renderer/index.html` | La page HTML de départ de l'interface |
-| `src/renderer/src/main.tsx` | Le point d'entrée React : affiche le hub, le rideau (`#curtain`) ou le menu en jeu (`#overlay`) selon l'adresse |
+| `src/renderer/src/main.tsx` | Le point d'entrée React : affiche le hub, le rideau (`#curtain`), le menu en jeu (`#overlay`), l'enregistreur des clips (`#clips`)… selon l'adresse |
 | `src/renderer/src/App.tsx` | Le hub : l'étagère, le bouton Menu du haut, toutes les fenêtres (Modifier, Paramètres…) |
 | `src/renderer/src/components/` | Les morceaux d'interface. `Modal.tsx` = le cadre commun de toutes les fenêtres |
 | `src/renderer/src/input/` | Clavier, manette, molette, glisser |
@@ -112,6 +114,8 @@ Pas de base de données : de simples fichiers dans le dossier de l'appli sur cha
 | `square-covers.json` | Quelle jaquette carrée va avec quel jeu (DA Pop, `squareCover.ts`) |
 | `carnet.json` | Le [carnet de jeux](./fonctionnalites/carnet.md) : notes, avis, journal, jeux de chevet |
 | `carnet-amis.json` | La copie du carnet de chaque ami (reçue par les messages chiffrés des amis) |
+| `clips/` | Les [clips](./fonctionnalites/clips.md) : une vidéo `.webm` et une image `.jpg` par clip |
+| `clips.json` | La liste des clips (quel jeu, quand, quel passage de la vidéo jouer) |
 | `game-info/` | Les fiches de jeux gardées 7 jours (Steam, Wikipédia) |
 | `lecteur-web/` | Le profil du navigateur à part de Spotify et Apple Music sur le web (leur connexion, [Musique et vocal](./fonctionnalites/musique-et-vocal.md)) : ⚠️ jamais dans Git |
 | `spotify-auth.json` | Connexion à l'API Spotify, chiffrée par Windows (seulement si l'appli Gamer Room est inscrite chez Spotify) |

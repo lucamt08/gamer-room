@@ -128,7 +128,8 @@ dessous dès qu'on s'arrête dessus ; A y entre. Sert à garder des rangées cou
 
 ### Avant-lancement
 Ce qui s'affiche quand on appuie sur A (ou `Entrée`) sur un jeu de l'étagère : la boîte du jeu se décale, ses infos
-descendent d'en haut à côté d'elle, et un 2e A lance le jeu. Évite de lancer un jeu par erreur. Voir
+descendent d'en haut à côté d'elle, et un 2e A lance le jeu. Évite de lancer un jeu par erreur. Pendant une partie,
+c'est aussi l'écran sur lequel le hub revient (appui court sur le bouton Xbox / PS), avec « Reprendre le jeu ». Voir
 [L'avant-lancement](./fonctionnalites/avant-lancement.md).
 *Code : [LaunchStage.tsx](../src/renderer/src/components/LaunchStage.tsx)*
 
@@ -136,6 +137,32 @@ descendent d'en haut à côté d'elle, et un 2e A lance le jeu. Évite de lancer
 L'endroit de Gamer Room où l'on note ses jeux (de ½ à 5 étoiles), écrit ses avis et tient le journal de ce qu'on a
 joué, un peu comme Letterboxd pour les films. Les amis voient le carnet des uns des autres. Voir
 [Carnet de jeux](./fonctionnalites/carnet.md). *Code : [carnet/](../src/renderer/src/carnet/CarnetPanel.tsx)*
+
+### Clip
+Un petit film des **30 dernières secondes** d'une partie, enregistré depuis le menu en jeu. Il reste sur le PC ;
+on peut le **publier** dans son carnet. Voir [Les clips](./fonctionnalites/clips.md).
+*Code : [clips.ts](../src/main/clips/clips.ts), [clipRecorder.ts](../src/renderer/src/clips/clipRecorder.ts)*
+
+### Fil (du carnet)
+Le premier onglet du carnet : ce que les amis ont noté, écrit ou publié, et nos propres clips, du plus récent au plus
+ancien. Voir [Carnet de jeux](./fonctionnalites/carnet.md). *Code : [feed.ts](../src/renderer/src/carnet/feed.ts)*
+
+### Publication (du carnet)
+Un clip qu'on a choisi de montrer à ses amis, avec quelques mots. Les amis en reçoivent l'**image** et le texte,
+jamais la vidéo (trop lourde pour les messages des amis). Voir [Les clips](./fonctionnalites/clips.md).
+
+### Série (du carnet)
+Le nombre de semaines d'affilée où l'on a écrit quelque chose dans son carnet (une note, un avis, un clip publié).
+Affichée sous notre carte, dans la page du Carnet. Voir [Carnet de jeux](./fonctionnalites/carnet.md).
+
+### Fond des pages
+La surface sombre et nette sur laquelle sont posés le Carnet et le Magasin dans la DA principale. Elle ne glisse pas
+avec les pages : elle arrive et repart en fondu. Voir [Les pages du hub](./fonctionnalites/pages-du-hub.md).
+
+### Numéro de programme (pid)
+Le numéro que Windows donne à chaque programme qui tourne. Gamer Room suit ceux du jeu pour savoir quand la partie
+est finie. Piège : Windows **redonne** le numéro d'un programme fermé à un autre programme. Voir
+[Lancement d'un jeu](./fonctionnalites/lancement-d-un-jeu.md#fermer-le-jeu).
 
 ### Jeux de chevet
 Les 4 jeux qu'on met en avant en haut de son profil du carnet (ses préférés). Un coup de cœur y va tout seul s'il

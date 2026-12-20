@@ -6,7 +6,12 @@
    seulement pour les reflets et les ombres, comme les étages (floors.css).
    Mouvement : seulement `translate`, `transform` et `opacity` (la carte graphique les anime seule), avec les courbes
    « ressort » des étages (--floor-ease…, définies sur .app dans floors.css). Pas de flou (backdrop-filter) dans une
-   page : elle couvre tout l'écran, par-dessus la lave. */
+   page : elle couvre tout l'écran.
+   Fond : le fond animé du hub, NET (choix d'Isaac) : il ne bouge pas, seul le contenu des pages glisse dessus. Jamais
+   de voile ni de grande surface sombre ou teintée dans une page (ni ombre en dégradé sur toute sa largeur) : elle
+   glisserait avec la page, et son bord dessinerait une bande verticale qui traverse l'écran. Un dégradé pour effacer
+   un bord se fait avec un MASQUE (mask-image) sur ce qu'on efface : il ne pose aucune couleur, donc aucun bord.
+   Le texte se lit sur le fond animé grâce à une ombre portée douce (--page-text-shadow, plus bas). */
 
 .app {
   /* La page affichée : -1 (Carnet), 0 (Jeux), 1 (Magasin). Posée par App.tsx. */
@@ -90,6 +95,18 @@
   font-family: inherit;
   font-size: 10px;
   white-space: nowrap;
+}
+
+/* ---------------------------------------------------------------------------------------------------------------
+   Lire sur le fond animé : pas de voile, mais une ombre portée douce sous tout le texte des pages (elle se transmet
+   aux enfants). Sur une onde claire, les lettres gardent un contour sombre ; sur le fond sombre, elle ne se voit pas.
+   (Sur un bouton plein, son texte sombre la cache : rien à enlever.)
+   --------------------------------------------------------------------------------------------------------------- */
+.hub-page {
+  --page-text-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.7),
+    0 0 14px rgba(0, 0, 0, 0.45);
+  text-shadow: var(--page-text-shadow);
 }
 
 /* ---------------------------------------------------------------------------------------------------------------
@@ -257,4 +274,16 @@ html.window-open .hub-page {
   .app {
     --page-ms: 0.01s;
   }
+}
+
+/* « Carnet » : un point de la couleur de la palette quand il y a du nouveau dans le fil (PageTabs.tsx) */
+.page-tab-dot {
+  position: absolute;
+  top: 4px;
+  right: -9px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 8px rgba(var(--accent-rgb), 0.9);
 }

@@ -106,6 +106,13 @@ interface Session {
   knownPids: Set<number>
   /** Les pids du vrai jeu (propriétaire de la fenêtre du jeu + ses enfants). */
   gamePids: Set<number>
+  /**
+   * Heure de démarrage de chaque programme noté dans knownPids / gamePids : elle dit si un numéro (pid) désigne
+   * toujours LE MÊME programme. Windows redonne les numéros des programmes fermés (voir dropReusedPids).
+   */
+  pidBorn: Map<number, number | null>
+  /** Le programme qu'on a lancé (rootPid) est fermé : son numéro ne sert plus à chercher ses enfants. */
+  rootGone: boolean
   /** La fenêtre du jeu, une fois trouvée. */
   gameWindow: wm.Hwnd | null
   /** La dernière fenêtre de launcher mise au premier plan. */
@@ -566,6 +573,8 @@ function startGame(gameToLaunch: Game, cancelled: () => boolean = () => false): 
         rootPid: pid,
         knownPids: new Set([pid]),
         gamePids: new Set(),
+        pidBorn: new Map(),
+        rootGone: false,
         gameWindow: null,
         launcherWindow: null,
         waitingCandidate: null,
@@ -641,6 +650,7 @@ function fallbackToLauncher(s: Session): void {
   child.once('spawn', () => {
     if (session !== s) return
     s.rootPid = child.pid!
+    s.rootGone = false
     s.knownPids.add(child.pid!)
     s.phase = 'starting'
     sendState(s, { game: s.game, message: 'Ce jeu a besoin de son launcher : ouverture du launcher' })
@@ -1543,6 +1553,63 @@ function startWindowSearch(s: Session): void {
 }
 
 /**
+ * Windows REDONNE les numéros (pid) des programmes fermés. Un programme sans rapport qui reçoit le numéro d'un
+ * ancien programme du jeu faisait croire que le jeu tournait encore : après « Quitter le jeu », « Retour à Gamer
+ * Room… » restait affiché sans fin (Zelda, 19/12/2026 : un Chrome avait repris le numéro d'un programme du jeu).
+ * On note donc l'heure de démarrage de chaque programme suivi : même numéro mais autre heure = autre programme,
+ * on l'oublie. À appeler AVANT de chercher les nouveaux enfants (sinon ceux de l'intrus seraient pris pour le jeu).
+ */
+function dropReusedPids(s: Session, processes: Map<number, wm.ProcessInfo>): void {
+  for (const pid of new Set([...s.knownPids, ...s.gamePids])) {
+    if (!processes.has(pid)) continue // (fermé : voir dropClosedPids)
+    const born = wm.getProcessStartTime(pid)
+    const known = s.pidBorn.get(pid)
+    if (known === undefined) s.pidBorn.set(pid, born)
+    else if (known !== null && born !== null && Math.abs(born - known) > 1) {
+      console.log(`[launcher] Le numéro ${pid} d'un programme du jeu a été repris par un autre programme (${processes.get(pid)?.exeName}) : on l'oublie`)
+      forgetPid(s, pid)
+    }
+  }
+}
+
+/**
+ * Oublie les programmes suivis qui sont fermés : leur numéro pourra resservir à n'importe quel programme. À appeler
+ * APRÈS avoir cherché les nouveaux enfants : ceux d'un programme qui vient de se fermer gardent son numéro comme
+ * « parent », c'est le dernier moment pour les trouver.
+ */
+function dropClosedPids(s: Session, processes: Map<number, wm.ProcessInfo>): void {
+  for (const pid of new Set([...s.knownPids, ...s.gamePids])) if (!processes.has(pid)) forgetPid(s, pid)
+}
+
+function forgetPid(s: Session, pid: number): void {
+  s.knownPids.delete(pid)
+  s.gamePids.delete(pid)
+  s.pidBorn.delete(pid)
+  s.paths.delete(pid)
+  if (pid === s.rootPid) s.rootGone = true
+}
+
+/** Un programme du jeu montre-t-il une fenêtre (une autre que celle qu'on suivait : question, nouvelle fenêtre du jeu…) ? */
+function gameShowsWindow(s: Session): boolean {
+  const ours = (pid: number): boolean => s.gamePids.has(pid) || (!isSlowStart(s.game) && s.knownPids.has(pid))
+  return wm.listAppWindows(true).some((w) => w.pid !== process.pid && ours(w.pid))
+}
+
+/**
+ * Fenêtre du jeu fermée, mais un de ses programmes tourne encore SANS rien montrer (envoi d'un rapport d'erreur,
+ * service en arrière-plan…) : on ne l'attend pas plus longtemps que ça avant de revenir au hub. Sans limite,
+ * « Retour à Gamer Room… » pouvait rester affiché indéfiniment. Plus court après « Quitter le jeu » (le joueur l'a
+ * demandé) que pour un jeu qui ferme sa fenêtre tout seul (il en rouvre parfois une autre : changement de mode
+ * d'affichage, redémarrage). Encore plus long si la fenêtre s'est fermée dans les premières secondes du jeu (elle
+ * était encore surveillée, `searchDone` faux) : c'est là qu'un jeu change le plus souvent de fenêtre. Avant, on
+ * attendait dans ce cas la fin de la recherche, soit 5 minutes pour un jeu de magasin.
+ * Ces programmes ne sont PAS fermés de force : on arrête seulement de les attendre.
+ */
+const LEFTOVER_WAIT_AFTER_QUIT = 3_000
+const LEFTOVER_WAIT = 15_000
+const LEFTOVER_WAIT_EARLY = 30_000
+
+/**
  * Vérifie chaque seconde si le jeu tourne encore.
  *  - Fenêtre du jeu trouvée : le jeu est "fermé" quand sa fenêtre et ses processus ont disparu
  *    (un launcher resté ouvert, ou Steam, ne compte pas).
@@ -1553,14 +1620,22 @@ function startWindowSearch(s: Session): void {
 function startProcessWatch(s: Session): void {
   let deadChecks = 0
   let closingChecks = 0
+  /** Depuis quand la fenêtre du jeu est fermée alors qu'un de ses programmes tourne encore sans rien montrer (0 = non). */
+  let leftoverSince = 0
 
   const timer = setInterval(() => {
     if (session !== s) return clearInterval(timer)
 
     const processes = wm.snapshotProcesses()
-    // On ajoute les nouveaux descendants du processus lancé, et ceux du jeu
-    if (!launchedByStore(s.game)) for (const pid of wm.getProcessTree(s.rootPid, processes, launchTime(s))) s.knownPids.add(pid)
+    dropReusedPids(s, processes)
+    // On ajoute les nouveaux descendants du processus lancé, et ceux du jeu. (Programme lancé déjà fermé : son numéro
+    // a pu être redonné, on ne cherche plus « ses » enfants ; ceux qu'il avait sont suivis, et leurs enfants avec.)
+    if (!launchedByStore(s.game)) {
+      const roots = s.rootGone ? new Set(s.knownPids) : new Set([s.rootPid, ...s.knownPids])
+      for (const root of roots) for (const pid of wm.getProcessTree(root, processes, launchTime(s))) s.knownPids.add(pid)
+    }
     for (const pid of [...s.gamePids]) for (const child of wm.getProcessTree(pid, processes, launchTime(s))) s.gamePids.add(child)
+    dropClosedPids(s, processes)
 
     // Le jeu n'est pas encore là : une fenêtre attend-elle le joueur ? (filet de sécurité)
     if (!s.gameWindow && s.phase !== 'playing') {
@@ -1587,6 +1662,26 @@ function startProcessWatch(s: Session): void {
     } else {
       // (ou un programme du dossier du jeu : le .exe lancé s'est fermé pour se faire relancer par son magasin)
       alive = [...s.knownPids].some((pid) => processes.has(pid)) || gameProcessStarted(s)
+    }
+
+    // Fenêtre du jeu fermée, programmes du jeu encore là mais qui ne montrent rien : attente limitée (LEFTOVER_WAIT).
+    // Le compte part de la fermeture de la fenêtre ; seule la limite change (voir LEFTOVER_WAIT_EARLY).
+    const windowGone = !!s.gameWindow && !wm.windowExists(s.gameWindow)
+    if (alive && windowGone && !gameShowsWindow(s)) {
+      leftoverSince ||= Date.now()
+      const waited = Date.now() - leftoverSince
+      const limit = s.phase === 'closing' ? LEFTOVER_WAIT_AFTER_QUIT : s.searchDone ? LEFTOVER_WAIT : LEFTOVER_WAIT_EARLY
+      if (waited >= limit) {
+        const left = [...new Set([...s.gamePids, ...s.knownPids])].filter((pid) => processes.has(pid))
+        console.log(
+          `[launcher] Fenêtre du jeu fermée depuis ${Math.round(waited / 1000)} s, programmes encore ouverts en arrière-plan : ` +
+            `${left.map((pid) => `${processes.get(pid)?.exeName} (${pid})`).join(', ') || 'aucun'} : on ne les attend plus`
+        )
+        alive = false
+        deadChecks = Math.max(deadChecks, 1) // (la partie se termine à cette vérification, voir plus bas)
+      }
+    } else {
+      leftoverSince = 0
     }
 
     deadChecks = alive ? 0 : deadChecks + 1

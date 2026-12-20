@@ -246,6 +246,9 @@ terminent tous avant l'heure du noir.
 - Pour mettre le rideau « toujours au-dessus », on passe par Windows directement (`wm.setTopmost`), **pas** par
   `setAlwaysOnTop` d'Electron : celui-ci faisait apparaître toutes les fenêtres du PC une seconde.
 - Le « Retour à Gamer Room… » du hub (dans `App.tsx`) est **identique** à celui du rideau : le fondu ne se voit pas.
+- **« Retour à Gamer Room… » ne doit jamais rester affiché sans fin** : il attend que la partie soit finie, donc que
+  Gamer Room ait compris que le jeu est fermé. Le 19/12/2026 il ne le comprenait pas (un autre programme avait repris
+  le numéro d'un programme du jeu) : voir [Lancement d'un jeu](./lancement-d-un-jeu.md#fermer-le-jeu).
 - **Un flash d'une seule image** au retour d'une partie : dans `CurtainApp.tsx`, le fondu « depuis le noir » était
   décidé dans un `useEffect`, qui passe **après** le dessin. Une image partait donc à l'écran avec « Retour à Gamer
   Room… » en pleine lumière, puis l'écran redevenait noir pour son fondu. `useLayoutEffect` passe **avant** le

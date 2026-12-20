@@ -24,6 +24,8 @@
 //                                  (le robot n'a pas de manette : il fait comme si on avait appuyé)
 //   POST /gyro     { droite, haut } → comme si la manette PlayStation avait tourné de ces degrés (pointeur du clavier
 //                                  virtuel du hub, input/useGyroPointer.ts ; seulement s'il est ouvert)
+//   POST /clips    { filmer } / { geler } / { reprendre } / { enregistrer: "nom du jeu" } → les clips sans vrai jeu :
+//                                  filme l'écran principal, gèle comme à l'ouverture du menu en jeu, enregistre
 //   POST /panneau  { titre, exe, args, reste } → ouvre le panneau sur ce programme, comme le menu « Musique »
 //                                  (`reste` : le panneau attend la fenêtre suivante, comme pour une installation)
 
@@ -39,6 +41,8 @@ import { closePanelKeyboard, describePanelKeyboard, openPanelKeyboard, testPanel
 import { openPanelMail, setMailOpenerForTests } from './panelMail'
 import { getSettings, saveSettings } from './settings'
 import { getPlayingGame, isGameRunning } from './gameLauncher'
+import { clipStatus, freezeClips, resumeClips, saveClip, startClipsForTests } from './clips/clips'
+import { clipAdded } from './carnet/carnet'
 import { getGame, updateGame } from './library'
 import { isInside, samePath } from './launchLearning'
 import * as wm from './windowManager'
@@ -136,6 +140,30 @@ export function startTestBridge(guide: GuideHandlers): void {
           } catch (error) {
             reply(500, { erreur: String(error) })
           }
+        })
+        return
+      }
+      if (request.method === 'POST' && request.url === '/clips') {
+        let body = ''
+        request.on('data', (chunk) => (body += chunk))
+        request.on('end', () => {
+          void (async () => {
+            try {
+              const order = JSON.parse(body) as { filmer?: boolean; geler?: boolean; reprendre?: boolean; enregistrer?: string }
+              if (order.filmer) startClipsForTests()
+              if (order.geler) freezeClips()
+              if (order.reprendre) resumeClips()
+              let clip: unknown = null
+              if (order.enregistrer) {
+                const saved = await saveClip({ name: order.enregistrer })
+                if (saved) clipAdded()
+                clip = saved ? { ...saved.clip, secondes: saved.seconds } : null
+              }
+              reply(200, { ok: true, etat: clipStatus(), clip })
+            } catch (error) {
+              reply(500, { erreur: String(error) })
+            }
+          })()
         })
         return
       }

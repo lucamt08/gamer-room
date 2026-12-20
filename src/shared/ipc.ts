@@ -187,6 +187,16 @@ export const IPC = {
   carnetCheer: 'carnet:cheer', // « J'aime » l'avis d'un ami
   carnetShare: 'carnet:share', // partager (ou non) notre carnet avec nos amis
   carnetFeedSeen: 'carnet:feed-seen', // on vient de regarder le fil des amis
+  carnetPublishClip: 'carnet:publish-clip', // publier un clip dans notre carnet (avec quelques mots)
+  carnetCaption: 'carnet:caption', // changer les quelques mots d'une publication
+  carnetUnpublish: 'carnet:unpublish', // retirer une publication (le clip reste sur le PC)
+  // Clips : les 30 dernières secondes d'une partie (main/clips/)
+  clipCommand: 'clip:command', // main → fenêtre cachée qui filme
+  clipEvent: 'clip:event', // fenêtre cachée qui filme → main
+  clipStatus: 'clip:status', // menu en jeu : où en est l'enregistrement ?
+  clipEnable: 'clip:enable', // allumer / couper les clips
+  clipSave: 'clip:save', // menu en jeu : enregistrer les 30 dernières secondes
+  clipRemove: 'clip:remove', // effacer un clip (et sa publication)
 
   getVersion: 'app:version'
 } as const

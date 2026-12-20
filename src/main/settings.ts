@@ -36,6 +36,7 @@ export const DEFAULT_SETTINGS: Settings = {
   palette: 'braise', // couleurs de l'interface et de la lampe à lave (voir shared/palettes.ts)
   backgroundMotion: 'normal', // lampe à lave : 'normal', 'slow' (ralenti) ou 'still' (fixe)
   filmGrain: true, // DA d'origine : grain léger et coins assombris par-dessus la lave et l'étagère
+  clips: false, // clips des 30 dernières secondes : coupé tant que le joueur ne l'allume pas (menu en jeu, Paramètres)
   homeStyle: 'classic', // style du hub : 'classic' (DA d'origine), 'console', 'cinema' ou 'pop' (DA de test)
   homeAmbience: true, // DA « Cinéma » : nappe d'ambiance très douce sur l'accueil
   classicBackground: DEFAULT_CLASSIC_BACKGROUND, // fond animé de la DA principale (liste : shared/backgrounds.ts)

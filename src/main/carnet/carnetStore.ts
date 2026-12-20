@@ -4,18 +4,22 @@
 //  - le JOURNAL : une ligne par jour et par jeu, écrite toute seule quand on change une fiche (« Terminé ★★★★ ») ;
 //  - nos 4 JEUX DE CHEVET (en haut du profil) ;
 //  - les avis d'amis qu'on a aimés (« J'aime ») ;
+//  - nos PUBLICATIONS : les clips qu'on a choisi de montrer (la vidéo, elle, est dans clips/clipStore.ts) ;
 //  - « je partage mon carnet avec mes amis » (oui par défaut) et quand on a regardé leur fil pour la dernière fois.
 
 import { randomUUID } from 'node:crypto'
 import { readJson, writeJson } from '../jsonStore'
 import {
   MAX_FAVORITES,
+  MAX_SHARED_POSTS,
   isEmptyEntry,
   ratingNumber,
   sanitizeEntry,
+  sanitizePost,
   statusLabel,
   type CarnetEntry,
   type CarnetEntryInput,
+  type CarnetPost,
   type Cheer,
   type DiaryItem,
   type PublicCarnet
@@ -25,12 +29,15 @@ const FILE = 'carnet.json'
 /** Garde-fous : au plus tant de lignes de journal et de « J'aime » gardés (les plus anciens partent). */
 const MAX_DIARY = 2000
 const MAX_CHEERS = 2000
+const MAX_POSTS = 200
 
 interface StoredCarnet {
   entries: CarnetEntry[]
   diary: DiaryItem[]
   favorites: string[]
   cheers: Cheer[]
+  /** Nos publications, les plus récentes d'abord. */
+  posts: CarnetPost[]
   share: boolean
   feedSeenAt: number
   /** Dernier changement de ce qu'on partage (nos amis redemandent notre carnet quand il change). */
@@ -50,6 +57,7 @@ function load(): StoredCarnet {
     diary: Array.isArray(read.diary) ? read.diary.filter((d) => d && typeof d.key === 'string' && typeof d.at === 'number') : [],
     favorites: Array.isArray(read.favorites) ? read.favorites.filter((f) => typeof f === 'string').slice(0, MAX_FAVORITES) : [],
     cheers: Array.isArray(read.cheers) ? read.cheers.filter((c) => c && typeof c.owner === 'string' && typeof c.key === 'string') : [],
+    posts: (Array.isArray(read.posts) ? read.posts : []).map((p) => sanitizePost(p)).filter((p): p is CarnetPost => !!p),
     share: read.share !== false,
     feedSeenAt: typeof read.feedSeenAt === 'number' ? read.feedSeenAt : 0,
     version: typeof read.version === 'number' ? read.version : 0
@@ -100,7 +108,45 @@ export function getVersion(): number {
 /** Ce que nos amis reçoivent de nous. */
 export function publicCarnet(): PublicCarnet {
   const store = load()
-  return { entries: store.entries, favorites: store.favorites, cheers: store.cheers }
+  return { entries: store.entries, favorites: store.favorites, cheers: store.cheers, posts: store.posts.slice(0, MAX_SHARED_POSTS) }
+}
+
+// ---------- Publications (clips) ----------
+
+export function listPosts(): CarnetPost[] {
+  return load().posts
+}
+
+export function getPost(id: string): CarnetPost | undefined {
+  return load().posts.find((p) => p.id === id)
+}
+
+/** Publie (ou republie) : la publication passe en tête, et le journal en garde une ligne. */
+export function addPost(raw: CarnetPost): CarnetPost | null {
+  const post = sanitizePost(raw)
+  if (!post) return null
+  const store = load()
+  store.posts = [post, ...store.posts.filter((p) => p.id !== post.id)].slice(0, MAX_POSTS)
+  writeDiary({ key: post.key, name: post.name, steamAppId: post.steamAppId, rating: getEntry(post.key)?.rating ?? null, liked: false }, 'Clip publié')
+  save(true)
+  return post
+}
+
+export function setPostCaption(id: string, caption: string): void {
+  const store = load()
+  const index = store.posts.findIndex((p) => p.id === id)
+  if (index < 0) return
+  const next = sanitizePost({ ...store.posts[index], caption })
+  if (!next) return
+  store.posts[index] = next
+  save(true)
+}
+
+export function removePost(id: string): void {
+  const store = load()
+  if (!store.posts.some((p) => p.id === id)) return
+  store.posts = store.posts.filter((p) => p.id !== id)
+  save(true)
 }
 
 /** Ce qui a changé entre l'ancienne fiche et la nouvelle, en quelques mots, pour le journal (null : rien d'important). */
@@ -116,7 +162,7 @@ function diaryWhat(before: CarnetEntry | undefined, after: CarnetEntry): string 
 }
 
 /** Écrit (ou met à jour) la ligne du journal du jour pour ce jeu. */
-function writeDiary(entry: CarnetEntry, what: string): void {
+function writeDiary(entry: Pick<CarnetEntry, 'key' | 'name' | 'steamAppId' | 'rating' | 'liked'>, what: string): void {
   const store = load()
   const today = new Date().toDateString()
   const existing = store.diary.find((d) => d.key === entry.key && new Date(d.at).toDateString() === today)
@@ -128,6 +174,7 @@ function writeDiary(entry: CarnetEntry, what: string): void {
     at: Date.now(),
     // (le même jour, « Terminé » reste même si on retouche la note juste après)
     what: existing && /Terminé|Fini|Abandonné|Commencé/.test(existing.what) && !/Terminé|Fini|Abandonné|Commencé/.test(what) ? existing.what : what,
+    // (un clip publié le jour où l'on a déjà noté le jeu : la ligne garde la note)
     rating: entry.rating,
     liked: entry.liked
   }

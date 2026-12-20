@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { moodLabel, type CarnetCard, type CarnetEntry, type FriendCarnetView } from '@shared/carnet'
 import { Avatar, GameCover, Heart, Stars } from './Stars'
-import { hoursText, relativeDay } from './carnetView'
+import { hoursText, relativeTime } from './carnetView'
 
 interface Props {
   friend: FriendCarnetView
@@ -55,7 +55,7 @@ export default function FeedCard({ friend, card, mine, fresh, compact, onCheer, 
             {card.status === 'completed' && ' à 100 %'}
           </span>
           {fresh && <span className="cn-new">Nouveau</span>}
-          <span className="cn-when">{relativeDay(card.updatedAt)}</span>
+          <span className="cn-when">{relativeTime(card.updatedAt)}</span>
         </p>
         <p className="cn-feed-rating">
           <Stars rating={card.rating} size={17} />
@@ -85,12 +85,11 @@ export default function FeedCard({ friend, card, mine, fresh, compact, onCheer, 
             <p className="cn-feed-review">{card.review}</p>
           ))}
         <div className="cn-feed-actions">
-          {card.review && (
-            <button className={`cn-cheer${cheers?.mine ? ' is-on' : ''}`} aria-pressed={!!cheers?.mine} onClick={onCheer}>
-              <Heart filled={!!cheers?.mine} size={15} />
-              J'aime{cheers?.count ? ` · ${cheers.count}` : ''}
-            </button>
-          )}
+          {/* (on peut aimer une simple note aussi : un geste, et l'ami le voit dans son fil) */}
+          <button className={`cn-cheer${cheers?.mine ? ' is-on' : ''}`} aria-pressed={!!cheers?.mine} onClick={onCheer}>
+            <Heart filled={!!cheers?.mine} size={15} />
+            J'aime{cheers?.count ? ` · ${cheers.count}` : ''}
+          </button>
           {!mine && (
             <button className="cn-cheer" onClick={onAddToPile}>
               + À jouer

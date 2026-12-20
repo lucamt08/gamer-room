@@ -163,7 +163,8 @@ seule fois.
   faisait clignoter tout l'écran (voir la [fiche 0039](../decisions/0039-fond-du-hub-en-retrait.md)). Le fond animé,
   lui, ne se met **jamais** en retrait : il n'a pas d'image qui change, il prenait du recul pour rien (choix d'Isaac).
 - La lave n'est mise en pause qu'**une fois le fondu de l'image fini**, et elle repart **dès** que l'image commence
-  à s'effacer : sinon on verrait une lave figée.
+  à s'effacer : sinon on verrait une lave figée. Même règle sous le **fond des pages** (Carnet et Magasin, voir
+  [Les pages du hub](./pages-du-hub.md)) : en pause une fois qu'il la cache, repartie avant qu'il s'efface.
 - Une fenêtre d'essai qui n'a pas la main (pilotée par le protocole DevTools) a sa lave en pause : c'est voulu (le hub
   ne dessine que s'il est devant). Pour une photo, émuler le focus (`Emulation.setFocusEmulationEnabled`).
 - ⚠️ **Le point autour duquel le carrousel rapetisse** (`transform-origin` de `.shelf-scroll`, `carouselPlaces.css`)

@@ -2,7 +2,8 @@
 
 **Mots-clés :** bouton Guide, bouton PS, bouton maison, home, appui court, appui long, menu en jeu, overlay,
 Reprendre le jeu, Quitter le jeu, Remettre en plein écran, pause, jeu figé, Xbox Game Bar, overlay Steam,
-Steam Input, DualSense, XInput, HID, priorité de la manette
+Steam Input, DualSense, XInput, HID, priorité de la manette, clip des 30 dernières secondes, avant-lancement en
+partie, Partie en cours, Retour à Gamer Room figé
 
 **Fichiers :**
 [guideButton.ts](../../src/main/guideButton.ts) ·
@@ -25,9 +26,16 @@ Le bouton « maison » de la manette (logo Xbox ou PS) est surveillé en permane
 | Situation | Appui court | Appui long (0,6 s) |
 | --- | --- | --- |
 | Gamer Room fermée (icône près de l'horloge) ou derrière | Le hub s'ouvre en plein écran | Le **menu du son** (voir plus bas), sans jeu |
-| En jeu | Le hub apparaît, avec **« Reprendre le jeu »** | Le **menu en jeu** sur le côté droit |
+| En jeu | Le hub apparaît sur l'**avant-lancement du jeu en cours**, avec **« Reprendre le jeu »** déjà choisi | Le **menu en jeu** sur le côté droit |
 
-Le menu en jeu : **Reprendre le jeu**, **Remettre en plein écran**, **Volume** (une jauge : gauche / droite) et
+**Appui court en jeu** (DA principale) : on retombe **à chaque fois** sur l'[avant-lancement](./avant-lancement.md)
+du jeu en cours (sa boîte à gauche, « Partie en cours », et les boutons **Reprendre le jeu**, Infos, Retour). Un
+appui sur A reprend la partie. « Retour » le referme pour se promener dans le hub ; valider sur le jeu en cours dans
+le carrousel le rouvre, et Retour sur le carrousel ramène directement au jeu
+([décision 0045](../decisions/0045-avant-lancement-pendant-la-partie.md)).
+
+Le menu en jeu : **Reprendre le jeu**, **Clip des 30 dernières secondes** (voir [Les clips](./clips.md)),
+**Remettre en plein écran**, **Volume** (une jauge : gauche / droite) et
 **Sortie du son** (casque, enceintes… voir [Son](./sortie-du-son.md)), **Quitter le jeu**. Le jeu est assombri à gauche
 et **figé** pendant que le menu est ouvert. Le menu suit l'[apparence](./apparence.md) du hub : un panneau de
 **verre** flottant (il floute l'image du jeu derrière lui), des icônes dans des bulles, et le choix sélectionné mis en
@@ -81,6 +89,13 @@ cartes), mais **seulement une fois passé derrière le hub** (voir « Un jeu fig
 passe au noir absolu, le rideau prend la suite sur ce noir et le jeu repart (voir
 [le rideau](./rideau.md#reprendre-le-jeu-aussi-sur-du-noir-en-plus-court)).
 
+**Ce que le hub montre en revenant** (DA principale, `App.tsx`) : l'avant-lancement du jeu en cours, à chaque fois
+(`openStageInGame`). Les cartes sont encore « parties » quand il s'installe : la boîte du jeu revient donc **d'un
+seul trajet** à sa place de l'avant-lancement, sans repasser par le carrousel (`raiseStage`, voir
+[L'avant-lancement](./avant-lancement.md#pendant-une-partie)). Cet écran **répond** tant que le hub est à l'écran
+(`stageLive`) ; avant le 19/12/2026, il restait affiché en mode « le jeu se lance », donc sourd à la manette et au
+clavier : Isaac est resté bloqué devant.
+
 Le hub arrive avec la lave **embrasée** du rideau (aux couleurs du jeu), la garde 0,35 s (le temps que le rideau se
 lève : on ne voit pas le passage), puis elle reprend ses couleurs et sa taille en ~1,5 s
 (`BURST_MS` dans `LavaBackground.tsx`, `calming` dans `LavaRenderer.ts`). Avant, elle restait embrasée 1,5 s puis se
@@ -91,6 +106,8 @@ calmait lentement : ça traînait ~4 s.
 - C'est une **2e fenêtre** Electron, transparente, sans bordure, « toujours au-dessus », qui couvre l'écran du jeu.
 - Elle charge la même interface que le hub, avec `#overlay` à la fin de l'adresse ([GameOverlay.tsx](../../src/renderer/src/components/GameOverlay.tsx)).
 - Créée une seule fois puis gardée cachée : la réafficher est instantané.
+- **Les clips s'arrêtent de filmer** dès que le menu s'ouvre (`freezeClips`), et reprennent quand il se referme : un
+  clip finit juste avant le menu, jamais sur lui. Voir [Les clips](./clips.md).
 - Le fond est une **capture de l'écran** prise juste avant ; le jeu est figé (`setGamePaused`), **jamais pour les jeux
   Riot**. Le verre du panneau floute cette capture (`backdrop-filter`), comme celui du hub floute la lave.
 - **Apparition sans saut** : la fenêtre est d'abord affichée **invisible** (opacité 0), le nouveau menu se dessine
@@ -127,6 +144,12 @@ mais elle **ne répond plus** à Windows (ou elle est déjà cachée). Ce n'est 
 remettre devant montrait une fenêtre figée, puis un écran noir, puis de nouveau « Retour à Gamer Room… ». Dans ce
 cas (`wm.isWindowHung`, ou fenêtre plus visible), « Retour à Gamer Room… » reste affiché et on attend encore,
 45 s au plus (`QUIT_WAIT_MAX`). Une fenêtre qui pose une vraie question, elle, répond à Windows.
+
+**« Retour à Gamer Room… » ne reste jamais affiché sans fin.** Le 19/12/2026, après « Quitter » sur Zelda, le jeu
+était fermé mais l'écran restait figé : Gamer Room croyait qu'un programme du jeu tournait encore. Deux protections
+depuis, expliquées dans [Lancement d'un jeu](./lancement-d-un-jeu.md#fermer-le-jeu) : un numéro de programme repris
+par un autre programme est oublié, et une fois la fenêtre du jeu fermée, ses programmes restés en arrière-plan ne
+sont attendus que **3 s** après « Quitter ».
 
 ### La priorité du bouton ([controllerPriority.ts](../../src/main/controllerPriority.ts))
 

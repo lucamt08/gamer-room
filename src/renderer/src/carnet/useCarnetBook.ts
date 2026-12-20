@@ -7,14 +7,20 @@
 //  - les gestes : aimer l'avis d'un ami, mettre un jeu dans sa pile, commencer un jeu.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Game } from '@shared/types'
-import type { CarnetCard, FriendCarnetView } from '@shared/carnet'
+import { postCheerKey, type CarnetCard, type FriendCarnetView } from '@shared/carnet'
 import { focusElement } from '../input/focusNav'
 import { useSocialState } from '../social/useSocialState'
 import { applyCarnetState, useCarnet } from './useCarnet'
 import { refFromCard, type CarnetGameRef, type CarnetOpen, type CarnetTab } from './carnetView'
+import { clipItems, freshCount, sameClip, type ClipItem } from './feed'
 
 /** Un écran posé par-dessus les onglets. `from` : l'élément choisi avant de l'ouvrir (on y revient). */
-export type ScreenKind = { kind: 'entry'; game: CarnetGameRef } | { kind: 'friend'; id: string } | { kind: 'picker' }
+export type ScreenKind =
+  | { kind: 'entry'; game: CarnetGameRef }
+  | { kind: 'friend'; id: string }
+  | { kind: 'picker' }
+  /** Un clip en grand (`owner` : l'ami qui l'a publié, null : le nôtre). Haut / bas passent au clip voisin. */
+  | { kind: 'clip'; owner: string | null; id: string }
 type Screen = ScreenKind & { from: HTMLElement | null }
 
 /** Durée du petit message (« Hades est dans ton carnet »). */
@@ -28,7 +34,7 @@ const FLASH_MS = 3200
 export function useCarnetBook(games: Game[], open: CarnetOpen, onExit: () => void) {
   const state = useCarnet()
   const social = useSocialState()
-  const [tab, setTab] = useState<CarnetTab>(open.tab ?? 'profile')
+  const [tab, setTab] = useState<CarnetTab>(open.tab ?? 'friends')
   const [screens, setScreens] = useState<Screen[]>(() => (open.game ? [{ kind: 'entry', game: open.game, from: null }] : []))
   const [flash, setFlash] = useState<{ id: number; text: string } | null>(null)
   /** L'écran du dessus : son 1er élément est choisi à l'ouverture (à donner au conteneur de l'écran). */
@@ -117,10 +123,59 @@ export function useCarnetBook(games: Game[], open: CarnetOpen, onExit: () => voi
     })
   }
 
+  // ---------- Les clips ----------
+  const clips = state ? clipItems(state) : []
+  /** Le clip affiché en grand (null : aucun, ou il n'existe plus). */
+  const clip: ClipItem | null = screen?.kind === 'clip' ? (clips.find((item) => sameClip(item, screen.owner, screen.id)) ?? null) : null
+  const openClip = (item: ClipItem): void => push({ kind: 'clip', owner: item.owner?.id ?? null, id: item.id })
+  /** Clip suivant (1) ou précédent (-1), comme on fait défiler des vidéos. Renvoie false au bout de la liste. */
+  const stepClip = (step: 1 | -1): boolean => {
+    if (!clip) return false
+    const next = clips[clips.indexOf(clip) + step]
+    if (!next) return false
+    setScreens((list) => [...list.slice(0, -1), { kind: 'clip', owner: next.owner?.id ?? null, id: next.id, from: list[list.length - 1]?.from ?? null }])
+    return true
+  }
+  const publishClip = (id: string, caption: string): void => {
+    void window.api.publishClip(id, caption).then((next) => {
+      applyCarnetState(next)
+      say(next.share ? 'Clip publié : tes amis le verront dans leur fil.' : 'Clip publié dans ton carnet.')
+    })
+  }
+  const unpublishClip = (id: string): void => {
+    void window.api.unpublishClip(id).then((next) => {
+      applyCarnetState(next)
+      say('Clip retiré du carnet (il reste dans tes clips).')
+    })
+  }
+  const deleteClip = (id: string): void => {
+    void window.api.removeClip(id).then((next) => {
+      applyCarnetState(next)
+      say('Clip effacé.')
+    })
+  }
+  const captionClip = (id: string, caption: string): void => {
+    void window.api.setPostCaption(id, caption).then(applyCarnetState)
+  }
+  /** « J'aime » le clip d'un ami. */
+  const cheerClip = (item: ClipItem): void => {
+    if (item.owner) void window.api.toggleCarnetCheer(item.owner.id, postCheerKey(item.id)).then(applyCarnetState)
+  }
+
   const friend = screen?.kind === 'friend' ? state?.friends.find((f) => f.id === screen.id) : undefined
   /** Le titre de ce qu'on regarde (« Mon avis », « Carnet de Luca »…). */
   const title =
-    screen?.kind === 'entry' ? 'Mon avis' : screen?.kind === 'friend' ? `Carnet de ${friend?.name ?? 'mon ami'}` : screen?.kind === 'picker' ? 'Noter un jeu' : 'Carnet'
+    screen?.kind === 'entry'
+      ? 'Mon avis'
+      : screen?.kind === 'friend'
+        ? `Carnet de ${friend?.name ?? 'mon ami'}`
+        : screen?.kind === 'picker'
+          ? 'Noter un jeu'
+          : screen?.kind === 'clip'
+            ? clip?.owner
+              ? `Clip de ${clip.owner.name}`
+              : 'Mon clip'
+            : 'Carnet'
 
   return {
     state,
@@ -141,6 +196,15 @@ export function useCarnetBook(games: Game[], open: CarnetOpen, onExit: () => voi
     cheer,
     addToPile,
     startGame,
+    clips,
+    clip,
+    openClip,
+    stepClip,
+    publishClip,
+    unpublishClip,
+    deleteClip,
+    captionClip,
+    cheerClip,
     friend,
     title
   }
@@ -148,8 +212,7 @@ export function useCarnetBook(games: Game[], open: CarnetOpen, onExit: () => voi
 
 export type CarnetBook = ReturnType<typeof useCarnetBook>
 
-/** Le nombre de nouveautés du fil des amis depuis notre dernière visite (pastille de l'onglet Amis). */
+/** Le nombre de nouveautés du fil depuis notre dernière visite (pastille de l'onglet Fil ; le calcul : feed.ts). */
 export function freshFriendCards(state: NonNullable<ReturnType<typeof useCarnet>>): number {
-  if (!state.feedSeenAt) return 0
-  return state.friends.reduce((sum, f) => sum + f.entries.filter((e) => e.updatedAt > state.feedSeenAt).length, 0)
+  return freshCount(state)
 }

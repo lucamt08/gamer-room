@@ -6,6 +6,7 @@ import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import { IPC } from '@shared/ipc'
 import type { PanelKeyboardState } from '@shared/keyboardLayout'
 import type { CarnetEntryInput, CarnetState } from '@shared/carnet'
+import type { ClipCommand, ClipEvent, ClipSaved, ClipStatus } from '@shared/clips'
 import type {
   AppleWebStart,
   AppleWebStatus,
@@ -359,6 +360,25 @@ const api = {
   toggleCarnetCheer: (owner: string, key: string): Promise<CarnetState> => ipcRenderer.invoke(IPC.carnetCheer, owner, key),
   setCarnetSharing: (on: boolean): Promise<CarnetState> => ipcRenderer.invoke(IPC.carnetShare, on),
   markCarnetFeedSeen: (): Promise<void> => ipcRenderer.invoke(IPC.carnetFeedSeen),
+  /** Publie un de nos clips dans notre carnet, avec quelques mots (nos amis en voient l'image). */
+  publishClip: (clipId: string, caption: string): Promise<CarnetState> => ipcRenderer.invoke(IPC.carnetPublishClip, clipId, caption),
+  /** Change les quelques mots d'une publication. */
+  setPostCaption: (postId: string, caption: string): Promise<CarnetState> => ipcRenderer.invoke(IPC.carnetCaption, postId, caption),
+  /** Retire une publication du carnet (le clip reste sur le PC). */
+  unpublishClip: (postId: string): Promise<CarnetState> => ipcRenderer.invoke(IPC.carnetUnpublish, postId),
+
+  // --- Clips : les 30 dernières secondes d'une partie (main/clips/) ---
+  /** Où en est l'enregistrement (menu en jeu). */
+  clipStatus: (): Promise<ClipStatus> => ipcRenderer.invoke(IPC.clipStatus),
+  /** Allume ou coupe les clips. */
+  setClipsEnabled: (on: boolean): Promise<ClipStatus> => ipcRenderer.invoke(IPC.clipEnable, on),
+  /** Menu en jeu : enregistre les 30 dernières secondes (null : rien à enregistrer). */
+  saveClip: (): Promise<ClipSaved | null> => ipcRenderer.invoke(IPC.clipSave),
+  /** Efface un clip de ce PC (et sa publication s'il était publié). */
+  removeClip: (clipId: string): Promise<CarnetState> => ipcRenderer.invoke(IPC.clipRemove, clipId),
+  /** Fenêtre cachée qui filme : les ordres du main, et ses nouvelles. */
+  onClipCommand: (cb: (command: ClipCommand) => void) => listen(IPC.clipCommand, cb),
+  clipEvent: (event: ClipEvent): void => ipcRenderer.send(IPC.clipEvent, event),
 
   getVersion: (): Promise<string> => ipcRenderer.invoke(IPC.getVersion)
 }

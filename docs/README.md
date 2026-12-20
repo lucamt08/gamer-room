@@ -68,7 +68,8 @@ La **recherche** (en haut, ou `Ctrl + K`) trouve une page avec un mot incomplet,
 - [Magasin](./fonctionnalites/magasin.md) : acheter un jeu au meilleur prix (launchers et sites de clés).
 - [Musique et vocal](./fonctionnalites/musique-et-vocal.md) : radios, YouTube Music, Spotify, Deezer, Discord… dans Gamer Room.
 - [Amis et partie vocale](./fonctionnalites/amis-et-partie-vocale.md) : amis (code à 6 chiffres) et parties vocales à plusieurs dans le menu du bouton Xbox / PS, sans serveur.
-- [Carnet de jeux](./fonctionnalites/carnet.md) : noter ses jeux, écrire ses avis, un journal, et le fil des avis de ses amis (façon Letterboxd).
+- [Carnet de jeux](./fonctionnalites/carnet.md) : noter ses jeux, écrire ses avis, un journal, et le fil de ses amis (façon Letterboxd).
+- [Les clips](./fonctionnalites/clips.md) : garder les 30 dernières secondes d'une partie, et les publier dans son carnet.
 - [Bouton Xbox / PS et menu en jeu](./fonctionnalites/bouton-xbox-ps-et-menu-en-jeu.md)
 - [Son : volume et sortie](./fonctionnalites/sortie-du-son.md) : volume, casque, enceintes… depuis le hub ou en jeu.
 - [Flawless Widescreen](./fonctionnalites/flawless-widescreen.md) : correctifs ultrawide activés tout seuls.

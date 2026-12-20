@@ -1132,3 +1132,341 @@
   align-items: center;
   gap: 6px;
 }
+
+/* ---------------------------------------------------------------------------------------------------------------
+   Le FIL et les CLIPS (FriendsTab.tsx, ClipCard.tsx, ClipScreen.tsx, ClipPlayer.tsx)
+   --------------------------------------------------------------------------------------------------------------- */
+/* Un ami dans la rangée du haut : son rond, cerné de la couleur de la palette quand il a du nouveau */
+.cn-friend-ring {
+  display: grid;
+  place-items: center;
+  flex: none;
+  padding: 3px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  transition:
+    border-color 0.3s var(--ease-soft),
+    box-shadow 0.3s var(--ease-soft);
+}
+.cn-friend-chip.has-news .cn-friend-ring {
+  border-color: var(--accent);
+  box-shadow: 0 0 16px rgba(var(--accent-rgb), 0.45);
+}
+.cn-friend-chip.has-news .cn-friend-chip-text span {
+  color: var(--accent);
+}
+
+/* « Depuis ta dernière visite » : les « J'aime » reçus, une ligne chacun */
+.cn-news {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px;
+}
+.cn-news .cn-label {
+  margin-bottom: 4px;
+}
+.cn-news-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 14px;
+}
+.cn-news-line strong {
+  font-weight: 600;
+}
+.cn-news-line .cn-heart {
+  flex: none;
+  color: var(--accent-2);
+}
+
+/* Nos clips pas encore publiés : une rangée de vignettes */
+.cn-draft-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.cn-draft {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 220px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  border-radius: 14px;
+  transition:
+    transform 0.3s var(--ease-soft),
+    box-shadow 0.3s var(--ease-soft);
+}
+.cn-draft-image {
+  display: block;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 12px;
+  background: rgba(var(--glass-rgb), 0.7);
+}
+.cn-draft-image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.cn-draft-name {
+  margin-top: 4px;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cn-draft-when {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* L'image d'un clip dans le fil : un clic l'ouvre en grand */
+.cn-clip-thumb {
+  position: relative;
+  display: block;
+  width: min(100%, 560px);
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  overflow: hidden;
+  background: rgba(var(--glass-rgb), 0.7);
+  color: inherit;
+  cursor: pointer;
+  transition:
+    transform 0.3s var(--ease-soft),
+    box-shadow 0.3s var(--ease-soft);
+}
+.cn-clip-thumb img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.cn-clip-thumb-empty {
+  display: block;
+  aspect-ratio: 16 / 9;
+}
+.cn-clip-play {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: rgba(var(--glass-rgb), 0.62);
+  color: var(--text);
+  transform: translate(-50%, -50%);
+  transition: transform 0.3s var(--ease-soft);
+}
+.cn-clip-play svg {
+  width: 24px;
+  height: 24px;
+}
+.cn-clip-thumb:hover .cn-clip-play {
+  transform: translate(-50%, -50%) scale(1.08);
+}
+.cn-clip-length {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(var(--glass-rgb), 0.72);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.cn-clip-liked {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.cn-clip-liked .cn-heart {
+  color: var(--accent-2);
+}
+/* choisis à la manette / au clavier : cernés de la couleur d'accent, comme les autres cartes du carnet */
+.carnet-modal :is(.cn-draft, .cn-clip-thumb, .cn-news):focus-visible,
+.pad-mode .carnet-modal :is(.cn-draft, .cn-clip-thumb, .cn-news):focus {
+  outline: none;
+  box-shadow:
+    0 16px 34px rgba(0, 0, 0, 0.45),
+    0 0 0 1.5px rgba(var(--accent-rgb), 0.9),
+    0 0 26px rgba(var(--accent-rgb), 0.3);
+}
+.carnet-modal :is(.cn-draft, .cn-clip-thumb):focus-visible,
+.pad-mode .carnet-modal :is(.cn-draft, .cn-clip-thumb):focus {
+  transform: translateY(-2px) scale(1.02);
+}
+.carnet-modal .cn-news {
+  border-radius: 14px;
+}
+
+/* Un clip en grand : la vidéo, et à côté ce qu'on en sait et ce qu'on peut en faire */
+.cn-clip-view {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(250px, 320px);
+  gap: 32px;
+  align-items: start;
+  padding: 4px;
+}
+.cn-clip-stage {
+  border-radius: 16px;
+  overflow: hidden;
+  background: rgba(var(--glass-rgb), 0.8);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+}
+.cn-clip-stage > .cn-hint {
+  margin: 0;
+  padding: 60px 24px;
+  text-align: center;
+}
+.cn-clip-still {
+  display: block;
+  width: 100%;
+  max-height: 66vh;
+  object-fit: contain;
+}
+.cn-clip-player {
+  position: relative;
+}
+/* (pas d'image : on garde une place en 16/9 le temps que la vidéo arrive) */
+.cn-clip-player:not(:has(.cn-clip-poster)) {
+  aspect-ratio: 16 / 9;
+}
+.cn-clip-poster {
+  display: block;
+  width: 100%;
+  max-height: 66vh;
+  object-fit: contain;
+}
+/* La vidéo est posée sur l'image du clip, invisible tant qu'elle n'est pas calée sur le début (ClipPlayer.tsx) */
+.cn-clip-player video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  opacity: 0;
+  transition: opacity 0.25s var(--ease-soft);
+}
+.cn-clip-player video.is-ready {
+  opacity: 1;
+}
+.cn-clip-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: color-mix(in srgb, var(--text) 16%, transparent);
+}
+.cn-clip-progress span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transform-origin: left;
+}
+.cn-clip-side {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.cn-clip-who {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 14px;
+}
+.cn-clip-who strong {
+  font-weight: 600;
+}
+.cn-clip-game {
+  margin: 4px 0 0;
+  font-family: var(--font-title, inherit);
+  font-size: clamp(22px, 3.2vh, 36px);
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+.cn-clip-meta {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.cn-clip-caption {
+  margin: 4px 0 0;
+  font-size: 15px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.cn-clip-caption-input {
+  width: 100%;
+  margin-top: 4px;
+  padding: 10px 2px;
+  border: 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--text) 18%, transparent);
+  border-radius: 0;
+  background: none;
+  font: inherit;
+  font-size: 15px;
+  color: var(--text);
+  outline: none;
+  transition: border-color 0.3s var(--ease-soft);
+}
+.cn-clip-caption-input::placeholder {
+  color: var(--muted);
+}
+.cn-clip-caption-input:focus {
+  border-bottom-color: var(--accent);
+}
+.cn-clip-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+/* « Publier dans mon carnet » : LE geste de cet écran, donc le seul bouton plein, de la couleur de la palette */
+.cn-clip-publish {
+  flex-basis: 100%;
+  padding: 11px 18px;
+  margin-bottom: 4px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--bg);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 0 26px rgba(var(--accent-rgb), 0.28);
+  transition:
+    transform 0.35s var(--ease-soft),
+    box-shadow 0.35s var(--ease-soft);
+}
+.cn-clip-publish:hover,
+.cn-clip-publish:focus-visible,
+.pad-mode .carnet-modal .cn-clip-publish:focus {
+  outline: none;
+  transform: scale(1.03);
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--text) 70%, transparent),
+    0 0 34px rgba(var(--accent-rgb), 0.45);
+}

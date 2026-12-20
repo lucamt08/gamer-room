@@ -59,6 +59,11 @@ export const FAKE_GAMES = [
   { id: 'confirme', name: 'Jeu qui demande confirmation', exe: exe('Confirme'), args: '--delai 1000 --refuse-fermeture' },
   { id: 'tetu', name: 'Jeu têtu', exe: exe('Tetu'), args: '--delai 1000 --ignore-fermeture' },
   { id: 'traine', name: 'Jeu qui traîne à la fermeture', exe: exe('Traine'), args: '--delai 1000 --fermeture-lente 5000' },
+  // (son programme reste ouvert 40 s après sa fenêtre, sans rien montrer : envoi d'un rapport, service en arrière-plan…)
+  { id: 'reste', name: 'Jeu dont le programme reste', exe: exe('Reste'), args: '--delai 1000 --reste-apres 40000' },
+  // (le même, qui ferme sa fenêtre tout seul après 15 s : le joueur a quitté par le menu du jeu. Pas plus tôt : dans
+  //  ses premières secondes, la fenêtre d'un jeu est encore surveillée et Gamer Room attend plus longtemps, exprès)
+  { id: 'reste-seul', name: 'Jeu fermé dont le programme reste', exe: exe('ResteSeul'), args: '--delai 1000 --quitte-apres 15000 --reste-apres 40000' },
   // (comme Elden Ring : fenêtre toute blanche et figée au démarrage ; fenêtre figée 12 s à la fermeture)
   { id: 'blanc', name: 'Jeu à fenêtre blanche', exe: exe('Blanc'), args: '--delai 1000 --plein-ecran --fige 2000 --blanc 1500' },
   { id: 'ferme-lentement', name: 'Jeu lent à se fermer', exe: exe('FermeLentement'), args: '--delai 1000 --fermeture-figee 12000' },

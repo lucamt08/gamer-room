@@ -636,27 +636,54 @@ export class ShelfScene {
       return
     }
     const selected = this.items[this.selected]
+    const now = performance.now()
+    // Les cartes sont parties (ou reviennent) : hub rouvert en pleine partie (bouton Xbox / PS), voir raiseStage
+    const away = this.launch.value(now) > 0
     // (Mesurée seulement si la carte est à sa place : à mi-chemin, on garde le trajet déjà calculé)
-    if (on && selected && waveValue(this.stageWave, selected.stageFrom, performance.now(), 0, true) < 0.001) {
-      const rect = this.selectedRect()
-      if (!rect || this.gridOn) return
-      // (sans le flottement du moment : c'est la place « au repos » de la carte, comme pour setLaunching)
-      const floatScale = selected.wrap.scale.x
-      const restX = rect.left + rect.width / 2 - selected.float.position.x * floatScale
-      const restY = rect.top + rect.height / 2 + selected.float.position.y * floatScale
+    if (on && selected && waveValue(this.stageWave, selected.stageFrom, now, 0, true) < 0.001) {
+      if (this.gridOn) return
+      let rest: { x: number; y: number; width: number; height: number }
+      if (away) {
+        // La carte du jeu est sur (ou vers) l'écran de chargement : la mesurer là donnerait un trajet faux. Sa place
+        // au repos se retrouve dans le trajet du lancement, mesuré quand elle y était (setLaunching).
+        const width = LAUNCH_COVER_WIDTH / this.launchMove.scale
+        rest = {
+          x: window.innerWidth * (0.5 - LAUNCH_OFFSET) - this.launchMove.dx,
+          y: window.innerHeight / 2 + this.launchMove.dy,
+          width,
+          height: (width * this.boxH) / this.boxW
+        }
+      } else {
+        const rect = this.selectedRect()
+        if (!rect) return
+        // (sans le flottement du moment : c'est la place « au repos » de la carte, comme pour setLaunching)
+        const floatScale = selected.wrap.scale.x
+        rest = {
+          x: rect.left + rect.width / 2 - selected.float.position.x * floatScale,
+          y: rect.top + rect.height / 2 + selected.float.position.y * floatScale,
+          width: rect.width,
+          height: rect.height
+        }
+      }
       const targetX = window.innerWidth * (0.5 - STAGE_OFFSET)
       // (petite place, en bas ou en haut : la carte vient au milieu de l'écran, aussi grande que dans le carrousel du
       // début ; au milieu, en grand : elle monte à peine, comme avant)
-      const targetY = this.free ? window.innerHeight * 0.48 : restY - STAGE_LIFT
-      this.stageGrow = this.free ? (this.boxH * FOCUS_SCALE * STAGE_SCALE) / Math.max(1, rect.height) : STAGE_SCALE
+      const targetY = this.free ? window.innerHeight * 0.48 : rest.y - STAGE_LIFT
+      this.stageGrow = this.free ? (this.boxH * FOCUS_SCALE * STAGE_SCALE) / Math.max(1, rest.height) : STAGE_SCALE
       // (1 unité 3D = 1 pixel d'écran ; en 3D, y monte)
-      this.stageMove = { dx: targetX - restX, dy: restY - targetY }
-      const width = rect.width * this.stageGrow
-      const height = rect.height * this.stageGrow
+      this.stageMove = { dx: targetX - rest.x, dy: rest.y - targetY }
+      const width = rest.width * this.stageGrow
+      const height = rest.height * this.stageGrow
       this.stageRect = { left: targetX - width / 2, top: targetY - height / 2, width, height }
     }
+    // Cartes parties pour de bon (pendant la partie, le hub pas encore revenu) : l'avant-lancement s'installe d'un
+    // coup, sans rien faire bouger. Le retour des cartes ramènera celle du jeu à sa place de l'avant-lancement.
+    if (on && this.launch.target === 1 && this.launch.value(now) > 0.999) {
+      this.raiseStage()
+      return
+    }
     // (posé = l'arrivée de l'avant-lancement est finie : rien ne bouge, on peut attendre que ses infos s'en aillent)
-    const rested = !on && this.stageWave.target === 1 && waveDone(this.stageWave, performance.now())
+    const rested = !on && this.stageWave.target === 1 && waveDone(this.stageWave, now)
     this.restartWave('stage', on ? 1 : 0, on ? STAGE_IN : { ...STAGE_OUT, delayMs: rested ? STAGE_OUT_HOLD : 0 })
     this.wake(STAGE_OUT_HOLD + Math.max(STAGE_IN.cardMs + STAGE_IN.staggerMs * STAGE_IN.maxRank, STAGE_IN.selMs) + 400)
   }
@@ -680,6 +707,22 @@ export class ShelfScene {
     for (const item of this.items) item.stageFrom = 0
     Object.assign(this.stageWave, { target: 0, start: -Infinity })
     this.stageSel = 0
+    this.wake()
+  }
+
+  /**
+   * L'inverse de dropStage : installe l'avant-lancement sans rien faire bouger, pendant que les cartes sont parties
+   * (hub rouvert en pleine partie alors que l'avant-lancement était refermé). La carte du jeu reste sur sa place de
+   * l'écran de chargement : son décalage d'avant-lancement est retiré du trajet du lancement (launchMove). Au retour
+   * des cartes (setLaunching avec `keepStage`), elle revient donc à sa place de l'avant-lancement, d'un seul trajet,
+   * et les autres restent écartées : jamais « retour dans le carrousel, puis départ vers l'avant-lancement ».
+   */
+  private raiseStage(): void {
+    this.launchMove.dx -= this.stageMove.dx
+    this.launchMove.dy -= this.stageMove.dy
+    this.launchMove.scale /= this.stageGrow
+    for (const item of this.items) item.stageFrom = 1
+    Object.assign(this.stageWave, STAGE_IN, { target: 1, start: -Infinity })
     this.wake()
   }
 
@@ -947,8 +990,10 @@ export class ShelfScene {
   /**
    * Lancement d'un jeu (true) : les autres cartes glissent hors de l'écran, de chaque côté, et celle du jeu va à sa
    * place de l'écran de chargement (un peu à gauche du centre, voir launchLayout.ts). false : tout revient.
+   * `keepStage` (au retour) : l'avant-lancement reste ouvert (hub rouvert en pleine partie, bouton Xbox / PS) : la
+   * carte du jeu revient à sa place de l'avant-lancement, les autres restent écartées. Sinon elle revient sur l'étagère.
    */
-  setLaunching(on: boolean, mirror = false): void {
+  setLaunching(on: boolean, mirror = false, keepStage = false): void {
     const now = performance.now()
     // (Cartes pas encore revenues à leur place, ex. retour interrompu : on garde le trajet déjà calculé. Mesurée
     // en plein mouvement, la carte donnait un trajet faux : elle restait grande au centre au lieu d'aller à gauche.)
@@ -970,8 +1015,8 @@ export class ShelfScene {
     // Retour (et départ « miroir ») : la valeur avance au rythme du temps (LINEAR), chaque carte a ensuite sa propre
     // courbe (voir returnLeave). Le départ miroir est le retour passé à l'envers : mêmes courbes, temps inversé.
     this.launchMirror = !on || mirror
-    // (retour après une partie lancée depuis l'avant-lancement : l'étagère revient à sa place normale)
-    if (!on && this.stageWave.target === 1) this.dropStage()
+    // (retour après une partie lancée depuis l'avant-lancement, qui ne reste pas : l'étagère revient à sa place normale)
+    if (!on && this.stageWave.target === 1 && !keepStage) this.dropStage()
     if (!on) this.launch.set(0, now, RETURN_MS, LINEAR)
     else if (mirror) this.launch.set(1, now, RETURN_MS, LINEAR)
     else this.launch.set(1, now, 1000, SMOOTH)
