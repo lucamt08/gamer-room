@@ -20,7 +20,8 @@ enregistrement automatique, sans bouton Enregistrer, carrousel, forme des fenêt
 [FlawlessSettings.tsx](../../src/renderer/src/components/FlawlessSettings.tsx) ·
 [shortcuts.ts](../../src/main/shortcuts.ts) ·
 [scroll.ts](../../src/shared/scroll.ts) ·
-[types.ts](../../src/shared/types.ts)
+[types.ts](../../src/shared/types.ts) ·
+[SavesSettings.tsx](../../src/renderer/src/components/saves/SavesSettings.tsx) (rubrique Sauvegardes)
 
 ## En une phrase
 
@@ -61,6 +62,7 @@ changement est enregistré tout seul.
 | **Clavier / Souris** | « Molette » : sa vitesse et son accélération · « Glisser à la souris » et sa sensibilité |
 | **Manette** | « Mes manettes » (ouvre la manette dessinée, voir [Mes manettes](./mes-manettes.md)) · « Défilement » : vitesse et accélération quand on maintient une direction · clavier virtuel : viser les touches en bougeant une manette PlayStation (gyroscope, `gyroKeyboard`, coché au départ) et sa sensibilité de 1 à 9 (`gyroSensitivity`, 5 = moyen), voir [Recherche et clavier virtuel](./recherche-et-clavier-virtuel.md) · bouton Xbox / PS · priorité de ce bouton sur la Game Bar et Steam |
 | **Bibliothèques** | Les onglets à afficher au-dessus de l'étagère, et leur ordre (voir [Bibliothèques](./bibliotheques.md)) |
+| **Sauvegardes** | Point automatique à la fin d'une partie (`savesAuto`) · points gardés par jeu : 5, 10, 20 ou 50 (`savesKept`) · les joueurs (renommer, ajouter) · « Qui joue ? » au démarrage (`savesAskWho`) · « Faire un point de tous les jeux » · où sont rangés les points · la liste de Ludusavi · « Comment ça marche ? » (voir [Sauvegardes](./sauvegardes.md)) |
 
 ## Comment ça marche
 

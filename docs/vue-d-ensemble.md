@@ -121,6 +121,12 @@ Pas de base de données : de simples fichiers dans le dossier de l'appli sur cha
 | `game-info/` | Les fiches de jeux gardées 7 jours (Steam, Wikipédia) |
 | `lecteur-web/` | Le profil du navigateur à part de Spotify et Apple Music sur le web (leur connexion, [Musique et vocal](./fonctionnalites/musique-et-vocal.md)) : ⚠️ jamais dans Git |
 | `spotify-auth.json` | Connexion à l'API Spotify, chiffrée par Windows (seulement si l'appli Gamer Room est inscrite chez Spotify) |
+| `ludusavi/` | La liste de Ludusavi (où chaque jeu range ses parties) et les jeux de la bibliothèque qui y sont ([Sauvegardes](./fonctionnalites/sauvegardes.md)) |
+| `sauvegardes-joueurs.json`, `sauvegardes-en-place.json` | Les joueurs (« Qui joue ? ») et, pour chaque jeu, à quel joueur est la partie qui est dans ses dossiers |
+| `sauvegardes-dossiers.json`, `sauvegardes-retours.json` | Le dossier des points de chaque jeu ; les parties changées à vérifier au prochain lancement (Cloud) |
+
+Les **points de sauvegarde** eux-mêmes ne sont pas là : ils sont dans `Documents\Gamer Room\Sauvegardes\` (on les
+retrouve, et ils restent si on désinstalle Gamer Room).
 
 ::: danger Piège : Claude installé depuis le Microsoft Store
 Pour les applis du Store, Windows **redirige en cachette** ce que leurs programmes écrivent dans `%APPDATA%` vers

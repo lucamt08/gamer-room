@@ -322,6 +322,14 @@ export interface Settings {
   trackOutsideApp: boolean
   /** Dossier de Flawless Widescreen choisi à la main ('' = recherche automatique). */
   fwsPath: string
+
+  // --- Sauvegardes (main/saves/, Paramètres › Sauvegardes) ---
+  /** Un point de sauvegarde tout seul à la fin de chaque partie (seulement si elle a changé). */
+  savesAuto: boolean
+  /** Points gardés par jeu et par joueur (5, 10, 20 ou 50 ; les épinglés et « Avant le retour » en plus). */
+  savesKept: number
+  /** Demander « Qui joue ? » au démarrage de Gamer Room (seulement s'il y a plusieurs joueurs). */
+  savesAskWho: boolean
   /** Dossiers où chercher des jeux (en plus des dossiers habituels comme D:\Games), voir pcGameDetect.ts. */
   gameFolders: string[]
 

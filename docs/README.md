@@ -69,6 +69,7 @@ La **recherche** (en haut, ou `Ctrl + K`) trouve une page avec un mot incomplet,
 - [Musique et vocal](./fonctionnalites/musique-et-vocal.md) : radios, YouTube Music, Spotify, Deezer, Discord… dans Gamer Room.
 - [Amis et partie vocale](./fonctionnalites/amis-et-partie-vocale.md) : amis (code à 6 chiffres) et parties vocales à plusieurs dans le menu du bouton Xbox / PS, sans serveur.
 - [Carnet de jeux](./fonctionnalites/carnet.md) : noter ses jeux, écrire ses avis, réagir, conseiller un jeu à un ami, et le carnet public (façon réseau social).
+- [Sauvegardes et joueurs](./fonctionnalites/sauvegardes.md) : des points pour revenir en arrière sans risque (façon Ludusavi), et chaque joueur ses parties (« Qui joue ? »).
 - [Les clips](./fonctionnalites/clips.md) : garder les 30 dernières secondes d'une partie, et les publier dans son carnet.
 - [Bouton Xbox / PS et menu en jeu](./fonctionnalites/bouton-xbox-ps-et-menu-en-jeu.md)
 - [Son : volume et sortie](./fonctionnalites/sortie-du-son.md) : volume, casque, enceintes… depuis le hub ou en jeu.

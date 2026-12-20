@@ -88,7 +88,8 @@ Spotify, Deezer, Discord… Sur la tuile, des cartes empilées derrière elle le
 
 ### En haut : le bandeau
 
-En haut à droite, dans la barre du haut, cinq cases : **Rechercher · Amis · Son · Paramètres · Plein écran**.
+En haut à droite, dans la barre du haut, six cases : **Rechercher · Amis · Son · Paramètres · Plein écran** et le
+**joueur** (son nom).
 
 - **Stick (ou croix) vers le haut** depuis le carrousel : le bandeau **s'allume**, le carrousel recule un peu, et la
   case où l'on était la dernière fois (la première fois : Amis) s'allume. **Son tiroir se déroule** dessous tout seul,
@@ -99,8 +100,9 @@ En haut à droite, dans la barre du haut, cinq cases : **Rechercher · Amis · S
   | **Rechercher** | Pas de tiroir : A ouvre la recherche |
   | **Amis** | Partie vocale, **Leurs avis** (le fil du [carnet](./carnet.md)), puis les amis en ligne (4 au plus, puis « N autres en ligne ») ; un point de couleur sur la case quand un ami est en ligne ou qu'on est invité |
   | **Son** | Le volume, puis les sorties du son de Windows (une coche sur celle par où le son sort) : A en choisit une |
-  | **Paramètres** | Un onglet des Paramètres par ligne (Général, Apparence, Mes manettes, Réglages manette, Clavier / Souris, Bibliothèques) |
+  | **Paramètres** | Un onglet des Paramètres par ligne (Général, Apparence, Mes manettes, Réglages manette, Clavier / Souris, Bibliothèques, Sauvegardes) |
   | **Plein écran** | Pas de tiroir : A passe le hub en fenêtre ou en plein écran (comme `F11`) |
+  | **Le joueur** | Les joueurs du PC (une coche sur celui qui joue : A en choisit un), « Ajouter un joueur » (« Qui joue ? »), « Sauvegardes » (les Paramètres). Chacun ses parties : voir [Sauvegardes](./sauvegardes.md) |
 
 - **Gauche / droite** changent de case. **Bas** entre dans le tiroir puis le descend ; tout en bas (ou sur une case
   sans tiroir), bas **ramène aux jeux**. Haut remonte dans le tiroir. **B** ressort du tiroir, puis ramène aux jeux.

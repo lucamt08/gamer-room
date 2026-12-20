@@ -1,0 +1,106 @@
+/* « Qui joue ? » (WhoPlays.tsx) : des ronds avec la première lettre de chaque joueur, comme sur une console.
+   Couleurs de la palette seulement. */
+
+.who-modal {
+  width: min(760px, 92vw);
+}
+.who {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 26px;
+  padding: 10px 4px 6px;
+}
+.who-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 30px;
+}
+.who-one {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 8px;
+  border: 0;
+  border-radius: 18px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+  outline: none;
+}
+.who-face {
+  display: grid;
+  place-items: center;
+  width: 104px;
+  height: 104px;
+  border-radius: 50%;
+  font-size: 44px;
+  font-weight: 650;
+  color: var(--text);
+  background: radial-gradient(circle at 32% 28%, rgba(var(--accent-rgb), 0.55), rgba(var(--accent-rgb), 0.18) 70%);
+  box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), 0.35);
+  filter: saturate(0.8) brightness(0.82);
+  transition:
+    transform 0.45s cubic-bezier(0.34, 1.4, 0.64, 1),
+    box-shadow 0.3s ease,
+    filter 0.3s ease;
+}
+.who-add .who-face {
+  background: transparent;
+  box-shadow: inset 0 0 0 2px rgba(var(--accent-rgb), 0.3);
+  color: var(--muted);
+}
+.who-add .who-face .save-icon {
+  width: 38px;
+  height: 38px;
+}
+.who-name {
+  font-size: 18px;
+  font-weight: 550;
+  transition: color 0.25s ease;
+}
+.who-one.is-current .who-face {
+  box-shadow: inset 0 0 0 2px rgba(var(--accent-rgb), 0.7);
+}
+.who-now {
+  margin-top: -8px;
+  color: var(--accent);
+  font-size: 13px;
+}
+.who-one:hover .who-face,
+.who-one:focus-visible .who-face,
+.who-one.pad-focus .who-face {
+  transform: scale(1.08);
+  filter: none;
+  box-shadow:
+    inset 0 0 0 2px var(--accent),
+    0 0 0 6px rgba(var(--accent-rgb), 0.18),
+    0 14px 36px rgba(var(--accent-rgb), 0.28);
+}
+.who-one:hover .who-name,
+.who-one:focus-visible .who-name,
+.who-one.pad-focus .who-name {
+  color: var(--text);
+}
+.who-info {
+  margin: 0;
+  color: var(--muted);
+  font-size: 15px;
+  text-align: center;
+}
+.who-form {
+  display: flex;
+  gap: 12px;
+  width: min(460px, 100%);
+}
+.who-form input {
+  flex: 1;
+}
+.who-error {
+  margin: -12px 0 0;
+  color: var(--danger);
+  font-size: 14px;
+}

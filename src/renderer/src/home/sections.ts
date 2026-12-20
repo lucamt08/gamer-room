@@ -355,6 +355,7 @@ export function useHomeSections(
         { id: 'gamepad', label: 'Réglages manette', icon: 'gear', run: () => actions.current.openSettings('gamepad') },
         { id: 'mouse', label: 'Clavier / Souris', icon: 'mouse', run: () => actions.current.openSettings('mouse') },
         { id: 'libraries', label: 'Bibliothèques', icon: 'shelves', run: () => actions.current.openSettings('libraries') },
+        { id: 'saves', label: 'Sauvegardes', icon: 'clock', run: () => actions.current.openSettings('saves') },
         { id: 'sound', label: 'Sortie du son', icon: 'speaker', run: () => actions.current.openSound() },
         { id: 'fullscreen', label: 'Plein écran', sub: 'F11', icon: 'fullscreen', run: () => actions.current.toggleFullscreen() }
       ]

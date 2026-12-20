@@ -58,6 +58,7 @@ déjà faite.
 | [0045](./0045-avant-lancement-pendant-la-partie.md) | Pendant une partie, le hub revient toujours sur l'avant-lancement du jeu (« Reprendre le jeu ») | 20/12/2026 |
 | [0046](./0046-pages-sur-le-fond-anime-sans-voile.md) | Le Carnet et le Magasin sont posés sur le fond animé, net, sans voile (les bords s'effacent par des masques) | 20/12/2026 |
 | [0047](./0047-carnet-public-sur-nostr.md) | Le carnet peut devenir public : des messages durables sur les relais Nostr, au choix du joueur | 20/12/2026 |
+| [0048](./0048-sauvegardes-facon-ludusavi.md) | Les sauvegardes façon Ludusavi, et chaque joueur ses parties échangées au lancement | 20/12/2026 |
 
 *Les fiches 0001 à 0008 ont été reconstituées le 29/11/2026 à partir du code, de ses commentaires et de l'historique
 Git. Les « alternatives écartées » sont celles qu'on peut déduire du code : relisez-les et corrigez-les si vous vous

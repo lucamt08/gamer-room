@@ -208,5 +208,19 @@ export const IPC = {
   clipSave: 'clip:save', // menu en jeu : enregistrer les 30 dernières secondes
   clipRemove: 'clip:remove', // effacer un clip (et sa publication)
 
+  // Sauvegardes : les points de sauvegarde de chaque jeu (main/saves/)
+  savesGet: 'saves:get', // les points d'un jeu et où en sont ses fichiers
+  savesChanged: 'saves:changed', // main → interface : un point a été fait (fin de partie), ou la liste de Ludusavi est lue
+  savesMake: 'saves:make', // « Faire un point maintenant »
+  savesRestore: 'saves:restore', // revenir à un point (la partie actuelle est gardée d'abord)
+  savesEdit: 'saves:edit', // nommer / épingler un point
+  savesRemove: 'saves:remove', // effacer un point
+  savesAll: 'saves:all', // « Faire un point de tous les jeux » (Paramètres › Sauvegardes)
+  savesInfo: 'saves:info', // le dossier des points, la liste de Ludusavi (Paramètres › Sauvegardes)
+  savesPlayers: 'saves:players', // les joueurs de ce PC (« Qui joue ? ») et celui qui joue
+  savesSetPlayer: 'saves:set-player', // choisir le joueur
+  savesAddPlayer: 'saves:add-player', // ajouter un joueur (il est choisi)
+  savesRenamePlayer: 'saves:rename-player', // renommer un joueur
+
   getVersion: 'app:version'
 } as const
