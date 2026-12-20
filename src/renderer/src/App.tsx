@@ -13,6 +13,7 @@ import GameEditor from './components/GameEditor'
 import CoverPicker from './components/CoverPicker'
 import SettingsPanel, { type SettingsTab } from './components/SettingsPanel'
 import ControllerMenu from './components/ControllerMenu'
+import WhoPlays from './components/saves/WhoPlays'
 import AudioPicker from './components/AudioPicker'
 import UpdateBanner from './components/UpdateBanner'
 import { usePaintAck } from './usePaintAck'
@@ -160,6 +161,7 @@ type ModalState =
   | { kind: 'manage'; initialChecked?: string[] } // « Gérer la bibliothèque » (suppression en masse)
   | { kind: 'search'; withKeyboard: boolean } // « Rechercher un jeu » (clavier virtuel tout de suite à la manette)
   | { kind: 'controllers' } // « Mes manettes » : la manette dessinée et ses touches (ControllerMenu.tsx)
+  | { kind: 'who'; adding?: boolean } // « Qui joue ? » : chacun ses parties (components/saves/WhoPlays.tsx)
 
 /** Infos d'une place libre du carrousel : deux changements plus rapprochés = défilement rapide (ms). */
 const INFO_FAST_MS = 260
@@ -253,6 +255,10 @@ export default function App() {
   // l'écran de chargement (ShelfScene.setStaged), jusqu'à la fin de la partie
   const [stage, setStage] = useState<'off' | 'open' | 'leaving' | 'launch'>('off')
   const [stageFocus, setStageFocus] = useState(0)
+  // Points de sauvegarde de l'avant-lancement (LaunchStage.tsx → saves/) : ils répondent d'abord à la manette, et ont
+  // leurs propres légendes (null = celles des boutons)
+  const stageActionRef = useRef<((action: NavAction) => boolean) | null>(null)
+  const [stageHints, setStageHints] = useState<ControlHint[] | null>(null)
   const stageOpenedAt = useRef(0)
   /** Le jeu pour lequel il a été ouvert (s'il change, bibliothèque mise à jour…, il se referme). */
   const stageGameId = useRef<string | null>(null)
@@ -305,6 +311,12 @@ export default function App() {
       window.setTimeout(() => setIntroReady(true), SPLASH_TIME)
     })
     window.api.getSettings().then(applySettings)
+    // « Qui joue ? » au démarrage (Paramètres › Sauvegardes), s'il y a plusieurs joueurs, une fois l'écran de lancement passé
+    void Promise.all([window.api.getSettings(), window.api.getSavePlayers()]).then(([loaded, players]) => {
+      if (loaded.savesAskWho && players.players.length >= 2) {
+        window.setTimeout(() => setModal((current) => current ?? { kind: 'who' }), SPLASH_TIME)
+      }
+    })
     // Un jeu corrigé en arrière-plan au démarrage (ex. "Longshot" → son vrai nom et sa jaquette)
     const stopGameUpdates = window.api.onGameUpdated(replaceGame)
     const stopInstallProgress = window.api.onInstallProgress(setInstallProgress)
@@ -758,8 +770,10 @@ export default function App() {
     // 1 ter. Avant-lancement : gauche / droite choisissent un bouton, A le valide, View (I) ouvre la grande fiche,
     //        B (Échap) ramène aux jeux. Pendant le lancement qui en part : plus rien. (Grande fiche ouverte par-dessus :
     //        c'est elle qui répond, voir 2. ; B la referme et ramène à l'avant-lancement)
-    if (stage === 'launch') return
-    if (stage === 'open' && !detailsOpen) {
+    if (stage === 'launch' && !stageLive) return
+    if (stageLive && !detailsOpen) {
+      // (bas : les points de sauvegarde, sous les boutons ; dedans, c'est eux qui répondent)
+      if (stageActionRef.current?.(action)) return
       switch (action) {
         case 'left':
         case 'right': {
@@ -1091,8 +1105,10 @@ export default function App() {
         break
       case 'confirm':
         // A (Entrée) ne lance pas le jeu tout de suite : l'avant-lancement d'abord, un 2e A lance.
-        // (Hub ouvert en pleine partie : A reprend le jeu, comme avant.)
+        // Hub ouvert en pleine partie : pareil sur le jeu en cours, avec « Reprendre le jeu » (avant, A le reprenait
+        // tout de suite : l'avant-lancement n'était là qu'une fois sur deux, a dit Isaac, 20/12/2026).
         if (selectedGame && !running.running) openStage()
+        else if (selectedGame && isPlaying(selectedGame)) openStageInGame(selectedGame.id, true)
         else launch(selectedGame)
         break
       case 'edit':
@@ -1138,6 +1154,19 @@ export default function App() {
     setStage('open')
     playFloor(false) // (le son des étages quand on remonte : on « monte » vers le jeu)
   }
+  /**
+   * L'avant-lancement du jeu EN COURS de partie (hub rouvert par le bouton Xbox / PS, ou A sur ce jeu dans le
+   * carrousel) : le même état que celui resté d'un lancement ('launch'). Il écoute tant que le hub est devant
+   * (voir stageLive), se tait pendant « Reprendre », et se range tout seul à la fin de la partie.
+   */
+  const openStageInGame = (gameId: string, sound = false): void => {
+    stageOpenedAt.current = performance.now()
+    stageGameId.current = gameId
+    stageLaunchSeen.current = true // (la partie a bien commencé : à sa fin, il se range)
+    setStageFocus(0)
+    setStage('launch')
+    if (sound) playFloor(false) // (ouvert par A sur le carrousel : le même son que l'avant-lancement habituel)
+  }
   /** Referme l'avant-lancement : les infos remontent, la boîte et les autres cartes reprennent leur place. */
   const closeStage = (sound = true): void => {
     setStage('leaving')
@@ -1151,6 +1180,12 @@ export default function App() {
     // B la referme et la jaquette retourne sur la boîte, toujours à sa place d'avant-lancement
     if (button === 'details') {
       setDetailsOpen(true)
+      return
+    }
+    // Partie en cours (hub rouvert par le bouton Xbox / PS) : « Reprendre le jeu ». L'avant-lancement reste en place,
+    // comme pendant le lancement : la boîte repart de là vers l'écran de chargement.
+    if (isPlaying(game)) {
+      resumeFromHub()
       return
     }
     // Jouer : la boîte reste à sa place et part de là vers l'écran de chargement. (Jeu pas installé : « Installer »
@@ -1170,6 +1205,8 @@ export default function App() {
   }, [stage])
   // Lancement parti de l'avant-lancement : tout reste en place pendant la partie (le hub est caché), et se range à la
   // fin, sous le rideau. S'il n'a pas lieu (lancement refusé…), l'avant-lancement se referme.
+  // Hub rouvert EN PLEINE PARTIE (bouton Xbox / PS) : on retrouve l'avant-lancement du jeu, de nouveau utilisable,
+  // avec « Reprendre le jeu » à la place de « Jouer » (voir stageLive).
   useEffect(() => {
     if (stage !== 'launch') return
     if (running.running) {
@@ -1250,9 +1287,20 @@ export default function App() {
 
   // Hub rouvert pendant la partie (bouton Xbox / PS) : on se place sur le jeu en cours, sur « Reprendre le jeu »
   const playingNow = running.running && running.phase === 'playing'
+  // L'avant-lancement écoute-t-il les boutons ? Ouvert normalement ; ou resté d'un lancement ('launch') et revenu à
+  // l'écran avec le hub en pleine partie. (Avant, il restait affiché dans ce cas sans plus rien écouter : le joueur
+  // était bloqué devant « Jouer / Infos / Retour », 19/12/2026.) Pendant « Reprendre », il se tait de nouveau.
+  const stageLive = stage === 'open' || (stage === 'launch' && playingNow && hubVisible && !resuming)
   useEffect(() => {
     if (!playingNow || !hubVisible) return
-    if (running.gameId) goToGame(running.gameId)
+    // (l'avant-lancement resté de ce lancement : « Reprendre le jeu » choisi d'avance ; un appui trop rapproché ne compte pas)
+    setStageFocus(0)
+    stageOpenedAt.current = performance.now()
+    const found = !!running.gameId && goToGame(running.gameId)
+    // À CHAQUE retour au hub, l'avant-lancement du jeu en cours : aussi quand il avait été refermé (« Retour », puis
+    // jeu repris depuis le carrousel) ou que le jeu avait été lancé sans lui (fiche, bouton « Jouer » sous le jeu).
+    // Les cartes sont encore parties : il s'installe sans rien bouger, la boîte y reviendra (ShelfScene.raiseStage).
+    if (found && running.gameId && stage !== 'launch') openStageInGame(running.gameId)
     setPage('games')
     setDetailsOpen(false)
     setGridMode(false)
@@ -1274,6 +1322,9 @@ export default function App() {
     // Bandeau → Son : fait sortir le son par cet appareil (et le dit)
     setAudioOutput: (device) =>
       window.api.setAudioOutput(device.id).then(() => showToast(`Le son sort maintenant par : ${device.name}`)),
+    // Bandeau → joueur : « Qui joue ? », ou ce joueur tout de suite
+    openWhoPlays: (adding) => setModal({ kind: 'who', adding }),
+    choosePlayer: (id, name) => void window.api.setSavePlayer(id).then(() => showToast(`C’est ${name} qui joue : ses parties seront mises en place au lancement.`)),
     // Une bibliothèque : elle s'affiche dans le carrousel, et on y remonte
     openLibraryPage: (index) => {
       showLibrary(index)
@@ -1539,7 +1590,8 @@ export default function App() {
     const close: ControlHint = { pad: 'face-right', keys: ['Échap'], label: 'Retour' }
     const menu: ControlHint = { pad: 'menu', label: 'Menu' }
     // Avant-lancement : choisir un bouton, le valider, la grande fiche, retour
-    if (stage === 'open' && !detailsOpen) {
+    if (stageLive && !detailsOpen) {
+      if (stageHints) return stageHints
       return [
         { pad: 'dpad-h', keys: ['←→'], label: 'Choisir' },
         { pad: 'face-down', keys: ['Entrée'], label: 'Valider' },
@@ -1695,7 +1747,7 @@ export default function App() {
 
   return (
     <div
-      className={`app hub-pages page-${page}${floor > 0 ? ' floors-open' : ''}${floorsLeaving ? ' floors-leaving' : ''}${bandFocus !== null && bandAwake ? ' band-open' : ''}${staged ? ' staging' : ''}${stage === 'leaving' ? ' stage-leaving' : ''} cp-${placement.place} cs-${placement.style}${freePlace ? ' cp-free' : ''}${gridMode ? ' grid-open' : ''}` /* (place et style du carrousel : components/carouselPlaces.css) */}
+      className={`app hub-pages page-${page}${floor > 0 ? ' floors-open' : ''}${floorsLeaving ? ' floors-leaving' : ''}${bandFocus !== null && bandAwake ? ' band-open' : ''}${staged ? ' staging' : ''}${stage === 'leaving' ? ' stage-leaving' : ''} cp-${placement.place} cs-${placement.style}${freePlace ? ' cp-free' : ''}${gridMode ? ' grid-open' : ''}${backdrop !== 'motion' ? ' bd-image' : ''}${backdropCovering ? ' bd-covering' : ''}` /* (place et style du carrousel : components/carouselPlaces.css ; une image du jeu en fond, et si elle couvre tout l'écran : pour les ondes derrière les pages, pages/pages.css) */}
       // (étage où l'on est : plus on descend, plus le carrousel s'éloigne en haut, floors.css ; page affichée :
       // -1 Carnet, 0 Jeux, 1 Magasin, tout glisse sur le côté, pages/pages.css)
       style={{ '--floor': floor, '--page-at': pagePlace(page) } as React.CSSProperties}
@@ -1726,6 +1778,9 @@ export default function App() {
         disperse={launchSteps.disperse}
         disperseMs={launchKind === 'resume' ? RESUME_TIMELINE.DISPERSE_MS : LAUNCH_TIMELINE.DISPERSE_MS}
       />
+      {/* Sur le Carnet ou le Magasin, les ondes plus douces (le texte s'y lit). Fixe : il ne glisse pas avec les pages,
+          il arrive et repart en fondu (pages/pages.css) */}
+      <div className="hub-pages-calm" aria-hidden="true" />
       {/* Une image du jeu choisi en fond, par-dessus la lave (Paramètres → Apparence → « Derrière le carrousel ») : la
           lave se met en pause dessous, et reprend la main au lancement d'un jeu (voir HubBackdrop.tsx) */}
       <HubBackdrop
@@ -2018,13 +2073,18 @@ export default function App() {
           origin={originLabel(selectedGame)}
           originClass={`origin-${gameOrigin(selectedGame)}`}
           facts={launchFacts(selectedGame, installProgress[selectedGame.id])}
-          playLabel={playButtonLabel(selectedGame, installProgress[selectedGame.id])}
+          playLabel={isPlaying(selectedGame) ? 'Reprendre le jeu' : playButtonLabel(selectedGame, installProgress[selectedGame.id])}
+          playing={isPlaying(selectedGame)}
           focus={stageFocus}
           leaving={stage === 'leaving'}
-          launching={stage === 'launch'}
+          launching={stage === 'launch' && !stageLive}
           covered={detailsOpen}
           onFocus={setStageFocus}
           onChoose={chooseStage}
+          actionRef={stageActionRef}
+          onHints={setStageHints}
+          onToast={showToast}
+          onMove={() => scroll.scrollSound && playTick(scroll.scrollSoundVolume / 10)}
         />
       )}
 
@@ -2091,6 +2151,14 @@ export default function App() {
         />
       )}
       {modal?.kind === 'controllers' && <ControllerMenu ref={modalRef} onClose={() => setModal(null)} />}
+      {modal?.kind === 'who' && (
+        <WhoPlays
+          ref={modalRef}
+          adding={modal.adding}
+          onClose={() => setModal(null)}
+          onChosen={(name) => showToast(`C’est ${name} qui joue.`)}
+        />
+      )}
       {modal?.kind === 'sound' && (
         <AudioPicker
           ref={modalRef}

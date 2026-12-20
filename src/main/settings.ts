@@ -5,6 +5,7 @@
 import type { Settings } from '@shared/types'
 import { DEFAULT_SCROLL_SETTINGS } from '@shared/scroll'
 import { DEFAULT_LIBRARIES } from '@shared/libraries'
+import { SAVE_KEPT_CHOICES, SAVE_POINTS_KEPT } from '@shared/saves'
 import { DEFAULT_CLASSIC_BACKGROUND, isClassicBackground } from '@shared/backgrounds'
 import {
   CAROUSEL_PLACES,
@@ -26,6 +27,9 @@ export const DEFAULT_SETTINGS: Settings = {
   startFullscreen: false,
   trackOutsideApp: true, // compter le temps de jeu même hors de Gamer Room (démarre avec Windows)
   fwsPath: '', // dossier de Flawless Widescreen : '' = recherche automatique
+  savesAuto: true, // un point de sauvegarde à la fin de chaque partie (main/saves/)
+  savesKept: SAVE_POINTS_KEPT, // points gardés par jeu et par joueur
+  savesAskWho: false, // « Qui joue ? » au démarrage (s'il y a plusieurs joueurs)
   gameFolders: [], // dossiers de jeux choisis à la main (en plus des dossiers habituels comme D:\Games)
   guideButton: true, // bouton Guide / PS : ouvrir Gamer Room, appui long en jeu = menu sur le côté
   guideButtonPriority: true, // ce bouton n'ouvre plus la Xbox Game Bar ni Steam tant que Gamer Room tourne
@@ -36,6 +40,7 @@ export const DEFAULT_SETTINGS: Settings = {
   palette: 'braise', // couleurs de l'interface et de la lampe à lave (voir shared/palettes.ts)
   backgroundMotion: 'normal', // lampe à lave : 'normal', 'slow' (ralenti) ou 'still' (fixe)
   filmGrain: true, // DA d'origine : grain léger et coins assombris par-dessus la lave et l'étagère
+  clips: false, // clips des 30 dernières secondes : coupé tant que le joueur ne l'allume pas (menu en jeu, Paramètres)
   homeStyle: 'classic', // style du hub : 'classic' (DA d'origine), 'console', 'cinema' ou 'pop' (DA de test)
   homeAmbience: true, // DA « Cinéma » : nappe d'ambiance très douce sur l'accueil
   classicBackground: DEFAULT_CLASSIC_BACKGROUND, // fond animé de la DA principale (liste : shared/backgrounds.ts)
@@ -67,6 +72,8 @@ export function getSettings(): Settings {
     // (même chose pour les deux versions au choix de la DA principale)
     if (cache.classicWindowForm !== 'side' && cache.classicWindowForm !== 'full') cache.classicWindowForm = 'side'
     if (cache.classicOverlayLayout !== 'words' && cache.classicOverlayLayout !== 'rail') cache.classicOverlayLayout = 'words'
+    // (un nombre de points gardés inconnu : celui du départ)
+    if (!(SAVE_KEPT_CHOICES as readonly number[]).includes(cache.savesKept)) cache.savesKept = SAVE_POINTS_KEPT
   }
   return cache
 }

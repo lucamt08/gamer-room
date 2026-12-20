@@ -187,6 +187,40 @@ export const IPC = {
   carnetCheer: 'carnet:cheer', // « J'aime » l'avis d'un ami
   carnetShare: 'carnet:share', // partager (ou non) notre carnet avec nos amis
   carnetFeedSeen: 'carnet:feed-seen', // on vient de regarder le fil des amis
+  carnetPublishClip: 'carnet:publish-clip', // publier un clip dans notre carnet (avec quelques mots)
+  carnetCaption: 'carnet:caption', // changer les quelques mots d'une publication
+  carnetUnpublish: 'carnet:unpublish', // retirer une publication (le clip reste sur le PC)
+  carnetReact: 'carnet:react', // réaction rapide (« GG ») sur l'avis ou le clip d'un ami
+  carnetReco: 'carnet:reco', // conseiller un jeu à des amis
+  carnetThanks: 'carnet:thanks', // « Merci ! » pour un conseil reçu
+  carnetActivitySeen: 'carnet:activity-seen', // on vient de regarder notre Activité
+  carnetPublic: 'carnet:public', // carnet public (tout le monde le voit, sur les relais Nostr) ou non
+  carnetDiscover: 'carnet:discover', // « Tout le monde » : les derniers avis publics
+  carnetPublicGame: 'carnet:public-game', // les avis publics sur un jeu
+  carnetPublicPerson: 'carnet:public-person', // le carnet public de quelqu'un
+  carnetMute: 'carnet:mute', // masquer (ou réafficher) quelqu'un du carnet public
+  carnetAddFriend: 'carnet:add-friend', // demander en ami quelqu'un vu dans le carnet public
+  // Clips : les 30 dernières secondes d'une partie (main/clips/)
+  clipCommand: 'clip:command', // main → fenêtre cachée qui filme
+  clipEvent: 'clip:event', // fenêtre cachée qui filme → main
+  clipStatus: 'clip:status', // menu en jeu : où en est l'enregistrement ?
+  clipEnable: 'clip:enable', // allumer / couper les clips
+  clipSave: 'clip:save', // menu en jeu : enregistrer les 30 dernières secondes
+  clipRemove: 'clip:remove', // effacer un clip (et sa publication)
+
+  // Sauvegardes : les points de sauvegarde de chaque jeu (main/saves/)
+  savesGet: 'saves:get', // les points d'un jeu et où en sont ses fichiers
+  savesChanged: 'saves:changed', // main → interface : un point a été fait (fin de partie), ou la liste de Ludusavi est lue
+  savesMake: 'saves:make', // « Faire un point maintenant »
+  savesRestore: 'saves:restore', // revenir à un point (la partie actuelle est gardée d'abord)
+  savesEdit: 'saves:edit', // nommer / épingler un point
+  savesRemove: 'saves:remove', // effacer un point
+  savesAll: 'saves:all', // « Faire un point de tous les jeux » (Paramètres › Sauvegardes)
+  savesInfo: 'saves:info', // le dossier des points, la liste de Ludusavi (Paramètres › Sauvegardes)
+  savesPlayers: 'saves:players', // les joueurs de ce PC (« Qui joue ? ») et celui qui joue
+  savesSetPlayer: 'saves:set-player', // choisir le joueur
+  savesAddPlayer: 'saves:add-player', // ajouter un joueur (il est choisi)
+  savesRenamePlayer: 'saves:rename-player', // renommer un joueur
 
   getVersion: 'app:version'
 } as const

@@ -40,6 +40,19 @@ function facts(sheet: GameSheet | null): [string, string][] {
   return list
 }
 
+/** « Clé Steam » → « clé Steam » : seule la première lettre passe en minuscule (le nom du launcher garde la sienne). */
+function lowerFirst(text: string): string {
+  return text.charAt(0).toLowerCase() + text.slice(1)
+}
+
+/**
+ * « 121 135 » : un grand nombre, ses milliers séparés par une espace. (L'espace fine que met `toLocaleString` n'est
+ * pas dessinée par la police de l'appli : on lisait « 121135 ». On la remplace par une espace ordinaire, insécable.)
+ */
+function thousands(count: number): string {
+  return count.toLocaleString('fr-FR').replace(/\u202f/g, '\u00a0')
+}
+
 /** Une famille d'offres (launchers, sites de clés), avec sa phrase d'explication. */
 function OfferGroup(props: { title: string; hint?: string; offers: ShopOffer[]; bestId: string | null; onBuy: (o: ShopOffer) => void }) {
   if (props.offers.length === 0) return null
@@ -92,14 +105,20 @@ const ShopGameView = forwardRef<HTMLDivElement, Props>(function ShopGameView({ c
               {owned && <span className="shop-owned shop-owned-inline">Déjà dans ta bibliothèque</span>}
               {page?.reviews && (
                 <span className="shop-reviews">
-                  Avis Steam : {page.reviews.label} · {page.reviews.percent} % ({page.reviews.count.toLocaleString('fr-FR')})
+                  Avis Steam : {page.reviews.label} · {page.reviews.percent} % ({thousands(page.reviews.count)})
                 </span>
               )}
             </div>
+            {/* (chaque morceau a sa classe : la page du hub en fait la grande information de l'en-tête, shopPage.css ;
+                dans la fenêtre, sans style à eux, ils se lisent comme une seule phrase) */}
             {best && (
               <p className="shop-best">
-                Meilleur prix : <strong>{priceLabel(best.priceText, best.approximate)}</strong> chez {best.store}
-                <span className="shop-best-kind"> ({offerKind(best).toLowerCase()})</span>
+                <span className="shop-best-label">
+                  Meilleur prix<span className="shop-best-colon"> : </span>
+                </span>
+                <strong>{priceLabel(best.priceText, best.approximate)}</strong>
+                <span className="shop-best-where"> chez {best.store}</span>
+                <span className="shop-best-kind"> ({lowerFirst(offerKind(best))})</span>
               </p>
             )}
           </div>

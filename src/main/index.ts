@@ -17,6 +17,7 @@ import { createHub, onHubClosed, sendToHub, showHub, showHubFullscreen } from '.
 import { createCurtain, sendToCurtain } from './curtain'
 import { applyBackgroundMode, isBackgroundMode, startedHidden } from './background'
 import { savePlaytimeNow, startPlaytimeTracker } from './playtimeTracker'
+import { startSaves } from './saves/saves'
 import { startSteamInstallWatcher } from './steamInstalls'
 import { startEpicInstallWatcher } from './pcGames/epicInstalls'
 import { startRiotInstallWatcher } from './pcGames/riotInstalls'
@@ -31,6 +32,7 @@ import { startTaskbarControl } from './taskbar'
 import { startSplashGuard } from './splashGuard'
 import { noteInstallProgress } from './launcherEmbed'
 import { closeOverlayOnStateChange, hideOverlay, isOverlayOpen, registerOverlayIpc, toggleOverlay } from './gameOverlay'
+import { initClips, onGameRunning } from './clips/clips'
 import { getPlayingGame, initGameLauncher, isGameRunning, openHubDuringGame, setGamePaused } from './gameLauncher'
 import { stopNowPlaying } from './nowPlaying'
 import { closeWebPlayers } from './webPlayers'
@@ -76,10 +78,12 @@ app.whenReady().then(() => {
   void listMediaApps()
   // Rideau des transitions (hub ↔ jeu) : créé tout de suite, caché, pour être prêt au premier lancement
   createCurtain()
+  initClips()
   initGameLauncher((state) => {
     sendToHub(IPC.runningState, state)
     sendToCurtain(IPC.runningState, state)
     closeOverlayOnStateChange(state.running) // jeu fermé (ou lancé, si le menu était ouvert hors jeu) : on ferme le menu
+    onGameRunning(state.running) // clips : on filme la partie si le réglage est allumé (clips/clips.ts)
     noteGameChanged() // les amis voient à quoi on joue (social/friends.ts)
   })
   initUpdater((status) => sendToHub(IPC.updateStatus, status))
@@ -101,6 +105,8 @@ app.whenReady().then(() => {
 
   // Compteur de temps de jeu + icône près de l'horloge / démarrage avec Windows (si l'option est activée)
   startPlaytimeTracker((game) => sendToHub(IPC.gameUpdated, game))
+  // Sauvegardes : la liste de Ludusavi, et un point à la fin de chaque partie (saves/saves.ts)
+  startSaves((gameId) => sendToHub(IPC.savesChanged, gameId))
   // Jeux Steam : installé ou non, taille, téléchargements en cours. Autres jeux : taille de leur dossier.
   startSteamInstallWatcher(
     (game) => sendToHub(IPC.gameUpdated, game),

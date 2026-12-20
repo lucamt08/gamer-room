@@ -128,14 +128,70 @@ dessous dès qu'on s'arrête dessus ; A y entre. Sert à garder des rangées cou
 
 ### Avant-lancement
 Ce qui s'affiche quand on appuie sur A (ou `Entrée`) sur un jeu de l'étagère : la boîte du jeu se décale, ses infos
-descendent d'en haut à côté d'elle, et un 2e A lance le jeu. Évite de lancer un jeu par erreur. Voir
+descendent d'en haut à côté d'elle, et un 2e A lance le jeu. Évite de lancer un jeu par erreur. Pendant une partie,
+c'est aussi l'écran sur lequel le hub revient (appui court sur le bouton Xbox / PS), avec « Reprendre le jeu ». Voir
 [L'avant-lancement](./fonctionnalites/avant-lancement.md).
 *Code : [LaunchStage.tsx](../src/renderer/src/components/LaunchStage.tsx)*
 
 ### Carnet de jeux
 L'endroit de Gamer Room où l'on note ses jeux (de ½ à 5 étoiles), écrit ses avis et tient le journal de ce qu'on a
-joué, un peu comme Letterboxd pour les films. Les amis voient le carnet des uns des autres. Voir
+joué, un peu comme Letterboxd pour les films, construit comme un réseau social (fil, réactions, conseils). Les amis
+voient le carnet des uns des autres ; un carnet public, tout le monde. Voir
 [Carnet de jeux](./fonctionnalites/carnet.md). *Code : [carnet/](../src/renderer/src/carnet/CarnetPanel.tsx)*
+
+### Clip
+Un petit film des **30 dernières secondes** d'une partie, enregistré depuis le menu en jeu. Il reste sur le PC ;
+on peut le **publier** dans son carnet. Voir [Les clips](./fonctionnalites/clips.md).
+*Code : [clips.ts](../src/main/clips/clips.ts), [clipRecorder.ts](../src/renderer/src/clips/clipRecorder.ts)*
+
+### Fil (du carnet)
+Le premier écran du carnet : ce que les amis ont noté, écrit ou publié, et nos propres clips, du plus récent au plus
+ancien (onglet « Amis »), ou les derniers avis publics des autres (« Tout le monde »). Voir [Carnet de jeux](./fonctionnalites/carnet.md). *Code : [feed.ts](../src/renderer/src/carnet/feed.ts)*
+
+### Publication (du carnet)
+Un clip qu'on a choisi de montrer à ses amis, avec quelques mots. Les amis en reçoivent l'**image** et le texte,
+jamais la vidéo (trop lourde pour les messages des amis). Voir [Les clips](./fonctionnalites/clips.md).
+
+### Série (du carnet)
+Le nombre de semaines d'affilée où l'on a écrit quelque chose dans son carnet (une note, un avis, un clip publié).
+N'est plus affichée depuis la refonte du Carnet (20/12/2026). Voir [Carnet de jeux](./fonctionnalites/carnet.md).
+
+### Réaction rapide (du carnet)
+Un petit mot qu'on pose sous l'avis d'un autre d'un seul geste : « Pareil ! », « Faut que j'essaie », « GG », « Mdr »,
+« Pas d'accord ». Comme un J'aime, il fait partie du carnet de celui qui réagit. Voir [Carnet de jeux](./fonctionnalites/carnet.md).
+
+### Conseil (du carnet)
+Un jeu qu'on conseille à un ou plusieurs amis, avec un petit mot. Il ne part que vers l'ami choisi, jamais en public ;
+l'ami peut dire « Merci ! », et on voit dans l'Activité s'il l'a suivi. *Code : [RecoSheet.tsx](../src/renderer/src/carnet/RecoSheet.tsx)*
+
+### Carnet public
+Un carnet que tous les joueurs de Gamer Room peuvent lire, même quand le PC de son auteur est éteint : ses fiches
+restent sur les relais Nostr (messages durables). Éteint au départ. Voir la
+[décision 0047](./decisions/0047-carnet-public-sur-nostr.md). *Code : [publicCarnet.ts](../src/main/carnet/publicCarnet.ts)*
+
+### Message éphémère / message durable (Nostr)
+Un message **éphémère** est transmis par le relais à ceux qui écoutent à ce moment-là, puis oublié (les messages
+des amis). Un message **durable** est gardé par le relais : on peut le lire plus tard (le carnet public). Les nôtres
+sont « remplaçables » : le relais ne garde que le dernier de chaque fiche.
+
+### Pierre tombale
+Un message qui remplace une fiche publiée par « effacé » (`{"gone":true}`). Comme le relais ne garde que le dernier
+message d'une fiche, la pierre tombale l'efface chez lui. *Code : [publicCarnet.ts](../src/main/carnet/publicCarnet.ts)*
+
+### Limite de débit (« rate limit »)
+Le nombre de messages qu'un serveur accepte par minute. Au-delà, il répond « trop vite », et s'il insiste, il le
+bloque un moment (« banned »). Gamer Room laisse tranquille un relais qui dit « trop vite » (15 min) et ne lui envoie
+jamais plus que son budget. *Code : [nostrLink.ts](../src/main/social/nostrLink.ts)*
+
+### Masque (CSS)
+Une façon d'**effacer** un élément sur un bord, en douceur, sans rien poser par-dessus (`mask-image`). Les pages du
+hub s'en servent à la place d'un voile ou d'une ombre : un masque n'a pas de couleur, donc pas de bord qui se voit
+quand la page glisse. Voir [Les pages du hub](./fonctionnalites/pages-du-hub.md).
+
+### Numéro de programme (pid)
+Le numéro que Windows donne à chaque programme qui tourne. Gamer Room suit ceux du jeu pour savoir quand la partie
+est finie. Piège : Windows **redonne** le numéro d'un programme fermé à un autre programme. Voir
+[Lancement d'un jeu](./fonctionnalites/lancement-d-un-jeu.md#fermer-le-jeu).
 
 ### Jeux de chevet
 Les 4 jeux qu'on met en avant en haut de son profil du carnet (ses préférés). Un coup de cœur y va tout seul s'il
@@ -145,6 +201,22 @@ reste de la place. Voir [Carnet de jeux](./fonctionnalites/carnet.md).
 Le pourcentage affiché à côté d'un ami dans le carnet : 100 % = vous avez mis les mêmes notes aux jeux que vous avez
 notés tous les deux (3 au moins). Chaque étoile d'écart en moyenne retire 25 %. *Code : `tasteMatch` dans
 [carnet.ts](../src/shared/carnet.ts)*
+
+### Point de sauvegarde
+Une copie de **tous** les fichiers de partie d'un jeu à un moment donné, rangée dans
+`Documents\Gamer Room\Sauvegardes`. « Revenir à un point » remet ces fichiers à leur place (la partie d'avant est
+d'abord gardée : « Avant le retour »). Voir [Sauvegardes](./fonctionnalites/sauvegardes.md).
+*Code : [saves/](../src/main/saves/saves.ts)*
+
+### Ludusavi (et son manifeste)
+Un logiciel libre qui sauvegarde les parties des jeux PC. Son **manifeste** est la grande liste qui dit, pour des
+dizaines de milliers de jeux, dans quels dossiers ils rangent leurs parties (tirée de PCGamingWiki). Gamer Room lit
+cette liste (pas le logiciel). *Code : [manifest.ts](../src/main/saves/manifest.ts)*
+
+### Partie en place (joueurs)
+La partie qui est dans les dossiers du jeu en ce moment : c'est la seule qu'il lit. Avec plusieurs joueurs (« Qui
+joue ? »), Gamer Room range celle du dernier joueur et met en place celle du joueur choisi juste avant de lancer.
+Voir [Sauvegardes](./fonctionnalites/sauvegardes.md). *Code : [inPlace.ts](../src/main/saves/inPlace.ts)*
 
 ### Homographie
 La transformation que subit une image plate quand on la regarde en perspective (un peu tournée) : ses 4 coins
@@ -413,7 +485,8 @@ jaquettes en met une par adresse Internet, pour qu'on ne puisse pas s'en servir 
 
 ### Nostr (relais)
 Un réseau public et gratuit de **relais** : des serveurs tenus par des bénévoles qui font passer des messages
-signés d'une identité à une autre. Gamer Room s'en sert comme boîte aux lettres pour les amis (messages chiffrés).
+signés d'une identité à une autre. Gamer Room s'en sert comme boîte aux lettres pour les amis (messages chiffrés),
+et pour le carnet public (messages durables, lisibles par tous).
 Voir [Amis et partie vocale](./fonctionnalites/amis-et-partie-vocale.md). *Code : [nostrLink.ts](../src/main/social/nostrLink.ts)*
 
 ### Partie vocale (maillage)

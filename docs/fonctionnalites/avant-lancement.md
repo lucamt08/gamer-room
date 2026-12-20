@@ -2,7 +2,8 @@
 
 **Mots-clés :** avant-lancement, confirmer avant de jouer, Lancer ce jeu, lancé par erreur, double appui, Prêt à
 jouer, Jouer, Infos, Retour, boîte qui se décale, vers le haut, setStaged, stageRect, vague, clip-path, lueur coupée,
-départ des cartes, saccadé, ressort, la boîte devient la jaquette, texte par-dessus, superposition, ordre d'arrivée
+départ des cartes, saccadé, ressort, la boîte devient la jaquette, texte par-dessus, superposition, ordre d'arrivée,
+points de sauvegarde, reprendre depuis un point, pendant une partie, Reprendre le jeu, Partie en cours, bouton PS, écran bloqué, raiseStage, openStageInGame
 
 **Fichiers :**
 [LaunchStage.tsx](../../src/renderer/src/components/LaunchStage.tsx) ·
@@ -10,7 +11,9 @@ départ des cartes, saccadé, ressort, la boîte devient la jaquette, texte par-
 [stageRect.ts](../../src/renderer/src/shelf3d/stageRect.ts) ·
 [launchLayout.ts](../../src/renderer/src/launchLayout.ts) ·
 [ShelfScene.ts](../../src/renderer/src/shelf3d/ShelfScene.ts) ·
-[App.tsx](../../src/renderer/src/App.tsx)
+[App.tsx](../../src/renderer/src/App.tsx) ·
+[StagePoints.tsx](../../src/renderer/src/components/saves/StagePoints.tsx) (les points de sauvegarde sous les boutons,
+voir [Sauvegardes](./sauvegardes.md))
 
 ## En une phrase
 
@@ -50,7 +53,24 @@ lancé par erreur.
 - **Jouer** : la boîte part de là où elle est vers l'écran de chargement (l'animation de lancement habituelle,
   [Le rideau](./rideau.md)). Un jeu pas installé : « Installer » ouvre la fenêtre du magasin et l'avant-lancement
   se referme.
-- La légende des contrôles (en bas à droite) montre Choisir, Valider, Infos, Retour.
+- **Sous les boutons** : « Reprendre depuis un point de sauvegarde ». **Bas** descend dans la liste des points du
+  jeu, **haut** (depuis le premier) remonte aux boutons, et **B** aussi. Tout est expliqué dans
+  [Sauvegardes](./sauvegardes.md) (revenir à un point, nommer, épingler, « Comment ça marche ? » avec Y / `E`).
+  Les boutons de la manette passent d'abord par la liste (`actionRef` de `LaunchStage`, appelé en premier dans
+  App.tsx), qui donne aussi sa légende (`onHints`).
+- La légende des contrôles (en bas à droite) montre Choisir, Valider, Infos, Retour (et, s'il y a des points,
+  « ↓ Sauvegardes »).
+
+### Pendant une partie
+
+Quand le hub revient en pleine partie (appui court sur le bouton Xbox / PS), il revient **sur l'avant-lancement du
+jeu en cours**, à chaque fois ([décision 0045](../decisions/0045-avant-lancement-pendant-la-partie.md)) :
+
+- l'étiquette dit **« Partie en cours »**, et le premier bouton s'appelle **« Reprendre le jeu »** (déjà choisi) ;
+- **Retour** le referme : on peut se promener dans le hub pendant que le jeu attend ;
+- **A sur le jeu en cours**, dans le carrousel, le rouvre (comme hors partie : un appui ouvre, le suivant lance,
+  ici reprend) ;
+- **B sur le carrousel** ramène directement au jeu, comme avant.
 
 ## Comment ça marche
 
@@ -88,8 +108,16 @@ moment où la copie laissait la place à la boîte 3D, ça se voyait (deux image
   `STAGE_SCALE` (de combien elle grandit), dans [launchLayout.ts](../../src/renderer/src/launchLayout.ts), à côté de
   la place de l'écran de chargement.
 - La lueur de la lave suit la boîte (sa place à l'écran est remesurée à chaque image pendant le mouvement).
-- **Lancement depuis l'avant-lancement** : `setLaunching` part de la place décalée (`dropStage` ajoute le décalage
-  au trajet du lancement), puis la boîte va vers l'écran de chargement comme d'habitude.
+- **Lancement depuis l'avant-lancement** : `setLaunching` part de la place décalée, puis la boîte va vers l'écran de
+  chargement comme d'habitude. Si l'avant-lancement est rangé pendant que la boîte est là-bas (fin de la partie),
+  `dropStage` ajoute son décalage au trajet du lancement : rien ne bouge à l'écran.
+- **Retour du hub pendant la partie** : le hub prend la main **avant** que les cartes reviennent. L'avant-lancement
+  doit donc s'installer pendant que la boîte du jeu est encore sur sa place de l'écran de chargement. La mesurer à
+  ce moment-là donnerait un trajet faux : sa place au repos est **recalculée** à partir du trajet du lancement (mesuré
+  quand elle y était), et `raiseStage` (l'inverse de `dropStage`) installe l'avant-lancement d'un coup, sans rien
+  faire bouger. Au retour des cartes (`setLaunching(false, …, keepStage)`), la boîte revient **d'un seul trajet** à sa
+  place de l'avant-lancement, et les autres cartes restent écartées. Jamais « retour dans le carrousel, puis départ
+  vers l'avant-lancement ».
 
 ### Les infos ([LaunchStage.tsx](../../src/renderer/src/components/LaunchStage.tsx))
 
@@ -106,7 +134,10 @@ moment où la copie laissait la place à la boîte 3D, ça se voyait (deux image
 | `off` | Rien : le carrousel normal |
 | `open` | Ouvert : la manette et le clavier ne servent qu'à lui (sauf si la grande fiche est ouverte par-dessus : c'est elle qui répond, et ses infos s'effacent, classe `is-covered`) |
 | `leaving` | En train de se refermer (0,48 s : les infos s'en vont, puis le hub revient ; classe `stage-leaving` sur `.app`) |
-| `launch` | Le jeu se lance depuis lui : la boîte reste décalée jusqu'à la fin de la partie (le hub est caché) |
+| `launch` | Le jeu se lance depuis lui, ou une partie est en cours : la boîte reste décalée. Hub caché : il ne répond à rien. Hub revenu pendant la partie : il **répond** (`stageLive`), avec « Reprendre le jeu ». Il repasse à `off` à la fin de la partie |
+
+Pendant une partie, deux choses le mettent dans l'état `launch` (`openStageInGame`) : le hub qui revient (l'effet
+« hub rouvert pendant la partie »), et A / `Entrée` sur le jeu en cours dans le carrousel.
 
 ## Pièges et choses à savoir
 
@@ -117,8 +148,14 @@ moment où la copie laissait la place à la boîte 3D, ça se voyait (deux image
   boîte décalée est plus grande et plus haute : sa lueur et son reflet étaient coupés par un trait droit, en haut et
   en bas. La coupe se fait maintenant avec un `clip-path`, qui **s'ouvre en douceur** pendant l'avant-lancement.
   Fermé, il coupe exactement comme avant (un `overflow` qui change se serait vu d'un coup).
-- **Pendant une partie** (hub ouvert par le bouton Xbox / PS), A sur le carrousel reprend le jeu, sans
-  avant-lancement.
+- **L'écran sourd** (vu par Isaac le 19/12/2026, avec Zelda) : après un jeu lancé par l'avant-lancement, un appui
+  court sur le bouton PS ramenait le hub sur « Jouer / Infos / Retour »… qui ne répondait ni à la manette ni au
+  clavier. L'état `launch` voulait dire « le jeu se lance, ne touche à rien », même une fois le hub revenu. Depuis,
+  il répond dès que le hub est à l'écran pendant la partie (`stageLive` dans `App.tsx`).
+- **Une seule fois** (vu le 20/12/2026) : refermé avec « Retour », l'avant-lancement ne revenait plus aux appuis
+  suivants. Il est maintenant rouvert à chaque retour du hub (`openStageInGame`).
+- **Au clavier, après un hub rouvert en partie**, le choix est sur le bouton « Reprendre le jeu » sous le jeu : `Échap`
+  revient d'abord sur le carrousel. À la manette, ce bouton ne compte pas : A est toujours « sur le carrousel ».
 - Tant qu'il est ouvert, la manette et le clavier ne servent qu'à lui (pas de changement de jeu ni de bibliothèque).
   Il se referme tout seul si le jeu choisi disparaît ou change (bibliothèque mise à jour…) ou si une fenêtre s'ouvre
   (une fenêtre ouverte depuis la grande fiche, ex. « Modifier », ne le referme pas : il attend dessous).

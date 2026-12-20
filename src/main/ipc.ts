@@ -43,7 +43,7 @@ import { getSquareCover } from './squareCover'
 import { IPC } from '@shared/ipc'
 import * as library from './library'
 import * as sgdb from './steamgriddb'
-import { launchGame, killRunningGame, resumeGame, showLauncher } from './gameLauncher'
+import { getPlayingGame, launchGame, killRunningGame, resumeGame, showLauncher } from './gameLauncher'
 import { onPainted } from './paintAck'
 import { getPadMode, setPadMode } from './padMode'
 import { getInstallProgress, installGame } from './steamInstalls'
@@ -64,6 +64,10 @@ import { isAlreadyInLibrary } from '@shared/duplicates'
 import { getAudioVolume, listAudioOutputs, setAudioMuted, setAudioOutput, setAudioVolume } from './audioDevices'
 import * as social from './social/friends'
 import * as carnet from './carnet/carnet'
+import * as saves from './saves/saves'
+import * as saveReturn from './saves/saveReturn'
+import * as players from './saves/players'
+import * as clips from './clips/clips'
 
 /** La fenêtre qui a fait la demande (le hub). */
 function windowOf(event: IpcMainInvokeEvent): BrowserWindow {
@@ -510,6 +514,89 @@ export function registerIpcHandlers(): void {
   )
   ipcMain.handle(IPC.carnetShare, (_event, on: unknown) => carnet.setCarnetSharing(on === true))
   ipcMain.handle(IPC.carnetFeedSeen, () => carnet.markCarnetFeedSeen())
+  ipcMain.handle(IPC.carnetPublishClip, (_event, clipId: unknown, caption: unknown) =>
+    typeof clipId === 'string' ? carnet.publishClip(clipId, typeof caption === 'string' ? caption : '') : carnet.getCarnetState()
+  )
+  ipcMain.handle(IPC.carnetCaption, (_event, postId: unknown, caption: unknown) =>
+    typeof postId === 'string' && typeof caption === 'string' ? carnet.setPostCaption(postId, caption) : carnet.getCarnetState()
+  )
+  ipcMain.handle(IPC.carnetUnpublish, (_event, postId: unknown) =>
+    typeof postId === 'string' ? carnet.unpublishClip(postId) : carnet.getCarnetState()
+  )
+  ipcMain.handle(IPC.carnetReact, (_event, owner: unknown, key: unknown, r: unknown) =>
+    typeof owner === 'string' && typeof key === 'string'
+      ? carnet.setCarnetReaction(owner, key, typeof r === 'string' ? r : null)
+      : carnet.getCarnetState()
+  )
+  ipcMain.handle(IPC.carnetReco, (_event, to: unknown, game: unknown, word: unknown) => {
+    const g = game as { key?: unknown; name?: unknown; steamAppId?: unknown } | null
+    if (!Array.isArray(to) || !g || typeof g.key !== 'string' || typeof g.name !== 'string') return carnet.getCarnetState()
+    return carnet.sendCarnetReco(
+      to.filter((id): id is string => typeof id === 'string').slice(0, 20),
+      { key: g.key, name: g.name, steamAppId: typeof g.steamAppId === 'number' ? g.steamAppId : null },
+      typeof word === 'string' ? word : ''
+    )
+  })
+  ipcMain.handle(IPC.carnetThanks, (_event, from: unknown, id: unknown) =>
+    typeof from === 'string' && typeof id === 'string' ? carnet.thankCarnetReco(from, id) : carnet.getCarnetState()
+  )
+  ipcMain.handle(IPC.carnetActivitySeen, () => carnet.markCarnetActivitySeen())
+  ipcMain.handle(IPC.carnetPublic, (_event, on: unknown) => carnet.setCarnetPublic(on === true))
+  ipcMain.handle(IPC.carnetDiscover, () => carnet.carnetDiscover())
+  ipcMain.handle(IPC.carnetPublicGame, (_event, key: unknown) =>
+    typeof key === 'string' && key ? carnet.carnetPublicGame(key) : true
+  )
+  ipcMain.handle(IPC.carnetPublicPerson, (_event, id: unknown) =>
+    typeof id === 'string' ? carnet.carnetPublicPerson(id) : true
+  )
+  ipcMain.handle(IPC.carnetMute, (_event, id: unknown, muted: unknown) =>
+    typeof id === 'string' ? carnet.muteCarnetPerson(id, muted !== false) : carnet.getCarnetState()
+  )
+  ipcMain.handle(IPC.carnetAddFriend, (_event, id: unknown) => (typeof id === 'string' ? social.addFriendById(id) : "Ce n'est pas quelqu'un de Gamer Room."))
+
+  // --- Clips : les 30 dernières secondes d'une partie (clips/clips.ts) ---
+  ipcMain.handle(IPC.clipStatus, () => clips.clipStatus())
+  ipcMain.handle(IPC.clipEnable, (_event, on: unknown) => clips.setClipsEnabled(on === true))
+  ipcMain.handle(IPC.clipSave, async () => {
+    // (seulement pendant une partie : le clip porte le nom du jeu en cours)
+    const playing = getPlayingGame()
+    if (!playing) return null
+    const saved = await clips.saveClip(playing.game)
+    if (saved) carnet.clipAdded()
+    return saved
+  })
+  ipcMain.handle(IPC.clipRemove, (_event, clipId: unknown) =>
+    typeof clipId === 'string' ? carnet.removeClipEverywhere(clipId) : carnet.getCarnetState()
+  )
+
+  // --- Sauvegardes (saves/saves.ts, saves/saveReturn.ts, saves/players.ts) ---
+  const text = (value: unknown): value is string => typeof value === 'string' && value.length < 200
+  ipcMain.handle(IPC.savesGet, (_event, gameId: unknown) => (text(gameId) ? saves.getGameSaves(gameId) : null))
+  ipcMain.handle(IPC.savesMake, (_event, gameId: unknown, name: unknown) =>
+    text(gameId) ? saves.makePoint(gameId, text(name) ? name : '') : { ok: false, message: '' }
+  )
+  ipcMain.handle(IPC.savesRestore, (_event, gameId: unknown, pointId: unknown) =>
+    text(gameId) && text(pointId) ? saveReturn.restorePoint(gameId, pointId) : { ok: false, message: '', verifiedFiles: 0 }
+  )
+  ipcMain.handle(IPC.savesEdit, (_event, gameId: unknown, pointId: unknown, patch: unknown) => {
+    if (!text(gameId) || !text(pointId) || !patch || typeof patch !== 'object') return
+    const { name, pinned } = patch as { name?: unknown; pinned?: unknown }
+    return saves.editPoint(gameId, pointId, {
+      ...(text(name) ? { name } : {}),
+      ...(typeof pinned === 'boolean' ? { pinned } : {})
+    })
+  })
+  ipcMain.handle(IPC.savesRemove, (_event, gameId: unknown, pointId: unknown) =>
+    text(gameId) && text(pointId) ? saves.removePoint(gameId, pointId) : { ok: false, message: '' }
+  )
+  ipcMain.handle(IPC.savesAll, () => saves.makeAllPoints())
+  ipcMain.handle(IPC.savesInfo, () => saves.savesInfo())
+  ipcMain.handle(IPC.savesPlayers, () => players.getPlayers())
+  ipcMain.handle(IPC.savesSetPlayer, (_event, id: unknown) => (text(id) ? players.setCurrentPlayer(id) : players.getPlayers()))
+  ipcMain.handle(IPC.savesAddPlayer, (_event, name: unknown) => players.addPlayer(typeof name === 'string' ? name.slice(0, 100) : ''))
+  ipcMain.handle(IPC.savesRenamePlayer, (_event, id: unknown, name: unknown) =>
+    text(id) && typeof name === 'string' ? players.renamePlayer(id, name.slice(0, 100)) : players.getPlayers()
+  )
 
   ipcMain.handle(IPC.getVersion, () => app.getVersion())
 }

@@ -26,7 +26,7 @@ static class FauxJeu
     static readonly string[] WithValue = {
         "titre", "delai", "couleur", "taille", "accueil", "meurt", "quitte-apres", "redimensionne",
         "fermeture-lente", "fermeture-figee", "blanc", "fige", "journal", "lance", "lance-args", "apres", "ouvre",
-        "demarre-apres", "redemarre", "place"
+        "demarre-apres", "redemarre", "place", "reste-apres"
     };
 
     static Dictionary<string, string> options = new Dictionary<string, string>();
@@ -125,6 +125,10 @@ static class FauxJeu
 
         Wait(Number("delai", 800));
         Application.Run(new GameWindow());
+        // « --reste-apres 40000 » : la fenêtre est fermée pour de bon (détruite), mais le programme tourne encore, sans
+        // rien montrer (envoi d'un rapport, service en arrière-plan…). (« --fermeture-lente » fige le programme AVANT
+        // que Windows détruise la fenêtre : ce n'est pas le même cas.)
+        if (Has("reste-apres")) { Log("reste-ouvert"); Thread.Sleep(Number("reste-apres", 30000)); }
         Log("termine");
         return 0;
     }

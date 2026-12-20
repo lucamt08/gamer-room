@@ -21,6 +21,7 @@ import type { SettingsTab } from '../components/SettingsPanel'
 import type { MediaView } from '../components/MediaPanel'
 import type { CarnetTab } from '../carnet/carnetView'
 import { useCarnet } from '../carnet/useCarnet'
+import { freshCount } from '../carnet/feed'
 
 /** Une tuile : une icône (ou une image) et un nom. */
 export interface Tile {
@@ -96,10 +97,12 @@ const NEWS_DEALS = 6
 /** Nombre de cartes de chaque sorte dans « Magasin » (la dernière tuile ouvre tout). */
 const SHOP_CARDS = 6
 
-/** Les nouveautés du fil des amis depuis notre dernière visite (0 la toute première fois : tout serait « nouveau »). */
+/**
+ * Les nouveautés du carnet depuis notre dernière visite : le fil des amis et l'Activité (carnet/feed.ts ; 0 la toute
+ * première fois : tout serait « nouveau »).
+ */
 export function freshFriendEntries(carnet: CarnetState | null): number {
-  if (!carnet?.feedSeenAt) return 0
-  return carnet.friends.reduce((sum, f) => sum + f.entries.filter((e) => e.updatedAt > carnet.feedSeenAt).length, 0)
+  return carnet ? freshCount(carnet) : 0
 }
 
 /** La section Carnet : notre profil, le fil des amis, le journal, la pile « À jouer » (et leurs jaquettes en éventail). */
@@ -130,7 +133,7 @@ function carnetSection(carnet: CarnetState | null, actions: MutableRefObject<Sec
       {
         id: 'carnet-friends',
         label: 'Fil des amis',
-        sub: fresh ? `${fresh} nouveauté${fresh > 1 ? 's' : ''}` : 'Ce que notent tes amis',
+        sub: fresh ? `${fresh} nouveauté${fresh > 1 ? 's' : ''}` : 'Notes, avis et conseils de tes amis',
         icon: 'users',
         covers: covers(feed.map((e) => e.cover)),
         run: () => actions.current.openCarnet('friends')
@@ -352,6 +355,7 @@ export function useHomeSections(
         { id: 'gamepad', label: 'Réglages manette', icon: 'gear', run: () => actions.current.openSettings('gamepad') },
         { id: 'mouse', label: 'Clavier / Souris', icon: 'mouse', run: () => actions.current.openSettings('mouse') },
         { id: 'libraries', label: 'Bibliothèques', icon: 'shelves', run: () => actions.current.openSettings('libraries') },
+        { id: 'saves', label: 'Sauvegardes', icon: 'clock', run: () => actions.current.openSettings('saves') },
         { id: 'sound', label: 'Sortie du son', icon: 'speaker', run: () => actions.current.openSound() },
         { id: 'fullscreen', label: 'Plein écran', sub: 'F11', icon: 'fullscreen', run: () => actions.current.toggleFullscreen() }
       ]

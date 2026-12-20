@@ -1,7 +1,8 @@
 // Le BANDEAU du hub (DA principale) : en haut à droite de l'écran, « toi et l'appli ». Le hub est une croix :
 //  - au milieu, le carrousel des jeux (gauche / droite) ;
 //  - en bas, les ÉTAGES (floorList.ts) : ce qu'il y a à voir et à jouer ;
-//  - en haut, ce BANDEAU : Rechercher, Amis, Son, Paramètres, Plein écran.
+//  - en haut, ce BANDEAU : Rechercher, Amis, Son, Paramètres, Plein écran, et le joueur (« Qui joue ? », ses parties :
+//    components/saves/).
 // Un coup de stick vers le haut depuis le carrousel et le bandeau s'allume : gauche / droite passent d'une case à
 // l'autre, et la case choisie DÉROULE SON TIROIR dessous tout de suite, sans rien valider (ses amis en ligne, ses
 // sorties du son, les onglets des Paramètres…). Bas entre dans le tiroir et le descend ; tout en bas, on retombe sur
@@ -15,6 +16,7 @@ import type { AudioDevice, AudioVolume, Friend } from '@shared/types'
 import type { TileIconName } from '../home/TileIcon'
 import { freshFriendEntries, type Section } from '../home/sections'
 import { useCarnet } from '../carnet/useCarnet'
+import { usePlayers } from '../components/saves/usePlayers'
 import type { FloorActions, FloorTile } from './floorList'
 
 /** Une case du bandeau. */
@@ -35,6 +37,10 @@ export interface BandEntry {
 export interface BandActions extends FloorActions {
   /** Fait sortir le son par cet appareil (casque, enceintes…). */
   setAudioOutput: (device: AudioDevice) => Promise<void>
+  /** « Qui joue ? » (adding : directement sur « Ajouter un joueur »). */
+  openWhoPlays: (adding: boolean) => void
+  /** Ce joueur joue maintenant (ses parties à lui : components/saves/). */
+  choosePlayer: (id: string, name: string) => void
 }
 
 /** Nombre d'amis en ligne montrés dans le tiroir « Amis » (les autres : dans la partie vocale). */
@@ -59,6 +65,7 @@ export function useHubBand(
   // (relu à chaque ouverture, et après avoir choisi une sortie : la coche passe sur la nouvelle)
   const [reads, setReads] = useState(0)
   const carnet = useCarnet()
+  const players = usePlayers()
 
   useEffect(() => {
     if (!open) return
@@ -129,6 +136,21 @@ export function useHubBand(
       }
     }
 
+    // Le joueur : chacun ses parties (comme sur une console). Choisir un autre joueur ici = ses parties au prochain lancement.
+    const list = players.list
+    const playerTiles: FloorTile[] = [
+      ...(list?.players ?? []).map((player) => ({
+        id: `player-${player.id}`,
+        label: player.name,
+        sub: player.id === list?.current ? 'Joue en ce moment' : undefined,
+        icon: 'user' as const,
+        checked: player.id === list?.current,
+        run: () => actions.current.choosePlayer(player.id, player.name)
+      })),
+      { id: 'add-player', label: 'Ajouter un joueur', sub: 'Avec ses propres parties', icon: 'plus' as const, run: () => actions.current.openWhoPlays(true) },
+      { id: 'saves', label: 'Sauvegardes', sub: 'Points, joueurs, comment ça marche', icon: 'clock' as const, run: () => actions.current.openSettings('saves') }
+    ]
+
     const settings = sections.find((section) => section.id === 'settings')
     const settingsTiles = (settings?.tiles ?? []).filter((tile) => !SETTINGS_ELSEWHERE.has(tile.id))
 
@@ -149,8 +171,9 @@ export function useHubBand(
         emptyText: outputs ? 'Aucune sortie du son trouvée' : 'Lecture du son de Windows…'
       },
       { id: 'settings', label: 'Paramètres', icon: 'gear', items: settingsTiles },
-      { id: 'fullscreen', label: 'Plein écran', icon: 'fullscreen', run: () => actions.current.toggleFullscreen() }
+      { id: 'fullscreen', label: 'Plein écran', icon: 'fullscreen', run: () => actions.current.toggleFullscreen() },
+      { id: 'player', label: players.currentName || 'Joueur', icon: 'user', items: playerTiles }
     ]
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sections, friends, invited, outputs, volume, carnet])
+  }, [sections, friends, invited, outputs, volume, carnet, players.list])
 }

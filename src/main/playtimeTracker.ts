@@ -40,6 +40,23 @@ let lastSaveAt = Date.now()
 let timer: NodeJS.Timeout | null = null
 let onUpdated: (game: Game) => void = () => {}
 
+/** Prévenus quand un jeu se ferme (lancé par Gamer Room ou pas) : les sauvegardes font alors leur point (saves.ts). */
+const closedListeners = new Set<(gameId: string) => void>()
+
+export function onGameClosed(listener: (gameId: string) => void): () => void {
+  closedListeners.add(listener)
+  return () => closedListeners.delete(listener)
+}
+
+/** Ce jeu est-il ouvert en ce moment ? (regardé tout de suite, pas à la dernière vérification) */
+export function isGameOpenNow(game: Game): boolean {
+  for (const process of wm.snapshotProcesses().values()) {
+    const path = pathOf(process)
+    if (path && isGameProcess(game, path)) return true
+  }
+  return false
+}
+
 /** Démarre le compteur. `onGameUpdated` prévient l'interface quand un jeu change (temps, date…). */
 export function startPlaytimeTracker(onGameUpdated: (game: Game) => void): void {
   onUpdated = onGameUpdated
@@ -126,9 +143,10 @@ function scan(): void {
     }
 
     // 4. Un jeu vient de se fermer : on enregistre tout de suite (l'interface affiche le nouveau total)
-    const someGameClosed = [...runningBefore].some((id) => !runningNow.has(id))
+    const closed = [...runningBefore].filter((id) => !runningNow.has(id))
     runningBefore = runningNow
-    if (someGameClosed || now - lastSaveAt >= SAVE_INTERVAL) savePlaytimeNow()
+    if (closed.length > 0 || now - lastSaveAt >= SAVE_INTERVAL) savePlaytimeNow()
+    for (const gameId of closed) closedListeners.forEach((listener) => listener(gameId))
 
     // 5. Temps de jeu Steam (le fichier n'est relu que s'il a changé)
     refreshSteamPlaytimes()

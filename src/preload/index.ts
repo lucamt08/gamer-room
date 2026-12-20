@@ -6,6 +6,8 @@ import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import { IPC } from '@shared/ipc'
 import type { PanelKeyboardState } from '@shared/keyboardLayout'
 import type { CarnetEntryInput, CarnetState } from '@shared/carnet'
+import type { GameSaves, RestoreResult, SavePlayers, SavesAllResult, SavesInfo } from '@shared/saves'
+import type { ClipCommand, ClipEvent, ClipSaved, ClipStatus } from '@shared/clips'
 import type {
   AppleWebStart,
   AppleWebStatus,
@@ -359,6 +361,68 @@ const api = {
   toggleCarnetCheer: (owner: string, key: string): Promise<CarnetState> => ipcRenderer.invoke(IPC.carnetCheer, owner, key),
   setCarnetSharing: (on: boolean): Promise<CarnetState> => ipcRenderer.invoke(IPC.carnetShare, on),
   markCarnetFeedSeen: (): Promise<void> => ipcRenderer.invoke(IPC.carnetFeedSeen),
+  /** Publie un de nos clips dans notre carnet, avec quelques mots (nos amis en voient l'image). */
+  publishClip: (clipId: string, caption: string): Promise<CarnetState> => ipcRenderer.invoke(IPC.carnetPublishClip, clipId, caption),
+  /** Change les quelques mots d'une publication. */
+  setPostCaption: (postId: string, caption: string): Promise<CarnetState> => ipcRenderer.invoke(IPC.carnetCaption, postId, caption),
+  /** Retire une publication du carnet (le clip reste sur le PC). */
+  unpublishClip: (postId: string): Promise<CarnetState> => ipcRenderer.invoke(IPC.carnetUnpublish, postId),
+  /** Réaction rapide sur l'avis (ou le clip) d'un ami ; la même encore, ou null : retirée. */
+  setCarnetReaction: (owner: string, key: string, r: string | null): Promise<CarnetState> => ipcRenderer.invoke(IPC.carnetReact, owner, key, r),
+  /** Conseille un jeu à des amis, avec un des petits mots tout prêts (ou ''). */
+  sendCarnetReco: (to: string[], game: { key: string; name: string; steamAppId: number | null }, word: string): Promise<CarnetState> =>
+    ipcRenderer.invoke(IPC.carnetReco, to, game, word),
+  /** « Merci ! » pour un conseil reçu. */
+  thankCarnetReco: (from: string, id: string): Promise<CarnetState> => ipcRenderer.invoke(IPC.carnetThanks, from, id),
+  markCarnetActivitySeen: (): Promise<void> => ipcRenderer.invoke(IPC.carnetActivitySeen),
+  /** Carnet public : tout le monde le voit (sur les relais Nostr), ou non (tout y est effacé). */
+  setCarnetPublic: (on: boolean): Promise<CarnetState> => ipcRenderer.invoke(IPC.carnetPublic, on),
+  /**
+   * Va lire sur les relais : « Tout le monde » (les derniers avis publics), les avis publics sur un jeu, le carnet public
+   * de quelqu'un. Le résultat arrive dans l'état du carnet (publicSeen) ; renvoie false si aucun relais n'a répondu.
+   */
+  carnetDiscover: (): Promise<boolean> => ipcRenderer.invoke(IPC.carnetDiscover),
+  carnetPublicGame: (key: string): Promise<boolean> => ipcRenderer.invoke(IPC.carnetPublicGame, key),
+  carnetPublicPerson: (id: string): Promise<boolean> => ipcRenderer.invoke(IPC.carnetPublicPerson, id),
+  /** Masque (ou réaffiche) quelqu'un du carnet public. */
+  muteCarnetPerson: (id: string, muted: boolean): Promise<CarnetState> => ipcRenderer.invoke(IPC.carnetMute, id, muted),
+  /** Demande en ami quelqu'un vu dans le carnet public. Renvoie un message d'erreur, ou null. */
+  addCarnetFriend: (id: string): Promise<string | null> => ipcRenderer.invoke(IPC.carnetAddFriend, id),
+
+  // --- Clips : les 30 dernières secondes d'une partie (main/clips/) ---
+  /** Où en est l'enregistrement (menu en jeu). */
+  clipStatus: (): Promise<ClipStatus> => ipcRenderer.invoke(IPC.clipStatus),
+  /** Allume ou coupe les clips. */
+  setClipsEnabled: (on: boolean): Promise<ClipStatus> => ipcRenderer.invoke(IPC.clipEnable, on),
+  /** Menu en jeu : enregistre les 30 dernières secondes (null : rien à enregistrer). */
+  saveClip: (): Promise<ClipSaved | null> => ipcRenderer.invoke(IPC.clipSave),
+  /** Efface un clip de ce PC (et sa publication s'il était publié). */
+  removeClip: (clipId: string): Promise<CarnetState> => ipcRenderer.invoke(IPC.clipRemove, clipId),
+  /** Fenêtre cachée qui filme : les ordres du main, et ses nouvelles. */
+  onClipCommand: (cb: (command: ClipCommand) => void) => listen(IPC.clipCommand, cb),
+  clipEvent: (event: ClipEvent): void => ipcRenderer.send(IPC.clipEvent, event),
+
+  // --- Sauvegardes (main/saves/) ---
+  /** Les points de sauvegarde d'un jeu (null = jeu inconnu). */
+  getGameSaves: (gameId: string): Promise<GameSaves | null> => ipcRenderer.invoke(IPC.savesGet, gameId),
+  /** Un point a été fait (fin de partie) : gameId, ou null = tous les jeux peuvent avoir changé. */
+  onSavesChanged: (cb: (gameId: string | null) => void) => listen(IPC.savesChanged, cb),
+  makeSavePoint: (gameId: string, name?: string): Promise<{ ok: boolean; message: string }> =>
+    ipcRenderer.invoke(IPC.savesMake, gameId, name ?? ''),
+  /** Revenir à un point : la partie actuelle est gardée d'abord (« Avant le retour »), puis tout est vérifié. */
+  restoreSavePoint: (gameId: string, pointId: string): Promise<RestoreResult> => ipcRenderer.invoke(IPC.savesRestore, gameId, pointId),
+  editSavePoint: (gameId: string, pointId: string, patch: { name?: string; pinned?: boolean }): Promise<void> =>
+    ipcRenderer.invoke(IPC.savesEdit, gameId, pointId, patch),
+  removeSavePoint: (gameId: string, pointId: string): Promise<{ ok: boolean; message: string }> =>
+    ipcRenderer.invoke(IPC.savesRemove, gameId, pointId),
+  /** « Faire un point de tous les jeux » (seulement ceux dont la partie a changé). */
+  makeAllSavePoints: (): Promise<SavesAllResult> => ipcRenderer.invoke(IPC.savesAll),
+  savesInfo: (): Promise<SavesInfo> => ipcRenderer.invoke(IPC.savesInfo),
+  /** Les joueurs de ce PC (« Qui joue ? ») ; un changement arrive aussi par onSavesChanged(null). */
+  getSavePlayers: (): Promise<SavePlayers> => ipcRenderer.invoke(IPC.savesPlayers),
+  setSavePlayer: (id: string): Promise<SavePlayers> => ipcRenderer.invoke(IPC.savesSetPlayer, id),
+  addSavePlayer: (name: string): Promise<SavePlayers> => ipcRenderer.invoke(IPC.savesAddPlayer, name),
+  renameSavePlayer: (id: string, name: string): Promise<SavePlayers> => ipcRenderer.invoke(IPC.savesRenamePlayer, id, name),
 
   getVersion: (): Promise<string> => ipcRenderer.invoke(IPC.getVersion)
 }

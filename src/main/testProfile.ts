@@ -7,9 +7,13 @@
 // IMPORTANT : importé en TOUT PREMIER par index.ts, avant que quoi que ce soit lise le dossier des données.
 
 import { app } from 'electron'
+import { join } from 'node:path'
 
 const folder = process.env['GAMER_ROOM_PROFILE']
 if (folder) {
   app.setPath('userData', folder)
+  // (et les points de sauvegarde, rangés d'habitude dans Documents\Gamer Room, main/saves/ : jamais mélangés à ceux
+  // du joueur)
+  app.setPath('documents', join(folder, 'Documents'))
   console.log(`[test] Profil de test : les données sont rangées dans ${folder}`)
 }

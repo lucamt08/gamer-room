@@ -54,6 +54,11 @@ déjà faite.
 | [0041](./0041-carnet-partage-par-les-amis.md) | Le carnet de jeux se partage entre amis, par copies entières envoyées en morceaux | 18/12/2026 |
 | [0042](./0042-magasin-prix-par-des-comparateurs.md) | Les prix du Magasin viennent de comparateurs (DLCompare, CheapShark), et on n'achète jamais dans Gamer Room | 18/12/2026 |
 | [0043](./0043-magasin-et-carnet-en-pages.md) | Le Magasin et le Carnet deviennent des pages en plein écran, aux gâchettes | 19/12/2026 |
+| [0044](./0044-clips-des-30-dernieres-secondes.md) | Les clips : une fenêtre cachée filme le jeu, et seule l'image part chez les amis | 19/12/2026 |
+| [0045](./0045-avant-lancement-pendant-la-partie.md) | Pendant une partie, le hub revient toujours sur l'avant-lancement du jeu (« Reprendre le jeu ») | 20/12/2026 |
+| [0046](./0046-pages-sur-le-fond-anime-sans-voile.md) | Le Carnet et le Magasin sont posés sur le fond animé, net, sans voile (les bords s'effacent par des masques) | 20/12/2026 |
+| [0047](./0047-carnet-public-sur-nostr.md) | Le carnet peut devenir public : des messages durables sur les relais Nostr, au choix du joueur | 20/12/2026 |
+| [0048](./0048-sauvegardes-facon-ludusavi.md) | Les sauvegardes façon Ludusavi, et chaque joueur ses parties échangées au lancement | 20/12/2026 |
 | [0049](./0049-serveur-des-jaquettes.md) | Un petit serveur (Cloudflare) garde la clé SteamGridDB pour les joueurs qui n'en ont pas | 20/12/2026 |
 
 *Les fiches 0001 à 0008 ont été reconstituées le 29/11/2026 à partir du code, de ses commentaires et de l'historique

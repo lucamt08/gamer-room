@@ -213,7 +213,7 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
   // Pareil pour la fenêtre Musique et vocal (MediaPanel.tsx)
   const mediaActionRef = useRef<((action: NavAction) => boolean) | null>(null)
   // Et pour le Carnet : B y revient d'abord d'un cran (fiche d'un jeu → onglet), voir carnet/CarnetPanel.tsx
-  const carnetActionRef = useRef<((action: NavAction) => boolean) | null>(null)
+  const carnetActionRef = useRef<((action: NavAction, key?: string) => boolean) | null>(null)
   const detailsRef = useRef<HTMLDivElement>(null)
   /** Navigation dans la fiche d'un jeu (manette / flèches), remplie par GameDetails.tsx. */
   const detailsNavRef = useRef<((action: NavAction) => boolean) | null>(null)
@@ -933,7 +933,7 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
       // Musique et vocal : B dans Radios / YouTube Music revient à l'accueil de la fenêtre (MediaPanel.tsx)
       if (modal.kind === 'media' && mediaActionRef.current?.(action)) return
       // Carnet : B revient de la fiche d'un jeu (ou du carnet d'un ami) à l'onglet d'où on venait
-      if (modal.kind === 'carnet' && carnetActionRef.current?.(action)) return
+      if (modal.kind === 'carnet' && carnetActionRef.current?.(action, key)) return
       // Tab : champ suivant (effet normal). LB / RB, Page préc. / suiv. : onglet précédent / suivant (Paramètres)
       if ((action === 'prevLibrary' || action === 'nextLibrary') && key === 'Tab') return false
       if (action === 'search' || action === 'menu') return

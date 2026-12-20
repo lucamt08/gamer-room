@@ -11,9 +11,13 @@
 // ne le permet pas directement (pas d'en-tête CORS). Seulement les images animées du site, rien d'autre.
 
 import { net, protocol } from 'electron'
+import { createReadStream } from 'node:fs'
+import { stat } from 'node:fs/promises'
+import { Readable } from 'node:stream'
 import { basename, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { ensureDir, userDataPath } from './jsonStore'
+import { clipFilePath } from './clips/clipStore'
 
 export const COVER_SCHEME = 'cover'
 
@@ -30,7 +34,8 @@ export function coverPath(fileName: string): string {
 export function registerCoverSchemeAsPrivileged(): void {
   protocol.registerSchemesAsPrivileged([
     // corsEnabled : l'étagère 3D (WebGL) a besoin d'images « autorisées » pour en faire des textures
-    { scheme: COVER_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } }
+    // stream : les vidéos des clips (cover://clip/…) se lisent par morceaux
+    { scheme: COVER_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } }
   ])
 }
 
@@ -39,6 +44,7 @@ export function handleCoverProtocol(): void {
   protocol.handle(COVER_SCHEME, async (request) => {
     const address = new URL(request.url)
     if (address.host === 'sgdb') return relaySgdbHero(address.pathname, request.signal)
+    if (address.host === 'clip') return serveClip(address.pathname, request)
     const fileName = decodeURIComponent(address.pathname)
     const file = await net.fetch(pathToFileURL(coverPath(fileName)).toString())
     // On autorise l'interface à utiliser l'image comme texture WebGL (voir ShelfScene.ts).
@@ -46,6 +52,45 @@ export function handleCoverProtocol(): void {
     const headers = new Headers(file.headers)
     headers.set('Access-Control-Allow-Origin', '*')
     return new Response(file.body, { status: file.status, headers })
+  })
+}
+
+/**
+ * Sert un fichier de clip (cover://clip/<numéro>.webm ou .jpg), seulement depuis le dossier des clips.
+ * Une vidéo se lit par MORCEAUX : le lecteur demande « les octets de tant à tant » (en-tête Range), et on ne lui
+ * envoie que ça. Sans ça, impossible de sauter au milieu de la vidéo (or un clip commence au milieu de son fichier).
+ */
+async function serveClip(path: string, request: Request): Promise<Response> {
+  const name = decodeURIComponent(path).replace(/^\//, '')
+  if (!/^[0-9a-z]{12}\.(webm|jpg)$/.test(name)) return new Response(null, { status: 404 })
+  const file = clipFilePath(name)
+  const info = await stat(file).catch(() => null)
+  if (!info || !info.isFile()) return new Response(null, { status: 404 })
+  const type = name.endsWith('.jpg') ? 'image/jpeg' : 'video/webm'
+  const range = /^bytes=(\d*)-(\d*)$/.exec(request.headers.get('range') ?? '')
+  let start = 0
+  let end = info.size - 1
+  if (range && (range[1] || range[2])) {
+    if (range[1]) {
+      start = Number(range[1])
+      if (range[2]) end = Math.min(end, Number(range[2]))
+    } else {
+      // (« les N derniers octets »)
+      start = Math.max(0, info.size - Number(range[2]))
+    }
+    if (start > end) return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${info.size}` } })
+  }
+  const partial = !!range && (!!range[1] || !!range[2])
+  const body = info.size === 0 ? null : (Readable.toWeb(createReadStream(file, { start, end })) as unknown as ReadableStream)
+  return new Response(body, {
+    status: partial ? 206 : 200,
+    headers: {
+      'Content-Type': type,
+      'Content-Length': String(info.size === 0 ? 0 : end - start + 1),
+      'Accept-Ranges': 'bytes',
+      'Access-Control-Allow-Origin': '*',
+      ...(partial ? { 'Content-Range': `bytes ${start}-${end}/${info.size}` } : {})
+    }
   })
 }
 

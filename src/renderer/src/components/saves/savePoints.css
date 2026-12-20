@@ -1,0 +1,366 @@
+/* POINTS DE SAUVEGARDE dans l'avant-lancement (StagePoints.tsx), sous Jouer / Infos / Retour, et leurs fenêtres
+   (SaveDialogs.tsx). Couleurs : la palette seulement (--accent, --accent-2, --glass-rgb, --text, --muted) ; blanc et
+   noir transparents pour les reflets et les ombres. Pas de verre ici (le verre est pour les fenêtres). */
+
+/* (6e ligne des infos : elle arrive juste après les boutons, même mouvement que les autres, launchStage.css) */
+.launch-stage-panel > :nth-child(6) {
+  animation-delay: 0.63s;
+}
+
+.stage-points {
+  width: min(30vw, 600px);
+  margin-top: 1.4vh;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9vh;
+}
+.stage-points-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: clamp(10px, 1.3vh, 13px);
+  font-weight: 650;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--text);
+}
+.stage-points-count {
+  min-width: 22px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(var(--glass-rgb), 0.55);
+  color: var(--muted);
+  font-size: 0.92em;
+  letter-spacing: 0;
+  text-align: center;
+}
+.stage-points-line {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+  font-size: clamp(12px, 1.5vh, 15px);
+  color: var(--muted);
+}
+.stage-points-line .save-icon {
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+
+/* Fermée : la liste n'a pas de hauteur ; ouverte (bas), elle se déroule. (Grille 0fr → 1fr, jamais clip-path) */
+.stage-points-fold {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 0.6s var(--floor-ease-soft),
+    opacity 0.35s var(--ease-soft);
+}
+.stage-points.is-open .stage-points-fold {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition:
+    grid-template-rows 0.6s var(--floor-ease-soft),
+    opacity 0.45s var(--ease-soft) 0.08s;
+}
+.stage-points-view {
+  min-height: 0;
+  max-height: calc(min(42vh, 360px) + 52px);
+  overflow: hidden;
+  /* (de la place autour : le cadre et la lueur de la carte choisie ne sont pas coupés en rectangle ; en haut et en
+     bas, les cartes qui sortent s'effacent en douceur, sans passer sur la ligne au-dessus) */
+  padding: 18px 40px 34px;
+  margin: -8px -40px -34px;
+  mask-image: linear-gradient(to bottom, transparent 9px, #000 17px, #000 calc(100% - 30px), transparent calc(100% - 4px));
+}
+.stage-points-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1vh;
+  transition: transform 0.55s var(--floor-ease-soft);
+}
+
+/* Une carte */
+.stage-point {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  padding: 10px 14px 10px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+  background: rgba(var(--glass-rgb), 0.32);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    transform 0.4s var(--floor-ease),
+    border-color 0.3s var(--ease-soft),
+    background 0.3s var(--ease-soft),
+    box-shadow 0.4s var(--ease-soft);
+}
+.stage-point.is-focus {
+  transform: translateX(6px);
+  border-color: rgba(var(--accent-rgb), 0.85);
+  background: rgba(var(--accent-rgb), 0.14);
+  box-shadow: 0 0 30px rgba(var(--accent-rgb), 0.28);
+}
+.stage-point:active {
+  transform: scale(0.98);
+}
+.stage-point-tile {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 52px;
+  height: 52px;
+  border-radius: 12px;
+  background: rgba(var(--glass-rgb), 0.6);
+  color: var(--muted);
+}
+.stage-point-tile .save-icon {
+  width: 24px;
+  height: 24px;
+}
+.stage-point.is-focus .stage-point-tile,
+.stage-point.is-current .stage-point-tile {
+  color: var(--accent);
+}
+.stage-point.is-make .stage-point-tile {
+  border: 1.5px dashed rgba(255, 255, 255, 0.22);
+  background: transparent;
+}
+.stage-point-text {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+}
+.stage-point-when {
+  font-size: clamp(14px, 1.9vh, 18px);
+  font-weight: 600;
+}
+.stage-point-name {
+  font-size: clamp(12px, 1.55vh, 15px);
+  color: var(--accent);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.stage-point-meta {
+  font-size: clamp(11px, 1.4vh, 14px);
+  color: var(--muted);
+}
+.stage-point-tags {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+}
+.stage-point-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: rgba(var(--glass-rgb), 0.55);
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.stage-point-tag .save-icon {
+  width: 13px;
+  height: 13px;
+}
+.stage-point-tag.is-now {
+  background: rgba(var(--accent-rgb), 0.16);
+  color: var(--accent);
+}
+.stage-point-tag.is-pin {
+  padding: 4px 6px;
+  color: var(--accent);
+}
+
+/* Le petit « ? » du titre : « Comment ça marche ? » à la souris */
+.stage-points-help {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin-left: 2px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(var(--accent-rgb), 0.14);
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  letter-spacing: 0;
+  cursor: pointer;
+  transition:
+    background 0.2s ease,
+    color 0.2s ease;
+}
+.stage-points-help:hover {
+  background: rgba(var(--accent-rgb), 0.3);
+  color: var(--text);
+}
+
+/* --- Les fenêtres --- */
+.save-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 620px;
+}
+.save-dialog-question {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 650;
+  color: var(--text);
+}
+.save-dialog-name {
+  margin: -6px 0 0;
+  color: var(--accent);
+  font-size: 16px;
+}
+.save-dialog-text {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.save-dialog-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 8px 0 4px;
+  padding: 0;
+  list-style: none;
+}
+.save-dialog-lines li {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  color: var(--text);
+  line-height: 1.45;
+}
+.save-dialog-lines .save-icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  color: var(--accent);
+}
+.save-dialog-lines b {
+  font-weight: 650;
+}
+.save-dialog-busy {
+  margin: 0;
+  color: var(--muted);
+}
+.save-dialog-error {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(var(--accent-2-rgb), 0.16);
+  color: var(--text);
+}
+.save-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+/* Nommer un point */
+.save-dialog-rename {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.save-dialog-rename input {
+  font-size: 18px;
+}
+
+/* --- « Comment ça marche ? » (SavesHelp.tsx) : des onglets, puis un dessin et quelques phrases --- */
+.save-dialog-modal.is-help .save-dialog {
+  max-width: 760px;
+}
+.save-help-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 14px;
+  background: rgba(var(--glass-rgb), 0.35);
+  align-self: flex-start;
+}
+.save-help-tab {
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 550;
+  cursor: pointer;
+  outline: none;
+  transition:
+    background 0.2s ease,
+    color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+.save-help-tab.is-on {
+  background: rgba(var(--accent-rgb), 0.2);
+  color: var(--text);
+}
+.save-help-tab.is-focus,
+.save-help-tab:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--accent);
+  color: var(--text);
+}
+.saves-help {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+.saves-help-page {
+  display: grid;
+  grid-template-columns: 250px 1fr;
+  gap: 22px;
+  align-items: center;
+  /* (même hauteur pour les 4 onglets : la fenêtre ne change pas de taille en passant de l'un à l'autre) */
+  min-height: 210px;
+}
+.saves-help.is-all .saves-help-page {
+  grid-template-columns: 150px 1fr;
+  min-height: 0;
+}
+.saves-help-art svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  color: var(--text);
+}
+.saves-help-text h3 {
+  margin: 0 0 10px;
+  font-size: 19px;
+  font-weight: 650;
+  color: var(--text);
+}
+.saves-help-text ul {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding-left: 18px;
+  color: var(--muted);
+  line-height: 1.45;
+}
+.saves-help-text b {
+  color: var(--text);
+  font-weight: 650;
+}

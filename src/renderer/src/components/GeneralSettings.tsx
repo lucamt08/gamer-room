@@ -174,6 +174,14 @@ export function generalItems(ctx: SettingsContext, extra: { fws: FwsStatus | nul
       )
     },
     {
+      kind: 'switch',
+      id: 'clips',
+      label: 'Clips des 30 dernières secondes',
+      hint: 'Pendant une partie, Gamer Room filme le jeu et garde la dernière minute en mémoire. Dans le menu en jeu (appui long sur le bouton Xbox / PS) : « Clip des 30 dernières secondes », puis publie-le dans ton carnet. Filmer demande un peu de travail à la carte graphique.',
+      on: settings.clips,
+      onChange: (clips) => update({ clips })
+    },
+    {
       kind: 'page',
       id: 'kill',
       label: 'Forcer la fermeture d’un jeu',

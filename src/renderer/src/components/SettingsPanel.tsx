@@ -1,7 +1,8 @@
 // Fenêtre « Paramètres », rangée comme les réglages d'une console :
-//  - à gauche, les rubriques : Général, Comptes, Apparence, Clavier / Souris, Manette, Bibliothèques ;
+//  - à gauche, les rubriques : Général, Comptes, Apparence, Clavier / Souris, Manette, Bibliothèques, Sauvegardes ;
 //  - à droite, les réglages de la rubrique, une LIGNE chacun avec sa valeur actuelle (GeneralSettings.tsx,
-//    AppearanceSettings.tsx, InputSettings.tsx, LibrarySettings.tsx) ; une ligne s'ouvre sur sa petite page.
+//    AppearanceSettings.tsx, InputSettings.tsx, LibrarySettings.tsx, saves/SavesSettings.tsx) ; une ligne s'ouvre sur
+//    sa petite page.
 //    (Comptes : les services de musique, AccountsSettings.tsx, posés tels quels.)
 // À la manette (et aux flèches) : haut / bas choisit la rubrique (elle s'affiche tout de suite), droite ou A entre
 // dedans, A ouvre une ligne, B revient d'un cran (page → liste → rubriques → fermer), LB / RB changent de rubrique.
@@ -18,6 +19,7 @@ import AccountsSettings from './AccountsSettings'
 import { appearanceItems } from './AppearanceSettings'
 import { generalItems } from './GeneralSettings'
 import { gamepadItems, mouseItems } from './InputSettings'
+import { savesItems, useSavesSettings } from './saves/SavesSettings'
 import { SettingsAction, SettingsRow, SettingsSwitch, type SettingsContext, type SettingsItem } from './settingsItems'
 import { lookOf, previewLook } from '../theme/look'
 import { previewFilmGrain } from '../lava/FilmGrain'
@@ -37,7 +39,7 @@ interface Props {
   actionRef?: MutableRefObject<((action: NavAction) => boolean) | null>
 }
 
-export type SettingsTab = 'general' | 'accounts' | 'appearance' | 'mouse' | 'gamepad' | 'libraries'
+export type SettingsTab = 'general' | 'accounts' | 'appearance' | 'mouse' | 'gamepad' | 'libraries' | 'saves'
 
 const SECTIONS: { id: SettingsTab; label: string }[] = [
   { id: 'general', label: 'Général' },
@@ -45,7 +47,8 @@ const SECTIONS: { id: SettingsTab; label: string }[] = [
   { id: 'appearance', label: 'Apparence' },
   { id: 'mouse', label: 'Clavier / Souris' },
   { id: 'gamepad', label: 'Manette' },
-  { id: 'libraries', label: 'Bibliothèques' }
+  { id: 'libraries', label: 'Bibliothèques' },
+  { id: 'saves', label: 'Sauvegardes' }
 ]
 
 /** Attente avant d'enregistrer (ms) : plusieurs crans de jauge d'affilée = un seul enregistrement. */
@@ -72,6 +75,8 @@ const SettingsPanel = forwardRef<HTMLDivElement, Props>(function SettingsPanel(
   /** Sens de la dernière animation : on entre dans une page (« in ») ou on en revient (« out »). */
   const [motion, setMotion] = useState<'in' | 'out'>('in')
   const [status, setStatus] = useState<{ text: string; error?: boolean } | null>(null)
+  /** Rubrique Sauvegardes : le dossier des points, la liste de Ludusavi, les joueurs. */
+  const savesData = useSavesSettings(tab === 'saves')
 
   const settingsRef = useRef(settings)
   settingsRef.current = settings
@@ -209,7 +214,8 @@ const SettingsPanel = forwardRef<HTMLDivElement, Props>(function SettingsPanel(
         id: 'libraries',
         node: <LibrarySettings enabled={settings.libraries} onChange={(libraries) => update({ libraries })} />
       }
-    ]
+    ],
+    saves: () => savesItems(ctx, savesData)
   }
   const items = itemsOf[tab]()
   const openPage = items.find((item): item is Extract<SettingsItem, { kind: 'page' }> => item.kind === 'page' && item.id === page)
