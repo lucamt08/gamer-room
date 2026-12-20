@@ -2,7 +2,8 @@
 
 **Mots-clés :** avant-lancement, confirmer avant de jouer, Lancer ce jeu, lancé par erreur, double appui, Prêt à
 jouer, Jouer, Infos, Retour, boîte qui se décale, vers le haut, setStaged, stageRect, vague, clip-path, lueur coupée,
-départ des cartes, saccadé, ressort, la boîte devient la jaquette, texte par-dessus, superposition, ordre d'arrivée
+départ des cartes, saccadé, ressort, la boîte devient la jaquette, texte par-dessus, superposition, ordre d'arrivée,
+points de sauvegarde, reprendre depuis un point
 
 **Fichiers :**
 [LaunchStage.tsx](../../src/renderer/src/components/LaunchStage.tsx) ·
@@ -10,7 +11,9 @@ départ des cartes, saccadé, ressort, la boîte devient la jaquette, texte par-
 [stageRect.ts](../../src/renderer/src/shelf3d/stageRect.ts) ·
 [launchLayout.ts](../../src/renderer/src/launchLayout.ts) ·
 [ShelfScene.ts](../../src/renderer/src/shelf3d/ShelfScene.ts) ·
-[App.tsx](../../src/renderer/src/App.tsx)
+[App.tsx](../../src/renderer/src/App.tsx) ·
+[StagePoints.tsx](../../src/renderer/src/components/saves/StagePoints.tsx) (les points de sauvegarde sous les boutons,
+voir [Sauvegardes](./sauvegardes.md))
 
 ## En une phrase
 
@@ -50,7 +53,13 @@ lancé par erreur.
 - **Jouer** : la boîte part de là où elle est vers l'écran de chargement (l'animation de lancement habituelle,
   [Le rideau](./rideau.md)). Un jeu pas installé : « Installer » ouvre la fenêtre du magasin et l'avant-lancement
   se referme.
-- La légende des contrôles (en bas à droite) montre Choisir, Valider, Infos, Retour.
+- **Sous les boutons** : « Reprendre depuis un point de sauvegarde ». **Bas** descend dans la liste des points du
+  jeu, **haut** (depuis le premier) remonte aux boutons, et **B** aussi. Tout est expliqué dans
+  [Sauvegardes](./sauvegardes.md) (revenir à un point, nommer, épingler, « Comment ça marche ? » avec Y / `E`).
+  Les boutons de la manette passent d'abord par la liste (`actionRef` de `LaunchStage`, appelé en premier dans
+  App.tsx), qui donne aussi sa légende (`onHints`).
+- La légende des contrôles (en bas à droite) montre Choisir, Valider, Infos, Retour (et, s'il y a des points,
+  « ↓ Sauvegardes »).
 
 ## Comment ça marche
 

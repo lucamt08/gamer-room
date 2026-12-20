@@ -146,6 +146,22 @@ Le pourcentage affiché à côté d'un ami dans le carnet : 100 % = vous avez mi
 notés tous les deux (3 au moins). Chaque étoile d'écart en moyenne retire 25 %. *Code : `tasteMatch` dans
 [carnet.ts](../src/shared/carnet.ts)*
 
+### Point de sauvegarde
+Une copie de **tous** les fichiers de partie d'un jeu à un moment donné, rangée dans
+`Documents\Gamer Room\Sauvegardes`. « Revenir à un point » remet ces fichiers à leur place (la partie d'avant est
+d'abord gardée : « Avant le retour »). Voir [Sauvegardes](./fonctionnalites/sauvegardes.md).
+*Code : [saves/](../src/main/saves/saves.ts)*
+
+### Ludusavi (et son manifeste)
+Un logiciel libre qui sauvegarde les parties des jeux PC. Son **manifeste** est la grande liste qui dit, pour des
+dizaines de milliers de jeux, dans quels dossiers ils rangent leurs parties (tirée de PCGamingWiki). Gamer Room lit
+cette liste (pas le logiciel). *Code : [manifest.ts](../src/main/saves/manifest.ts)*
+
+### Partie en place (joueurs)
+La partie qui est dans les dossiers du jeu en ce moment : c'est la seule qu'il lit. Avec plusieurs joueurs (« Qui
+joue ? »), Gamer Room range celle du dernier joueur et met en place celle du joueur choisi juste avant de lancer.
+Voir [Sauvegardes](./fonctionnalites/sauvegardes.md). *Code : [inPlace.ts](../src/main/saves/inPlace.ts)*
+
 ### Homographie
 La transformation que subit une image plate quand on la regarde en perspective (un peu tournée) : ses 4 coins
 bougent, et tout le reste suit, comme une photo d'un tableau prise de biais. Elle est fixée par 4 points. Gamer Room

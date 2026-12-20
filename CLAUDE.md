@@ -55,6 +55,8 @@ src/main/          Processus principal (Node). Un fichier = une responsabilité.
                      plusieurs (party.ts), fenêtre cachée de la voix (WebRTC), notification en jeu (partyToast.ts)
   carnet/            « Carnet de jeux » (façon Letterboxd) : notes, avis, journal (carnetStore.ts) ; copie du carnet de
                      chaque ami, reçue en morceaux par les messages des amis (friendCarnets.ts)
+  saves/             « Sauvegardes » (façon Ludusavi) : où sont les parties (manifest.ts, savePaths.ts), points
+                     (savePoints.ts), revenir à un point / changer de joueur (saveReturn.ts), « Qui joue ? » (players.ts)
 src/preload/       contextBridge → window.api (fonctions IPC explicites uniquement)
 src/renderer/      Interface React : App.tsx, components/, input/ (clavier + manette), shelf3d/ (étagère three.js), floors/ (le hub en croix : étages sous le carrousel, bandeau en haut), pages/ (Carnet ← Jeux → Magasin : pages en plein écran, aux gâchettes), lava/ (fond animé au choix : lampe à lave, bulles, ondes, encre, aurore, cosmos, lucioles), theme/ (palettes)
 src/shared/        Types et règles communs au main et à l'interface (types.ts, ipc.ts, launch.ts, libraries.ts…)
@@ -424,4 +426,12 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   normalisé (`carnetKey`), seul repère commun entre deux PC. Messages `carnet-…` acceptés seulement d'un ami ; tout
   ce qui arrive passe par `sanitizeEntry` ; un morceau ≤ 22 000 caractères (un message chiffré ≤ 64 Ko). La fiche
   s'enregistre en la quittant, seulement si on y a touché (`dirty`).
+- **Sauvegardes** (`main/saves/`, `docs/fonctionnalites/sauvegardes.md`, `docs/decisions/0044-…`) : JAMAIS toucher aux
+  fichiers d'un jeu ouvert (`isGameOpenNow`, à l'instant même). Tout changement de partie (retour, autre joueur) garde
+  D'ABORD celle d'avant dans un point vérifié (« Avant le retour » / point du joueur), puis vérifie chaque fichier et
+  remet tout comme avant au moindre écart ; un travail à la fois par jeu (`queued`). Seulement les fichiers « save »
+  (jamais « config ») et jamais un grand dossier (Documents, AppData, le dossier du jeu entier). Effacer : seulement dans
+  le dossier des points, renommé `.efface-…` d'abord. Renommer : `renameRetry` (antivirus : EPERM). Le Cloud n'est
+  jamais touché : seulement vérifié au lancement (`checkRestoredFiles`). Partie d'un autre joueur en place → mise en
+  place AVANT `startGame` (`readyForPlayer`) ; ratée = le jeu ne démarre pas. Copie de test : Documents dans le profil.
 - Pas encore supporté : les raccourcis `.lnk` vers des URL (`steam://…`). Appli non signée → avertissement SmartScreen.

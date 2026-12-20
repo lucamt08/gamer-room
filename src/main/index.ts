@@ -17,6 +17,7 @@ import { createHub, onHubClosed, sendToHub, showHub, showHubFullscreen } from '.
 import { createCurtain, sendToCurtain } from './curtain'
 import { applyBackgroundMode, isBackgroundMode, startedHidden } from './background'
 import { savePlaytimeNow, startPlaytimeTracker } from './playtimeTracker'
+import { startSaves } from './saves/saves'
 import { startSteamInstallWatcher } from './steamInstalls'
 import { startEpicInstallWatcher } from './pcGames/epicInstalls'
 import { startRiotInstallWatcher } from './pcGames/riotInstalls'
@@ -101,6 +102,8 @@ app.whenReady().then(() => {
 
   // Compteur de temps de jeu + icône près de l'horloge / démarrage avec Windows (si l'option est activée)
   startPlaytimeTracker((game) => sendToHub(IPC.gameUpdated, game))
+  // Sauvegardes : la liste de Ludusavi, et un point à la fin de chaque partie (saves/saves.ts)
+  startSaves((gameId) => sendToHub(IPC.savesChanged, gameId))
   // Jeux Steam : installé ou non, taille, téléchargements en cours. Autres jeux : taille de leur dossier.
   startSteamInstallWatcher(
     (game) => sendToHub(IPC.gameUpdated, game),

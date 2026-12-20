@@ -15,7 +15,7 @@ const TIMEOUT = 10_000
  * du projet sur GitHub. Rien sur l'utilisateur (ni nom, ni compte, ni e-mail).
  * Voir https://www.mediawiki.org/wiki/Wikimedia_APIs/Rate_limits
  */
-const USER_AGENT = `GamerRoom/${app.getVersion()} (https://github.com/lucamt08/gamer-room)`
+export const USER_AGENT = `GamerRoom/${app.getVersion()} (https://github.com/lucamt08/gamer-room)`
 
 /** Télécharge un JSON. Renvoie null en cas d'erreur, de réponse refusée ou de délai dépassé (pas d'Internet…). */
 export async function getJson(url: string): Promise<unknown> {

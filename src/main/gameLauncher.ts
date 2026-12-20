@@ -72,6 +72,7 @@ import { isRiotLaunch, requestRiotLaunch } from './pcGames/riotLaunch'
 import { isSteamRunning } from './steamLibrary'
 import { prepareSteamLauncherSkip } from './steamLauncherSkip'
 import { startCancelGuard, stopCancelGuard } from './cancelGuard'
+import { checkRestoredFiles, readyForPlayer } from './saves/saveReturn'
 
 // Réglages du suivi (en millisecondes)
 const SEARCH_TIMEOUT = 30_000 // jeu "normal" : on cherche la fenêtre pendant 30 s max
@@ -431,6 +432,17 @@ export async function launchGame(gameToLaunch: Game): Promise<void> {
       stopGuard()
     }
     if (prep.cancelled) return // « Annuler » cliqué pendant la préparation (le retour au hub est déjà lancé)
+    // Sauvegardes : la partie du joueur choisi (« Qui joue ? ») est mise en place, celle du dernier joueur rangée
+    // (main/saves/saveReturn.ts). Si ça rate, le jeu ne démarre pas : il lirait la partie de quelqu'un d'autre.
+    const savesProblem = await readyForPlayer(gameToLaunch.id).catch((error: unknown) => {
+      console.error('[sauvegardes] Partie du joueur pas mise en place', error)
+      return 'Ta partie n’a pas pu être mise en place : rien n’a été changé.'
+    })
+    if (prep.cancelled) return
+    if (savesProblem) {
+      void returnToHub({ running: false, gameId: null }, gameToLaunch)
+      throw new Error(savesProblem)
+    }
     try {
       await startGame(gameToLaunch, () => prep.cancelled)
     } catch (error) {
@@ -1404,6 +1416,15 @@ function onGameWindowFound(s: Session, win: wm.WindowInfo): void {
       s.game = updateGame(s.game.id, { skipLauncher: true })
     }
 
+    // Jeu dont la partie vient d'être changée (retour à un point, autre joueur : saves/) : son magasin a-t-il remis SA copie entre-temps (Steam
+    // Cloud…) ? Alors ce n'est pas le point qui serait chargé : on arrête le jeu, encore sous l'écran de chargement
+    // (il n'a rien pu écrire), et on le dit. Rien n'est perdu (« Avant le retour » et le point restent).
+    void checkRestoredFiles(s.game.id).then((message) => {
+      if (!message || session !== s) return
+      if (!s.gameRevealed) forceClose(s, message)
+      else sendState(s, { message })
+    })
+
     // Premier lancement : on retient le vrai .exe, et on corrige le nom / la jaquette si besoin
     learnFromGameWindow(s.game.id, pathOf(s, win.pid)).then((updated) => {
       if (updated && session === s) {
@@ -1710,7 +1731,7 @@ export function killRunningGame(): void {
 let forceClosing: Session | null = null
 
 /** Ferme de force les programmes du jeu, puis termine la partie (voir killRunningGame pour les règles de sécurité). */
-function forceClose(s: Session): void {
+function forceClose(s: Session, message = 'Jeu fermé de force'): void {
   console.log(`[launcher] Fermeture forcée de "${s.game.name}"`)
   const processes = wm.snapshotProcesses()
   const roots = launchedByStore(s.game) ? s.gamePids : new Set([...s.knownPids, ...s.gamePids])
@@ -1748,7 +1769,7 @@ function forceClose(s: Session): void {
     hub: hubAlone,
     refocusHub: bringHubToFront
   })
-  endSession('Jeu fermé de force')
+  endSession(message)
 }
 
 /**

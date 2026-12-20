@@ -120,6 +120,7 @@ export default withMermaid(
             { text: 'Musique et vocal', link: '/fonctionnalites/musique-et-vocal' },
             { text: 'Amis et partie vocale', link: '/fonctionnalites/amis-et-partie-vocale' },
             { text: 'Carnet de jeux', link: '/fonctionnalites/carnet' },
+            { text: 'Sauvegardes et joueurs', link: '/fonctionnalites/sauvegardes' },
             { text: 'Bouton Xbox / PS et menu en jeu', link: '/fonctionnalites/bouton-xbox-ps-et-menu-en-jeu' },
             { text: 'Son : volume et sortie', link: '/fonctionnalites/sortie-du-son' },
             { text: 'Flawless Widescreen', link: '/fonctionnalites/flawless-widescreen' }
@@ -185,6 +186,7 @@ export default withMermaid(
             { text: '0041 · Le carnet partagé entre amis', link: '/decisions/0041-carnet-partage-par-les-amis' },
             { text: '0042 · Les prix du Magasin', link: '/decisions/0042-magasin-prix-par-des-comparateurs' },
             { text: '0043 · Magasin et Carnet en pages', link: '/decisions/0043-magasin-et-carnet-en-pages' },
+            { text: '0044 · Les sauvegardes façon Ludusavi', link: '/decisions/0044-sauvegardes-facon-ludusavi' },
             { text: 'Modèle de fiche', link: '/decisions/modele' }
           ]
         },

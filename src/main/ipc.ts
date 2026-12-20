@@ -64,6 +64,9 @@ import { isAlreadyInLibrary } from '@shared/duplicates'
 import { getAudioVolume, listAudioOutputs, setAudioMuted, setAudioOutput, setAudioVolume } from './audioDevices'
 import * as social from './social/friends'
 import * as carnet from './carnet/carnet'
+import * as saves from './saves/saves'
+import * as saveReturn from './saves/saveReturn'
+import * as players from './saves/players'
 
 /** La fenêtre qui a fait la demande (le hub). */
 function windowOf(event: IpcMainInvokeEvent): BrowserWindow {
@@ -510,6 +513,35 @@ export function registerIpcHandlers(): void {
   )
   ipcMain.handle(IPC.carnetShare, (_event, on: unknown) => carnet.setCarnetSharing(on === true))
   ipcMain.handle(IPC.carnetFeedSeen, () => carnet.markCarnetFeedSeen())
+
+  // --- Sauvegardes (saves/saves.ts, saves/saveReturn.ts, saves/players.ts) ---
+  const text = (value: unknown): value is string => typeof value === 'string' && value.length < 200
+  ipcMain.handle(IPC.savesGet, (_event, gameId: unknown) => (text(gameId) ? saves.getGameSaves(gameId) : null))
+  ipcMain.handle(IPC.savesMake, (_event, gameId: unknown, name: unknown) =>
+    text(gameId) ? saves.makePoint(gameId, text(name) ? name : '') : { ok: false, message: '' }
+  )
+  ipcMain.handle(IPC.savesRestore, (_event, gameId: unknown, pointId: unknown) =>
+    text(gameId) && text(pointId) ? saveReturn.restorePoint(gameId, pointId) : { ok: false, message: '', verifiedFiles: 0 }
+  )
+  ipcMain.handle(IPC.savesEdit, (_event, gameId: unknown, pointId: unknown, patch: unknown) => {
+    if (!text(gameId) || !text(pointId) || !patch || typeof patch !== 'object') return
+    const { name, pinned } = patch as { name?: unknown; pinned?: unknown }
+    return saves.editPoint(gameId, pointId, {
+      ...(text(name) ? { name } : {}),
+      ...(typeof pinned === 'boolean' ? { pinned } : {})
+    })
+  })
+  ipcMain.handle(IPC.savesRemove, (_event, gameId: unknown, pointId: unknown) =>
+    text(gameId) && text(pointId) ? saves.removePoint(gameId, pointId) : { ok: false, message: '' }
+  )
+  ipcMain.handle(IPC.savesAll, () => saves.makeAllPoints())
+  ipcMain.handle(IPC.savesInfo, () => saves.savesInfo())
+  ipcMain.handle(IPC.savesPlayers, () => players.getPlayers())
+  ipcMain.handle(IPC.savesSetPlayer, (_event, id: unknown) => (text(id) ? players.setCurrentPlayer(id) : players.getPlayers()))
+  ipcMain.handle(IPC.savesAddPlayer, (_event, name: unknown) => players.addPlayer(typeof name === 'string' ? name.slice(0, 100) : ''))
+  ipcMain.handle(IPC.savesRenamePlayer, (_event, id: unknown, name: unknown) =>
+    text(id) && typeof name === 'string' ? players.renamePlayer(id, name.slice(0, 100)) : players.getPlayers()
+  )
 
   ipcMain.handle(IPC.getVersion, () => app.getVersion())
 }

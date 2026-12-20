@@ -54,7 +54,9 @@ quand l'appli est lancée par [lancer-appli.cmd](../scripts/robot/lancer-appli.c
   fenêtres (hub caché ? rideau levé ?) et « appuyer » sur le bouton Xbox / PS, impossible à imiter sans manette.
 
 Le **profil de test** ([testProfile.ts](../src/main/testProfile.ts)) range les données dans `.robot/profil` : la
-bibliothèque ne contient que les faux jeux, celle du joueur n'est jamais touchée.
+bibliothèque ne contient que les faux jeux, celle du joueur n'est jamais touchée. Ses **Documents** sont aussi dans le
+profil : les points de [sauvegarde](./fonctionnalites/sauvegardes.md) faits pendant un test ne vont jamais dans les
+vrais Documents du joueur.
 
 ## S'en servir
 
