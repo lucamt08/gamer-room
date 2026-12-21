@@ -40,21 +40,12 @@ let lastSaveAt = Date.now()
 let timer: NodeJS.Timeout | null = null
 let onUpdated: (game: Game) => void = () => {}
 
-/** Prévenus quand un jeu se ferme (lancé par Gamer Room ou pas) : les sauvegardes font alors leur point (saves.ts). */
+/** Prévenus quand un jeu se ferme (lancé par Gamer Room ou pas) : les sauvegardes sont alors copiées (saves.ts). */
 const closedListeners = new Set<(gameId: string) => void>()
 
 export function onGameClosed(listener: (gameId: string) => void): () => void {
   closedListeners.add(listener)
   return () => closedListeners.delete(listener)
-}
-
-/** Ce jeu est-il ouvert en ce moment ? (regardé tout de suite, pas à la dernière vérification) */
-export function isGameOpenNow(game: Game): boolean {
-  for (const process of wm.snapshotProcesses().values()) {
-    const path = pathOf(process)
-    if (path && isGameProcess(game, path)) return true
-  }
-  return false
 }
 
 /** Démarre le compteur. `onGameUpdated` prévient l'interface quand un jeu change (temps, date…). */

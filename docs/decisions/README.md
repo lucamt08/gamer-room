@@ -60,6 +60,7 @@ déjà faite.
 | [0047](./0047-carnet-public-sur-nostr.md) | Le carnet peut devenir public : des messages durables sur les relais Nostr, au choix du joueur | 20/12/2026 |
 | [0048](./0048-sauvegardes-facon-ludusavi.md) | Les sauvegardes façon Ludusavi, et chaque joueur ses parties échangées au lancement | 20/12/2026 |
 | [0049](./0049-serveur-des-jaquettes.md) | Un petit serveur (Cloudflare) garde la clé SteamGridDB pour les joueurs qui n'en ont pas | 20/12/2026 |
+| [0052](./0052-sauvegardes-copies-seulement.md) | Les sauvegardes : seulement des copies, Gamer Room n'écrit plus jamais dans un jeu | 21/12/2026 |
 
 *Les fiches 0001 à 0008 ont été reconstituées le 29/11/2026 à partir du code, de ses commentaires et de l'historique
 Git. Les « alternatives écartées » sont celles qu'on peut déduire du code : relisez-les et corrigez-les si vous vous

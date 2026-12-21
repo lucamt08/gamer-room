@@ -122,7 +122,7 @@ export default withMermaid(
             { text: 'Musique et vocal', link: '/fonctionnalites/musique-et-vocal' },
             { text: 'Amis et partie vocale', link: '/fonctionnalites/amis-et-partie-vocale' },
             { text: 'Carnet de jeux', link: '/fonctionnalites/carnet' },
-            { text: 'Sauvegardes et joueurs', link: '/fonctionnalites/sauvegardes' },
+            { text: 'Sauvegardes', link: '/fonctionnalites/sauvegardes' },
             { text: 'Clips (30 dernières secondes)', link: '/fonctionnalites/clips' },
             { text: 'Bouton Xbox / PS et menu en jeu', link: '/fonctionnalites/bouton-xbox-ps-et-menu-en-jeu' },
             { text: 'Son : volume et sortie', link: '/fonctionnalites/sortie-du-son' },
@@ -195,6 +195,7 @@ export default withMermaid(
             { text: '0047 · Le carnet public', link: '/decisions/0047-carnet-public-sur-nostr' },
             { text: '0048 · Les sauvegardes façon Ludusavi', link: '/decisions/0048-sauvegardes-facon-ludusavi' },
             { text: '0049 · Un serveur pour les jaquettes', link: '/decisions/0049-serveur-des-jaquettes' },
+            { text: '0052 · Sauvegardes : seulement des copies', link: '/decisions/0052-sauvegardes-copies-seulement' },
             { text: 'Modèle de fiche', link: '/decisions/modele' }
           ]
         },

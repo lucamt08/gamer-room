@@ -40,7 +40,6 @@ interface GamesFile {
 
 let gamesFile: GamesFile | null = null
 let working: Promise<void> | null = null
-const listeners = new Set<() => void>()
 
 /** Ce que la liste dit d'un jeu : ses chemins, null = absent de la liste, 'loading' = pas encore lue. */
 export function manifestFor(game: Game): ManifestGame | null | 'loading' {
@@ -56,12 +55,6 @@ export function manifestFor(game: Game): ManifestGame | null | 'loading' {
 export function manifestCheckedAt(): string | null {
   const info = readJson<ManifestInfo>(INFO_FILE, { etag: null, checkedAt: 0 })
   return info.checkedAt ? new Date(info.checkedAt).toISOString() : null
-}
-
-/** Prévenu quand de nouveaux jeux ont été lus (l'interface redemande alors leurs sauvegardes). */
-export function onManifestUpdated(listener: () => void): () => void {
-  listeners.add(listener)
-  return () => listeners.delete(listener)
 }
 
 /**
@@ -136,7 +129,6 @@ async function readForLibrary(etag: string | null): Promise<void> {
   gamesFile = { etag, games: found, missing: games.filter((g) => !found[g.id]).map((g) => g.id) }
   writeJson(GAMES_FILE, gamesFile)
   console.log(`[sauvegardes] ${Object.keys(found).length} jeux sur ${games.length} trouvés dans la liste de Ludusavi`)
-  listeners.forEach((listener) => listener())
 }
 
 function runWorker(queries: ManifestQuery[]): Promise<Record<string, ManifestGame>> {

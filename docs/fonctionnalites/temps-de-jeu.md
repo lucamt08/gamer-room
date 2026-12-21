@@ -38,10 +38,6 @@ plutôt le chiffre de Steam.
 
 On ne touche **jamais** au jeu : on regarde seulement s'il est ouvert.
 
-Le compteur sert aussi aux [sauvegardes](./sauvegardes.md) : `onGameClosed` prévient à la fin de chaque partie (un
-point est fait 5 s après), et `isGameOpenNow` dit si un jeu tourne **à l'instant même** (pas à la dernière
-vérification : on ne revient jamais à un point pendant que le jeu tourne).
-
 ### Les jeux Steam ([steamPlaytime.ts](../../src/main/steamPlaytime.ts))
 
 Steam garde son propre temps de jeu dans `Steam\userdata\<compte>\config\localconfig.vdf` (minutes et dernière

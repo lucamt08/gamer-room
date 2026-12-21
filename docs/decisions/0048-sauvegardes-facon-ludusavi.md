@@ -1,7 +1,7 @@
 # 0048. Les sauvegardes façon Ludusavi, et un joueur = ses parties échangées au lancement
 
 - **Date :** 20/12/2026
-- **Statut :** Acceptée
+- **Statut :** Acceptée ; points 2 et 3 (joueurs, revenir en arrière) remplacés par [0052](./0052-sauvegardes-copies-seulement.md)
 - **Qui :** Isaac
 
 ## Contexte
