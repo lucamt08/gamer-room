@@ -108,8 +108,8 @@ app.whenReady().then(() => {
 
   // Compteur de temps de jeu + icône près de l'horloge / démarrage avec Windows (si l'option est activée)
   startPlaytimeTracker((game) => sendToHub(IPC.gameUpdated, game))
-  // Sauvegardes : la liste de Ludusavi, et un point à la fin de chaque partie (saves/saves.ts)
-  startSaves((gameId) => sendToHub(IPC.savesChanged, gameId))
+  // Sauvegardes : la liste de Ludusavi, et une copie à la fin de chaque partie (saves/saves.ts)
+  startSaves()
   // Jeux Steam : installé ou non, taille, téléchargements en cours. Autres jeux : taille de leur dossier.
   startSteamInstallWatcher(
     (game) => sendToHub(IPC.gameUpdated, game),

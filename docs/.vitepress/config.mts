@@ -124,7 +124,7 @@ export default withMermaid(
             { text: 'Amis et partie vocale', link: '/fonctionnalites/amis-et-partie-vocale' },
             { text: 'Le compte Gamer Room', link: '/fonctionnalites/compte-gamer-room' },
             { text: 'Carnet de jeux', link: '/fonctionnalites/carnet' },
-            { text: 'Sauvegardes et joueurs', link: '/fonctionnalites/sauvegardes' },
+            { text: 'Sauvegardes', link: '/fonctionnalites/sauvegardes' },
             { text: 'Clips (30 dernières secondes)', link: '/fonctionnalites/clips' },
             { text: 'Bouton Xbox / PS et menu en jeu', link: '/fonctionnalites/bouton-xbox-ps-et-menu-en-jeu' },
             { text: 'Son : volume et sortie', link: '/fonctionnalites/sortie-du-son' },
@@ -199,6 +199,7 @@ export default withMermaid(
             { text: '0049 · Un serveur pour les jaquettes', link: '/decisions/0049-serveur-des-jaquettes' },
             { text: '0050 · Le compte Gamer Room', link: '/decisions/0050-compte-gamer-room' },
             { text: '0051 · Le premier démarrage', link: '/decisions/0051-premier-demarrage' },
+            { text: '0052 · Sauvegardes : seulement des copies', link: '/decisions/0052-sauvegardes-copies-seulement' },
             { text: 'Modèle de fiche', link: '/decisions/modele' }
           ]
         },

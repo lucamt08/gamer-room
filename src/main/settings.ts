@@ -27,9 +27,8 @@ export const DEFAULT_SETTINGS: Settings = {
   startFullscreen: false,
   trackOutsideApp: true, // compter le temps de jeu même hors de Gamer Room (démarre avec Windows)
   fwsPath: '', // dossier de Flawless Widescreen : '' = recherche automatique
-  savesAuto: true, // un point de sauvegarde à la fin de chaque partie (main/saves/)
-  savesKept: SAVE_POINTS_KEPT, // points gardés par jeu et par joueur
-  savesAskWho: false, // « Qui joue ? » au démarrage (s'il y a plusieurs joueurs)
+  savesAuto: true, // une copie des sauvegardes à la fin de chaque partie (main/saves/)
+  savesKept: SAVE_POINTS_KEPT, // copies gardées par jeu
   gameFolders: [], // dossiers de jeux choisis à la main (en plus des dossiers habituels comme D:\Games)
   guideButton: true, // bouton Guide / PS : ouvrir Gamer Room, appui long en jeu = menu sur le côté
   guideButtonPriority: true, // ce bouton n'ouvre plus la Xbox Game Bar ni Steam tant que Gamer Room tourne
@@ -81,7 +80,7 @@ export function getSettings(): Settings {
     // (même chose pour les deux versions au choix de la DA principale)
     if (cache.classicWindowForm !== 'side' && cache.classicWindowForm !== 'full') cache.classicWindowForm = 'side'
     if (cache.classicOverlayLayout !== 'words' && cache.classicOverlayLayout !== 'rail') cache.classicOverlayLayout = 'words'
-    // (un nombre de points gardés inconnu : celui du départ)
+    // (un nombre de copies gardées inconnu : celui du départ)
     if (!(SAVE_KEPT_CHOICES as readonly number[]).includes(cache.savesKept)) cache.savesKept = SAVE_POINTS_KEPT
   }
   return cache

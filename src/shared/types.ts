@@ -324,12 +324,10 @@ export interface Settings {
   fwsPath: string
 
   // --- Sauvegardes (main/saves/, Paramètres › Sauvegardes) ---
-  /** Un point de sauvegarde tout seul à la fin de chaque partie (seulement si elle a changé). */
+  /** Une copie des sauvegardes du jeu toute seule à la fin de chaque partie (seulement si elles ont changé). */
   savesAuto: boolean
-  /** Points gardés par jeu et par joueur (5, 10, 20 ou 50 ; les épinglés et « Avant le retour » en plus). */
+  /** Copies gardées par jeu (5, 10, 20 ou 50 ; les épinglées des copies d'avant en plus). */
   savesKept: number
-  /** Demander « Qui joue ? » au démarrage de Gamer Room (seulement s'il y a plusieurs joueurs). */
-  savesAskWho: boolean
   /** Dossiers où chercher des jeux (en plus des dossiers habituels comme D:\Games), voir pcGameDetect.ts. */
   gameFolders: string[]
 

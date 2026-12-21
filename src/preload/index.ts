@@ -6,7 +6,7 @@ import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import { IPC } from '@shared/ipc'
 import type { PanelKeyboardState } from '@shared/keyboardLayout'
 import type { CarnetEntryInput, CarnetState } from '@shared/carnet'
-import type { GameSaves, RestoreResult, SavePlayers, SavesAllResult, SavesInfo } from '@shared/saves'
+import type { SavesAllResult, SavesInfo } from '@shared/saves'
 import type { ClipCommand, ClipEvent, ClipSaved, ClipStatus } from '@shared/clips'
 import type {
   AppleWebStart,
@@ -423,27 +423,11 @@ const api = {
   onClipCommand: (cb: (command: ClipCommand) => void) => listen(IPC.clipCommand, cb),
   clipEvent: (event: ClipEvent): void => ipcRenderer.send(IPC.clipEvent, event),
 
-  // --- Sauvegardes (main/saves/) ---
-  /** Les points de sauvegarde d'un jeu (null = jeu inconnu). */
-  getGameSaves: (gameId: string): Promise<GameSaves | null> => ipcRenderer.invoke(IPC.savesGet, gameId),
-  /** Un point a été fait (fin de partie) : gameId, ou null = tous les jeux peuvent avoir changé. */
-  onSavesChanged: (cb: (gameId: string | null) => void) => listen(IPC.savesChanged, cb),
-  makeSavePoint: (gameId: string, name?: string): Promise<{ ok: boolean; message: string }> =>
-    ipcRenderer.invoke(IPC.savesMake, gameId, name ?? ''),
-  /** Revenir à un point : la partie actuelle est gardée d'abord (« Avant le retour »), puis tout est vérifié. */
-  restoreSavePoint: (gameId: string, pointId: string): Promise<RestoreResult> => ipcRenderer.invoke(IPC.savesRestore, gameId, pointId),
-  editSavePoint: (gameId: string, pointId: string, patch: { name?: string; pinned?: boolean }): Promise<void> =>
-    ipcRenderer.invoke(IPC.savesEdit, gameId, pointId, patch),
-  removeSavePoint: (gameId: string, pointId: string): Promise<{ ok: boolean; message: string }> =>
-    ipcRenderer.invoke(IPC.savesRemove, gameId, pointId),
-  /** « Faire un point de tous les jeux » (seulement ceux dont la partie a changé). */
+  // --- Sauvegardes : des copies seulement (main/saves/) ---
+  /** « Copier tous les jeux maintenant » (seulement ceux dont les sauvegardes ont changé). */
   makeAllSavePoints: (): Promise<SavesAllResult> => ipcRenderer.invoke(IPC.savesAll),
+  /** Le dossier des copies, les jeux copiés, la liste de Ludusavi (Paramètres › Sauvegardes). */
   savesInfo: (): Promise<SavesInfo> => ipcRenderer.invoke(IPC.savesInfo),
-  /** Les joueurs de ce PC (« Qui joue ? ») ; un changement arrive aussi par onSavesChanged(null). */
-  getSavePlayers: (): Promise<SavePlayers> => ipcRenderer.invoke(IPC.savesPlayers),
-  setSavePlayer: (id: string): Promise<SavePlayers> => ipcRenderer.invoke(IPC.savesSetPlayer, id),
-  addSavePlayer: (name: string): Promise<SavePlayers> => ipcRenderer.invoke(IPC.savesAddPlayer, name),
-  renameSavePlayer: (id: string, name: string): Promise<SavePlayers> => ipcRenderer.invoke(IPC.savesRenamePlayer, id, name),
 
   getVersion: (): Promise<string> => ipcRenderer.invoke(IPC.getVersion)
 }

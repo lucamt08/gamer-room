@@ -52,7 +52,6 @@ sequenceDiagram
     L->>H: se cache derrière
     L->>R: bouclier : « toujours au-dessus »
     Note over L: Préparation éventuelle :<br/>Flawless Widescreen, ouvrir Battle.net
-    Note over L: Sauvegardes : la partie du joueur<br/>choisi mise en place (readyForPlayer)
     L->>W: démarre le .exe (jeu, launcher ou Steam)
     loop toutes les 0,5 s
         L->>W: quelles fenêtres sont ouvertes ?
@@ -68,12 +67,6 @@ sequenceDiagram
     L->>H: réapparaît derrière le rideau
     L->>R: se lève sur l'étagère
 ```
-
-Juste avant de démarrer le .exe, si un autre joueur a joué en dernier (« Qui joue ? »), sa partie est rangée et celle
-du joueur choisi mise en place (`readyForPlayer`, [Sauvegardes](./sauvegardes.md)) ; si ça rate, le jeu ne démarre
-pas et le hub revient avec le message. Puis, quand la fenêtre du jeu est trouvée, Gamer Room vérifie que le Cloud du
-magasin n'a pas remis sa propre copie à la place (`checkRestoredFiles`) : sinon le jeu est arrêté sous l'écran de
-chargement (`forceClose` avec un message), rien n'est perdu.
 
 ### Les façons de lancer un jeu (`launchKind`)
 

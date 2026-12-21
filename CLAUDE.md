@@ -55,8 +55,8 @@ src/main/          Processus principal (Node). Un fichier = une responsabilité.
                      plusieurs (party.ts), fenêtre cachée de la voix (WebRTC), notification en jeu (partyToast.ts)
   carnet/            « Carnet de jeux » (façon Letterboxd) : notes, avis, journal, clips publiés (carnetStore.ts) ; copie
                      du carnet de chaque ami, reçue en morceaux par les messages des amis (friendCarnets.ts)
-  saves/             « Sauvegardes » (façon Ludusavi) : où sont les parties (manifest.ts, savePaths.ts), points
-                     (savePoints.ts), revenir à un point / changer de joueur (saveReturn.ts), « Qui joue ? » (players.ts)
+  saves/             « Sauvegardes » (façon Ludusavi) : où sont les parties (manifest.ts, savePaths.ts), leurs copies
+                     (savePoints.ts), la copie à la fin de chaque partie (saves.ts)
   account/           Compte Gamer Room (facultatif) : coffre de la clé des amis fermé sur le PC (accountCrypto.ts),
                      connexion de ce PC (accountStore.ts), coffre tenu à jour (accountSync.ts)
   pcHardware.ts      Le matériel du PC (écran, carte graphique, processeur, mémoire) pour le premier démarrage
@@ -470,14 +470,14 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   s'ouvre (`freezeClips`), sinon le clip finit sur le menu. Publier = envoyer aux amis l'image et la légende
   (`sanitizePost`), JAMAIS la vidéo (un message chiffré ≤ 64 Ko). `video.volume` borné entre 0 et 1, comme la
   bande-annonce.
-- **Sauvegardes** (`main/saves/`, `docs/fonctionnalites/sauvegardes.md`, `docs/decisions/0048-…`) : JAMAIS toucher aux
-  fichiers d'un jeu ouvert (`isGameOpenNow`, à l'instant même). Tout changement de partie (retour, autre joueur) garde
-  D'ABORD celle d'avant dans un point vérifié (« Avant le retour » / point du joueur), puis vérifie chaque fichier et
-  remet tout comme avant au moindre écart ; un travail à la fois par jeu (`queued`). Seulement les fichiers « save »
-  (jamais « config ») et jamais un grand dossier (Documents, AppData, le dossier du jeu entier). Effacer : seulement dans
-  le dossier des points, renommé `.efface-…` d'abord. Renommer : `renameRetry` (antivirus : EPERM). Le Cloud n'est
-  jamais touché : seulement vérifié au lancement (`checkRestoredFiles`). Partie d'un autre joueur en place → mise en
-  place AVANT `startGame` (`readyForPlayer`) ; ratée = le jeu ne démarre pas. Copie de test : Documents dans le profil.
+- **Sauvegardes** (`main/saves/`, `docs/fonctionnalites/sauvegardes.md`, `docs/decisions/0048-…` et `0052-…`) : Gamer
+  Room ne fait que COPIER les sauvegardes (dans `Documents\Gamer Room\Sauvegardes`) : il ne fait que LIRE les fichiers
+  d'un jeu et n'y écrit, remplace ni efface JAMAIS rien (retour à un point et joueurs retirés : trop risqué, choix
+  d'Isaac le 21/12/2026). Chaque copie vérifiée (SHA-256), faite à côté puis renommée ; une à la fois par jeu (`queued`).
+  Seulement les fichiers « save » (jamais « config ») et jamais un grand dossier (Documents, AppData, le dossier du jeu
+  entier). Effacer : seulement dans le dossier des copies (`insideRoot`), renommé `.efface-…` d'abord ; jamais les
+  anciennes copies des autres joueurs (`compte-2`…). Renommer : `renameRetry` (antivirus : EPERM). Le Cloud n'est
+  jamais touché. Copie de test : Documents dans le profil.
 - **Compte Gamer Room** (`main/account/`, `server/comptes/`, `docs/fonctionnalites/compte-gamer-room.md`,
   `docs/decisions/0050-…`) : facultatif (« Plus tard »). Le mot de passe et le code de secours ne quittent JAMAIS le PC
   et ne sont jamais gardés ; le serveur ne reçoit que la « preuve » et le coffre FERMÉ. Jamais d'e-mail, code, jeton,

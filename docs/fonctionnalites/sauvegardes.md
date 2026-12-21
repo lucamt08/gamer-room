@@ -1,81 +1,54 @@
-# Sauvegardes : des points pour revenir en arrière, et chaque joueur ses parties
+# Sauvegardes : une copie de chaque partie, au cas où
 
-**Mots-clés :** sauvegarde, sauvegardes, point de sauvegarde, point, reprendre, revenir en arrière, retour,
-restaurer, Ludusavi, manifeste, PCGamingWiki, Avant le retour, épingler, nommer, Cloud, Steam Cloud, Epic, GOG,
-ce PC, joueur, joueurs, comptes, Qui joue ?, profil, partie en place, ranger, nouvelle partie, Documents, OneDrive,
-point automatique, fin de partie, faire un point de tous les jeux
+**Mots-clés :** sauvegarde, sauvegardes, copie, copie de sauvegarde, au cas où, Ludusavi, manifeste, PCGamingWiki,
+Cloud, Steam Cloud, Epic, GOG, Documents, OneDrive, Drive, copie automatique, fin de partie, copier tous les jeux,
+copies gardées, joueurs retirés, Qui joue ?, revenir à un point retiré
 
 **Fichiers :**
 [saves.ts (shared)](../../src/shared/saves.ts) (types et règles communes) ·
-[saves.ts](../../src/main/saves/saves.ts) (la liste des points, faire / nommer / épingler / effacer) ·
-[saveReturn.ts](../../src/main/saves/saveReturn.ts) (revenir à un point, changer de joueur, vérification au lancement) ·
-[saveCommon.ts](../../src/main/saves/saveCommon.ts) (file d'attente par jeu, ranger la partie en place) ·
+[saves.ts](../../src/main/saves/saves.ts) (la copie à la fin d'une partie, « Copier tous les jeux », ce que montrent
+les Paramètres) ·
 [savePoints.ts](../../src/main/saves/savePoints.ts) (les copies sur le disque) ·
-[saveRestore.ts](../../src/main/saves/saveRestore.ts) (remettre les fichiers, les vérifier) ·
 [savePaths.ts](../../src/main/saves/savePaths.ts) (où sont les fichiers d'un jeu sur ce PC) ·
 [manifest.ts](../../src/main/saves/manifest.ts) · [manifestEntry.ts](../../src/main/saves/manifestEntry.ts) ·
 [manifestWorker.ts](../../src/main/saves/manifestWorker.ts) (la liste de Ludusavi) ·
-[players.ts](../../src/main/saves/players.ts) (les joueurs) · [inPlace.ts](../../src/main/saves/inPlace.ts) (quelle partie
-est dans le jeu) · [renameRetry.ts](../../src/main/saves/renameRetry.ts) ·
-[playtimeTracker.ts](../../src/main/playtimeTracker.ts) (fin de partie, jeu ouvert ?) ·
-[gameLauncher.ts](../../src/main/gameLauncher.ts) (la partie du joueur mise en place avant le lancement, le Cloud) ·
+[renameRetry.ts](../../src/main/saves/renameRetry.ts) ·
+[playtimeTracker.ts](../../src/main/playtimeTracker.ts) (fin de partie) ·
 [ipc.ts](../../src/main/ipc.ts) · [preload/index.ts](../../src/preload/index.ts) · [ipc.ts (shared)](../../src/shared/ipc.ts) ·
-[StagePoints.tsx](../../src/renderer/src/components/saves/StagePoints.tsx) (la liste sous les boutons) ·
-[useStageSaves.ts](../../src/renderer/src/components/saves/useStageSaves.ts) ·
-[SaveDialogs.tsx](../../src/renderer/src/components/saves/SaveDialogs.tsx) ·
-[SavesHelp.tsx](../../src/renderer/src/components/saves/SavesHelp.tsx) (« Comment ça marche ? ») ·
 [SavesSettings.tsx](../../src/renderer/src/components/saves/SavesSettings.tsx) (Paramètres › Sauvegardes) ·
-[WhoPlays.tsx](../../src/renderer/src/components/saves/WhoPlays.tsx) (« Qui joue ? ») ·
-[usePlayers.ts](../../src/renderer/src/components/saves/usePlayers.ts) ·
-[pointText.ts](../../src/renderer/src/components/saves/pointText.ts) ·
-[saveIcons.tsx](../../src/renderer/src/components/saves/saveIcons.tsx) ·
-[savePoints.css](../../src/renderer/src/components/saves/savePoints.css) ·
-[whoPlays.css](../../src/renderer/src/components/saves/whoPlays.css) ·
+[SavesHelp.tsx](../../src/renderer/src/components/saves/SavesHelp.tsx) (« Comment ça marche ? ») ·
 [savesSettings.css](../../src/renderer/src/components/saves/savesSettings.css) ·
-[LaunchStage.tsx](../../src/renderer/src/components/LaunchStage.tsx) · [App.tsx](../../src/renderer/src/App.tsx) ·
-[bandList.ts](../../src/renderer/src/floors/bandList.ts) (la case du joueur dans le bandeau) ·
 [SettingsPanel.tsx](../../src/renderer/src/components/SettingsPanel.tsx) · [settings.ts](../../src/main/settings.ts) ·
-[testProfile.ts](../../src/main/testProfile.ts) (les points d'une copie de test restent dans son profil)
+[testProfile.ts](../../src/main/testProfile.ts) (les copies d'une copie de test restent dans son profil)
 
 ## En une phrase
 
-Comme [Ludusavi](https://github.com/mtkennerly/ludusavi), Gamer Room sait où chaque jeu range ses parties : il en
-garde des **points** (une copie de toute la partie à un moment), pour **revenir en arrière sans risque**, et chaque
-**joueur** du PC a ses propres parties, comme sur une console.
+Comme [Ludusavi](https://github.com/mtkennerly/ludusavi), Gamer Room sait où chaque jeu range ses parties, et il en
+fait une **copie** dans `Documents\Gamer Room\Sauvegardes` à la fin de chaque partie, **au cas où**. Il ne fait que
+LIRE les fichiers du jeu : il n'y écrit, n'y remplace et n'y efface jamais rien.
 
 ## Ce que voit le joueur
 
-### Les points, sous les boutons de l'avant-lancement
+Tout est dans **Paramètres › Sauvegardes** :
 
-A sur un jeu ouvre l'[avant-lancement](./avant-lancement.md). Sous **Jouer / Infos / Retour**, une ligne :
-« Reprendre depuis un point de sauvegarde » (choix d'Isaac dans la maquette `maquettes/sauvegardes`, le 20/12/2026,
-inspiré d'un menu de console). **Bas** y descend : la liste se déroule.
+- **Copie automatique** (oui / non, `savesAuto`) : une copie à la fin de chaque partie, seulement si les sauvegardes
+  ont changé.
+- **Copies gardées par jeu** : 5, 10, 20 ou 50 (`savesKept`, 10 au départ). Les plus vieilles s'effacent toutes
+  seules, seulement dans le dossier des copies.
+- **Copier tous les jeux maintenant** : une copie de chaque jeu dont les sauvegardes ont changé ; la ligne dit
+  ensuite « 11 jeux copiés », ou « Aucune nouvelle copie · 11 n'avaient pas changé ».
+- **Où sont rangées les copies** : le chemin du dossier, et la liste des jeux copiés (combien de copies, la date de
+  la dernière, la place prise). La ligne elle-même le résume : « 11 jeux · dernière le 21 décembre ».
+- **Où chaque jeu range ses sauvegardes** : la liste de Ludusavi (combien de jeux de la bibliothèque y sont).
+- **Comment ça marche ?** : deux pages, « Une copie de tes sauvegardes, au cas où » et « Ta partie ne risque rien ».
 
-- La première carte est **« Ta partie actuelle »** : le point identique à ce qui est dans le jeu en ce moment.
-- **« Faire un point maintenant »** n'apparaît que si la partie a changé depuis le dernier point.
-- **A** sur un point : « Revenir à hier, 23 h 47 ? », avec **Revenir et jouer**, **Revenir sans jouer**, **Annuler**.
-- **X** (touche **C**, ou clic droit) : « Ce point » : **Nommer**, **Épingler** (jamais effacé), **Effacer**.
-- **Y** (touche **E**, ou le petit « ? ») : **Comment ça marche ?**, en 4 onglets (les points, revenir en arrière, le
-  Cloud, les joueurs).
-- **B** remonte aux boutons, puis referme l'avant-lancement.
+Rien dans l'avant-lancement ni dans le bandeau : il n'y a plus de « points » à choisir, ni de joueurs.
 
-La ligne sous le titre dit où on en est : « Un point est fait tout seul à la fin de chaque partie », « Aussi dans le
-Cloud Steam · Gamer Room n'y touche jamais », « Gamer Room ne sait pas où ce jeu range ses sauvegardes »…
+### Pour remettre une copie
 
-### Les joueurs
-
-- La **case du joueur**, tout à droite du [bandeau du hub](./etages-du-hub.md) (stick vers le haut) : son tiroir
-  liste les joueurs (une coche sur celui qui joue), **Ajouter un joueur** et **Sauvegardes**.
-- **« Qui joue ? »** : des ronds avec la première lettre de chaque joueur. Au démarrage seulement si c'est activé
-  (Paramètres › Sauvegardes) et qu'il y a au moins deux joueurs.
-- Dans l'avant-lancement, si c'est la partie d'un autre qui est dans le jeu : « La partie de Inès est dans le jeu :
-  Jouer mettra la tienne en place », ou « Pas encore de partie : Jouer en commencera une nouvelle ».
-
-### Paramètres › Sauvegardes
-
-Point automatique (oui / non), points gardés par jeu (5, 10, 20 ou 50), les joueurs (renommer, ajouter), « Qui
-joue ? » au démarrage, **Faire un point de tous les jeux**, où sont rangés les points, la liste de Ludusavi (combien
-de jeux de la bibliothèque y sont), et « Comment ça marche ? » en entier.
+Gamer Room ne le fait pas lui-même (c'est voulu, voir la [fiche 0052](../decisions/0052-sauvegardes-copies-seulement.md)).
+Le joueur peut le faire à la main, jeu fermé : chaque copie contient un dossier `fichiers\` qui reprend les vrais
+chemins du PC (`fichiers\C\Users\…`), il suffit de recopier ce qu'il veut à sa place.
 
 ## Comment ça marche
 
@@ -88,86 +61,64 @@ télécharge (au plus une fois par jour, et seulement si elle a changé : « ETa
 (`userData\ludusavi\jeux.json`). `savePaths.ts` remplace ensuite les mots comme `<winAppData>` ou `<base>` (le dossier
 du jeu) par les vrais dossiers de CE PC, puis cherche les fichiers.
 
-Prudence, car une erreur dans la liste ne doit jamais faire copier, ni effacer, un dossier entier :
+Prudence, car une erreur dans la liste ne doit jamais faire copier un dossier entier :
 
 - un chemin qui retombe sur un grand dossier (Documents, AppData, le disque…) ou sur le dossier du jeu entier est
   **ignoré** ;
-- seuls les fichiers de **partie** sont gardés, jamais ceux de **réglages** (« config » : image, touches) : revenir en
-  arrière ne change pas les réglages. Quand un fichier est marqué des deux, c'est le chemin le plus précis qui
-  gagne (Elden Ring rangeait ses réglages avec ses parties) ;
-- au plus 5 000 fichiers et 2 Go par jeu ; le registre n'est pas (encore) gardé.
+- seuls les fichiers de **partie** sont copiés, jamais ceux de **réglages** (« config » : image, touches). Quand un
+  fichier est marqué des deux, c'est le chemin le plus précis qui gagne (Elden Ring rangeait ses réglages avec ses
+  parties) ;
+- au plus 5 000 fichiers et 2 Go par jeu ; le registre n'est pas (encore) copié.
 
-### 2. Un point
+### 2. Une copie
 
-Un point = une copie de **tous** les fichiers de partie du jeu, rangée dans
-`Documents\Gamer Room\Sauvegardes\<jeu>\<joueur>\<date>\` (avec un `point.json` : la date, le nom, l'empreinte de
-chaque fichier). Dans les Documents et pas dans `%APPDATA%` : on les retrouve, ils survivent à la désinstallation, et
-OneDrive les copie aussi en ligne s'il garde les Documents.
+Une copie = **tous** les fichiers de partie du jeu à un moment, rangés dans
+`Documents\Gamer Room\Sauvegardes\<jeu>\compte-1\<date>\` (avec un `point.json` : la date, l'empreinte de chaque
+fichier). Dans les Documents et pas dans `%APPDATA%` : on les retrouve, elles survivent à la désinstallation, et
+OneDrive les copie aussi en ligne s'il garde les Documents. Le dossier de chaque jeu est retenu dans
+`userData\sauvegardes-dossiers.json`.
 
-Le point se fait d'abord dans un dossier `.en-cours-…`, chaque copie est **relue et comparée** (SHA-256), puis le
-dossier est renommé à sa place : un point à moitié fait n'existe jamais. Un point n'est fait que si la partie a
-**changé** depuis le dernier (pas de doublons). Tout seul : 5 s après la fin de chaque partie
-(`onGameClosed`, `playtimeTracker.ts`), le temps que le jeu finisse d'écrire.
+La copie se fait d'abord dans un dossier `.en-cours-…`, chaque fichier copié est **relu et comparé** (SHA-256), puis
+le dossier est renommé à sa place : une copie à moitié faite n'existe jamais. Une copie n'est faite que si les
+sauvegardes ont **changé** depuis la dernière (pas de doublons). Toute seule : 5 s après la fin de chaque partie
+(`onGameClosed`, `playtimeTracker.ts`), le temps que le jeu finisse d'écrire ; une seule copie à la fois par jeu
+(`queued`).
 
-Les plus vieux s'effacent (10 gardés au départ) ; les **épinglés** restent toujours, et « Avant le retour » au moins
-30 jours.
+Les plus vieilles s'effacent (10 gardées au départ), seulement dans le dossier des copies.
 
-### 3. Revenir à un point, sans risque
+### 3. Le Cloud (Steam, Epic, GOG)
 
-Dans cet ordre (`saveReturn.ts`), une seule chose à la fois par jeu (file d'attente) :
+Gamer Room **ne touche jamais au Cloud** des magasins : il copie seulement ce qui est sur le PC. Le Cloud reste la
+copie « officielle » du jeu ; celle de Gamer Room est une copie de plus, sur le PC.
 
-1. **Refusé si le jeu est ouvert** (il réécrirait ses fichiers par-dessus, ou planterait).
-2. Les copies du point sont relues : un point abîmé n'est jamais remis.
-3. La partie actuelle est **gardée d'abord** : le point « **Avant le retour** » (ou le point qui lui est identique),
-   gardé 30 jours. Si ça rate : on s'arrête, rien n'a été changé.
-4. Chaque fichier est écrit à côté (`.gamerroom`) puis renommé à sa place ; les fichiers en trop sont enlevés.
-5. Tout est relu. Au moindre écart, la partie d'avant est remise.
+### 4. Ce qui a été retiré (le 21/12/2026)
 
-Exemple : sur Elden Ring, on choisit sa partie dans le jeu ; un point remet **tout le dossier** comme il était (toutes
-les parties), c'est utile pour annuler une mauvaise décision ou un objet perdu.
+La première version (PR #98) savait aussi **remettre** une copie dans le jeu (« Revenir à un point ») et donner à
+chaque **joueur** du PC ses propres parties (« Qui joue ? », échangées au lancement). Isaac les a retirées : pour ça,
+Gamer Room devait écrire dans les fichiers de sauvegarde des jeux, et une erreur aurait pu coûter une partie.
+Pourquoi, et ce qui restait à régler : [fiche 0052](../decisions/0052-sauvegardes-copies-seulement.md).
 
-### 4. Le Cloud (Steam, Epic, GOG)
-
-Gamer Room **ne touche jamais au Cloud**. Mais après un retour, Steam peut remettre SA copie avant de lancer le jeu.
-Alors, au lancement suivant, dès que la fenêtre du jeu apparaît (`checkRestoredFiles`, appelé par
-`gameLauncher.ts`), Gamer Room regarde si les fichiers sont toujours ceux qu'il a mis
-(`userData\sauvegardes-retours.json`). Sinon, il **arrête le jeu** encore sous l'écran de chargement (il n'a rien pu
-écrire) et le dit : « Steam a remis la partie de son Cloud : ton point n'est pas chargé. Rien n'est perdu. » Vérifié
-une seule fois : relancé, le jeu démarre avec la copie du Cloud. Si Steam demande quelle version garder, il faut
-choisir « ce PC ».
-
-### 5. Les joueurs
-
-Un jeu ne lit qu'**une** partie à la fois : celle qui est dans ses dossiers (« en place », `inPlace.ts`,
-`userData\sauvegardes-en-place.json`). Les joueurs sont dans `userData\sauvegardes-joueurs.json` ; le premier
-(`compte-1`) prend le nom de la session Windows, et ce sont les parties déjà sur le PC.
-
-Juste avant de lancer un jeu (`readyForPlayer`, dans `launchGame`) : si la partie en place est celle d'un autre
-joueur, Gamer Room la **range** (un point à lui, qui devient sa partie actuelle), puis met en place la **partie
-actuelle** du joueur choisi, ou **rien du tout** s'il n'en a pas (une nouvelle partie). Même prudence qu'un retour :
-tout est vérifié, et si ça rate, la partie d'avant est remise et le jeu ne démarre pas (il lirait la partie de
-quelqu'un d'autre). Revenir à un de ses points quand la partie d'un autre est en place fait la même chose.
-
-Ce qui reste commun : les réglages du jeu, et ce qui dépend du compte du magasin (le Cloud, les succès Steam suivent
-le dernier qui a joué). Un jeu lancé sans Gamer Room prend la partie du dernier joueur.
+Ce qui reste de cette époque sur le disque n'est jamais effacé : les copies des autres joueurs (`compte-2`…) ne sont
+pas touchées par le ménage des vieilles copies (il ne regarde que `compte-1`), les vieilles copies épinglées restent
+toujours, et celles « Avant le retour » au moins leurs 30 jours. Les fichiers `sauvegardes-joueurs.json`, `sauvegardes-en-place.json` et
+`sauvegardes-retours.json` de `userData` ne sont plus lus.
 
 ## Pièges et choses à savoir
 
-- **Jamais pendant que le jeu tourne** : `isGameOpenNow` regarde les processus à l'instant même (pas la dernière
-  vérification du temps de jeu).
 - **Renommer refusé par Windows** (`EPERM`) : un antivirus ou l'indexation lit le dossier qu'on vient d'écrire. D'où
-  `renameRetry.ts` (12 essais). Le 20/12, le point de fin de partie ratait une fois sur deux sans lui.
-- **Effacer** : seulement à l'intérieur du dossier des points (`insideRoot`), et d'abord renommé en `.efface-…` (un
-  dossier à moitié effacé n'est jamais pris pour un point).
-- **Copie de test** (`lancer-sauvegardes.cmd`, profil `.robot`) : les Documents sont ceux du profil
-  (`testProfile.ts`) : les essais ne touchent jamais aux vrais points.
-- La vérification du Cloud n'a plus lieu au-delà de 7 jours : un jeu joué hors de Gamer Room sans que le suivi le
-  voie aurait été pris pour la copie du Cloud.
-- Pas encore testé avec un vrai Steam Cloud (il faut un vrai lancement de jeu). Les DA de test (Cinéma, Pop,
-  Nouvelle DA) n'ont pas encore les points : seulement la DA principale (choix d'Isaac, 20/12/2026).
+  `renameRetry.ts` (12 essais). Le 20/12, la copie de fin de partie ratait une fois sur deux sans lui.
+- **Effacer** : seulement à l'intérieur du dossier des copies (`insideRoot`), et d'abord renommé en `.efface-…` (un
+  dossier à moitié effacé n'est jamais pris pour une copie).
+- **Une page de Paramètres sans bouton** (« Où sont rangées les copies », une simple liste) : ses lignes ont
+  `tabIndex={0}` pour que la manette et les flèches puissent la faire défiler ; `SettingsPanel.tsx` leur donne le focus
+  en entrant dans la page.
+- **Copie de test** (profil `.robot`) : les Documents sont ceux du profil (`testProfile.ts`) : les essais ne touchent
+  jamais aux vraies copies.
+- **Idée pour plus tard** : retrouver ses copies sur un autre PC (par un Drive, OneDrive…). Rien n'est fait pour
+  l'instant ; les copies sont déjà dans les Documents, que OneDrive peut garder en ligne.
 
 ## Pour aller plus loin
 
-- [Avant-lancement](./avant-lancement.md) · [Étages du hub](./etages-du-hub.md) (le bandeau) ·
-  [Paramètres](./parametres.md) · [Lancement d'un jeu](./lancement-d-un-jeu.md) · [Temps de jeu](./temps-de-jeu.md)
-- Décision : [0048 · Les sauvegardes façon Ludusavi](../decisions/0048-sauvegardes-facon-ludusavi.md)
+- [Paramètres](./parametres.md) · [Temps de jeu](./temps-de-jeu.md)
+- Décisions : [0048 · Les sauvegardes façon Ludusavi](../decisions/0048-sauvegardes-facon-ludusavi.md) ·
+  [0052 · Seulement des copies](../decisions/0052-sauvegardes-copies-seulement.md)

@@ -74,7 +74,7 @@ const SettingsPanel = forwardRef<HTMLDivElement, Props>(function SettingsPanel(
   /** Sens de la dernière animation : on entre dans une page (« in ») ou on en revient (« out »). */
   const [motion, setMotion] = useState<'in' | 'out'>('in')
   const [status, setStatus] = useState<{ text: string; error?: boolean } | null>(null)
-  /** Rubrique Sauvegardes : le dossier des points, la liste de Ludusavi, les joueurs. */
+  /** Rubrique Sauvegardes : le dossier des copies (et les jeux copiés), la liste de Ludusavi. */
   const savesData = useSavesSettings(tab === 'saves')
 
   const settingsRef = useRef(settings)
@@ -158,10 +158,11 @@ const SettingsPanel = forwardRef<HTMLDivElement, Props>(function SettingsPanel(
     if (target.kind === 'nav') el = nav
     else if (target.kind === 'row') el = content?.querySelector<HTMLElement>(`[data-row="${target.id}"]`) ?? null
     else if (target.kind === 'page') {
-      // Dans une page : le choix actuel, sinon le premier réglage (pas le bouton « retour »)
+      // Dans une page : le choix actuel, sinon le premier réglage (pas le bouton « retour »), sinon la première ligne
+      // d'une liste à lire (tabindex 0 : les jeux copiés de Sauvegardes), pour que la manette la fasse défiler
       el =
         content?.querySelector<HTMLElement>('[aria-checked="true"]:not([role="switch"])') ??
-        content?.querySelector<HTMLElement>('.settings-page-body :is(button, input, select, a[href]):not([disabled])') ??
+        content?.querySelector<HTMLElement>('.settings-page-body :is(button, input, select, a[href], [tabindex="0"]):not([disabled])') ??
         null
     } else {
       const remembered = lastRow.current[tabRef.current]

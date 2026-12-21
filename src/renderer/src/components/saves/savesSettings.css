@@ -1,4 +1,6 @@
-/* Paramètres › Sauvegardes (SavesSettings.tsx) : le chemin du dossier, les joueurs. Couleurs de la palette seulement. */
+/* Paramètres › Sauvegardes (SavesSettings.tsx, SavesHelp.tsx) : le chemin du dossier, les jeux copiés, l'aide.
+   Couleurs de la palette seulement. Les lignes des jeux copiés sont des lignes des Paramètres (.settings-row) :
+   elles ont donc déjà leur allure dans chaque DA (settingsPanel.css, theme/da-windows.css). */
 
 .saves-path {
   margin: 0 0 10px;
@@ -10,40 +12,52 @@
   font-size: 13px;
   word-break: break-all;
 }
-.saves-players {
+
+/* Les jeux copiés : rien à valider (la manette s'y pose seulement pour faire défiler la liste) */
+.saves-copied {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 6px;
+  margin-top: 14px;
 }
-.saves-player {
+.saves-copied-row {
+  cursor: default;
+}
+
+/* « Comment ça marche ? » : un petit dessin à gauche, le texte à droite, les pages l'une sous l'autre */
+.saves-help {
   display: flex;
-  align-items: center;
-  gap: 12px;
+  flex-direction: column;
+  gap: 22px;
 }
-.saves-player input {
-  flex: 1;
-}
-.saves-player-face {
+.saves-help-page {
   display: grid;
-  place-items: center;
-  flex: none;
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
-  background: rgba(var(--accent-rgb), 0.3);
+  grid-template-columns: 150px 1fr;
+  gap: 22px;
+  align-items: center;
+}
+.saves-help-art svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  color: var(--text);
+}
+.saves-help-text h3 {
+  margin: 0 0 10px;
+  font-size: 19px;
+  font-weight: 650;
+  color: var(--text);
+}
+.saves-help-text ul {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding-left: 18px;
+  color: var(--muted);
+  line-height: 1.45;
+}
+.saves-help-text b {
   color: var(--text);
   font-weight: 650;
-}
-.saves-player-now {
-  flex: none;
-  color: var(--accent);
-  font-size: 13px;
-}
-.saves-player-add {
-  display: flex;
-  gap: 10px;
-  margin-top: 4px;
-}
-.saves-player-add input {
-  flex: 1;
 }

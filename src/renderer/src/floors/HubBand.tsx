@@ -40,7 +40,7 @@ export default function HubBand({ entries, focus, item, awake, padUi, onHover, o
   return (
     <nav
       className={`hub-band${awake ? ' is-awake' : ''}${padUi ? ' is-pad' : ''}`}
-      aria-label="Rechercher, amis, son, paramètres, joueur"
+      aria-label="Rechercher, amis, son, paramètres"
       onMouseLeave={() => onHover(null)}
     >
       {entries.map((entry, i) => {
