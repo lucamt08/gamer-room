@@ -5,7 +5,7 @@
 //  - le FOND de la DA choisie (chaque DA a ses propres fonds ; pour la DA d'origine, son fond animé : lampe à lave,
 //    ondes… et son mouvement) ;
 //  - la palette de couleurs ;
-//  - interrupteurs : grain (DA d'origine), ambiance sonore (DA Cinéma).
+//  - interrupteur : ambiance sonore (DA Cinéma).
 // Tout s'applique tout de suite, pour le voir en vrai, et s'enregistre tout seul. Seul le style du hub attend la
 // fermeture des Paramètres : le hub se recharge alors pour passer à l'autre DA (SettingsPanel.tsx).
 import type { Settings } from '@shared/types'
@@ -261,16 +261,6 @@ export function appearanceItems(ctx: SettingsContext): SettingsItem[] {
     )
   })
 
-  if (classic) {
-    items.push({
-      kind: 'switch',
-      id: 'grain',
-      label: 'Grain',
-      hint: 'Un grain très léger et des coins d’écran un peu assombris, par-dessus le fond et les jeux.',
-      on: settings.filmGrain,
-      onChange: (filmGrain) => update({ filmGrain })
-    })
-  }
   if (homeStyle === 'cinema') {
     items.push({
       kind: 'switch',

@@ -62,7 +62,6 @@ import { isFreePlace, type Placement } from './shelf3d/carouselLayout'
 import { loadArt } from './home/useShowcase'
 import { DEFAULT_CAROUSEL_PLACE, DEFAULT_CAROUSEL_STYLE, DEFAULT_HUB_BACKDROP, type HubBackdrop as HubBackdropMode } from '@shared/carousel'
 import { applyLook, lookOf } from './theme/look'
-import FilmGrain, { setFilmGrain } from './lava/FilmGrain'
 import LaunchBlack, { useLaunchSteps, type LaunchKind } from './components/LaunchBlack'
 import type { LavaMotion } from './lava/LavaRenderer'
 import { applyPalette } from './theme/theme'
@@ -363,7 +362,6 @@ export default function App() {
     setLibraryIds(settings.libraries)
     applyPalette(settings.palette)
     setLavaMotion(settings.backgroundMotion)
-    setFilmGrain(settings.filmGrain)
     setPlacement((old) =>
       old.style === settings.carouselStyle && old.place === settings.carouselPlace
         ? old
@@ -1790,9 +1788,6 @@ export default function App() {
         active={hubVisible}
         onCoveringChange={setBackdropCovering}
       />
-      {/* Un grain très léger et des coins assombris, par-dessus la lave ET les cartes : la même « matière ».
-          En option (Paramètres → Apparence) : il ne se voit que si la case est cochée (voir FilmGrain.tsx) */}
-      <FilmGrain />
       {launchSteps.black && (
         <LaunchBlack durationMs={launchKind === 'resume' ? RESUME_TIMELINE.BLACK_MS : LAUNCH_TIMELINE.BLACK_MS} />
       )}

@@ -25,7 +25,6 @@ versions au choix, fenêtres qui montent, horloge
 [coverColor.ts](../../src/renderer/src/lava/coverColor.ts) ·
 [coverPalette.ts](../../src/renderer/src/lava/coverPalette.ts) ·
 [lavaLink.ts](../../src/renderer/src/lava/lavaLink.ts) ·
-[FilmGrain.tsx](../../src/renderer/src/lava/FilmGrain.tsx) ·
 [morph.ts](../../src/renderer/src/components/morph.ts) ·
 [da-classic.css](../../src/renderer/src/theme/da-classic.css) ·
 [unbounded.woff2](../../src/renderer/src/assets/fonts/unbounded.woff2) ·
@@ -108,8 +107,6 @@ lave en 3D**, des fenêtres et des menus en **verre** à travers lesquels on voi
     maquette) : « **Forme des fenêtres** » = Volet sur le côté (toute la hauteur, à droite) ou Plein écran (comme
     les réglages d'une console), réglage `classicWindowForm` ; « **Menu en jeu** » = Grosses lettres ou Rail d'icônes
     (voir [Bouton Xbox / PS et menu en jeu](./bouton-xbox-ps-et-menu-en-jeu.md)), réglage `classicOverlayLayout` ;
-  - avec la DA d'origine, une case **Grain** (cochée au départ) : un grain très léger et des coins d'écran un peu
-    assombris par-dessus la lave et les jeux (réglage `filmGrain`, voir [L'étagère 3D](./etagere-3d.md)).
   - Tout se voit **tout de suite** et s'enregistre tout seul (sauf le style du hub, qui attend la fermeture).
 - Les polices **Outfit** et **Unbounded** sont rangées dans l'appli (elles marchent sans Internet).
 

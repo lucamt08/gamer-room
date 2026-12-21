@@ -22,7 +22,6 @@ import { gamepadItems, mouseItems } from './InputSettings'
 import { savesItems, useSavesSettings } from './saves/SavesSettings'
 import { SettingsAction, SettingsRow, SettingsSwitch, type SettingsContext, type SettingsItem } from './settingsItems'
 import { lookOf, previewLook } from '../theme/look'
-import { previewFilmGrain } from '../lava/FilmGrain'
 import { focusElement, handleModalNav, moveFocus } from '../input/focusNav'
 import { cleanError } from '../utils'
 import './settingsPanel.css'
@@ -136,12 +135,6 @@ const SettingsPanel = forwardRef<HTMLDivElement, Props>(function SettingsPanel(
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
-
-  // Le grain de la DA d'origine se voit tout de suite quand on l'allume / l'éteint
-  const grain = settings?.filmGrain
-  useEffect(() => {
-    if (grain !== undefined) previewFilmGrain(grain)
-  }, [grain])
 
   // Le fond de la DA affichée change tout de suite, pour le voir en vrai (comme la palette). Seulement si la DA
   // choisie dans la fenêtre est celle qui est à l'écran : une autre DA attend la fermeture (rechargement du hub).
