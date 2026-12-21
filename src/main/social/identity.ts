@@ -2,8 +2,10 @@
 // ouverture, sans compte ni mot de passe (voir docs/fonctionnalites/amis-et-partie-vocale.md).
 //
 //  - Une CLÉ SECRÈTE (32 octets tirés au hasard) : elle prouve que nos messages viennent bien de nous (signature)
-//    et sert à les chiffrer. Elle ne quitte JAMAIS ce PC : rangée dans userData/social-identity.json, jamais dans
-//    Git, jamais envoyée à personne (règle 1 du CLAUDE.md, comme la clé SteamGridDB).
+//    et sert à les chiffrer. Elle ne quitte JAMAIS ce PC en clair : rangée dans userData/social-identity.json, jamais
+//    dans Git, jamais envoyée à personne (règle 1 du CLAUDE.md, comme la clé SteamGridDB). Seule exception : avec un
+//    compte Gamer Room (facultatif, main/account/), elle part dans un COFFRE fermé sur ce PC, que le serveur ne peut
+//    pas ouvrir ; un autre PC du joueur le rouvre avec son mot de passe.
 //  - La CLÉ PUBLIQUE, calculée à partir de la secrète : c'est notre identité visible. Écrite en « npub1… »
 //    (format du réseau Nostr), c'est notre CODE PERMANENT, à donner aux amis pour qu'ils nous ajoutent. Trop long
 //    à dicter : le plus souvent on passe par un code à 6 chiffres (inviteCode.ts).
@@ -33,6 +35,8 @@ export interface Identity {
 }
 
 let identity: Identity | null = null
+/** L'identité du fichier a été remplacée (compte Gamer Room) : Gamer Room redémarre, plus rien ne s'écrit. */
+let replaced = false
 
 function toHex(bytes: Uint8Array): string {
   return Buffer.from(bytes).toString('hex')
@@ -70,13 +74,42 @@ export function getIdentity(): Identity {
   return identity
 }
 
+/** Prévenu quand notre pseudo change (le compte Gamer Room le recopie dans son coffre : main/account/). */
+const listeners = new Set<() => void>()
+export function onIdentityChange(listener: () => void): void {
+  listeners.add(listener)
+}
+
 /** Change notre pseudo (enregistré). */
 export function setMyName(name: string): void {
   const me = getIdentity()
   const clean = cleanName(name)
-  if (!clean) return
+  if (!clean || clean === me.name || replaced) return
   me.name = clean
   writeJson(FILE, { secretKey: toHex(me.secretKey), name: clean } satisfies StoredIdentity)
+  for (const listener of listeners) listener()
+}
+
+/**
+ * Notre identité telle qu'elle va dans le coffre du compte Gamer Room (main/account/vaultContent.ts) : clé secrète
+ * en hexadécimal et pseudo. Le coffre est fermé SUR CE PC avant de partir : le serveur ne voit jamais la clé.
+ */
+export function exportIdentity(): { secretKey: string; name: string } {
+  const me = getIdentity()
+  return { secretKey: toHex(me.secretKey), name: me.name }
+}
+
+/**
+ * Remplace l'identité de CE PC par celle d'un compte (connexion sur un autre PC). Une copie de l'ancienne est gardée
+ * (social-identity.avant-compte.json). L'identité déjà chargée ne change PAS : les amis, la voix et le carnet ont
+ * démarré avec elle, Gamer Room doit donc redémarrer juste après (main/account/account.ts).
+ */
+export function replaceIdentityFile(secretKey: string, name: string): void {
+  if (!/^[0-9a-f]{64}$/.test(secretKey)) throw new Error('Clé secrète mal formée')
+  replaced = true
+  const old = readJson<StoredIdentity | null>(FILE, null)
+  if (old) writeJson('social-identity.avant-compte.json', old)
+  writeJson(FILE, { secretKey, name: cleanName(name) || defaultName() } satisfies StoredIdentity)
 }
 
 /**

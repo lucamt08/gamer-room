@@ -1,4 +1,4 @@
-// Onglet « Comptes » des Paramètres : les services de musique.
+// Onglet « Comptes » des Paramètres : le compte Gamer Room (facultatif, GamerRoomAccount.tsx), puis les services de musique.
 //  - Pour l'instant (appli Gamer Room pas encore inscrite chez Spotify, shared/spotify.ts) : « Ouvrir Spotify » et
 //    « Ouvrir Apple Music » ouvrent leur SITE officiel dans un navigateur à part de Gamer Room, montré dans le
 //    panneau (main/webPlayers.ts). Le joueur s'y connecte une fois, la musique joue là, le curseur Musique la règle.
@@ -6,6 +6,7 @@
 //  - Plus tard, si l'appli est inscrite : « Se connecter à Spotify » relie le compte (playlists dans le Lecteur).
 import { useEffect, useState, type ReactElement } from 'react'
 import type { AppleWebStatus, SpotifyStatus } from '@shared/types'
+import GamerRoomAccount from './GamerRoomAccount'
 
 /** Le texte de la carte Apple Music, selon sa fenêtre */
 const APPLE_TEXT: Record<AppleWebStatus['state'], { name: string; hint: string }> = {
@@ -52,6 +53,8 @@ export default function AccountsSettings(): ReactElement {
 
   return (
     <>
+      <GamerRoomAccount />
+
       <h3 className="form-section">Spotify</h3>
       <div className="account-card account-spotify">
         <div className="account-head">

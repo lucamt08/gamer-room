@@ -1,7 +1,7 @@
 # 0027. Amis et partie vocale sans serveur à nous : Nostr pour les messages, WebRTC pour la voix
 
 - **Date :** 06/12/2026
-- **Statut :** Acceptée
+- **Statut :** Acceptée (complétée par la [fiche 0050](./0050-compte-gamer-room.md) : un compte facultatif pour retrouver ses amis sur un autre PC)
 - **Qui :** Isaac
 
 ## Contexte

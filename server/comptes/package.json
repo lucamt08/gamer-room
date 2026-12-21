@@ -1,0 +1,6 @@
+{
+  "name": "gamer-room-comptes",
+  "private": true,
+  "description": "Serveur des comptes de Gamer Room (Worker Cloudflare + base D1). Voir src/index.js",
+  "type": "module"
+}

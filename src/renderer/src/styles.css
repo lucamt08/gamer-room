@@ -5204,6 +5204,32 @@ button.voice-badge {
 .account-card .error {
   margin: 0;
 }
+/* Compte Gamer Room (GamerRoomAccount.tsx) : un pas à la fois (champs, puis boutons) */
+.account-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.account-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+}
+/* Le code de secours, montré une fois : gros, espacé, facile à recopier */
+.account-rescue {
+  align-self: flex-start;
+  padding: 12px 18px;
+  border-radius: 12px;
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-size: 18px;
+  letter-spacing: 0.06em;
+  white-space: nowrap; /* (sur une seule ligne : plus facile à recopier) */
+  color: var(--text);
+  background: rgba(var(--accent-rgb), 0.12);
+  border: 1px solid rgba(var(--accent-rgb), 0.35);
+  user-select: all;
+}
 
 /* --- Musique et vocal : le lecteur (MusicNow.tsx, MusicPlaylists.tsx) --- */
 .music-tabs {

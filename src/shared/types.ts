@@ -450,6 +450,12 @@ export interface Settings {
   classicOverlayLayout: 'words' | 'rail'
   cinemaBackground: 'poster' | 'blurred' | 'dark'
   popBackground: 'dark' | 'light' | 'color' | 'gradient'
+
+  // --- Premier démarrage (renderer firstRun/) ---
+  /** Le premier démarrage a été fait (ou passé) : il ne s'ouvre plus tout seul. */
+  firstRunDone: boolean
+  /** L'étape où il en était (Gamer Room peut redémarrer au milieu, après une connexion au compte). '' = le début. */
+  firstRunStep: string
 }
 
 /** Ce que le menu en jeu affiche (envoyé par le main à chaque ouverture du menu). */
@@ -1169,6 +1175,31 @@ export interface InviteCode {
   expiresAt: number
 }
 
+/** Premier démarrage, page « Ton PC » : le matériel de ce PC (main/pcHardware.ts). */
+export interface PcHardware {
+  /** L'écran où est le hub, en vrais pixels. */
+  screen: { label: string; width: number; height: number; hz: number }
+  /** La carte graphique utilisée par Gamer Room (la plus puissante), et combien il y en a ; null si inconnue. */
+  gpu: { name: string; count: number } | null
+  /** Le nom du processeur, ex. « AMD Ryzen 7 5800X 8-Core Processor ». */
+  cpu: string
+  /** La mémoire vive, en Go. */
+  memoryGb: number
+  /** Le PC est-il sur batterie en ce moment ? */
+  onBattery: boolean
+}
+
+/** Un magasin de jeux que la page « Tes magasins » du premier démarrage sait trouver et ouvrir dans le panneau. */
+export type LauncherId = 'steam' | 'epic' | 'battlenet' | 'riot'
+
+/** Un magasin de jeux et s'il est sur ce PC (main/pcGames/launchersOnPc.ts). */
+export interface LauncherOnPc {
+  id: LauncherId
+  /** Son nom, le même que storeName() (shared/launch.ts). */
+  name: string
+  installed: boolean
+}
+
 /** Résultat d'un code d'invitation tapé : le pseudo du nouvel ami, ou pourquoi ça n'a pas marché. */
 export type RedeemResult = { ok: true; name: string } | { ok: false; error: string }
 
@@ -1220,3 +1251,62 @@ export interface PartyToastContent {
   /** Elle s'en va (animation de sortie). */
   leaving?: boolean
 }
+
+// --- Compte Gamer Room (main/account/, serveur : server/comptes) ---
+
+/** Où en est le compte Gamer Room de ce PC (Paramètres › Comptes). */
+export type AccountStatus =
+  | {
+      state: 'signed-out'
+      /** Le pseudo de ce PC pour les amis (proposé à la création du compte). */
+      localName: string
+      /** Combien d'amis ce PC a déjà (ils iront dans le coffre du compte). */
+      localFriends: number
+      /** Pourquoi on a été déconnecté, s'il faut le dire (mot de passe changé ailleurs…). */
+      notice?: string
+    }
+  | {
+      state: 'signed-in'
+      email: string
+      pseudo: string
+      /** Amis gardés dans le coffre du compte. */
+      friends: number
+      /** Le coffre du serveur a-t-il déjà nos derniers changements (nouvel ami…) ? */
+      upToDate: boolean
+      notice?: string
+    }
+
+/** Ce que l'interface demande au compte (un pas à la fois : le main garde où on en est). */
+export type AccountAction =
+  | { kind: 'signup'; email: string; password: string; pseudo: string }
+  | { kind: 'signup-code'; code: string }
+  | { kind: 'resend-code' }
+  | { kind: 'login'; email: string; password: string }
+  /** Après une connexion : le compte a une autre identité d'amis que ce PC. Remplacer (et redémarrer) ou non. */
+  | { kind: 'replace'; accept: boolean }
+  | { kind: 'forgot'; email: string }
+  | { kind: 'forgot-code'; code: string }
+  /** Nouveau mot de passe. `rescueCode` vide = sans code de secours. */
+  | { kind: 'forgot-finish'; password: string; rescueCode: string }
+  | { kind: 'change-password'; oldPassword: string; newPassword: string }
+  | { kind: 'new-rescue-code' }
+  | { kind: 'logout' }
+  | { kind: 'delete'; password: string }
+  /** Abandonner ce qui était en cours (inscription, mot de passe oublié). */
+  | { kind: 'cancel' }
+
+/** La réponse à une demande : la suite à montrer, ou ce qui n'a pas marché (phrase pour le joueur). */
+export type AccountReply =
+  | {
+      ok: true
+      next: 'code' | 'rescue' | 'replace' | 'restart' | 'new-password' | 'done'
+      /** L'adresse où le code est parti. */
+      email?: string
+      /** Le code de secours, montré UNE fois (le main ne le garde pas). */
+      rescueCode?: string
+      localFriends?: number
+      accountFriends?: number
+      /** Mot de passe oublié : ce PC a déjà l'identité d'amis du compte (rien ne sera perdu). */
+      sameIdentity?: boolean
+    }
+  | { ok: false; message: string; code?: string; triesLeft?: number }
