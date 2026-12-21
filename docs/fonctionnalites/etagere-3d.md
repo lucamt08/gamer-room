@@ -12,7 +12,6 @@ performances, ça rame, FPS, F3, carte graphique, son du défilement, clic
 [handoffMeasure.ts](../../src/renderer/src/shelf3d/handoffMeasure.ts) ·
 [textures.ts](../../src/renderer/src/shelf3d/textures.ts) ·
 [cardLight.ts](../../src/renderer/src/shelf3d/cardLight.ts) ·
-[FilmGrain.tsx](../../src/renderer/src/lava/FilmGrain.tsx) ·
 [lavaLink.ts](../../src/renderer/src/lava/lavaLink.ts) ·
 [tween.ts](../../src/renderer/src/shelf3d/tween.ts) ·
 [sound.ts](../../src/renderer/src/sound.ts) ·
@@ -36,8 +35,6 @@ le jeu choisi au centre, de face et agrandi, les autres tournés de chaque côt�
 - **La lave éclaire les cartes** : leur bord en verre prend la couleur de la goutte qui passe derrière, le bas des
   cartes est réchauffé par la lave du fond, un reflet coloré glisse lentement sur le verre. Les cartes loin du
   centre se fondent dans la couleur de la lave, comme dans une **brume** (avant : elles noircissaient).
-- **Un grain très léger et des coins d'écran un peu assombris** recouvrent la lave et les cartes : la même matière.
-  C'est une option : case « Grain » dans [Paramètres → Apparence](./parametres.md), cochée au départ.
 - Derrière la carte du centre, une **lueur** douce aux couleurs de sa jaquette : c'est la lave elle-même qui s'éclaire à
   cet endroit (voir [Apparence](./apparence.md)). Un halo de la couleur de la palette entoure la carte ; les
   ombres sont teintées par la palette, plus noires. Plus de sol ni de reflet depuis la nouvelle DA.
@@ -59,7 +56,6 @@ le jeu choisi au centre, de face et agrandi, les autres tournés de chaque côt�
 | [textures.ts](../../src/renderer/src/shelf3d/textures.ts) | Dessine **une fois** les images de chaque carte (plaque de verre avec la jaquette et les badges, ombre, lueur) dans des `<canvas>` |
 | [cardLight.ts](../../src/renderer/src/shelf3d/cardLight.ts) | La lumière de la lave sur les cartes (bord en verre, reflet, brume) : une fine couche posée devant chaque carte |
 | [lavaLink.ts](../../src/renderer/src/lava/lavaLink.ts) | Le lien entre la lave et l'étagère : ce que chacune dit à l'autre |
-| [FilmGrain.tsx](../../src/renderer/src/lava/FilmGrain.tsx) | Le grain et les coins assombris posés par-dessus la lave et l'étagère, en option (style : `.hub-grain` dans `styles.css`) |
 | [tween.ts](../../src/renderer/src/shelf3d/tween.ts) | Petites animations « de A vers B » avec les mêmes courbes que le CSS |
 | [sound.ts](../../src/renderer/src/sound.ts) | Le « clic », fabriqué à la volée (aucun fichier audio) |
 
@@ -96,10 +92,6 @@ flowchart LR
   colore les gouttes qui passent, aux couleurs de la jaquette. Pas de lueur dans le mur de jaquettes ni pendant
   un lancement.
 
-- **Le grain** (`FilmGrain.tsx`) : une petite image de points clairs et sombres presque invisibles, fabriquée une
-  fois, répétée sur tout l'écran par-dessus la lave et les cartes, mais sous les textes et les boutons. Le réglage
-  `filmGrain` (settings.json) pose ou retire la classe `film-grain` sur `<html>` : sans elle, le calque est caché.
-
 Le pourquoi de ce choix : [décision 0026](../decisions/0026-etagere-et-lave-liees.md).
 
 - **Étages du hub** ([Les étages du hub](./etages-du-hub.md)) : quand on descend sous le carrousel, son cadre
@@ -126,8 +118,9 @@ Le pourquoi de ce choix : [décision 0026](../decisions/0026-etagere-et-lave-lie
   `cardLight.ts` ; la couleur de la lueur change lentement d'un jeu à l'autre (pas de flash en défilant).
 - **Pas de lave devant les cartes** : des gouttes floues qui montaient devant les cartes de côté ont été essayées,
   puis retirées à la demande d'Isaac (voir [décision 0026](../decisions/0026-etagere-et-lave-liees.md)).
-- **Le grain ne bouge pas et n'utilise pas `mix-blend-mode`** : un calque « mélangé » sur tout l'écran oblige la
-  carte graphique à recalculer l'image entière à chaque fois (même raison que « pas de flou sur tout l'écran »).
+- **Plus de grain par-dessus l'écran** : un grain très léger et des coins assombris recouvraient la lave et les
+  cartes, en option (case « Grain » dans Paramètres → Apparence). Retirés le 21/12/2026 à la demande d'Isaac
+  (voir [décision 0026](../decisions/0026-etagere-et-lave-liees.md)).
 - **La lumière d'une carte s'éteint pendant son lancement** (`uLight`) : la carte du jeu rejoint l'image fixe de
   l'écran de chargement, qui n'a pas cette lumière. Sinon, on verrait un saut au passage de l'une à l'autre.
 

@@ -392,11 +392,6 @@ export interface Settings {
   /** Fond lampe à lave : animé normalement, ralenti, ou fixe (pour les PC moins puissants). */
   backgroundMotion: 'normal' | 'slow' | 'still'
   /**
-   * DA d'origine : poser un grain très léger et des coins un peu assombris par-dessus la lave et l'étagère ?
-   * (renderer lava/FilmGrain.tsx)
-   */
-  filmGrain: boolean
-  /**
    * Clips : pendant une partie, Gamer Room filme l'écran du jeu et garde la dernière minute en mémoire, pour
    * pouvoir enregistrer « les 30 dernières secondes » depuis le menu en jeu (main/clips/). Coupé par défaut :
    * filmer demande un peu de travail à la carte graphique.

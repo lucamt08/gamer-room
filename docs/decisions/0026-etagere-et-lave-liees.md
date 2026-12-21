@@ -22,8 +22,8 @@ Les deux dessins restent séparés, mais ils se parlent par un petit objet parta
 - **l'étagère dit à la lave où est la carte du jeu choisi** : la lave fait elle-même la lueur aux couleurs de la
   jaquette à cet endroit (le liquide s'éclaire, les gouttes qui passent prennent la couleur) ;
 - les ombres des cartes sont teintées par la palette au lieu d'être noires ;
-- un grain très léger peut recouvrir les deux dessins : c'est une option (case « Grain » dans Paramètres →
-  Apparence, cochée au départ).
+- un grain très léger pouvait recouvrir les deux dessins, en option (case « Grain » dans Paramètres → Apparence,
+  cochée au départ). **Retiré le 21/12/2026** à la demande d'Isaac : le grain et sa case n'existent plus.
 
 La petite photo est lue **sans attendre la carte graphique** : on la demande, et on la récupère une ou deux images
 plus tard, quand elle est prête.
