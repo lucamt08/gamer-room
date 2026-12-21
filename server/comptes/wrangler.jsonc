@@ -1,0 +1,58 @@
+// Réglages du serveur des comptes (src/index.js) pour Cloudflare. Lu par l'outil « wrangler » de Cloudflare.
+//
+// Les commandes se lancent DANS ce dossier (server/comptes). Avant de mettre en ligne : node verifier.mjs
+// Une seule fois, au début (après avoir acheté le nom de domaine et créé le compte Resend) :
+//   npx wrangler d1 create gamer-room-comptes --jurisdiction eu
+//                                                   crée la base, gardée en Europe (RGPD ; impossible à changer
+//                                                   ensuite) ; recopier son « database_id » plus bas
+//   npx wrangler d1 execute gamer-room-comptes --remote --file schema.sql    crée ses tables
+//   npx wrangler secret put RESEND_KEY              la clé de Resend (les mails) : tapée à la main, jamais écrite ici
+//   puis remplacer « A-REMPLIR » dans EXPEDITEUR par le nom de domaine
+// Ensuite :
+//   npx wrangler deploy        mettre le serveur en ligne (ou sa nouvelle version)
+//   npx wrangler tail          voir son journal en direct (jamais d'adresse e-mail, de code ni de jeton dedans)
+// Essai sur le PC, sans rien mettre en ligne (les mails s'écrivent dans le terminal au lieu de partir) :
+//   npx wrangler d1 execute gamer-room-comptes --local --file schema.sql
+//   npx wrangler dev --var MAILS:journal
+{
+  // Le nom du serveur : son adresse sera https://gamer-room-comptes.<ton-nom>.workers.dev
+  "name": "gamer-room-comptes",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-21",
+
+  // La base de données (D1). Son numéro est donné par « npx wrangler d1 create gamer-room-comptes ».
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "gamer-room-comptes",
+      "database_id": "954ea547-12ca-4128-8556-c15cbf1490ec"
+    }
+  ],
+
+  "vars": {
+    // L'adresse d'où partent les mails : sur NOTRE nom de domaine, vérifié chez Resend
+    "EXPEDITEUR": "Gamer Room <compte@mail.gamer-room.com>",
+    // Mails par jour au plus, toutes adresses comprises (Resend gratuit : 100 par jour, 3 000 par mois)
+    "MAILS_PAR_JOUR": "90"
+  },
+
+  // Limites par adresse Internet : 60 demandes par minute en tout, et 5 par minute pour celles qui envoient un mail
+  // (inscription, mot de passe oublié). Compteurs à part de ceux du serveur des jaquettes (autres namespace_id).
+  "ratelimits": [
+    {
+      "name": "LIMITE",
+      "namespace_id": "2001",
+      "simple": { "limit": 60, "period": 60 }
+    },
+    {
+      "name": "LIMITE_MAILS",
+      "namespace_id": "2002",
+      "simple": { "limit": 5, "period": 60 }
+    }
+  ],
+
+  // Le nettoyage de chaque nuit (codes périmés, vieilles connexions), à 4 h 23 (heure UTC : 5 h 23 en France l'hiver)
+  "triggers": {
+    "crons": ["23 4 * * *"]
+  }
+}
