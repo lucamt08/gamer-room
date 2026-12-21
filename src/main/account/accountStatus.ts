@@ -1,0 +1,28 @@
+// Où en est le compte Gamer Room de ce PC, tel que l'interface l'affiche (Paramètres › Comptes), et l'annonce de
+// ses changements au hub.
+
+import { IPC } from '@shared/ipc'
+import type { AccountStatus } from '@shared/types'
+import { sendToHub } from '../hub'
+import { getNotice, getSession } from './accountStore'
+import { contentHash, currentContent } from './vaultContent'
+
+export function getAccountStatus(): AccountStatus {
+  const session = getSession()
+  const content = currentContent()
+  if (!session) {
+    return { state: 'signed-out', localName: content.name, localFriends: content.friends.length, notice: getNotice() }
+  }
+  return {
+    state: 'signed-in',
+    email: session.email,
+    pseudo: content.name || session.pseudo,
+    friends: content.friends.length,
+    upToDate: contentHash(content) === session.syncedHash,
+    notice: getNotice()
+  }
+}
+
+export function announceAccountStatus(): void {
+  sendToHub(IPC.accountStatus, getAccountStatus())
+}

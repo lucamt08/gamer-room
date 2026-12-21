@@ -16,7 +16,7 @@
 //   2. nouveau : …\com.epicgames.eglv2\cache\prod\catalog-cache.json
 //  Jamais lus : les fichiers du COMPTE du nouveau launcher (dossier auth).
 
-import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, normalize } from 'node:path'
 
 /** Un jeu (ou logiciel) qu'Epic dit avoir installé. */
@@ -150,6 +150,11 @@ export function readEpicInstalls(): EpicInstall[] {
     })
   }
   return [...byApp.values()]
+}
+
+/** Le launcher Epic est-il sur ce PC (l'ancien ou le nouveau : leurs dossiers de données) ? */
+export function isEpicInstalled(): boolean {
+  return existsSync(oldData()) || (!!newData() && existsSync(newData()))
 }
 
 // --- Catalogue --------------------------------------------------------------------------------------------

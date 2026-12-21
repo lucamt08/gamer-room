@@ -42,6 +42,7 @@ import { listMediaApps } from './mediaApps'
 import { pauseYtMusic, setOnYtMusicStart } from './ytMusic'
 import { hasPendingInvite, noteGameChanged, startSocial, stopSocial } from './social/friends'
 import { startTestBridge } from './testBridge'
+import { startAccountSync } from './account/accountSync'
 
 // Une seule instance du hub à la fois : si on le relance, on remet l'existant au premier plan.
 if (!app.requestSingleInstanceLock()) {
@@ -89,6 +90,8 @@ app.whenReady().then(() => {
   initUpdater((status) => sendToHub(IPC.updateStatus, status))
   // Amis et partie vocale : identité, présence auprès des amis, invitations (social/friends.ts)
   startSocial()
+  // Compte Gamer Room (facultatif) : son coffre suit les amis et le pseudo (account/accountSync.ts)
+  startAccountSync()
 
   // Jeux qui portent encore le nom de leur launcher : on cherche leur vrai nom une fois l'interface prête.
   // Ensuite (pas en même temps : même recherche), les jaquettes encore manquantes (coverCatchUp.ts).

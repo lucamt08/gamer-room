@@ -89,6 +89,7 @@ export default withMermaid(
         {
           text: 'Le hub',
           items: [
+            { text: 'Le premier démarrage', link: '/fonctionnalites/premier-demarrage' },
             { text: "L'écran de lancement", link: '/fonctionnalites/ecran-de-lancement' },
             { text: "L'accueil : jeux récents et sections", link: '/fonctionnalites/accueil' },
             { text: 'Les DA « Cinéma » et « Pop »', link: '/fonctionnalites/da-cinema-et-pop' },
@@ -121,6 +122,7 @@ export default withMermaid(
             { text: 'Magasin', link: '/fonctionnalites/magasin' },
             { text: 'Musique et vocal', link: '/fonctionnalites/musique-et-vocal' },
             { text: 'Amis et partie vocale', link: '/fonctionnalites/amis-et-partie-vocale' },
+            { text: 'Le compte Gamer Room', link: '/fonctionnalites/compte-gamer-room' },
             { text: 'Carnet de jeux', link: '/fonctionnalites/carnet' },
             { text: 'Sauvegardes', link: '/fonctionnalites/sauvegardes' },
             { text: 'Clips (30 dernières secondes)', link: '/fonctionnalites/clips' },
@@ -195,6 +197,8 @@ export default withMermaid(
             { text: '0047 · Le carnet public', link: '/decisions/0047-carnet-public-sur-nostr' },
             { text: '0048 · Les sauvegardes façon Ludusavi', link: '/decisions/0048-sauvegardes-facon-ludusavi' },
             { text: '0049 · Un serveur pour les jaquettes', link: '/decisions/0049-serveur-des-jaquettes' },
+            { text: '0050 · Le compte Gamer Room', link: '/decisions/0050-compte-gamer-room' },
+            { text: '0051 · Le premier démarrage', link: '/decisions/0051-premier-demarrage' },
             { text: '0052 · Sauvegardes : seulement des copies', link: '/decisions/0052-sauvegardes-copies-seulement' },
             { text: 'Modèle de fiche', link: '/decisions/modele' }
           ]

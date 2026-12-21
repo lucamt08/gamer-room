@@ -213,6 +213,25 @@ Un logiciel libre qui sauvegarde les parties des jeux PC. Son **manifeste** est 
 dizaines de milliers de jeux, dans quels dossiers ils rangent leurs parties (tirée de PCGamingWiki). Gamer Room lit
 cette liste (pas le logiciel). *Code : [manifest.ts](../src/main/saves/manifest.ts)*
 
+### Premier démarrage
+Les écrans que Gamer Room montre juste après l'installation : compte, ton PC, magasins, jeux, style, amis, puis
+« C'est prêt ». Réglage `firstRunDone`. Voir [Le premier démarrage](./fonctionnalites/premier-demarrage.md).
+*Code : [FirstRun.tsx](../src/renderer/src/firstRun/FirstRun.tsx)*
+
+### Compte Gamer Room
+Un compte **facultatif** (e-mail + mot de passe) pour retrouver ses amis sur un autre PC ou après une réinstallation.
+Il ne garde que le profil et le [coffre](#coffre-du-compte). Voir [Le compte Gamer Room](./fonctionnalites/compte-gamer-room.md).
+*Code : [account.ts](../src/main/account/account.ts)*
+
+### Coffre (du compte)
+La clé secrète des amis, le pseudo et la liste d'amis, **fermés sur le PC** avant de partir au serveur des comptes,
+qui le garde sans pouvoir l'ouvrir. Il a deux clés : le mot de passe et le [code de secours](#code-de-secours).
+*Code : [accountCrypto.ts](../src/main/account/accountCrypto.ts)*
+
+### Code de secours
+20 caractères montrés UNE fois à la création du compte : la deuxième clé du [coffre](#coffre-du-compte). Avec lui, un
+mot de passe oublié ne fait rien perdre ; sans lui, les amis du coffre sont perdus.
+
 ### Homographie
 La transformation que subit une image plate quand on la regarde en perspective (un peu tournée) : ses 4 coins
 bougent, et tout le reste suit, comme une photo d'un tableau prise de biais. Elle est fixée par 4 points. Gamer Room
@@ -478,6 +497,20 @@ dans le code ni dans Git, et personne ne peut la relire ensuite, même pas nous 
 Un nombre maximum de demandes par minute. Au-delà, le serveur répond « 429 : trop de demandes ». Le serveur des
 jaquettes en met une par adresse Internet, pour qu'on ne puisse pas s'en servir comme d'une clé gratuite.
 
+
+### Serveur des comptes
+Notre deuxième [Worker Cloudflare](#worker-cloudflare-workers-dev), avec sa base [D1](#d1-base-de-donnees-de-cloudflare) :
+il garde les comptes Gamer Room (e-mail, pseudo, empreinte de la [preuve](#preuve-du-mot-de-passe), coffre fermé).
+Voir [Le compte Gamer Room](./fonctionnalites/compte-gamer-room.md). *Code : [index.js](../server/comptes/src/index.js)*
+
+### D1 (base de données de Cloudflare)
+Une petite base de données (du SQLite) rangée chez Cloudflare, que le serveur des comptes lit et écrit. Ses tables
+sont dans [schema.sql](../server/comptes/schema.sql).
+
+### Resend
+Un service qui envoie des mails pour un programme (ici les codes à 6 chiffres du compte), depuis notre nom de domaine
+`gamer-room.com`. Gratuit jusqu'à 100 mails par jour. Sa clé est un [secret](#secret-cloudflare) (`RESEND_KEY`).
+
 ### Nostr (relais)
 Un réseau public et gratuit de **relais** : des serveurs tenus par des bénévoles qui font passer des messages
 signés d'une identité à une autre. Gamer Room s'en sert comme boîte aux lettres pour les amis (messages chiffrés),
@@ -496,7 +529,21 @@ sur Nostr. Voir la [décision 0022](./decisions/0022-code-d-invitation-a-6-chiff
 
 ### scrypt
 Un calcul volontairement **lent et gourmand en mémoire** qui transforme un petit secret (ici le code à 6 chiffres)
-en une grande clé. Sa lenteur décourage celui qui voudrait essayer tous les codes.
+en une grande clé. Sa lenteur décourage celui qui voudrait essayer tous les codes. Le compte Gamer Room s'en sert aussi
+pour le mot de passe.
+
+
+### Preuve (du mot de passe)
+Ce que Gamer Room envoie au serveur des comptes à la place du mot de passe : un nombre tiré de lui par
+[scrypt](#scrypt) puis [HKDF](#hkdf). Le serveur n'en garde que l'empreinte ; il ne peut pas retrouver le mot de passe.
+
+### HKDF
+Un calcul qui tire plusieurs clés différentes d'un même secret (« preuve » et « clé du coffre » à partir du mot de
+passe), sans qu'on puisse passer de l'une à l'autre.
+
+### Jeton de connexion
+Un long code tiré au hasard que le serveur des comptes donne à un PC connecté, pour qu'il n'ait pas à redonner son mot
+de passe. Rangé chiffré par Windows (`safeStorage`) dans `account.json`. *Code : [accountStore.ts](../src/main/account/accountStore.ts)*
 
 ### Clé publique / clé secrète (code permanent)
 Deux nombres liés : la clé **secrète** reste sur le PC et sert à signer et chiffrer ; la clé **publique** se

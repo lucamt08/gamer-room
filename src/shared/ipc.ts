@@ -135,6 +135,15 @@ export const IPC = {
   // Spotify connecté par son API (main/spotify/)
   spotifyGetStatus: 'spotify:get-status',
   spotifyStatus: 'spotify:status', // main → interface
+
+  // Compte Gamer Room (main/account/)
+  accountGetStatus: 'account:get-status',
+  accountAction: 'account:action', // un pas (créer, se connecter, mot de passe oublié…) : AccountAction → AccountReply
+  accountStatus: 'account:status', // main → interface
+  // --- Premier démarrage (renderer firstRun/) ---
+  pcHardware: 'first-run:hardware',
+  launchersOnPc: 'first-run:launchers',
+  openLauncherPanel: 'first-run:open-launcher',
   spotifyLogin: 'spotify:login',
   spotifyLogout: 'spotify:logout',
   spotifyPlaylists: 'spotify:playlists',

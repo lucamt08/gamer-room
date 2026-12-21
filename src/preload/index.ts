@@ -18,6 +18,12 @@ import type {
   MusicSearchResult,
   MusicPlaylist,
   SpotifyStatus,
+  AccountAction,
+  AccountReply,
+  AccountStatus,
+  LauncherId,
+  LauncherOnPc,
+  PcHardware,
   AudioDevice,
   AudioVolume,
   AutoCoverResult,
@@ -293,6 +299,21 @@ const api = {
   /** Suit ce qui joue en ce moment (true) ou arrête (false) ; les changements arrivent par onNowPlaying. */
   watchNowPlaying: (on: boolean): Promise<void> => ipcRenderer.invoke(IPC.mediaWatch, on),
   onNowPlaying: (cb: (state: NowPlaying | null) => void) => listen(IPC.mediaNowPlaying, cb),
+
+  // --- Compte Gamer Room (main/account/) ---
+  /** Où en est le compte de ce PC ; les changements arrivent par onAccountStatus. */
+  accountStatus: (): Promise<AccountStatus> => ipcRenderer.invoke(IPC.accountGetStatus),
+  onAccountStatus: (cb: (status: AccountStatus) => void) => listen(IPC.accountStatus, cb),
+  /** Un pas (créer le compte, se connecter, mot de passe oublié…) ; la réponse dit la suite à montrer. */
+  accountAction: (action: AccountAction): Promise<AccountReply> => ipcRenderer.invoke(IPC.accountAction, action),
+
+  // --- Premier démarrage (renderer firstRun/) ---
+  /** Le matériel de ce PC (main/pcHardware.ts). */
+  pcHardware: (): Promise<PcHardware> => ipcRenderer.invoke(IPC.pcHardware),
+  /** Les magasins de jeux présents sur ce PC (main/pcGames/launchersOnPc.ts). */
+  launchersOnPc: (): Promise<LauncherOnPc[]> => ipcRenderer.invoke(IPC.launchersOnPc),
+  /** Ouvre la fenêtre d'un magasin dans le panneau du hub (pour s'y connecter). */
+  openLauncherPanel: (id: LauncherId): Promise<void> => ipcRenderer.invoke(IPC.openLauncherPanel, id),
 
   // --- Spotify, piloté par son API (main/spotify/) ---
   /** Où en est la connexion ; les changements arrivent par onSpotifyStatus. */

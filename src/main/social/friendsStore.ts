@@ -35,8 +35,28 @@ function load(): StoredFriends {
   return data
 }
 
+/** Prévenus quand la liste change (le compte Gamer Room la recopie dans son coffre : main/account/). */
+const listeners = new Set<() => void>()
+export function onFriendsChange(listener: () => void): void {
+  listeners.add(listener)
+}
+
 function save(): void {
   writeJson(FILE, load())
+  for (const listener of listeners) listener()
+}
+
+/**
+ * Remplace la liste d'amis par celle du coffre du compte (connexion, ou changement fait sur un autre PC). Les
+ * demandes reçues et les volumes restent ceux de ce PC. `backup` : une copie de l'ancienne liste est gardée
+ * (friends.avant-compte.json), quand l'identité de ce PC est remplacée.
+ */
+export function replaceFriends(friends: StoredFriend[], backup = false): void {
+  const store = load()
+  if (backup) writeJson('friends.avant-compte.json', store)
+  store.friends = friends.map((f) => ({ ...f }))
+  store.requests = store.requests.filter((r) => !friends.some((f) => f.id === r.id))
+  save()
 }
 
 export function listFriends(): StoredFriend[] {

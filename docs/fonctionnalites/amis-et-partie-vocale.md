@@ -33,7 +33,8 @@ relais, WebRTC, STUN, clé publique, clé secrète, npub, chiffrement, NIP-44, p
 
 La ligne **🎧 Partie vocale** du menu sur le côté (appui long sur le bouton Xbox / PS, **en jeu comme dans le
 hub**) réunit tout : on s'ajoute en amis avec un **code à 6 chiffres**, on voit qui est en ligne et à quoi il joue,
-et on se parle dans une **partie vocale** jusqu'à 6, façon console. Tout ça **sans serveur à nous** et sans compte.
+et on se parle dans une **partie vocale** jusqu'à 6, façon console. Tout ça **sans serveur à nous** et sans compte
+(le [compte Gamer Room](./compte-gamer-room.md), facultatif, sert seulement à retrouver ses amis sur un autre PC).
 
 ## Ce que voit le joueur
 
@@ -127,9 +128,10 @@ et on se parle dans une **partie vocale** jusqu'à 6, façon console. Tout ça *
 
 ## Pièges et choses à savoir
 
-- **La clé secrète ne quitte jamais le PC** : jamais dans Git (règle 1), jamais envoyée. Si on la perd
-  (réinstallation de Windows sans sauvegarder `%APPDATA%\Gamer Room`), on a une nouvelle identité : il faut se
-  réajouter en amis.
+- **La clé secrète ne quitte jamais le PC en clair** : jamais dans Git (règle 1), jamais envoyée telle quelle. Avec un
+  [compte Gamer Room](./compte-gamer-room.md), elle part dans un coffre FERMÉ sur le PC (le serveur ne peut pas
+  l'ouvrir), et un autre PC la retrouve avec l'e-mail et le mot de passe. Sans compte, si on la perd (réinstallation
+  de Windows sans sauvegarder `%APPDATA%\Gamer Room`), on a une nouvelle identité : il faut se réajouter en amis.
 - **Le code à 6 chiffres est un petit secret** : qui le connaît pendant ses 10 minutes devient notre ami. C'est
   pour ça qu'il dure peu, qu'il s'annule d'un bouton, et qu'un message prévient à chaque ami ajouté (« Tom est
   maintenant ton ami »). Un inconnu ajouté par erreur se retire en deux clics. Détails : décision 0022.
@@ -163,8 +165,9 @@ et on se parle dans une **partie vocale** jusqu'à 6, façon console. Tout ça *
 
 ## Pour aller plus loin
 
-- À faire : appuyer sur un bouton pour parler, choisir son micro, sauvegarder son identité, un relais TURN de
+- À faire : appuyer sur un bouton pour parler, choisir son micro, un relais TURN de
   secours, répondre à une invitation directement depuis la notification.
 - Le choix de Nostr plutôt qu'un serveur à nous : [décision 0027](../decisions/0027-amis-sans-serveur-par-nostr.md).
+- Retrouver ses amis sur un autre PC (compte facultatif) : [décision 0050](../decisions/0050-compte-gamer-room.md).
 - Discord reste disponible dans [Musique et vocal](./musique-et-vocal.md).
 - Les notes et avis partagés entre amis : [Carnet de jeux](./carnet.md).

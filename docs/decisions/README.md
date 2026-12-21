@@ -36,7 +36,7 @@ déjà faite.
 | [0023](./0023-parties-vocales-en-maillage.md) | Parties vocales à plusieurs : chacun relié à chacun, dans le menu du bouton Xbox / PS | 11/12/2026 |
 | [0024](./0024-da-inspirees-des-consoles.md) | Des DA inspirées des menus de consoles (« Cinéma », « Pop »), pas copiées | 11/12/2026 |
 | [0025](./0025-rideau-et-fond-par-da.md) | Chaque DA de test a son rideau, ses transitions et ses fonds (sans thème clair complet) | 11/12/2026 |
-| [0026](./0026-etagere-et-lave-liees.md) | L'étagère et la lave liées par une petite photo de la lave (lumière, lueur, brume, rythme, grain en option) | 11/12/2026 |
+| [0026](./0026-etagere-et-lave-liees.md) | L'étagère et la lave liées par une petite photo de la lave (lumière, lueur, brume, rythme) | 11/12/2026 |
 | [0027](./0027-amis-sans-serveur-par-nostr.md) | Amis et partie vocale sans serveur à nous : Nostr pour les messages, WebRTC pour la voix | 06/12/2026 |
 | [0028](./0028-robot-testeur-avec-de-faux-jeux.md) | Tester les lancements avec un robot, de faux jeux et un espion d'écran, plutôt qu'au cas par cas | 13/12/2026 |
 | [0029](./0029-emprunter-les-fenetres-appelees.md) | Emprunter la fenêtre qu'un launcher appelle (navigateur…) et la rendre, plutôt que la laisser passer devant | 13/12/2026 |
@@ -60,6 +60,8 @@ déjà faite.
 | [0047](./0047-carnet-public-sur-nostr.md) | Le carnet peut devenir public : des messages durables sur les relais Nostr, au choix du joueur | 20/12/2026 |
 | [0048](./0048-sauvegardes-facon-ludusavi.md) | Les sauvegardes façon Ludusavi, et chaque joueur ses parties échangées au lancement | 20/12/2026 |
 | [0049](./0049-serveur-des-jaquettes.md) | Un petit serveur (Cloudflare) garde la clé SteamGridDB pour les joueurs qui n'en ont pas | 20/12/2026 |
+| [0050](./0050-compte-gamer-room.md) | Un compte Gamer Room facultatif (e-mail + mot de passe) sur un serveur à nous, qui ne voit jamais la clé des amis | 21/12/2026 |
+| [0051](./0051-premier-demarrage.md) | Le premier démarrage : dans le hub, dans la DA principale, et pas pour ceux qui ont déjà Gamer Room | 21/12/2026 |
 | [0052](./0052-sauvegardes-copies-seulement.md) | Les sauvegardes : seulement des copies, Gamer Room n'écrit plus jamais dans un jeu | 21/12/2026 |
 
 *Les fiches 0001 à 0008 ont été reconstituées le 29/11/2026 à partir du code, de ses commentaires et de l'historique
