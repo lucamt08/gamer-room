@@ -52,6 +52,8 @@ export const DEFAULT_SETTINGS: Settings = {
   consoleBackground: 'gradient', // fond de la « Nouvelle DA » : 'gradient' ou 'dark'
   cinemaBackground: 'poster', // fond de la DA « Cinéma » : 'poster', 'blurred' ou 'dark'
   popBackground: 'dark', // fond de la DA « Pop » : 'dark', 'light' (blanc), 'color' ou 'gradient'
+  firstRunDone: false, // premier démarrage (renderer firstRun/) pas encore fait
+  firstRunStep: '', // l'étape où il en était ('' = le début)
   trailerVolume: 40, // bandes-annonces de la fiche d'un jeu : son dès le départ, assez bas (0 = coupé)
   showTrailers: true, // bande-annonce en fond dans la fiche d'un jeu (interrupteur « Bande-annonce » de la fiche)
   ...DEFAULT_SCROLL_SETTINGS // molette, glisser, manette (voir shared/scroll.ts)
@@ -61,7 +63,11 @@ let cache: Settings | null = null
 
 export function getSettings(): Settings {
   if (!cache) {
-    cache = { ...DEFAULT_SETTINGS, ...readJson<Partial<Settings>>(FILE, {}) }
+    const stored = readJson<Partial<Settings>>(FILE, {})
+    cache = { ...DEFAULT_SETTINGS, ...stored }
+    // Un settings.json d'AVANT le premier démarrage (Gamer Room déjà utilisée) : on ne le montre pas tout seul
+    // (il se revoit dans Paramètres › Général)
+    if (Object.keys(stored).length > 0 && stored.firstRunDone === undefined) cache.firstRunDone = true
     // Un fond animé inconnu (fond retiré un jour, faute de frappe) : on prend celui du départ, sinon aucune carte
     // ne serait choisie dans Paramètres → Apparence
     if (!isClassicBackground(cache.classicBackground)) cache.classicBackground = DEFAULT_CLASSIC_BACKGROUND

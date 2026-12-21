@@ -2,7 +2,7 @@
 // L'interface n'a accès QU'À ces fonctions (voir preload/index.ts).
 
 import { app, BrowserWindow, dialog, ipcMain, shell, type IpcMainInvokeEvent } from 'electron'
-import type { AnimatedHeroCandidate, GameArt, GameExtras, GameInfo, GamePatch, NewsFeed, PanelSlot, RadioStation, Settings } from '@shared/types'
+import type { AccountAction, AnimatedHeroCandidate, LauncherId, GameArt, GameExtras, GameInfo, GamePatch, NewsFeed, PanelSlot, RadioStation, Settings } from '@shared/types'
 import type { CarnetEntryInput } from '@shared/carnet'
 import { getNews } from './news/news'
 import { buyShopOffer, getShopHome, getShopPage, searchShop } from './shop/shop'
@@ -18,6 +18,11 @@ import {
   startMediaApp
 } from './mediaApps'
 import { getRadioState, playRadio, searchRadios, stopRadio } from './radio'
+import { runAccountAction } from './account/account'
+import { getPcHardware } from './pcHardware'
+import { listLaunchersOnPc, openLauncherInPanel } from './pcGames/launchersOnPc'
+import { getAccountStatus } from './account/accountStatus'
+import { refreshAccountSoon } from './account/accountSync'
 import { hideYtMusic, openYtMusic, setYtMusicSlot } from './ytMusic'
 import { getMusicVolume, setMusicVolume, setTrailerAudible } from './musicVolume'
 import { watchNowPlaying } from './nowPlaying'
@@ -448,6 +453,16 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(IPC.mediaWatch, (_event, on: boolean) => {
     watchNowPlaying(on === true ? (state) => sendToHub(IPC.mediaNowPlaying, state) : null)
   })
+  // --- Compte Gamer Room (account/) : mots de passe et codes jamais écrits dans le journal ---
+  ipcMain.handle(IPC.accountGetStatus, () => {
+    refreshAccountSoon() // (un autre PC a peut-être changé le coffre : ses changements arrivent par onAccountStatus)
+    return getAccountStatus()
+  })
+  ipcMain.handle(IPC.accountAction, (_event, action: AccountAction) => runAccountAction(action))
+  // --- Premier démarrage (renderer firstRun/) ---
+  ipcMain.handle(IPC.pcHardware, () => getPcHardware())
+  ipcMain.handle(IPC.launchersOnPc, () => listLaunchersOnPc())
+  ipcMain.handle(IPC.openLauncherPanel, (_event, id: LauncherId) => openLauncherInPanel(id))
   // --- Spotify par son API (spotify/) ---
   ipcMain.handle(IPC.spotifyGetStatus, () => getSpotifyStatus())
   ipcMain.handle(IPC.spotifyLogin, () => loginToSpotify())

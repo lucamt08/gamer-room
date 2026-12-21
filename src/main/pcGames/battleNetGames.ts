@@ -188,6 +188,12 @@ function findBattleNetExe(installs: { uid: string; folder: string }[]): string |
   return exe && existsSync(exe) ? exe : null
 }
 
+/** Battle.net.exe s'il est sur ce PC, sinon null (premier démarrage : launchersOnPc.ts). */
+export function findBattleNetClient(): string | null {
+  const installs = readInstalls()
+  return installs ? findBattleNetExe(installs) : null
+}
+
 /** Tous les jeux Battle.net installés (liste vide si Battle.net n'est pas installé). */
 export function listBattleNetGames(): BattleNetGame[] {
   const installs = readInstalls()

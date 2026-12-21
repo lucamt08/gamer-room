@@ -31,6 +31,7 @@ import LibraryManager from './components/LibraryManager'
 import FpsCounter from './components/FpsCounter'
 import GridLetters, { gridLetter, LETTERS } from './components/GridLetters'
 import LaunchIntro from './intro/LaunchIntro'
+import FirstRun from './firstRun/FirstRun'
 import LauncherPanel, { useLauncherPanel } from './components/LauncherPanel'
 import TopBar from './components/TopBar'
 import HubFloors from './floors/HubFloors'
@@ -302,6 +303,10 @@ export default function App() {
   /** Change quand l'écran de lancement s'ouvre : l'étagère rejoue l'apparition de ses cartes (Shelf.tsx). */
   const [entrance, setEntrance] = useState(0)
   const lastRunning = useRef<RunningState>({ running: false, gameId: null })
+  // Premier démarrage (firstRun/) : ouvert tant que le réglage firstRunDone est faux. Il prend la manette et le
+  // clavier (firstRunActionRef), et le hub reste caché dessous (seul le fond animé se voit)
+  const [firstRun, setFirstRun] = useState(false)
+  const firstRunActionRef = useRef<((action: NavAction) => boolean) | null>(null)
 
   // --- Chargement initial + écoute de l'état "jeu en cours" ---
   useEffect(() => {
@@ -313,7 +318,7 @@ export default function App() {
     window.api.getSettings().then(applySettings)
     // « Qui joue ? » au démarrage (Paramètres › Sauvegardes), s'il y a plusieurs joueurs, une fois l'écran de lancement passé
     void Promise.all([window.api.getSettings(), window.api.getSavePlayers()]).then(([loaded, players]) => {
-      if (loaded.savesAskWho && players.players.length >= 2) {
+      if (loaded.firstRunDone && loaded.savesAskWho && players.players.length >= 2) {
         window.setTimeout(() => setModal((current) => current ?? { kind: 'who' }), SPLASH_TIME)
       }
     })
@@ -372,6 +377,12 @@ export default function App() {
     setBackdrop(settings.hubBackdrop)
     // (le fond animé choisi : appliqué ici ET retenu pour le rideau, qui est une autre fenêtre : theme/look.ts)
     if (settings.homeStyle === 'classic') applyLook(lookOf(settings))
+    // Premier démarrage pas encore fait (ou « Revoir l'accueil » dans Paramètres › Général) : il s'ouvre, par-dessus
+    // tout (une fenêtre ouverte se ferme)
+    if (!settings.firstRunDone && settings.homeStyle === 'classic') {
+      setFirstRun(true)
+      setModal(null)
+    }
   }
 
   /** Remplace un jeu dans la liste (après modification). */
@@ -747,6 +758,8 @@ export default function App() {
     }
     // 0 ter. Clavier virtuel ouvert (champ de texte rempli à la manette) : c'est lui qui écoute
     if (keyboardTarget()) return virtualKeyboardAction(action, key)
+    // 0 quater. Premier démarrage : c'est lui qui écoute (rien tant que l'écran de lancement est là)
+    if (firstRun) return intro === 'done' ? (firstRunActionRef.current?.(action) ?? false) : undefined
     // Lettre tapée au clavier : utile seulement dans le mur de jaquettes (sinon la touche garde son effet)
     if (action === 'letter' && (modal || !gridMode)) return false
 
@@ -1747,7 +1760,7 @@ export default function App() {
 
   return (
     <div
-      className={`app hub-pages page-${page}${floor > 0 ? ' floors-open' : ''}${floorsLeaving ? ' floors-leaving' : ''}${bandFocus !== null && bandAwake ? ' band-open' : ''}${staged ? ' staging' : ''}${stage === 'leaving' ? ' stage-leaving' : ''} cp-${placement.place} cs-${placement.style}${freePlace ? ' cp-free' : ''}${gridMode ? ' grid-open' : ''}${backdrop !== 'motion' ? ' bd-image' : ''}${backdropCovering ? ' bd-covering' : ''}` /* (place et style du carrousel : components/carouselPlaces.css ; une image du jeu en fond, et si elle couvre tout l'écran : pour les ondes derrière les pages, pages/pages.css) */}
+      className={`app hub-pages page-${page}${floor > 0 ? ' floors-open' : ''}${floorsLeaving ? ' floors-leaving' : ''}${bandFocus !== null && bandAwake ? ' band-open' : ''}${staged ? ' staging' : ''}${stage === 'leaving' ? ' stage-leaving' : ''} cp-${placement.place} cs-${placement.style}${freePlace ? ' cp-free' : ''}${gridMode ? ' grid-open' : ''}${backdrop !== 'motion' ? ' bd-image' : ''}${backdropCovering ? ' bd-covering' : ''}${firstRun ? ' first-run-open' : ''}` /* (place et style du carrousel : components/carouselPlaces.css ; une image du jeu en fond, et si elle couvre tout l'écran : pour les ondes derrière les pages, pages/pages.css) */}
       // (étage où l'on est : plus on descend, plus le carrousel s'éloigne en haut, floors.css ; page affichée :
       // -1 Carnet, 0 Jeux, 1 Magasin, tout glisse sur le côté, pages/pages.css)
       style={{ '--floor': floor, '--page-at': pagePlace(page) } as React.CSSProperties}
@@ -1772,7 +1785,7 @@ export default function App() {
           sur le hub. Et pendant le panneau des fenêtres : c'est la fenêtre de Steam… qui a la main, mais la lave se
           voit floutée derrière la vitrine) */}
         motion={lavaMotion}
-        game={selectedGame}
+        game={firstRun ? undefined : selectedGame /* (premier démarrage : les couleurs de la palette, pas celles d'un jeu) */}
         launching={igniting || !!running.covered /* (sous le rideau, le hub garde la lave du rideau, aux couleurs
           du jeu : elle se calme une fois le rideau levé, sous nos yeux, au lieu de changer de couleur d'un coup) */}
         disperse={launchSteps.disperse}
@@ -2085,6 +2098,19 @@ export default function App() {
           onHints={setStageHints}
           onToast={showToast}
           onMove={() => scroll.scrollSound && playTick(scroll.scrollSoundVolume / 10)}
+        />
+      )}
+
+      {/* Premier démarrage : par-dessus le hub caché, après l'écran de lancement (firstRun/FirstRun.tsx) */}
+      {firstRun && intro !== 'playing' && (
+        <FirstRun
+          actionRef={firstRunActionRef}
+          onSettings={applySettings}
+          onGamesAdded={(added) => void onImported(added)}
+          onDone={() => {
+            setFirstRun(false)
+            setEntrance(Date.now()) // (les cartes de l'étagère font leur apparition)
+          }}
         />
       )}
 

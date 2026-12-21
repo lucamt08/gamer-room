@@ -449,6 +449,16 @@ export function noteGameChanged(): void {
   sendPresenceNow()
 }
 
+/**
+ * La liste d'amis vient d'être changée par le compte Gamer Room (main/account/ : amis arrivés d'un autre PC) :
+ * on dit bonjour aux nouveaux et l'interface se met à jour.
+ */
+export function friendsReplaced(): void {
+  if (!started) return
+  sayHello(true)
+  broadcast()
+}
+
 export function startSocial(): void {
   if (started) return
   started = true

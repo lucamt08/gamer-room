@@ -201,6 +201,19 @@ export function generalItems(ctx: SettingsContext, extra: { fws: FwsStatus | nul
       value: extra.fws?.folder ? 'Trouvé' : 'Pas trouvé',
       render: () => <FlawlessSettings initial={extra.fws} />
     },
+    // Revoir le premier démarrage (firstRun/) : App.tsx l'ouvre dès que firstRunDone redevient faux. Seulement dans la
+    // DA principale (il est posé sur son fond animé)
+    ...(settings.homeStyle === 'classic'
+      ? [
+          {
+            kind: 'action' as const,
+            id: 'first-run',
+            label: 'Revoir l’accueil de Gamer Room',
+            value: 'Compte, style, amis',
+            run: () => update({ firstRunDone: false, firstRunStep: '' })
+          }
+        ]
+      : []),
     {
       kind: 'action',
       id: 'update',
