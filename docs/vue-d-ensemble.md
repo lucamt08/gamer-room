@@ -83,6 +83,7 @@ Le même code React affiche plusieurs fenêtres différentes :
 | --- | --- |
 | `src/main/` | Le processus principal. **Un fichier = une responsabilité** (chaque fichier commence par un commentaire qui dit son rôle) |
 | `src/main/social/` | Amis et partie vocale : identité, liste d'amis, messages par Nostr, fenêtre cachée de la voix |
+| `src/main/account/` | Le [compte Gamer Room](./fonctionnalites/compte-gamer-room.md) (facultatif) : le coffre de la clé des amis, fermé sur le PC, et la connexion de ce PC |
 | `src/main/carnet/` | Le [carnet de jeux](./fonctionnalites/carnet.md) : nos notes et nos avis, la copie du carnet de chaque ami |
 | `src/main/clips/` | Les [clips](./fonctionnalites/clips.md) : la fenêtre cachée qui filme la partie (`#clips`), et les clips rangés sur le PC |
 | `src/main/pcGames/` | Les launchers autres que Steam : trouver leurs jeux, les lancer, suivre leurs installations |
@@ -95,9 +96,11 @@ Le même code React affiche plusieurs fenêtres différentes :
 | `src/renderer/src/components/` | Les morceaux d'interface. `Modal.tsx` = le cadre commun de toutes les fenêtres |
 | `src/renderer/src/input/` | Clavier, manette, molette, glisser |
 | `src/renderer/src/shelf3d/` | L'étagère 3D (WebGL) |
+| `src/renderer/src/firstRun/` | Le [premier démarrage](./fonctionnalites/premier-demarrage.md) : les écrans juste après l'installation |
 | `src/renderer/src/styles.css` | Tout le style de l'interface (couleurs, tailles, animations) |
 | `src/renderer/src/utils.ts` | Petites fonctions de l'interface (ex. raccourcir un message d'erreur, faire plusieurs tâches à la fois) |
 | `src/shared/` | Ce qui sert aux deux côtés : les types (`types.ts`), les noms des canaux IPC (`ipc.ts`), des règles communes |
+| `server/` | Nos deux petits serveurs chez Cloudflare, mis en ligne à part : les [jaquettes](./fonctionnalites/serveur-des-jaquettes.md) et les [comptes](./fonctionnalites/compte-gamer-room.md) |
 | `docs/` | Cette documentation |
 | `build/`, `scripts/` | L'icône de l'appli, de petits scripts (icône, rappel de documentation) |
 
@@ -110,6 +113,7 @@ Pas de base de données : de simples fichiers dans le dossier de l'appli sur cha
 | --- | --- |
 | `library.json` | La liste des jeux ajoutés (nom, .exe, jaquette, temps de jeu…) |
 | `settings.json` | Les paramètres, dont la **clé SteamGridDB** (⚠️ jamais dans Git) |
+| `account.json` | La connexion de ce PC au [compte Gamer Room](./fonctionnalites/compte-gamer-room.md) : jeton et clé du coffre chiffrés par Windows (⚠️ jamais dans Git) |
 | `covers/` | Les jaquettes téléchargées (et les jaquettes carrées de la DA Pop) |
 | `square-covers.json` | Quelle jaquette carrée va avec quel jeu (DA Pop, `squareCover.ts`) |
 | `carnet.json` | Le [carnet de jeux](./fonctionnalites/carnet.md) : notes, avis, journal, jeux de chevet |

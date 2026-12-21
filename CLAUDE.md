@@ -57,13 +57,17 @@ src/main/          Processus principal (Node). Un fichier = une responsabilité.
                      du carnet de chaque ami, reçue en morceaux par les messages des amis (friendCarnets.ts)
   saves/             « Sauvegardes » (façon Ludusavi) : où sont les parties (manifest.ts, savePaths.ts), points
                      (savePoints.ts), revenir à un point / changer de joueur (saveReturn.ts), « Qui joue ? » (players.ts)
+  account/           Compte Gamer Room (facultatif) : coffre de la clé des amis fermé sur le PC (accountCrypto.ts),
+                     connexion de ce PC (accountStore.ts), coffre tenu à jour (accountSync.ts)
+  pcHardware.ts      Le matériel du PC (écran, carte graphique, processeur, mémoire) pour le premier démarrage
   clips/             Clips des 30 dernières secondes d'une partie : fenêtre cachée qui filme (clipWindow.ts), chef
                      d'orchestre (clips.ts), fichiers rangés sur le PC (clipStore.ts)
 src/preload/       contextBridge → window.api (fonctions IPC explicites uniquement)
-src/renderer/      Interface React : App.tsx, components/, input/ (clavier + manette), shelf3d/ (étagère three.js), floors/ (le hub en croix : étages sous le carrousel, bandeau en haut), pages/ (Carnet ← Jeux → Magasin : pages en plein écran, aux gâchettes), carnet/ (le carnet, son fil, les clips), clips/ (l'enregistreur de la fenêtre cachée), lava/ (fond animé au choix : lampe à lave, bulles, ondes, encre, aurore, cosmos, lucioles, pénombre), theme/ (palettes)
+src/renderer/      Interface React : App.tsx, components/, input/ (clavier + manette), shelf3d/ (étagère three.js), floors/ (le hub en croix : étages sous le carrousel, bandeau en haut), pages/ (Carnet ← Jeux → Magasin : pages en plein écran, aux gâchettes), firstRun/ (premier démarrage), carnet/ (le carnet, son fil, les clips), clips/ (l'enregistreur de la fenêtre cachée), lava/ (fond animé au choix : lampe à lave, bulles, ondes, encre, aurore, cosmos, lucioles, pénombre), theme/ (palettes)
 src/shared/        Types et règles communs au main et à l'interface (types.ts, ipc.ts, launch.ts, libraries.ts…)
 server/jaquettes/  Serveur des jaquettes (Worker Cloudflare, PAS dans l'installateur : mis en ligne à part,
                    docs/fonctionnalites/serveur-des-jaquettes.md) ; son adresse : shared/artServer.ts
+server/comptes/    Serveur des comptes (Worker + base D1, PAS dans l'installateur) ; son adresse : shared/accountServer.ts
 docs/              Doc pour les humains (VitePress) : fonctionnalites/, decisions/ (le « pourquoi »), glossaire.md
 scripts/docs-check.mjs  Pages de docs/ à relire pour des fichiers modifiés
 scripts/robot/     Robot testeur : faux jeux, espion d'écran, scénarios rejoués tout seuls (docs/robot-testeur.md)
@@ -193,6 +197,7 @@ Chaque bug trouvé en testant devient un ticket (issue) sur GitHub, pour le corr
 | `npm run dist` | Crée l'installateur local dans `release/` (sans publier) |
 | `npm run docs` | Ouvre le site de la documentation (`docs/`, VitePress) sur http://localhost:5199 ; `/doc` dans Claude Code |
 | `npm run docs:build` | Construit le site de la doc et signale les liens cassés |
+| `scripts\premier-demarrage.cmd` | Lance l'appli comme juste après l'installation (profil tout neuf, vraies données pas touchées), dans l'onglet Terminal |
 | `node scripts/robot/robot.mjs tester` | Robot testeur : rejoue les scénarios de lancement (~15 min, prend tout l'écran) ; `menus` : les fenêtres du hub. D'abord `preparer`, puis `scripts\robot\lancer-appli.cmd` dans l'onglet Terminal |
 
 Publier une version (`main` est protégée, PR obligatoire) : sur une branche, `npm version X.Y.Z --no-git-tag-version`
@@ -205,7 +210,8 @@ Publier une version (`main` est protégée, PR obligatoire) : sur une branche, `
 
 1. **Ne JAMAIS commiter de clé API, mot de passe, token ou fichier `settings.json`.** La clé SteamGridDB d'un joueur
    vit uniquement dans `userData` sur son PC ; celle de Gamer Room uniquement dans le secret Cloudflare du serveur des
-   jaquettes (`npx wrangler secret put STEAMGRIDDB_KEY`, collée DANS la question). Vérifier `git status` / `git diff --staged` avant chaque commit.
+   jaquettes (`npx wrangler secret put STEAMGRIDDB_KEY`, collée DANS la question) ; celle de Resend (`RESEND_KEY`)
+   uniquement dans celui du serveur des comptes. Vérifier `git status` / `git diff --staged` avant chaque commit.
 2. **Ne jamais travailler directement sur `main`** (elle est protégée : un push direct est refusé). Créer une branche (`git checkout -b nom-de-la-tache`),
    commiter dessus, pousser, puis ouvrir une Pull Request (`gh pr create`).
 3. **Tester avant de commiter** : `npm run typecheck` + vérifier dans `npm run dev` que la fonctionnalité marche.
@@ -443,7 +449,7 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   de relâcher le « toujours au-dessus » du hub (sinon elles passent devant). Ce qui est cherché ne va jamais au journal.
 - **Amis et partie vocale** (`main/social/`, `docs/decisions/0020-…`) : pas de serveur à nous. Messages chiffrés et
   éphémères par des relais Nostr publics ; voix en direct (WebRTC) dans une fenêtre CACHÉE à part (`#voice`), la seule
-  où le micro est autorisé (partition `voice`). La clé secrète (`social-identity.json`) ne quitte JAMAIS le PC. On
+  où le micro est autorisé (partition `voice`). La clé secrète (`social-identity.json`) ne quitte JAMAIS le PC en clair (seulement dans le coffre FERMÉ du compte). On
   n'écoute que les amis, sauf : « bonjour » (demande d'ami), code à 6 chiffres, et les messages d'une partie de qui
   en connaît le numéro (ami d'un ami) ; une INVITATION ne vient que d'un ami. Partie = maillage, 6 au plus, la plus
   petite clé publique écrit l'offre (`party.ts`, `docs/decisions/0023-…`). Code à 6 chiffres : ne pas alléger scrypt
@@ -472,4 +478,17 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   le dossier des points, renommé `.efface-…` d'abord. Renommer : `renameRetry` (antivirus : EPERM). Le Cloud n'est
   jamais touché : seulement vérifié au lancement (`checkRestoredFiles`). Partie d'un autre joueur en place → mise en
   place AVANT `startGame` (`readyForPlayer`) ; ratée = le jeu ne démarre pas. Copie de test : Documents dans le profil.
+- **Compte Gamer Room** (`main/account/`, `server/comptes/`, `docs/fonctionnalites/compte-gamer-room.md`,
+  `docs/decisions/0050-…`) : facultatif (« Plus tard »). Le mot de passe et le code de secours ne quittent JAMAIS le PC
+  et ne sont jamais gardés ; le serveur ne reçoit que la « preuve » et le coffre FERMÉ. Jamais d'e-mail, code, jeton,
+  mot de passe ni coffre dans le journal. Le « contrat » (scrypt, HKDF, format du coffre) est le même dans
+  `accountCrypto.ts` et `server/comptes/src/index.js` : le changer casse les comptes existants. Changer le serveur :
+  `node server/comptes/verifier.mjs`, puis `npx wrangler deploy` (onglet Terminal). Connexion à un compte qui a une
+  autre identité d'amis : l'ancienne est gardée (`*.avant-compte.json`), puis Gamer Room redémarre. Champ e-mail en
+  `type="text"` (clavier virtuel), jamais de bouton grisé (la manette ne l'atteint pas).
+- **Premier démarrage** (`firstRun/`, `docs/fonctionnalites/premier-demarrage.md`, `docs/decisions/0051-…`) : DA
+  principale seulement, posé dans le hub caché (seul le fond animé se voit). Un `settings.json` qui existe sans
+  `firstRunDone` compte comme vu (sinon une mise à jour le montrerait à tous). Tant qu'il est ouvert, `onAction` lui
+  envoie tout. Pas de verre. Le tester : `scripts\premier-demarrage.cmd` (profil neuf), jamais en effaçant les vraies
+  données.
 - Pas encore supporté : les raccourcis `.lnk` vers des URL (`steam://…`). Appli non signée → avertissement SmartScreen.

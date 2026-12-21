@@ -31,6 +31,8 @@ La **recherche** (en haut, ou `Ctrl + K`) trouve une page avec un mot incomplet,
   serveur chez Cloudflare (mise en ligne, clé, pannes).
 
 ### Le hub
+- [Le premier démarrage](./fonctionnalites/premier-demarrage.md) : les écrans juste après l'installation (compte, PC,
+  magasins, jeux, style, amis), et comment les revoir.
 - [L'écran de lancement](./fonctionnalites/ecran-de-lancement.md) : l'animation d'ouverture, son clic et son ding.
 - [L'accueil : jeux récents et sections](./fonctionnalites/accueil.md) : un seul écran à la manette (jeux récents,
   Nouveautés, Bibliothèque, Musique, Paramètres) et la page « Tous les jeux ».
@@ -70,6 +72,7 @@ La **recherche** (en haut, ou `Ctrl + K`) trouve une page avec un mot incomplet,
 - [Magasin](./fonctionnalites/magasin.md) : acheter un jeu au meilleur prix (launchers et sites de clés).
 - [Musique et vocal](./fonctionnalites/musique-et-vocal.md) : radios, YouTube Music, Spotify, Deezer, Discord… dans Gamer Room.
 - [Amis et partie vocale](./fonctionnalites/amis-et-partie-vocale.md) : amis (code à 6 chiffres) et parties vocales à plusieurs dans le menu du bouton Xbox / PS, sans serveur.
+- [Le compte Gamer Room](./fonctionnalites/compte-gamer-room.md) : un compte facultatif (e-mail + mot de passe) pour retrouver ses amis sur un autre PC ; le serveur des comptes.
 - [Carnet de jeux](./fonctionnalites/carnet.md) : noter ses jeux, écrire ses avis, réagir, conseiller un jeu à un ami, et le carnet public (façon réseau social).
 - [Sauvegardes et joueurs](./fonctionnalites/sauvegardes.md) : des points pour revenir en arrière sans risque (façon Ludusavi), et chaque joueur ses parties (« Qui joue ? »).
 - [Les clips](./fonctionnalites/clips.md) : garder les 30 dernières secondes d'une partie, et les publier dans son carnet.
