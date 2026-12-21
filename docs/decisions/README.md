@@ -36,7 +36,7 @@ déjà faite.
 | [0023](./0023-parties-vocales-en-maillage.md) | Parties vocales à plusieurs : chacun relié à chacun, dans le menu du bouton Xbox / PS | 11/12/2026 |
 | [0024](./0024-da-inspirees-des-consoles.md) | Des DA inspirées des menus de consoles (« Cinéma », « Pop »), pas copiées | 11/12/2026 |
 | [0025](./0025-rideau-et-fond-par-da.md) | Chaque DA de test a son rideau, ses transitions et ses fonds (sans thème clair complet) | 11/12/2026 |
-| [0026](./0026-etagere-et-lave-liees.md) | L'étagère et la lave liées par une petite photo de la lave (lumière, lueur, brume, rythme, grain en option) | 11/12/2026 |
+| [0026](./0026-etagere-et-lave-liees.md) | L'étagère et la lave liées par une petite photo de la lave (lumière, lueur, brume, rythme) | 11/12/2026 |
 | [0027](./0027-amis-sans-serveur-par-nostr.md) | Amis et partie vocale sans serveur à nous : Nostr pour les messages, WebRTC pour la voix | 06/12/2026 |
 | [0028](./0028-robot-testeur-avec-de-faux-jeux.md) | Tester les lancements avec un robot, de faux jeux et un espion d'écran, plutôt qu'au cas par cas | 13/12/2026 |
 | [0029](./0029-emprunter-les-fenetres-appelees.md) | Emprunter la fenêtre qu'un launcher appelle (navigateur…) et la rendre, plutôt que la laisser passer devant | 13/12/2026 |

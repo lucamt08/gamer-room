@@ -39,7 +39,6 @@ export const DEFAULT_SETTINGS: Settings = {
   libraries: DEFAULT_LIBRARIES, // onglets au-dessus de l'étagère (voir shared/libraries.ts)
   palette: 'braise', // couleurs de l'interface et de la lampe à lave (voir shared/palettes.ts)
   backgroundMotion: 'normal', // lampe à lave : 'normal', 'slow' (ralenti) ou 'still' (fixe)
-  filmGrain: true, // DA d'origine : grain léger et coins assombris par-dessus la lave et l'étagère
   clips: false, // clips des 30 dernières secondes : coupé tant que le joueur ne l'allume pas (menu en jeu, Paramètres)
   homeStyle: 'classic', // style du hub : 'classic' (DA d'origine), 'console', 'cinema' ou 'pop' (DA de test)
   homeAmbience: true, // DA « Cinéma » : nappe d'ambiance très douce sur l'accueil
@@ -63,11 +62,15 @@ let cache: Settings | null = null
 
 export function getSettings(): Settings {
   if (!cache) {
-    const stored = readJson<Partial<Settings>>(FILE, {})
+    const stored = readJson<Partial<Settings> & { filmGrain?: unknown }>(FILE, {})
+    // Gamer Room déjà utilisée sur ce PC ? (regardé AVANT d'oublier quoi que ce soit dans le fichier)
+    const usedBefore = Object.keys(stored).length > 0
+    // (l'ancienne case « Grain », retirée : on l'oublie, elle disparaît du fichier au prochain enregistrement)
+    delete stored.filmGrain
     cache = { ...DEFAULT_SETTINGS, ...stored }
     // Un settings.json d'AVANT le premier démarrage (Gamer Room déjà utilisée) : on ne le montre pas tout seul
     // (il se revoit dans Paramètres › Général)
-    if (Object.keys(stored).length > 0 && stored.firstRunDone === undefined) cache.firstRunDone = true
+    if (usedBefore && stored.firstRunDone === undefined) cache.firstRunDone = true
     // Un fond animé inconnu (fond retiré un jour, faute de frappe) : on prend celui du départ, sinon aucune carte
     // ne serait choisie dans Paramètres → Apparence
     if (!isClassicBackground(cache.classicBackground)) cache.classicBackground = DEFAULT_CLASSIC_BACKGROUND

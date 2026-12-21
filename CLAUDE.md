@@ -352,8 +352,8 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   Étagère et lave se parlent par `lava/lavaLink.ts` (`docs/decisions/0026-…`) : petite photo de la lave pour
   éclairer les cartes (`cardLight.ts`), lue SANS attendre la carte graphique (jamais de lecture directe : à-coups) ;
   lueur du jeu choisi faite par la lave ; en fond « Fixe », prévenir la lave (`notifyLava`) quand la lueur change.
-  Lumière volontairement DOUCE (plus forte = « discothèque ») ; grain commun (`FilmGrain.tsx`, option
-  `filmGrain`) fixe et sans `mix-blend-mode` ; pas de lave DEVANT les cartes (essayée, refusée par Isaac).
+  Lumière volontairement DOUCE (plus forte = « discothèque ») ; plus de grain par-dessus l'écran (retiré par Isaac) ;
+  pas de lave DEVANT les cartes (essayée, refusée par Isaac).
 - **Fenêtres qui naissent de leur bouton ou montent du bas** (`morph.ts`, `apparence.md`) : les fenêtres ouvertes = une LISTE, jamais un
   compteur (en développement, StrictMode ouvre chaque fenêtre deux fois : hub resté assombri après la fermeture). Verre
   (`backdrop-filter`) : JAMAIS `opacity` < 1, `filter`, `mask`, `clip-path`, `will-change` sur un de ses PARENTS, ni de
