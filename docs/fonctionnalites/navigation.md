@@ -45,8 +45,8 @@ le reste de l'interface ne réagit qu'à ces actions, sans savoir d'où elles vi
 | Mur de jaquettes (dézoomer / rezoomer) | `Z` (ou `Ctrl` + molette) | — (à choisir dans [Mes manettes](./mes-manettes.md)) | — |
 | Lettre précédente / suivante (mur) | Taper la lettre | Stick droit haut / bas | Stick droit haut / bas |
 | Ajouter un jeu | `A` | — | — |
-| Étages du hub (Ce jeu, Nouveautés, Bibliothèques, Musique) | `↓` deux fois, ou clic sur « ☰ Menu » en haut à gauche | Stick / croix vers le bas, ou Menu ☰ (Start) | Bas, ou Options |
-| Bandeau du haut (Rechercher, Amis, Son, Paramètres, Plein écran) | `↑` depuis l'étagère, ou la souris dessus | Stick / croix vers le haut | Haut |
+| Étages du hub (Ce jeu, Nouveautés, Bibliothèques, Musique) | `↓` deux fois, clic sur la poignée « MENU » en bas au milieu, coup de souris vers le haut sur l'étagère, ou « ☰ Menu » en haut à gauche ; dedans, la molette change d'étage | Stick / croix vers le bas, ou Menu ☰ (Start) | Bas, ou Options |
+| Bandeau du haut (Rechercher, Amis, Son, Paramètres, Plein écran) | `↑` depuis l'étagère, ou la souris posée sur une case | Stick / croix vers le haut | Haut |
 | Paramètres | `P` | Haut → Paramètres | Haut → Paramètres |
 | Rechercher un jeu | `Ctrl+F` | Clic du stick gauche (L3) | L3 |
 | Compteur FPS | `F3` | — | — |
@@ -115,7 +115,11 @@ flowchart LR
   Room ([padMode.ts](../../src/main/padMode.ts)) : le hub, le rideau (écran de chargement, « Retour à Gamer
   Room… »), le menu en jeu. Avant, chaque fenêtre avait le sien : à la manette dans le hub, la souris réapparaissait
   sur le rideau pendant les chargements.
-- **Le glisser** : on clique, on maintient et on déplace la souris. Moins de 8 pixels = un simple clic.
+- **Le glisser** : on clique, on maintient et on déplace la souris. Moins de 8 pixels = un simple clic. Vers le
+  **haut** (plus que de côté), ce n'est pas un glisser de l'étagère : c'est un coup qui fait venir les
+  [étages du hub](./etages-du-hub.md).
+- **Un clic sur le jeu du centre** fait comme `Entrée` : l'[avant-lancement](./avant-lancement.md) (pas la grande
+  fiche, qui est à un clic sur « Infos »). Un clic sur un jeu de côté le met au centre.
 - **L'élan** ([useMomentum.ts](../../src/renderer/src/input/useMomentum.ts)) : un glisser rapide puis lâché fait
   continuer l'étagère en ralentissant, puis elle s'arrête **pile sur un jeu**. Un glisser lent et précis ne glisse pas.
 

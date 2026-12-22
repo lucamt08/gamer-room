@@ -21,7 +21,7 @@ lancé par erreur.
 
 ## Ce que voit le joueur
 
-- **A sur le carrousel** :
+- **A sur le carrousel** (ou `Entrée`, ou **un clic sur le jeu du centre**) :
   - la **vraie boîte** du jeu (celle de l'étagère 3D) glisse vers la gauche, monte un peu, grandit un peu et se
     tourne vers ses infos ;
   - les autres cartes **s'écartent** de chaque côté, s'enfoncent et sortent de l'écran ;
@@ -135,7 +135,11 @@ Pendant une partie, deux choses le mettent dans l'état `launch` (`openStageInGa
 
 - **Doubles appuis** : un A arrivé moins de **450 ms** après l'ouverture ne compte pas (`STAGE_GRACE_MS`) :
   c'est un double appui, pas un choix. `Entrée` gardée enfoncée (Windows la répète) ne compte qu'une fois
-  (`useKeyboard.ts`) : sinon l'avant-lancement s'ouvrait et lançait le jeu dans la foulée.
+  (`useKeyboard.ts`) : sinon l'avant-lancement s'ouvrait et lançait le jeu dans la foulée. Pareil pour les **clics** :
+  un double-clic sur le jeu l'ouvre, et son 2e clic, qui tombe sur « Jouer », « Retour » ou à côté, est ignoré.
+- **Le clic sur le jeu du centre ouvre l'avant-lancement**, comme `Entrée` (`confirmShelfGame`, `App.tsx`). Il ouvrait
+  la grande fiche « Infos » : à la souris, on n'arrivait pas au même endroit qu'au clavier et à la manette (Isaac,
+  21/12/2026). La fiche reste à un clic : « Infos » sous le jeu, ou dans l'avant-lancement.
 - **Lueur coupée net** (vu le 16/12/2026) : la zone de l'étagère (`.shelf-scroll`) coupait tout ce qui dépasse. La
   boîte décalée est plus grande et plus haute : sa lueur et son reflet étaient coupés par un trait droit, en haut et
   en bas. La coupe se fait maintenant avec un `clip-path`, qui **s'ouvre en douceur** pendant l'avant-lancement.
