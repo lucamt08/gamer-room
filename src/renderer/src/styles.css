@@ -39,6 +39,8 @@
   --box-height: calc(var(--box-width) * 1.5); /* format jaquette 600x900 */
   --box-depth: calc(var(--box-width) * 0.14); /* épaisseur du boîtier */
   --focus-scale: 1.32; /* agrandissement de la boîte du centre */
+  /* Place gardée autour d'une zone qui défile, pour le cadre de l'élément choisi (theme/in-panel.css) */
+  --ring-room: max(16px, 1.5vh);
   font-family: 'Outfit Variable', 'Segoe UI', system-ui, sans-serif;
   font-weight: 350;
   color: var(--text);
@@ -459,8 +461,7 @@ html.launching .app > :not(.lava-background):not(.shelf-scroll):not(.hub-backdro
 
 /* Petits textes sous le nom du jeu (temps de jeu, « Aussi : Steam… ») : BLANCS, avec un halo sombre, pour rester
    lisibles même sur une goutte de lave claire */
-.details .hint,
-.details-help {
+.details .hint {
   color: #fff;
   text-shadow:
     0 1px 2px rgba(0, 0, 0, 0.85),
@@ -549,11 +550,6 @@ html.launching .app > :not(.lava-background):not(.shelf-scroll):not(.hub-backdro
 
 .play-btn:hover .play-btn-icon {
   transform: scale(1.1);
-}
-
-/* « Jeu en cours · Forcer la fermeture » (pendant une partie) */
-.details-help {
-  font-size: 12px;
 }
 
 /* ---------- Superpositions ---------- */
@@ -2713,16 +2709,7 @@ html.overlay-window body {
   .gd-trailer { transition: none; }
 }
 
-/* Bouton choisi à la manette / au clavier sous le jeu (« bas » depuis l'étagère) */
-.details-actions .pad-focus {
-  outline: none;
-  transform: scale(1.06);
-  box-shadow:
-    0 0 0 2px rgba(255, 255, 255, 0.85),
-    0 0 34px rgba(var(--accent-rgb), 0.55);
-}
-
-/* Fiche d'un jeu : ce qui est choisi à la manette / aux flèches (GameDetails.tsx), même look que sous le carrousel */
+/* Fiche d'un jeu : ce qui est choisi à la manette / aux flèches (GameDetails.tsx) */
 .gd-left .gd-pad-focus {
   outline: none;
   transform: scale(1.06);
@@ -3645,10 +3632,9 @@ html.overlay-window body {
    Menus à la manette : barre du haut, fenêtres, recherche, clavier virtuel
    ========================================================================== */
 
-/* Bouton choisi à la manette / au clavier dans la barre du haut (« haut » depuis l'étagère),
-   et « Forcer la fermeture » pendant une partie (même style que les boutons sous le jeu) */
-.topbar .pad-focus,
-.details-help .pad-focus {
+/* Bouton choisi à la manette / au clavier dans la barre du haut (« haut » depuis l'étagère).
+   (Pas les lignes d'un tiroir du bandeau : dans un panneau, rien ne grossit, voir theme/in-panel.css) */
+.topbar .pad-focus:not(.band-item) {
   outline: none;
   transform: scale(1.06);
   box-shadow:
@@ -4518,8 +4504,8 @@ html.window-open .topbar {
   pointer-events: none;
 }
 
-/* Boutons sous le jeu (Jouer, Infos, Modifier, Jaquette) : le même verre clair que partout, mais PLUS GROS (ce sont
-   les actions importantes), et un texte avec une ombre douce pour rester lisible sur une goutte claire de la lave */
+/* Barre du mode sélection (suppression en masse), sous l'étagère : des boutons un peu plus gros que dans une fenêtre, et un
+   texte avec une ombre douce pour rester lisible sur une goutte claire de la lave */
 .details-actions {
   gap: 10px;
 }
@@ -4529,35 +4515,6 @@ html.window-open .topbar {
   color: #fff;
   font-weight: 500;
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
-}
-.details-actions .play-btn {
-  padding: 12px 36px 12px 12px;
-  font-size: 16px;
-  color: #fff;
-  font-weight: 500;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
-}
-.details-actions .play-btn-icon {
-  width: 36px;
-  height: 36px;
-  font-size: 14px;
-}
-
-/* Boutons Infos · Modifier · Jaquette : à la manette, ils s'effacent (chacun a son bouton) */
-.details-more {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  max-width: 560px;
-  transition:
-    max-width 0.5s var(--ease-soft),
-    opacity 0.3s;
-}
-.details-more-hidden {
-  max-width: 0;
-  opacity: 0;
-  overflow: hidden;
-  pointer-events: none;
 }
 
 /* YouTube Music : « la connexion Google n'est pas possible ici » (YtMusicView.tsx) */
@@ -4620,8 +4577,8 @@ html.window-open .topbar {
   gap: 14px;
   overflow-y: auto;
   /* (place pour les anneaux lumineux des éléments choisis, coupés sinon par le défilement) */
-  margin: 0 -10px;
-  padding: 4px 10px;
+  margin: 0 calc(-1 * var(--ring-room));
+  padding: 4px var(--ring-room);
   scrollbar-width: none;
   animation: overlay-fade 0.3s var(--ease-soft);
 }

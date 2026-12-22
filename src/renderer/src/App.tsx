@@ -26,6 +26,7 @@ import { useSocialState } from './social/useSocialState'
 import { useInviteChime } from './party/chime'
 import VoiceBadge from './components/VoiceBadge'
 import GameDetails from './components/GameDetails'
+import GameFooter, { type FooterFact } from './components/GameFooter'
 import LibraryManager from './components/LibraryManager'
 import FpsCounter from './components/FpsCounter'
 import GridLetters, { gridLetter, LETTERS } from './components/GridLetters'
@@ -80,12 +81,18 @@ function formatLastPlayed(lastPlayedAt: string | null): string {
   return `Joué il y a ${days} jours`
 }
 
+/** Pendant un téléchargement : « 33,6 Go sur 78,2 Go ». Sinon (ou taille pas connue) : null. */
+function downloadedSize(game: Game, installPercent: number | undefined): string | null {
+  if (installPercent === undefined || game.installed !== false || !game.sizeBytes) return null
+  return `${formatSize((game.sizeBytes * installPercent) / 100) || '0 Go'} sur ${formatSize(game.sizeBytes)}`
+}
+
 /**
- * Ligne affichée sous le nom du jeu sélectionné : temps de jeu total, dernière partie et taille.
- * Ex. "12 h 30 de jeu · Joué hier · 48,2 Go", "Jamais joué · ⬇ Non installé · ≈ 65 Go",
- * ou "98 h 32 de jeu · Installation… 42 %" pendant un téléchargement Steam.
+ * Les infos d'un jeu, une par une : temps de jeu total, dernière partie et taille. Écrites sous « Jouer »
+ * (GameFooter.tsx) et dans la grande fiche. Ex. ["12 h 30 de jeu", "Joué hier", "48,2 Go"],
+ * ["Jamais joué", "Pas installé", "≈ 65 Go"], ou ["98 h 32 de jeu", "33,6 Go sur 78,2 Go"] pendant un téléchargement.
  */
-function formatGameStats(game: Game, installPercent: number | undefined): string {
+function gameStats(game: Game, installPercent: number | undefined): string[] {
   const parts: string[] = []
   const playtime = formatPlaytime(totalPlaytimeSeconds(game))
   if (playtime) parts.push(`${playtime} de jeu`)
@@ -93,21 +100,38 @@ function formatGameStats(game: Game, installPercent: number | undefined): string
   if (game.lastPlayedAt || !playtime) parts.push(formatLastPlayed(game.lastPlayedAt))
   const size = formatSize(game.sizeBytes)
   if (game.installed === false) {
-    if (installPercent !== undefined) parts.push(`Installation… ${installPercent} %`)
-    else parts.push(size ? `⬇ Non installé · ≈ ${size}` : '⬇ Non installé')
+    const downloaded = downloadedSize(game, installPercent)
+    if (downloaded) parts.push(downloaded)
+    else if (installPercent === undefined) parts.push('Pas installé', ...(size ? [`≈ ${size}`] : []))
   } else if (size) {
     parts.push(size)
   }
-  return parts.join(' · ')
+  return parts
 }
 
 /**
- * Texte du gros bouton : « Jouer », « Installer », ou « Installation… 42 % » pendant un téléchargement
+ * La ligne d'infos sous « Jouer » : d'où vient le jeu, puis où il en est. `playingName` : le jeu en cours de partie, s'il
+ * y en a un (`isPlaying` : c'est celui-ci).
+ */
+function footerFacts(game: Game, copies: Game[], playingName: string | null, isPlaying: boolean, installPercent: number | undefined): FooterFact[] {
+  const facts: FooterFact[] = [{ text: gameOrigin(game) === 'pc' ? 'Jeu local' : originLabel(game) }]
+  if (isPlaying) facts.push({ text: 'Partie en cours', live: true })
+  else if (playingName) return [...facts, { text: `${playingName} est en cours`, live: true }]
+  const title = playtimeFromSteam(game) ? 'Temps de jeu importé de Steam' : 'Temps de jeu compté par Gamer Room'
+  for (const text of gameStats(game, installPercent)) facts.push({ text, title: text.endsWith('de jeu') ? title : undefined })
+  if (copies.length > 0) {
+    facts.push({ text: `Aussi : ${copies.map((copy) => originLabel(copy) + (copy.installed === false ? ' (pas installé)' : '')).join(', ')}` })
+  }
+  return facts
+}
+
+/**
+ * Texte du gros bouton : « Jouer », « Installer », ou « Installation 42 % » pendant un téléchargement
  * Steam (un clic ouvre alors la page des téléchargements de Steam).
  */
 function playButtonLabel(game: Game, installPercent: number | undefined): string {
   if (game.installed !== false) return 'Jouer'
-  return installPercent !== undefined ? `Installation… ${installPercent} %` : 'Installer'
+  return installPercent !== undefined ? `Installation ${installPercent} %` : 'Installer'
 }
 
 /**
@@ -127,22 +151,13 @@ function launchFacts(game: Game, installPercent: number | undefined): GameFact[]
   facts.push({ label: 'Temps de jeu', value: playtime || 'Jamais joué' })
   if (game.lastPlayedAt) facts.push({ label: 'Dernière partie', value: formatLastPlayed(game.lastPlayedAt) })
   const size = formatSize(game.sizeBytes)
-  if (size) facts.push({ label: 'Taille', value: size })
-  if (game.installed === false) {
-    facts.push({ label: 'État', value: installPercent !== undefined ? `Installation… ${installPercent} %` : 'Pas installé' })
-  }
+  // (« À installer » et le pourcentage sont déjà écrits au-dessus du nom et sur le bouton)
+  if (size) facts.push({ label: 'Taille', value: downloadedSize(game, installPercent) ?? size })
   return facts
 }
 
 /** Temps laissé à l'étagère 3D pour dessiner ses jaquettes, sous l'écran de lancement (ms après le chargement des jeux). */
 const SPLASH_TIME = 900
-
-/**
- * Les boutons sous le jeu sélectionné, dans l'ordre (la manette s'y déplace avec gauche / droite).
- * « kill » (Forcer la fermeture) n'existe que pendant une partie (hub ouvert avec le bouton Xbox / PS).
- */
-const FOOTER_BUTTONS = ['play', 'infos', 'edit', 'cover', 'kill'] as const
-type FooterButton = (typeof FOOTER_BUTTONS)[number]
 
 /**
  * Quelle fenêtre modale est ouverte (au plus une à la fois). Le Magasin et le Carnet n'en sont plus : ce sont des
@@ -216,8 +231,6 @@ export default function App() {
 
   // Panneau de détails ouvert (clic sur la boîte du centre, touche I, bouton View) : voir GameDetails.tsx
   const [detailsOpen, setDetailsOpen] = useState(false)
-  // Bouton choisi au clavier sous le jeu (index dans FOOTER_BUTTONS), ou null = on est sur l'étagère
-  const [footerFocus, setFooterFocus] = useState<number | null>(null)
   // Le hub est une croix (fiche 0035) : en haut le BANDEAU (floors/HubBand.tsx), au milieu le carrousel, en bas les
   // ÉTAGES (floors/HubFloors.tsx).
   // Bandeau : la case choisie (null = il dort), l'élément choisi dans son tiroir (-1 = sur la case), « allumé à la
@@ -466,7 +479,6 @@ export default function App() {
   const setGrid = (on: boolean): void => {
     if (on && shelfChecked) return
     setGridMode(on)
-    setFooterFocus(null)
     setDetailsOpen(false)
   }
 
@@ -587,7 +599,7 @@ export default function App() {
         // Jeu Steam, Epic ou Riot pas installé : « Jouer » devient « Installer » (le magasin ouvre sa fenêtre
         // d'installation, affichée dans un panneau de Gamer Room : voir LauncherPanel.tsx)
         if (game.installed === false) {
-          // Téléchargement déjà en cours (« Installation… 42 % ») : la page des téléchargements de Steam
+          // Téléchargement déjà en cours (« Installation 42 % ») : la page des téléchargements de Steam
           if (installProgress[game.id] !== undefined) await window.api.openDownloads()
           else await window.api.installGame(game.id)
           return
@@ -658,29 +670,6 @@ export default function App() {
     await forEachFewAtATime(added, COVER_SEARCHES_AT_ONCE, (game) => findCover(game, added.length === 1))
   }
 
-  /** Un bouton sous le jeu : clic à la souris, ou A / Entrée quand il est choisi à la manette / au clavier. */
-  const runFooterButton = (button: FooterButton): void => {
-    if (!selectedGame) return
-    switch (button) {
-      case 'play':
-        launch(selectedGame)
-        break
-      case 'infos':
-        setFooterFocus(null) // en refermant le panneau, on revient sur l'étagère
-        setDetailsOpen(true)
-        break
-      case 'edit':
-        setModal({ kind: 'edit', gameId: selectedGame.id })
-        break
-      case 'cover':
-        setModal({ kind: 'cover', gameId: selectedGame.id })
-        break
-      case 'kill':
-        if (playingNow) window.api.killGame()
-        break
-    }
-  }
-
   // --- Barre du haut et recherche ---
   /** Ouvre « Rechercher un jeu ». `withKeyboard` : ouverte à la manette, le clavier virtuel s'affiche tout de suite. */
   const openSearch = (withKeyboard: boolean): void => setModal({ kind: 'search', withKeyboard })
@@ -690,7 +679,6 @@ export default function App() {
     setModal(null)
     showPage('games')
     closeBand(false)
-    setFooterFocus(null)
     setDetailsOpen(false)
     setGridMode(false)
     if (!goToGame(game.id)) showToast(`« ${game.name} » n'est dans aucune des bibliothèques affichées.`)
@@ -937,11 +925,6 @@ export default function App() {
       return
     }
 
-    // À la manette (key absente), les boutons sous le jeu sont cachés (padUi) : on n'y reste pas, le bouton pressé
-    // agit comme sur l'étagère
-    const fromPad = key === undefined
-    if (fromPad && footerFocus !== null) setFooterFocus(null)
-
     // Ctrl+F / L3 : Rechercher un jeu (key absente = manette : clavier virtuel tout de suite)
     if (action === 'search') {
       if (!shelfChecked) openSearch(key === undefined)
@@ -1056,31 +1039,7 @@ export default function App() {
       return
     }
 
-    // 3. Rangée de boutons sous le jeu (Jouer · Infos · Modifier · Jaquette), atteinte au clavier avec « bas »
-    if (footerFocus !== null && !fromPad) {
-      switch (action) {
-        case 'left':
-          setFooterFocus(Math.max(0, footerFocus - 1))
-          return
-        case 'right':
-          // « Forcer la fermeture » (dernier bouton) seulement pendant une partie
-          setFooterFocus(Math.min(FOOTER_BUTTONS.length - (playingNow ? 1 : 2), footerFocus + 1))
-          return
-        case 'up':
-        case 'back':
-          setFooterFocus(null) // retour à l'étagère
-          return
-        case 'confirm':
-          runFooterButton(FOOTER_BUTTONS[footerFocus])
-          return
-        case 'down':
-          goToFloor(1) // encore plus bas : les étages
-          return
-      }
-      // Les autres boutons (Y, X, Start, RB…) font la même chose que sur l'étagère
-    }
-
-    // 4. Sinon, on navigue dans l'étagère
+    // 3. Sinon, on navigue dans l'étagère
     const columns = Math.max(1, shelfGames.length) // l'étagère n'a qu'une rangée
     switch (action) {
       case 'left':
@@ -1094,10 +1053,8 @@ export default function App() {
         openBand()
         break
       case 'down':
-        // Pas de rangée en dessous (l'étagère n'en a qu'une) : à la manette, on descend dans les étages ; au
-        // clavier, d'abord sur les boutons sous le jeu (sur « Infos »), puis dans les étages
+        // Pas de rangée en dessous (l'étagère n'en a qu'une) : on descend dans les étages
         if (selected + columns <= last) setSelected(selected + columns)
-        else if (selectedGame && !fromPad) setFooterFocus(FOOTER_BUTTONS.indexOf('infos'))
         else goToFloor(1)
         break
       case 'confirm':
@@ -1121,7 +1078,7 @@ export default function App() {
         pickAndAdd()
         break
       case 'details':
-        if (selectedGame) runFooterButton('infos')
+        if (selectedGame) setDetailsOpen(true)
         break
       case 'back':
         // Hub ouvert en pleine partie : B ramène au jeu
@@ -1301,7 +1258,6 @@ export default function App() {
     setPage('games')
     setDetailsOpen(false)
     setGridMode(false)
-    setFooterFocus(FOOTER_BUTTONS.indexOf('play'))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playingNow, hubVisible])
 
@@ -1425,7 +1381,6 @@ export default function App() {
     if (target > 0) {
       setFloorsSeen(true)
       closeBand(false)
-      setFooterFocus(null)
       setDetailsOpen(false)
       if (gridMode) setGridMode(false)
     }
@@ -1433,7 +1388,7 @@ export default function App() {
   }
   /**
    * Montre une page du hub (pages/hubPages.ts) : tout glisse sur le côté (pages.css). On quitte d'abord ce qu'on
-   * faisait sur l'ancienne : étages, bandeau, grande fiche, mur de jaquettes, boutons sous le jeu.
+   * faisait sur l'ancienne : étages, bandeau, grande fiche et mur de jaquettes.
    */
   const showPage = (next: HubPageId): void => {
     if (next === page) return
@@ -1441,7 +1396,6 @@ export default function App() {
     playFloor(pagePlace(next) > pagePlace(page))
     closeBand(false)
     setFloor(0)
-    setFooterFocus(null)
     setDetailsOpen(false)
     setGridMode(false)
     setPage(next)
@@ -1481,7 +1435,6 @@ export default function App() {
   const openBand = (): void => {
     if (band.length === 0) return
     playFloor(false)
-    setFooterFocus(null)
     setBandFocus(Math.min(lastBand.current, band.length - 1))
     setBandItem(-1)
     setBandAwake(true)
@@ -1864,7 +1817,6 @@ export default function App() {
           onSelect={setSelected}
           onOpen={(index) => {
             setSelected(index)
-            setFooterFocus(null)
             setDetailsOpen(true)
           }}
           scroll={scroll}
@@ -1917,78 +1869,24 @@ export default function App() {
       )}
 
       {selectedGame && !shelfChecked && (
-        <footer className={`details${infoSwapping ? ' details-swapping' : ''}${infoLogo ? ' has-logo' : ''}`}>
-          <div>
-            {/* (place libre du carrousel : son logo, quand on le connaît ; le nom reste pour les lecteurs d'écran) */}
-            {infoLogo && <img className="details-logo" src={infoLogo} alt="" key={infoLogo} />}
-            <div className="details-title">{(infoGame ?? selectedGame).name}</div>
-            {/* D'où vient le jeu (Steam, Epic Games… ou jeu local sans launcher), et ses autres exemplaires */}
-            <div className="details-origin">
-              <span className={`origin-tag origin-${gameOrigin(infoGame ?? selectedGame)}`}>{originLabel(infoGame ?? selectedGame)}</span>
-              {otherCopies.get((infoGame ?? selectedGame).id) && (
-                <span className="hint">
-                  Aussi :{' '}
-                  {otherCopies
-                    .get(selectedGame.id)!
-                    .map((copy) => originLabel(copy) + (copy.installed === false ? ' (non installé)' : ''))
-                    .join(', ')}
-                </span>
-              )}
-            </div>
-            <div
-              className="hint"
-              title={playtimeFromSteam(infoGame ?? selectedGame) ? 'Temps de jeu importé de Steam' : 'Temps de jeu compté par Gamer Room'}
-            >
-              {formatGameStats(infoGame ?? selectedGame, installProgress[(infoGame ?? selectedGame).id])}
-            </div>
-          </div>
-          {/* Boutons sous le jeu. À la manette / au clavier : « bas » pour y aller, gauche / droite, A pour valider */}
-          <div className="details-actions">
-            {/* Gros bouton « Jouer » (le seul moyen de lancer à la souris : plus de double-clic) */}
-            <button
-              className={`play-btn${footerFocus === 0 ? ' pad-focus' : ''}`}
-              onClick={() => runFooterButton('play')}
-              disabled={running.running && !isPlaying(selectedGame)}
-            >
-              <span className="play-btn-icon" aria-hidden="true">
-                {selectedGame.installed === false && !isPlaying(selectedGame) ? '⬇' : '▶'}
-              </span>
-              {isPlaying(selectedGame)
-                ? 'Reprendre le jeu'
-                : playButtonLabel(selectedGame, installProgress[selectedGame.id])}
-            </button>
-            {/* (à la manette, ces boutons s'effacent : Infos, Modifier et Jaquette ont chacun leur bouton, voir
-                la légende dans le coin) */}
-            <div className={`details-more${padUi ? ' details-more-hidden' : ''}`}>
-              <button className={`btn${footerFocus === 1 ? ' pad-focus' : ''}`} onClick={() => runFooterButton('infos')}>
-                ⓘ Infos
-              </button>
-              <button className={`btn${footerFocus === 2 ? ' pad-focus' : ''}`} onClick={() => runFooterButton('edit')}>
-                Modifier
-              </button>
-              <button className={`btn${footerFocus === 3 ? ' pad-focus' : ''}`} onClick={() => runFooterButton('cover')}>
-                Jaquette
-              </button>
-            </div>
-          </div>
-          {/* En pleine partie : rappel du jeu en cours, et fermeture forcée à la souris (à la manette : étage « Jeu en cours ») */}
-          {playingNow && (
-            <div className="details-help">
-              Jeu en cours
-              {!padUi && (
-                <>
-                  {' · '}
-                  <button
-                    className={`btn btn-ghost btn-danger${footerFocus === FOOTER_BUTTONS.indexOf('kill') ? ' pad-focus' : ''}`}
-                    onClick={() => runFooterButton('kill')}
-                  >
-                    Forcer la fermeture
-                  </button>
-                </>
-              )}
-            </div>
+        <GameFooter
+          name={(infoGame ?? selectedGame).name}
+          logo={infoLogo}
+          swapping={infoSwapping}
+          facts={footerFacts(
+            infoGame ?? selectedGame,
+            otherCopies.get((infoGame ?? selectedGame).id) ?? [],
+            playingName,
+            isPlaying(infoGame ?? selectedGame),
+            installProgress[(infoGame ?? selectedGame).id]
           )}
-        </footer>
+          playLabel={isPlaying(selectedGame) ? 'Reprendre le jeu' : playButtonLabel(selectedGame, installProgress[selectedGame.id])}
+          install={selectedGame.installed === false && !isPlaying(selectedGame)}
+          progress={isPlaying(selectedGame) || selectedGame.installed !== false ? undefined : installProgress[selectedGame.id]}
+          disabled={running.running && !isPlaying(selectedGame)}
+          launching={running.running && running.phase !== 'playing' && running.gameId === selectedGame.id}
+          onPlay={() => launch(selectedGame)}
+        />
       )}
 
       {/* Légende des contrôles, dans le coin en bas à droite (seulement ceux de la manette OU du clavier) */}
@@ -2043,7 +1941,8 @@ export default function App() {
           ref={detailsRef}
           game={selectedGame}
           otherCopies={otherCopies.get(selectedGame.id) ?? []}
-          stats={formatGameStats(selectedGame, installProgress[selectedGame.id])}
+          stats={gameStats(selectedGame, installProgress[selectedGame.id])}
+          progress={installProgress[selectedGame.id]}
           playLabel={playButtonLabel(selectedGame, installProgress[selectedGame.id])}
           running={running.running}
           active={hubVisible && !cardsOut}
@@ -2060,10 +1959,10 @@ export default function App() {
       {stage !== 'off' && selectedGame && (
         <LaunchStage
           game={selectedGame}
-          origin={originLabel(selectedGame)}
-          originClass={`origin-${gameOrigin(selectedGame)}`}
+          origin={gameOrigin(selectedGame) === 'pc' ? 'Jeu local' : originLabel(selectedGame)}
           facts={launchFacts(selectedGame, installProgress[selectedGame.id])}
           playLabel={isPlaying(selectedGame) ? 'Reprendre le jeu' : playButtonLabel(selectedGame, installProgress[selectedGame.id])}
+          progress={installProgress[selectedGame.id]}
           playing={isPlaying(selectedGame)}
           focus={stageFocus}
           leaving={stage === 'leaving'}
@@ -2201,7 +2100,6 @@ export default function App() {
           onPickOnShelf={() => {
             setModal(null)
             setDetailsOpen(false)
-            setFooterFocus(null)
             setGridMode(false)
             setShelfChecked(new Set())
           }}

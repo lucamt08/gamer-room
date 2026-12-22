@@ -88,7 +88,10 @@
 .settings-content {
   min-height: 0;
   overflow-y: auto;
-  padding: 3px 10px 14px 3px;
+  /* Une zone qui défile coupe aussi ce qui dépasse sur ses côtés : le cadre de l'élément choisi y perdait son bord
+     gauche. La place du cadre (--ring-room) est rendue par une marge négative : rien ne bouge à l'écran. */
+  padding: var(--ring-room);
+  margin: calc(3px - var(--ring-room)) calc(10px - var(--ring-room)) 0 calc(3px - var(--ring-room));
 }
 /* Le nouveau contenu glisse du bon côté : vers la gauche en entrant dans une page, vers la droite en en revenant */
 .settings-motion-in > * {

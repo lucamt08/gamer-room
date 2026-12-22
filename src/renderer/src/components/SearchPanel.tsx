@@ -12,6 +12,7 @@ import type { Game } from '@shared/types'
 import { groupDuplicates, originLabel } from '@shared/duplicates'
 import { fuzzySearch } from '@shared/fuzzySearch'
 import Modal from './Modal'
+import { InstallIcon, PlayIcon } from './PlayButton'
 import ControlHints from './ControlHints'
 import { openVirtualKeyboard } from '../input/virtualKeyboard'
 
@@ -108,7 +109,7 @@ const SearchPanel = forwardRef<HTMLDivElement, Props>(function SearchPanel(
               title={game.installed === false ? 'Installer' : 'Jouer'}
               aria-label={`${game.installed === false ? 'Installer' : 'Jouer à'} ${game.name}`}
             >
-              {game.installed === false ? '⬇' : '▶'}
+              {game.installed === false ? <InstallIcon /> : <PlayIcon />}
             </button>
           </li>
         ))}

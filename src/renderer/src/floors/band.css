@@ -176,18 +176,16 @@
   position: absolute;
   top: calc(100% + 1.2vh);
   right: -0.4vh;
+  --drawer-radius: 2.2vh;
+  --drawer-pad: 0.8vh;
   min-width: 28vh;
   max-width: 44vh;
   display: grid;
   grid-template-rows: 0fr;
-  padding: 0 0.8vh;
-  border-radius: 2.2vh;
-  /* Le contenu ne dépasse pas sous le verre pendant qu'il se déroule (« clip » et pas « hidden » : rien ne défile).
-     Seulement en hauteur : l'élément choisi grandit un peu et sort sur les côtés du tiroir (DA principale), son
-     cadre et son anneau ne doivent pas être coupés. (La petite marge : son anneau, quand c'est le premier.) */
-  overflow-x: visible;
-  overflow-y: clip;
-  overflow-clip-margin: 0.6vh;
+  padding: 0 var(--drawer-pad);
+  border-radius: var(--drawer-radius);
+  /* Le contenu ne dépasse pas sous le verre pendant qu'il se déroule (« clip » et pas « hidden » : rien ne défile) */
+  overflow: clip;
   transform: translateY(-1.2vh) scale(0.97);
   transform-origin: 100% 0;
   visibility: hidden;
@@ -207,7 +205,7 @@
 /* Il se déroule dès que sa case est choisie (au clavier, à la manette ou en la survolant) */
 .band-slot.is-open .band-drawer {
   grid-template-rows: 1fr;
-  padding: 0.8vh;
+  padding: var(--drawer-pad);
   transform: none;
   visibility: visible;
   pointer-events: auto;
@@ -234,7 +232,8 @@
   min-height: 5.4vh;
   padding: 0.8vh 1.4vh;
   border: 0;
-  border-radius: 1.5vh;
+  /* (l'arrondi du tiroir moins sa marge : les deux coins suivent la même courbe) */
+  border-radius: calc(var(--drawer-radius) - var(--drawer-pad));
   background: none;
   color: var(--muted);
   font: inherit;
@@ -246,9 +245,8 @@
   transition:
     opacity 0.28s var(--ease-soft) calc(min(var(--j), 8) * 28ms),
     translate 0.5s var(--floor-ease) calc(min(var(--j), 8) * 28ms),
-    transform 0.45s var(--ease-soft),
     background-color 0.3s var(--ease-soft),
-    box-shadow 0.4s var(--ease-soft),
+    box-shadow 0.3s var(--ease-soft),
     color 0.3s var(--ease-soft);
 }
 .band-slot.is-open .band-item {
@@ -293,16 +291,7 @@
   border-width: 0 0.35vh 0.35vh 0;
   transform: rotate(45deg);
 }
-.band-item.pad-focus {
-  color: var(--text);
-  transform: scale(1.03);
-  background-color: rgba(var(--accent-rgb), 0.22);
-  box-shadow:
-    0 0 0 2px rgba(255, 255, 255, 0.85),
-    0 0 3vh rgba(var(--accent-rgb), 0.45);
-  transition-timing-function: var(--ease-soft), var(--floor-ease), var(--floor-ease-pop), var(--ease-soft), var(--ease-soft), var(--ease-soft);
-  transition-duration: 0.28s, 0.5s, 0.55s, 0.3s, 0.4s, 0.3s;
-}
+/* (l'élément choisi s'éclaire sur place : theme/in-panel.css) */
 .band-item.pad-focus .band-item-label {
   font-weight: 600;
 }

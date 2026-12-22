@@ -65,7 +65,6 @@
     opacity 0.14s ease-in,
     transform 0.14s ease-in;
 }
-.app.cp-free .details-origin,
 .app.cp-free .details-actions {
   justify-content: flex-start;
 }
@@ -138,7 +137,6 @@
   height: auto;
   clip-path: none;
 }
-.app.cp-free.grid-open .details-origin,
 .app.cp-free.grid-open .details-actions {
   justify-content: center;
 }
