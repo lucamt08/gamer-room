@@ -21,14 +21,15 @@ export default function PanelMask() {
     return () => cancelAnimationFrame(frame)
   }, [visible])
   if (!state) return null
-  const { header, bezel, inset, radius } = state
-  const edge = bezel + inset
+  const { header, edge, hole, partial, radius } = state
+  // L'ombre pleine du trou : l'épaisseur du cadre, ou tout le masque quand le trou ne montre qu'une partie de la fenêtre
+  const spread = partial ? 4000 : edge + 2
   return (
-    <div className={`panel-mask${visible && faded ? ' visible' : ''}`}>
+    <div className={`panel-mask${visible && faded ? ' visible' : ''}${partial ? ' partial' : ''}`}>
       {/* Le trou : son ombre pleine peint le cadre ET les petits coins de la fenêtre qui dépassent de l'arrondi */}
       <div
         className={`panel-mask-hole${state.cover ? ' cover' : ''}`}
-        style={{ left: edge, right: edge, top: header, bottom: edge, borderRadius: radius, boxShadow: `0 0 0 ${edge + 2}px var(--panel-bezel)` }}
+        style={{ ...hole, borderRadius: radius, boxShadow: `0 0 0 ${spread}px var(--panel-bezel)` }}
       />
       <header className="panel-mask-head" style={{ height: header, paddingLeft: edge + 4, paddingRight: edge + 4 }}>
         <span className="panel-mask-icon">

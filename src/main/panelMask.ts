@@ -2,7 +2,9 @@
 // fenêtre d'un autre programme montrée dans le panneau (launcherEmbed.ts). Elle « habille » cette fenêtre :
 //  - sa bande du haut CACHE la barre de titre de la fenêtre (son nom, ses boutons réduire / agrandir / croix),
 //    et montre à la place l'icône du programme, le titre du panneau et « Fermer » ;
-//  - son cadre cache les coins carrés de la fenêtre : on la voit avec des coins arrondis.
+//  - son cadre cache les coins carrés de la fenêtre : on la voit avec des coins arrondis ;
+//  - si besoin, il ne laisse voir qu'une PARTIE de la fenêtre (`area`), le reste est caché : la boîte « Installer »
+//    d'Epic, dessinée au milieu de sa grande fenêtre (epicInstallBox.ts).
 //
 // Pourquoi une fenêtre PAR-DESSUS, et pas couper la fenêtre de l'autre programme (SetWindowRgn) ? Essayé :
 // Windows 11 enregistre bien la découpe, mais continue d'afficher la barre de titre et peint en noir la partie
@@ -47,6 +49,8 @@ export interface MaskTarget {
   /** Le .exe du programme (pour son icône), ou null */
   exePath: string | null
   canClose: boolean
+  /** La seule partie à laisser voir (pixels réels, depuis le coin en haut à gauche de la fenêtre) ; null = tout */
+  area: wm.Rect | null
 }
 
 let win: BrowserWindow | null = null
@@ -54,7 +58,7 @@ let loaded = false
 let pending: PanelMaskState | null = null
 let hideTimer: NodeJS.Timeout | null = null
 /** La fenêtre habillée, et où était tout à la dernière mise à jour (pour ne rien refaire si rien n'a bougé) */
-let current: { hwnd: bigint; visible: wm.Rect; bar: number; bounds: wm.Rect; key: string; cover: boolean } | null = null
+let current: { hwnd: bigint; visible: wm.Rect; bar: number; bounds: wm.Rect; key: string; cover: boolean; area: wm.Rect | null } | null = null
 /**
  * Milieu du masque PLEIN (de la couleur du cadre vide du panneau) : la fenêtre du dessous est cachée. Sert à la
  * faire apparaître et disparaître en fondu (voir revealWindow et recover dans launcherEmbed.ts), au lieu d'un
@@ -110,6 +114,14 @@ function getWindow(): BrowserWindow {
   return w
 }
 
+/**
+ * Robot testeur seulement (testBridge.ts) : le masque apparaît sur les photos de l'écran, le temps d'une photo. Sans
+ * ça, elles montrent ce qu'il cache (la bibliothèque d'Epic derrière « Installer ») : pas ce que voit le joueur.
+ */
+export function showMaskOnPhotos(on: boolean): void {
+  if (win && !win.isDestroyed()) win.setContentProtection(!on)
+}
+
 function send(state: PanelMaskState): void {
   pending = state
   if (win && !win.isDestroyed() && loaded) win.webContents.send(IPC.panelMaskState, state)
@@ -147,9 +159,13 @@ export function maskTitleBar(hwnd: wm.Hwnd): number {
 
 /**
  * Le trou du masque, là où on voit la fenêtre (pixels réels de l'écran) : la fenêtre sans sa barre de titre ni
- * sa fine bordure. Sert à la photographier (launcherEmbed.ts, snapshotOf).
+ * sa fine bordure, ou seulement sa partie `area` (voir MaskTarget). Sert à la photographier (snapshotOf).
  */
-export function maskHole(hwnd: wm.Hwnd): wm.Rect {
+export function maskHole(hwnd: wm.Hwnd, area: wm.Rect | null = null): wm.Rect {
+  if (area) {
+    const rect = wm.getWindowScreenRect(hwnd)
+    return { left: rect.left + area.left, top: rect.top + area.top, right: rect.left + area.right, bottom: rect.top + area.bottom }
+  }
   const { visible, bar, scale } = measure(hwnd)
   const inset = Math.round(INSET * scale)
   return { left: visible.left + inset, top: visible.top + bar, right: visible.right - inset, bottom: visible.bottom - inset }
@@ -203,7 +219,10 @@ export function showPanelMask(target: MaskTarget, reference: wm.Hwnd = target.hw
       current.bounds.left !== bounds.left ||
       current.bounds.top !== bounds.top ||
       current.bounds.right !== bounds.right ||
-      current.bounds.bottom !== bounds.bottom
+      current.bounds.bottom !== bounds.bottom ||
+      !sameArea(current.area, target.area)
+    const header = Math.round(above + bar / scale)
+    const hole = holeIn(bounds, target, header, scale)
     if (moved) {
       const dip = screen.screenToDipRect(null, {
         x: bounds.left,
@@ -215,21 +234,21 @@ export function showPanelMask(target: MaskTarget, reference: wm.Hwnd = target.hw
       // Le masque n'existe que là où il dessine : ailleurs, les clics vont à la fenêtre du dessous
       const width = dip.width
       const height = dip.height
-      const header = Math.round(above + bar / scale)
-      const edge = BEZEL + INSET
       const r = RADIUS
+      const right = width - hole.right // (bords du trou, depuis le coin en haut à gauche du masque)
+      const bottom = height - hole.bottom
       w.setShape(
         cover
           ? [{ x: 0, y: 0, width, height }] // (milieu plein : tout le masque)
           : [
-        { x: 0, y: 0, width, height: header }, // la bande du haut
-        { x: 0, y: 0, width: edge, height }, // le cadre : gauche, droite, bas
-        { x: width - edge, y: 0, width: edge, height },
-        { x: 0, y: height - edge, width, height: edge },
-        { x: edge, y: header, width: r, height: r }, // les quatre coins (là où l'arrondi cache la fenêtre)
-        { x: width - edge - r, y: header, width: r, height: r },
-        { x: edge, y: height - edge - r, width: r, height: r },
-        { x: width - edge - r, y: height - edge - r, width: r, height: r }
+        { x: 0, y: 0, width, height: hole.top }, // la bande du haut
+        { x: 0, y: 0, width: hole.left, height }, // le cadre : gauche, droite, bas
+        { x: right, y: 0, width: hole.right, height },
+        { x: 0, y: bottom, width, height: hole.bottom },
+        { x: hole.left, y: hole.top, width: r, height: r }, // les quatre coins (là où l'arrondi cache la fenêtre)
+        { x: right - r, y: hole.top, width: r, height: r },
+        { x: hole.left, y: bottom - r, width: r, height: r },
+        { x: right - r, y: bottom - r, width: r, height: r }
             ]
       )
     }
@@ -239,19 +258,42 @@ export function showPanelMask(target: MaskTarget, reference: wm.Hwnd = target.hw
         title: target.title,
         icon,
         canClose: target.canClose,
-        header: Math.round(above + bar / scale),
-        bezel: BEZEL,
-        inset: INSET,
+        header,
+        edge: BEZEL + INSET,
+        hole,
+        partial: !!target.area,
         radius: RADIUS,
         cover
       })
     }
-    current = { hwnd: BigInt(target.hwnd), visible, bar, bounds, key, cover }
+    current = { hwnd: BigInt(target.hwnd), visible, bar, bounds, key, cover, area: target.area }
     if (!w.isVisible()) w.showInactive()
     wm.placeJustAbove(maskHwnd(w), reference)
   } catch (error) {
     console.warn('[masque] Impossible de poser le masque', error)
   }
+}
+
+/**
+ * Le trou du masque : sa distance à chaque bord du masque (pixels « à 100 % »). Toute la fenêtre sous sa barre de
+ * titre, ou seulement sa partie `area`.
+ */
+function holeIn(bounds: wm.Rect, target: MaskTarget, header: number, scale: number): PanelMaskState['hole'] {
+  const edge = BEZEL + INSET
+  if (!target.area) return { left: edge, top: header, right: edge, bottom: edge }
+  const seen = maskHole(target.hwnd, target.area)
+  // (Arrondi vers l'intérieur : jamais une ligne de ce qui doit rester caché)
+  return {
+    left: Math.max(edge, Math.ceil((seen.left - bounds.left) / scale)),
+    top: Math.max(header, Math.ceil((seen.top - bounds.top) / scale)),
+    right: Math.max(edge, Math.ceil((bounds.right - seen.right) / scale)),
+    bottom: Math.max(edge, Math.ceil((bounds.bottom - seen.bottom) / scale))
+  }
+}
+
+function sameArea(a: wm.Rect | null, b: wm.Rect | null): boolean {
+  if (!a || !b) return a === b
+  return a.left === b.left && a.top === b.top && a.right === b.right && a.bottom === b.bottom
 }
 
 function maskHwnd(w: BrowserWindow): wm.Hwnd {
@@ -327,11 +369,14 @@ export function hidePanelMask(instant = false): void {
 }
 
 /**
- * Bas de la bande du masque (pixels réels de l'écran) si le masque habille cette fenêtre, sinon null. Ce qui est
- * au-dessus est caché : la croix de la manette n'y cherche pas d'éléments (sinon elle pouvait viser la croix
- * de la fenêtre, invisible sous la bande).
+ * La partie de cette fenêtre que le joueur voit (pixels réels de l'écran) : tout, sauf ce que le masque cache (sa
+ * barre de titre sous la bande du haut, ou tout ce qui est autour de `area`). La manette ne vise que là (sinon elle
+ * pouvait viser la croix de la fenêtre, invisible sous la bande).
  */
-export function maskedTopOf(hwnd: wm.Hwnd): number | null {
-  if (!current || current.hwnd !== BigInt(hwnd)) return null
-  return current.visible.top + current.bar
+export function seenPartOf(hwnd: wm.Hwnd): wm.Rect {
+  const rect = wm.getWindowScreenRect(hwnd)
+  if (!current || current.hwnd !== BigInt(hwnd)) return rect
+  if (current.area) return maskHole(hwnd, current.area)
+  const top = current.visible.top + current.bar
+  return top > rect.top && top < rect.bottom ? { ...rect, top } : rect
 }

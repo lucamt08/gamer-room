@@ -1,4 +1,4 @@
-// Compile les deux petits programmes du robot testeur (FauxJeu.cs et Espion.cs) dans .robot/bin/.
+// Compile les petits programmes du robot testeur (FauxJeu.cs, Espion.cs, Enquete.cs et Garde.cs) dans .robot/bin/.
 // Utilise le compilateur C# livré avec Windows (csc.exe du .NET Framework) : rien à installer.
 // Usage : node scripts/robot/compiler.mjs
 
@@ -45,7 +45,7 @@ function compile(name, windowed) {
 }
 
 export function compileTools() {
-  return { fakeGame: compile('FauxJeu', true), spy: compile('Espion', false) }
+  return { fakeGame: compile('FauxJeu', true), spy: compile('Espion', false), inquiry: compile('Enquete', false), guard: compile('Garde', false) }
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) compileTools()

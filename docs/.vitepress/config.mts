@@ -200,6 +200,7 @@ export default withMermaid(
             { text: '0050 · Le compte Gamer Room', link: '/decisions/0050-compte-gamer-room' },
             { text: '0051 · Le premier démarrage', link: '/decisions/0051-premier-demarrage' },
             { text: '0052 · Sauvegardes : seulement des copies', link: '/decisions/0052-sauvegardes-copies-seulement' },
+            { text: '0054 · « Installer » : une seule fenêtre', link: '/decisions/0054-une-seule-fenetre-pour-installer' },
             { text: 'Modèle de fiche', link: '/decisions/modele' }
           ]
         },

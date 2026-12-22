@@ -6,7 +6,7 @@ cadre vide, viser d'abord, A clique tout seul, programme qui lit la manette, Epi
 fenêtre réduite, masque, coins arrondis, barre de titre cachée, vitrine de verre, photo de la fenêtre,
 flash noir, connexion Epic, page de connexion, navigateur, fenêtre appelée, fenêtre empruntée, clignote dans la
 barre des tâches, launcher qui redémarre, mise à jour du launcher, clavier virtuel dans une fenêtre, écrire à la manette,
-code reçu par mail, Mes mails, boîte mail, messagerie, code de vérification, double authentification
+boîte Installer d'Epic, magasin fermé, notification de Steam, plusieurs fenêtres à la suite, code reçu par mail, Mes mails, boîte mail, messagerie, code de vérification, double authentification
 
 **Fichiers :**
 [launcherEmbed.ts](../../src/main/launcherEmbed.ts) ·
@@ -23,6 +23,7 @@ code reçu par mail, Mes mails, boîte mail, messagerie, code de vérification, 
 [highlight.ts](../../src/main/highlight.ts) ·
 [snapTargets.ts](../../src/main/snapTargets.ts) ·
 [epicCancelButton.ts](../../src/main/epicCancelButton.ts) ·
+[epicInstallBox.ts](../../src/main/epicInstallBox.ts) ·
 [windowButtons.ts](../../src/main/windowButtons.ts) ·
 [cursorMover.ts](../../src/main/cursorMover.ts) ·
 [summonedWindows.ts](../../src/main/summonedWindows.ts) ·
@@ -97,9 +98,65 @@ flowchart LR
 
 - **Steam** ouvre une **petite fenêtre à part** « Installer » : on ne montre que les nouvelles fenêtres, la plus
   petite d'abord. Le panneau se ferme tout seul quand le téléchargement démarre.
-- **Epic, Battle.net, Riot** n'ont pas de fenêtre à part : c'est leur **grande fenêtre** (déjà ouverte ou qui
+- **Epic** dessine sa boîte « Installer » **dans** sa grande fenêtre : on ne montre que la boîte (voir plus bas).
+- **Battle.net, Riot** n'ont ni fenêtre ni boîte à part : c'est leur **grande fenêtre** (déjà ouverte ou qui
   s'ouvre) qui va sur la page du jeu. Gamer Room ne voit pas leur téléchargement : le joueur ferme le panneau une fois
   l'installation lancée.
+
+### Le magasin était fermé : une seule fenêtre, la bonne
+
+Un magasin qui démarre ouvre en chemin des **fenêtres de passage** : sa mise à jour, « Connexion… », un écran
+d'accueil, sa grande fenêtre. Le joueur voyait défiler plusieurs fenêtres de tailles différentes. Au clic, Gamer Room
+regarde donc si un programme du magasin tourne déjà (`storeStarting`). Sinon, il se demande devant chaque fenêtre :
+est-ce **celle qu'on attend** (`isAwaited`) ?
+
+| Magasin | La fenêtre attendue | De passage |
+| --- | --- | --- |
+| Steam | Une petite fenêtre dont le titre ne contient pas « Steam » (« Installer ») | Ses autres fenêtres : toutes s'appellent « Steam » ou « Se connecter à Steam », dans toutes les langues |
+| Epic | Sa grande fenêtre, avec sa boîte « Installer » repérée | Sa grande fenêtre sans la boîte |
+| Battle.net, Riot | Une grande fenêtre avec un cadre | Les petites (« Identifiant Battle.net ») et celles sans cadre (écran d'accueil de Riot) |
+
+- La fenêtre attendue est montrée presque tout de suite (0,8 à 1,2 s sans bouger). Une fenêtre de passage n'est
+  montrée que si elle **reste** (4 à 9 s) : le magasin demande alors vraiment quelque chose au joueur (se connecter…).
+- Une fois la petite fenêtre de Steam prise, sa grande fenêtre ne la remplace plus jamais, même arrivée après.
+- La taille se lit **à l'arrivée** de la fenêtre (`firstRects`) : le panneau la rétrécit ensuite pour qu'elle tienne.
+
+Première version : attendre 4 s de calme dans tous les cas. Ça marchait, mais « Installer » de Steam, prêt au bout de
+3 s, n'était montré qu'au bout de 7 : trop long pour Isaac. Mesures avant / après, magasin fermé : Steam 6,5 à 7,2 s
+→ 3,6 à 4,4 s ; Battle.net 9,6 s → 6,8 à 7,4 s ; Riot 11,1 à 11,4 s → 7,7 à 8,3 s.
+
+**Riot reste lent** (7,7 à 11,8 s, même la deuxième fois) : fermer son panneau ferme sa fenêtre, et il redémarre à
+chaque « Installer ». Le garder réduit irait plus vite, mais il resterait dans la barre des tâches : Isaac a préféré
+laisser comme ça (22/12/2026).
+
+### La boîte « Installer » d'Epic, seule
+
+Epic n'ouvre pas de petite fenêtre : sa boîte (dossier, « Annuler », « Installer ») est dessinée par-dessus sa
+bibliothèque assombrie. Gamer Room la cherche sur une **photo** de la fenêtre
+([epicInstallBox.ts](../../src/main/epicInstallBox.ts)), par les couleurs, donc dans toutes les langues : le bouton
+bleu, le fond de la boîte à côté, puis ses quatre bords. Ensuite :
+
+1. la grande fenêtre est **rétrécie** autour de la boîte pendant qu'elle est encore cachée (`shrinkAroundBox`) ; Epic
+   garde sa boîte au milieu. Sa taille lui est rendue à la fermeture (`giveSizeBack`) ;
+2. le **masque** ne laisse voir que la boîte (son « trou » est la boîte, pas toute la fenêtre), et la manette ne vise
+   que là (`seenPartOf`) ;
+3. la boîte disparaît (`watchEpicBox`) : après « Annuler » ou sa croix, le panneau se ferme. Sinon le joueur a cliqué
+   « Installer » : si une autre boîte arrive, c'est elle qu'on montre ; si la page d'Epic est libre, le panneau se ferme.
+
+La boîte n'est pas reconnue (Epic change son dessin, demande de se connecter…) ? La fenêtre est montrée **en entier**,
+comme avant. Voir [la décision](../decisions/0054-une-seule-fenetre-pour-installer.md).
+
+::: warning Pas encore vérifié en vrai
+Ce qui suit un vrai clic sur « Installer » dans la boîte d'Epic : le robot ne clique jamais dessus (ça lancerait un
+téléchargement).
+:::
+
+### Les notifications des magasins
+
+Steam qu'on vient de démarrer affiche une notification (« Votre rétrospective est prête ! ») en bas à droite, par-dessus
+Gamer Room. Pendant un lancement ou tant que le panneau est ouvert dans le hub,
+[splashGuard.ts](../../src/main/splashGuard.ts) la range derrière : petite fenêtre d'un launcher, « toujours
+au-dessus », dans le coin, et pas posée sur la fenêtre du panneau (là, c'est un de ses menus : le choix du disque…).
 
 ### Le masque : coins arrondis et barre de titre cachée
 
@@ -110,6 +167,7 @@ fenêtre à lui, transparente : le **masque** ([panelMask.ts](../../src/main/pan
 - Sa **bande du haut** cache la barre de titre de la fenêtre (mesurée en demandant à Windows « qu'y a-t-il à ce
   point ? », `WM_NCHITTEST`) et arrête les clics : on ne peut plus attraper la barre ni sa croix sans les voir.
 - Son **cadre** cache les coins carrés : on voit des coins arrondis.
+- Il peut ne laisser voir qu'une **partie** de la fenêtre (`area`) : la boîte « Installer » d'Epic.
 - Il n'existe **que sur ses bords** (`setShape`) : au milieu, les clics vont à la vraie fenêtre. Il ne prend jamais
   la main, et il est **exclu des photos** (`setContentProtection`) : la croix de la manette et le bouton « Annuler »
   d'Epic regardent la vraie fenêtre.
@@ -371,9 +429,12 @@ La fenêtre reste donc une fenêtre normale de l'autre programme : Gamer Room ne
   récente », était montrée à la place. Deux fenêtres apparues à moins de **1,5 s** d'écart comptent maintenant comme
   arrivées en même temps : pour une installation, la plus petite gagne (`pickWindow`).
 - **Epic demande de se connecter** (ou affiche une erreur) au lieu de sa boîte « Installer » : sa fenêtre restait
-  cachée derrière le hub jusqu'au filet de sécurité (15 s). Maintenant, une fenêtre d'Epic **immobile depuis 3 s**,
+  cachée derrière le hub jusqu'au filet de sécurité (15 s). Maintenant, une fenêtre d'Epic **immobile depuis 4 s** (9 s s'il vient de démarrer),
   sans boîte « Installer » ni autre programme qui prend le relais (launcher d'éditeur), attend le joueur : elle est
   montrée (`isWorthShowing`).
+- **La photo d'Epic se prend dans un autre fil** (`captureWindowInBackground`) : un magasin qui démarre peut la faire
+  attendre plusieurs secondes, et le hub ne répondrait plus. Une boîte qui « disparaît » est vérifiée sur une deuxième
+  photo avant d'y croire (la première tombait parfois pendant qu'Epic se redessinait).
 - **Les flashs noirs** à l'ouverture et à la fermeture avaient trois causes :
   - le **cadre vide et sombre** de la vitrine, visible un instant avant ou après la fenêtre (d'où la photo) ;
   - la **copie** de la vitrine qui se rétracte rejouait l'animation d'apparition et repartait invisible : le voile

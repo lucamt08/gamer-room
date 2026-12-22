@@ -19,10 +19,18 @@
 //   node scripts/robot/robot.mjs installer "brawlhalla" [filtres] [--fois=3]
 //                                                  → le bouton « Installer » d'un vrai jeu PAS installé : sa fenêtre
 //                                                    dans le panneau, ouverte et fermée plusieurs fois (installer.mjs)
+//   node scripts/robot/robot.mjs tournee liste     → la TOURNÉE des vrais jeux : quelques jeux de chaque magasin,
+//   node scripts/robot/robot.mjs tournee --accord     magasin fermé avant chaque essai (tournee.mjs). « liste » dit
+//                                                    les jeux choisis et la durée, sans rien toucher (pas d'accord)
+//   node scripts/robot/robot.mjs tournee --reprendre [--refaire] --accord
+//                                                  → reprend une tournée arrêtée, là où elle en était (même rapport) ;
+//                                                    --refaire : aussi les essais qui avaient un problème
+//
+// Gamer Room qui se fige pendant un essai : le robot cherche pourquoi, puis continue ou rend le PC (blocage.mjs).
 //
 // ⚠️ Pendant « tester », le robot prend tout l'écran (et un fond vert couvre le bureau) : ne pas utiliser le PC.
 
-import { execFileSync, spawn } from 'node:child_process'
+import { execFile, execFileSync, spawn } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { ROBOT_DIR } from './compiler.mjs'
@@ -33,16 +41,45 @@ import { SCENARIOS } from './scenarios.mjs'
 import { runMenus } from './menus.mjs'
 import { realScenarios } from './vrais-jeux.mjs'
 import { installScenarios } from './installer.mjs'
+import { describePlan, parseTourOptions, planTour, remainingScenarios, setAside, tourScenarios, whyAside } from './tournee.mjs'
+import { runningStores } from './magasins.mjs'
+import { FreezeWatch, freePc, guardEvents, guardStop } from './blocage.mjs'
+import { closeGame, describeClosing, isAlive } from './fermeture.mjs'
 
 /** Port de débogage de l'interface et port de la prise de test (les mêmes que dans lancer-appli.cmd). */
-const CDP_PORT = 9355
+const CDP_PORT = Number(process.env.GAMER_ROOM_CDP_PORT) || 9355 // (tournée autonome : une autre à chaque relance)
 const BRIDGE_PORT = 9356
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
+/**
+ * Où en est la tournée (pour « --reprendre ») : { reportDir, args, ids, startedAt, tries, places }. `places` : où sont
+ * les jeux déjà essayés, pour que la tournée autonome ferme ceux qui traînent si le robot lui-même est arrêté.
+ */
+const TOUR_FILE = join(ROBOT_DIR, 'tournee.json')
+/** Codes de sortie lus par la tournée autonome (autonome.mjs, qui importe tout : recopiés ici pour ne pas la lancer) */
+const EXIT_BROKEN = 4
+const EXIT_ENOUGH = 5
+const STOP_REASONS = {
+  closed: "Gamer Room s'est fermé",
+  frozen: 'Gamer Room est resté figé',
+  stuck: 'un essai était coincé',
+  'left-open': "un jeu refuse de se fermer, Gamer Room l'attend toujours",
+  'bad-start': "Gamer Room n'était pas revenu au hub",
+  broken: 'le robot a eu une erreur',
+  player: 'arrêt d’urgence du joueur',
+  locked: 'session Windows verrouillée'
+}
+/** Une demande à la prise de test qui n'a pas de réponse après ce temps est abandonnée (enregistrer un clip est la plus longue). */
+const BRIDGE_TIMEOUT_MS = 30_000
+
 /** Interroge la prise de test du processus principal (voir src/main/testBridge.ts). */
 async function bridge(path, method = 'GET', body) {
-  const response = await fetch(`http://127.0.0.1:${BRIDGE_PORT}${path}`, { method, body: body ? JSON.stringify(body) : undefined })
+  const response = await fetch(`http://127.0.0.1:${BRIDGE_PORT}${path}`, {
+    method,
+    body: body ? JSON.stringify(body) : undefined,
+    signal: AbortSignal.timeout(BRIDGE_TIMEOUT_MS)
+  })
   return response.json()
 }
 
@@ -117,6 +154,81 @@ class Robot {
     this.warnings = []
     this.startedAt = Date.now()
     this.checks = []
+    /** Ce qu'on a VU (pas un problème) : repris dans le résumé du rapport (voir note) */
+    this.notes = []
+    /** Les fenêtres que le joueur a vues dans le panneau, dans l'ordre : { t, fin, hwnd, titre, taille, hote, photo } */
+    this.panelSeen = []
+    /** Les fenêtres des launchers pendant le scénario (montrées ou cachées), par numéro : voir trackWindows */
+    this.storeWindows = new Map()
+  }
+
+  /**
+   * Photo de ce que le joueur voit VRAIMENT dans le panneau : avec son masque (la bande du haut, et ce qu'il cache),
+   * absent des photos normales.
+   */
+  async photoWithMask(name) {
+    await bridge('/masque/photo', 'POST').catch(() => {})
+    await this.sleep(300)
+    this.photo(name)
+    await this.sleep(500)
+    await bridge('/masque/fini', 'POST').catch(() => {})
+  }
+
+  /** Note ce qu'on a vu (un fait, pas forcément un problème) : dans le résumé du rapport. */
+  note(text) {
+    this.notes.push(text)
+    this.step(`(vu) ${text}`)
+  }
+
+  /**
+   * Suit le panneau des fenêtres à chaque lecture de l'état (toutes les 150 ms) : quelle fenêtre le JOUEUR voit
+   * (la vitrine née, avec la fenêtre ou sa photo dedans), et à chaque nouvelle fenêtre (ou nouvelle taille), une
+   * photo de l'écran. C'est ce qui dit « plusieurs fenêtres de tailles différentes à la suite ».
+   */
+  trackPanel(s) {
+    const p = s.panneau && (s.panneau.hub || s.panneau.rideau) ? s.panneau : null
+    const visible = p && p.vitrine && p.hwnd && (p.montree || p.photo) ? p : null
+    // (`partie` : la seule partie de la fenêtre que le joueur voit, ex. la boîte « Installer » d'Epic)
+    const place = visible?.partie ?? visible?.place
+    const size = place ? [place[2] - place[0], place[3] - place[1]] : null
+    const key = visible ? `${visible.hwnd}|${size ? size.join('x') : '?'}` : null
+    const last = this.panelSeen.at(-1)
+    const open = last && !last.fin ? last : null
+    if (key === (open?.key ?? null)) return
+    const t = Date.now()
+    if (open) open.fin = t
+    if (!visible) return
+    const name = `panneau-${this.panelSeen.length + 1}`
+    this.panelSeen.push({ t, key, hwnd: visible.hwnd, titre: visible.fenetre ?? '?', taille: size, hote: visible.hote, photo: name })
+    this.step(`[panneau] le joueur voit « ${visible.fenetre ?? '?'} » ${size ? size.join(' × ') : ''} (${visible.hote === 'hub' ? 'hub' : 'écran de chargement'})`)
+    this.photoSoon(name, 700) // (le temps qu'elle finisse d'apparaître)
+  }
+
+  /** Note les fenêtres des launchers (prise de test, /fenetres) : quand chacune est là, sa taille, si elle se voit. */
+  trackWindows(list, elapsed) {
+    const t = Date.now()
+    for (const w of list) {
+      const size = w.taille
+      const known = this.storeWindows.get(w.hwnd)
+      if (!known) {
+        this.storeWindows.set(w.hwnd, { hwnd: w.hwnd, exe: w.exe, titre: w.titre, tailles: [size], from: t, to: t, devantMs: 0, jeu: w.jeu })
+        continue
+      }
+      known.to = t
+      if (w.titre) known.titre = w.titre
+      if (!known.tailles.some((x) => x[0] === size[0] && x[1] === size[1])) known.tailles.push(size)
+      if (w.devant) known.devantMs += elapsed
+    }
+  }
+
+  /** Photo de tout l'écran SANS bloquer le robot (le suivi de l'état continue pendant qu'elle se prend). */
+  photoSoon(name, delay = 0) {
+    const file = join(this.folder, `${name}.jpg`)
+    const script =
+      'Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $b = [System.Windows.Forms.SystemInformation]::VirtualScreen; ' +
+      '$i = New-Object System.Drawing.Bitmap $b.Width, $b.Height; $g = [System.Drawing.Graphics]::FromImage($i); ' +
+      `$g.CopyFromScreen($b.Left, $b.Top, 0, 0, $i.Size); $i.Save('${file.replace(/'/g, "''")}', [System.Drawing.Imaging.ImageFormat]::Jpeg)`
+    setTimeout(() => execFile('powershell', ['-NoProfile', '-Command', script], { windowsHide: true }, () => {}), delay)
   }
 
   /** Note une étape du scénario (elle apparaît dans le rapport, avec son heure). */
@@ -165,9 +277,54 @@ class Robot {
   untilHubBack(timeout = 25_000) {
     return this.until(
       'Retour au hub',
-      (s) => !s.lancement && s.hub?.visible && s.hub.aLaMain && !s.rideau.visible && !s.menuEnJeu,
+      atHub,
       timeout
     )
+  }
+
+  /**
+   * Le hub est revenu, ou on l'aide : une fenêtre de magasin restée par-dessus lui garde la main sans fin, un joueur
+   * cliquerait sur le hub. (Le problème lui-même est déjà noté par l'essai qui l'a causé.) false : il faut relancer.
+   */
+  async recoverHub(timeout) {
+    const start = Date.now()
+    let helped = 0
+    while (Date.now() - start < timeout && !(this.patient && guardStop())) {
+      try {
+        const s = await this.state()
+        if (atHub(s)) return true
+        if (!s.lancement && s.hub && !s.hub.aLaMain && Date.now() - start > 3_000 * (helped + 1)) {
+          helped++
+          await bridge('/hub-devant', 'POST')
+          await sleep(500)
+          if (!(await this.state()).hub?.aLaMain) this.clickHub(s.pid) // (Windows a refusé : un vrai clic, comme un joueur)
+        }
+      } catch {
+        if (Date.now() - start > 5_000) return false // (plus personne au bout du fil)
+      }
+      await sleep(200)
+    }
+    return false
+  }
+
+  /**
+   * Un vrai clic dans un coin vide du hub, comme un joueur qui revient dessus : Windows refuse parfois à un programme de
+   * passer tout seul devant les autres. Seulement là où c'est bien le hub (`pid`) qui est sous la souris : jamais un
+   * clic dans la fenêtre d'un autre programme. (Sans effet si un programme « administrateur » a la main : closeFlawless.)
+   */
+  clickHub(pid) {
+    const script =
+      "Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class C { " +
+      '[DllImport("user32.dll")] public static extern bool SetProcessDPIAware(); [DllImport("user32.dll")] public static extern int GetSystemMetrics(int i); ' +
+      '[DllImport("user32.dll")] static extern IntPtr WindowFromPoint(System.Drawing.Point p); [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint p); ' +
+      '[DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] static extern void mouse_event(uint f, uint x, uint y, uint d, UIntPtr e); ' +
+      'public static bool Try(int x, int y, uint pid) { uint p; GetWindowThreadProcessId(WindowFromPoint(new System.Drawing.Point(x, y)), out p); if (p != pid) return false; ' +
+      "SetCursorPos(x, y); System.Threading.Thread.Sleep(150); mouse_event(2, 0, 0, 0, UIntPtr.Zero); System.Threading.Thread.Sleep(60); mouse_event(4, 0, 0, 0, UIntPtr.Zero); return true; } }'; " +
+      `[void][C]::SetProcessDPIAware(); $w = [C]::GetSystemMetrics(0); $h = [C]::GetSystemMetrics(1); ` +
+      `foreach ($p in @(@(4, ($h - 5)), @(($w - 5), ($h - 5)), @(4, [int]($h * 0.7)), @(($w - 5), [int]($h * 0.7)))) { if ([C]::Try($p[0], $p[1], ${Number(pid)})) { 'clic'; break } }`
+    const done = execFileSync('powershell', ['-NoProfile', '-Command', script], { encoding: 'utf8', timeout: 15_000 }).includes('clic')
+    this.step(done ? 'Hub remis devant par un clic (une fenêtre d’un autre programme était devant)' : 'Une fenêtre d’un autre programme couvre tout le hub')
+    return done
   }
 
   /** Une page de l'appli : 'hub', 'curtain' (le rideau) ou 'overlay' (le menu en jeu). */
@@ -206,24 +363,47 @@ class Robot {
     return left
   }
 
-  /** Ménage : ferme les programmes du vrai jeu restés ouverts, seulement ceux que CE scénario a fait démarrer. */
-  async closeLeftovers() {
-    for (const p of await this.gameProcesses()) {
-      if (p.demarre === null || p.demarre < this.startedAt - 5_000) continue
-      try {
-        execFileSync('taskkill', ['/PID', String(p.pid), '/F'], { stdio: 'ignore' })
-        console.log(`    (ménage : ${p.nom} fermé)`)
-      } catch {
-        // (déjà fermé)
-      }
+  /**
+   * Ménage : ferme le vrai jeu s'il est resté ouvert, même s'il refuse (fermeture.mjs) ; seulement ses programmes
+   * démarrés depuis `since`. Renvoie true s'il est TOUJOURS là.
+   */
+  async closeLeftovers(place, since = this.startedAt - 5_000) {
+    const closing = await closeGame({ tool: this.inquiry, game: place, since })
+    const text = describeClosing(closing)
+    if (text) {
+      this.step(`Ménage : ${text}`)
+      this.note(`Le jeu ne s'est pas fermé tout seul : ${text}`)
+    }
+    return closing.restent.length > 0
+  }
+
+  /**
+   * Ménage : Gamer Room ouvre Flawless Widescreen avec certains jeux (Persona 5) et le laisse ouvert après. Sa fenêtre
+   * « administrateur » finissait devant le hub quand le robot fermait un magasin, et Windows ne laisse personne passer
+   * devant elle : tous les essais d'après étaient faussés. Fermé par la tâche que Gamer Room utilise lui-même, et
+   * seulement s'il a été ouvert depuis `since` (jamais celui du joueur).
+   */
+  async closeFlawless(since) {
+    const open = () => {
+      const script = "(Get-Process FlawlessWidescreen -ErrorAction SilentlyContinue | ForEach-Object { [DateTimeOffset]::new($_.StartTime).ToUnixTimeMilliseconds() }) -join ' '"
+      return execFileSync('powershell', ['-NoProfile', '-Command', script], { encoding: 'utf8', timeout: 15_000 }).trim().split(/\s+/).filter(Boolean).map(Number)
+    }
+    try {
+      const started = open()
+      if (!started.length || started.some((t) => t < since)) return
+      execFileSync('schtasks', ['/Run', '/TN', '\\Gamer Room\\Flawless Widescreen - Fermer'], { stdio: 'ignore', timeout: 15_000 })
+      for (let i = 0; i < 10 && open().length; i++) await sleep(400)
+      this.step('Ménage : Flawless Widescreen, ouvert avec le jeu, est refermé')
+    } catch {
+      this.step('Ménage : Flawless Widescreen ne se ferme pas')
     }
   }
 
   /** Le bouton « Installer » du vrai jeu du scénario (sans attendre la suite). */
-  async install(label = 'Installer') {
+  async install(label = 'Installer', game = this.game) {
     const hub = await this.page('hub')
     this.step(label)
-    await hub.eval(`void window.api.installGame(${JSON.stringify(this.game.id)}).catch((e) => { window.__robotInstallError = String(e) })`)
+    await hub.eval(`void window.api.installGame(${JSON.stringify(game.id)}).catch((e) => { window.__robotInstallError = String(e) })`)
   }
 
   /**
@@ -444,55 +624,116 @@ function startSpy(tools, folder) {
   }
 }
 
+/** Le hub seul à l'écran, avec la main : plus de lancement, rideau levé, menu fermé. */
+const atHub = (s) => !s.lancement && s.hub?.visible && s.hub.aLaMain && !s.rideau.visible && !s.menuEnJeu
+
 const seconds = (ms) => `${(ms / 1000).toFixed(2)} s`
 
 /** Déroule un scénario et renvoie son résultat. */
-async function runScenario(scenario, tools, reportDir) {
+async function runScenario(scenario, tools, reportDir, { guarded = false, tourStart = null, onPlace = null } = {}) {
   const folder = join(reportDir, scenario.name)
   mkdirSync(folder, { recursive: true })
   const robot = new Robot(folder)
+  robot.inquiry = tools.inquiry
+  robot.patient = guarded // (tournée autonome : on a le temps d'attendre la fin d'un téléchargement)
   robot.game = scenario.game ?? null // (scénario avec un VRAI jeu : { id, name }, voir vrais-jeux.mjs)
   console.log(`\n▶ ${scenario.name} — ${scenario.title}`)
 
   // État de départ : hub seul à l'écran, aucun faux jeu ouvert
   killFakeProcesses()
-  const ready = await robot.untilHubBack(15_000)
+  const ready = await robot.recoverHub(15_000)
+  // (group / gameName : pour le résumé de la tournée, voir tournee.mjs)
+  const about = { name: scenario.name, title: scenario.title, group: scenario.group, gameName: scenario.gameName, kind: scenario.kind }
   if (!ready) {
-    return { name: scenario.name, title: scenario.title, failures: ['État de départ incorrect : scénario non déroulé'], warnings: [], marks: [] }
+    // (Tournée autonome : Gamer Room est relancé, et l'essai retenté une fois)
+    return { ...about, stopped: guarded ? 'bad-start' : null, notRun: true, failures: ['État de départ incorrect : scénario non déroulé'], warnings: [], marks: [] }
   }
   robot.failures = []
+  const gamePlace = robot.game ? await bridge(`/dossier/${encodeURIComponent(robot.game.id)}`) : null
   if (robot.game) {
-    const running = await robot.gameProcesses()
+    onPlace?.(robot.game.id, gamePlace)
+    let running = await robot.gameProcesses()
+    if (running.length && tourStart) {
+      // Laissé par un essai d'avant (un magasin l'a démarré trop tard) : fermé. Jamais un jeu ouvert avant la tournée.
+      if (await robot.closeLeftovers(gamePlace, tourStart)) {
+        const why = `« ${robot.game.name} » est encore ouvert et refuse de se fermer`
+        console.log(`  ⏭ sauté : ${why}`)
+        return { ...about, skipped: why, leftOpen: true, failures: [], warnings: [], marks: [] }
+      }
+      running = await robot.untilNoGameProcess(15_000)
+    }
     if (running.length) {
       const names = running.map((p) => p.nom).join(', ')
-      return { name: scenario.name, title: scenario.title, failures: [`« ${robot.game.name} » tourne déjà (${names}) : scénario non déroulé`], warnings: [], marks: [] }
+      return { ...about, failures: [`« ${robot.game.name} » tourne déjà (${names}) : scénario non déroulé`], warnings: [], marks: [] }
     }
     if (scenario.forget) await robot.forget()
     if (scenario.closeStore) await closeSteam(scenario.closeStore)
+  }
+  // Ce qu'il faut faire avant (tournée : fermer complètement le magasin). Une raison = scénario sauté.
+  if (scenario.prepare) {
+    const why = await scenario.prepare(robot)
+    if (why) {
+      console.log(`  ⏭ sauté : ${why}`)
+      return { ...about, skipped: why, failures: [], warnings: [], marks: robot.marks.map((mark) => ({ ...mark, at: mark.t - robot.startedAt })) }
+    }
+  }
+  // Fermer un magasin donne la main à une fenêtre qui traînait derrière (un outil que le jeu d'avant a ouvert, comme
+  // Flawless Widescreen avec Persona 5) : elle reste alors devant le hub, et tout l'essai est faussé. Un joueur, lui,
+  // lance son jeu depuis le hub : on le remet donc devant.
+  if (!atHub(await robot.state())) {
+    if (!(await robot.recoverHub(12_000))) {
+      return { ...about, stopped: guarded ? 'bad-start' : null, notRun: true, failures: ["Une fenêtre d'un autre programme reste devant le hub : scénario non déroulé"], warnings: [], marks: [] }
+    }
+    robot.failures = []
   }
   const stopSpy = startSpy(tools, folder)
   await sleep(400)
   robot.startedAt = Date.now()
   robot.step('Début')
 
-  // L'état de l'appli, noté à chaque changement (pour comprendre après coup)
+  // L'état de l'appli, noté à chaque changement (pour comprendre après coup). C'est aussi son POULS : sans réponse,
+  // Gamer Room est figé (voir blocage.mjs).
   let lastState = ''
+  const pid = (await robot.state()).pid
+  const pulse = new FreezeWatch({ tool: tools.inquiry, pid, robot, guarded })
+  let asking = false
   const statePoller = setInterval(async () => {
+    if (asking) return // (la demande d'avant attend encore sa réponse : pas d'embouteillage)
+    asking = true
     try {
       const s = await bridge('/etat')
+      pulse.answered()
       const text = `lancement=${s.lancement} enJeu=${s.enJeu} hub=${s.hub?.visible ? (s.hub.aLaMain ? 'devant' : 'visible') : 'caché'} rideau=${s.rideau.visible ? (s.rideau.couvre ? 'couvre' : 'fond') : 'caché'}${s.menuEnJeu ? ' menu' : ''}${s.panneau.hub || s.panneau.rideau ? (s.panneau.montree ? ' panneau(fenêtre montrée)' : ' panneau') : ''}`
       if (text !== lastState) robot.marks.push({ t: Date.now(), label: `[état] ${text}`, quiet: true })
       lastState = text
+      robot.trackPanel(s)
     } catch {
       // (appli occupée ou fermée : la vérification finale le dira)
+    } finally {
+      asking = false
     }
   }, 150)
+  // Les fenêtres des launchers, montrées ou cachées derrière Gamer Room (tournée : ce qu'un magasin ouvre en démarrant)
+  let windowsAt = Date.now()
+  const windowsPoller = scenario.watchWindows
+    ? setInterval(async () => {
+        try {
+          const list = await bridge(`/fenetres/${encodeURIComponent(robot.game.id)}`)
+          robot.trackWindows(list, Date.now() - windowsAt)
+          windowsAt = Date.now()
+        } catch {
+          // (appli occupée : la fois suivante)
+        }
+      }, 400)
+    : null
 
   try {
-    await scenario.run(robot)
-    robot.step('Fin du scénario')
-    // Règles communes de fin : le hub est revenu et plus aucun faux jeu ne tourne
-    if (!scenario.endsElsewhere) {
+    const unfold = async () => {
+      await scenario.run(robot)
+      if (pulse.stopped) return
+      robot.step('Fin du scénario')
+      // Règles communes de fin : le hub est revenu et plus aucun faux jeu ne tourne
+      if (scenario.endsElsewhere) return
       await robot.untilHubBack(robot.game ? 75_000 : 25_000) // (un vrai jeu met plus longtemps à se fermer)
       await sleep(1_500)
       // (un faux magasin reste ouvert après la partie, comme Steam : `mayRemain`)
@@ -501,14 +742,39 @@ async function runScenario(scenario, tools, reportDir) {
         : fakeProcesses().filter((p) => !scenario.mayRemain?.test(p.name))
       robot.expect(left.length === 0, `Programmes du jeu encore ouverts à la fin : ${left.map((p) => p.name).join(', ')}`)
     }
+    // (Figé pour de bon, ou arrêt d'urgence : les attentes ne finiraient jamais, on s'arrête là, règles de fin
+    //  comprises. Figé un moment seulement : l'essai continue)
+    await Promise.race([unfold(), pulse.over])
+    if (pulse.stopped) throw new Error('arrêt')
   } catch (error) {
-    robot.fail(`Erreur du robot : ${error.message}`)
+    // (Gamer Room planté : le robot ne peut plus lui parler, un instant avant que le pouls le remarque)
+    if (!pulse.stopped && !isAlive(pid)) pulse.stop('closed')
+    await pulse.settled()
+    if (!pulse.stopped) robot.fail(`Erreur du robot : ${error.message}`)
   }
+  await pulse.settled()
+  pulse.end()
   clearInterval(statePoller)
+  if (windowsPoller) clearInterval(windowsPoller)
   await sleep(600)
   const frames = await stopSpy()
   killFakeProcesses()
-  if (robot.game) await robot.closeLeftovers().catch(() => {})
+  let leftOpen = false
+  let stopped = pulse.stopped
+  if (stopped) {
+    // (Arrêt d'urgence : le joueur attend son PC, tout est fermé de force tout de suite)
+    const freed = await freePc({ tool: tools.inquiry, pid, game: gamePlace, since: robot.startedAt, ...(stopped === 'player' ? { polite: false, passes: [0, 3_000] } : {}) })
+    leftOpen = freed.leftOpen
+    robot.step(`PC libéré : ${freed.done.join(', ')}`)
+    if (robot.game) await robot.closeFlawless(robot.startedAt)
+  } else if (robot.game) {
+    leftOpen = await robot.closeLeftovers(gamePlace)
+    await robot.closeFlawless(robot.startedAt)
+    // Le jeu fermé (ou pas), Gamer Room doit être revenu au hub. Sinon la tournée autonome le relance tout de suite :
+    // c'est CE jeu qui l'a bloqué, pas l'essai suivant
+    if (guarded && !(await robot.recoverHub(40_000))) stopped = leftOpen ? 'left-open' : 'bad-start'
+  }
+  if (leftOpen) robot.fail(`« ${robot.game.name} » refuse de se fermer, même de force : laissé ouvert derrière, ses autres essais sont sautés`)
 
   // Ce que l'espion a vu entre deux étapes : vu({ from: 'étape', to: 'étape', after: ms en plus après `from` })
   const seen = ({ from, to, after = 0 } = {}) =>
@@ -536,11 +802,19 @@ async function runScenario(scenario, tools, reportDir) {
     page.close()
   }
 
+  if (guarded && guardEvents(robot.startedAt).some((e) => e.what === 'autorisation')) {
+    robot.note('Windows a demandé une autorisation (« Voulez-vous autoriser… ? ») : personne n’était là pour répondre')
+  }
+
   const result = {
-    name: scenario.name,
-    title: scenario.title,
+    ...about,
+    stopped,
+    leftOpen,
+    // (Arrêté par le joueur ou le verrouillage : l'essai n'a rien prouvé, il sera refait à la reprise)
+    notRun: pulse.stopped === 'player' || pulse.stopped === 'locked',
     failures: robot.failures,
     warnings: robot.warnings,
+    notes: robot.notes,
     marks: robot.marks.map((mark) => ({ ...mark, at: mark.t - robot.startedAt })),
     seen: { jeu: all.jeu, launcher: all.launcher, accueil: all.accueil, bureau: all.bureau, barre: all.barre, main: all.main, images: all.images },
     journal: robot.journal()
@@ -550,12 +824,25 @@ async function runScenario(scenario, tools, reportDir) {
 }
 
 /** Écrit le rapport lisible (rapport.md) et les résultats complets (resultats.json). */
-function writeReport(reportDir, results) {
-  const lines = ['# Rapport du robot testeur', '', `${results.filter((r) => !r.failures.length).length} scénario(s) sans problème sur ${results.length}.`, '']
+function writeReport(reportDir, results, intro = []) {
+  const done = results.filter((r) => !r.skipped)
+  const lines = ['# Rapport du robot testeur', '', `${done.filter((r) => !r.failures.length).length} scénario(s) sans problème sur ${done.length}${results.length > done.length ? ` (${results.length - done.length} sauté(s))` : ''}.`, '', ...intro]
+  // Tournée (tournee.mjs) : d'abord un résumé, magasin par magasin, de ce qui s'est passé
+  if (results.some((r) => r.group)) {
+    const cell = (text) => String(text).replace(/\|/g, '/').replace(/\n/g, ' ')
+    lines.push('## Résumé par magasin', '', '| Magasin | Jeu | Essai | Résultat | Ce qu’on a vu |', '| --- | --- | --- | --- | --- |')
+    for (const r of results) {
+      const verdict = r.skipped ? `⏭ sauté : ${r.skipped}` : r.failures.length ? `❌ ${r.failures.length} problème(s) : ${r.failures[0]}${r.failures.length > 1 ? ' …' : ''}` : '✅'
+      lines.push(`| ${cell(r.group ?? '')} | ${cell(r.gameName ?? '')} | ${cell(r.kind ?? r.name)} | ${cell(verdict)} | ${cell((r.notes ?? []).join(' · ') || '')} |`)
+    }
+    lines.push('', 'Les photos (`panneau-1.jpg`, `installer-1.jpg`, `…-demande-1.jpg`…) sont dans le dossier de chaque essai.', '')
+  }
   for (const r of results) {
-    lines.push(`## ${r.failures.length ? '❌' : '✅'} ${r.name} — ${r.title}`, '')
+    lines.push(`## ${r.skipped ? '⏭' : r.failures.length ? '❌' : '✅'} ${r.name} — ${r.title}`, '')
+    if (r.skipped) lines.push(`- **Sauté** : ${r.skipped}`)
     for (const failure of r.failures) lines.push(`- **Problème** : ${failure}`)
     for (const warning of r.warnings) lines.push(`- À regarder : ${warning}`)
+    for (const note of r.notes ?? []) lines.push(`- Vu : ${note}`)
     if (r.marks?.length) {
       lines.push('', '| Moment | Ce qui se passe |', '| --- | --- |')
       const events = [
@@ -573,12 +860,70 @@ function writeReport(reportDir, results) {
   writeFileSync(join(reportDir, 'resultats.json'), JSON.stringify(results, null, 2))
 }
 
+/**
+ * Tournée (tournee.mjs) : lit la vraie bibliothèque dans l'appli, choisit les jeux. Renvoie { options, plan,
+ * scenarios, running } ou null (appli pas lancée, ou lancée sans la vraie bibliothèque).
+ */
+async function planTourFromApp(args) {
+  // Reprise : les options et les jeux de la tournée arrêtée, et ses résultats (voir TOUR_FILE)
+  const resume = args.includes('--reprendre')
+  const saved = resume && existsSync(TOUR_FILE) ? JSON.parse(readFileSync(TOUR_FILE, 'utf8')) : null
+  if (resume && !saved) {
+    console.error('[robot] Aucune tournée à reprendre.')
+    return null
+  }
+  const before = saved ? JSON.parse(readFileSync(join(saved.reportDir, 'resultats.json'), 'utf8')) : []
+  const kept = args.includes('--refaire') ? before.filter((r) => !r.failures.length) : before
+  const options = { ...parseTourOptions(saved ? saved.args : args), list: args.includes('liste'), ids: saved?.ids }
+  let page
+  try {
+    page = await new Page((await listPages(CDP_PORT)).find((t) => !t.url.includes('#'))).open()
+  } catch {
+    console.error("[robot] L'appli ne répond pas : la lancer d'abord avec « scripts\\robot\\lancer-appli.cmd vrais » (onglet Terminal).")
+    return null
+  }
+  const games = await page.eval('window.api.getGames()')
+  const downloads = await page.eval('window.api.getInstallProgress()').catch(() => ({}))
+  // (Échelle de Windows : une « petite fenêtre » se mesure en points à 100 %, comme dans launcherEmbed.ts)
+  const scale = await page.eval('window.devicePixelRatio')
+  page.close()
+  if (!games.some((g) => !String(g.id).startsWith('robot-'))) {
+    console.error("[robot] La bibliothèque ne contient que les faux jeux : relancer l'appli avec « scripts\\robot\\lancer-appli.cmd vrais ».")
+    return null
+  }
+  // Un jeu qui se télécharge dans Steam : on n'y touche pas (la tournée fermerait Steam en plein téléchargement)
+  const busy = new Set(Object.keys(downloads ?? {}))
+  const plan = planTour(games.filter((g) => !busy.has(g.id)), options)
+  if (busy.size) console.log(`[robot] Écartés (téléchargement en cours) : ${games.filter((g) => busy.has(g.id)).map((g) => g.name).join(', ')}`)
+  const { scenarios, skipped } = remainingScenarios(tourScenarios(plan, options, scale || 1), plan, kept, args.includes('--autonome'))
+  kept.push(...skipped)
+  return { options, plan, scenarios, running: await runningStores(), args: saved?.args ?? args, reportDir: saved?.reportDir, kept, startedAt: saved?.startedAt ?? Date.now(), tries: saved?.tries ?? {}, places: saved?.places ?? {} }
+}
+
 async function main() {
   const accord = process.argv.includes('--accord')
   const [command = 'tester', ...filters] = process.argv.slice(2).filter((a) => a !== '--accord')
   if (command === 'liste') {
     for (const scenario of SCENARIOS) console.log(`${scenario.name.padEnd(34)} ${scenario.title}`)
     return
+  }
+  // La tournée : le choix des jeux vient de la vraie bibliothèque (lue dans l'appli, qui doit tourner)
+  let tour = null
+  if (command === 'tournee') {
+    tour = await planTourFromApp(filters)
+    if (!tour) process.exit(2)
+    console.log(describePlan(tour.plan, tour.scenarios, tour.running))
+    if (tour.options.list) return // (« tournee liste » : rien n'est touché, pas besoin d'accord)
+    if (!tour.scenarios.length && tour.reportDir) {
+      // (Reprise après un blocage au tout dernier essai : la tournée est finie, pas en panne)
+      writeReport(tour.reportDir, tour.kept)
+      console.log(`[robot] Plus rien à faire : tournée finie. Rapport : ${join(tour.reportDir, 'rapport.md')}`)
+      return
+    }
+    if (!tour.scenarios.length) {
+      console.error('[robot] Aucun essai à faire avec ces options.')
+      process.exit(2)
+    }
   }
   if (command !== 'preparer' && !accord) {
     // Le robot prend tout l'écran et dure longtemps : Claude doit d'abord demander l'accord du joueur dans le chat
@@ -631,6 +976,7 @@ async function main() {
     const at = rest.find((f) => f.startsWith('--jouer='))?.slice(8).split(',').map(Number)
     wanted = realScenarios(game, { forget: rest.includes('--oublier'), storeClosed: rest.includes('--magasin-ferme'), play: at?.length === 2 ? { x: at[0], y: at[1] } : null }).filter((s) => (names.length === 0 ? !s.onRequest : names.some((f) => s.name.includes(f))))
   }
+  if (tour) wanted = tour.scenarios
   try {
     await bridge('/etat')
   } catch {
@@ -644,8 +990,17 @@ async function main() {
   }
 
   const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
-  const reportDir = join(ROBOT_DIR, 'rapports', stamp)
+  const reportDir = tour?.reportDir ?? join(ROBOT_DIR, 'rapports', stamp)
   mkdirSync(reportDir, { recursive: true })
+  if (tour) {
+    const ids = tour.plan.flatMap((group) => [...group.installed, ...group.toInstall]).map((g) => g.id)
+    tour.save = () => writeFileSync(TOUR_FILE, JSON.stringify({ reportDir, args: tour.args, ids: tour.options.ids ?? ids, startedAt: tour.startedAt, tries: tour.tries, places: tour.places }, null, 2))
+    tour.save()
+  }
+  const guarded = process.argv.includes('--autonome')
+  const runStart = Date.now()
+  const until = Number(process.argv.find((a) => a.startsWith('--jusqua='))?.slice(9)) || Infinity
+  let exit = null
   writeFileSync(JOURNAL, '')
 
   // Fond témoin : vert, tout l'écran, derrière Gamer Room (voir FauxJeu.cs). Tout vert aperçu = « bureau visible ».
@@ -664,11 +1019,52 @@ async function main() {
     await sleep(1_500)
   }
 
-  const results = []
+  const results = [...(tour?.kept ?? [])]
+  if (results.length) console.log(`[robot] Reprise : ${results.length} essai(s) déjà faits, ${wanted.length} à faire`)
+  // (Tournée : les magasins ouverts au départ, dits en haut du rapport : ils seront fermés et le resteront)
+  const intro = tour && Object.keys(tour.running).length
+    ? [`Magasins ouverts au début de la tournée (fermés pendant, et laissés fermés) : ${Object.keys(tour.running).join(', ')}.`, '']
+    : []
+  const admin = tour?.plan.flatMap((group) => group.admin) ?? []
+  if (admin.length) intro.push(`Jeux pas essayés (ils demandent les droits administrateur : à essayer avec le joueur) : ${admin.join(', ')}.`, '')
   try {
     for (const scenario of wanted) {
-      results.push(await runScenario(scenario, tools, reportDir))
-      writeReport(reportDir, results)
+      if (guarded && (guardStop() || Date.now() >= until)) {
+        exit = EXIT_ENOUGH
+        break
+      }
+      // Un jeu qui a refusé de se fermer (ou bloqué Gamer Room deux fois) : ses autres essais sont laissés de côté
+      const aside = tour ? whyAside(scenario, results) : null
+      if (aside) {
+        console.log(`\n⏭ ${scenario.name} — sauté : ${aside}`)
+        results.push(setAside(scenario, aside))
+        writeReport(reportDir, results, intro)
+        continue
+      }
+      const onPlace = tour && ((id, place) => {
+        tour.places[id] = place
+        tour.save()
+      })
+      // (Reprise à la main, peut-être un autre jour : jamais un jeu que le joueur a ouvert entre-temps)
+      const tourStart = tour ? (guarded ? tour.startedAt : runStart) : null
+      const result = await runScenario(scenario, tools, reportDir, { guarded, tourStart, onPlace }).catch((error) => {
+        if (!guarded) throw error
+        // (Une erreur du robot ne doit pas arrêter toute la tournée : tout est relancé, l'essai retenté une fois)
+        console.log(`  ❌ erreur du robot : ${error.stack}`)
+        return { name: scenario.name, title: scenario.title, group: scenario.group, gameName: scenario.gameName, kind: scenario.kind, stopped: 'broken', notRun: true, failures: [`Erreur du robot : ${error.message}`], warnings: [], marks: [] }
+      })
+      // Un essai qui n'a pas pu se dérouler sera retenté une fois à la reprise (donc pas encore compté)
+      if (tour && result.notRun && result.stopped && !(tour.tries[scenario.name] >= 1)) {
+        tour.tries[scenario.name] = (tour.tries[scenario.name] ?? 0) + (['bad-start', 'broken'].includes(result.stopped) ? 1 : 0)
+        tour.save()
+      } else results.push(result)
+      writeReport(reportDir, results, intro)
+      if (result.stopped) {
+        exit = ['player', 'locked'].includes(result.stopped) ? EXIT_ENOUGH : EXIT_BROKEN
+        console.log(`\n[robot] Série arrêtée : ${STOP_REASONS[result.stopped]}.`)
+        console.log(`[robot] Relancer Gamer Room (onglet Terminal)${tour ? ', puis « tournee --reprendre --accord » pour la suite' : ''}.`)
+        break
+      }
     }
   } finally {
     witness.kill()
@@ -686,7 +1082,7 @@ async function main() {
   }
   const bad = results.filter((r) => r.failures.length)
   console.log(`\n[robot] ${results.length - bad.length} / ${results.length} scénario(s) sans problème. Rapport : ${join(reportDir, 'rapport.md')}`)
-  process.exit(bad.length ? 1 : 0)
+  process.exit(exit ?? (bad.length ? 1 : 0))
 }
 
 main().catch((error) => {

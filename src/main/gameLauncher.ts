@@ -389,6 +389,8 @@ export async function launchGame(gameToLaunch: Game): Promise<void> {
   stopCancelGuard()
   const prep = { cancelled: false }
   preparing = prep
+  const prepStart = Date.now()
+  const windowsBefore = new Set(wm.listAllWindowHandles())
   let warning: string | null = null
   launchersShownByUser = false
   // Le rideau couvre l'écran avec l'écran de chargement (fondu), puis le hub se cache derrière lui.
@@ -437,7 +439,22 @@ export async function launchGame(gameToLaunch: Game): Promise<void> {
     } finally {
       stopGuard()
     }
-    if (prep.cancelled) return // « Annuler » cliqué pendant la préparation (le retour au hub est déjà lancé)
+    if (prep.cancelled) {
+      // « Annuler » cliqué pendant la préparation (le retour au hub est déjà lancé). Un magasin qu'on vient d'ouvrir
+      // pour ce jeu (Battle.net) finit de démarrer : la garde tient le hub devant ses fenêtres. Sans elle, Battle.net
+      // se posait par-dessus le hub et gardait la main (vu par le robot avec Hearthstone, 22/12/2026).
+      startCancelGuard({
+        game: gameToLaunch,
+        launchTime: prepStart,
+        knownPids: new Set(),
+        windowsBeforeLaunch: windowsBefore,
+        stillUpdating: () => false,
+        afterKill: hubTakesBackFocus,
+        hub: hubAlone,
+        refocusHub: bringHubToFront
+      })
+      return
+    }
     try {
       await startGame(gameToLaunch, () => prep.cancelled)
     } catch (error) {

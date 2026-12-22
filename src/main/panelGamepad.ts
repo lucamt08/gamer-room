@@ -32,7 +32,7 @@ import { listWindowButtons, pressWindowButton, type WindowButton } from './windo
 import { hidePadCursor, showPadCursor } from './padCursor'
 import { hideHighlight, showHighlight, showPointDot } from './highlight'
 import { findSnapTargets, pickInDirection, type SnapRect } from './snapTargets'
-import { maskedTopOf } from './panelMask'
+import { seenPartOf } from './panelMask'
 import { closePanelKeyboard, isPanelKeyboardOpen, openPanelKeyboard, panelKeyboardPad } from './panelKeyboard'
 import { openPanelMail } from './panelMail'
 import { screen } from 'electron'
@@ -267,11 +267,11 @@ function strength(x: number, y: number, deadzone = STICK_DEADZONE): number {
 function handleMouse(pad: wm.PadState): void {
   const t = target
   if (!t) return
-  setCursorMoverTarget(wm.getWindowScreenRect(t.hwnd))
+  setCursorMoverTarget(seenPartOf(t.hwnd))
   const stick = readSonyLeftStick()
   setSonyStick(stick.x, stick.y)
   if (strength(pad.lx, pad.ly) === 0) return
-  const rect = wm.getWindowScreenRect(t.hwnd)
+  const rect = seenPartOf(t.hwnd)
   const cursor = wm.getCursorPos()
   // La souris est ailleurs (sur le fond du hub…) : elle saute d'abord au milieu de la fenêtre. Le curseur
   // est invisible : c'est le cadre lumineux qui montre où l'on vise (updatePointerHighlight)
@@ -323,7 +323,7 @@ function hideCursor(): void {
 }
 
 function centerCursor(hwnd: wm.Hwnd): void {
-  const rect = wm.getWindowScreenRect(hwnd)
+  const rect = seenPartOf(hwnd)
   moveCursor((rect.left + rect.right) / 2, (rect.top + rect.bottom) / 2)
 }
 
@@ -481,17 +481,16 @@ let lastDot: { x: number; y: number } | null = null
 /** Les éléments de la fenêtre (photo gardée au plus `maxAge` ms, voir snapCache). */
 function snapTargetsFor(t: Target, rect: wm.Rect, maxAge: number): SnapRect[] {
   const now = Date.now()
+  // Ce que le masque cache (la barre de titre, ou tout sauf la boîte « Installer » d'Epic) : on n'y cherche rien
+  const seen = seenPartOf(t.hwnd)
   const sameWindow =
-    snapCache && snapCache.hwnd === BigInt(t.hwnd) && snapCache.rect.left === rect.left && snapCache.rect.top === rect.top &&
-    snapCache.rect.right === rect.right && snapCache.rect.bottom === rect.bottom
+    snapCache && snapCache.hwnd === BigInt(t.hwnd) && snapCache.rect.left === seen.left && snapCache.rect.top === seen.top &&
+    snapCache.rect.right === seen.right && snapCache.rect.bottom === seen.bottom
   const dirty = snapDirtyAt !== 0 && now >= snapDirtyAt
   if (sameWindow && !dirty && now - snapCache!.at < maxAge) return snapCache!.targets
   // (Juste après un clic, on attend que la fenêtre ait changé avant de reprendre une photo)
   if (sameWindow && snapDirtyAt !== 0 && now < snapDirtyAt) return snapCache!.targets
   snapDirtyAt = 0
-  // La bande du masque cache le haut de la fenêtre (sa barre de titre) : on n'y cherche rien (voir panelMask.ts)
-  const maskedTop = maskedTopOf(t.hwnd)
-  const seen = maskedTop !== null && maskedTop > rect.top && maskedTop < rect.bottom ? { ...rect, top: maskedTop } : rect
   const image = wm.captureScreenRect(seen)
   const scale = screen.getDisplayNearestPoint(screen.screenToDipPoint({ x: rect.left, y: rect.top })).scaleFactor || 1
   const targets = image
@@ -502,7 +501,7 @@ function snapTargetsFor(t: Target, rect: wm.Rect, maxAge: number): SnapRect[] {
         bottom: r.bottom + seen.top
       }))
     : []
-  snapCache = { hwnd: BigInt(t.hwnd), at: now, rect, targets }
+  snapCache = { hwnd: BigInt(t.hwnd), at: now, rect: seen, targets }
   return targets
 }
 
@@ -573,7 +572,7 @@ function sameRect(a: SnapRect, b: SnapRect): boolean {
 
 /** Fait sauter le curseur d'un pas (voir CURSOR_STEP_FRACTION), sans sortir de la fenêtre. */
 function stepCursor(t: Target, direction: 'up' | 'down' | 'left' | 'right'): void {
-  const rect = wm.getWindowScreenRect(t.hwnd)
+  const rect = seenPartOf(t.hwnd)
   const cursor = wm.getCursorPos()
   if (!inside(rect, cursor.x, cursor.y)) return centerCursor(t.hwnd)
   const step = Math.max(CURSOR_STEP_MIN, Math.round(Math.min(rect.right - rect.left, rect.bottom - rect.top) * CURSOR_STEP_FRACTION))

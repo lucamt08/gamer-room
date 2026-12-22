@@ -2,13 +2,20 @@
 
 **Mots-clés :** tests automatiques, robot, faux jeu, espion, fond témoin, flash du bureau, annulation, scénario,
 rapport, profil de test, prise de test, non-régression, vérifier sans le joueur, vrais jeux, Steam, Epic, Battle.net,
-fenêtre « Installer », premier lancement, launcher de l'éditeur
+fenêtre « Installer », premier lancement, launcher de l'éditeur, tournée, tournée autonome, magasin fermé, jeu qui
+refuse de se fermer, blocage, Gamer Room figé, arrêt d'urgence
 
 **Fichiers :**
 [robot.mjs](../scripts/robot/robot.mjs) ·
 [scenarios.mjs](../scripts/robot/scenarios.mjs) ·
 [vrais-jeux.mjs](../scripts/robot/vrais-jeux.mjs) ·
 [installer.mjs](../scripts/robot/installer.mjs) ·
+[tournee.mjs](../scripts/robot/tournee.mjs) ·
+[autonome.mjs](../scripts/robot/autonome.mjs) ·
+[magasins.mjs](../scripts/robot/magasins.mjs) ·
+[fermeture.mjs](../scripts/robot/fermeture.mjs) ·
+[blocage.mjs](../scripts/robot/blocage.mjs) ·
+[droits.mjs](../scripts/robot/droits.mjs) ·
 [faux-jeux.mjs](../scripts/robot/faux-jeux.mjs) ·
 [analyse.mjs](../scripts/robot/analyse.mjs) ·
 [menus.mjs](../scripts/robot/menus.mjs) ·
@@ -16,7 +23,10 @@ fenêtre « Installer », premier lancement, launcher de l'éditeur
 [compiler.mjs](../scripts/robot/compiler.mjs) ·
 [FauxJeu.cs](../scripts/robot/FauxJeu.cs) ·
 [Espion.cs](../scripts/robot/Espion.cs) ·
+[Enquete.cs](../scripts/robot/Enquete.cs) ·
+[Garde.cs](../scripts/robot/Garde.cs) ·
 [lancer-appli.cmd](../scripts/robot/lancer-appli.cmd) ·
+[tournee-autonome.cmd](../scripts/robot/tournee-autonome.cmd) ·
 [testBridge.ts](../src/main/testBridge.ts) ·
 [testProfile.ts](../src/main/testProfile.ts)
 
@@ -71,7 +81,7 @@ node scripts/robot/robot.mjs menus           (les fenêtres du hub : ouverture, 
 
 **L'accord d'abord.** Le robot prend tout l'écran et peut durer longtemps : Claude doit **demander l'accord du joueur
 dans le chat** avant de le lancer (ce qu'il teste, combien de temps, ne pas toucher au PC). Les commandes qui touchent
-à l'écran (`tester`, `menus`, `vrais`, `installer`) refusent de démarrer sans l'option **`--accord`**, que Claude
+à l'écran (`tester`, `menus`, `vrais`, `installer`, `tournee`) refusent de démarrer sans l'option **`--accord`**, que Claude
 ajoute une fois le oui obtenu : `node scripts/robot/robot.mjs tester annuler --accord`. `preparer` et `liste` n'en ont
 pas besoin. Pour que ce soit court, ne lancer que les scénarios liés à la modification (`tester <filtre>`).
 
@@ -79,7 +89,7 @@ Pendant `tester`, le robot prend **tout l'écran** : on ne peut pas utiliser le 
 `.robot/rapports/<date>/rapport.md` (dossier ignoré par Git), avec pour chaque scénario la liste des problèmes et
 le déroulé à la milliseconde : étapes du robot, état de l'appli, journal du faux jeu, ce que l'espion a vu.
 
-Rien à installer : les deux programmes sont compilés avec le compilateur C# livré avec Windows.
+Rien à installer : ses petits programmes sont compilés avec le compilateur C# livré avec Windows.
 
 ## Avec de vrais jeux
 
@@ -130,6 +140,49 @@ Pour ça, la prise de test a trois portes de plus : `/programmes/<id>` (les prog
 - `--oublier` efface ce que Gamer Room avait appris du jeu ; il le réapprend au lancement réussi suivant.
 - Fermer l'onglet Terminal de l'appli ferme aussi Steam, s'il a été démarré par elle.
 :::
+
+### La tournée : plusieurs jeux de chaque magasin
+
+`tournee` ([tournee.mjs](../scripts/robot/tournee.mjs)) choisit elle-même des jeux dans la vraie bibliothèque, pour
+**chaque** magasin (Steam, Epic, Battle.net, Riot, GOG, jeux du PC), et ferme **complètement** le magasin avant chaque
+essai ([magasins.mjs](../scripts/robot/magasins.mjs)) : c'est le cas le plus difficile. Jamais s'il est en train de
+télécharger.
+
+```
+node scripts/robot/robot.mjs tournee liste              (les jeux choisis et la durée prévue ; ne touche à rien)
+node scripts/robot/robot.mjs tournee steam epic --accord     (seulement ces magasins)
+node scripts/robot/robot.mjs tournee --seulement=installer --accord
+```
+
+- **Jeu installé** : annuler tout de suite, annuler pendant que le magasin démarre, aller jusqu'au jeu puis quitter.
+- **Jeu pas installé** : « Installer », et on regarde ce que **voit le joueur**. La règle : **une seule** fenêtre, la
+  petite pour Steam et Epic. Puis Échap, une deuxième fois magasin ouvert, et pour Epic une troisième fermée par
+  « Annuler ». C'est le seul bouton d'un magasin que le robot touche : jamais « Installer ».
+
+Les autres options (`--par-magasin`, `--jeux`, `--sauf`, `--hasard`, `--reprendre`…) sont en haut de
+[tournee.mjs](../scripts/robot/tournee.mjs).
+
+### La tournée autonome : personne devant l'écran
+
+```
+.\scripts\robot\tournee-autonome.cmd --par-magasin=3 --heures=3 --accord      (dans l'onglet Terminal)
+```
+
+Pour tester pendant des heures quand le joueur est sorti ([autonome.mjs](../scripts/robot/autonome.mjs)). Personne
+n'est là pour réparer, donc :
+
+| Ce qui peut arriver | Ce que fait le robot |
+| --- | --- |
+| Gamer Room se fige | Il note **pourquoi** pendant que c'est bloqué : quel programme il attend ([Enquete.cs](../scripts/robot/Enquete.cs)). S'il se réveille, la série continue ; après 45 s, tout est fermé, Gamer Room relancé, et la tournée reprend à l'essai suivant ([blocage.mjs](../scripts/robot/blocage.mjs)) |
+| Un jeu refuse de se fermer | Demande polie, puis fermeture forcée, puis tout ce qui a démarré dans son dossier. Toujours là : sa fenêtre est rangée derrière, et le jeu est laissé de côté ([fermeture.mjs](../scripts/robot/fermeture.mjs)) |
+| Un jeu demande les droits administrateur | Repéré **avant**, sans le lancer, et laissé de côté : seul le joueur peut répondre à Windows ([droits.mjs](../scripts/robot/droits.mjs)) |
+| Le même jeu arrête la tournée 2 fois | Il est laissé de côté |
+| Le robot lui-même se bloque | Il est arrêté et relancé |
+| Rien n'avance 3 fois de suite, session verrouillée, temps écoulé | Tout s'arrête, le PC est rendu |
+
+Il joue une **copie figée** de Gamer Room (`.robot/appli`) : modifier le code pendant ce temps ne la redémarre pas.
+Le PC ne se met pas en veille ([Garde.cs](../scripts/robot/Garde.cs)). **Arrêt d'urgence : Ctrl + Alt + S, tenu une
+seconde.**
 
 ### Pourquoi il est plus rapide qu'avant
 
@@ -251,6 +304,19 @@ Le détail de chacun est dans [Lancement d'un jeu](./fonctionnalites/lancement-d
 | « Quitter le jeu » : le jeu est fermé, mais « Retour à Gamer Room… » reste affiché sans fin | Zelda (un Chrome du PC avait repris le numéro d'un programme du jeu) | Un numéro de programme repris est oublié ; un programme du jeu resté sans fenêtre n'est attendu que quelques secondes |
 | Appui court en jeu : le hub revient sur l'avant-lancement, qui ne répond à rien | Zelda (lancé par l'avant-lancement) | L'avant-lancement répond pendant la partie, avec « Reprendre le jeu », et revient à chaque appui |
 
+Trouvés le 22/12/2026, avec les premières tournées (magasin fermé avant chaque essai) :
+
+| Défaut | Vu avec | Correction |
+| --- | --- | --- |
+| « Annuler » : Gamer Room se fige pour de bon, et le jeu démarre quand même, en double | Inazuma Eleven (son anti-triche ne répondait plus) | Gamer Room n'attend plus jamais la fenêtre d'un autre programme (`isSlowToAnswer`) |
+| « Installer », magasin fermé : plusieurs fenêtres de tailles différentes à la suite | Steam, Riot | Seule la fenêtre attendue est montrée |
+| « Installer » : toute la bibliothèque d'Epic derrière la petite boîte | Tous les jeux Epic | Seule la boîte est montrée ([epicInstallBox.ts](../src/main/epicInstallBox.ts)) |
+| La notification de Steam par-dessus Gamer Room pendant 3,5 s | Steam qui vient de démarrer | Rangée derrière ([splashGuard.ts](../src/main/splashGuard.ts)) |
+| Annuler pendant que Battle.net s'ouvre : il se pose sur le hub et garde la main | Hearthstone | Garde d'après annulation dès la préparation |
+| « Quitter le jeu » : le bureau pendant 0,12 s | Metro 2033 Redux | Doublure noire derrière le rideau ([curtainBacking.ts](../src/main/curtainBacking.ts)) |
+
+La longue tournée de ce jour-là : 54 essais, 25 jeux, 13 avec un défaut. Tous corrigés, puis rejoués sans défaut.
+
 Les deux d'Elden Ring, celui de Battle.net et celui de Divinity 2 ont maintenant leur faux jeu (`blanc`,
 `ferme-lentement`, `magasin-erreur`, `exclusif` et `exclusif-tetu`) : ils sont rejoués par `tester`. Pour Zelda : le
 programme qui reste a ses faux jeux (`reste`, `reste-seul`) ; le **numéro repris par un autre programme**, lui, ne se
@@ -291,6 +357,12 @@ provoque ?), puis corriger : le scénario reste, et le bug ne reviendra pas sans
 
 ## Pièges connus
 
+- **Le masque du panneau est exclu des photos de l'écran** : les photos du robot montraient la bibliothèque d'Epic, que
+  le joueur ne voit pas. `POST /masque/photo` le fait apparaître le temps d'une photo (`/masque/fini` ensuite).
+- **Un programme « administrateur » devant le hub** (Flawless Widescreen, ouvert avec Persona 5 et laissé ouvert exprès)
+  fausse tous les essais suivants : Windows refuse de lui passer devant, et Electron répond quand même « le hub a la
+  main ». `aLaMain` compare donc avec la vraie fenêtre au premier plan, et le robot referme Flawless après l'essai.
+- **Ne pas modifier `scripts/robot/` pendant une tournée** : seule l'appli est une copie figée, pas le robot.
 - L'espion lit l'écran par une lecture « à l'ancienne » de Windows : **une** lecture coûte environ une image d'écran
   (17 ms) quelle que soit sa taille. Il fait donc une seule lecture par image et pioche dedans ; plusieurs petites
   lectures le rendaient deux fois plus lent, et il ratait des flashs.

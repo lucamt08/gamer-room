@@ -212,10 +212,12 @@ export interface PanelMaskState {
   canClose: boolean
   /** Hauteur de la bande du haut (elle cache la barre de titre de la fenêtre) */
   header: number
-  /** Épaisseur du cadre autour de la fenêtre */
-  bezel: number
-  /** Le trou rentre d'autant dans la fenêtre (cache sa fine bordure) */
-  inset: number
+  /** Épaisseur du cadre autour de la fenêtre (il rentre un peu dedans : il cache sa fine bordure) */
+  edge: number
+  /** Le trou, où l'on voit la fenêtre : sa distance à chaque bord du masque */
+  hole: { left: number; top: number; right: number; bottom: number }
+  /** Le trou ne montre qu'une partie de la fenêtre (la boîte « Installer » d'Epic) : le reste est caché */
+  partial: boolean
   /** Arrondi des coins du trou */
   radius: number
   /** Milieu PLEIN (couleur du cadre vide) : la fenêtre du dessous est cachée, le temps d'un fondu */
