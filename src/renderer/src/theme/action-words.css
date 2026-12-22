@@ -1,0 +1,102 @@
+/* ==========================================================================
+   Les autres boutons « sans boîte » : ceux des pages (premier démarrage, Carnet, Magasin). Même dessin que « Jouer »
+   (theme/action-row.css) : un mot, et le trait de la palette. Ici chaque bouton a SON trait (::after), parce que ces
+   boutons ne sont pas dans une rangée ActionRow :
+    - le bouton principal a le sien tout le temps ;
+    - un autre bouton trace le sien quand on le choisit, et le principal efface le sien : il n'y en a jamais deux.
+   DA principale seulement : dans Nouvelle DA, Cinéma et Pop, le Carnet garde ses pilules (da-windows.css).
+   ========================================================================== */
+
+html.da-classic :is(.fr-btn, .ck-btn-main, .ck-btn-soft, .shp-open) {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.6em;
+  width: auto;
+  height: auto;
+  padding: 0 0 0.6em;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  outline: none;
+  transform: none;
+  filter: none;
+  font-family: inherit;
+  font-weight: 450;
+  line-height: 1.3;
+  color: color-mix(in srgb, var(--text) 80%, transparent);
+  text-shadow: var(--action-shadow);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.25s var(--ease-soft);
+}
+html.da-classic :is(.fr-btn-main, .ck-btn-main, .shp-open) {
+  font-family: var(--font-title);
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  color: var(--text);
+}
+html.da-classic :is(.fr-btn, .ck-btn-main, .ck-btn-soft, .shp-open):is(:hover, :focus-visible) {
+  color: var(--text);
+}
+html.da-classic.pad-mode :is(.fr-btn, .ck-btn-main, .ck-btn-soft):focus {
+  outline: none;
+  color: var(--text);
+}
+html.da-classic :is(.fr-btn, .ck-btn-main, .ck-btn-soft, .shp-open):active {
+  color: color-mix(in srgb, var(--text) 62%, transparent);
+}
+
+/* Le trait, tracé de gauche à droite */
+html.da-classic :is(.fr-btn, .ck-btn-main, .ck-btn-soft, .shp-open)::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: var(--action-line);
+  border-radius: 99px;
+  background: var(--accent);
+  box-shadow: 0 0 14px rgba(var(--accent-rgb), 0.7), 0 1px 3px rgba(0, 0, 0, 0.55);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  transition:
+    transform 0.46s var(--ease-soft),
+    opacity 0.3s;
+}
+html.da-classic :is(.fr-btn-main, .ck-btn-main, .shp-open)::after,
+html.da-classic :is(.fr-btn, .ck-btn-soft):is(:hover, :focus-visible)::after,
+html.da-classic.pad-mode :is(.fr-btn, .ck-btn-soft):focus::after,
+/* (un bouton tout seul est forcément le principal) */
+html.da-classic :is(.fr-btn, .ck-btn-soft):only-of-type::after {
+  transform: none;
+}
+/* Un autre bouton de la même rangée est choisi : le principal lui laisse le trait */
+html.da-classic :is(.fr-btn-main, .ck-btn-main):is(:has(~ :is(.fr-btn, .ck-btn-soft):is(:hover, :focus-visible)), :is(.fr-btn, .ck-btn-soft):is(:hover, :focus-visible) ~ *)::after {
+  transform: scaleX(0);
+}
+/* À la manette ou au clavier, on est ailleurs dans la page : le trait du bouton principal pâlit (il ne dit pas « tu es
+   ici ») */
+html.da-classic :is(.first-run, .ck-stage):has(:focus-visible) :is(.fr-btn, .ck-btn-main, .ck-btn-soft):not(:focus, :hover)::after {
+  opacity: 0.4;
+  box-shadow: none;
+}
+
+/* « Noter un jeu », en bas du menu du Carnet : son dessin sous ceux du menu */
+html.da-classic .ck-rail .ck-btn-main {
+  align-self: flex-start;
+  margin-left: 16px;
+}
+/* « Envoyer » tant que personne n'est choisi */
+html.da-classic .ck-btn-main.is-off {
+  color: color-mix(in srgb, var(--text) 42%, transparent);
+}
+html.da-classic .ck-btn-main.is-off::after {
+  transform: scaleX(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.da-classic :is(.fr-btn, .ck-btn-main, .ck-btn-soft, .shp-open)::after {
+    transition: none;
+  }
+}

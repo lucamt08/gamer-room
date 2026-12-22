@@ -23,6 +23,7 @@ manette pas détectée, manette invisible, DualShock 4, Bluetooth, mode complet,
 [useDragScroll.ts](../../src/renderer/src/input/useDragScroll.ts) ·
 [useMomentum.ts](../../src/renderer/src/input/useMomentum.ts) ·
 [scroll.ts](../../src/shared/scroll.ts) ·
+[GameFooter.tsx](../../src/renderer/src/components/GameFooter.tsx) ·
 [App.tsx](../../src/renderer/src/App.tsx)
 
 ## En une phrase
@@ -45,7 +46,7 @@ le reste de l'interface ne réagit qu'à ces actions, sans savoir d'où elles vi
 | Mur de jaquettes (dézoomer / rezoomer) | `Z` (ou `Ctrl` + molette) | — (à choisir dans [Mes manettes](./mes-manettes.md)) | — |
 | Lettre précédente / suivante (mur) | Taper la lettre | Stick droit haut / bas | Stick droit haut / bas |
 | Ajouter un jeu | `A` | — | — |
-| Étages du hub (Ce jeu, Nouveautés, Bibliothèques, Musique) | `↓` deux fois, clic sur la poignée « MENU » en bas au milieu, coup de souris vers le haut sur l'étagère, ou « ☰ Menu » en haut à gauche ; dedans, la molette change d'étage | Stick / croix vers le bas, ou Menu ☰ (Start) | Bas, ou Options |
+| Étages du hub (Ce jeu, Nouveautés, Bibliothèques, Musique) | `↓`, clic sur la poignée « MENU » en bas au milieu, coup de souris vers le haut sur l'étagère, ou « ☰ Menu » en haut à gauche ; dedans, la molette change d'étage | Stick / croix vers le bas, ou Menu ☰ (Start) | Bas, ou Options |
 | Bandeau du haut (Rechercher, Amis, Son, Paramètres, Plein écran) | `↑` depuis l'étagère, ou la souris posée sur une case | Stick / croix vers le haut | Haut |
 | Paramètres | `P` | Haut → Paramètres | Haut → Paramètres |
 | Rechercher un jeu | `Ctrl+F` | Clic du stick gauche (L3) | L3 |
@@ -72,11 +73,13 @@ Les bibliothèques et le mur de jaquettes ont leur page : [Bibliothèques](./bib
 - **Le hub est une croix** : gauche / droite choisissent un jeu, **haut** allume le bandeau (son tiroir se déroule
   tout seul), **bas** descend dans les étages (Ce jeu, Nouveautés, Bibliothèques, Musique, et « Jeu en cours » pendant
   une partie). Voir [Les étages et le bandeau du hub](./etages-du-hub.md).
-- **À la manette, le hub se simplifie** : le bouton Menu du haut et Infos / Modifier / Jaquette s'effacent, le
+- **À la manette, le hub se simplifie** : le bouton Menu du haut s'efface, le
   bandeau n'est plus qu'une rangée d'icônes discrètes. Tout passe par les boutons (voir le tableau) et par la croix.
   Dès qu'on reprend la souris, le bouton « ☰ Menu » et les noms du bandeau réapparaissent.
-- **Boutons sous le jeu** (Jouer, Infos, Modifier, Jaquette) : ils sont remontés (marge du bas d'environ 11 % de la
-  hauteur de l'écran) pour ne pas être collés au bord.
+- **Sous le jeu, un seul bouton : « Jouer »** (ou « Installer », « Reprendre »), le même à la souris et à la manette,
+  puis une ligne d'infos ([décision 0055](../decisions/0055-boutons-sans-boite.md)). Infos, Modifier et Jaquette ont
+  leur touche et leur bouton de manette (voir le tableau), et sont dans la [fiche du jeu](./panneau-de-details.md).
+  Le tout reste loin du bord de l'écran (environ 11 % de sa hauteur).
 - **Lisibilité sur la lave** : la légende et les onglets des bibliothèques sont posés sur une pilule de verre sombre ;
   les petits textes (temps de jeu, nombre de jeux) sont plus clairs, avec un halo sombre.
 

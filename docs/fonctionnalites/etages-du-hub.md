@@ -113,7 +113,8 @@ En haut à droite, dans la barre du haut, cinq cases : **Rechercher · Amis · S
 - **Au repos, à la manette**, le bandeau n'est qu'une petite rangée d'icônes discrètes ; leurs noms se déplient quand
   il s'allume. Au clavier et à la souris, les noms sont toujours écrits.
 - **À la souris** : se **poser** sur une case déroule son tiroir (passer vite sur le bandeau n'ouvre rien), un clic
-  sur la case le déroule tout de suite, un clic sur un élément = le choisir. On peut **descendre** dans le tiroir,
+  sur la case le déroule tout de suite, un clic sur un élément = le choisir (il s'allume sur place, sans
+  grossir : agrandi, il dépassait du tiroir). On peut **descendre** dans le tiroir,
   même en biais en passant sur une case voisine : il ne se referme pas. La souris partie, il attend un tout petit peu
   (elle revient peut-être), puis se replie.
 - Dans les étages, le bandeau s'efface : on regarde en bas.
@@ -122,7 +123,7 @@ En haut à droite, dans la barre du haut, cinq cases : **Rechercher · Amis · S
 
 | Action | Clavier / souris | Manette |
 | --- | --- | --- |
-| Descendre dans les étages | `↓` (d'abord sur les boutons sous le jeu, puis encore `↓`), clic (ou molette vers le bas) sur la poignée « MENU » en bas de l'écran, coup de souris vers le haut sur le carrousel, clic sur « ☰ Menu » | Stick gauche ou croix vers le bas, ou bouton Menu ☰ |
+| Descendre dans les étages | `↓`, clic (ou molette vers le bas) sur la poignée « MENU » en bas de l'écran, coup de souris vers le haut sur le carrousel, clic sur « ☰ Menu » | Stick gauche ou croix vers le bas, ou bouton Menu ☰ |
 | Changer d'étage | `↑` / `↓`, molette (n'importe où), clic sur le rail ou sur l'étage du dessous | Haut / bas |
 | Choisir une tuile | `←` / `→`, ou passer la souris dessus | Gauche / droite |
 | Ouvrir la tuile, entrer dans un tiroir | `Entrée`, ou clic | A / Croix |

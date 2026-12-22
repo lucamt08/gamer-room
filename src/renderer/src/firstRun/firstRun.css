@@ -212,52 +212,22 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* --- Boutons --- */
+/* --- Boutons : des mots, avec le trait de la palette sous le principal (allure : theme/action-words.css) --- */
 .fr-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 16px;
-  margin-top: 8px;
+  gap: 40px;
+  margin-top: 14px;
 }
 .fr-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: clamp(52px, 5.9vh, 64px);
-  padding: 0 32px;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(var(--glass-rgb), 0.6);
-  color: var(--text);
-  font: inherit;
   font-size: clamp(17px, 1.95vh, 21px);
-  font-weight: 600;
-  text-shadow: none;
-  cursor: pointer;
-  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s, background 0.25s;
-}
-.fr-btn:hover,
-.fr-btn:focus-visible {
-  outline: none;
-  transform: scale(1.045);
-  background: rgba(var(--glass-rgb), 0.85);
-  box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px rgba(255, 255, 255, 0.8);
 }
 .fr-btn-main {
-  background: var(--accent);
-  border-color: transparent;
-  color: var(--bg);
-}
-.fr-btn-main:hover,
-.fr-btn-main:focus-visible {
-  background: var(--accent);
-  box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent), 0 0 46px rgba(var(--accent-rgb), 0.55);
+  font-size: clamp(20px, 2.3vh, 26px);
 }
 .fr-btn-big {
-  height: clamp(64px, 7.2vh, 78px);
-  padding: 0 46px;
-  font-size: clamp(20px, 2.3vh, 25px);
+  font-size: clamp(24px, 2.8vh, 32px);
 }
 
 /* --- L'accueil --- */
@@ -942,7 +912,7 @@ button.fr-store:focus-visible {
   grid-template-columns: repeat(auto-fill, minmax(clamp(110px, 8.4vw, 150px), 1fr));
   gap: 18px 16px;
   /* (assez de place autour pour le cadre de sélection, qui sinon serait coupé par le défilement) */
-  max-height: calc(100vh - 470px);
+  max-height: calc(100vh - 540px);
   min-height: 180px;
   margin: 0 -10px;
   padding: 10px;

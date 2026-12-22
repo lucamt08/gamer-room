@@ -47,12 +47,15 @@
   pointer-events: none;
 }
 
-/* Un voile léger sur les bords de l'écran : le regard va à la boîte et à ses infos */
+/* Un voile léger sur les bords de l'écran : le regard va à la boîte et à ses infos. Et une ombre douce derrière les infos :
+   ses mots et ses boutons n'ont plus de fond à eux, ils doivent se lire aussi sur une image claire. */
 .launch-stage-backdrop {
   position: absolute;
   inset: 0;
   pointer-events: auto;
-  background: radial-gradient(ellipse 80% 75% at 45% 48%, transparent 45%, rgba(var(--glass-rgb), 0.6) 100%);
+  background:
+    radial-gradient(ellipse 34% 38% at 60% 50%, rgba(var(--glass-rgb), 0.62), rgba(var(--glass-rgb), 0.42) 45%, transparent 100%),
+    radial-gradient(ellipse 80% 75% at 45% 48%, transparent 45%, rgba(var(--glass-rgb), 0.6) 100%);
   animation: launch-stage-veil 0.8s var(--ease-soft) backwards;
   transition: opacity 0.45s var(--ease-soft);
 }
@@ -125,9 +128,6 @@
 .launch-stage-panel > :nth-child(4) {
   animation-delay: 0.52s;
 }
-.launch-stage-panel > :nth-child(5) {
-  animation-delay: 0.58s;
-}
 
 /* B : les infos s'en vont TOUT DE SUITE et vite (0,16 s, en remontant un peu, d'où elles venaient), d'un seul bloc,
    AVANT que quoi que ce soit revienne à leur place : la boîte attend un instant (STAGE_OUT_HOLD, ShelfScene.ts), le
@@ -165,11 +165,10 @@
   display: inline-flex;
   align-items: center;
   gap: 9px;
-  font-size: clamp(11px, 1.35vh, 14px);
-  font-weight: 600;
-  letter-spacing: 0.26em;
-  text-transform: uppercase;
+  font-size: clamp(13px, 1.58vh, 26px);
+  font-weight: 500;
   color: var(--accent);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
 }
 .launch-stage-ready::before {
   content: '';
@@ -199,30 +198,11 @@
   overflow-wrap: anywhere;
 }
 
-/* Un trait de la couleur de la palette, qui se trace de gauche à droite */
-.launch-stage-rule {
-  width: min(26vw, 380px);
-  height: 2px;
-  border-radius: 2px;
-  background: linear-gradient(90deg, var(--accent), var(--accent-2) 45%, rgba(var(--accent-rgb), 0));
-  transform-origin: 0 50%;
-}
-.launch-stage-panel > .launch-stage-rule {
-  animation-name: launch-stage-draw;
-  animation-timing-function: var(--ease-soft);
-}
-@keyframes launch-stage-draw {
-  from {
-    opacity: 0;
-    transform: scaleX(0);
-  }
-}
-
 .launch-stage-facts {
   display: flex;
   flex-wrap: wrap;
   gap: 1.4vh 4.5vh;
-  margin: 0.4vh 0 0;
+  margin: 1.4vh 0 0;
 }
 .launch-stage-fact {
   display: flex;
@@ -242,56 +222,9 @@
   color: var(--text);
 }
 
-/* Les boutons : celui qui est choisi (manette, clavier, ou souris qui bouge dessus) s'allume */
+/* Les boutons (Jouer, Infos, Retour) : des mots, et un trait sous celui qui est choisi (theme/action-row.css) */
 .launch-stage-actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 1.5vh;
   margin-top: 2.6vh;
-}
-.launch-stage-play {
-  margin-right: 0;
-  font-size: 15px;
-}
-.launch-stage-play.is-focus {
-  transform: translateY(-2px) scale(1.04);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.3),
-    inset 0 -1.5px 0 rgba(255, 255, 255, 0.75),
-    0 0 0 2px rgba(var(--accent-rgb), 0.85),
-    0 0 48px rgba(var(--accent-rgb), 0.5);
-}
-.launch-stage-play.is-focus .play-btn-icon {
-  background: linear-gradient(135deg, var(--accent), var(--accent-2));
-}
-.launch-stage-btn {
-  padding: 13px 26px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 999px;
-  background: rgba(var(--glass-rgb), 0.38);
-  color: var(--text);
-  font: inherit;
-  font-size: 14px;
-  font-weight: 500;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  cursor: pointer;
-  transition:
-    transform 0.4s var(--floor-ease),
-    border-color 0.3s var(--ease-soft),
-    background 0.3s var(--ease-soft),
-    box-shadow 0.4s var(--ease-soft);
-}
-.launch-stage-btn.is-focus {
-  transform: translateY(-2px);
-  border-color: rgba(var(--accent-rgb), 0.85);
-  background: rgba(var(--accent-rgb), 0.18);
-  box-shadow: 0 0 30px rgba(var(--accent-rgb), 0.35);
-}
-.launch-stage-btn:active,
-.launch-stage-play:active {
-  transform: scale(0.96);
 }
 
 @media (prefers-reduced-motion: reduce) {

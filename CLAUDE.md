@@ -100,6 +100,10 @@ exposition dans `preload/index.ts` → utilisation via `window.api.xxx()`.
   fenêtres dans `theme/da-windows.css`, le reste dans `theme/da-surfaces.css` ; et celle de la DA principale (choisie
   dans la maquette `maquettes/da-originale/`) dans `theme/da-classic.css`, versions au choix en classes `dav-…`. Dessiné par le main
   (`highlight.ts`) : lire `homeStyle` et `palette` dans les réglages. `docs/fonctionnalites/da-cinema-et-pop.md`.
+- **Boutons de la DA principale** : un mot sans boîte et UN trait de la palette sous celui qui est choisi (`ActionRow.tsx`,
+  `PlayButton.tsx`, `theme/action-row.css` ; pages : `theme/action-words.css`). Sous le jeu : « Jouer » seulement. Jamais
+  de ligne grise, sauf la jauge d'un téléchargement. Une LIGNE dans un panneau s'allume sur place, ne grossit JAMAIS
+  (`theme/in-panel.css`). `docs/decisions/0055-…`.
 - **Toujours une solution générale** : l'appli tourne sur d'autres PC (dossiers différents). Ne jamais coder un chemin
   en dur : lire où sont les choses dans les fichiers / le registre du launcher, comme les modules de `pcGames/`.
 - Le hub couvre TOUT l'écran, tout le temps. Son plein écran est « fait maison » (`setHubFullscreen` / `isHubFullscreen`,

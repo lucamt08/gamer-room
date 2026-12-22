@@ -426,10 +426,6 @@ export const SCENARIOS = [
       await r.sleep(1_500)
       r.expect(!(await hub.eval(staged)), '« Retour » (Échap) n’a pas refermé l’avant-lancement')
       r.photo('carrousel-pendant-la-partie')
-      // (au clavier, le choix est resté sur le bouton « Reprendre le jeu » sous le jeu : Échap revient sur le carrousel.
-      //  À la manette, ce bouton ne compte pas : A est toujours « sur le carrousel ».)
-      await hub.key('Escape')
-      await r.sleep(300)
       r.step('Entrée sur le jeu en cours, dans le carrousel')
       await hub.key('Enter')
       await r.sleep(1_500)

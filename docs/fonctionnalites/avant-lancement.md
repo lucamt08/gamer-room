@@ -8,6 +8,8 @@ pendant une partie, Reprendre le jeu, Partie en cours, bouton PS, écran bloqué
 **Fichiers :**
 [LaunchStage.tsx](../../src/renderer/src/components/LaunchStage.tsx) ·
 [launchStage.css](../../src/renderer/src/components/launchStage.css) ·
+[ActionRow.tsx](../../src/renderer/src/components/ActionRow.tsx) ·
+[PlayButton.tsx](../../src/renderer/src/components/PlayButton.tsx) ·
 [stageRect.ts](../../src/renderer/src/shelf3d/stageRect.ts) ·
 [launchLayout.ts](../../src/renderer/src/launchLayout.ts) ·
 [ShelfScene.ts](../../src/renderer/src/shelf3d/ShelfScene.ts) ·
@@ -30,8 +32,8 @@ lancé par erreur.
     place libre, voir « L'ordre d'arrivée » plus bas ; dans une colonne de 30 % de l'écran : un nom long passe à la
     ligne) : d'où vient
     le jeu, « Prêt à jouer » (ou « À installer »), son nom, le **temps de jeu**, la **dernière partie**, la
-    **taille** (et « Pas installé » ou « Installation… 42 % »), puis trois boutons : **Jouer** (ou Installer),
-    **Infos**, **Retour**.
+    **taille** (« 33,6 Go sur 78,2 Go » pendant un téléchargement), puis trois boutons en texte seul, avec un trait
+    sous celui qui est choisi : **Jouer** (ou « Installer », « Installation 42 % »), **Infos**, **Retour**.
 - C'est l'**inverse des étages du hub** : eux arrivent par le bas (on descend), l'avant-lancement arrive par le haut
   (on monte vers le jeu).
 
@@ -139,7 +141,7 @@ Pendant une partie, deux choses le mettent dans l'état `launch` (`openStageInGa
   un double-clic sur le jeu l'ouvre, et son 2e clic, qui tombe sur « Jouer », « Retour » ou à côté, est ignoré.
 - **Le clic sur le jeu du centre ouvre l'avant-lancement**, comme `Entrée` (`confirmShelfGame`, `App.tsx`). Il ouvrait
   la grande fiche « Infos » : à la souris, on n'arrivait pas au même endroit qu'au clavier et à la manette (Isaac,
-  21/12/2026). La fiche reste à un clic : « Infos » sous le jeu, ou dans l'avant-lancement.
+  21/12/2026). La fiche reste à un clic : « Infos » dans l'avant-lancement.
 - **Lueur coupée net** (vu le 16/12/2026) : la zone de l'étagère (`.shelf-scroll`) coupait tout ce qui dépasse. La
   boîte décalée est plus grande et plus haute : sa lueur et son reflet étaient coupés par un trait droit, en haut et
   en bas. La coupe se fait maintenant avec un `clip-path`, qui **s'ouvre en douceur** pendant l'avant-lancement.
@@ -150,8 +152,9 @@ Pendant une partie, deux choses le mettent dans l'état `launch` (`openStageInGa
   il répond dès que le hub est à l'écran pendant la partie (`stageLive` dans `App.tsx`).
 - **Une seule fois** (vu le 20/12/2026) : refermé avec « Retour », l'avant-lancement ne revenait plus aux appuis
   suivants. Il est maintenant rouvert à chaque retour du hub (`openStageInGame`).
-- **Au clavier, après un hub rouvert en partie**, le choix est sur le bouton « Reprendre le jeu » sous le jeu : `Échap`
-  revient d'abord sur le carrousel. À la manette, ce bouton ne compte pas : A est toujours « sur le carrousel ».
+- **Texte lisible sur une image claire** : un voile sombre et doux est posé derrière les infos (`launchStage.css`),
+  seulement quand une image est derrière le carrousel. Le trait coloré qui était sous le nom du jeu a été retiré le
+  22/12/2026 : un trait de couleur veut maintenant dire « bouton choisi ».
 - Tant qu'il est ouvert, la manette et le clavier ne servent qu'à lui (pas de changement de jeu ni de bibliothèque).
   Il se referme tout seul si le jeu choisi disparaît ou change (bibliothèque mise à jour…) ou si une fenêtre s'ouvre
   (une fenêtre ouverte depuis la grande fiche, ex. « Modifier », ne le referme pas : il attend dessous).

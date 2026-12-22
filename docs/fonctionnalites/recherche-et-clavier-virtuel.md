@@ -32,8 +32,8 @@ Tout le hub s'utilise à la manette : le bandeau du haut (« haut » depuis l'é
 - **Dans les fenêtres** : la manette va à l'élément le plus proche dans la direction poussée (comme sur une
   console). A clique, coche une case ou ouvre le clavier virtuel sur un champ de texte. Gauche / droite changent
   une jauge ou une liste déroulante. LB / RB changent d'onglet dans les Paramètres. B ferme la fenêtre.
-- **Pendant une partie** (hub ouvert avec le bouton Xbox / PS), « Forcer la fermeture » est le dernier bouton sous
-  le jeu (droite après « Jaquette »).
+- **Pendant une partie** (hub ouvert avec le bouton Xbox / PS), « Forcer la fermeture » est dans le menu, à
+  l'étage « Jeu en cours » ([Les étages du hub](./etages-du-hub.md)).
 - **Rechercher** : bouton en haut, `Ctrl+F` au clavier, clic du stick gauche (**L3**) à la manette. Les résultats
   s'affichent pendant qu'on tape, le plus ressemblant en premier, dans toute la bibliothèque. A / Entrée = aller au
   jeu sur l'étagère ; `→` puis A sur ▶ = le lancer directement. Sans rien taper : les jeux joués récemment.

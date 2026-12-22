@@ -40,7 +40,7 @@ Tout se règle dans **Paramètres → Apparence** (seulement avec le style « Ga
 | **Derrière le carrousel** | **Image animée** (les images animées faites par la communauté de SteamGridDB ; un extrait de vidéo est écarté, l'image fixe reste) · **Bande-annonce** (Steam, sans le son, 3 s après s'être arrêté sur le jeu) · **Image du jeu** (sa grande image, fixe) · **Jaquette floutée** (marche pour tous les jeux) · **Fond animé** (la lampe à lave, les ondes… choisis dans « Fond animé », aux couleurs du jeu choisi) |
 
 - Hors du milieu, le carrousel est plus petit et laisse voir le fond. Les infos du jeu (son **logo** quand il en a
-  un, ses boutons Jouer / Infos / Modifier / Jaquette) se placent à côté.
+  un, son bouton « Jouer » et sa ligne d'infos) se placent à côté.
 - **En faisant défiler les jeux, rien ne clignote** : l'image du jeu **se met en retrait** (elle s'assombrit), et
   celle du nouveau jeu n'arrive qu'une fois qu'on s'est arrêté dessus, en fondu. C'est vrai pour tous les choix avec
   une image, sans réglage. Le **fond animé**, lui, reste tel quel (pas de retrait) : seules ses couleurs glissent
