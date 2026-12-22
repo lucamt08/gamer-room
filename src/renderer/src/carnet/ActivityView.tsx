@@ -4,6 +4,8 @@
 // La plus belle récompense d'un conseil (un ami qui le suit) est mise en avant.
 import { useEffect, useRef } from 'react'
 import { reactionLabel, type ActivityItem } from '@shared/carnet'
+import { t } from '@shared/i18n'
+import { rich } from '../i18n/rich'
 import type { CarnetBook } from './useCarnetBook'
 import Cover from './Cover'
 import Face from './Face'
@@ -16,21 +18,23 @@ function ActivityText({ item }: { item: ActivityItem }) {
   const game = <strong>{item.gameName}</strong>
   switch (item.kind) {
     case 'clip':
-      return <>aime ton clip{item.caption ? <> « {item.caption} »</> : <> de {game}</>}</>
-    case 'react':
-      return (
-        <>
-          a réagi <span className="ck-said">« {reactionLabel(item.r ?? '')} »</span> à ton {item.caption !== undefined ? 'clip' : 'avis'} sur {game}
-        </>
+      return item.caption ? <>{t('aime ton clip « {legende} »', { legende: item.caption })}</> : <>{rich('aime ton clip de {game}', { game })}</>
+    case 'react': {
+      const reaction = <span className="ck-said">{t('« {texte} »', { texte: reactionLabel(item.r ?? '') })}</span>
+      return item.caption !== undefined ? (
+        <>{rich('a réagi {reaction} à ton clip sur {game}', { reaction, game })}</>
+      ) : (
+        <>{rich('a réagi {reaction} à ton avis sur {game}', { reaction, game })}</>
       )
+    }
     case 'followed':
-      return <>a suivi ton conseil et a commencé {game}</>
+      return <>{rich('a suivi ton conseil et a commencé {game}', { game })}</>
     case 'pile':
-      return <>a mis {game} dans sa pile, sur ton conseil</>
+      return <>{rich('a mis {game} dans sa pile, sur ton conseil', { game })}</>
     case 'thanks':
-      return <>te dit merci pour ton conseil : {game}</>
+      return <>{rich('te dit merci pour ton conseil : {game}', { game })}</>
     default:
-      return <>aime ton avis sur {game}</>
+      return <>{rich('aime ton avis sur {game}', { game })}</>
   }
 }
 
@@ -68,21 +72,21 @@ export default function ActivityView({ book }: { book: CarnetBook }) {
   return (
     <div className="ck-scroll">
       <div className="ck-page ck-page-narrow">
-        <h2 className="ck-page-title">Activité</h2>
+        <h2 className="ck-page-title">{t('Activité')}</h2>
         {list.length === 0 && (
           <p className="ck-hint">
-            Rien pour l'instant. Quand un ami aimera ton avis, réagira à ton clip ou suivra un de tes conseils, ce sera écrit ici.
+            {t("Rien pour l'instant. Quand un ami aimera ton avis, réagira à ton clip ou suivra un de tes conseils, ce sera écrit ici.")}
           </p>
         )}
         {fresh.length > 0 && (
           <>
-            <h4 className="ck-group-title">Nouveau</h4>
+            <h4 className="ck-group-title">{t('Nouveau')}</h4>
             {fresh.map(line)}
           </>
         )}
         {older.length > 0 && (
           <>
-            {fresh.length > 0 && <h4 className="ck-group-title">Plus tôt</h4>}
+            {fresh.length > 0 && <h4 className="ck-group-title">{t('Plus tôt')}</h4>}
             {older.map((item, index) => line(item, fresh.length + index))}
           </>
         )}

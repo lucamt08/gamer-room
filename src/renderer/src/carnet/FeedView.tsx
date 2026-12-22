@@ -12,6 +12,7 @@
 // (il est alors lu sur les relais, même quand leur PC est éteint).
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { carnetKey, type CarnetState } from '@shared/carnet'
+import { t } from '@shared/i18n'
 import type { Game } from '@shared/types'
 import type { CarnetBook } from './useCarnetBook'
 import { buildFeed, friendHasNews, publicItem } from './feed'
@@ -58,12 +59,12 @@ function Everyone({ book }: { book: CarnetBook }) {
   return (
     <>
       {!state.public && <PublicInvite book={book} />}
-      {load === 'loading' && items.length === 0 && <p className="ck-hint">Lecture des avis de tout le monde…</p>}
-      {load === 'offline' && <p className="ck-hint">Les relais ne répondent pas : vérifie ta connexion à Internet.</p>}
+      {load === 'loading' && items.length === 0 && <p className="ck-hint">{t('Lecture des avis de tout le monde…')}</p>}
+      {load === 'offline' && <p className="ck-hint">{t('Les relais ne répondent pas : vérifie ta connexion à Internet.')}</p>}
       {load === 'done' && items.length === 0 && (
         <div className="ck-empty">
-          <p className="ck-empty-title">Personne pour l'instant</p>
-          <p>Aucun autre joueur n'a encore publié d'avis public. Rends ton carnet public : ce sont tes avis qu'ils verront en premier.</p>
+          <p className="ck-empty-title">{t("Personne pour l'instant")}</p>
+          <p>{t("Aucun autre joueur n'a encore publié d'avis public. Rends ton carnet public : ce sont tes avis qu'ils verront en premier.")}</p>
         </div>
       )}
       {items.map((item) => (
@@ -101,10 +102,10 @@ export default function FeedView({ book }: { book: CarnetBook }) {
         <div className="ck-feed-col" data-nav-zone>
           <div className="ck-tabs ck-feed-tabs">
             <button type="button" className={`ck-tab${everyone ? '' : ' is-on'}`} aria-pressed={!everyone} onClick={() => book.setFeedSource('friends')}>
-              Amis
+              {t('Amis')}
             </button>
             <button type="button" className={`ck-tab${everyone ? ' is-on' : ''}`} aria-pressed={everyone} onClick={() => book.setFeedSource('everyone')}>
-              Tout le monde
+              {t('Tout le monde')}
             </button>
           </div>
 
@@ -133,30 +134,28 @@ export default function FeedView({ book }: { book: CarnetBook }) {
             <div className="ck-empty">
               {book.okFriends.length === 0 ? (
                 <>
-                  <p className="ck-empty-title">Pas encore d'amis ici</p>
+                  <p className="ck-empty-title">{t("Pas encore d'amis ici")}</p>
                   <p>
-                    Ajoute un ami (en haut du hub : Amis → Partie vocale → « Ajouter un ami ») : tu verras ses notes, ses avis et ses
-                    clips ici, et lui les tiens. En attendant, regarde ce que pensent les autres joueurs.
+                    {t('Ajoute un ami (en haut du hub : Amis → Partie vocale → « Ajouter un ami ») : tu verras ses notes, ses avis et ses clips ici, et lui les tiens. En attendant, regarde ce que pensent les autres joueurs.')}
                   </p>
                 </>
               ) : (
                 <>
-                  <p className="ck-empty-title">Rien de neuf pour l'instant</p>
+                  <p className="ck-empty-title">{t("Rien de neuf pour l'instant")}</p>
                   <p>
-                    Les notes et les avis de tes amis arriveront ici : tout de suite si leur carnet est public, sinon dès que vous aurez Gamer Room
-                    ouverte en même temps.
+                    {t('Les notes et les avis de tes amis arriveront ici : tout de suite si leur carnet est public, sinon dès que vous aurez Gamer Room ouverte en même temps.')}
                   </p>
                 </>
               )}
               <button type="button" className="ck-btn-soft ck-empty-btn" onClick={() => book.setFeedSource('everyone')}>
-                Voir les avis de tout le monde
+                {t('Voir les avis de tout le monde')}
               </button>
             </div>
           )}
 
           {!everyone && items.map((item, index) => (
             <Fragment key={item.id}>
-              {index === firstOld && index > 0 && <div className="ck-caught-up">Tu es à jour</div>}
+              {index === firstOld && index > 0 && <div className="ck-caught-up">{t('Tu es à jour')}</div>}
               <Post book={book} item={item} />
             </Fragment>
           ))}
@@ -166,7 +165,7 @@ export default function FeedView({ book }: { book: CarnetBook }) {
       <aside className="ck-aside" data-nav-zone>
         {rateList.length > 0 && (
           <section>
-            <h4 className="ck-section-title">Tu en as pensé quoi ?</h4>
+            <h4 className="ck-section-title">{t('Tu en as pensé quoi ?')}</h4>
             {rateList.map((game) => {
               const ref = refFromGame(game)
               const done = ratedNow.get(ref.key)
@@ -179,20 +178,20 @@ export default function FeedView({ book }: { book: CarnetBook }) {
                     <div className="ck-name">{game.name}</div>
                     <div className="ck-sub">
                       {hours ? `${hours} · ` : ''}
-                      joué {relativeDay(Date.parse(game.lastPlayedAt!))}
+                      {t('joué {quand}', { quand: relativeDay(Date.parse(game.lastPlayedAt!)) })}
                     </div>
                     {done ? (
                       <div className="ck-done">
                         <Stars rating={done} size={20} />
                         <button type="button" className="ck-link" onClick={() => book.openModal({ kind: 'compose', game: ref })}>
-                          {entry?.review ? 'Ton avis' : 'Écrire un avis'}
+                          {entry?.review ? t('Ton avis') : t('Écrire un avis')}
                         </button>
                       </div>
                     ) : (
                       <StarPicker
                         value={pending.get(ref.key) ?? null}
                         size={30}
-                        label={`Ta note pour ${game.name}`}
+                        label={t('Ta note pour {name}', { name: game.name })}
                         onChange={(rating) => setPending((map) => new Map(map).set(ref.key, rating ?? 0))}
                         onSettle={(rating) => {
                           if (!rating) return
@@ -212,10 +211,10 @@ export default function FeedView({ book }: { book: CarnetBook }) {
 
         {drafts.length > 0 && (
           <section>
-            <h4 className="ck-section-title">Tes nouveaux clips</h4>
+            <h4 className="ck-section-title">{t('Tes nouveaux clips')}</h4>
             <div className="ck-drafts">
               {drafts.map((clip) => (
-                <button key={clip.id} type="button" className="ck-clip is-small" onClick={() => book.openClip(clip)} aria-label={`Voir ton clip de ${clip.name}`}>
+                <button key={clip.id} type="button" className="ck-clip is-small" onClick={() => book.openClip(clip)} aria-label={t('Voir ton clip de {name}', { name: clip.name })}>
                   {clip.poster ? <img src={clip.poster} alt="" draggable={false} loading="lazy" /> : <span className="ck-clip-empty" />}
                   <span className="ck-play">
                     <Icon name="play" />
@@ -228,7 +227,7 @@ export default function FeedView({ book }: { book: CarnetBook }) {
 
         {book.okFriends.length > 0 && (
           <section>
-            <h4 className="ck-section-title">Amis</h4>
+            <h4 className="ck-section-title">{t('Amis')}</h4>
             {book.okFriends.map((friend) => {
               const playing = friendCover(friend, book.games)
               return (
@@ -236,7 +235,7 @@ export default function FeedView({ book }: { book: CarnetBook }) {
                   <Face person={book.personOf(friend.id)} showOnline />
                   <span className="ck-name">{friend.name}</span>
                   {friend.playing && (
-                    <span className="ck-playing" title={`Joue à ${friend.playing}`}>
+                    <span className="ck-playing" title={t('Joue à {playing}', { playing: friend.playing })}>
                       {playing ? <Cover cover={playing} name={friend.playing} /> : <span className="ck-playing-name">{friend.playing}</span>}
                     </span>
                   )}

@@ -40,7 +40,7 @@ quoi appuyer : Choisir, Valider, Retour (B ou Échap recule d'un écran).
 
 | Écran | Ce qu'on y fait |
 | --- | --- |
-| **Accueil** | « Gamer Room », une phrase, et A / Entrée pour commencer. Tout l'écran est un bouton |
+| **Accueil** | « Gamer Room », une phrase, et A / Entrée pour commencer. Presque tout l'écran est un bouton ; dessous, un globe et « Language » pour changer de [langue](./langues.md) (Gamer Room a pris celle de Windows) |
 | **Compte** | Créer son [compte Gamer Room](./compte-gamer-room.md), retrouver le sien, ou « Plus tard ». La carte du profil se remplit à droite |
 | **Ton PC** | L'écran (nom, taille, Hz), la carte graphique (et le mouvement du fond : normal, lent, fixe), le processeur et la mémoire, la manette (et « le bouton Xbox / PS / Home ouvre Gamer Room »), la sortie du son |
 | **Magasins** | Les launchers trouvés (Steam, Epic, Battle.net, Riot), avec combien de jeux on y a vus. Un clic ouvre le launcher dans le [panneau](./panneau-des-fenetres.md) pour s'y connecter. En dessous : Spotify et Apple Music |

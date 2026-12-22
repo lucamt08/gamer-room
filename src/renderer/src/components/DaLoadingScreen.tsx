@@ -11,6 +11,7 @@
 //    (la même image que sur l'accueil : PopCover.tsx).
 // Les textes et les boutons sont ceux de LoadingScreen.tsx (phaseText) : mêmes étapes, mêmes mots.
 import type { Game, RunningState } from '@shared/types'
+import { t } from '@shared/i18n'
 import type { Look } from '../theme/look'
 import CinemaDust from '../cinema/CinemaDust'
 import LaunchBackdrop from './LaunchBackdrop'
@@ -99,12 +100,12 @@ export default function DaLoadingScreen({
                   className={`btn ${waiting === 'launcher' ? 'btn-primary loading-attention' : 'btn-ghost'}`}
                   onClick={() => window.api.showLauncher()}
                 >
-                  {waiting === 'launcher' && <ControlKey pad="face-down" keyName="Entrée" />}
-                  Afficher le launcher
+                  {waiting === 'launcher' && <ControlKey pad="face-down" keyName={t('Entrée')} />}
+                  {t('Afficher le launcher')}
                 </button>
               )}
               <button className="btn btn-ghost" onClick={onCancel}>
-                Annuler
+                {t('Annuler')}
               </button>
             </div>
           )}

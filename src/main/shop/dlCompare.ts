@@ -21,7 +21,7 @@
 import type { ShopGame, ShopOffer } from '@shared/types'
 import { gameKey } from '@shared/duplicates'
 import { getJson, getText } from '../httpJson'
-import { playerCountry } from '../appLanguage'
+import { appLanguage, playerCountry } from '../appLanguage'
 import { findSteamAppIdByName } from '../steamStore'
 import { storeItems, toNewsGame } from '../news/steamNews'
 import { convertPrice, formatPrice, playerCurrency } from './shopMoney'
@@ -224,7 +224,7 @@ const MIN_SAVING = 10
 /** Demandes à DLCompare en même temps (pas plus : on reste un visiteur poli) */
 const PARALLEL = 4
 const DEALS_KEEP_FOR = 3 * 60 * 60_000 // 3 h
-let deals: { at: number; games: ShopGame[] } | null = null
+let deals: { at: number; language: string; games: ShopGame[] } | null = null
 
 /** Les entités HTML courantes d'un nom (« Baldur&#039;s Gate 3 » → « Baldur's Gate 3 »). */
 function decodeHtml(text: string): string {
@@ -280,7 +280,8 @@ async function eachLimited<T, R>(items: T[], task: (item: T) => Promise<R>): Pro
  * 10 % de moins que le jeu sur Steam. La carte montre ce prix, le site, et le prix Steam barré. Gardée 3 h.
  */
 export async function dlCompareKeyDeals(): Promise<ShopGame[]> {
-  if (deals && Date.now() - deals.at < DEALS_KEEP_FOR) return deals.games
+  const language = appLanguage()
+  if (deals && deals.language === language && Date.now() - deals.at < DEALS_KEEP_FOR) return deals.games
   const popular = await popularPcGames()
   const found = await eachLimited(popular, async (game) => {
     const [offers, appId] = await Promise.all([offersForGame(game.id), findSteamAppIdByName(game.name)])
@@ -311,6 +312,6 @@ export async function dlCompareKeyDeals(): Promise<ShopGame[]> {
   }
   games.sort((a, b) => b.discountPercent - a.discountPercent)
   const list = games.slice(0, DEALS_SIZE)
-  if (list.length) deals = { at: Date.now(), games: list }
+  if (list.length) deals = { at: Date.now(), language, games: list }
   return list
 }

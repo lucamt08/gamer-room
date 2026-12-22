@@ -15,7 +15,8 @@ import { fillMissingCovers } from './coverCatchUp'
 import type { Game } from '@shared/types'
 import { createHub, onHubClosed, sendToHub, showHub, showHubFullscreen } from './hub'
 import { createCurtain, sendToCurtain } from './curtain'
-import { applyBackgroundMode, isBackgroundMode, startedHidden } from './background'
+import { applyBackgroundMode, isBackgroundMode, refreshTray, startedHidden } from './background'
+import { applyLanguage, onLanguageChange, registerLanguageIpc } from './appLanguage'
 import { savePlaytimeNow, startPlaytimeTracker } from './playtimeTracker'
 import { startSaves } from './saves/saves'
 import { startSteamInstallWatcher } from './steamInstalls'
@@ -65,7 +66,12 @@ app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion')
 // Gamer Room relancée (raccourci, menu Démarrer…) alors qu'elle tourne déjà : on ouvre le hub
 app.on('second-instance', () => showHub())
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
+  // La langue avant tout le reste : la moindre fenêtre (ou le menu près de l'horloge) est déjà dans la bonne
+  registerLanguageIpc()
+  await applyLanguage()
+  onLanguageChange(refreshTray)
+
   handleCoverProtocol()
 
   registerIpcHandlers()

@@ -3,7 +3,9 @@
 // Voir shared/libraries.ts pour la liste et ce que contient chacune.
 import { useEffect, useMemo, useState } from 'react'
 import type { Game } from '@shared/types'
+import { t, tn } from '@shared/i18n'
 import { LIBRARIES } from '@shared/libraries'
+import { rich } from '../i18n/rich'
 
 interface Props {
   /** Identifiants des bibliothèques cochées, dans l'ordre des onglets. */
@@ -41,9 +43,10 @@ export default function LibrarySettings({ enabled, onChange }: Props) {
   return (
     <>
       <p className="hint">
-        Les bibliothèques cochées apparaissent en onglets au-dessus de l'étagère. Change de bibliothèque avec{' '}
-        les deux petits boutons du dessus de la manette (devant les gâchettes), <kbd>Tab</kbd> / <kbd>Maj+Tab</kbd> au
-        clavier, ou en cliquant sur son nom. Une bibliothèque vide n'est pas affichée.
+        {rich("Les bibliothèques cochées apparaissent en onglets au-dessus de l'étagère. Change de bibliothèque avec les deux petits boutons du dessus de la manette (devant les gâchettes), {suivante} / {precedente} au clavier, ou en cliquant sur son nom. Une bibliothèque vide n'est pas affichée.", {
+          suivante: <kbd>{t('Tab')}</kbd>,
+          precedente: <kbd>{t('Maj+Tab')}</kbd>
+        })}
       </p>
       <ul className="library-list">
         {ordered.map((def) => {
@@ -55,7 +58,7 @@ export default function LibrarySettings({ enabled, onChange }: Props) {
               <label className="checkbox" title={def.description}>
                 <input type="checkbox" checked={on} onChange={() => toggle(def.id)} />
                 <span>
-                  {def.label} <span className="hint">· {count} jeu{count > 1 ? 'x' : ''}</span>
+                  {def.label} <span className="hint">· {tn(count, '{n} jeu', '{n} jeux')}</span>
                   <span className="hint library-desc">{def.description}</span>
                 </span>
               </label>
@@ -66,7 +69,7 @@ export default function LibrarySettings({ enabled, onChange }: Props) {
                     className="btn btn-ghost"
                     onClick={() => move(def.id, -1)}
                     disabled={position === 0}
-                    title="Monter (onglet plus à gauche)"
+                    title={t('Monter (onglet plus à gauche)')}
                   >
                     ↑
                   </button>
@@ -75,7 +78,7 @@ export default function LibrarySettings({ enabled, onChange }: Props) {
                     className="btn btn-ghost"
                     onClick={() => move(def.id, 1)}
                     disabled={position === checked.length - 1}
-                    title="Descendre (onglet plus à droite)"
+                    title={t('Descendre (onglet plus à droite)')}
                   >
                     ↓
                   </button>

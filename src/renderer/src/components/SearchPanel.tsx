@@ -9,6 +9,7 @@
 // Sans rien taper : les jeux joués récemment.
 import { forwardRef, useEffect, useMemo, useRef, useState } from 'react'
 import type { Game } from '@shared/types'
+import { t, tn } from '@shared/i18n'
 import { groupDuplicates, originLabel } from '@shared/duplicates'
 import { fuzzySearch } from '@shared/fuzzySearch'
 import Modal from './Modal'
@@ -63,25 +64,26 @@ const SearchPanel = forwardRef<HTMLDivElement, Props>(function SearchPanel(
   }, [])
 
   let status: string
-  if (!typed) status = recent.length > 0 ? 'Joués récemment' : 'Tape le nom d’un jeu, même approximatif.'
-  else if (results.length === 0) status = `Aucun jeu ne ressemble à « ${query.trim()} ».`
-  else status = `${results.length} jeu${results.length > 1 ? 'x' : ''} trouvé${results.length > 1 ? 's' : ''}`
+  if (!typed) status = recent.length > 0 ? t('Joués récemment') : t('Tape le nom d’un jeu, même approximatif.')
+  else if (results.length === 0) status = t('Aucun jeu ne ressemble à « {query} ».', { query: query.trim() })
+  else status = tn(results.length, '{n} jeu trouvé', '{n} jeux trouvés')
 
   return (
-    <Modal title="Rechercher un jeu" onClose={onClose} ref={ref} className="search-modal">
+    <Modal title={t('Rechercher un jeu')} onClose={onClose} ref={ref} className="search-modal">
       <input
         ref={inputRef}
         className="search-input"
         type="search"
-        placeholder="Nom du jeu…"
+        placeholder={t('Nom du jeu…')}
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         // Entrée au vrai clavier : le premier résultat
         onKeyDown={(e) => {
-          if (e.key === 'Enter' && results[0]) onPick(results[0])
+          // (isComposing : en japonais ou en chinois, Entrée choisit d'abord les caractères)
+          if (e.key === 'Enter' && !e.nativeEvent.isComposing && results[0]) onPick(results[0])
         }}
         data-vk-next
-        data-vk-label="Rechercher un jeu"
+        data-vk-label={t('Rechercher un jeu')}
         autoComplete="off"
         spellCheck={false}
       />
@@ -98,7 +100,7 @@ const SearchPanel = forwardRef<HTMLDivElement, Props>(function SearchPanel(
               <span className="search-name">{game.name}</span>
               <span className="hint">
                 {originLabel(game)}
-                {game.installed === false && ' · non installé'}
+                {game.installed === false && ` · ${t('non installé')}`}
               </span>
             </button>
             <button
@@ -106,8 +108,8 @@ const SearchPanel = forwardRef<HTMLDivElement, Props>(function SearchPanel(
               className="btn search-play"
               onClick={() => onPlay(game)}
               disabled={running}
-              title={game.installed === false ? 'Installer' : 'Jouer'}
-              aria-label={`${game.installed === false ? 'Installer' : 'Jouer à'} ${game.name}`}
+              title={game.installed === false ? t('Installer') : t('Jouer')}
+              aria-label={`${game.installed === false ? t('Installer') : t('Jouer à')} ${game.name}`}
             >
               {game.installed === false ? <InstallIcon /> : <PlayIcon />}
             </button>
@@ -118,9 +120,9 @@ const SearchPanel = forwardRef<HTMLDivElement, Props>(function SearchPanel(
         placement="inline"
         className="search-help"
         hints={[
-          { pad: 'face-down', keys: ['Entrée'], label: 'Aller au jeu' },
-          { pad: 'dpad-right', keys: ['→'], label: 'Puis valider : jouer' },
-          { pad: 'face-right', keys: ['Échap'], label: 'Fermer' }
+          { pad: 'face-down', keys: [t('Entrée')], label: t('Aller au jeu') },
+          { pad: 'dpad-right', keys: ['→'], label: t('Puis valider : jouer') },
+          { pad: 'face-right', keys: [t('Échap')], label: t('Fermer') }
         ]}
       />
     </Modal>

@@ -284,6 +284,37 @@
   }
 }
 
+/* La langue : un petit bouton sous l'accueil, puis la liste (components/LanguageSettings.tsx) */
+.fr-welcome-page {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.fr-welcome-language {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+.fr-welcome-language .tile-icon {
+  color: var(--accent);
+}
+.fr-welcome-language [lang='en'] {
+  color: var(--muted);
+}
+.fr-language {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 26px;
+  width: min(820px, 84vw);
+  padding: 30px 0;
+}
+.fr-language .language-settings {
+  width: 100%;
+  text-shadow: none;
+}
+
 /* --- Compte : les deux grandes cartes du choix --- */
 .fr-choice {
   display: flex;

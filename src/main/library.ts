@@ -6,6 +6,7 @@ import { existsSync, rmSync } from 'node:fs'
 import { basename, dirname, extname } from 'node:path'
 import { shell } from 'electron'
 import type { Game, GamePatch, SteamGameEntry } from '@shared/types'
+import { t } from '@shared/i18n'
 import { readJson, writeJson } from './jsonStore'
 import { coverPath } from './covers'
 import { readExeInfo } from './exeInfo'
@@ -59,7 +60,7 @@ export function guessName(path: string): string {
 export function addGameFromPath(path: string): Game {
   const ext = extname(path).toLowerCase()
   if (ext !== '.exe' && ext !== '.lnk') {
-    throw new Error('Seuls les fichiers .exe et les raccourcis .lnk sont acceptés.')
+    throw new Error(t('Seuls les fichiers .exe et les raccourcis .lnk sont acceptés.'))
   }
 
   let exePath = path
@@ -71,7 +72,7 @@ export function addGameFromPath(path: string): Game {
   const shortcut = resolveShortcut(path)
   if (shortcut) {
     if (!shortcut.target || extname(shortcut.target).toLowerCase() !== '.exe') {
-      throw new Error("Ce raccourci ne pointe pas vers un .exe (c'est peut-être un lien web ou Steam).")
+      throw new Error(t("Ce raccourci ne pointe pas vers un .exe (c'est peut-être un lien web ou Steam)."))
     }
     exePath = shortcut.target
     args = shortcut.args
@@ -79,7 +80,7 @@ export function addGameFromPath(path: string): Game {
   }
 
   if (!existsSync(exePath)) {
-    throw new Error(`Fichier introuvable : ${exePath}`)
+    throw new Error(t('Fichier introuvable : {file}', { file: exePath }))
   }
 
   const info = readExeInfo(exePath)
@@ -173,7 +174,7 @@ export function insertGame(fields: Omit<Game, 'id' | 'addedAt'>): Game {
 /** Modifie un jeu (nom, arguments, option plein écran) et renvoie la version à jour. */
 export function updateGame(id: string, patch: GamePatch | Partial<Game>): Game {
   const game = getGame(id)
-  if (!game) throw new Error('Jeu introuvable.')
+  if (!game) throw new Error(t('Jeu introuvable.'))
   Object.assign(game, patch)
   save()
   return game

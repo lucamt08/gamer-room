@@ -64,7 +64,7 @@ src/main/          Processus principal (Node). Un fichier = une responsabilité.
                      d'orchestre (clips.ts), fichiers rangés sur le PC (clipStore.ts)
 src/preload/       contextBridge → window.api (fonctions IPC explicites uniquement)
 src/renderer/      Interface React : App.tsx, components/, input/ (clavier + manette), shelf3d/ (étagère three.js), floors/ (le hub en croix : étages sous le carrousel, bandeau en haut), pages/ (Carnet ← Jeux → Magasin : pages en plein écran, aux gâchettes), firstRun/ (premier démarrage), carnet/ (le carnet, son fil, les clips), clips/ (l'enregistreur de la fenêtre cachée), lava/ (fond animé au choix : lampe à lave, bulles, ondes, encre, aurore, cosmos, lucioles, pénombre), theme/ (palettes)
-src/shared/        Types et règles communs au main et à l'interface (types.ts, ipc.ts, launch.ts, libraries.ts…)
+src/shared/        Types et règles communs au main et à l'interface (types.ts, ipc.ts, launch.ts, libraries.ts… ; i18n/ : langues)
 server/jaquettes/  Serveur des jaquettes (Worker Cloudflare, PAS dans l'installateur : mis en ligne à part,
                    docs/fonctionnalites/serveur-des-jaquettes.md) ; son adresse : shared/artServer.ts
 server/comptes/    Serveur des comptes (Worker + base D1, PAS dans l'installateur) ; son adresse : shared/accountServer.ts
@@ -81,6 +81,12 @@ exposition dans `preload/index.ts` → utilisation via `window.api.xxx()`.
 ## Conventions
 
 - **Commentaires et textes de l'interface en français.** Noms de variables/fonctions en anglais.
+- **Tout texte affiché passe par `t('…')`** (`shared/i18n`, `docs/fonctionnalites/langues.md`, `docs/decisions/0062-…`), dans
+  l'interface ET le main : le français du code est la clé, les 11 autres langues sont dans `shared/i18n/locales/`.
+  Nouveau texte ou texte changé = ses 11 traductions, puis `npm run langues` (0 oubli). Phrase entière avec ses
+  `{valeurs}`, jamais de morceaux collés ; constante en haut d'un fichier → `get` ; `useLanguage()` dans la liste d'un
+  `useMemo` / `useEffect` qui prépare des textes ; jamais un texte traduit comme clé React ni dans une comparaison.
+  « Language » + globe toujours visibles et jamais traduits. Dossiers des sauvegardes et journal : en français.
 - **Petits fichiers**, une responsabilité chacun, bien commentés (un débutant doit pouvoir lire le code).
 - Sécurité Electron : `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`. Ne jamais exposer
   `ipcRenderer` ou Node directement à l'interface.
@@ -201,6 +207,7 @@ Chaque bug trouvé en testant devient un ticket (issue) sur GitHub, pour le corr
 | `npm install` | Installe les dépendances (le `postinstall` télécharge Electron) |
 | `npm run dev` | Lance l'appli en développement (`npm.cmd run dev` si PowerShell bloque les scripts) |
 | `npm run typecheck` | Vérification TypeScript — à lancer avant chaque commit |
+| `npm run langues` | Vérifie que tout est traduit dans les 12 langues — à lancer avant chaque commit |
 | `npm run build` | Compile dans `out/` |
 | `npm run dist` | Crée l'installateur local dans `release/` (sans publier) |
 | `npm run docs` | Ouvre le site de la documentation (`docs/`, VitePress) sur http://localhost:5199 ; `/doc` dans Claude Code |
@@ -222,7 +229,7 @@ Publier une version (`main` est protégée, PR obligatoire) : sur une branche, `
    uniquement dans celui du serveur des comptes. Vérifier `git status` / `git diff --staged` avant chaque commit.
 2. **Ne jamais travailler directement sur `main`** (elle est protégée : un push direct est refusé). Créer une branche (`git checkout -b nom-de-la-tache`),
    commiter dessus, pousser, puis ouvrir une Pull Request (`gh pr create`).
-3. **Tester avant de commiter** : `npm run typecheck` + vérifier dans `npm run dev` que la fonctionnalité marche.
+3. **Tester avant de commiter** : `npm run typecheck` + `npm run langues` + vérifier dans `npm run dev` que la fonctionnalité marche.
 4. Demander confirmation avant toute action irréversible ou visible par l'autre (push, merge, tag, release, suppression).
 5. Messages de commit en français, courts et clairs (« Ajoute… », « Corrige… »).
 6. **Robot testeur** (`scripts/robot/`, `docs/robot-testeur.md`) : il prend TOUT l'écran et dure de 1 à 12 min.

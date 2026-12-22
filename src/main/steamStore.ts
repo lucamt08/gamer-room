@@ -142,15 +142,23 @@ export async function findSteamAppIdByName(name: string): Promise<number | null 
   const cached = readCache<{ checkedAt: number; appId: number | null }>(cacheName)
   if (cached && Date.now() - cached.checkedAt < KEEP_FOR) return cached.appId
 
-  // Steam ne répond à la recherche qu'avec un pays (celui de Windows, voir playerCountry)
-  const result = (await getJson(
-    `https://store.steampowered.com/api/storesearch/?term=${encodeURIComponent(name)}&l=${steamLanguage()}&cc=${playerCountry()}`
-  )) as {
-    items?: { id?: unknown; name?: unknown; type?: unknown }[]
-  } | null
-  if (!result) return cached ? cached.appId : undefined
-  const match = result.items?.find((item) => item.type === 'app' && typeof item.name === 'string' && gameKey(item.name) === key)
-  const appId = match && Number(match.id) > 0 ? Number(match.id) : null
+  // Dans la langue du joueur, puis en anglais : Steam traduit le nom de certains jeux (« Les Sims 4 », et presque
+  // tous en chinois), alors que les autres magasins gardent le nom d'origine.
+  let appId: number | null = null
+  for (const spoken of new Set([steamLanguage(), 'english'])) {
+    // Steam ne répond à la recherche qu'avec un pays (celui de Windows, voir playerCountry)
+    const result = (await getJson(
+      `https://store.steampowered.com/api/storesearch/?term=${encodeURIComponent(name)}&l=${spoken}&cc=${playerCountry()}`
+    )) as {
+      items?: { id?: unknown; name?: unknown; type?: unknown }[]
+    } | null
+    if (!result) return cached ? cached.appId : undefined
+    const match = result.items?.find((item) => item.type === 'app' && typeof item.name === 'string' && gameKey(item.name) === key)
+    if (match && Number(match.id) > 0) {
+      appId = Number(match.id)
+      break
+    }
+  }
   writeCache(cacheName, { checkedAt: Date.now(), appId })
   return appId
 }

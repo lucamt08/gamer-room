@@ -396,6 +396,9 @@ Un nouveau bouton d'action : le mettre dans un `ActionRow` (et `PlayButton` pour
   au démarrage, pas seulement quand le focus change : une fenêtre qui a déjà le focus au lancement ne reçoit aucun
   événement, et la lave restait figée. Elle continue encore 3 s après la perte du focus (`LAVA_GRACE_MS`) : au
   clic sur « Installer », Steam prend le focus et la lave se figeait pile pendant l'ouverture du panneau.
+- **Unbounded et Outfit n'ont pas toutes les lettres** : en polonais, turc, russe, japonais et chinois, une autre police
+  prend le relais pour toute la langue ([fonts-by-language.css](../../src/renderer/src/theme/fonts-by-language.css),
+  [Les langues](./langues.md)).
 
 ## Pour aller plus loin
 

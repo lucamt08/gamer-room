@@ -14,6 +14,7 @@ import { parseVault, sealContent, unsealContent } from './accountCrypto'
 import { announceAccountStatus } from './accountStatus'
 import { clearSession, getSession, loadSession, saveSession } from './accountStore'
 import { contentHash, currentContent, mergedFriends, parseContent } from './vaultContent'
+import { t } from '@shared/i18n'
 
 const PUSH_DELAY_MS = 5_000
 const RETRY_MS = 2 * 60_000
@@ -73,7 +74,7 @@ async function syncInQueue(): Promise<void> {
     await pushToServer()
   } catch (error) {
     if (error instanceof AccountServerError && error.status === 401) {
-      clearSession('Ce PC a été déconnecté de ton compte (mot de passe changé, ou connexion trop ancienne) : reconnecte-toi.')
+      clearSession(t('Ce PC a été déconnecté de ton compte (mot de passe changé, ou connexion trop ancienne) : reconnecte-toi.'))
     } else {
       if (pull) pullWanted = true
       console.warn(`[compte] Coffre pas encore à jour (${error instanceof AccountServerError ? error.code : 'erreur'}) : nouvel essai dans 2 min`)
@@ -113,7 +114,7 @@ async function pullFromServer(): Promise<void> {
   const content = vault ? parseContent(unsealContent(session.vaultKey, vault)) : null
   // Coffre qu'on ne sait plus ouvrir, ou autre identité (mot de passe oublié sans code de secours, sur un autre PC)
   if (!content || content.secretKey !== exportIdentity().secretKey) {
-    clearSession('Ton compte a changé sur un autre PC : reconnecte-toi pour le retrouver ici.')
+    clearSession(t('Ton compte a changé sur un autre PC : reconnecte-toi pour le retrouver ici.'))
     return
   }
   const local = currentContent()

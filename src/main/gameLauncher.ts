@@ -34,6 +34,7 @@ import { spawn, execFile, type ChildProcess } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { dirname } from 'node:path'
 import type { Game, RunningState } from '@shared/types'
+import { t } from '@shared/i18n'
 import { launchedByStore, shouldSkipLauncher, storeName } from '@shared/launch'
 import { LAUNCH_TIMELINE, RESUME_TIMELINE } from '@shared/launchTimeline'
 import * as wm from './windowManager'
@@ -383,7 +384,7 @@ function sendState(s: Session, extra: Partial<RunningState> = {}): void {
  * (voir flawless.ts) ; en cas de souci, le jeu se lance quand même, sans correctif.
  */
 export async function launchGame(gameToLaunch: Game): Promise<void> {
-  if (session || preparing) throw new Error('Un jeu est déjà en cours.')
+  if (session || preparing) throw new Error(t('Un jeu est déjà en cours.'))
   // Un lancement annulé juste avant est encore surveillé (voir cancelGuard.ts) : on arrête, sinon ce nouveau
   // lancement serait fermé à son tour
   stopCancelGuard()
@@ -516,11 +517,11 @@ function gameProcessStarted(s: Session, includeLaunchers = true): boolean {
 function startGame(gameToLaunch: Game, cancelled: () => boolean = () => false): Promise<void> {
   return new Promise((resolve, reject) => {
     if (session) {
-      reject(new Error('Un jeu est déjà en cours.'))
+      reject(new Error(t('Un jeu est déjà en cours.')))
       return
     }
     if (!existsSync(gameToLaunch.exePath)) {
-      reject(new Error(`Fichier introuvable : ${gameToLaunch.exePath}`))
+      reject(new Error(t('Fichier introuvable : {file}', { file: gameToLaunch.exePath })))
       return
     }
 
@@ -557,8 +558,8 @@ function startGame(gameToLaunch: Game, cancelled: () => boolean = () => false): 
         startGame({ ...game, skipLauncher: false }, cancelled).then(resolve, reject)
         return
       }
-      endSession('Erreur au lancement')
-      reject(new Error(`Impossible de lancer le jeu : ${error.message}`))
+      endSession(t('Erreur au lancement'))
+      reject(new Error(t('Impossible de lancer le jeu : {error}', { error: error.message })))
     })
 
     child.once('spawn', () => {
@@ -663,14 +664,14 @@ function fallbackToLauncher(s: Session): void {
   s.skippedLauncher = false
   s.game = updateGame(s.game.id, { skipLauncher: false })
   const child = startProcess(s.game.exePath, s.game.args, s.game.workingDir)
-  child.once('error', () => endSession('Impossible d\'ouvrir le launcher'))
+  child.once('error', () => endSession(t("Impossible d'ouvrir le launcher")))
   child.once('spawn', () => {
     if (session !== s) return
     s.rootPid = child.pid!
     s.rootGone = false
     s.knownPids.add(child.pid!)
     s.phase = 'starting'
-    sendState(s, { game: s.game, message: 'Ce jeu a besoin de son launcher : ouverture du launcher' })
+    sendState(s, { game: s.game, message: t('Ce jeu a besoin de son launcher : ouverture du launcher') })
   })
 }
 
@@ -886,7 +887,7 @@ function revealLauncher(prefer?: (path: string | null) => boolean, window?: wm.H
 function storeLabelOfWindow(hwnd: wm.Hwnd): string {
   const pid = wm.getWindowPid(hwnd)
   const path = session ? pathOf(session, pid) : wm.getProcessPath(pid)
-  return storeOfWindowExe(path) ?? (wm.getWindowInfo(hwnd).title || 'Le launcher')
+  return storeOfWindowExe(path) ?? (wm.getWindowInfo(hwnd).title || t('Le launcher'))
 }
 
 /** Jeu lancé par Epic, Battle.net ou Riot : on surveille si le magasin télécharge (voir StoreDownloadWatch). */
@@ -1733,7 +1734,7 @@ function startProcessWatch(s: Session): void {
     if ((deadChecks >= 2 && (s.searchDone || s.gameWindow)) || launcherGaveUp || crashed) {
       console.log(`[launcher] "${s.game.name}" fermé${crashed ? ' (sans avoir ouvert de fenêtre)' : ''}`)
       const noWindow = !s.gameWindow && !launcherGaveUp
-      endSession(launcherGaveUp ? 'Launcher fermé sans lancer le jeu' : noWindow ? "Le jeu s'est fermé sans ouvrir de fenêtre" : undefined)
+      endSession(launcherGaveUp ? t('Launcher fermé sans lancer le jeu') : noWindow ? t("Le jeu s'est fermé sans ouvrir de fenêtre") : undefined)
     }
   }, PROCESS_CHECK_INTERVAL)
 
@@ -1801,7 +1802,7 @@ export function killRunningGame(): void {
   if (preparing) {
     if (preparing.cancelled) return // (déjà annulé : le retour au hub est en route)
     preparing.cancelled = true
-    void returnToHub({ running: false, gameId: null, message: 'Lancement annulé' }, null)
+    void returnToHub({ running: false, gameId: null, message: t('Lancement annulé') }, null)
     return
   }
   const s = session
@@ -1860,7 +1861,7 @@ function forceClose(s: Session): void {
     hub: hubAlone,
     refocusHub: bringHubToFront
   })
-  endSession('Jeu fermé de force')
+  endSession(t('Jeu fermé de force'))
 }
 
 /**

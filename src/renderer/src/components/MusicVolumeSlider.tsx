@@ -5,6 +5,7 @@
 // Manette : gauche / droite règlent (5 % par cran), comme le volume général.
 import { useEffect, useState } from 'react'
 import { VOLUME_STEP } from './AudioPicker'
+import { formatPercent, t } from '@shared/i18n'
 
 /** Dernière valeur connue : le curseur s'affiche tout de suite à la bonne place en rouvrant une fenêtre. */
 let lastLevel: number | null = null
@@ -45,11 +46,11 @@ export default function MusicVolumeSlider() {
         max={100}
         step={VOLUME_STEP}
         value={shown}
-        aria-label="Volume de la musique"
-        title="Volume de la musique (Spotify, Deezer, Apple Music, radio, YouTube Music). Baissé tout seul dans le menu et pendant les bandes-annonces."
+        aria-label={t('Volume de la musique')}
+        title={t('Volume de la musique (Spotify, Deezer, Apple Music, radio, YouTube Music). Baissé tout seul dans le menu et pendant les bandes-annonces.')}
         onChange={(e) => change(Number(e.target.value))}
       />
-      <span className="audio-volume-value">{shown === 0 ? 'Coupée' : `${shown} %`}</span>
+      <span className="audio-volume-value">{shown === 0 ? t('Coupée') : formatPercent(shown)}</span>
     </div>
   )
 }

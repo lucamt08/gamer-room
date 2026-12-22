@@ -13,6 +13,7 @@ import TileRow from './TileRow'
 import StatusPill from './StatusPill'
 import type { HomeProps } from './homeProps'
 import './home.css'
+import { t } from '@shared/i18n'
 
 // (ce que l'accueil reçoit est décrit dans homeProps.ts : les trois DA d'AppConsole.tsx reçoivent la même chose)
 export default function Home(props: HomeProps) {
@@ -46,7 +47,7 @@ export default function Home(props: HomeProps) {
       </header>
 
       <div className="home-slide">
-        <h2 className="home-row-title">Jeux récents</h2>
+        <h2 className="home-row-title">{t('Jeux récents')}</h2>
         {props.games.length > 0 ? (
           <CoverRow
             games={props.games}
@@ -58,7 +59,7 @@ export default function Home(props: HomeProps) {
           />
         ) : (
           <p className="home-empty">
-            Ta bibliothèque est vide : descends dans « Bibliothèque » pour ajouter les jeux de ce PC.
+            {t('Ta bibliothèque est vide : descends dans « Bibliothèque » pour ajouter les jeux de ce PC.')}
           </p>
         )}
 
@@ -79,7 +80,7 @@ export default function Home(props: HomeProps) {
         tabIndex={-1}
         className="home-chevron"
         onClick={() => props.onScrollTo(true)}
-        aria-label="Voir les sections"
+        aria-label={t('Voir les sections')}
       >
         ⌄
       </button>

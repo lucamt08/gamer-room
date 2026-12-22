@@ -5,6 +5,7 @@
 // La ligne du prix se lit dans le même ordre que sous les cartes (ShopRows.tsx) : réduction, prix, ancien prix
 // barré, puis où et jusqu'à quand. La pastille de la réduction a le même dessin aux deux endroits (shopPage.css).
 import type { ShopGame } from '@shared/types'
+import { formatPercent, t } from '@shared/i18n'
 import { ControlKey } from '../components/ControlHints'
 import { shortDate } from '../components/NewsCards'
 import { oldPriceLabel, priceLabel } from '../components/ShopCards'
@@ -29,13 +30,13 @@ function Price({ game }: { game: ShopGame }) {
   const oldText = oldPriceLabel(game.originalPrice)
   const oldPrice = oldText && <s className="shp-price-old">{oldText}</s>
   // Jeu offert (Epic) : gratuit maintenant, ou bientôt
-  if (game.discountPercent === 100 && game.price === 'Gratuit') {
+  if (game.discountPercent === 100) {
     const soon = !!game.startsAt && game.startsAt > now
-    const when = soon && game.startsAt ? `dès le ${shortDate(game.startsAt)}` : game.endsAt ? `jusqu'au ${shortDate(game.endsAt)}` : ''
-    const where = joined([game.store && `chez ${game.store}`, when])
+    const when = soon && game.startsAt ? t('dès le {shortDate}', { shortDate: shortDate(game.startsAt) }) : game.endsAt ? t("jusqu'au {shortDate}", { shortDate: shortDate(game.endsAt) }) : ''
+    const where = joined([game.store && t('chez {store}', { store: game.store }), when])
     return (
       <div className="shp-price">
-        <span className="shp-price-now">{soon ? 'Bientôt gratuit' : 'Gratuit'}</span>
+        <span className="shp-price-now">{soon ? t('Bientôt gratuit') : t('Gratuit')}</span>
         {oldPrice}
         {where && <span className="shp-price-where">{where}</span>}
       </div>
@@ -43,18 +44,18 @@ function Price({ game }: { game: ShopGame }) {
   }
   // Pas encore sorti (et pas de prix) : sa date
   if (!game.price) {
-    const when = game.releaseText ?? (game.startsAt && game.startsAt > now ? `Sortie le ${shortDate(game.startsAt)}` : null)
+    const when = game.releaseText ?? (game.startsAt && game.startsAt > now ? t('Sortie le {shortDate}', { shortDate: shortDate(game.startsAt) }) : null)
     return when ? (
       <div className="shp-price">
         <span className="shp-price-where shp-price-date">{when}</span>
       </div>
     ) : null
   }
-  const until = !!game.endsAt && game.endsAt > now && `jusqu'au ${shortDate(game.endsAt)}`
-  const where = joined([game.store && `chez ${game.store}`, until])
+  const until = !!game.endsAt && game.endsAt > now && t("jusqu'au {shortDate}", { shortDate: shortDate(game.endsAt) })
+  const where = joined([game.store && t('chez {store}', { store: game.store }), until])
   return (
     <div className="shp-price">
-      {game.discountPercent > 0 && <span className="shp-cut shp-price-cut">-{game.discountPercent} %</span>}
+      {game.discountPercent > 0 && <span className="shp-cut shp-price-cut">{formatPercent(-game.discountPercent)}</span>}
       <span className="shp-price-now">{priceLabel(game.price, game.approximate)}</span>
       {oldPrice}
       {where && <span className="shp-price-where">{where}</span>}
@@ -71,10 +72,10 @@ export default function ShopSpotlight({ game, eyebrow, owned, onOpen }: Props) {
       <Price game={game} />
       <div className="shp-spot-actions">
         <button type="button" tabIndex={-1} className="shp-open" onClick={onOpen}>
-          <ControlKey pad="face-down" keyName="Entrée" size={18} />
-          Voir les prix
+          <ControlKey pad="face-down" keyName={t('Entrée')} size={18} />
+          {t('Voir les prix')}
         </button>
-        {owned && <span className="shp-owned">Déjà dans ta bibliothèque</span>}
+        {owned && <span className="shp-owned">{t('Déjà dans ta bibliothèque')}</span>}
       </div>
     </div>
   )

@@ -15,6 +15,7 @@
 // test. Les deux partagent leurs données (useShop.ts) et la manette dans la fiche (shopSheetNav.ts).
 import { forwardRef, useEffect, useRef, useState, type MutableRefObject } from 'react'
 import type { Game, ShopGame } from '@shared/types'
+import { t } from '@shared/i18n'
 import type { NavAction } from '../input/actions'
 import Modal from './Modal'
 import ShopGameView from './ShopGameView'
@@ -122,21 +123,21 @@ const ShopPanel = forwardRef<HTMLDivElement, Props>(function ShopPanel({ onClose
     </div>
   )
 
-  const noInternet = 'Rien à afficher pour le moment (pas d’Internet, ou les magasins ne répondent pas). Réessaie avec « Actualiser ».'
+  const noInternet = t('Rien à afficher pour le moment (pas d’Internet, ou les magasins ne répondent pas). Réessaie avec « Actualiser ».')
   const current = home?.tabs.find((t) => t.id === tab) ?? home?.tabs[0]
 
   const content = () => {
     if (searchMode) {
-      if (!results) return <p className="hint news-empty">Recherche de « {query.trim()} »…</p>
-      if (results.length === 0) return <p className="hint news-empty">Aucun jeu à vendre trouvé pour « {query.trim()} ».</p>
+      if (!results) return <p className="hint news-empty">{t('Recherche de « {query} »…', { query: query.trim() })}</p>
+      if (results.length === 0) return <p className="hint news-empty">{t('Aucun jeu à vendre trouvé pour « {query} ».', { query: query.trim() })}</p>
       return (
         <>
-          <h3 className="form-section">Résultats pour « {query.trim()} »</h3>
+          <h3 className="form-section">{t('Résultats pour « {query} »', { query: query.trim() })}</h3>
           {grid(results)}
         </>
       )
     }
-    if (!home) return <p className="hint news-empty">{loading ? 'Ouverture du magasin…' : noInternet}</p>
+    if (!home) return <p className="hint news-empty">{loading ? t('Ouverture du magasin…') : noInternet}</p>
     return current?.sections.map((section) => (
       <div key={section.id} className="shop-section">
         <h3 className="form-section">{section.label}</h3>
@@ -147,7 +148,7 @@ const ShopPanel = forwardRef<HTMLDivElement, Props>(function ShopPanel({ onClose
   }
 
   return (
-    <Modal title="Magasin" onClose={onClose} ref={ref} className="news-modal shop-modal">
+    <Modal title={t('Magasin')} onClose={onClose} ref={ref} className="news-modal shop-modal">
       <div className="news-body shop-body" ref={bodyRef}>
         {open ? (
           <ShopGameView
@@ -177,25 +178,25 @@ const ShopPanel = forwardRef<HTMLDivElement, Props>(function ShopPanel({ onClose
                 ))}
                 {searchMode && (
                   <button type="button" role="tab" aria-selected className="tab tab-active" data-tab={SEARCH_TAB}>
-                    Recherche
+                    {t('Recherche')}
                   </button>
                 )}
               </div>
               <input
                 className="shop-search"
                 type="search"
-                placeholder="Rechercher un jeu à acheter…"
+                placeholder={t('Rechercher un jeu à acheter…')}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                aria-label="Rechercher un jeu à acheter"
+                aria-label={t('Rechercher un jeu à acheter')}
                 spellCheck={false}
               />
-              <button className="btn btn-ghost news-refresh" onClick={() => load(true)} disabled={loading} title="Retélécharger les prix">
-                {loading ? 'Chargement…' : '↻ Actualiser'}
+              <button className="btn btn-ghost news-refresh" onClick={() => load(true)} disabled={loading} title={t('Retélécharger les prix')}>
+                {loading ? t('Chargement…') : t('↻ Actualiser')}
               </button>
             </div>
-            {home && !searchMode && <p className="hint news-updated">Prix mis à jour {timeAgo(home.fetchedAt)}</p>}
-            {searching && searchMode && results && <p className="hint news-updated">Recherche…</p>}
+            {home && !searchMode && <p className="hint news-updated">{t('Prix mis à jour {timeAgo}', { timeAgo: timeAgo(home.fetchedAt) })}</p>}
+            {searching && searchMode && results && <p className="hint news-updated">{t('Recherche…')}</p>}
             {content()}
           </div>
         )}

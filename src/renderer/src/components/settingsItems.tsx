@@ -14,9 +14,9 @@ export interface SettingsContext {
   /**
    * Change des réglages : ils s'appliquent et s'enregistrent tout seuls.
    * `typing` : un champ de texte, enregistré quand on arrête d'écrire ; `local` : affiché mais pas encore enregistré
-   * (ex. une adresse pas finie).
+   * (ex. une adresse pas finie) ; `now` : tout de suite, sans la petite attente (la langue).
    */
-  update: (patch: Partial<Settings>, mode?: 'typing' | 'local') => void
+  update: (patch: Partial<Settings>, mode?: 'typing' | 'local' | 'now') => void
 }
 
 /** Une ligne de la liste d'une rubrique. */

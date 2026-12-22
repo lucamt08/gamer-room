@@ -1,6 +1,7 @@
 // Bandeau de mise à jour, affiché en haut quand une nouvelle version existe.
 import { useEffect, useState } from 'react'
 import type { UpdateStatus } from '@shared/types'
+import { t } from '@shared/i18n'
 
 export default function UpdateBanner() {
   const [status, setStatus] = useState<UpdateStatus>({ state: 'idle' })
@@ -11,30 +12,30 @@ export default function UpdateBanner() {
     case 'available':
       return (
         <div className="update-banner">
-          Nouvelle version {status.version} disponible !
+          {t('Nouvelle version {version} disponible !', { version: status.version })}
           <button className="btn btn-primary" onClick={() => window.api.downloadUpdate()}>
-            Télécharger et installer
+            {t('Télécharger et installer')}
           </button>
           <button className="btn btn-ghost" onClick={() => setStatus({ state: 'idle' })}>
-            Plus tard
+            {t('Plus tard')}
           </button>
         </div>
       )
     case 'downloading':
-      return <div className="update-banner">Téléchargement de la mise à jour… {status.percent} %</div>
+      return <div className="update-banner">{t('Téléchargement de la mise à jour… {percent} %', { percent: status.percent })}</div>
     case 'downloaded':
       return (
         <div className="update-banner">
-          Version {status.version} prête.
+          {t('Version {version} prête.', { version: status.version })}
           <button className="btn btn-primary" onClick={() => window.api.installUpdate()}>
-            Redémarrer et installer
+            {t('Redémarrer et installer')}
           </button>
         </div>
       )
     case 'not-available':
       return (
         <div className="update-banner">
-          Tu as déjà la dernière version 👍
+          {t('Tu as déjà la dernière version 👍')}
           <button className="btn btn-ghost" onClick={() => setStatus({ state: 'idle' })}>
             OK
           </button>
@@ -46,7 +47,7 @@ export default function UpdateBanner() {
     case 'error':
       return (
         <div className="update-banner error-banner">
-          Mise à jour impossible : {status.message}
+          {t('Mise à jour impossible : {message}', { message: status.message })}
           <button className="btn btn-ghost" onClick={() => setStatus({ state: 'idle' })}>
             OK
           </button>

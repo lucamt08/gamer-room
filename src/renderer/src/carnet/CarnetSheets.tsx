@@ -25,6 +25,7 @@ import PickerSheet from './PickerSheet'
 import RecoSheet from './RecoSheet'
 import { MoreMenu, PiocheSheet, StatusMenu } from './SmallSheets'
 import { PublicSheet } from './PublicBits'
+import { t } from '@shared/i18n'
 
 interface Props {
   book: CarnetBook
@@ -36,10 +37,10 @@ interface Props {
 }
 
 const VIEWS: { id: CarnetView; label: string; icon: IconName | null }[] = [
-  { id: 'feed', label: 'Fil', icon: 'feed' },
-  { id: 'profile', label: 'Profil', icon: null },
-  { id: 'pile', label: 'À jouer', icon: 'pile' },
-  { id: 'activity', label: 'Activité', icon: 'bell' }
+  { id: 'feed', get label() { return t('Fil') }, icon: 'feed' },
+  { id: 'profile', get label() { return t('Profil') }, icon: null },
+  { id: 'pile', get label() { return t('À jouer') }, icon: 'pile' },
+  { id: 'activity', get label() { return t('Activité') }, icon: 'bell' }
 ]
 
 export default function CarnetSheets({ book, onGoToGame, designHeight = 1080, minWidth = 1700 }: Props) {
@@ -68,10 +69,10 @@ export default function CarnetSheets({ book, onGoToGame, designHeight = 1080, mi
     <div className="ck-frame" ref={frame}>
       <div className="ck-stage" ref={book.stageRef} style={stageStyle}>
         {!state ? (
-          <p className="ck-wait">Ouverture du carnet…</p>
+          <p className="ck-wait">{t('Ouverture du carnet…')}</p>
         ) : (
           <>
-            <nav className="ck-rail" aria-label="Carnet" data-nav-zone>
+            <nav className="ck-rail" aria-label={t('Carnet')} data-nav-zone>
               {VIEWS.map((view) => {
                 const on = book.view === view.id && screens.length === 0
                 const count = counts[view.id] ?? 0
@@ -94,7 +95,7 @@ export default function CarnetSheets({ book, onGoToGame, designHeight = 1080, mi
               <span className="ck-rail-gap" />
               <button type="button" className="ck-btn-main" onClick={() => book.openModal({ kind: 'picker', purpose: 'rate' })}>
                 <Icon name="pen" />
-                Noter un jeu
+                {t('Noter un jeu')}
               </button>
             </nav>
 
@@ -110,7 +111,7 @@ export default function CarnetSheets({ book, onGoToGame, designHeight = 1080, mi
                 <div className={`ck-view ck-screen ck-screen-${screen.kind}`} hidden={index < screens.length - 1} key={screen.n}>
                   <button type="button" className="ck-back" onClick={() => book.back()}>
                     <Icon name="back" />
-                    Retour
+                    {t('Retour')}
                   </button>
                   {screen.kind === 'game' && <GameView book={book} game={screen.game} />}
                   {screen.kind === 'friend' && <ProfileView book={book} id={screen.id} />}
@@ -118,7 +119,7 @@ export default function CarnetSheets({ book, onGoToGame, designHeight = 1080, mi
                     (book.clip && index === screens.length - 1 ? (
                       <ClipScreen key={`${screen.owner}-${screen.id}`} book={book} clip={book.clip} />
                     ) : (
-                      <p className="ck-hint ck-gone">Ce clip n'existe plus.</p>
+                      <p className="ck-hint ck-gone">{t("Ce clip n'existe plus.")}</p>
                     ))}
                 </div>
               ))}

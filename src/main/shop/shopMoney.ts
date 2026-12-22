@@ -9,6 +9,7 @@
 
 import { getText, readCache, writeCache } from '../httpJson'
 import { playerCountry } from '../appLanguage'
+import { locale, t } from '@shared/i18n'
 
 const RATES_KEEP_FOR = 12 * 60 * 60_000 // 12 h
 
@@ -35,9 +36,9 @@ export function playerCurrency(): string {
 
 /** Un prix écrit à la française : « 32,99 € », « 4,50 CHF ». 0 = « Gratuit ». */
 export function formatPrice(amount: number, currency = playerCurrency()): string {
-  if (amount === 0) return 'Gratuit'
+  if (amount === 0) return t('Gratuit')
   try {
-    return new Intl.NumberFormat('fr-FR', { style: 'currency', currency }).format(amount)
+    return new Intl.NumberFormat(locale(), { style: 'currency', currency }).format(amount)
   } catch {
     return `${amount.toFixed(2)} ${currency}`
   }

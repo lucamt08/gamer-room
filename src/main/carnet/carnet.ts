@@ -7,6 +7,7 @@
 // on a le jeu, sinon celle de Steam), et pour les amis le nombre de « J'aime » de chaque avis.
 
 import { IPC } from '@shared/ipc'
+import { t } from '@shared/i18n'
 import { gameKey } from '@shared/duplicates'
 import type { Game } from '@shared/types'
 import {
@@ -156,7 +157,7 @@ function context(): Context {
 
 /** Le pseudo de quelqu'un : celui de notre liste d'amis, sinon celui qu'il s'est donné. */
 function nameOf(ctx: Context, id: string): string {
-  return ctx.okFriends.get(id) ?? ctx.copies.get(id)?.name ?? publicAuthor(id)?.name ?? 'Quelqu’un'
+  return ctx.okFriends.get(id) ?? ctx.copies.get(id)?.name ?? publicAuthor(id)?.name ?? t('Quelqu’un')
 }
 
 /** Quelqu'un, prêt à afficher (pseudo, visage). */
@@ -631,7 +632,7 @@ async function refreshPublic(): Promise<void> {
     for (const item of news.slice(0, STRANGER_NOTICES_MAX)) {
       const who = nameOf(after, item.from)
       const game = store.getEntry(item.key)!.name
-      carnetNotice(item.r ? `${who} a réagi « ${reactionLabel(item.r)} » à ton avis sur ${game}.` : `${who} aime ton avis sur ${game}.`)
+      carnetNotice(item.r ? t('{who} a réagi « {reaction} » à ton avis sur {game}.', { who, reaction: reactionLabel(item.r), game }) : t('{who} aime ton avis sur {game}.', { who, game }))
     }
   }
   broadcastCarnet()

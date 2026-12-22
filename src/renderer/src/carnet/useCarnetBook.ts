@@ -13,6 +13,7 @@
 //  - le petit message en bas (« Hades est dans ta pile »).
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Game } from '@shared/types'
+import { listText, t } from '@shared/i18n'
 import {
   MAX_FAVORITES,
   isEmptyEntry,
@@ -29,7 +30,7 @@ import type { NavAction } from '../input/actions'
 import { focusElement, handleModalNav, moveFocus } from '../input/focusNav'
 import { useSocialState } from '../social/useSocialState'
 import { applyCarnetState, useCarnet } from './useCarnet'
-import { CARNET_VIEWS, andList, refFromCard, viewOfTab, type CarnetGameRef, type CarnetOpen, type CarnetView } from './carnetView'
+import { CARNET_VIEWS, refFromCard, viewOfTab, type CarnetGameRef, type CarnetOpen, type CarnetView } from './carnetView'
 import { clipItems, freshActivity, sameClip, type ClipItem } from './feed'
 import { faceCover, type Person } from './Face'
 import { carnetSounds } from './carnetSounds'
@@ -178,7 +179,7 @@ export function useCarnetBook(games: Game[], open: CarnetOpen, onExit: () => voi
 
   // ---------- Les personnes ----------
   const okFriends = (social?.friends ?? []).filter((friend) => friend.status === 'ok')
-  const me: Person = { id: 'me', name: social?.myName ?? 'Moi', face: state ? faceCover(state.mine, state.favorites) : null }
+  const me: Person = { id: 'me', name: social?.myName ?? t('Moi'), face: state ? faceCover(state.mine, state.favorites) : null }
   /** Le carnet d'un ami, ou celui (public) de quelqu'un d'autre qu'on a ouvert ; null : on n'en a rien. */
   const carnetOf = (id: string): FriendCarnetView | null =>
     state?.friends.find((f) => f.id === id) ?? state?.publicSeen?.persons.find((p) => p.id === id) ?? null
@@ -189,7 +190,7 @@ export function useCarnetBook(games: Game[], open: CarnetOpen, onExit: () => voi
     const copy = carnetOf(id)
     const lite = state?.people?.find((p) => p.id === id)
     const face = copy ? faceCover(copy.entries, copy.favorites) : null
-    return { id, name: friend?.name ?? copy?.name ?? lite?.name ?? 'Quelqu’un', face: face ?? lite?.face ?? null, online: friend?.online ?? false }
+    return { id, name: friend?.name ?? copy?.name ?? lite?.name ?? t('Quelqu’un'), face: face ?? lite?.face ?? null, online: friend?.online ?? false }
   }
   /** Cette personne est-elle notre amie (confirmée) ? */
   const isFriend = (id: string): boolean => okFriends.some((f) => f.id === id)
@@ -223,11 +224,11 @@ export function useCarnetBook(games: Game[], open: CarnetOpen, onExit: () => voi
     applyCarnetState(next)
     const name = current.game.name
     if (isEmptyEntry(current.value)) {
-      if (before) say("{} n'est plus dans ton carnet", name)
+      if (before) say(t("{} n'est plus dans ton carnet"), name)
     } else if (published) {
-      say(next.share ? 'Publié · tes amis verront ton avis sur {}' : 'Publié dans ton carnet · {}', name)
+      say(next.share ? t('Publié · tes amis verront ton avis sur {}') : t('Publié dans ton carnet · {}'), name)
     } else {
-      say('Enregistré · {}', name)
+      say(t('Enregistré · {}'), name)
     }
     return next
   }
@@ -368,7 +369,7 @@ export function useCarnetBook(games: Game[], open: CarnetOpen, onExit: () => voi
   const setPublic = (on: boolean): void => {
     void window.api.setCarnetPublic(on).then((next) => {
       applyCarnetState(next)
-      say(on ? 'Ton carnet est public · tout le monde peut lire tes avis' : 'Ton carnet n’est plus public · il est effacé des relais')
+      say(on ? t('Ton carnet est public · tout le monde peut lire tes avis') : t('Ton carnet n’est plus public · il est effacé des relais'))
     })
   }
   /** Masque quelqu'un qui n'est pas notre ami (on ne voit plus rien de lui), ou le réaffiche. */
@@ -381,13 +382,13 @@ export function useCarnetBook(games: Game[], open: CarnetOpen, onExit: () => voi
     }
     void window.api.muteCarnetPerson(id, muted).then((next) => {
       applyCarnetState(next)
-      if (!silent) say(muted ? 'Tu ne verras plus rien de {}' : 'Tu revois les avis de {}', name)
+      if (!silent) say(muted ? t('Tu ne verras plus rien de {}') : t('Tu revois les avis de {}'), name)
     })
   }
   /** Demande en ami quelqu'un vu dans le carnet public. */
   const askFriend = (id: string): void => {
     const name = personOf(id).name
-    void window.api.addCarnetFriend(id).then((error) => (error ? say(error) : say('Demande envoyée à {}', name)))
+    void window.api.addCarnetFriend(id).then((error) => (error ? say(error) : say(t('Demande envoyée à {}'), name)))
   }
   /**
    * Peut-on réagir à l'avis de cette personne ? Un ami : oui. Quelqu'un d'autre : notre carnet doit être public (le
@@ -395,7 +396,7 @@ export function useCarnetBook(games: Game[], open: CarnetOpen, onExit: () => voi
    */
   const mayReactTo = (owner: string): boolean => {
     if (owner === 'me' || isFriend(owner) || stateRef.current?.public) return true
-    say('Pour réagir aux avis de tout le monde, rends ton carnet public')
+    say(t('Pour réagir aux avis de tout le monde, rends ton carnet public'))
     openModal({ kind: 'public' })
     return false
   }
@@ -442,7 +443,7 @@ export function useCarnetBook(games: Game[], open: CarnetOpen, onExit: () => voi
     if (entry?.status === 'wishlist' && !entry.rating && !entry.review) {
       void window.api.removeCarnetEntry(game.key).then(applyCarnetState)
       carnetSounds.unlike()
-      say('Retiré de ta pile')
+      say(t('Retiré de ta pile'))
       return
     }
     if (entry) return
@@ -451,7 +452,7 @@ export function useCarnetBook(games: Game[], open: CarnetOpen, onExit: () => voi
     void window.api
       .saveCarnetEntry({ ...game, rating: null, liked: false, status: 'wishlist', moods: [], review: '', spoiler: false, playtimeMinutes: null })
       .then(applyCarnetState)
-    say('{} est dans ta pile', game.name)
+    say(t('{} est dans ta pile'), game.name)
   }
 
   /** Une note donnée d'un coup, sans ouvrir la fiche (« Tu en as pensé quoi ? »). */
@@ -461,7 +462,7 @@ export function useCarnetBook(games: Game[], open: CarnetOpen, onExit: () => voi
     const value: Draft = { ...draftFor(game), rating }
     if (!value.status || value.status === 'wishlist') value.status = 'playing'
     void window.api.saveCarnetEntry(toInput(game, value, before)).then(applyCarnetState)
-    say('{} est dans ton carnet', game.name)
+    say(t('{} est dans ton carnet'), game.name)
   }
 
   /** Met un jeu dans nos jeux de chevet, ou l'en retire (il doit être dans le carnet : coup de cœur sinon). */
@@ -472,13 +473,13 @@ export function useCarnetBook(games: Game[], open: CarnetOpen, onExit: () => voi
     // (un coup de cœur tout neuf entre déjà seul dans les jeux de chevet, s'il reste de la place : sinon on l'en
     // retirait aussitôt)
     if (!isFavorite && saved?.favorites.includes(game.key)) {
-      say('Dans tes jeux de chevet')
+      say(t('Dans tes jeux de chevet'))
       return
     }
     const result = await window.api.toggleCarnetFavorite(game.key)
     applyCarnetState(result.state)
-    if (!result.ok) say(`Tes ${MAX_FAVORITES} jeux de chevet sont déjà choisis : retires-en un d'abord`)
-    else say(isFavorite ? 'Retiré de tes jeux de chevet' : 'Dans tes jeux de chevet')
+    if (!result.ok) say(t("Tes {MAX_FAVORITES} jeux de chevet sont déjà choisis : retires-en un d'abord", { MAX_FAVORITES }))
+    else say(isFavorite ? t('Retiré de tes jeux de chevet') : t('Dans tes jeux de chevet'))
   }
 
   /** « Publier » dans « Ton avis » : la fiche part tout de suite, et le calque se referme. */
@@ -492,7 +493,7 @@ export function useCarnetBook(games: Game[], open: CarnetOpen, onExit: () => voi
   /** Conseille un jeu à des amis (le calque est déjà reparti). */
   const sendReco = (game: CarnetGameRef, to: string[], word: string): void => {
     void window.api.sendCarnetReco(to, { key: game.key, name: game.name, steamAppId: game.steamAppId }, word).then(applyCarnetState)
-    say(`Conseillé à ${andList(to.map((id) => personOf(id).name))}${word ? ` · « ${word} »` : ''}`)
+    say(`${t('Conseillé à {amis}', { amis: listText(to.map((id) => personOf(id).name)) })}${word ? ` · ${t('« {texte} »', { texte: t(word) })}` : ''}`)
   }
 
   /** « Merci ! » pour un conseil reçu. */
@@ -501,7 +502,7 @@ export function useCarnetBook(games: Game[], open: CarnetOpen, onExit: () => voi
     carnetSounds.react()
     popFx(button)
     void window.api.thankCarnetReco(reco.from, reco.id).then(applyCarnetState)
-    say('{} verra ton merci', reco.fromName)
+    say(t('{} verra ton merci'), reco.fromName)
   }
 
   /** Pioche un jeu au hasard dans la pile (« Un autre » : un autre que celui déjà pioché). */
@@ -538,19 +539,19 @@ export function useCarnetBook(games: Game[], open: CarnetOpen, onExit: () => voi
     carnetSounds.publish()
     void window.api.publishClip(id, caption).then((next) => {
       applyCarnetState(next)
-      say(next.share ? 'Clip publié : tes amis le verront dans leur fil' : 'Clip publié dans ton carnet')
+      say(next.share ? t('Clip publié : tes amis le verront dans leur fil') : t('Clip publié dans ton carnet'))
     })
   }
   const unpublishClip = (id: string): void => {
     void window.api.unpublishClip(id).then((next) => {
       applyCarnetState(next)
-      say('Clip retiré du carnet (il reste dans tes clips)')
+      say(t('Clip retiré du carnet (il reste dans tes clips)'))
     })
   }
   const deleteClip = (id: string): void => {
     void window.api.removeClip(id).then((next) => {
       applyCarnetState(next)
-      say('Clip effacé')
+      say(t('Clip effacé'))
     })
   }
   const captionClip = (id: string, caption: string): void => {

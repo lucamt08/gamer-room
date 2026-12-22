@@ -16,13 +16,13 @@ import {
   MAX_FAVORITES,
   MAX_SHARED_POSTS,
   isEmptyEntry,
-  ratingNumber,
+  frenchRating,
   sanitizeEntry,
   sanitizePost,
   sanitizeReaction,
   sanitizeReco,
   sanitizeThanks,
-  statusLabel,
+  frenchStatus,
   type CarnetEntry,
   type CarnetEntryInput,
   type CarnetPost,
@@ -34,6 +34,7 @@ import {
   type ReactionId,
   type RecoThanks
 } from '@shared/carnet'
+import { later } from '@shared/i18n'
 
 const FILE = 'carnet.json'
 /** Garde-fous : au plus tant de lignes de journal, de « J'aime », de réactions… gardés (les plus anciens partent). */
@@ -194,7 +195,7 @@ export function addPost(raw: CarnetPost): CarnetPost | null {
   if (!post) return null
   const store = load()
   store.posts = [post, ...store.posts.filter((p) => p.id !== post.id)].slice(0, MAX_POSTS)
-  writeDiary({ key: post.key, name: post.name, steamAppId: post.steamAppId, rating: getEntry(post.key)?.rating ?? null, liked: false }, 'Clip publié')
+  writeDiary({ key: post.key, name: post.name, steamAppId: post.steamAppId, rating: getEntry(post.key)?.rating ?? null, liked: false }, later('Clip publié'))
   save(true)
   return post
 }
@@ -216,15 +217,20 @@ export function removePost(id: string): void {
   save(true)
 }
 
-/** Ce qui a changé entre l'ancienne fiche et la nouvelle, en quelques mots, pour le journal (null : rien d'important). */
+/**
+ * Ce qui a changé entre l'ancienne fiche et la nouvelle, en quelques mots, pour le journal (null : rien d'important).
+ * Le texte est gardé dans le fichier et envoyé aux amis : toujours en français, traduit chez chacun au moment de
+ * l'afficher (diaryText, shared/carnet.ts).
+ */
 function diaryWhat(before: CarnetEntry | undefined, after: CarnetEntry): string | null {
   if (after.status !== (before?.status ?? null) && after.status) {
-    const label = statusLabel(after.status)
-    return after.status === 'wishlist' ? 'Ajouté à la pile « À jouer »' : after.status === 'playing' ? 'Commencé' : label
+    if (after.status === 'wishlist') return later('Ajouté à la pile « À jouer »')
+    if (after.status === 'playing') return later('Commencé')
+    return frenchStatus(after.status)
   }
-  if (after.rating && after.rating !== before?.rating) return before?.rating ? `Note changée (${ratingNumber(after.rating)})` : 'Noté'
-  if (after.review && after.review !== before?.review) return before?.review ? 'Avis modifié' : 'Avis écrit'
-  if (after.liked && !before?.liked) return 'Coup de cœur'
+  if (after.rating && after.rating !== before?.rating) return before?.rating ? `Note changée (${frenchRating(after.rating)})` : later('Noté') // pas-a-traduire
+  if (after.review && after.review !== before?.review) return before?.review ? later('Avis modifié') : later('Avis écrit')
+  if (after.liked && !before?.liked) return later('Coup de cœur')
   return null
 }
 

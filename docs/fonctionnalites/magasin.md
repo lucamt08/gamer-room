@@ -118,6 +118,9 @@ qu'on paie, avec son compte : **Gamer Room n'achète rien et ne voit aucun paiem
   une espace ordinaire qui ne se coupe pas.
 - **Un jeu n'est reconnu qu'à son nom identique** (`gameKey`) : mieux vaut pas de prix qu'un autre jeu. DLCompare
   écrit les numéros en chiffres romains (« Baldur's Gate III ») : `nameKey` les change en chiffres.
+- **Steam traduit le nom de certains jeux** (presque tous en chinois), les autres magasins non : dans une autre
+  [langue](./langues.md) que le français, on demande à Steam le nom anglais, et c'est lui qu'on cherche ailleurs.
+- **Fiche ouverte pendant un changement de langue** : elle est redemandée, l'ancienne reste affichée en attendant.
 - **DLCompare range les DLC dans la même liste que le jeu** : Crimson Desert apparaissait à 2,65 €… prix d'un
   bouclier en bonus. Seules les offres du jeu lui-même comptent (`objectType: 'game'`, sans `extraId`).
 - **Écartés exprès** : les « ventes de compte » (le compte de quelqu'un d'autre, interdit par Steam), les « cadeaux

@@ -13,6 +13,7 @@
 // (boutons à gauche, infos à droite, voir navRef plus bas) ; on ne change de jeu que depuis le carrousel.
 import { forwardRef, useEffect, useLayoutEffect, useRef, useState, type MutableRefObject } from 'react'
 import type { AgeRating, Game, GameExtras, GameInfo, GameSheet, SteamAchievement, SteamReviews } from '@shared/types'
+import { formatPercent, locale, t, tn } from '@shared/i18n'
 import type { NavAction } from '../input/actions'
 import { gameOrigin, originLabel } from '@shared/duplicates'
 import { morphIn, morphOut } from './morph'
@@ -25,6 +26,7 @@ import TrailerTimeline, { seekVideo, togglePlay } from './TrailerTimeline'
 import { useCarnet } from '../carnet/useCarnet'
 import { Heart, Stars } from '../carnet/Stars'
 import { carnetKey } from '@shared/carnet'
+import { useLanguage } from '../i18n/language'
 
 interface Props {
   game: Game
@@ -62,12 +64,12 @@ const SEEK_STEP = 5
 
 /** "12 mars 2025" */
 function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })
+  return new Date(iso).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' })
 }
 
 /** "76,7 %" */
-function formatPercent(value: number): string {
-  return `${value.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} %`
+function rarityText(value: number): string {
+  return formatPercent(value, 1)
 }
 
 /** Les succès débloqués d'abord (les plus récents en haut), puis les autres (les plus faciles en haut). */
@@ -86,23 +88,23 @@ function sortAchievements(list: SteamAchievement[]): SteamAchievement[] {
 function sheetFacts(sheet: GameSheet | null): [string, string][] {
   if (!sheet) return []
   const facts: [string, string][] = []
-  if (sheet.developers.length) facts.push(['Développeur', sheet.developers.join(', ')])
-  if (sheet.publishers.length) facts.push(['Éditeur', sheet.publishers.join(', ')])
-  if (sheet.releaseDate) facts.push(['Sortie', sheet.releaseDate])
-  if (sheet.genres.length) facts.push(['Genres', sheet.genres.join(', ')])
-  if (sheet.modes.length) facts.push(['Modes de jeu', sheet.modes.join(', ')])
-  if (sheet.series) facts.push(['Série', sheet.series])
-  if (sheet.platforms.length) facts.push(['Plateformes', sheet.platforms.join(', ')])
-  if (sheet.controllerSupport) facts.push(['Manette', sheet.controllerSupport === 'full' ? 'Compatible' : 'Compatibilité partielle'])
+  if (sheet.developers.length) facts.push([t('Développeur'), sheet.developers.join(', ')])
+  if (sheet.publishers.length) facts.push([t('Éditeur'), sheet.publishers.join(', ')])
+  if (sheet.releaseDate) facts.push([t('Sortie'), sheet.releaseDate])
+  if (sheet.genres.length) facts.push([t('Genres'), sheet.genres.join(', ')])
+  if (sheet.modes.length) facts.push([t('Modes de jeu'), sheet.modes.join(', ')])
+  if (sheet.series) facts.push([t('Série'), sheet.series])
+  if (sheet.platforms.length) facts.push([t('Plateformes'), sheet.platforms.join(', ')])
+  if (sheet.controllerSupport) facts.push([t('Manette'), sheet.controllerSupport === 'full' ? t('Compatible') : t('Compatibilité partielle')])
   if (sheet.metacritic) facts.push(['Metacritic', `${sheet.metacritic} / 100`])
-  if (sheet.recommendations) facts.push(['Évaluations Steam', sheet.recommendations.toLocaleString('fr-FR')])
+  if (sheet.recommendations) facts.push([t('Évaluations Steam'), sheet.recommendations.toLocaleString(locale())])
   return facts
 }
 
 /** « il y a 3 jours », « il y a 2 mois »… */
 function timeAgo(iso: string): string {
   const days = Math.round((new Date(iso).getTime() - Date.now()) / 86_400_000)
-  const format = new Intl.RelativeTimeFormat('fr-FR', { numeric: 'auto' })
+  const format = new Intl.RelativeTimeFormat(locale(), { numeric: 'auto' })
   if (days > -30) return format.format(days, 'day')
   if (days > -365) return format.format(Math.round(days / 30), 'month')
   return format.format(Math.round(days / 365), 'year')
@@ -111,7 +113,7 @@ function timeAgo(iso: string): string {
 /** « Extrêmement positives · 96 % » (le texte vient de Steam, déjà dans la langue de l'appli). */
 function reviewsText(reviews: SteamReviews): string {
   const label = reviews.label.charAt(0).toUpperCase() + reviews.label.slice(1)
-  return `${label} · ${reviews.percentPositive} %`
+  return `${label} · ${formatPercent(reviews.percentPositive)}`
 }
 
 /** Ton de la pastille des avis : positif (7 à 9), moyen (5 et 6), négatif (1 à 4). */
@@ -124,17 +126,17 @@ function reviewsTone(score: number): string {
  * Ceux du PEGI (Europe) sont traduits ici ; un mot inconnu est montré tel quel.
  */
 const RATING_REASONS: Record<string, string> = {
-  violence: 'Violence',
-  'bad language': 'Langage grossier',
-  fear: 'Peur',
-  horror: 'Peur',
-  sex: 'Sexe',
-  'sexual content': 'Sexe',
-  drugs: 'Drogue',
-  discrimination: 'Discrimination',
-  gambling: "Jeux d'argent",
-  'in-game purchases': 'Achats en jeu',
-  'in-game purchases (includes random items)': 'Achats en jeu (dont objets aléatoires)'
+  get violence() { return t('Violence') },
+  get 'bad language'() { return t('Langage grossier') },
+  get fear() { return t('Peur') },
+  get horror() { return t('Peur') },
+  get sex() { return t('Sexe') },
+  get 'sexual content'() { return t('Sexe') },
+  get drugs() { return t('Drogue') },
+  get discrimination() { return t('Discrimination') },
+  get gambling() { return t("Jeux d'argent") },
+  get 'in-game purchases'() { return t('Achats en jeu') },
+  get 'in-game purchases (includes random items)'() { return t('Achats en jeu (dont objets aléatoires)') }
 }
 
 function ratingReasons(rating: AgeRating): string {
@@ -151,16 +153,16 @@ function AchievementRow({ achievement }: { achievement: SteamAchievement }) {
       {achievement.iconUrl ? <img className="gd-ach-icon" src={achievement.iconUrl} alt="" loading="lazy" /> : <span className="gd-ach-icon" />}
       <div className="gd-ach-text">
         <div className="gd-ach-name">
-          {secret ? 'Succès caché' : achievement.name}
-          {rare && <span className="gd-ach-rare">Rare</span>}
+          {secret ? t('Succès caché') : achievement.name}
+          {rare && <span className="gd-ach-rare">{t('Rare')}</span>}
         </div>
-        <div className="gd-ach-desc">{secret ? 'Continue de jouer pour le découvrir.' : achievement.description}</div>
+        <div className="gd-ach-desc">{secret ? t('Continue de jouer pour le découvrir.') : achievement.description}</div>
       </div>
       <div className="gd-ach-side">
         {unlocked && (
-          <div>{new Date(achievement.unlockedAt!).getTime() > 0 ? `Débloqué le ${formatDate(achievement.unlockedAt!)}` : 'Débloqué'}</div>
+          <div>{new Date(achievement.unlockedAt!).getTime() > 0 ? t('Débloqué le {date}', { date: formatDate(achievement.unlockedAt!) }) : t('Débloqué')}</div>
         )}
-        {achievement.globalPercent !== null && <div className="hint">{formatPercent(achievement.globalPercent)} des joueurs</div>}
+        {achievement.globalPercent !== null && <div className="hint">{t('{percent} des joueurs', { percent: rarityText(achievement.globalPercent) })}</div>}
       </div>
     </li>
   )
@@ -270,7 +272,8 @@ const GameDetails = forwardRef<HTMLDivElement, Props>(function GameDetails(
   const isSteam = gameOrigin(game) === 'steam'
   const coverUrl = game.coverFile ? `cover://img/${encodeURIComponent(game.coverFile)}` : null
 
-  // Fiche du jeu + succès (relus à chaque changement de jeu, ou quand il est renommé)
+  // Fiche du jeu + succès (relus à chaque changement de jeu ou de langue, ou quand il est renommé)
+  const lang = useLanguage()
   useEffect(() => {
     setInfo(null)
     let cancelled = false
@@ -283,7 +286,7 @@ const GameDetails = forwardRef<HTMLDivElement, Props>(function GameDetails(
     return () => {
       cancelled = true
     }
-  }, [game.id, game.name])
+  }, [game.id, game.name, lang])
 
   // Avis, joueurs en ligne, âge, actualités : demandés à part, ils arrivent un peu après la fiche
   useEffect(() => {
@@ -296,7 +299,7 @@ const GameDetails = forwardRef<HTMLDivElement, Props>(function GameDetails(
     return () => {
       cancelled = true
     }
-  }, [game.id, game.name])
+  }, [game.id, game.name, lang])
 
   // Ce qu'on pense de ce jeu, et nos amis, d'après le carnet de jeux
   const carnet = useCarnet()
@@ -311,10 +314,10 @@ const GameDetails = forwardRef<HTMLDivElement, Props>(function GameDetails(
   const unlockedCount = achievements?.filter((a) => a.unlockedAt).length ?? 0
   const facts = sheetFacts(sheet)
   // Infos du PC, quand la fiche ne les donne pas : éditeur lu dans le .exe, dossier d'un jeu local
-  if (game.publisher && !facts.some(([label]) => label === 'Éditeur')) facts.push(['Éditeur', game.publisher])
+  if (game.publisher && !facts.some(([label]) => label === t('Éditeur'))) facts.push([t('Éditeur'), game.publisher])
   if (gameOrigin(game) === 'pc' && game.installed !== false) {
     const exe = game.realExePath ?? game.exePath
-    facts.push(['Dossier', game.gameFolder ?? exe.slice(0, exe.lastIndexOf('\\'))])
+    facts.push([t('Dossier'), game.gameFolder ?? exe.slice(0, exe.lastIndexOf('\\'))])
   }
   const store = sheet // l'image de fond et les captures n'existent que pour les fiches Steam
   // (une fiche gardée en cache par une ancienne version de l'appli n'a pas de liste de bandes-annonces)
@@ -498,7 +501,7 @@ const GameDetails = forwardRef<HTMLDivElement, Props>(function GameDetails(
       {cinema && <TrailerTimeline video={trailerVideo} visible={watching} />}
 
       <button className="btn btn-ghost gd-back" onClick={onClose}>
-        ← Retour
+        {t('← Retour')}
       </button>
       {/* Pendant l'extrait : à la place de « Retour », on revient aux infos (B aussi) */}
       {cinema && (
@@ -506,8 +509,8 @@ const GameDetails = forwardRef<HTMLDivElement, Props>(function GameDetails(
           className="btn btn-ghost gd-unwatch"
           onClick={stopWatching}
           tabIndex={watching ? 0 : -1}
-          aria-label="Retour aux infos"
-          title="Retour aux infos"
+          aria-label={t('Retour aux infos')}
+          title={t('Retour aux infos')}
         >
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path
@@ -539,10 +542,10 @@ const GameDetails = forwardRef<HTMLDivElement, Props>(function GameDetails(
           />
           <div className="gd-left-actions">
             <button className={`btn action-word${focusClass('edit')}`} onClick={onEdit}>
-              Modifier
+              {t('Modifier')}
             </button>
             <button className={`btn action-word${focusClass('cover')}`} onClick={onCover}>
-              Jaquette
+              {t('Jaquette')}
             </button>
           </div>
         </ActionRow>
@@ -558,13 +561,17 @@ const GameDetails = forwardRef<HTMLDivElement, Props>(function GameDetails(
           <span className={`origin-tag origin-${gameOrigin(game)}`}>{originLabel(game)}</span>
           {otherCopies.length > 0 && (
             <span className="hint">
-              Aussi : {otherCopies.map((c) => originLabel(c) + (c.installed === false ? ' (non installé)' : '')).join(', ')}
+              {t('Aussi : {magasins}', {
+                magasins: otherCopies
+                  .map((c) => (c.installed === false ? t('{magasin} (pas installé)', { magasin: originLabel(c) }) : originLabel(c)))
+                  .join(', ')
+              })}
             </span>
           )}
         </div>
         <p className="gd-stats">
-          {stats.map((text) => (
-            <span key={text}>{text}</span>
+          {stats.map((text, index) => (
+            <span key={index}>{text}</span>
           ))}
         </p>
 
@@ -587,7 +594,7 @@ const GameDetails = forwardRef<HTMLDivElement, Props>(function GameDetails(
                 <span className="gd-watch-icon" aria-hidden="true">
                   <PlayIcon />
                 </span>
-                Voir l'extrait
+                {t("Voir l'extrait")}
               </button>
             )}
             <button
@@ -595,12 +602,12 @@ const GameDetails = forwardRef<HTMLDivElement, Props>(function GameDetails(
               role="switch"
               aria-checked={trailerVolume.enabled === true}
               onClick={() => trailerVolume.setEnabled(!trailerVolume.enabled)}
-              title={trailerVolume.enabled ? 'Ne plus afficher les bandes-annonces' : 'Afficher les bandes-annonces'}
+              title={trailerVolume.enabled ? t('Ne plus afficher les bandes-annonces') : t('Afficher les bandes-annonces')}
             >
               <span className="gd-switch-track" aria-hidden="true">
                 <span className="gd-switch-knob" />
               </span>
-              Bande-annonce
+              {t('Bande-annonce')}
             </button>
           </ActionRow>
         )}
@@ -613,14 +620,14 @@ const GameDetails = forwardRef<HTMLDivElement, Props>(function GameDetails(
               <span className="gd-badge gd-carnet">
                 <Stars rating={myEntry.rating} size={14} />
                 {myEntry.liked && <Heart filled size={14} />}
-                <span className="gd-badge-sub">ta note</span>
+                <span className="gd-badge-sub">{t('ta note')}</span>
               </span>
             ) : null}
             {friendRatings.length > 0 && (
               <span className="gd-badge gd-carnet">
                 <Stars rating={Math.round(friendRatings.reduce((sum, r) => sum + r, 0) / friendRatings.length)} size={14} />
                 <span className="gd-badge-sub">
-                  {friendRatings.length > 1 ? `${friendRatings.length} amis` : 'un ami'}
+                  {friendRatings.length > 1 ? tn(friendRatings.length, '{n} ami', '{n} amis') : t('un ami')}
                 </span>
               </span>
             )}
@@ -639,24 +646,24 @@ const GameDetails = forwardRef<HTMLDivElement, Props>(function GameDetails(
             {reviews && (
               <span className={`gd-badge gd-reviews ${reviewsTone(reviews.score)}`}>
                 {reviewsText(reviews)}
-                <span className="gd-badge-sub">de {reviews.count.toLocaleString('fr-FR')} avis</span>
+                <span className="gd-badge-sub">{tn(reviews.count, 'de {n} avis', 'de {n} avis¦plusieurs')}</span>
               </span>
             )}
             {playersNow !== null && playersNow > 0 && (
               <span className="gd-badge gd-players">
                 <span className="gd-live-dot" aria-hidden="true" />
-                {playersNow.toLocaleString('fr-FR')} {playersNow > 1 ? 'joueurs' : 'joueur'} en ce moment
-                {extras?.fromSteamCopy && ' sur Steam'}
+                {extras?.fromSteamCopy
+                  ? tn(playersNow, '{n} joueur en ce moment sur Steam', '{n} joueurs en ce moment sur Steam')
+                  : tn(playersNow, '{n} joueur en ce moment', '{n} joueurs en ce moment')}
               </span>
             )}
           </div>
         )}
 
-        {loading && <p className="hint">Chargement de la fiche du jeu…</p>}
+        {loading && <p className="hint">{t('Chargement de la fiche du jeu…')}</p>}
         {!loading && !sheet && (
           <p className="hint">
-            Pas de fiche trouvée pour ce jeu (jeu peu connu, nom différent, ou pas d'Internet). Astuce : vérifie que
-            son nom est exact dans « Modifier ».
+            {t("Pas de fiche trouvée pour ce jeu (jeu peu connu, nom différent, ou pas d'Internet). Astuce : vérifie que son nom est exact dans « Modifier ».")}
           </p>
         )}
 
@@ -664,17 +671,17 @@ const GameDetails = forwardRef<HTMLDivElement, Props>(function GameDetails(
         {sheet && (
           <p className="gd-source">
             {sheet.source === 'steam'
-              ? 'Source : page Steam du jeu'
+              ? t('Source : page Steam du jeu')
               : sheet.source === 'gog'
-                ? 'Source : page GOG du jeu'
-                : 'Source : Wikipédia et Wikidata (licence CC BY-SA)'}
+                ? t('Source : page GOG du jeu')
+                : t('Source : Wikipédia et Wikidata (licence CC BY-SA)')}
           </p>
         )}
 
         {facts.length > 0 && (
           <dl className="gd-facts">
-            {facts.map(([label, value]) => (
-              <div key={label}>
+            {facts.map(([label, value], index) => (
+              <div key={index}>
                 <dt>{label}</dt>
                 <dd>{value}</dd>
               </div>
@@ -689,10 +696,10 @@ const GameDetails = forwardRef<HTMLDivElement, Props>(function GameDetails(
                 <img key={url} src={url} alt="" loading="lazy" />
               ))}
             </div>
-            <button className="gd-shots-arrow prev" aria-label="Précédent" onClick={() => scrollShots(-1)}>
+            <button className="gd-shots-arrow prev" aria-label={t('Précédent')} onClick={() => scrollShots(-1)}>
               ‹
             </button>
-            <button className="gd-shots-arrow next" aria-label="Suivant" onClick={() => scrollShots(1)}>
+            <button className="gd-shots-arrow next" aria-label={t('Suivant')} onClick={() => scrollShots(1)}>
               ›
             </button>
           </div>
@@ -701,7 +708,7 @@ const GameDetails = forwardRef<HTMLDivElement, Props>(function GameDetails(
         {/* Dernières actualités (annonces de l'éditeur : dans SA langue, souvent l'anglais) */}
         {news.length > 0 && (
           <section className="gd-section gd-news">
-            <h3>Actualités</h3>
+            <h3>{t('Actualités')}</h3>
             <ul>
               {news.map((item) => (
                 <li key={item.url}>
@@ -729,7 +736,7 @@ const GameDetails = forwardRef<HTMLDivElement, Props>(function GameDetails(
                   strokeLinejoin="round"
                 />
               </svg>
-              Succès
+              {t('Succès')}
               {achievements && (
                 <span className="gd-ach-count">
                   {unlockedCount} / {achievements.length}
@@ -749,8 +756,7 @@ const GameDetails = forwardRef<HTMLDivElement, Props>(function GameDetails(
               </>
             ) : (
               <p className="hint">
-                Pas de succès pour ce jeu, ou Steam ne les a pas encore enregistrés sur ce PC (lance le jeu une fois
-                depuis Steam).
+                {t('Pas de succès pour ce jeu, ou Steam ne les a pas encore enregistrés sur ce PC (lance le jeu une fois depuis Steam).')}
               </p>
             )}
           </section>

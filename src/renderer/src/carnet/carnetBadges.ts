@@ -2,6 +2,7 @@
 // contient (rien n'est enregistré : un trophée se gagne dès qu'on remplit sa condition). Ceux pas encore gagnés
 // s'affichent en pâle, avec où on en est (« 3 / 10 »).
 import { averageRating, type CarnetState } from '@shared/carnet'
+import { t } from '@shared/i18n'
 
 export interface CarnetBadge {
   id: string
@@ -35,19 +36,19 @@ export function carnetBadges(state: CarnetState): CarnetBadge[] {
   const kind = rated.length >= 5 && average !== null && average >= 8
 
   return [
-    { id: 'first', label: 'Première critique', how: 'Écrire un avis', progress: Math.min(reviews, 1), goal: 1 },
-    { id: 'pen', label: 'Plume affûtée', how: 'Écrire 10 avis', progress: Math.min(reviews, 10), goal: 10 },
-    { id: 'judge', label: 'Juré', how: 'Noter 25 jeux', progress: Math.min(rated.length, 25), goal: 25 },
-    { id: 'heart', label: "Cœur d'artichaut", how: 'Mettre 10 coups de cœur', progress: Math.min(likes, 10), goal: 10 },
-    { id: 'finisher', label: 'Finisseur', how: 'Terminer 5 jeux', progress: Math.min(finished, 5), goal: 5 },
-    { id: 'perfect', label: 'Perfectionniste', how: 'Finir un jeu à 100 %', progress: Math.min(completed, 1), goal: 1 },
-    { id: 'marathon', label: 'Marathonien', how: 'Noter un jeu après plus de 100 h', progress: long ? 1 : 0, goal: 1 },
-    { id: 'moods', label: 'Palette d’humeurs', how: 'Utiliser 8 humeurs différentes', progress: Math.min(moods, 8), goal: 8 },
-    { id: 'pile', label: 'Pile de la honte', how: 'Avoir 10 jeux « À jouer »', progress: Math.min(pile, 10), goal: 10 },
-    { id: 'loyal', label: 'Fidèle au poste', how: 'Écrire dans le journal 4 semaines différentes', progress: Math.min(diaryWeeks(state), 4), goal: 4 },
-    { id: 'social', label: 'Bon camarade', how: 'Aimer 5 avis de tes amis', progress: Math.min(cheersGiven, 5), goal: 5 },
+    { id: 'first', label: t('Première critique'), how: t('Écrire un avis'), progress: Math.min(reviews, 1), goal: 1 },
+    { id: 'pen', label: t('Plume affûtée'), how: t('Écrire 10 avis'), progress: Math.min(reviews, 10), goal: 10 },
+    { id: 'judge', label: t('Juré'), how: t('Noter 25 jeux'), progress: Math.min(rated.length, 25), goal: 25 },
+    { id: 'heart', label: t("Cœur d'artichaut"), how: t('Mettre 10 coups de cœur'), progress: Math.min(likes, 10), goal: 10 },
+    { id: 'finisher', label: t('Finisseur'), how: t('Terminer 5 jeux'), progress: Math.min(finished, 5), goal: 5 },
+    { id: 'perfect', label: t('Perfectionniste'), how: t('Finir un jeu à 100 %'), progress: Math.min(completed, 1), goal: 1 },
+    { id: 'marathon', label: t('Marathonien'), how: t('Noter un jeu après plus de 100 h'), progress: long ? 1 : 0, goal: 1 },
+    { id: 'moods', label: t('Palette d’humeurs'), how: t('Utiliser 8 humeurs différentes'), progress: Math.min(moods, 8), goal: 8 },
+    { id: 'pile', label: t('Pile de la honte'), how: t('Avoir 10 jeux « À jouer »'), progress: Math.min(pile, 10), goal: 10 },
+    { id: 'loyal', label: t('Fidèle au poste'), how: t('Écrire dans le journal 4 semaines différentes'), progress: Math.min(diaryWeeks(state), 4), goal: 4 },
+    { id: 'social', label: t('Bon camarade'), how: t('Aimer 5 avis de tes amis'), progress: Math.min(cheersGiven, 5), goal: 5 },
     severe
-      ? { id: 'tough', label: 'Critique sévère', how: 'Une moyenne de 2,5 étoiles ou moins (5 notes au moins)', progress: 1, goal: 1 }
-      : { id: 'kind', label: 'Bon public', how: 'Une moyenne de 4 étoiles ou plus (5 notes au moins)', progress: kind ? 1 : 0, goal: 1 }
+      ? { id: 'tough', label: t('Critique sévère'), how: t('Une moyenne de 2,5 étoiles ou moins (5 notes au moins)'), progress: 1, goal: 1 }
+      : { id: 'kind', label: t('Bon public'), how: t('Une moyenne de 4 étoiles ou plus (5 notes au moins)'), progress: kind ? 1 : 0, goal: 1 }
   ]
 }

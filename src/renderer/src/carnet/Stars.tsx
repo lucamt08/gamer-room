@@ -11,6 +11,7 @@ import { focusOptions } from '../input/focusNav'
 import { HEART_PATH, STAR_PATH } from './carnetIcons'
 import { carnetSounds } from './carnetSounds'
 import { starsFx } from './fx'
+import { formatNumber, t } from '@shared/i18n'
 
 type StarKind = 'full' | 'half' | 'empty'
 
@@ -36,7 +37,7 @@ const sized = (size: number): CSSProperties => ({ ['--z' as string]: `${size}px`
 /** Une note en étoiles (null ou 0 : rien, sauf `showEmpty`, qui montre aussi les étoiles éteintes). */
 export function Stars({ rating, size = 20, showEmpty = false }: { rating: number | null; size?: number; showEmpty?: boolean }) {
   if (!rating && !showEmpty) return null
-  const label = rating ? `${(rating / 2).toLocaleString('fr-FR')} sur 5` : 'Pas de note'
+  const label = rating ? t('{note} sur 5', { note: formatNumber(rating / 2) }) : t('Pas de note')
   const list = kinds(rating ?? 0).filter((kind) => showEmpty || kind !== 'empty')
   return (
     <span className="ck-stars" style={sized(size)} role="img" aria-label={label}>
@@ -65,7 +66,7 @@ interface PickerProps {
 const SETTLE_MS = 900
 
 /** Choisir une note : une jauge invisible sur les étoiles (voir en haut du fichier). */
-export function StarPicker({ value, onChange, size = 30, label = 'Ta note', first = false, onSettle }: PickerProps) {
+export function StarPicker({ value, onChange, size = 30, label = t('Ta note'), first = false, onSettle }: PickerProps) {
   // Survol à la souris : les étoiles montrent la note qu'un clic donnerait
   const [hover, setHover] = useState<number | null>(null)
   const root = useRef<HTMLSpanElement>(null)
@@ -109,7 +110,7 @@ export function StarPicker({ value, onChange, size = 30, label = 'Ta note', firs
         step={1}
         value={value ?? 0}
         aria-label={label}
-        aria-valuetext={value ? `${(value / 2).toLocaleString('fr-FR')} sur 5` : 'Pas de note'}
+        aria-valuetext={value ? t('{note} sur 5', { note: formatNumber(value / 2) }) : t('Pas de note')}
         data-first={first || undefined}
         // Manette et flèches : la jauge monte ou descend d'une demi-étoile
         onChange={(event) => {

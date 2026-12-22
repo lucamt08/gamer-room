@@ -107,7 +107,7 @@ function gamePlace(game: Game): { dossier: string | null; vrai: string | null } 
 /** Les programmes d'un jeu qui tournent en ce moment : ceux de son dossier, ou son vrai .exe. */
 function gameProcesses(gameId: string): { pid: number; nom: string; chemin: string; demarre: number | null }[] {
   const game = getGame(gameId)
-  if (!game) throw new Error('Jeu introuvable.')
+  if (!game) throw new Error('Jeu introuvable.') // pas-a-traduire
   const { dossier, vrai } = gamePlace(game)
   const found: { pid: number; nom: string; chemin: string; demarre: number | null }[] = []
   for (const info of wm.snapshotProcesses().values()) {
@@ -260,7 +260,7 @@ export function startTestBridge(guide: GuideHandlers): void {
             const { ouvrir, touche, fermer } = JSON.parse(body) as { ouvrir?: boolean; touche?: string; fermer?: boolean }
             const target = getPanelTarget()
             if (ouvrir) {
-              if (!target) return reply(200, { ok: false, erreur: 'aucune fenêtre pilotable dans le panneau' })
+              if (!target) return reply(200, { ok: false, erreur: 'aucune fenêtre pilotable dans le panneau' }) // pas-a-traduire
               openPanelKeyboard(target.hwnd, target.store, null)
             }
             if (fermer) closePanelKeyboard()

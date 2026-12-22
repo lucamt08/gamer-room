@@ -2,6 +2,7 @@
 // page music.youtube.com (main/ytMusic.ts), comme le lecteur d'articles des Nouveautés (NewsReader.tsx).
 // Fermer (Retour, B, Échap) retire la page SANS l'arrêter : la musique continue.
 import { useEffect, useRef, useState } from 'react'
+import { t } from '@shared/i18n'
 
 /** Place d'un élément dans la fenêtre, sans les animations en cours (même calcul que NewsReader.tsx). */
 function layoutRect(el: HTMLElement): { x: number; y: number; width: number; height: number } {
@@ -55,15 +56,14 @@ export default function YtMusicView({ onBack }: Props) {
   return (
     <div className="yt-music">
       <div ref={slotRef} className="yt-music-slot">
-        <span className="hint">Chargement de YouTube Music…</span>
+        <span className="hint">{t('Chargement de YouTube Music…')}</span>
       </div>
       {signInBlocked ? (
         <p className="yt-music-notice">
-          Google n’autorise pas la connexion à un compte dans les applis comme Gamer Room (protection contre le vol
-          de mots de passe). YouTube Music marche sans compte : cherche un titre et lance-le.
+          {t('Google n’autorise pas la connexion à un compte dans les applis comme Gamer Room (protection contre le vol de mots de passe). YouTube Music marche sans compte : cherche un titre et lance-le.')}
         </p>
       ) : (
-        <p className="hint">Sans compte Google. Fermer cette fenêtre ne coupe pas la musique.</p>
+        <p className="hint">{t('Sans compte Google. Fermer cette fenêtre ne coupe pas la musique.')}</p>
       )}
     </div>
   )

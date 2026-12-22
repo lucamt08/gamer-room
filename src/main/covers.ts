@@ -18,6 +18,7 @@ import { basename, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { ensureDir, userDataPath } from './jsonStore'
 import { clipFilePath } from './clips/clipStore'
+import { t } from '@shared/i18n'
 
 export const COVER_SCHEME = 'cover'
 
@@ -106,7 +107,7 @@ async function relaySgdbHero(path: string, signal: AbortSignal): Promise<Respons
 /** Télécharge une image et l'enregistre dans le cache. Renvoie le nom du fichier. */
 export async function downloadCover(url: string, gameId: string): Promise<string> {
   const response = await net.fetch(url)
-  if (!response.ok) throw new Error(`Téléchargement de la jaquette impossible (HTTP ${response.status})`)
+  if (!response.ok) throw new Error(t('Téléchargement de la jaquette impossible (HTTP {status})', { status: response.status }))
   const extension = (url.split('?')[0].match(/\.(png|jpe?g|webp)$/i)?.[1] ?? 'png').toLowerCase()
   // On ajoute l'heure au nom pour que l'interface recharge bien l'image si on change de jaquette
   const fileName = `${gameId}-${Date.now()}.${extension}`

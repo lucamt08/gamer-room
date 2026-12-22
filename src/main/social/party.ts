@@ -23,6 +23,7 @@
 
 import { randomUUID } from 'node:crypto'
 import type { PartyInvite, PartyMember, VoiceEvent, VoiceParty, VoiceSignal } from '@shared/types'
+import { t } from '@shared/i18n'
 import { cleanName, getIdentity } from './identity'
 import * as store from './friendsStore'
 import { sendTo, type LinkMessage } from './nostrLink'
@@ -259,7 +260,7 @@ function addPeer(p: Party, id: string, name: string, quiet: boolean): Peer | nul
   if (p.peers.size + 1 >= MAX_PARTY) return null
   const peer: Peer = {
     id,
-    name: name || store.getFriend(id)?.name || 'Joueur',
+    name: name || store.getFriend(id)?.name || t('Joueur'),
     state: 'connecting',
     muted: false,
     speaking: false,
@@ -286,11 +287,11 @@ function markUnreachable(p: Party, peer: Peer, retryIn: number): void {
   peer.retryAt = Date.now() + retryIn
   sendVoiceCommand({ kind: 'drop', peer: peer.id })
   if (lost) {
-    hooks.notice(`Connexion perdue avec ${peer.name}.`)
+    hooks.notice(t('Connexion perdue avec {name}.', { name: peer.name }))
     hooks.presenceChanged()
   } else if (!peer.failNoticed) {
     peer.failNoticed = true
-    hooks.notice(`Impossible de se connecter à ${peer.name}. Un des deux réseaux bloque peut-être la connexion directe.`)
+    hooks.notice(t('Impossible de se connecter à {name}. Un des deux réseaux bloque peut-être la connexion directe.', { name: peer.name }))
   }
 }
 
@@ -299,8 +300,8 @@ function removePeer(p: Party, id: string, said: boolean): void {
   if (!peer) return
   p.peers.delete(id)
   sendVoiceCommand({ kind: 'drop', peer: id })
-  if (peer.wasConnected) hooks.notice(`${peer.name} a quitté la partie vocale.`)
-  else if (said && !peer.failNoticed) hooks.notice(`La connexion avec ${peer.name} n'a pas pu se faire.`)
+  if (peer.wasConnected) hooks.notice(t('{name} a quitté la partie vocale.', { name: peer.name }))
+  else if (said && !peer.failNoticed) hooks.notice(t("La connexion avec {name} n'a pas pu se faire.", { name: peer.name }))
   if (peer.state === 'connected') hooks.presenceChanged()
 }
 
@@ -367,7 +368,7 @@ export function inviteFriend(id: string, name: string): void {
   const peer = p.peers.get(id)
   if (peer && peer.state !== 'unreachable') return
   if (p.peers.size + p.invited.size + 1 >= MAX_PARTY) {
-    hooks.notice(`La partie vocale est pleine (${MAX_PARTY} personnes au plus).`)
+    hooks.notice(t('La partie vocale est pleine ({MAX_PARTY} personnes au plus).', { MAX_PARTY }))
     return
   }
   p.invited.set(id, { name, until: Date.now() + RING_MS })
@@ -487,7 +488,7 @@ export function onPartyMessage(from: string, message: LinkMessage, friendName: s
       if (invite && invite.partyId === partyId && invite.fromId === from) {
         const cancelled = invite
         clearInvite()
-        hooks.notice(`${cancelled.fromName} a annulé son invitation.`)
+        hooks.notice(t('{fromName} a annulé son invitation.', { fromName: cancelled.fromName }))
         hooks.changed()
       }
       return true
@@ -497,7 +498,7 @@ export function onPartyMessage(from: string, message: LinkMessage, friendName: s
       if (!p || !entry) return true
       p.invited.delete(from)
       hooks.notice(
-        message.t === 'decline' ? `${entry.name} a refusé l'invitation.` : `${entry.name} répond déjà à une autre invitation.`
+        message.t === 'decline' ? t("{name} a refusé l'invitation.", { name: entry.name }) : t('{name} répond déjà à une autre invitation.', { name: entry.name })
       )
       if (!endIfEmpty(p)) hooks.changed()
       return true
@@ -559,7 +560,7 @@ export function onPartyMessage(from: string, message: LinkMessage, friendName: s
     case 'full':
       if (p.joining?.via === from) {
         endParty(false)
-        hooks.notice(`Cette partie vocale est pleine (${MAX_PARTY} personnes au plus).`)
+        hooks.notice(t('Cette partie vocale est pleine ({MAX_PARTY} personnes au plus).', { MAX_PARTY }))
       }
       return true
     case 'gone':
@@ -567,7 +568,7 @@ export function onPartyMessage(from: string, message: LinkMessage, friendName: s
       if (p.joining?.via === from) {
         const viaName = p.joining.viaName
         endParty(false)
-        hooks.notice(`La partie vocale de ${viaName} est terminée.`)
+        hooks.notice(t('La partie vocale de {viaName} est terminée.', { viaName }))
         return true
       }
       p.invited.delete(from)
@@ -661,7 +662,7 @@ function onInvite(from: string, friendName: string, partyId: string, count: numb
   }
   ensureTimer()
   console.log(`[vocal] Invitation reçue de ${friendName}`)
-  hooks.notice(`${friendName} t'invite en partie vocale.`, 'invite')
+  hooks.notice(t("{friendName} t'invite en partie vocale.", { friendName }), 'invite')
   hooks.changed()
 }
 
@@ -688,9 +689,9 @@ export function onVoiceEvent(event: VoiceEvent): void {
         peer.failNoticed = false
         console.log(`[vocal] Connecté à ${peer.name}`)
         if (p.muted) send(peer.id, { t: 'mute', party: p.id, muted: true })
-        if (back) hooks.notice(`${peer.name} est de retour dans la partie vocale.`)
-        else if (!peer.quiet) hooks.notice(`${peer.name} a rejoint la partie vocale.`)
-        else if (first) hooks.notice('Tu es dans la partie vocale.')
+        if (back) hooks.notice(t('{name} est de retour dans la partie vocale.', { name: peer.name }))
+        else if (!peer.quiet) hooks.notice(t('{name} a rejoint la partie vocale.', { name: peer.name }))
+        else if (first) hooks.notice(t('Tu es dans la partie vocale.'))
         gossip(p)
         hooks.presenceChanged()
         hooks.changed()
@@ -720,7 +721,7 @@ export function onVoiceEvent(event: VoiceEvent): void {
       console.warn(`[vocal] ${event.message}`)
       if (event.reason === 'microphone') {
         endParty(true)
-        hooks.notice('Micro introuvable ou refusé : branche un micro (ou vérifie Paramètres Windows → Confidentialité → Microphone).')
+        hooks.notice(t('Micro introuvable ou refusé : branche un micro (ou vérifie Paramètres Windows → Confidentialité → Microphone).'))
         return
       }
       const peer = event.peer ? p.peers.get(event.peer) : undefined
@@ -740,7 +741,7 @@ function tick(): void {
   if (invite && now >= invite.until) {
     const missed = invite
     clearInvite()
-    hooks.notice(`Invitation manquée de ${missed.fromName}.`)
+    hooks.notice(t('Invitation manquée de {fromName}.', { fromName: missed.fromName }))
     hooks.changed()
   }
   const p = party
@@ -751,7 +752,7 @@ function tick(): void {
     if (now < entry.until) continue
     p.invited.delete(id)
     send(id, { t: 'cancel', party: p.id })
-    hooks.notice(`${entry.name} ne répond pas.`)
+    hooks.notice(t('{name} ne répond pas.', { name: entry.name }))
     dirty = true
   }
 
@@ -760,7 +761,7 @@ function tick(): void {
     if (waited >= JOIN_MAX_MS) {
       const viaName = p.joining.viaName
       endParty(false)
-      hooks.notice(`Impossible de rejoindre la partie vocale de ${viaName} : pas de réponse.`)
+      hooks.notice(t('Impossible de rejoindre la partie vocale de {viaName} : pas de réponse.', { viaName }))
       return
     }
     if (waited >= JOIN_RETRY_MS && !p.joining.retried) {

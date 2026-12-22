@@ -3,8 +3,10 @@
 // d'un jeu, Flawless Widescreen, mises à jour. Tout s'enregistre tout seul (les champs de texte : quand on arrête
 // d'écrire).
 import type { FwsStatus } from '@shared/types'
+import { listText, t } from '@shared/i18n'
 import { MAIL_PROVIDERS } from '@shared/mailProviders'
 import { ART_SERVER_URL } from '@shared/artServer'
+import { rich } from '../i18n/rich'
 import SettingSlider from './SettingSlider'
 import FlawlessSettings from './FlawlessSettings'
 import { SettingsSwitch, type SettingsContext, type SettingsItem } from './settingsItems'
@@ -21,34 +23,36 @@ const isSaveableMail = (url: string): boolean => url === '' || /^https:\/\/[^/\s
 export function generalItems(ctx: SettingsContext, extra: { fws: FwsStatus | null; version: string }): SettingsItem[] {
   const { settings, update } = ctx
   const provider = MAIL_PROVIDERS.find((p) => p.url === settings.mailUrl)
-  const sounds = [settings.scrollSound && 'clic', settings.uiSound && 'sons de l’interface'].filter(Boolean).join(' et ')
+  const sounds = listText([settings.scrollSound && t('clic¦le petit son'), settings.uiSound && t('sons de l’interface')].filter((s) => s !== false))
   const setMail = (url: string): void => update({ mailUrl: url }, isSaveableMail(url) ? 'typing' : 'local')
 
   return [
     {
       kind: 'page',
       id: 'sgdb',
-      label: 'Clé SteamGridDB',
+      label: t('Clé SteamGridDB'),
       // (avec le serveur des jaquettes, la clé du joueur n'est plus obligatoire : shared/artServer.ts)
-      value: settings.steamGridDbApiKey.trim() ? 'Enregistrée' : ART_SERVER_URL ? 'Facultative' : 'À ajouter',
+      value: settings.steamGridDbApiKey.trim() ? t('Enregistrée') : ART_SERVER_URL ? t('Facultative') : t('À ajouter'),
       render: () => (
         <label>
-          Clé API SteamGridDB
+          {t('Clé API SteamGridDB')}
           <input
             type="password"
             value={settings.steamGridDbApiKey}
             onChange={(e) => update({ steamGridDbApiKey: e.target.value }, 'typing')}
-            placeholder="Colle ta clé ici"
+            placeholder={t('Colle ta clé ici')}
             autoComplete="off"
           />
           <span className="hint">
-            Pour les jaquettes, les grandes images et les images animées des jeux. Gratuite : crée un compte sur{' '}
-            <a href="https://www.steamgriddb.com/profile/preferences/api" target="_blank" rel="noreferrer">
-              steamgriddb.com → Préférences → API
-            </a>
-            . Elle est stockée uniquement sur ce PC.
+            {rich('Pour les jaquettes, les grandes images et les images animées des jeux. Gratuite : crée un compte sur <a>steamgriddb.com → Préférences → API</a>. Elle est stockée uniquement sur ce PC.', {
+              a: (children) => (
+                <a href="https://www.steamgriddb.com/profile/preferences/api" target="_blank" rel="noreferrer">
+                  {children}
+                </a>
+              )
+            })}
             {ART_SERVER_URL &&
-              ' Facultative : sans elle, Gamer Room demande les images par son propre serveur. Avec la tienne, tu ne dépends que de toi.'}
+              ` ${t('Facultative : sans elle, Gamer Room demande les images par son propre serveur. Avec la tienne, tu ne dépends que de toi.')}`}
           </span>
         </label>
       )
@@ -56,35 +60,34 @@ export function generalItems(ctx: SettingsContext, extra: { fws: FwsStatus | nul
     {
       kind: 'page',
       id: 'mail',
-      label: 'Mes mails',
-      value: provider?.name ?? (settings.mailUrl ? 'Une autre adresse' : 'Pas encore choisie'),
+      label: t('Mes mails'),
+      value: provider?.name ?? (settings.mailUrl ? t('Une autre adresse') : t('Pas encore choisie')),
       render: () => (
         <label>
-          Messagerie (bouton « Mes mails »)
+          {t('Messagerie (bouton « Mes mails »)')}
           <select
             value={provider || !settings.mailUrl ? settings.mailUrl : OTHER_MAIL}
             onChange={(e) => setMail(e.target.value === OTHER_MAIL ? 'https://' : e.target.value)}
           >
-            <option value="">Pas encore choisie (demandée au premier appui)</option>
+            <option value="">{t('Pas encore choisie (demandée au premier appui)')}</option>
             {MAIL_PROVIDERS.map((p) => (
               <option key={p.url} value={p.url}>
                 {p.name}
               </option>
             ))}
-            <option value={OTHER_MAIL}>Une autre adresse…</option>
+            <option value={OTHER_MAIL}>{t('Une autre adresse…')}</option>
           </select>
           {!!settings.mailUrl && !provider && (
             <input
               value={settings.mailUrl}
               onChange={(e) => setMail(e.target.value)}
-              placeholder="https://… (la page de ta boîte mail)"
+              placeholder={t('https://… (la page de ta boîte mail)')}
               autoComplete="off"
-              data-vk-label="Adresse de ta messagerie"
+              data-vk-label={t('Adresse de ta messagerie')}
             />
           )}
           <span className="hint">
-            Quand un launcher t'envoie un code par mail pendant une connexion, « Mes mails » (sous sa fenêtre) ouvre
-            cette page dans ton navigateur, sans quitter Gamer Room. Gamer Room ne lit jamais tes mails.
+            {t("Quand un launcher t'envoie un code par mail pendant une connexion, « Mes mails » (sous sa fenêtre) ouvre cette page dans ton navigateur, sans quitter Gamer Room. Gamer Room ne lit jamais tes mails.")}
           </span>
         </label>
       )
@@ -92,17 +95,17 @@ export function generalItems(ctx: SettingsContext, extra: { fws: FwsStatus | nul
     {
       kind: 'page',
       id: 'sound',
-      label: 'Son',
-      value: sounds ? sounds[0].toUpperCase() + sounds.slice(1) : 'Coupé',
+      label: t('Son'),
+      value: sounds ? sounds[0].toUpperCase() + sounds.slice(1) : t('Coupé'),
       render: () => (
         <>
           <SettingsSwitch
-            label="Petit « clic » à chaque jaquette quand je fais défiler"
+            label={t('Petit « clic » à chaque jaquette quand je fais défiler')}
             on={settings.scrollSound}
             onChange={(scrollSound) => update({ scrollSound })}
           />
           <SettingSlider
-            label="Volume du clic"
+            label={t('Volume du clic')}
             min={1}
             max={10}
             value={settings.scrollSoundVolume}
@@ -111,13 +114,13 @@ export function generalItems(ctx: SettingsContext, extra: { fws: FwsStatus | nul
               playTick(scrollSoundVolume / 10) // on fait écouter le nouveau volume
             }}
             valueText={`${settings.scrollSoundVolume} / 10`}
-            minLabel="Doux"
-            maxLabel="Fort"
+            minLabel={t('Doux')}
+            maxLabel={t('Fort')}
             disabled={!settings.scrollSound}
           />
           <SettingsSwitch
-            label="Sons de l'interface"
-            hint="Valider, retour, lancement d'un jeu, notifications."
+            label={t("Sons de l'interface")}
+            hint={t("Valider, retour, lancement d'un jeu, notifications.")}
             on={settings.uiSound}
             onChange={(uiSound) => {
               update({ uiSound })
@@ -128,7 +131,7 @@ export function generalItems(ctx: SettingsContext, extra: { fws: FwsStatus | nul
             }}
           />
           <SettingSlider
-            label="Volume des sons de l'interface"
+            label={t("Volume des sons de l'interface")}
             min={1}
             max={10}
             value={settings.uiSoundVolume}
@@ -138,8 +141,8 @@ export function generalItems(ctx: SettingsContext, extra: { fws: FwsStatus | nul
               playConfirm() // on fait écouter le nouveau volume
             }}
             valueText={`${settings.uiSoundVolume} / 10`}
-            minLabel="Doux"
-            maxLabel="Fort"
+            minLabel={t('Doux')}
+            maxLabel={t('Fort')}
             disabled={!settings.uiSound}
           />
         </>
@@ -148,27 +151,25 @@ export function generalItems(ctx: SettingsContext, extra: { fws: FwsStatus | nul
     {
       kind: 'switch',
       id: 'fullscreen',
-      label: 'Démarrer le hub en plein écran',
-      hint: 'F11 pour basculer à tout moment.',
+      label: t('Démarrer le hub en plein écran'),
+      hint: t('F11 pour basculer à tout moment.'),
       on: settings.startFullscreen,
       onChange: (startFullscreen) => update({ startFullscreen })
     },
     {
       kind: 'page',
       id: 'playtime',
-      label: 'Temps de jeu',
-      value: settings.trackOutsideApp ? 'Compté partout' : 'Compté depuis Gamer Room',
+      label: t('Temps de jeu'),
+      value: settings.trackOutsideApp ? t('Compté partout') : t('Compté depuis Gamer Room'),
       render: () => (
         <>
           <SettingsSwitch
-            label="Compter le temps de jeu même quand le jeu n'est pas lancé depuis Gamer Room"
+            label={t("Compter le temps de jeu même quand le jeu n'est pas lancé depuis Gamer Room")}
             on={settings.trackOutsideApp}
             onChange={(trackOutsideApp) => update({ trackOutsideApp })}
           />
           <p className="hint">
-            Gamer Room démarre alors avec Windows et reste près de l'horloge : la croix cache le hub sans le quitter.
-            Pour la fermer vraiment : clic droit sur son icône → Quitter. Les jeux Steam sont toujours à jour (leur temps
-            vient de Steam).
+            {t("Gamer Room démarre alors avec Windows et reste près de l'horloge : la croix cache le hub sans le quitter. Pour la fermer vraiment : clic droit sur son icône → Quitter. Les jeux Steam sont toujours à jour (leur temps vient de Steam).")}
           </p>
         </>
       )
@@ -176,21 +177,21 @@ export function generalItems(ctx: SettingsContext, extra: { fws: FwsStatus | nul
     {
       kind: 'switch',
       id: 'clips',
-      label: 'Clips des 30 dernières secondes',
-      hint: 'Pendant une partie, Gamer Room filme le jeu et garde la dernière minute en mémoire. Dans le menu en jeu (appui long sur le bouton Xbox / PS) : « Clip des 30 dernières secondes », puis publie-le dans ton carnet. Filmer demande un peu de travail à la carte graphique.',
+      label: t('Clips des 30 dernières secondes'),
+      hint: t('Pendant une partie, Gamer Room filme le jeu et garde la dernière minute en mémoire. Dans le menu en jeu (appui long sur le bouton Xbox / PS) : « Clip des 30 dernières secondes », puis publie-le dans ton carnet. Filmer demande un peu de travail à la carte graphique.'),
       on: settings.clips,
       onChange: (clips) => update({ clips })
     },
     {
       kind: 'page',
       id: 'kill',
-      label: 'Forcer la fermeture d’un jeu',
+      label: t('Forcer la fermeture d’un jeu'),
       value: settings.killShortcut,
       render: () => (
         <label>
-          Raccourci clavier
+          {t('Raccourci clavier')}
           <input value={settings.killShortcut} onChange={(e) => update({ killShortcut: e.target.value }, 'typing')} />
-          <span className="hint">Format Electron, ex. Ctrl+Alt+F4, Ctrl+Shift+Q. Pour un jeu qui ne veut plus se fermer.</span>
+          <span className="hint">{t('Format Electron, ex. Ctrl+Alt+F4, Ctrl+Shift+Q. Pour un jeu qui ne veut plus se fermer.')}</span>
         </label>
       )
     },
@@ -198,7 +199,7 @@ export function generalItems(ctx: SettingsContext, extra: { fws: FwsStatus | nul
       kind: 'page',
       id: 'fws',
       label: 'Flawless Widescreen',
-      value: extra.fws?.folder ? 'Trouvé' : 'Pas trouvé',
+      value: extra.fws?.folder ? t('Trouvé') : t('Pas trouvé'),
       render: () => <FlawlessSettings initial={extra.fws} />
     },
     // Revoir le premier démarrage (firstRun/) : App.tsx l'ouvre dès que firstRunDone redevient faux. Seulement dans la
@@ -208,8 +209,8 @@ export function generalItems(ctx: SettingsContext, extra: { fws: FwsStatus | nul
           {
             kind: 'action' as const,
             id: 'first-run',
-            label: 'Revoir l’accueil de Gamer Room',
-            value: 'Compte, style, amis',
+            label: t('Revoir l’accueil de Gamer Room'),
+            value: t('Compte, style, amis'),
             run: () => update({ firstRunDone: false, firstRunStep: '' })
           }
         ]
@@ -217,8 +218,8 @@ export function generalItems(ctx: SettingsContext, extra: { fws: FwsStatus | nul
     {
       kind: 'action',
       id: 'update',
-      label: 'Vérifier les mises à jour',
-      value: extra.version ? `Version ${extra.version}` : undefined,
+      label: t('Vérifier les mises à jour'),
+      value: extra.version ? t('Version {version}', { version: extra.version }) : undefined,
       run: () => window.api.checkUpdate()
     }
   ]

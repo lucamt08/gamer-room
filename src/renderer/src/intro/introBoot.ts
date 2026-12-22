@@ -11,10 +11,12 @@
 //   250    …s'étire en un trait, qui se coupe en deux : deux « Joy-Con » qui s'écartent ;
 //   750    le titre monte, lettre par lettre, entre les deux ;
 //   1250   les Joy-Con reviennent s'enclencher contre le titre : CLIC, puis DING (onde + halo).
+import '../i18n/language' // (la langue et ses textes, avant tout affichage)
 import '@fontsource-variable/outfit'
 import '../theme/theme' // (pose les couleurs de la palette)
 import './intro.css'
 import { playIntroClick, playIntroDing } from './introSound'
+import { t } from '@shared/i18n'
 
 /** Moments des sons (ms depuis le début de l'animation), calés sur intro.css. */
 export const TIMES = { click: 1250, ding: 1310 }
@@ -58,7 +60,7 @@ function build(): NonNullable<typeof intro> {
   const element = document.createElement('div')
   element.className = 'intro'
   element.setAttribute('role', 'status')
-  element.setAttribute('aria-label', 'Gamer Room démarre')
+  element.setAttribute('aria-label', t('Gamer Room démarre'))
   const letters = [...TITLE]
     .map((letter, i) => `<span class="intro-letter" style="--i: ${i}">${letter === ' ' ? '&nbsp;' : letter}</span>`)
     .join('')

@@ -6,9 +6,11 @@
 //    cochés, les autres sont « à vérifier » (décochés), avec la raison de la détection.
 // On peut ajouter un dossier où chercher (ex. E:\MesJeux) : la recherche est relancée.
 // Les jeux déjà présents sont mis à jour tout seuls (installé ou non, taille) : voir steamInstalls.ts.
-import { forwardRef, useEffect, useState } from 'react'
+import { forwardRef, useEffect, useRef, useState } from 'react'
 import type { DetectedGame, Game, GameSource, SteamGameEntry } from '@shared/types'
+import { t, tn } from '@shared/i18n'
 import { formatPlaytime, formatSize } from '@shared/playtime'
+import { useLanguage } from '../i18n/language'
 import Modal from './Modal'
 import { cleanError } from '../utils'
 
@@ -41,7 +43,7 @@ const SECTIONS: { source: 'steam' | GameSource; title: string }[] = [
   { source: 'battlenet', title: 'Battle.net' },
   { source: 'gog', title: 'GOG' },
   { source: 'riot', title: 'Riot Games' },
-  { source: 'pc', title: 'Autres jeux détectés' }
+  { source: 'pc', get title() { return t('Autres jeux détectés') } }
 ]
 
 const STEAM_PREFIX = 'steam:'
@@ -53,7 +55,7 @@ function steamRow(game: SteamGameEntry): Row {
   return {
     key: STEAM_PREFIX + game.appId,
     name: game.name,
-    details: [size && (game.installed ? size : `≈ ${size}`), playtime && `${playtime} de jeu`, !game.installed && 'non installé']
+    details: [size && (game.installed ? size : `≈ ${size}`), playtime && t('{playtime} de jeu', { playtime }), !game.installed && t('non installé')]
       .filter(Boolean)
       .join(' · '),
     installed: game.installed,
@@ -64,9 +66,9 @@ function steamRow(game: SteamGameEntry): Row {
 /** Jeu d'un autre launcher → ligne. Ex. "48,2 Go", "non installé" ou "moteur Unity · reconnu comme jeu par Windows". */
 function pcRow(game: DetectedGame): Row {
   let details: string
-  if (game.installed === false) details = 'non installé'
+  if (game.installed === false) details = t('non installé')
   else if (game.source !== 'pc') details = formatSize(game.sizeBytes)
-  else details = (game.confidence === 'medium' ? 'à vérifier · ' : '') + game.reasons.join(' · ')
+  else details = (game.confidence === 'medium' ? `${t('à vérifier')} · ` : '') + game.reasons.join(' · ')
   return {
     key: game.key,
     name: game.name,
@@ -114,6 +116,15 @@ const PcImport = forwardRef<HTMLDivElement, Props>(function PcImport({ onClose, 
       setError(cleanError(e))
     })
   }, [])
+  // Langue changée pendant que la fenêtre est ouverte (menu près de l'horloge) : la liste est relue pour ses petits
+  // textes (« dans un dossier de jeux »…), sans toucher aux cases cochées
+  const lang = useLanguage()
+  const listLang = useRef(lang)
+  useEffect(() => {
+    if (listLang.current === lang) return
+    listLang.current = lang
+    window.api.pcListGames().then(setPc, () => {})
+  }, [lang])
 
   const toggle = (key: string): void =>
     setChecked((current) => {
@@ -165,31 +176,31 @@ const PcImport = forwardRef<HTMLDivElement, Props>(function PcImport({ onClose, 
     )
 
   return (
-    <Modal title="Jeux de ce PC" onClose={onClose} ref={ref} className="pc-modal">
-      {loading && !error && <p className="hint pc-loading">Recherche des jeux sur ton PC (Steam, Epic, Battle.net…)…</p>}
+    <Modal title={t('Jeux de ce PC')} onClose={onClose} ref={ref} className="pc-modal">
+      {loading && !error && <p className="hint pc-loading">{t('Recherche des jeux sur ton PC (Steam, Epic, Battle.net…)…')}</p>}
 
       {!loading && (
         <>
           <div className="steam-tools">
             <span className="hint">
               {total === 0
-                ? 'Tout est à jour : aucun nouveau jeu trouvé.'
-                : `${total} nouveau${total > 1 ? 'x' : ''} jeu${total > 1 ? 'x' : ''}`}
-              {alreadyAdded > 0 && ` · ${alreadyAdded} déjà dans Gamer Room`}
+                ? t('Tout est à jour : aucun nouveau jeu trouvé.')
+                : tn(total, '{n} nouveau jeu', '{n} nouveaux jeux')}
+              {alreadyAdded > 0 && ` · ${tn(alreadyAdded, '{n} déjà dans Gamer Room', '{n} déjà dans Gamer Room¦plusieurs')}`}
             </span>
             <span className="spacer" />
             {total > 0 && (
               <>
                 <button className="btn btn-ghost" onClick={() => setChecked(new Set(allKeys))}>
-                  Tout cocher
+                  {t('Tout cocher')}
                 </button>
                 <button className="btn btn-ghost" onClick={() => setChecked(new Set())}>
-                  Tout décocher
+                  {t('Tout décocher')}
                 </button>
               </>
             )}
-            <button className="btn btn-ghost" onClick={addFolder} disabled={busy} title="Chercher aussi dans un dossier où tu ranges tes jeux">
-              + Dossier de jeux…
+            <button className="btn btn-ghost" onClick={addFolder} disabled={busy} title={t('Chercher aussi dans un dossier où tu ranges tes jeux')}>
+              {t('+ Dossier de jeux…')}
             </button>
           </div>
 
@@ -218,14 +229,12 @@ const PcImport = forwardRef<HTMLDivElement, Props>(function PcImport({ onClose, 
 
           {total > 0 && [...steamFresh, ...pcGames].some((g) => g.installed === false) && (
             <p className="hint">
-              Les jeux non installés apparaissent grisés : le bouton « Installer » ouvre l'installation dans leur
-              launcher.
+              {t("Les jeux non installés apparaissent grisés : le bouton « Installer » ouvre l'installation dans leur launcher.")}
             </p>
           )}
           {pcGames.some((g) => g.source === 'pc') && (
             <p className="hint">
-              « Autres jeux détectés » : Gamer Room devine que ce sont des jeux (moteur de jeu, liste de jeux de
-              Windows…). Vérifie avant d'ajouter. Tu pourras corriger le nom dans « Modifier ».
+              {t("« Autres jeux détectés » : Gamer Room devine que ce sont des jeux (moteur de jeu, liste de jeux de Windows…). Vérifie avant d'ajouter. Tu pourras corriger le nom dans « Modifier ».")}
             </p>
           )}
         </>
@@ -235,11 +244,11 @@ const PcImport = forwardRef<HTMLDivElement, Props>(function PcImport({ onClose, 
       <div className="form-actions">
         <span className="spacer" />
         <button className="btn" onClick={onClose}>
-          {total === 0 ? 'Fermer' : 'Annuler'}
+          {total === 0 ? t('Fermer') : t('Annuler')}
         </button>
         {total > 0 && (
           <button className="btn btn-primary" onClick={add} disabled={busy || checked.size === 0}>
-            {busy ? 'Patiente…' : `Ajouter (${checked.size})`}
+            {busy ? t('Patiente…') : t('Ajouter ({size})', { size: checked.size })}
           </button>
         )}
       </div>

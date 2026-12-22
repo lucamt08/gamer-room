@@ -4,6 +4,7 @@
 //  - partie en cours : avec qui, halo quand quelqu'un parle, micro coupé ou non. Un clic ouvre la partie vocale.
 
 import type { PartyInvite, VoiceParty } from '@shared/types'
+import { t } from '@shared/i18n'
 import ControlHints from './ControlHints'
 import { ICON_MIC_OFF, ICON_PARTY } from '../party/partyIcons'
 
@@ -20,17 +21,17 @@ export default function VoiceBadge({ party, invite, onOpen }: Props) {
       <div className="voice-badge voice-badge-ringing glass" role="alert">
         <span className="voice-badge-text">
           <span className="voice-badge-icon">{ICON_PARTY}</span>
-          {invite.fromName} t'invite en partie vocale
+          {t("{ami} t'invite en partie vocale", { ami: invite.fromName })}
         </span>
         <div className="voice-badge-buttons">
           <button className="btn btn-primary" tabIndex={-1} onClick={() => void window.api.answerVoiceInvite(true)}>
-            Rejoindre
+            {t('Rejoindre')}
           </button>
           <button className="btn btn-ghost" tabIndex={-1} onClick={() => void window.api.answerVoiceInvite(false)}>
-            Refuser
+            {t('Refuser')}
           </button>
         </div>
-        <ControlHints placement="inline" hints={[{ pad: 'menu', label: 'Répondre' }]} />
+        <ControlHints placement="inline" hints={[{ pad: 'menu', label: t('Répondre') }]} />
       </div>
     )
   }
@@ -40,15 +41,15 @@ export default function VoiceBadge({ party, invite, onOpen }: Props) {
     connected.length > 0
       ? connected.map((m) => m.name).join(', ')
       : party.invited.length > 0
-        ? `Invitation envoyée à ${party.invited[0].name}…`
-        : 'Connexion à la partie vocale…'
+        ? t('Invitation envoyée à {name}…', { name: party.invited[0].name })
+        : t('Connexion à la partie vocale…')
   const speaking = connected.some((m) => m.speaking)
   return (
     <button
       className={`voice-badge glass${speaking ? ' voice-speaking' : ''}`}
       tabIndex={-1}
       onClick={onOpen}
-      title="Ouvrir la partie vocale"
+      title={t('Ouvrir la partie vocale')}
     >
       <span className="voice-badge-text">
         <span className="voice-badge-icon">{party.muted ? ICON_MIC_OFF : ICON_PARTY}</span>

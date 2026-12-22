@@ -29,6 +29,8 @@
 import { useMemo, type MutableRefObject } from 'react'
 import type { TileIconName } from '../home/TileIcon'
 import type { Section, SectionActions, Tile } from '../home/sections'
+import { t, tn } from '@shared/i18n'
+import { useLanguage } from '../i18n/language'
 
 /** Une tuile d'un étage (ou d'un tiroir) : celle des sections, avec en plus une pastille et, peut-être, un tiroir. */
 export interface FloorTile extends Tile {
@@ -77,9 +79,9 @@ export interface FloorGame {
 
 /** Les tiroirs des Nouveautés, dans l'ordre (famille `group` des tuiles de home/sections.ts). */
 const NEWS_DRAWERS: { group: string; id: string; label: string; icon: TileIconName; count: (n: number) => string }[] = [
-  { group: 'free', id: 'free', label: 'Jeux gratuits', icon: 'gift', count: (n) => `${n} jeu${n > 1 ? 'x' : ''} sur Epic` },
-  { group: 'articles', id: 'articles', label: 'Actus', icon: 'news', count: (n) => `${n} article${n > 1 ? 's' : ''}` },
-  { group: 'deals', id: 'deals', label: 'Promos Steam', icon: 'tag', count: (n) => `${n} promo${n > 1 ? 's' : ''}` }
+  { group: 'free', id: 'free', get label() { return t('Jeux gratuits') }, icon: 'gift', count: (n) => tn(n, '{n} jeu sur Epic', '{n} jeux sur Epic') },
+  { group: 'articles', id: 'articles', get label() { return t('Actus') }, icon: 'news', count: (n) => tn(n, '{n} article', '{n} articles') },
+  { group: 'deals', id: 'deals', get label() { return t('Promos Steam') }, icon: 'tag', count: (n) => tn(n, '{n} promo', '{n} promos') }
 ]
 
 /** Tuiles de la Bibliothèque qui vont dans le tiroir « Ajouter des jeux » (Rechercher est dans le bandeau). */
@@ -109,9 +111,10 @@ export function useHubFloors(
   /** Ce que font les tuiles (toujours la dernière version, fournie par App.tsx). */
   actions: MutableRefObject<FloorActions>
 ): Floor[] {
+  const lang = useLanguage()
   return useMemo(() => {
     const find = (id: string): Section | undefined => sections.find((section) => section.id === id)
-    const floors: Floor[] = [{ id: 'games', label: 'Jeux', icon: 'pad', kind: 'carousel', tiles: [] }]
+    const floors: Floor[] = [{ id: 'games', label: t('Jeux'), icon: 'pad', kind: 'carousel', tiles: [] }]
 
     const playing = find('playing')
     if (playing) floors.push({ id: 'playing', label: playing.label, icon: 'resume', kind: 'dock', tiles: playing.tiles })
@@ -125,21 +128,21 @@ export function useHubFloors(
         tiles: [
           {
             id: 'page',
-            label: 'Fiche du jeu',
-            sub: 'Succès, extraits, actus',
+            label: t('Fiche du jeu'),
+            sub: t('Succès, extraits, actus'),
             icon: 'info',
             covers: game.cover ? [game.cover] : undefined,
             run: () => actions.current.openGamePage()
           },
           {
             id: 'review',
-            label: 'Mon avis',
-            sub: game.review ?? 'Noter ce jeu',
+            label: t('Mon avis'),
+            sub: game.review ?? t('Noter ce jeu'),
             icon: 'star',
             run: () => actions.current.reviewGame()
           },
-          { id: 'edit', label: 'Modifier', sub: 'Nom, options du lancement', icon: 'pencil', run: () => actions.current.editGame() },
-          { id: 'cover', label: 'Jaquette', sub: "Changer l'image", icon: 'image', run: () => actions.current.changeCover() }
+          { id: 'edit', label: t('Modifier'), sub: t('Nom, options du lancement'), icon: 'pencil', run: () => actions.current.editGame() },
+          { id: 'cover', label: t('Jaquette'), sub: t("Changer l'image"), icon: 'image', run: () => actions.current.changeCover() }
         ]
       })
     }
@@ -165,28 +168,28 @@ export function useHubFloors(
       const shelves = library.tiles.filter((tile) => tile.id.startsWith('library-'))
       const add = drawer(
         'add-games',
-        'Ajouter des jeux',
+        t('Ajouter des jeux'),
         'plus',
-        'Jeux de ce PC, .exe, gérer',
+        t('Jeux de ce PC, .exe, gérer'),
         ADD_GAMES.map((id) => library.tiles.find((tile) => tile.id === id)).filter((tile): tile is Tile => !!tile)
       )
-      floors.push({ id: 'library', label: 'Bibliothèques', icon: 'shelves', kind: 'cards', tiles: add ? [...shelves, add] : shelves })
+      floors.push({ id: 'library', label: t('Bibliothèques'), icon: 'shelves', kind: 'cards', tiles: add ? [...shelves, add] : shelves })
     }
 
     // Musique : le lecteur, le tiroir « Mes applis », puis les radios et YouTube Music
     const media = find('media')
     if (media) {
       const playerTile = media.tiles.find((tile) => tile.id === 'media')
-      const player = playerTile ? { ...playerTile, label: 'Lecteur', sub: 'En écoute, playlists' } : null
+      const player = playerTile ? { ...playerTile, label: t('Lecteur'), sub: t('En écoute, playlists') } : null
       const apps = media.tiles.filter((tile) => !MUSIC_KEPT.includes(tile.id) && !MUSIC_ELSEWHERE.has(tile.id))
       const installed = apps.filter((tile) => !tile.muted).length
-      const mine = drawer('apps', 'Mes applis', 'note', `${installed} installée${installed > 1 ? 's' : ''}`, apps)
+      const mine = drawer('apps', t('Mes applis'), 'note', tn(installed, '{n} installée', '{n} installées'), apps)
       const kept = MUSIC_KEPT.map((id) => media.tiles.find((tile) => tile.id === id)).filter((tile): tile is Tile => !!tile)
       const tiles = [player, mine, ...kept].filter((tile): tile is Tile => !!tile)
-      floors.push({ id: 'media', label: 'Musique', icon: 'note', kind: 'cards', tiles })
+      floors.push({ id: 'media', label: t('Musique'), icon: 'note', kind: 'cards', tiles })
     }
 
     return floors
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sections, game?.name, game?.cover, game?.review])
+  }, [sections, game?.name, game?.cover, game?.review, lang])
 }

@@ -12,6 +12,7 @@
     "dev": "electron-vite dev",
     "build": "electron-vite build",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
+    "langues": "node scripts/langues/verifier.mjs",
     "docs": "vitepress dev docs",
     "docs:build": "vitepress build docs",
     "dist": "electron-vite build && electron-builder --win --publish never"
@@ -24,6 +25,7 @@
     "nostr-tools": "^2.26.1"
   },
   "devDependencies": {
+    "@babel/parser": "^7.29.15",
     "@fontsource-variable/outfit": "^5.3.0",
     "@types/js-yaml": "^4.0.9",
     "@types/node": "^26.6.11",

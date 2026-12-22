@@ -121,6 +121,9 @@ Le pourquoi de ce choix : [décision 0026](../decisions/0026-etagere-et-lave-lie
 - **Plus de grain par-dessus l'écran** : un grain très léger et des coins assombris recouvraient la lave et les
   cartes, en option (case « Grain » dans Paramètres → Apparence). Retirés le 21/12/2026 à la demande d'Isaac
   (voir [décision 0026](../decisions/0026-etagere-et-lave-liees.md)).
+- **Changer de [langue](./langues.md) redessine les boîtes petit à petit** (`redrawSoon`, `REDRAW_BUDGET_MS`) : « NON
+  INSTALLÉ » et « NOUVEAU » sont peints sur la jaquette. Plus de 200 boîtes refaites d'un coup figeaient l'écran une
+  seconde ; maintenant, 4 ms de travail par image au plus, en commençant par celles du centre.
 - **La lumière d'une carte s'éteint pendant son lancement** (`uLight`) : la carte du jeu rejoint l'image fixe de
   l'écran de chargement, qui n'a pas cette lumière. Sinon, on verrait un saut au passage de l'une à l'autre.
 

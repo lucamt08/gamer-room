@@ -96,10 +96,11 @@ Demandées à part, pour que la fiche s'affiche sans les attendre :
 
 ### La langue ([appLanguage.ts](../../src/main/appLanguage.ts))
 
-Toutes les demandes à Steam prennent leur langue à **un seul endroit** (aujourd'hui : le français). Steam renvoie
-alors la description, les avis **et la bande-annonce** dans cette langue quand elle existe (vérifié avec The
-Witcher 3 et Cyberpunk 2077). Le jour où Gamer Room sera traduit, il suffira de changer `appLanguage()`. Les
-actualités, elles, restent dans la langue de l'éditeur (Steam ne les traduit pas).
+Toutes les demandes à Steam prennent leur langue à **un seul endroit**, celle que le joueur a choisie (voir
+[Les langues](./langues.md)). Steam renvoie alors la description, les avis **et la bande-annonce** dans cette langue
+quand elle existe (vérifié avec The Witcher 3 et Cyberpunk 2077). Wikipédia aussi, sinon en anglais. Une fiche est
+gardée **par langue** : en changer la redemande. Les actualités, elles, restent dans la langue de l'éditeur (Steam ne
+les traduit pas).
 
 ### La boîte devient la jaquette ([coverHandoff.ts](../../src/renderer/src/components/coverHandoff.ts))
 

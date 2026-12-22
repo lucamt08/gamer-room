@@ -2,6 +2,8 @@
 // pages courtes, chacune avec un petit dessin, l'une sous l'autre.
 
 import type { ReactNode } from 'react'
+import { t, tn } from '@shared/i18n'
+import { rich } from '../../i18n/rich'
 
 interface HelpPage {
   id: string
@@ -10,20 +12,19 @@ interface HelpPage {
   art: ReactNode
 }
 
+/** Le mot important d'une ligne. */
+const b = (children: ReactNode): ReactNode => <b>{children}</b>
+
 /** Les pages ; `kept` : copies gardées par jeu (Paramètres › Sauvegardes). */
 function pages(kept: number): HelpPage[] {
   return [
     {
       id: 'copies',
-      title: 'Une copie de tes sauvegardes, au cas où',
+      title: t('Une copie de tes sauvegardes, au cas où'),
       lines: [
-        <>
-          Gamer Room copie <b>toutes</b> les sauvegardes du jeu d’un coup, dans tes Documents.
-        </>,
-        <>
-          Il le fait <b>à la fin de chaque partie</b>, seulement si elles ont changé.
-        </>,
-        <>Il garde les {kept} dernières copies de chaque jeu, même si tu désinstalles le jeu.</>
+        <>{rich('Gamer Room copie <b>toutes</b> les sauvegardes du jeu d’un coup, dans tes Documents.', { b })}</>,
+        <>{rich('Il le fait <b>à la fin de chaque partie</b>, seulement si elles ont changé.', { b })}</>,
+        <>{tn(kept, 'Il garde la dernière copie de chaque jeu, même si tu désinstalles le jeu.', 'Il garde les {n} dernières copies de chaque jeu, même si tu désinstalles le jeu.')}</>
       ],
       art: (
         <svg viewBox="0 0 320 220">
@@ -44,15 +45,11 @@ function pages(kept: number): HelpPage[] {
     },
     {
       id: 'safe',
-      title: 'Ta partie ne risque rien',
+      title: t('Ta partie ne risque rien'),
       lines: [
-        <>
-          Gamer Room <b>lit</b> les fichiers du jeu pour les copier : il n’y écrit, ne remplace et n’efface jamais rien.
-        </>,
-        <>
-          Il ne touche pas non plus au <b>Cloud</b> de Steam, d’Epic… : tes copies restent sur ce PC.
-        </>,
-        <>Si OneDrive garde tes Documents, les copies sont aussi gardées en ligne.</>
+        <>{rich('Gamer Room <b>lit</b> les fichiers du jeu pour les copier : il n’y écrit, ne remplace et n’efface jamais rien.', { b })}</>,
+        <>{rich('Il ne touche pas non plus au <b>Cloud</b> de Steam, d’Epic… : tes copies restent sur ce PC.', { b })}</>,
+        <>{t('Si OneDrive garde tes Documents, les copies sont aussi gardées en ligne.')}</>
       ],
       art: (
         <svg viewBox="0 0 320 220">
@@ -66,10 +63,10 @@ function pages(kept: number): HelpPage[] {
             <path d="M13 21l5 5 9-10" fill="none" stroke="var(--accent)" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />
           </g>
           <text x={65} y={56} textAnchor="middle" fill="currentColor" fontSize={15} opacity={0.7}>
-            le jeu
+            {t('le jeu')}
           </text>
           <text x={255} y={56} textAnchor="middle" fill="var(--accent)" fontSize={15}>
-            la copie
+            {t('la copie')}
           </text>
         </svg>
       )

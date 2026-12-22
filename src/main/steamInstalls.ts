@@ -11,6 +11,7 @@
 
 import { shell } from 'electron'
 import type { Game, InstallProgress } from '@shared/types'
+import { t } from '@shared/i18n'
 import { getGame, getGames, updateGame } from './library'
 import { findSteamFolder, readManifests } from './steamLibrary'
 import { readAppInfo } from './steamAppInfo'
@@ -61,7 +62,7 @@ export async function installGame(gameId: string): Promise<void> {
   } else if (game?.source === 'battlenet' && openBattleNetInstall(game)) {
     // (Battle.net s'ouvre sur la page du jeu, voir pcGames/battleNetGames.ts)
   } else {
-    throw new Error("Ce jeu ne peut pas être installé depuis Gamer Room.")
+    throw new Error(t('Ce jeu ne peut pas être installé depuis Gamer Room.'))
   }
 }
 

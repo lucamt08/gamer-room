@@ -3,7 +3,7 @@
 **Mots-clés :** réglages, options, settings, settings.json, clé API SteamGridDB, raccourci de fermeture forcée,
 Ctrl+Alt+F4, démarrer en plein écran, son, volume, molette, manette, onglets, apparence, palette, fond animé,
 gyroscope, sensibilité du gyroscope, comptes, Spotify, Apple Music, se connecter, rubriques, sous-pages, lignes,
-enregistrement automatique, sans bouton Enregistrer, carrousel, forme des fenêtres
+enregistrement automatique, sans bouton Enregistrer, carrousel, forme des fenêtres, langue, Language
 
 **Fichiers :**
 [settings.ts](../../src/main/settings.ts) ·
@@ -22,12 +22,13 @@ enregistrement automatique, sans bouton Enregistrer, carrousel, forme des fenêt
 [shortcuts.ts](../../src/main/shortcuts.ts) ·
 [scroll.ts](../../src/shared/scroll.ts) ·
 [types.ts](../../src/shared/types.ts) ·
-[SavesSettings.tsx](../../src/renderer/src/components/saves/SavesSettings.tsx) (rubrique Sauvegardes)
+[SavesSettings.tsx](../../src/renderer/src/components/saves/SavesSettings.tsx) (rubrique Sauvegardes) ·
+[LanguageSettings.tsx](../../src/renderer/src/components/LanguageSettings.tsx) (rubrique Langue)
 
 ## En une phrase
 
 Les paramètres sont rangés dans `settings.json`, sur le PC de chacun. La fenêtre « Paramètres » (touche `P`, ou
-« Paramètres » dans le bandeau du hub) est rangée comme les réglages d'une console : six rubriques à gauche, une ligne
+« Paramètres » dans le bandeau du hub) est rangée comme les réglages d'une console : huit rubriques à gauche, une ligne
 par réglage avec sa valeur, une petite page pour choisir. **Il n'y a pas de bouton « Enregistrer »** : chaque
 changement est enregistré tout seul.
 
@@ -35,8 +36,8 @@ changement est enregistré tout seul.
 
 ### La fenêtre
 
-- **À gauche, les rubriques** : Général, Comptes, Apparence, Clavier / Souris, Manette, Bibliothèques. Celle sur
-  laquelle on est s'affiche tout de suite à droite.
+- **À gauche, les rubriques** : Général, Comptes, Apparence, Clavier / Souris, Manette, Bibliothèques,
+  Sauvegardes, et tout en bas **Langue**, avec un globe et le mot « Language ». Celle sur laquelle on est s'affiche tout de suite à droite.
 - **À droite, une ligne par réglage**, avec sa valeur actuelle en clair (« Carrousel : En 3D · en bas à gauche »).
   Une ligne avec `›` ouvre sa **page**, où l'on choisit. Un réglage oui / non est un **interrupteur**, directement
   dans la liste. Comptes et Bibliothèques montrent leur contenu tel quel.
@@ -64,6 +65,7 @@ changement est enregistré tout seul.
 | **Manette** | « Mes manettes » (ouvre la manette dessinée, voir [Mes manettes](./mes-manettes.md)) · « Défilement » : vitesse et accélération quand on maintient une direction · clavier virtuel : viser les touches en bougeant une manette PlayStation (gyroscope, `gyroKeyboard`, coché au départ) et sa sensibilité de 1 à 9 (`gyroSensitivity`, 5 = moyen), voir [Recherche et clavier virtuel](./recherche-et-clavier-virtuel.md) · bouton Xbox / PS · priorité de ce bouton sur la Game Bar et Steam |
 | **Bibliothèques** | Les onglets à afficher au-dessus de l'étagère, et leur ordre (voir [Bibliothèques](./bibliotheques.md)) |
 | **Sauvegardes** | Copie automatique à la fin d'une partie (`savesAuto`) · copies gardées par jeu : 5, 10, 20 ou 50 (`savesKept`) · « Copier tous les jeux maintenant » · où sont rangées les copies (et la liste des jeux copiés) · la liste de Ludusavi · « Comment ça marche ? » (voir [Sauvegardes](./sauvegardes.md)) |
+| **Langue** | « Automatique » (la langue de Windows) ou une des 12 langues, chacune écrite dans sa langue (`language`). Après un changement, un bouton ramène à la langue d'avant (voir [Les langues](./langues.md)) |
 
 ## Comment ça marche
 

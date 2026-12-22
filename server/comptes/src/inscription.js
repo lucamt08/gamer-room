@@ -35,10 +35,10 @@ export async function inscription(c) {
   if (existe) {
     // La MÊME réponse que pour une adresse libre : ici, personne ne peut savoir si une adresse a un compte.
     // Seul le propriétaire de la boîte l'apprend, par ce mail.
-    await envoyer(c, email, dejaUnCompte())
+    await envoyer(c, email, dejaUnCompte(c.langue))
   } else {
     const code = await nouveauCode(c.db, email, 'inscription', enAttente)
-    await envoyer(c, email, codeInscription(code))
+    await envoyer(c, email, codeInscription(c.langue, code))
   }
   return reponse({ ok: true })
 }

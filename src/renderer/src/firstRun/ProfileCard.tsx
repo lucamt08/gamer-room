@@ -2,6 +2,7 @@
 // « protégé par ton code de secours »). Pas de verre flouté (backdrop-filter) : l'écran arrive en fondu, et un
 // verre ne floute plus pendant un fondu (CLAUDE.md, « Fenêtres qui naissent de leur bouton »).
 import type { ReactElement } from 'react'
+import { t } from '@shared/i18n'
 
 const PERSON = (
   <svg viewBox="0 0 24 24" width="64" height="64" aria-hidden="true">
@@ -15,7 +16,7 @@ export default function ProfileCard({ name, sub, badge }: { name?: string; sub: 
   return (
     <div className="fr-profile" aria-hidden="true">
       <div className="fr-profile-avatar">{initial ? <span>{initial}</span> : PERSON}</div>
-      <div className="fr-profile-name">{name || 'Ton compte'}</div>
+      <div className="fr-profile-name">{name || t('Ton compte')}</div>
       <div className="fr-profile-sub">{sub}</div>
       {badge && <div className="fr-profile-badge">{badge}</div>}
     </div>

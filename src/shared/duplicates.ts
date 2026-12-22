@@ -10,8 +10,16 @@
 // symboles ™ ® et de la ponctuation : "VALORANT" = "Valorant", "Batman™: Arkham Knight" = "Batman Arkham Knight".
 
 import type { Game, GameSource } from './types'
+import { t } from './i18n'
 
-/** Nom simplifié qui sert à reconnaître le même jeu : "Batman™: Arkham Knight" → "batman arkham knight". */
+/** Tout sauf les lettres sans accent, les chiffres, et les lettres des autres alphabets. */
+const OTHER_THAN_LETTERS =
+  /[^a-z0-9\p{Script=Cyrillic}\p{Script=Greek}\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Thai}\p{Script=Arabic}\p{Script=Hebrew}\u3099\u309a]+/gu
+
+/**
+ * Nom simplifié qui sert à reconnaître le même jeu : "Batman™: Arkham Knight" → "batman arkham knight".
+ * Les autres alphabets restent (russe, japonais, chinois…) : « 原神 » donnerait sinon un nom vide, le même pour tous.
+ */
 export function gameKey(name: string): string {
   return name
     .normalize('NFKD')
@@ -19,8 +27,9 @@ export function gameKey(name: string): string {
     .toLowerCase()
     .replace(/[™®©]/g, '')
     .replace(/&/g, ' and ')
-    .replace(/[^a-z0-9]+/g, ' ')
+    .replace(OTHER_THAN_LETTERS, ' ')
     .trim()
+    .normalize('NFC') // (recolle les signes du japonais et du coréen, séparés par la 1re ligne)
 }
 
 /** D'où vient un jeu : 'steam', un magasin, ou 'pc' (jeu local, sans launcher). */
@@ -43,7 +52,7 @@ export function originLabel(game: Game): string {
     case 'riot':
       return 'Riot Games'
     default:
-      return 'Jeu local (sans launcher)'
+      return t('Jeu local (sans launcher)')
   }
 }
 

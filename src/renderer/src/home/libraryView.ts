@@ -3,6 +3,7 @@
 // liste déroulante à ouvrir).
 
 import type { Game } from '@shared/types'
+import { compareNames, t } from '@shared/i18n'
 import { totalPlaytimeSeconds } from '@shared/playtime'
 
 export type SortMode = 'az' | 'recent' | 'playtime' | 'added'
@@ -20,15 +21,15 @@ export const DEFAULT_CHOICES: LibraryChoices = { query: '', installedFirst: true
 
 export const SORT_LABELS: Record<SortMode, string> = {
   az: 'A – Z',
-  recent: 'Joués récemment',
-  playtime: 'Les plus joués',
-  added: 'Ajoutés récemment'
+  get recent() { return t('Joués récemment') },
+  get playtime() { return t('Les plus joués') },
+  get added() { return t('Ajoutés récemment') }
 }
 export const FILTER_LABELS: Record<FilterMode, string> = {
-  all: 'Tous les jeux',
-  installed: 'Installés',
-  missing: 'Pas installés',
-  never: 'Jamais lancés'
+  get all() { return t('Tous les jeux') },
+  get installed() { return t('Installés') },
+  get missing() { return t('Pas installés') },
+  get never() { return t('Jamais lancés') }
 }
 export const SORT_ORDER: SortMode[] = ['az', 'recent', 'playtime', 'added']
 export const FILTER_ORDER: FilterMode[] = ['all', 'installed', 'missing', 'never']
@@ -46,7 +47,6 @@ const simplify = (text: string): string =>
     .toLowerCase()
 
 const time = (iso: string | null | undefined): number => (iso ? new Date(iso).getTime() || 0 : 0)
-const collator = new Intl.Collator('fr', { sensitivity: 'base', numeric: true })
 
 /** Les jeux d'une bibliothèque, cherchés, filtrés et triés selon les choix de la page. */
 export function applyChoices(games: Game[], choices: LibraryChoices): Game[] {
@@ -65,7 +65,7 @@ export function applyChoices(games: Game[], choices: LibraryChoices): Game[] {
     }
   })
 
-  const byName = (a: Game, b: Game): number => collator.compare(a.name, b.name)
+  const byName = (a: Game, b: Game): number => compareNames(a.name, b.name)
   const compare: Record<SortMode, (a: Game, b: Game) => number> = {
     az: byName,
     recent: (a, b) => time(b.lastPlayedAt) - time(a.lastPlayedAt) || byName(a, b),

@@ -2,6 +2,7 @@
 // Partagé entre le main et l'interface.
 
 import type { Game } from './types'
+import { formatNumber, locale, t } from './i18n'
 
 /** Le temps de jeu vient-il de Steam (et non du compteur de Gamer Room) ? */
 export function playtimeFromSteam(game: Game): boolean {
@@ -28,8 +29,8 @@ export function formatPlaytime(seconds: number): string {
   if (totalMinutes < 1) return ''
   const hours = Math.floor(totalMinutes / 60)
   const minutes = totalMinutes % 60
-  if (hours === 0) return `${minutes} min`
-  return `${hours.toLocaleString('fr-FR')} h ${String(minutes).padStart(2, '0')}`
+  if (hours === 0) return t('{minutes} min', { minutes })
+  return t('{heures} h {minutes}', { heures: formatNumber(hours), minutes: String(minutes).padStart(2, '0') })
 }
 
 /**
@@ -38,7 +39,7 @@ export function formatPlaytime(seconds: number): string {
  */
 export function formatSize(bytes: number | null | undefined): string {
   if (!bytes || bytes <= 0) return ''
-  const units = ['Ko', 'Mo', 'Go', 'To']
+  const units = [t('Ko'), t('Mo'), t('Go'), t('To')]
   let value = bytes / 1024
   let unit = 0
   while (value >= 1024 && unit < units.length - 1) {
@@ -47,5 +48,5 @@ export function formatSize(bytes: number | null | undefined): string {
   }
   // Une décimale pour les Go et To ("48,2 Go"), aucune en dessous ("850 Mo")
   const digits = unit >= 2 && value < 100 ? 1 : 0
-  return `${value.toLocaleString('fr-FR', { maximumFractionDigits: digits })} ${units[unit]}`
+  return `${value.toLocaleString(locale(), { maximumFractionDigits: digits })} ${units[unit]}`
 }

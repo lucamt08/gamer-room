@@ -21,12 +21,23 @@ const KEYS: Record<string, NavAction> = {
 }
 
 /**
+ * La lettre d'une touche. Avec un clavier russe (ou tout alphabet non latin), la touche E donne « у » : on lit alors la
+ * PLACE de la touche (`event.code` = « KeyE »), sinon aucun raccourci à lettre ne marcherait.
+ */
+function keyOf(event: KeyboardEvent): string {
+  if (event.key.length !== 1) return event.key
+  const key = event.key.toLowerCase()
+  const place = /^Key([A-Z])$/.exec(event.code)?.[1]
+  return place && /\p{L}/u.test(key) && !/\p{Script=Latin}/u.test(key) ? place.toLowerCase() : key
+}
+
+/**
  * L'action d'une touche. Tab = bibliothèque suivante, Maj+Tab = précédente.
  * Une autre lettre ou un chiffre = 'letter' (dans le mur de jaquettes : aller aux jeux qui commencent par elle).
  */
 function actionFor(event: KeyboardEvent): NavAction | undefined {
   if (event.key === 'Tab') return event.shiftKey ? 'prevLibrary' : 'nextLibrary'
-  const key = event.key.length === 1 ? event.key.toLowerCase() : event.key
+  const key = keyOf(event)
   return KEYS[key] ?? (/^[a-z0-9]$/.test(key) ? 'letter' : undefined)
 }
 
@@ -54,8 +65,10 @@ export function useKeyboard(
   useEffect(() => {
     if (!enabled) return
     const onKeyDown = (event: KeyboardEvent): void => {
+      // (japonais, chinois : pendant qu'on choisit ses caractères, Entrée, Échap et les flèches vont à Windows)
+      if (event.isComposing) return
       // Ctrl+F : Rechercher un jeu (même depuis un champ de texte)
-      if (event.ctrlKey && !event.altKey && event.key.toLowerCase() === 'f') {
+      if (event.ctrlKey && !event.altKey && keyOf(event) === 'f') {
         if (handler.current('search', event.key) !== false) event.preventDefault()
         return
       }
@@ -81,7 +94,7 @@ export function useKeyboard(
         event.preventDefault()
         return
       }
-      if (handler.current(action, event.key) !== false) event.preventDefault()
+      if (handler.current(action, keyOf(event)) !== false) event.preventDefault()
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)

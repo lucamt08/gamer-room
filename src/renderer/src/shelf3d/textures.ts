@@ -3,6 +3,7 @@
 // La carte graphique les affiche ensuite sans que le processeur ait à les redessiner.
 import { CanvasTexture, SRGBColorSpace, type Texture } from 'three'
 import type { Game } from '@shared/types'
+import { t } from '@shared/i18n'
 
 /** Taille de la carte en pixels (format jaquette 600x900). */
 export const FRONT_W = 600
@@ -210,9 +211,9 @@ export function drawFront(
   ctx.stroke()
 
   // Badges
-  if (isNewGame(game.addedAt)) drawBadge(ctx, 'NOUVEAU', k, '#ff2d6f', (bw) => [W - bw - P - 8 * k, P + 8 * k])
+  if (isNewGame(game.addedAt)) drawBadge(ctx, t('NOUVEAU'), k, '#ff2d6f', (bw) => [W - bw - P - 8 * k, P + 8 * k])
   if (game.installed === false) {
-    drawBadge(ctx, 'NON INSTALLÉ', k, 'rgba(0, 0, 0, 0.75)', (bw, bh) => [(W - bw) / 2, H - bh - P - 10 * k])
+    drawBadge(ctx, t('NON INSTALLÉ'), k, 'rgba(0, 0, 0, 0.75)', (bw, bh) => [(W - bw) / 2, H - bh - P - 10 * k])
   }
   if (checked !== undefined) drawCheck(ctx, checked, k, W, H, R, P)
 }

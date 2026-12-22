@@ -12,6 +12,7 @@
 
 import { forwardRef, useEffect, useRef, useState } from 'react'
 import type { ControllerDevice, PadRemap } from '@shared/types'
+import { locale, t } from '@shared/i18n'
 import Modal from './Modal'
 import PadGlyph, { type PadGlyphName } from './PadGlyph'
 import ControllerArt from '../controllers/ControllerArt'
@@ -46,11 +47,11 @@ interface Live {
 
 /** Les boutons rangés par familles, dans l'ordre de la liste. */
 const GROUPS: { label: string; buttons: number[] }[] = [
-  { label: 'Boutons de façade', buttons: [0, 1, 2, 3] },
-  { label: 'Croix directionnelle', buttons: [12, 13, 14, 15] },
-  { label: 'Boutons du dessus et gâchettes', buttons: [4, 5, 6, 7] },
-  { label: 'Sticks (clic)', buttons: [10, 11] },
-  { label: 'Petits boutons', buttons: [8, 9, 17] }
+  { get label() { return t('Boutons de façade') }, buttons: [0, 1, 2, 3] },
+  { get label() { return t('Croix directionnelle') }, buttons: [12, 13, 14, 15] },
+  { get label() { return t('Boutons du dessus et gâchettes') }, buttons: [4, 5, 6, 7] },
+  { get label() { return t('Sticks (clic)') }, buttons: [10, 11] },
+  { get label() { return t('Petits boutons') }, buttons: [8, 9, 17] }
 ]
 
 /** L'icône (PadGlyph) de chaque bouton dans la liste. */
@@ -62,8 +63,9 @@ const BUTTON_ICON: Partial<Record<number, PadGlyphName>> = {
 
 /** Sous le titre « Croix directionnelle », « Croix directionnelle : haut » devient « Haut ». */
 function shortName(name: string): string {
-  const short = name.replace(/^Croix directionnelle : /, '')
-  return short.charAt(0).toUpperCase() + short.slice(1)
+  // (ce qui suit les deux-points, dans toutes les langues : « D-pad: up » → « Up »)
+  const short = name.replace(/^.*[:：]\s*/, '')
+  return short.charAt(0).toLocaleUpperCase(locale()) + short.slice(1)
 }
 
 const EMPTY_LIVE: Live = { controllers: [], pressed: new Set(), values: [], axes: [] }
@@ -131,7 +133,7 @@ const ControllerMenu = forwardRef<HTMLDivElement, Props>(function ControllerMenu
     for (const required of REQUIRED_ACTIONS) {
       if (!Array.from({ length: BUTTON_COUNT }, (_, b) => b).some((b) => b !== GUIDE_BUTTON && actionOf(b) === required)) {
         const label = ASSIGNABLE_ACTIONS.find((a) => a.action === required)?.label ?? required
-        setMessage(`« ${label} » doit rester sur au moins un bouton : donne-le d'abord à un autre bouton.`)
+        setMessage(t("« {label} » doit rester sur au moins un bouton : donne-le d'abord à un autre bouton.", { label }))
         return
       }
     }
@@ -181,7 +183,7 @@ const ControllerMenu = forwardRef<HTMLDivElement, Props>(function ControllerMenu
   }
 
   return (
-    <Modal title="Mes manettes" onClose={onClose} ref={ref} className="controller-modal">
+    <Modal title={t('Mes manettes')} onClose={onClose} ref={ref} className="controller-modal">
       {controllers.length > 1 && (
         <div className="tabs" role="tablist">
           {controllers.map((controller, i) => (
@@ -217,48 +219,47 @@ const ControllerMenu = forwardRef<HTMLDivElement, Props>(function ControllerMenu
             <div className="cm-model">
               <strong>{current.name || FAMILY_LABEL[family]}</strong>
               <div className="cm-badges">
-                <span className="cm-badge">{current.name ? FAMILY_LABEL[family] : 'Modèle exact inconnu'}</span>
+                <span className="cm-badge">{current.name ? FAMILY_LABEL[family] : t('Modèle exact inconnu')}</span>
                 {current.connection && (
                   <span className="cm-badge cm-badge-live">
                     <span className="cm-dot" /> {current.connection}
                   </span>
                 )}
               </div>
-              <p className="cm-try">Appuie sur un bouton : il s'allume sur le dessin.</p>
+              <p className="cm-try">{t("Appuie sur un bouton : il s'allume sur le dessin.")}</p>
             </div>
           ) : (
             <p className="cm-empty">
-              Aucune manette branchée. Allume ta manette (ou branche-la), puis appuie sur un de ses boutons : elle
-              apparaîtra ici.
+              {t('Aucune manette branchée. Allume ta manette (ou branche-la), puis appuie sur un de ses boutons : elle apparaîtra ici.')}
             </p>
           )}
         </div>
 
         {current && (
           <div className="cm-side">
-            <p className="cm-list-title">Ce que fait chaque bouton dans Gamer Room</p>
+            <p className="cm-list-title">{t('Ce que fait chaque bouton dans Gamer Room')}</p>
             <div className="cm-list" role="list">
-              {GROUPS.map((group) => (
-                <section key={group.label} className="cm-group">
+              {GROUPS.map((group, index) => (
+                <section key={index} className="cm-group">
                   <h3>{group.label}</h3>
                   {group.buttons.map(row)}
                 </section>
               ))}
               <section className="cm-group">
-                <h3>Bouton central</h3>
+                <h3>{t('Bouton central')}</h3>
                 <div className="cm-row cm-row-fixed" role="listitem">
                   <span className="cm-icon">
                     <PadGlyph name="guide" size={22} raw />
                   </span>
                   <span className="cm-button-name">{buttonName(family, GUIDE_BUTTON)}</span>
-                  <span className="cm-fixed">Ouvre Gamer Room ; maintenu : le menu sur le côté</span>
+                  <span className="cm-fixed">{t('Ouvre Gamer Room ; maintenu : le menu sur le côté')}</span>
                 </div>
               </section>
             </div>
             {message && <p className="error">{message}</p>}
             <div className="cm-actions">
               <button type="button" className="btn" disabled={!changed} onClick={reset}>
-                Remettre les touches d'origine
+                {t("Remettre les touches d'origine")}
               </button>
             </div>
           </div>
@@ -266,9 +267,7 @@ const ControllerMenu = forwardRef<HTMLDivElement, Props>(function ControllerMenu
       </div>
 
       <p className="hint cm-note">
-        Les touches changées valent partout dans Gamer Room (accueil, fenêtres, clavier virtuel, menu en jeu), pour
-        toutes les manettes de cette famille. Dans les jeux, ta manette garde ses boutons normaux. Une manette
-        n'apparaît pas ? Appuie sur un de ses boutons : Windows ne la montre qu'à partir de là.
+        {t("Les touches changées valent partout dans Gamer Room (accueil, fenêtres, clavier virtuel, menu en jeu), pour toutes les manettes de cette famille. Dans les jeux, ta manette garde ses boutons normaux. Une manette n'apparaît pas ? Appuie sur un de ses boutons : Windows ne la montre qu'à partir de là.")}
       </p>
     </Modal>
   )

@@ -10,6 +10,7 @@
 
 import { shell } from 'electron'
 import { isMailUrl, MAIL_PROVIDERS, mailName } from '@shared/mailProviders'
+import { t } from '@shared/i18n'
 import { getSettings, saveSettings } from './settings'
 import { expectSummon } from './summonedWindows'
 import { isPanelOpen } from './launcherEmbed'
@@ -40,7 +41,7 @@ export function openPanelMail(): void {
   const url = getSettings().mailUrl
   if (isMailUrl(url)) return open(url)
   console.log('[mails] Messagerie pas encore choisie : on la demande')
-  startPanelChoice('Où sont tes mails ?', MAIL_PROVIDERS.map((p) => p.name), (index) => {
+  startPanelChoice(t('Où sont tes mails ?'), MAIL_PROVIDERS.map((p) => p.name), (index) => {
     const provider = MAIL_PROVIDERS[index]
     if (!provider) return
     saveSettings({ mailUrl: provider.url }) // (retenue : la prochaine fois, la boîte s'ouvre directement)

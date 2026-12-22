@@ -3,17 +3,19 @@
 //
 // Comment ça marche, en 3 demandes (on envoie seulement le NOM du jeu) :
 //  1. Wikidata (la base de données derrière Wikipédia) : on cherche le nom, et on garde le résultat qui est
-//     un JEU VIDÉO (propriété P31 « nature » = Q7889 « jeu vidéo ») avec exactement ce nom (en français ou en
-//     anglais). Ex. "Valorant" → Q86919275 (et pas « Valorant Champions Tour », la compétition).
+//     un JEU VIDÉO (propriété P31 « nature » = Q7889 « jeu vidéo ») avec exactement ce nom (dans la langue du joueur ou
+//     en anglais). Ex. "Valorant" → Q86919275 (et pas « Valorant Champions Tour », la compétition).
 //  2. On lit ses infos rangées : développeur (P178), éditeur (P123), date de sortie (P577), genres (P136),
 //     modes de jeu (P404), plateformes (P400), série (P179), note Metacritic (P444 avec « par » = Metacritic).
-//     Ces infos renvoient à d'autres éléments (Q1060165 = Riot Games…) : on demande leurs noms en français.
-//  3. Wikipédia : le premier paragraphe de l'article du jeu, en français (en anglais s'il n'existe pas en français).
+//     Ces infos renvoient à d'autres éléments (Q1060165 = Riot Games…) : on demande leurs noms dans la langue du joueur.
+//  3. Wikipédia : le premier paragraphe de l'article du jeu, dans la langue du joueur (en anglais s'il n'y existe pas).
 //
 // Résultat gardé 7 jours dans userData\game-info (voir httpJson.ts).
 
 import type { GameSheet } from '@shared/types'
 import { gameKey } from '@shared/duplicates'
+import { locale } from '@shared/i18n'
+import { appLanguage } from './appLanguage'
 import { getJson, readCache, safeFileName, writeCache } from './httpJson'
 
 const KEEP_FOR = 7 * 24 * 60 * 60 * 1000 // 7 jours
@@ -33,25 +35,36 @@ interface Entity {
   sitelinks?: Record<string, { title: string }>
 }
 
+/**
+ * Les langues à regarder, dans l'ordre : celle du joueur, l'anglais, puis « toutes langues » (mul) : Wikidata range
+ * désormais beaucoup de noms identiques partout (ex. "Alan Wake 2") dans « mul ». Le chinois de Wikidata se range en
+ * plusieurs écritures, le brésilien à part du portugais.
+ */
+function wikiLanguages(): string[] {
+  const own: Record<string, string[]> = { zh: ['zh-hans', 'zh-cn', 'zh'], pt: ['pt-br', 'pt'] }
+  return [...new Set([...(own[appLanguage()] ?? [appLanguage()]), 'en', 'mul'])]
+}
+
 /** Les éléments Wikidata demandés (par lots de 50, la limite de Wikidata). */
 async function getEntities(ids: string[], props: string): Promise<Map<string, Entity>> {
   const entities = new Map<string, Entity>()
   for (let i = 0; i < ids.length; i += 50) {
     const batch = ids.slice(i, i + 50)
     const result = (await getJson(
-      `${WIKIDATA}?action=wbgetentities&ids=${batch.join('|')}&props=${props}&languages=fr|en|mul&format=json`
+      `${WIKIDATA}?action=wbgetentities&ids=${batch.join('|')}&props=${props}&languages=${wikiLanguages().join('|')}&format=json`
     )) as { entities?: Record<string, Entity> } | null
     for (const entity of Object.values(result?.entities ?? {})) entities.set(entity.id, entity)
   }
   return entities
 }
 
-/**
- * Nom d'un élément en français, sinon en anglais, sinon son nom « toutes langues » (mul) :
- * Wikidata range désormais beaucoup de noms identiques partout (ex. "Alan Wake 2") dans « mul ».
- */
+/** Nom d'un élément dans la langue du joueur, sinon en anglais, sinon son nom « toutes langues ». */
 function label(entity: Entity | undefined): string {
-  return entity?.labels?.fr?.value ?? entity?.labels?.en?.value ?? entity?.labels?.mul?.value ?? ''
+  for (const language of wikiLanguages()) {
+    const name = entity?.labels?.[language]?.value
+    if (name) return name
+  }
+  return ''
 }
 
 /** Numéros des éléments cités par une propriété (ex. P178 → ["Q1060165"]). */
@@ -61,9 +74,9 @@ function itemIds(entity: Entity, property: string): string[] {
     .filter((id): id is string => !!id)
 }
 
-/** Ce jeu Wikidata porte-t-il exactement ce nom (français, anglais, « toutes langues », ou un autre nom connu) ? */
+/** Ce jeu Wikidata porte-t-il exactement ce nom (langue du joueur, anglais, « toutes langues », ou un autre nom connu) ? */
 function hasName(entity: Entity, key: string): boolean {
-  const languages = ['fr', 'en', 'mul']
+  const languages = wikiLanguages()
   const names = [
     ...languages.map((language) => entity.labels?.[language]?.value),
     ...languages.flatMap((language) => (entity.aliases?.[language] ?? []).map((a) => a.value))
@@ -84,8 +97,8 @@ function releaseDate(entity: Entity): string {
   const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])]
   const date = new Date(Date.UTC(year, Math.max(0, month - 1), Math.max(1, day)))
   const precision = first.precision ?? 11 // 11 = jour, 10 = mois, 9 = année
-  if (precision >= 11 && day > 0) return date.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
-  if (precision === 10 && month > 0) return date.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+  if (precision >= 11 && day > 0) return date.toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+  if (precision === 10 && month > 0) return date.toLocaleDateString(locale(), { month: 'long', year: 'numeric', timeZone: 'UTC' })
   return String(year)
 }
 
@@ -109,9 +122,9 @@ function shorten(text: string): string {
   return end > 120 ? cut.slice(0, end + 1) : `${cut.trimEnd()}…`
 }
 
-/** Premier paragraphe de l'article Wikipédia (français, sinon anglais), et son adresse. */
+/** Premier paragraphe de l'article Wikipédia (langue du joueur, sinon anglais), et son adresse. */
 async function wikipediaSummary(entity: Entity): Promise<{ text: string; url: string | null }> {
-  for (const language of ['fr', 'en']) {
+  for (const language of [...new Set([appLanguage(), 'en'])]) {
     const title = entity.sitelinks?.[`${language}wiki`]?.title
     if (!title) continue
     const summary = (await getJson(
@@ -125,9 +138,10 @@ async function wikipediaSummary(entity: Entity): Promise<{ text: string; url: st
 /** Cherche le jeu dans Wikidata et construit sa fiche. null = introuvable, undefined = pas de réponse (hors ligne). */
 async function fetchSheet(name: string): Promise<GameSheet | null | undefined> {
   const key = gameKey(name)
-  // 1. Recherche par le nom (en français ; Wikidata cherche aussi les noms anglais)
+  // 1. Recherche par le nom (dans la langue du joueur ; Wikidata cherche aussi les noms anglais)
+  const spoken = wikiLanguages()[0]
   const search = (await getJson(
-    `${WIKIDATA}?action=wbsearchentities&search=${encodeURIComponent(name)}&language=fr&uselang=fr&type=item&limit=10&format=json`
+    `${WIKIDATA}?action=wbsearchentities&search=${encodeURIComponent(name)}&language=${spoken}&uselang=${spoken}&type=item&limit=10&format=json`
   )) as { search?: { id: string }[] } | null
   if (!search) return undefined
   const ids = (search.search ?? []).map((s) => s.id)
@@ -138,7 +152,7 @@ async function fetchSheet(name: string): Promise<GameSheet | null | undefined> {
   const game = ids.map((id) => candidates.get(id)).find((e): e is Entity => !!e && itemIds(e, 'P31').includes(VIDEO_GAME) && hasName(e, key))
   if (!game) return null
 
-  // Noms en français des éléments cités (développeur, genres…)
+  // Noms des éléments cités (développeur, genres…), dans la langue du joueur
   const properties = { developers: 'P178', publishers: 'P123', genres: 'P136', modes: 'P404', platforms: 'P400', series: 'P179' }
   const linked = [...new Set(Object.values(properties).flatMap((p) => itemIds(game, p)))]
   const labels = await getEntities(linked, 'labels')
@@ -178,7 +192,8 @@ async function fetchSheet(name: string): Promise<GameSheet | null | undefined> {
 export async function getWikiSheet(name: string): Promise<GameSheet | null> {
   const key = gameKey(name)
   if (!key) return null
-  const cacheName = `wiki-${safeFileName(key)}`
+  // (une fiche par langue ; sans rien pour le français : les fiches déjà gardées servent toujours)
+  const cacheName = `wiki-${safeFileName(key)}${appLanguage() === 'fr' ? '' : `-${appLanguage()}`}`
   const cached = readCache<{ fetchedAt: number; sheet: GameSheet | null }>(cacheName)
   if (cached && Date.now() - cached.fetchedAt < KEEP_FOR) return cached.sheet
 

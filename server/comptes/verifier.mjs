@@ -78,8 +78,9 @@ const env = {
   LIMITE: { limit: async () => ({ success: ipPermise }) },
   LIMITE_MAILS: { limit: async () => ({ success: true }) }
 }
-async function demander(methode, chemin, corps, { jeton, hote = 'https://comptes.essai', e = env, json = true } = {}) {
+async function demander(methode, chemin, corps, { jeton, hote = 'https://comptes.essai', e = env, json = true, langue } = {}) {
   const headers = { 'CF-Connecting-IP': '203.0.113.7' }
+  if (langue) headers['Accept-Language'] = langue
   if (corps !== undefined && json) headers['Content-Type'] = 'application/json'
   if (jeton) headers.Authorization = `Bearer ${jeton}`
   const body = corps === undefined ? undefined : typeof corps === 'string' ? corps : JSON.stringify(corps)
@@ -397,7 +398,29 @@ assert.equal(lignes('sessions').length, 10)
 assert.equal((await demander('GET', '/moi', undefined, { jeton: jetons[10] })).status, 200)
 ok('10 PC connectés au plus')
 
-// 17. Le journal du serveur n'a jamais contenu d'adresse e-mail, de code, de jeton ni de secret
+// 17. Les mails dans la langue de l'appli (en-tête Accept-Language) ; inconnue : en français ; chaque langue complète
+{
+  const { textesDe } = await import(new URL('./src/langues.js', import.meta.url).href)
+  const sujets = []
+  for (const langue of ['fr-FR', 'en-GB', 'es-ES', 'de-DE', 'it-IT', 'pt-BR', 'nl-NL', 'pl-PL', 'tr-TR', 'ru-RU', 'ja-JP', 'zh-Hans']) {
+    sqlite.exec('DELETE FROM limites')
+    const textes = textesDe(langue.slice(0, 2))
+    assert.deepEqual(Object.keys(textes), Object.keys(textesDe('fr')), langue)
+    for (const cle of ['code', 'inscription', 'oubli']) assert.ok(textes[cle].includes('{code}'), `${langue} : ${cle} sans {code}`)
+    await demander('POST', '/inscription', { email: 'langues@exemple.fr', preuve, coffre, pseudo: 'Essai' }, { langue })
+    assert.match(dernierMail().subject, /\d{6}/)
+    assert.match(dernierMail().text, /\d{6}/)
+    sujets.push(dernierMail().subject.replace(/\d{6}/, ''))
+  }
+  assert.equal(new Set(sujets).size, 12)
+  sqlite.exec('DELETE FROM limites')
+  await demander('POST', '/inscription', { email: 'langues@exemple.fr', preuve, coffre, pseudo: 'Essai' }, { langue: 'xx' })
+  assert.match(dernierMail().subject, /^Ton code/)
+  sqlite.exec("DELETE FROM codes WHERE email = 'langues@exemple.fr'")
+  ok('mails dans les 12 langues de l’appli')
+}
+
+// 18. Le journal du serveur n'a jamais contenu d'adresse e-mail, de code, de jeton ni de secret
 const toutLeJournal = journal.join('\n')
 assert.match(toutLeJournal, /Mail refusé par Resend \(HTTP 500\)/) // (le journal est bien relevé : la panne du 13 y est)
 for (const mot of [email, 'luca@exemple.fr', 'personne@exemple.fr', ...secretsDuJoueur, jetonPc3, jeton]) {

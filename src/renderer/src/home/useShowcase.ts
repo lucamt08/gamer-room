@@ -8,8 +8,10 @@
 
 import { useEffect, useState } from 'react'
 import type { Game, GameArt } from '@shared/types'
+import { language, t } from '@shared/i18n'
 import { formatPlaytime, totalPlaytimeSeconds } from '@shared/playtime'
 import { originLabel } from '@shared/duplicates'
+import { useLanguage } from '../i18n/language'
 
 /** Attente avant de demander les images du jeu choisi (ms). */
 const ASK_DELAY_MS = 180
@@ -21,7 +23,9 @@ interface SheetBits {
 }
 
 const artCache = new Map<string, GameArt>()
+/** (rangé par jeu ET par langue : le genre est traduit) */
 const sheetCache = new Map<string, SheetBits>()
+const sheetKey = (gameId: string): string => `${language()}|${gameId}`
 
 export interface Showcase {
   /** Le jeu dont on montre les images (celui choisi, une fois ses images connues). */
@@ -35,7 +39,7 @@ export interface Showcase {
 /** Ligne d'infos : temps de jeu, genre, année, magasin (on saute ce qu'on ne connaît pas). */
 function metaLine(game: Game, sheet: SheetBits | undefined): string {
   const playtime = formatPlaytime(totalPlaytimeSeconds(game))
-  return [playtime ? `${playtime} de jeu` : 'Jamais joué', sheet?.genre, sheet?.year, originLabel(game)]
+  return [playtime ? t('{playtime} de jeu', { playtime }) : t('Jamais joué'), sheet?.genre, sheet?.year, originLabel(game)]
     .filter(Boolean)
     .join(' · ')
 }
@@ -44,10 +48,12 @@ function metaLine(game: Game, sheet: SheetBits | undefined): string {
 export function useShowcase(game: Game | undefined): Showcase {
   const [, setVersion] = useState(0)
   const id = game?.id ?? null
+  const lang = useLanguage()
 
   useEffect(() => {
     if (!id) return
-    if (artCache.has(id) && sheetCache.has(id)) return
+    const key = sheetKey(id)
+    if (artCache.has(id) && sheetCache.has(key)) return
     let cancelled = false
     const timer = window.setTimeout(() => {
       const refresh = (): void => {
@@ -60,16 +66,16 @@ export function useShowcase(game: Game | undefined): Showcase {
           .catch(() => artCache.set(id, { hero: null, logo: null }))
           .finally(refresh)
       }
-      if (!sheetCache.has(id)) {
+      if (!sheetCache.has(key)) {
         window.api
           .gameInfo(id)
           .then(({ sheet }) =>
-            sheetCache.set(id, {
+            sheetCache.set(key, {
               genre: sheet?.genres[0] ?? null,
               year: sheet?.releaseDate.match(/\d{4}/)?.[0] ?? null
             })
           )
-          .catch(() => sheetCache.set(id, { genre: null, year: null }))
+          .catch(() => sheetCache.set(key, { genre: null, year: null }))
           .finally(refresh)
       }
     }, ASK_DELAY_MS)
@@ -77,7 +83,7 @@ export function useShowcase(game: Game | undefined): Showcase {
       cancelled = true
       clearTimeout(timer)
     }
-  }, [id])
+  }, [id, lang])
 
   if (!game) return { gameId: null, hero: null, logo: null, meta: '' }
   const art = artCache.get(game.id)
@@ -85,7 +91,7 @@ export function useShowcase(game: Game | undefined): Showcase {
     gameId: art ? game.id : null,
     hero: art?.hero ?? null,
     logo: art?.logo ?? null,
-    meta: metaLine(game, sheetCache.get(game.id))
+    meta: metaLine(game, sheetCache.get(sheetKey(game.id)))
   }
 }
 

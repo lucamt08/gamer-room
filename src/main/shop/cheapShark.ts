@@ -13,6 +13,7 @@
 // approche : l'interface l'écrit avec « ≈ », et le vrai prix s'affiche sur le site du magasin.
 
 import type { NewsGame, ShopGame, ShopOffer } from '@shared/types'
+import { t } from '@shared/i18n'
 import { getJson, readCache, writeCache } from '../httpJson'
 import { storeItems, toNewsGame } from '../news/steamNews'
 import { steamFullPrice } from './steamShop'
@@ -121,7 +122,7 @@ export async function bestDeals(): Promise<ShopGame[]> {
     const found = steam.get(Number(deal.steamAppID))
     if (!found) continue // DLC, jeu pour adultes, ou plus sur Steam
     const card = found.card
-    const storeName = LAUNCHER_STORES[deal.storeID ?? '']?.name ?? stores.get(deal.storeID ?? '')?.name ?? 'Magasin'
+    const storeName = LAUNCHER_STORES[deal.storeID ?? '']?.name ?? stores.get(deal.storeID ?? '')?.name ?? t('Magasin¦un site qui vend des jeux')
     if (deal.storeID === '1' && card.discountPercent > 0) {
       cards.push({ ...card, store: 'Steam' }) // promo de Steam : ses prix exacts
     } else {
@@ -176,7 +177,7 @@ export async function cheapSharkDeals(steamAppId: number | null, name: string): 
     if (!launcher && savings < 1) continue
     seenStores.add(storeId)
     found.push({
-      store: launcher?.name ?? store?.name ?? 'Magasin',
+      store: launcher?.name ?? store?.name ?? t('Magasin¦un site qui vend des jeux'),
       kind: launcher ? 'launcher' : 'keys',
       activatesOn: launcher?.activatesOn ?? null,
       sale: Number(deal.salePrice),

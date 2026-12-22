@@ -8,6 +8,7 @@ import { HUB_PAGES, neighbourPage, type HubPageId } from './hubPages'
 import { useCarnet } from '../carnet/useCarnet'
 import { freshCount } from '../carnet/feed'
 import './pages.css'
+import { t } from '@shared/i18n'
 
 interface Props {
   page: HubPageId
@@ -22,11 +23,11 @@ export default function PageTabs({ page, padUi, onPick }: Props) {
   const carnetNews = !!carnet && page !== 'carnet' && freshCount(carnet) > 0
   const side = (step: -1 | 1) => (
     <span className={`page-tabs-key${neighbourPage(page, step) ? '' : ' is-off'}`} aria-hidden="true">
-      {padUi ? <PadGlyph name={step < 0 ? 'lt' : 'rt'} size={18} /> : <kbd>{step < 0 ? 'Ctrl ←' : 'Ctrl →'}</kbd>}
+      {padUi ? <PadGlyph name={step < 0 ? 'lt' : 'rt'} size={18} /> : <kbd>{step < 0 ? t('Ctrl ←') : t('Ctrl →')}</kbd>}
     </span>
   )
   return (
-    <nav className="page-tabs" aria-label="Pages">
+    <nav className="page-tabs" aria-label={t('Pages')}>
       {side(-1)}
       {HUB_PAGES.map((item) => (
         <button
@@ -40,7 +41,7 @@ export default function PageTabs({ page, padUi, onPick }: Props) {
           onClick={() => onPick(item.id)}
         >
           {item.label}
-          {item.id === 'carnet' && carnetNews && <span className="page-tab-dot" aria-label="Du nouveau" />}
+          {item.id === 'carnet' && carnetNews && <span className="page-tab-dot" aria-label={t('Du nouveau')} />}
         </button>
       ))}
       {side(1)}

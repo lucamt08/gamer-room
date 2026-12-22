@@ -4,6 +4,7 @@
 
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import { IPC } from '@shared/ipc'
+import type { LanguageId, LanguagePack } from '@shared/i18n'
 import type { PanelKeyboardState } from '@shared/keyboardLayout'
 import type { CarnetEntryInput, CarnetState } from '@shared/carnet'
 import type { SavesAllResult, SavesInfo } from '@shared/saves'
@@ -81,6 +82,17 @@ function listen<T>(channel: string, callback: (payload: T) => void): () => void 
 }
 
 const api = {
+  // --- Langue ---
+  /**
+   * La langue de Gamer Room et tous ses textes. Réponse immédiate (`sendSync`, une seule fois au chargement) : sans
+   * elle, chaque fenêtre s'afficherait d'abord en français, puis changerait.
+   */
+  getLanguage: (): LanguagePack => ipcRenderer.sendSync(IPC.getLanguage) as LanguagePack,
+  /** La langue vient de changer (Paramètres › Langue) : voici les nouveaux textes. */
+  onLanguageChanged: (cb: (pack: LanguagePack) => void) => listen(IPC.languageChanged, cb),
+  /** La langue de Windows, parmi celles de Gamer Room. */
+  systemLanguage: (): Promise<LanguageId> => ipcRenderer.invoke(IPC.getSystemLanguage),
+
   // --- Bibliothèque ---
   getGames: (): Promise<Game[]> => ipcRenderer.invoke(IPC.getGames),
   pickExecutable: (): Promise<string | null> => ipcRenderer.invoke(IPC.pickExecutable),

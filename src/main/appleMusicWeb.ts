@@ -8,6 +8,7 @@
 // change son site, ces infos peuvent manquer ; la fenêtre, elle, marche toujours.
 
 import { IPC } from '@shared/ipc'
+import { t } from '@shared/i18n'
 import type { AppleWebStart, AppleWebStatus, MusicControl, MusicSearchKind, MusicSearchResult, MusicPlayback, MusicPlayResult, MusicPlaylist } from '@shared/types'
 import { sendToHub } from './hub'
 import { tintOf } from './coverTint'
@@ -147,7 +148,7 @@ async function readPlayback(): Promise<MusicPlayback | null> {
     volume: null, // (le volume, c'est le curseur Musique de Gamer Room : musicVolume.ts)
     progressMs: Math.round(item.position * 1000),
     durationMs: Math.round(item.duration * 1000),
-    device: 'Apple Music sur le web',
+    device: t('Apple Music sur le web'),
     contextUri: item.container,
     itemId: item.id,
     tint: await tintOf(item.image ? item.image.replace(/\/\d+x\d+/, '/64x64') : null)
@@ -192,7 +193,7 @@ function refreshSoon(): void {
 
 /** Les playlists de la bibliothèque du joueur (100 au plus), ou le problème en français. */
 export async function getAppleWebPlaylists(): Promise<MusicPlaylist[] | { error: string }> {
-  if (status.state !== 'connected') return { error: "Connecte-toi d'abord dans la fenêtre d'Apple Music." }
+  if (status.state !== 'connected') return { error: t("Connecte-toi d'abord dans la fenêtre d'Apple Music.") }
   try {
     const list = await inPage<MusicPlaylist[]>(
       `MusicKit.getInstance().api.music('/v1/me/library/playlists', { limit: 100 }).then((r) => {
@@ -206,16 +207,16 @@ export async function getAppleWebPlaylists(): Promise<MusicPlaylist[] | { error:
       })`,
       12_000
     )
-    return list ?? { error: "La fenêtre d'Apple Music n'est pas ouverte." }
+    return list ?? { error: t("La fenêtre d'Apple Music n'est pas ouverte.") }
   } catch (error) {
     console.warn('[apple-web] Playlists illisibles :', (error as Error).message)
-    return { error: "Apple Music n'a pas donné tes playlists. Réessaie dans un instant." }
+    return { error: t("Apple Music n'a pas donné tes playlists. Réessaie dans un instant.") }
   }
 }
 
 /** Joue une playlist de la bibliothèque, dans la fenêtre d'Apple Music. */
 export async function playAppleWeb(uri: string): Promise<MusicPlayResult> {
-  if (!/^[\w.-]+$/.test(uri)) return { ok: false, message: 'Playlist inconnue.' }
+  if (!/^[\w.-]+$/.test(uri)) return { ok: false, message: t('Playlist inconnue.') }
   try {
     const done = await inPage<boolean>(
       `(async () => {
@@ -239,10 +240,10 @@ export async function playAppleWeb(uri: string): Promise<MusicPlayResult> {
       15_000
     )
     refreshSoon()
-    return done ? { ok: true } : { ok: false, message: 'Cette playlist est vide.' }
+    return done ? { ok: true } : { ok: false, message: t('Cette playlist est vide.') }
   } catch (error) {
     console.warn('[apple-web] Playlist pas lancée :', (error as Error).message)
-    return { ok: false, message: "Apple Music n'a pas lancé la playlist." }
+    return { ok: false, message: t("Apple Music n'a pas lancé la playlist.") }
   }
 }
 
@@ -263,7 +264,7 @@ const ID = /^[\w.-]{1,64}$/
 export async function searchAppleWeb(term: string): Promise<MusicSearchResult | { error: string }> {
   const text = term.trim().slice(0, 100)
   if (!text) return { songs: [], albums: [], playlists: [] }
-  if (status.state !== 'connected') return { error: "Apple Music n'est pas encore prêt." }
+  if (status.state !== 'connected') return { error: t("Apple Music n'est pas encore prêt.") }
   try {
     const result = await inPage<MusicSearchResult>(
       `(async () => {
@@ -293,10 +294,10 @@ export async function searchAppleWeb(term: string): Promise<MusicSearchResult | 
       })()`,
       12_000
     )
-    return result ?? { error: "La fenêtre d'Apple Music n'est pas ouverte." }
+    return result ?? { error: t("La fenêtre d'Apple Music n'est pas ouverte.") }
   } catch (error) {
     console.warn('[apple-web] Recherche impossible :', (error as Error).message)
-    return { error: "Apple Music n'a pas répondu. Réessaie dans un instant." }
+    return { error: t("Apple Music n'a pas répondu. Réessaie dans un instant.") }
   }
 }
 
@@ -305,7 +306,7 @@ export async function searchAppleWeb(term: string): Promise<MusicSearchResult | 
  * continue ; un album ou une playlist : en entier.
  */
 export async function playAppleWebItem(kind: MusicSearchKind, id: string, next: string[] = []): Promise<MusicPlayResult> {
-  if (!ID.test(id)) return { ok: false, message: 'Musique inconnue.' }
+  if (!ID.test(id)) return { ok: false, message: t('Musique inconnue.') }
   const songs = [id, ...next.filter((n) => ID.test(n) && n !== id)].slice(0, 25)
   const queue =
     kind === 'song' ? `{ songs: ${JSON.stringify(songs)} }` : kind === 'album' ? `{ album: '${id}' }` : `{ playlist: '${id}' }`
@@ -323,10 +324,10 @@ export async function playAppleWebItem(kind: MusicSearchKind, id: string, next: 
       12_000
     )
     refreshSoon()
-    return done ? { ok: true } : { ok: false, message: "Apple Music n'a pas lancé cette musique." }
+    return done ? { ok: true } : { ok: false, message: t("Apple Music n'a pas lancé cette musique.") }
   } catch (error) {
     console.warn('[apple-web] Musique pas lancée :', (error as Error).message)
-    return { ok: false, message: "Apple Music n'a pas lancé cette musique." }
+    return { ok: false, message: t("Apple Music n'a pas lancé cette musique.") }
   }
 }
 
@@ -339,12 +340,12 @@ export async function controlAppleWeb(control: MusicControl): Promise<MusicPlayR
     shuffle: 'm.shuffleMode = m.shuffleMode === 1 ? 0 : 1'
   }
   const action = actions[control]
-  if (!action) return { ok: false, message: 'Bouton inconnu.' }
+  if (!action) return { ok: false, message: t('Bouton inconnu.') }
   try {
     await inPage(`(async () => { const m = MusicKit.getInstance(); const r = (${action}); if (r && r.then) await r; return true })()`)
     refreshSoon()
     return { ok: true }
   } catch {
-    return { ok: false, message: "Apple Music ne répond pas. Ouvre sa fenêtre pour vérifier." }
+    return { ok: false, message: t('Apple Music ne répond pas. Ouvre sa fenêtre pour vérifier.') }
   }
 }

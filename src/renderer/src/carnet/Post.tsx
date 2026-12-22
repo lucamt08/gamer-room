@@ -8,6 +8,7 @@
 // quand il apprend quelque chose (« a terminé », « a commencé, sur ton conseil »).
 import { useState } from 'react'
 import { postCheerKey, type CarnetCard, type FriendCarnetView } from '@shared/carnet'
+import { t, tn } from '@shared/i18n'
 import type { CarnetBook } from './useCarnetBook'
 import type { FeedItem } from './feed'
 import { sameClip } from './feed'
@@ -24,12 +25,12 @@ const SHORT_REVIEW = 60
 
 /** Ce que l'ami a fait, quand ça apprend quelque chose ('' : rien à dire, la note ou l'avis se voient). */
 function verb(card: CarnetCard, onOurAdvice: boolean): string {
-  if (onOurAdvice && card.status === 'playing') return 'a commencé, sur ton conseil'
-  if (card.status === 'finished') return 'a terminé'
-  if (card.status === 'completed') return 'a fini à 100 %'
-  if (card.status === 'dropped') return 'a abandonné'
+  if (onOurAdvice && card.status === 'playing') return t('a commencé, sur ton conseil')
+  if (card.status === 'finished') return t('a terminé')
+  if (card.status === 'completed') return t('a fini à 100 %')
+  if (card.status === 'dropped') return t('a abandonné')
   if (card.review || card.rating) return ''
-  return 'a commencé'
+  return t('a commencé')
 }
 
 interface Props {
@@ -84,10 +85,10 @@ export default function Post({ book, item }: Props) {
     return (
       <article className="ck-post">
         <Face person={author} className="ck-post-face" />
-        {head('a partagé un clip')}
+        {head(t('a partagé un clip'))}
         <div className="ck-post-body">
           {post.caption && <p className="ck-clip-caption">{post.caption}</p>}
-          <button type="button" className="ck-clip" onClick={() => clip && book.openClip(clip)} aria-label={`Voir le clip de ${post.name}`}>
+          <button type="button" className="ck-clip" onClick={() => clip && book.openClip(clip)} aria-label={t('Voir le clip de {name}', { name: post.name })}>
             {post.poster ? <img src={post.poster} alt="" draggable={false} loading="lazy" /> : <span className="ck-clip-empty" />}
             <span className="ck-play">
               <Icon name="play" />
@@ -127,7 +128,7 @@ export default function Post({ book, item }: Props) {
     return (
       <article className="ck-post is-reco">
         <Face person={author} className="ck-post-face" />
-        {head('te conseille un jeu')}
+        {head(t('te conseille un jeu'))}
         <div className="ck-post-body ck-review">
           <Cover cover={reco.cover} name={reco.name} onClick={openGame(reco)} />
           <div className="ck-review-text">
@@ -137,16 +138,16 @@ export default function Post({ book, item }: Props) {
               </button>
             </h3>
             {theirs && rating(theirs)}
-            {reco.word && <p className="ck-reco-word">« {reco.word} »</p>}
+            {reco.word && <p className="ck-reco-word">{t('« {texte} »', { texte: t(reco.word) })}</p>}
           </div>
         </div>
         <div className="ck-actions">
           {mine && !inPile ? (
-            <ActButton icon="pen" label="Ta fiche" on labelled onClick={() => book.openCard(reco)} />
+            <ActButton icon="pen" label={t('Ta fiche')} on labelled onClick={() => book.openCard(reco)} />
           ) : (
             <ActButton
               icon={inPile ? 'pileOn' : 'pile'}
-              label={inPile ? 'Dans ta pile' : 'Ajouter à ma pile'}
+              label={inPile ? t('Dans ta pile') : t('Ajouter à ma pile')}
               on={inPile}
               labelled
               onClick={(button) => book.togglePile(reco, button)}
@@ -154,7 +155,7 @@ export default function Post({ book, item }: Props) {
           )}
           <ActButton
             icon={reco.thanked ? 'check' : 'react'}
-            label={reco.thanked ? 'Merci envoyé' : 'Merci !'}
+            label={reco.thanked ? t('Merci envoyé') : t('Merci !')}
             on={reco.thanked}
             labelled
             onClick={(button) => book.thank(reco, button)}
@@ -172,7 +173,7 @@ export default function Post({ book, item }: Props) {
     return (
       <article className="ck-post">
         <Face person={author} className="ck-post-face" />
-        {head(`a noté ${item.cards.length} jeux`)}
+        {head(tn(item.cards.length, 'a noté {n} jeu', 'a noté {n} jeux'))}
         <div className="ck-post-body">
           <div className="ck-batch">
             {item.cards.map((card) => (
@@ -220,7 +221,7 @@ export default function Post({ book, item }: Props) {
   const text = hidden ? (
     <button type="button" className="ck-spoiler" onClick={() => setRevealed(true)}>
       <p>{card.review}</p>
-      <span>Spoilers · le lire quand même</span>
+      <span>{t('Spoilers · le lire quand même')}</span>
     </button>
   ) : (
     <p>{card.review}</p>
@@ -279,7 +280,7 @@ export default function Post({ book, item }: Props) {
       <ActionRow book={book} owner={friend.id} keyId={key} mine={myReaction(friend.reactions[key])}>
         <LikeButton book={book} owner={friend.id} keyId={key} cheers={friend.cheers[key] ?? { count: 0, mine: false }} />
         {mineDone ? (
-          <ActButton icon="pen" label={mineEntry.rating ? 'Ta note' : 'Ta fiche'} onClick={openGame(card)}>
+          <ActButton icon="pen" label={mineEntry.rating ? t('Ta note') : t('Ta fiche')} onClick={openGame(card)}>
             {mineEntry.rating ? (
               <>
                 <Face person={book.me} className="ck-face-mini" />
@@ -291,11 +292,11 @@ export default function Post({ book, item }: Props) {
           <>
             <ActButton
               icon={mineEntry ? 'pileOn' : 'pile'}
-              label={mineEntry ? 'Dans ta pile' : 'À jouer'}
+              label={mineEntry ? t('Dans ta pile') : t('À jouer')}
               on={!!mineEntry}
               onClick={(button) => book.togglePile(card, button)}
             />
-            <ActButton icon="pen" label="Le noter" onClick={() => book.openModal({ kind: 'compose', game: ref(card) })} />
+            <ActButton icon="pen" label={t('Le noter')} onClick={() => book.openModal({ kind: 'compose', game: ref(card) })} />
           </>
         )}
       </ActionRow>

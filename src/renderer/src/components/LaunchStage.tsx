@@ -10,6 +10,7 @@
 
 import { useLayoutEffect, useState, type MouseEvent } from 'react'
 import type { Game } from '@shared/types'
+import { t } from '@shared/i18n'
 import { stageRect } from '../shelf3d/stageRect'
 import ActionRow from './ActionRow'
 import PlayButton from './PlayButton'
@@ -81,7 +82,7 @@ export default function LaunchStage({
   }
   const buttonClass = (index: number, base: string): string => `${base}${focus === index ? ' is-focus' : ''}`
   const notInstalled = game.installed === false
-  const state = playing ? 'Partie en cours' : !notInstalled ? 'Prêt à jouer' : progress !== undefined ? 'Installation en cours' : 'À installer'
+  const state = playing ? t('Partie en cours') : !notInstalled ? t('Prêt à jouer') : progress !== undefined ? t('Installation en cours') : t('À installer')
 
   return (
     <div
@@ -96,8 +97,8 @@ export default function LaunchStage({
         </div>
         <h2 className="launch-stage-title">{game.name}</h2>
         <dl className="launch-stage-facts">
-          {facts.map((fact) => (
-            <div key={fact.label} className="launch-stage-fact">
+          {facts.map((fact, index) => (
+            <div key={index} className="launch-stage-fact">
               <dt>{fact.label}</dt>
               <dd>{fact.value}</dd>
             </div>
@@ -113,10 +114,10 @@ export default function LaunchStage({
             onClick={() => onChoose('play')}
           />
           <button className={buttonClass(1, 'action-word')} onMouseMove={hoverFocus(1)} onClick={() => onChoose('details')}>
-            Infos
+            {t('Infos')}
           </button>
           <button className={buttonClass(2, 'action-word')} onMouseMove={hoverFocus(2)} onClick={() => onChoose('back')}>
-            Retour
+            {t('Retour')}
           </button>
         </ActionRow>
       </div>

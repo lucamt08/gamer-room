@@ -11,8 +11,9 @@
 // Les jeux « pour adultes » (contenu sexuel, numéros 3 et 4 de Steam) et les DLC sont écartés.
 // Le magasin (main/shop/steamShop.ts) se sert aussi de ces listes et de GetItems (storeItems, toNewsGame).
 
-import { app } from 'electron'
 import type { NewsGame } from '@shared/types'
+import { locale, t } from '@shared/i18n'
+import { playerCountry, steamLanguage } from '../appLanguage'
 import { getJson } from '../httpJson'
 
 /** Combien de jeux par liste */
@@ -22,13 +23,10 @@ const ADULT_DESCRIPTORS = [3, 4]
 /** Adresse de base des images du magasin (les noms de fichiers viennent de GetItems) */
 const ASSETS = 'https://shared.akamai.steamstatic.com/store_item_assets/'
 
-function country(): string {
-  return app.getLocaleCountryCode() || 'US'
-}
 
 /** Numéros Steam d'une recherche du magasin (`filter` : topsellers, popularcomingsoon, popularnew…). */
 async function searchAppIds(params: string): Promise<number[]> {
-  const url = `https://store.steampowered.com/search/results/?json=1&count=50&l=french&cc=${country()}&${params}`
+  const url = `https://store.steampowered.com/search/results/?json=1&count=50&l=${steamLanguage()}&cc=${playerCountry()}&${params}`
   const data = (await getJson(url)) as { items?: { logo?: string }[] } | null
   const ids: number[] = []
   for (const item of data?.items ?? []) {
@@ -69,12 +67,15 @@ export interface StoreItem {
   }
 }
 
-/** Détails de plusieurs jeux d'un coup. `reviews` : avec les avis des joueurs (fiche du magasin). */
-export async function storeItems(appIds: number[], reviews = false): Promise<StoreItem[]> {
+/**
+ * Détails de plusieurs jeux d'un coup. `reviews` : avec les avis des joueurs (fiche du magasin). `spoken` : la langue
+ * demandée (celle du joueur, sauf pour retrouver le nom anglais d'un jeu).
+ */
+export async function storeItems(appIds: number[], reviews = false, spoken = steamLanguage()): Promise<StoreItem[]> {
   if (appIds.length === 0) return []
   const input = {
     ids: appIds.map((appid) => ({ appid })),
-    context: { language: 'french', country_code: country() },
+    context: { language: spoken, country_code: playerCountry() },
     data_request: { include_assets: true, include_release: true, ...(reviews ? { include_reviews: true } : {}) }
   }
   const url = `https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=${encodeURIComponent(JSON.stringify(input))}`
@@ -91,13 +92,18 @@ function releaseText(release: StoreItem['release']): string | null {
     case 'date_full':
       return null // date précise : l'interface l'écrit elle-même
     case 'date_month':
-      return date ? date.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }) : null
+      return date ? date.toLocaleDateString(locale(), { month: 'long', year: 'numeric' }) : null
     case 'date_quarter':
-      return date ? `T${Math.floor(date.getMonth() / 3) + 1} ${date.getFullYear()}` : null
+      return date
+        ? t('T{trimestre} {annee}¦trimestre de sortie d’un jeu', {
+            trimestre: Math.floor(date.getMonth() / 3) + 1,
+            annee: date.getFullYear()
+          })
+        : null
     case 'date_year':
       return date ? String(date.getFullYear()) : null
     default:
-      return 'Prochainement'
+      return t('Prochainement')
   }
 }
 
@@ -123,7 +129,7 @@ export function toNewsGame(item: StoreItem): NewsGame | null {
     steamAppId: item.appid,
     discountPercent: discount,
     // (jeu gratuit, free-to-play : Steam n'a pas d'offre à vendre, seulement « is_free »)
-    price: offer?.formatted_final_price ?? (item.is_free ? 'Gratuit' : null),
+    price: offer?.formatted_final_price ?? (item.is_free ? t('Gratuit') : null),
     originalPrice: discount > 0 ? (offer?.formatted_original_price ?? null) : null,
     endsAt: discount > 0 && end ? end * 1000 : null,
     startsAt: release?.steam_release_date ? release.steam_release_date * 1000 : null,

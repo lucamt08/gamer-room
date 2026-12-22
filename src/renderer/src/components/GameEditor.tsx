@@ -2,6 +2,7 @@
 // correctif Flawless Widescreen, suppression.
 import { forwardRef, useState } from 'react'
 import type { Game, GamePatch } from '@shared/types'
+import { t } from '@shared/i18n'
 import { formatPlaytime, playtimeFromSteam } from '@shared/playtime'
 import { canSkipLauncher, shouldSkipLauncher } from '@shared/launch'
 import Modal from './Modal'
@@ -64,7 +65,7 @@ const GameEditor = forwardRef<HTMLDivElement, Props>(function GameEditor(
   }
 
   return (
-    <Modal title="Modifier le jeu" onClose={onClose} ref={ref}>
+    <Modal title={t('Modifier le jeu')} onClose={onClose} ref={ref}>
       <form
         className="form"
         onSubmit={(e) => {
@@ -73,25 +74,26 @@ const GameEditor = forwardRef<HTMLDivElement, Props>(function GameEditor(
         }}
       >
         <label>
-          Nom affiché
+          {t('Nom affiché')}
           <input value={name} onChange={(e) => setName(e.target.value)} />
         </label>
         <label>
-          Arguments de lancement <span className="hint">(optionnel, ex. -windowed)</span>
-          <input value={args} onChange={(e) => setArgs(e.target.value)} placeholder="Aucun" />
+          {t('Arguments de lancement')} <span className="hint">{t('(optionnel, ex. -windowed)')}</span>
+          <input value={args} onChange={(e) => setArgs(e.target.value)} placeholder={t('Aucun')} />
         </label>
         <label className="checkbox">
           <input type="checkbox" checked={forceFullscreen} onChange={(e) => setForceFullscreen(e.target.checked)} />
-          Forcer le plein écran sans bordure au lancement
+          {t('Forcer le plein écran sans bordure au lancement')}
         </label>
         {playtimeFromSteam(game) ? (
           <p className="hint">
-            Temps de jeu : {formatPlaytime((game.steamPlaytimeMinutes ?? 0) * 60) || 'moins d’une minute'}, importé
-            de Steam automatiquement.
+            {t('Temps de jeu : {duree}, importé de Steam automatiquement.', {
+              duree: formatPlaytime((game.steamPlaytimeMinutes ?? 0) * 60) || t('moins d’une minute')
+            })}
           </p>
         ) : (
           <label>
-            Temps de jeu déjà joué <span className="hint">(le compteur continue à partir de cette valeur)</span>
+            {t('Temps de jeu déjà joué')} <span className="hint">{t('(le compteur continue à partir de cette valeur)')}</span>
             <span className="playtime-inputs">
               <input
                 type="number"
@@ -101,9 +103,9 @@ const GameEditor = forwardRef<HTMLDivElement, Props>(function GameEditor(
                   setHours(e.target.value)
                   setPlaytimeChanged(true)
                 }}
-                aria-label="Heures"
+                aria-label={t('Heures')}
               />
-              h
+              {t('h¦heures')}
               <input
                 type="number"
                 min={0}
@@ -113,9 +115,9 @@ const GameEditor = forwardRef<HTMLDivElement, Props>(function GameEditor(
                   setMinutes(e.target.value)
                   setPlaytimeChanged(true)
                 }}
-                aria-label="Minutes"
+                aria-label={t('Minutes')}
               />
-              min
+              {t('min¦minutes')}
             </span>
           </label>
         )}
@@ -123,7 +125,7 @@ const GameEditor = forwardRef<HTMLDivElement, Props>(function GameEditor(
         {canSkipLauncher(game) && (
           <label className="checkbox">
             <input type="checkbox" checked={skipLauncher} onChange={(e) => setSkipLauncher(e.target.checked)} />
-            Lancer le jeu directement, sans ouvrir son launcher
+            {t('Lancer le jeu directement, sans ouvrir son launcher')}
           </label>
         )}
         <p className="hint path" title={game.exePath}>
@@ -132,14 +134,14 @@ const GameEditor = forwardRef<HTMLDivElement, Props>(function GameEditor(
         {error && <p className="error">{error}</p>}
         <div className="form-actions">
           <button type="button" className="btn btn-danger" onClick={remove}>
-            {confirmDelete ? 'Confirmer la suppression' : 'Supprimer'}
+            {confirmDelete ? t('Confirmer la suppression') : t('Supprimer')}
           </button>
           <span className="spacer" />
           <button type="button" className="btn" onClick={onChangeCover}>
-            Changer la jaquette
+            {t('Changer la jaquette')}
           </button>
           <button type="submit" className="btn btn-primary">
-            Enregistrer
+            {t('Enregistrer')}
           </button>
         </div>
       </form>

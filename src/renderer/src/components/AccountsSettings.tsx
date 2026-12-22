@@ -6,21 +6,22 @@
 //  - Plus tard, si l'appli est inscrite : « Se connecter à Spotify » relie le compte (playlists dans le Lecteur).
 import { useEffect, useState, type ReactElement } from 'react'
 import type { AppleWebStatus, SpotifyStatus } from '@shared/types'
+import { t } from '@shared/i18n'
 import GamerRoomAccount from './GamerRoomAccount'
 
 /** Le texte de la carte Apple Music, selon sa fenêtre */
 const APPLE_TEXT: Record<AppleWebStatus['state'], { name: string; hint: string }> = {
   closed: {
-    name: 'Apple Music sur le web',
-    hint: "Le site d'Apple Music, dans Gamer Room. Connecte-toi une fois avec ton identifiant Apple (même si tu l'es déjà dans ton navigateur) : tes playlists arrivent dans Musique › Lecteur."
+    get name() { return t('Apple Music sur le web') },
+    get hint() { return t("Le site d'Apple Music, dans Gamer Room. Connecte-toi une fois avec ton identifiant Apple (même si tu l'es déjà dans ton navigateur) : tes playlists arrivent dans Musique › Lecteur.") }
   },
   'signed-out': {
-    name: 'Apple Music est ouvert',
-    hint: "Connecte-toi dans sa fenêtre avec ton identifiant Apple : Gamer Room ne voit jamais ton mot de passe."
+    get name() { return t('Apple Music est ouvert') },
+    get hint() { return t('Connecte-toi dans sa fenêtre avec ton identifiant Apple : Gamer Room ne voit jamais ton mot de passe.') }
   },
   connected: {
-    name: 'Connecté à Apple Music',
-    hint: 'Tes playlists et ce qui joue sont dans Musique › Lecteur. Le curseur Musique règle son volume.'
+    get name() { return t('Connecté à Apple Music') },
+    get hint() { return t('Tes playlists et ce qui joue sont dans Musique › Lecteur. Le curseur Musique règle son volume.') }
   }
 }
 
@@ -28,13 +29,13 @@ const APPLE_TEXT: Record<AppleWebStatus['state'], { name: string; hint: string }
 function spotifyHint(status: SpotifyStatus | null): string {
   switch (status?.state) {
     case 'connected':
-      return 'Tes playlists et ta musique sont dans Musique › Lecteur. Il faut Spotify Premium pour piloter la lecture.'
+      return t('Tes playlists et ta musique sont dans Musique › Lecteur. Il faut Spotify Premium pour piloter la lecture.')
     case 'connecting':
-      return 'La page de Spotify est ouverte : connecte-toi, puis clique sur « Accepter ».'
+      return t('La page de Spotify est ouverte : connecte-toi, puis clique sur « Accepter ».')
     case 'missing-id':
-      return 'Le site de Spotify, dans Gamer Room : connecte-toi avec ton compte habituel. Ta musique joue là, et Gamer Room affiche ce qui joue.'
+      return t('Le site de Spotify, dans Gamer Room : connecte-toi avec ton compte habituel. Ta musique joue là, et Gamer Room affiche ce qui joue.')
     default:
-      return 'Connecte-toi avec ton compte Spotify habituel pour lancer tes playlists depuis Gamer Room.'
+      return t('Connecte-toi avec ton compte Spotify habituel pour lancer tes playlists depuis Gamer Room.')
   }
 }
 
@@ -68,12 +69,14 @@ export default function AccountsSettings(): ReactElement {
           <div className="account-text">
             <span className="account-name">
               {status?.state === 'missing-id'
-                ? 'Spotify sur le web'
+                ? t('Spotify sur le web')
                 : status?.state === 'connected'
-                ? `Connecté${status.name ? ` : ${status.name}` : ''}`
+                ? status.name
+                  ? t('Connecté : {pseudo}', { pseudo: status.name })
+                  : t('Connecté')
                 : status?.state === 'connecting'
-                  ? 'Connexion en cours…'
-                  : 'Pas connecté'}
+                  ? t('Connexion en cours…')
+                  : t('Pas connecté')}
             </span>
             <span className="hint">{spotifyHint(status)}</span>
           </div>
@@ -86,11 +89,11 @@ export default function AccountsSettings(): ReactElement {
         <div className="account-actions">
           {status?.state === 'missing-id' ? (
             <button type="button" className="btn btn-primary" onClick={() => void window.api.openWebPlayer('spotify')}>
-              Ouvrir Spotify
+              {t('Ouvrir Spotify')}
             </button>
           ) : status?.state === 'connected' ? (
             <button type="button" className="btn" onClick={() => void window.api.spotifyLogout()}>
-              Se déconnecter
+              {t('Se déconnecter')}
             </button>
           ) : (
             <button
@@ -98,7 +101,7 @@ export default function AccountsSettings(): ReactElement {
               className="btn btn-primary"
               onClick={() => void window.api.spotifyLogin()}
             >
-              {status?.state === 'connecting' ? 'Rouvrir la page de Spotify' : 'Se connecter à Spotify'}
+              {status?.state === 'connecting' ? t('Rouvrir la page de Spotify') : t('Se connecter à Spotify')}
             </button>
           )}
         </div>
@@ -117,7 +120,7 @@ export default function AccountsSettings(): ReactElement {
         </div>
         <div className="account-actions">
           <button type="button" className="btn btn-primary" onClick={() => void window.api.openWebPlayer('applemusic')}>
-            {apple === 'closed' ? 'Ouvrir Apple Music' : 'Montrer sa fenêtre'}
+            {apple === 'closed' ? t('Ouvrir Apple Music') : t('Montrer sa fenêtre')}
           </button>
         </div>
       </div>

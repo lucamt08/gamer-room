@@ -19,6 +19,7 @@ import { existsSync, readdirSync, statSync } from 'node:fs'
 import { basename, dirname, join, normalize } from 'node:path'
 import { app, shell } from 'electron'
 import type { DetectedGame } from '@shared/types'
+import { compareNames, t } from '@shared/i18n'
 import { readExeInfo } from '../exeInfo'
 import { fallbackNames } from '../gameNames'
 import { isInside } from '../launchLearning'
@@ -29,8 +30,9 @@ import { findMainExe, NOT_THE_GAME } from './mainExe'
 const HIGH_SCORE = 4
 const MEDIUM_SCORE = 2
 
-/** Noms de dossiers de jeux habituels, cherchés à la racine de chaque disque. */
-const USUAL_GAME_FOLDERS = ['Games', 'Jeux', 'Game', 'Jeux vidéo', 'Jeux video']
+/** Noms de dossiers de jeux habituels (dans les langues de Gamer Room), cherchés à la racine de chaque disque. */
+// pas-a-traduire
+const USUAL_GAME_FOLDERS = ['Games', 'Jeux', 'Game', 'Jeux vidéo', 'Jeux video', 'Video Games', 'Juegos', 'Spiele', 'Giochi', 'Jogos', 'Spellen', 'Gry', 'Oyunlar', 'Игры', 'ゲーム', '游戏']
 
 /** Éditeurs de logiciels qui ne sont pas des jeux (navigateurs, pilotes, outils…). */
 const SOFTWARE_PUBLISHERS =
@@ -186,19 +188,19 @@ function gameSignals(candidate: Candidate, root: string): [string, number][] {
   const exeName = basename(candidate.exe, '.exe').toLowerCase()
 
   // Moteurs de jeu
-  if (files.has('unityplayer.dll') || files.has('gameassembly.dll')) signals.push(['moteur Unity', 3])
-  else if (/-win64-shipping$/.test(exeName) || rootFiles.has('engine')) signals.push(['moteur Unreal', 3])
-  else if (files.has(`${exeName}.pck`)) signals.push(['moteur Godot', 3])
+  if (files.has('unityplayer.dll') || files.has('gameassembly.dll')) signals.push([t('moteur Unity'), 3])
+  else if (/-win64-shipping$/.test(exeName) || rootFiles.has('engine')) signals.push([t('moteur Unreal'), 3])
+  else if (files.has(`${exeName}.pck`)) signals.push([t('moteur Godot'), 3])
   else if (files.has('data.win')) signals.push(['GameMaker', 3])
   else if (files.has('www') || [...files].some((f) => f.endsWith('.rgss3a') || f.endsWith('.rgssad'))) signals.push(['RPG Maker', 3])
   else if (files.has('renpy') || rootFiles.has('renpy')) signals.push(["Ren'Py", 3])
 
-  if (candidate.fromWindows) signals.push(['reconnu comme jeu par Windows', 3])
-  if (candidate.inGamesFolder) signals.push(['dans un dossier de jeux', 2])
+  if (candidate.fromWindows) signals.push([t('reconnu comme jeu par Windows'), 3])
+  if (candidate.inGamesFolder) signals.push([t('dans un dossier de jeux'), 2])
   if (files.has('nvngx_dlss.dll') || files.has('amd_fidelityfx_dx12.dll') || files.has('libxess.dll')) signals.push(['DLSS / FSR', 2])
-  if (files.has('steam_api64.dll') || files.has('steam_api.dll')) signals.push(['fichiers Steam', 2])
+  if (files.has('steam_api64.dll') || files.has('steam_api.dll')) signals.push([t('fichiers Steam'), 2])
   try {
-    if (statSync(candidate.exe).size >= 30 * 1024 * 1024) signals.push(['gros .exe', 1])
+    if (statSync(candidate.exe).size >= 30 * 1024 * 1024) signals.push([t('gros .exe'), 1])
   } catch {
     // ignoré
   }
@@ -250,6 +252,6 @@ export function detectPcGames(chosenFolders: string[], exclusions: Exclusions): 
     if (!existing || score > existing.score) byRoot.set(root.toLowerCase(), game)
   }
   return [...byRoot.values()]
-    .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name, 'fr'))
+    .sort((a, b) => b.score - a.score || compareNames(a.name, b.name))
     .map(({ score: _score, ...game }) => game)
 }

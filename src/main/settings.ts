@@ -16,11 +16,13 @@ import {
   HUB_BACKDROPS,
   isOneOf
 } from '@shared/carousel'
+import { isLanguage } from '@shared/i18n'
 import { readJson, writeJson } from './jsonStore'
 
 const FILE = 'settings.json'
 
 export const DEFAULT_SETTINGS: Settings = {
+  language: 'auto', // langue de Gamer Room : celle de Windows au départ (voir main/appLanguage.ts)
   steamGridDbApiKey: '',
   mailUrl: '', // boîte mail du joueur pour « Mes mails » du panneau ('' = demandée au premier appui)
   killShortcut: 'Ctrl+Alt+F4',
@@ -70,6 +72,8 @@ export function getSettings(): Settings {
     // Un settings.json d'AVANT le premier démarrage (Gamer Room déjà utilisée) : on ne le montre pas tout seul
     // (il se revoit dans Paramètres › Général)
     if (usedBefore && stored.firstRunDone === undefined) cache.firstRunDone = true
+    // Une langue inconnue (retirée un jour, faute de frappe) : celle de Windows
+    if (!isLanguage(cache.language)) cache.language = 'auto'
     // Un fond animé inconnu (fond retiré un jour, faute de frappe) : on prend celui du départ, sinon aucune carte
     // ne serait choisie dans Paramètres → Apparence
     if (!isClassicBackground(cache.classicBackground)) cache.classicBackground = DEFAULT_CLASSIC_BACKGROUND

@@ -167,6 +167,9 @@ Pourquoi ce choix plutôt qu'un autre : [décision 0030](../decisions/0030-manet
 
 ## Pièges et choses à savoir
 
+- **Clavier russe** (ou tout alphabet non latin) : la touche `E` y donne « у », et plus aucun raccourci à lettre ne
+  marchait. On lit alors la **place** de la touche (`event.code`, `keyOf` dans
+  [useKeyboard.ts](../../src/renderer/src/input/useKeyboard.ts)).
 - **Une manette qui compte double** : une manette PlayStation peut apparaître deux fois (lue directement + la
   manette Xbox « virtuelle » créée par Steam Input). `useGamepad.ts` n'écoute que les manettes de disposition
   « standard » quand il y en a.

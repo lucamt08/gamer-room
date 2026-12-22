@@ -26,6 +26,8 @@ scrypt, preuve, HKDF, AES-GCM, safeStorage, jeton, Plus tard, facultatif
 [sessions.js](../../server/comptes/src/sessions.js) ·
 [codes.js](../../server/comptes/src/codes.js) ·
 [mails.js](../../server/comptes/src/mails.js) ·
+[langues.js](../../server/comptes/src/langues.js) ·
+[accountServerTexts.ts](../../src/main/account/accountServerTexts.ts) ·
 [limites.js](../../server/comptes/src/limites.js) ·
 [outils.js](../../server/comptes/src/outils.js) ·
 [schema.sql](../../server/comptes/schema.sql) ·
@@ -94,7 +96,12 @@ le coffre **fermé**, qu'il ne peut pas ouvrir. Pour le reste, seulement des emp
 
 - **Les adresses** : `/inscription` (+ `/code`), `/connexion`, `/deconnexion`, `/mot-de-passe`, `/moi` (lire,
   changer, effacer), `/oubli` (+ `/code`, `/nouveau`). Tout est décrit en tête d'[index.js](../../server/comptes/src/index.js).
-- **Les mails** partent par **Resend**, depuis notre nom de domaine `gamer-room.com` ([mails.js](../../server/comptes/src/mails.js)).
+- **Les mails** partent par **Resend**, depuis notre nom de domaine `gamer-room.com` ([mails.js](../../server/comptes/src/mails.js)),
+  dans la langue de l'appli ([langues.js](../../server/comptes/src/langues.js)) : elle l'annonce dans l'en-tête
+  `Accept-Language`. Sans elle (vieille version de l'appli) : en français.
+- **Les messages d'erreur** partent toujours en français : l'appli les reconnaît et les traduit elle-même
+  ([accountServerTexts.ts](../../src/main/account/accountServerTexts.ts)). Un nouveau message du serveur s'ajoute là
+  aussi ; `npm run langues` le réclame.
 - **Les protections** : 60 demandes par minute et par adresse Internet (5 pour celles qui envoient un mail) ; codes
   valables 10 min, 5 essais ; 10 mots de passe faux par quart d'heure pour une adresse e-mail ; 4 mails par quart
   d'heure vers une même adresse, 90 par jour en tout (Resend gratuit : 100) ; la même réponse qu'une adresse ait un

@@ -16,6 +16,7 @@ import { useEffect, useRef, type CSSProperties, type MouseEvent } from 'react'
 import FloorIcon from './FloorIcon'
 import type { BandEntry } from './bandList'
 import './band.css'
+import { t } from '@shared/i18n'
 
 interface Props {
   entries: BandEntry[]
@@ -110,7 +111,7 @@ export default function HubBand({ entries, focus, item, awake, padUi, onHover, o
   return (
     <nav
       className={`hub-band${awake ? ' is-awake' : ''}${padUi ? ' is-pad' : ''}`}
-      aria-label="Rechercher, amis, son, paramètres"
+      aria-label={t('Rechercher, amis, son, paramètres')}
       onMouseEnter={() => window.clearTimeout(leaving.current)}
       onMouseLeave={() => {
         stopWaiting()
@@ -179,7 +180,7 @@ export default function HubBand({ entries, focus, item, awake, padUi, onHover, o
                         {tile.sub && <span className="band-item-sub">{tile.sub}</span>}
                       </span>
                       {tile.badge && <span className="band-badge">{tile.badge}</span>}
-                      {tile.checked && <span className="band-check" aria-label="choisi" />}
+                      {tile.checked && <span className="band-check" aria-label={t('Choisi')} />}
                     </button>
                   ))}
                 </div>

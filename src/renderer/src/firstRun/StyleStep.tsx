@@ -3,6 +3,7 @@
 // Les mêmes choix que Paramètres › Apparence (AppearanceSettings.tsx), un réglage à la fois (save(morceau)).
 import type { ReactElement } from 'react'
 import { PALETTES } from '@shared/palettes'
+import { t } from '@shared/i18n'
 import { BACKGROUND_STYLES } from '../lava/backgroundStyles'
 import { applyPalette } from '../theme/theme'
 import type { StepProps } from './FirstRun'
@@ -20,11 +21,11 @@ export default function StyleStep({ next, settings, save }: StepProps): ReactEle
     <div className="fr-split">
       <div className="fr-left">
         <div className="fr-form">
-          <h1 className="fr-title">Ton style</h1>
-          <p className="fr-text">Tes couleurs et ton fond animé. Tout change en direct : c’est le vrai fond de Gamer Room.</p>
+          <h1 className="fr-title">{t('Ton style')}</h1>
+          <p className="fr-text">{t('Tes couleurs et ton fond animé. Tout change en direct : c’est le vrai fond de Gamer Room.')}</p>
 
-          <span className="fr-label">Couleurs</span>
-          <div className="fr-swatches" role="radiogroup" aria-label="Couleurs">
+          <span className="fr-label">{t('Couleurs')}</span>
+          <div className="fr-swatches" role="radiogroup" aria-label={t('Couleurs')}>
             {PALETTES.map((p) => (
               <button
                 key={p.id}
@@ -47,8 +48,8 @@ export default function StyleStep({ next, settings, save }: StepProps): ReactEle
             ))}
           </div>
 
-          <span className="fr-label">Fond animé</span>
-          <div className="fr-backgrounds" role="radiogroup" aria-label="Fond animé">
+          <span className="fr-label">{t('Fond animé')}</span>
+          <div className="fr-backgrounds" role="radiogroup" aria-label={t('Fond animé')}>
             {BACKGROUND_STYLES.map((b) => (
               <button
                 key={b.id}
@@ -67,7 +68,7 @@ export default function StyleStep({ next, settings, save }: StepProps): ReactEle
 
           <div className="fr-actions">
             <button type="button" className="fr-btn fr-btn-main" onClick={next}>
-              Continuer
+              {t('Continuer')}
             </button>
           </div>
         </div>

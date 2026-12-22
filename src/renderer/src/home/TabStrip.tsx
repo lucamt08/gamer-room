@@ -4,6 +4,7 @@
 
 import { useLayoutEffect, useRef, useState } from 'react'
 import PadGlyph from '../components/PadGlyph'
+import { t } from '@shared/i18n'
 
 interface Props {
   labels: string[]
@@ -28,11 +29,11 @@ export default function TabStrip({ labels, active, padUi, onPick, dim, className
 
   return (
     <nav className={`tab-strip${dim ? ' tab-strip-dim' : ''}${className ? ` ${className}` : ''}`}>
-      <span className="tab-strip-key">{padUi ? <PadGlyph name="lb" size={20} /> : <kbd>Maj+Tab</kbd>}</span>
+      <span className="tab-strip-key">{padUi ? <PadGlyph name="lb" size={20} /> : <kbd>{t('Maj+Tab')}</kbd>}</span>
       <div className="tab-strip-row" ref={row}>
         {labels.map((label, index) => (
           <button
-            key={label}
+            key={index}
             type="button"
             tabIndex={-1}
             className={`tab-strip-tab${index === active ? ' tab-strip-active' : ''}`}
@@ -43,7 +44,7 @@ export default function TabStrip({ labels, active, padUi, onPick, dim, className
         ))}
         <span className="tab-strip-bar" style={{ left: bar.left - bar.width / 2, width: bar.width }} />
       </div>
-      <span className="tab-strip-key">{padUi ? <PadGlyph name="rb" size={20} /> : <kbd>Tab</kbd>}</span>
+      <span className="tab-strip-key">{padUi ? <PadGlyph name="rb" size={20} /> : <kbd>{t('Tab')}</kbd>}</span>
     </nav>
   )
 }
