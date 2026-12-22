@@ -6,6 +6,7 @@
 //  - nameVariants()     propose des orthographes "nettoyées" à essayer l'une après l'autre ;
 //  - rankBySimilarity() trie les jeux trouvés du plus ressemblant au moins ressemblant ;
 //  - isSameName()       dit si deux noms désignent le même jeu à la mise en forme près ;
+//  - isIdenticalGame()  pareil, sans compter l'édition ni les espaces ; isCredibleGame() : un peu moins exigeant ;
 //  - isGenericName()    repère les noms qui ne veulent rien dire ("launcher", "game", "start"...) ;
 //  - fallbackNames()    propose d'autres noms possibles (carte d'identité du .exe, noms de dossiers).
 
@@ -197,6 +198,30 @@ export function isSameName(a: string, b: string): boolean {
   return simplify(a).join(' ') === simplify(b).join(' ')
 }
 
+/**
+ * Le jeu trouvé porte-t-il vraiment CE nom ? L'édition (« Deluxe », « GOTY »…) et les espaces ne comptent pas :
+ * « eldenring » = « ELDEN RING ». Exigé pour un nom deviné (dossier, carte d'identité du .exe) : « Desktop » n'est pas
+ * « Desktop Dungeons ».
+ */
+export function isIdenticalGame(name: string, gameName: string): boolean {
+  const glued = (text: string): string => removeEditionWordsFromList(simplify(text)).join('')
+  return glued(name) !== '' && glued(name) === glued(gameName)
+}
+
+/**
+ * Peut-on croire que le jeu trouvé est celui qui porte ce nom ? Pour le nom du jeu lui-même, écrit parfois en court ou
+ * avec une faute (« witcher3 », « horizon forbiden west »). Un seul mot qui ne fait que RESSEMBLER ne suffit pas :
+ * « Plante » n'est pas « Plantera », « Reste » n'est pas « Rest House ». Et le numéro doit être le même : « GTA5 »
+ * n'est pas « GTA: Underground » (sauf 64, 32 et 86 : « RimWorldWin64 » parle de Windows, pas du jeu).
+ */
+export function isCredibleGame(name: string, gameName: string): boolean {
+  if (isIdenticalGame(name, gameName)) return true
+  const words = removeEditionWordsFromList(simplify(name))
+  const found = simplify(gameName)
+  if (words.some((word) => /^\d+$/.test(word) && !['64', '32', '86'].includes(word) && !found.includes(word))) return false
+  return words.length >= 2 || (words.length === 1 && found.includes(words[0]))
+}
+
 /** Nombre minimum de modifications de lettres pour passer d'un mot à l'autre (distance de Levenshtein). */
 function editDistance(a: string, b: string): number {
   let previous = Array.from({ length: b.length + 1 }, (_, i) => i)
@@ -252,6 +277,22 @@ const GENERIC_WORDS = [
 /** Noms de produit qui ne sont pas des jeux : Windows lui-même, moteurs de jeu, lanceurs techniques. */
 const NOT_A_GAME = /\b(microsoft|windows|operating system|unreal|unity|bootstrap|electron|java|python)\b/i
 
+/**
+ * Dossiers de Windows et du joueur : ils ne disent rien du jeu, et ceux d'au-dessus non plus (nom de session du
+ * joueur : jamais à envoyer dans une recherche). On s'arrête donc là en remontant (voir fallbackNames).
+ */
+const NOT_GAME_FOLDERS = [
+  'desktop', 'bureau', 'downloads', 'telechargements', 'documents', 'mesdocuments', 'mydocuments', 'onedrive',
+  'appdata', 'pictures', 'images', 'videos', 'music', 'musique', 'public', 'temp', 'tmp', 'windows', 'system32', 'syswow64'
+]
+
+function isNotGameFolder(folder: string): boolean {
+  // (sans accents, espaces ni majuscules : « Téléchargements » = « telechargements »)
+  const plain = (text: string): string => text.toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '')
+  // (C:\Users\<nom de session>)
+  return NOT_GAME_FOLDERS.includes(plain(basename(folder))) || /^(users|utilisateurs)$/.test(plain(basename(dirname(folder))))
+}
+
 /** Vrai si un nom ne veut rien dire tout seul : "launcher", "Game_x64", "start"... */
 export function isGenericName(name: string): boolean {
   const meaningful = normalizeName(name)
@@ -267,7 +308,8 @@ export function isGenericName(name: string): boolean {
  *  2. la description du .exe ;
  *  3. le nom du premier dossier parlant au-dessus du .exe
  *     (D:\jeux\The Last of Us - Part I\bin\x64\launcher.exe → "The Last of Us - Part I").
- * Les noms vides, génériques ou qui ne sont pas des jeux sont ignorés, ainsi que les doublons.
+ * Les noms vides, génériques ou qui ne sont pas des jeux sont ignorés, ainsi que les doublons ; pour un .exe posé sur le
+ * Bureau ou dans Téléchargements, le dossier n'est pas utilisé.
  */
 export function fallbackNames(exePath: string, info: { productName: string | null; fileDescription: string | null }): string[] {
   const names: string[] = []
@@ -284,6 +326,7 @@ export function fallbackNames(exePath: string, info: { productName: string | nul
   // On remonte au maximum 4 dossiers, en sautant "bin", "x64", "Binaries", "Win64"...
   let folder = dirname(exePath)
   for (let level = 0; level < 4 && dirname(folder) !== folder; level++) {
+    if (isNotGameFolder(folder)) break
     const folderName = basename(folder)
     if (!isGenericName(folderName)) {
       add(folderName)
