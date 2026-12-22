@@ -206,7 +206,7 @@ Chaque bug trouvé en testant devient un ticket (issue) sur GitHub, pour le corr
 | `npm run docs` | Ouvre le site de la documentation (`docs/`, VitePress) sur http://localhost:5199 ; `/doc` dans Claude Code |
 | `npm run docs:build` | Construit le site de la doc et signale les liens cassés |
 | `scripts\premier-demarrage.cmd` | Lance l'appli comme juste après l'installation (profil tout neuf, vraies données pas touchées), dans l'onglet Terminal |
-| `node scripts/robot/robot.mjs tester` | Robot testeur : rejoue les scénarios de lancement (~15 min, prend tout l'écran) ; `menus` : les fenêtres du hub. D'abord `preparer`, puis `scripts\robot\lancer-appli.cmd` dans l'onglet Terminal |
+| `node scripts/robot/robot.mjs tester` | Robot testeur : rejoue les scénarios de lancement (~15 min, prend tout l'écran) ; `menus` : les fenêtres du hub ; `demo filmer <nom>` : filme une démo pour Gamer Room Studio, à la manette. D'abord `preparer`, puis `scripts\robot\lancer-appli.cmd` dans l'onglet Terminal |
 
 Publier une version (`main` est protégée, PR obligatoire) : sur une branche, `npm version X.Y.Z --no-git-tag-version`
 → commit → PR → merge ; puis sur `main` à jour, `git tag vX.Y.Z` et `git push origin vX.Y.Z`. La GitHub Action

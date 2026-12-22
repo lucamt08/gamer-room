@@ -13,6 +13,8 @@
 // ⚠️ Toute commande qui touche à l'écran (tester, menus, vrais, installer) exige --accord : Claude demande d'abord
 //    l'accord du joueur dans le chat (voir CLAUDE.md), puis l'ajoute. Ex. : node scripts/robot/robot.mjs tester annuler --accord
 //   node scripts/robot/robot.mjs menus             → ouvre les fenêtres du hub et vérifie leur taille (menus.mjs)
+//   node scripts/robot/robot.mjs demo filmer <nom> → joue les plans de gamer-room-studio/videos/<nom>/etapes.json en
+//                                                    filmant l'écran : demo.mp4 (demo.mjs) ; « demo voir » = repérage
 //   node scripts/robot/robot.mjs vrais "elden ring" [filtres] [--oublier]
 //                                                  → les scénarios de vrais-jeux.mjs avec un VRAI jeu de la
 //                                                    bibliothèque (appli lancée par « lancer-appli.cmd vrais »)
@@ -39,6 +41,7 @@ import { Page, listPages } from './cdp.mjs'
 import { analyse, readSpy } from './analyse.mjs'
 import { SCENARIOS } from './scenarios.mjs'
 import { runMenus } from './menus.mjs'
+import { runDemo } from './demo.mjs'
 import { realScenarios } from './vrais-jeux.mjs'
 import { installScenarios } from './installer.mjs'
 import { describePlan, parseTourOptions, planTour, remainingScenarios, setAside, tourScenarios, whyAside } from './tournee.mjs'
@@ -930,6 +933,16 @@ async function main() {
     // (règle de CLAUDE.md), puis relancer avec --accord.
     console.error("[robot] Accord du joueur nécessaire : le robot prend tout l'écran. Le demander dans le chat, puis ajouter --accord à la commande.")
     process.exit(3)
+  }
+  if (command === 'demo') {
+    // Démos filmées pour les vidéos (demo.mjs) : pas besoin des faux jeux, on filme le vrai hub
+    try {
+      await bridge('/etat')
+    } catch {
+      console.error("[robot] L'appli ne répond pas : la lancer d'abord avec « scripts\\robot\\lancer-appli.cmd vrais » (onglet Terminal).")
+      process.exit(2)
+    }
+    process.exit((await runDemo(CDP_PORT, filters, bridge)) ? 0 : 1)
   }
   const tools = prepare()
   if (command === 'preparer') {

@@ -3,7 +3,7 @@
 **Mots-clés :** tests automatiques, robot, faux jeu, espion, fond témoin, flash du bureau, annulation, scénario,
 rapport, profil de test, prise de test, non-régression, vérifier sans le joueur, vrais jeux, Steam, Epic, Battle.net,
 fenêtre « Installer », premier lancement, launcher de l'éditeur, tournée, tournée autonome, magasin fermé, jeu qui
-refuse de se fermer, blocage, Gamer Room figé, arrêt d'urgence
+refuse de se fermer, blocage, Gamer Room figé, arrêt d'urgence, démo filmée, vidéo, tournage, plan, repérage
 
 **Fichiers :**
 [robot.mjs](../scripts/robot/robot.mjs) ·
@@ -20,6 +20,11 @@ refuse de se fermer, blocage, Gamer Room figé, arrêt d'urgence
 [analyse.mjs](../scripts/robot/analyse.mjs) ·
 [menus.mjs](../scripts/robot/menus.mjs) ·
 [cdp.mjs](../scripts/robot/cdp.mjs) ·
+[demo.mjs](../scripts/robot/demo.mjs) ·
+[demo-manette.mjs](../scripts/robot/demo-manette.mjs) ·
+[demo-gestes.mjs](../scripts/robot/demo-gestes.mjs) ·
+[demo-page.mjs](../scripts/robot/demo-page.mjs) ·
+[demo-camera.mjs](../scripts/robot/demo-camera.mjs) ·
 [compiler.mjs](../scripts/robot/compiler.mjs) ·
 [FauxJeu.cs](../scripts/robot/FauxJeu.cs) ·
 [Espion.cs](../scripts/robot/Espion.cs) ·
@@ -270,6 +275,32 @@ ferme avec Échap, et surtout **ne change pas de taille après son ouverture**. 
 grandit d'un coup quand son contenu arrive (la liste des radios mettait une demi-seconde à venir d'Internet) fait
 « pas fini » : la place doit être réservée dès le début. La taille est lue dans la page à chaque image.
 
+## Les démos filmées
+
+Le robot sait aussi **filmer** Gamer Room pour les vidéos courtes (Gamer Room Studio) : il joue des plans écrits à
+l'avance dans le vrai hub, avec la vraie bibliothèque, pendant que ffmpeg enregistre l'écran.
+
+1. Écrire les plans dans `../gamer-room-studio/videos/<nom>/etapes.json` (format : en haut de `demo.mjs` ; gestes : en
+   haut de `demo-manette.mjs` et de `demo-gestes.mjs`). Pour repérer un écran : `demo voir '[étapes]'`.
+2. Dans l'onglet Terminal : `scripts\robot\lancer-appli.cmd vrais`.
+3. `node scripts/robot/robot.mjs demo filmer <nom> --accord`, puis ne plus toucher à rien, même pour écrire à Claude :
+   les touches arriveraient dans Gamer Room.
+
+Résultat, dans le dossier de la vidéo : `demo.mp4` et `demo-plans.json` (début et fin de chaque plan). Un plan raté
+n'arrête pas les autres : son image et la liste de ce qui était à l'écran sont gardées dans `.robot/demo/`, et il se
+refilme seul (`--plan=B`). Une ancienne `demo.mp4` est mise de côté, jamais effacée.
+
+- **À la manette, sans curseur** (choix de Luca) : Gamer Room est fait pour la manette, un curseur ferait « logiciel ».
+  Le robot fait croire à l'interface qu'une manette est branchée : c'est la vraie navigation de l'appli qui répond. La
+  souris et le clavier sont refusés, sauf dans un plan marqué `"clavierSouris": true`.
+- **Aucun menu n'est écrit dans le code** : il cherche les éléments par leur texte, donc il marche avec les futurs menus.
+  Il ne pousse que **vers** ce qu'il cherche : essayer les autres directions pourrait changer un réglage du joueur.
+- **DA d'origine** (l'étagère et la lave) : il la met avant de filmer, et elle **reste** ensuite.
+- **Confidentialité** : c'est la vraie bibliothèque, et une notification de Windows serait filmée. Activer « Ne pas
+  déranger », et relire la vidéo avant de la publier.
+
+Pas encore essayé : un plan qui montre un vrai jeu ou un launcher (`"autreFenetre": true`), et plusieurs écrans.
+
 ## Ce qu'il a trouvé à sa première utilisation
 
 | Défaut | Correction |
@@ -349,6 +380,7 @@ provoque ?), puis corriger : le scénario reste, et le bug ne reviendra pas sans
 - **Cliquer** dans un launcher sans qu'on lui dise où (`--jouer=x,y`), ni lire ce qu'une fenêtre affiche.
 - Tester une **installation** jusqu'au bout : il ouvre et ferme la fenêtre, il ne télécharge jamais rien.
 - La **vraie manette** : le bouton Xbox / PS passe par la prise de test, les autres boutons par le clavier.
+  (Les démos filmées imitent une manette dans l'interface, mais pas le bouton Xbox / PS.)
 - Les anti-triche, et le **vrai** plein écran exclusif (l'espion ne peut pas lire un écran pris par un jeu). Les
   faux jeux `exclusif` en imitent le principe : une fenêtre « toujours au-dessus » tant que le jeu a la main.
 - Juger si c'est **beau** : il mesure des couleurs et des fenêtres, pas le goût.
