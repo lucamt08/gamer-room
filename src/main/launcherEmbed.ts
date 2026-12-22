@@ -44,6 +44,7 @@ import {
 import { bringHubToFront, getHub, sendToHub } from './hub'
 import { bringCurtainToFront, getCurtainWindow, sendToCurtain, setCurtainTopmost } from './curtain'
 import { findEpicCancelButton } from './epicCancelButton'
+import { findEpicInstallBox, isEpicPageFree } from './epicInstallBox'
 import {
   coverPanelWindow,
   hidePanelMask,
@@ -138,6 +139,13 @@ interface PanelRequest {
   covered: boolean
   /** Installation de ce jeu : le panneau se ferme tout seul quand le téléchargement commence */
   installGameId?: string
+  /**
+   * Le magasin était FERMÉ au clic (aucun de ses programmes ne tournait) : il démarre, et ouvre en chemin des
+   * fenêtres de passage (sa mise à jour, « Connexion… », sa grande fenêtre) avant la bonne. Le panneau attend
+   * qu'il ait fini (plus de nouvelle fenêtre pendant STARTUP_SETTLE_MS) avant d'en montrer une : avant, le joueur
+   * voyait plusieurs fenêtres de tailles différentes défiler dans le panneau (Steam fermé, « Installer »).
+   */
+  storeStarting?: boolean
   /** Le jeu concerné (jaquette sur le rideau) */
   game?: Game | null
   canClose: boolean
@@ -198,6 +206,10 @@ interface PanelSession extends PanelRequest {
   lastShownAt: number
   /** Dernier changement vu (fenêtre montrée, déplacée, autre fenêtre remise derrière) */
   lastChange: number
+  /** Quand la dernière NOUVELLE fenêtre du programme est apparue (voir storeStarting) */
+  lastAppearance: number
+  /** La place de chaque fenêtre à son arrivée, avant que le panneau la rétrécisse (voir isDialogSized) */
+  firstRects: Map<bigint, wm.Rect>
   /** Installation : une fenêtre d'un AUTRE programme que le magasin est apparue (launcher d'éditeur, voir isHelperWindow) */
   helperSeen: boolean
   /** Depuis quand le rideau couvre l'écran (filet de sécurité MAX_COVERED_MS) */
@@ -248,6 +260,19 @@ interface PanelSession extends PanelRequest {
   processesCheckedAt: number
   /** Quand le joueur a cliqué dans le coin de la croix de la fenêtre montrée (0 = jamais), voir watchCrossClicks */
   crossClickAt: number
+  /**
+   * Epic : sa boîte « Installer », dessinée dans sa grande fenêtre (voir watchEpicBox). Le masque ne montre qu'elle.
+   * `area` et `cancel` : pixels réels, depuis le coin de la fenêtre. `since` : depuis quand elle n'a pas bougé.
+   */
+  box: { hwnd: bigint; area: wm.Rect; cancel: { x: number; y: number } | null; since: number } | null
+  /** Epic : quand sa boîte a disparu (réponse du joueur) ; 0 = pas encore vue, ou toujours là */
+  boxGoneAt: number
+  /** Epic : une photo est en cours */
+  boxBusy: boolean
+  /** Epic : sa fenêtre a été rétrécie autour de sa boîte (voir shrinkAroundBox) ; sa taille d'avant, à lui rendre */
+  shrunk: { hwnd: bigint; width: number; height: number; at: number } | null
+  /** Epic : sa boîte ne tenait pas dans la fenêtre rétrécie : on ne réessaie pas */
+  noShrink: boolean
   /** Le bouton de la souris était enfoncé à la vérification précédente */
   mouseWasDown: boolean
   clickTimer: NodeJS.Timeout
@@ -296,10 +321,14 @@ export async function openInstallPanel(game: Game): Promise<void> {
   // n'est plus dans la liste des fenêtres, et le lien d'installation ne la rouvre pas toujours : le panneau
   // l'attendait sans fin. On la rouvre (derrière le hub) : APRÈS l'ouverture du panneau, qui met le hub « toujours
   // au-dessus ». Rouverte avant, elle se voyait un dixième de seconde par-dessus le hub (vu avec Epic).
+  // Le magasin est-il fermé ? Il va démarrer, avec ses fenêtres de passage (voir storeStarting)
+  const storeStarting = ![...wm.snapshotProcesses().values()].some((p) => isWindowExeOfStore(store, p.exeName))
+  if (storeStarting) console.log(`[launcher-panel] ${store} est fermé : on attendra qu'il ait fini de démarrer`)
   openPanel({
     host: 'hub',
     title: `${store} · ${game.name}`,
     store,
+    storeStarting,
     candidates: steam ? () => windowsOf(isKnownLauncherExe) : installWindowsOf(store),
     onlyNewWindows: steam,
     prefer: steam ? 'small' : 'large',
@@ -516,6 +545,17 @@ export function showSummonedOnLoadingScreen(options: {
   return true
 }
 
+/** Un panneau est-il ouvert dans le hub ? (les notifications des magasins restent alors derrière, voir splashGuard.ts) */
+export function isHubPanelOpen(): boolean {
+  return session?.host === 'hub'
+}
+
+/** Où est la fenêtre du panneau (pixels réels de l'écran), ou null */
+export function panelWindowRect(): wm.Rect | null {
+  const current = session?.current
+  return current && wm.windowExists(current.hwnd) ? wm.getWindowScreenRect(current.hwnd) : null
+}
+
 /** Cette fenêtre est-elle celle montrée dans le panneau ? (gameLauncher.ts ne doit pas la remettre derrière) */
 export function isPanelWindow(hwnd: wm.Hwnd | null): boolean {
   return !!hwnd && !!session?.current && BigInt(session.current.hwnd) === BigInt(hwnd)
@@ -543,28 +583,60 @@ export function sendPanelPadState(state: PanelPadState | null): void {
 
 /**
  * Pour le robot testeur (testBridge.ts) : où en est le panneau. `montree` : une fenêtre d'un autre programme
- * est à l'écran, dans le panneau (pas en train de se préparer derrière).
+ * est à l'écran, dans le panneau (pas en train de se préparer derrière). `vitrine` : le joueur voit le panneau
+ * (sinon seul le bouton cliqué « respire ») ; `photo` : la vitrine montre la photo de la fenêtre `hwnd`.
+ * `fenetres` : toutes les fenêtres du programme que le panneau connaît, montrées ou non (celles qui se préparent
+ * cachées derrière le hub comprises), pour voir ce qu'un magasin ouvre en démarrant. Le titre d'une fenêtre
+ * EMPRUNTÉE (navigateur…) n'est jamais donné : il peut dire quelque chose de privé. `partie` : la seule partie de la
+ * fenêtre que le joueur voit (la boîte « Installer » d'Epic), sinon null ; `annuler` : le milieu de son « Annuler ».
  */
 export function describePanel(): {
   titre: string
   magasin: string
+  hote: 'hub' | 'curtain'
   montree: boolean
+  vitrine: boolean
+  photo: boolean
+  hwnd: string | null
   fenetre: string | null
   place: number[] | null
+  partie: number[] | null
+  annuler: number[] | null
   appelee: boolean
   redemarre: boolean
+  fenetres: { hwnd: string; titre: string; taille: number[] }[]
 } | null {
   const s = session
   if (!s) return null
   const rect = s.current && wm.windowExists(s.current.hwnd) ? wm.getWindowScreenRect(s.current.hwnd) : null
+  const borrowed = (hwnd: wm.Hwnd): boolean => s.borrowed.has(BigInt(hwnd))
+  let windows: { hwnd: string; titre: string; taille: number[] }[] = []
+  try {
+    windows = s.candidates().map((w) => ({
+      hwnd: String(w.hwnd),
+      titre: borrowed(w.hwnd) ? '(fenêtre empruntée)' : w.title,
+      taille: [w.rect.right - w.rect.left, w.rect.bottom - w.rect.top]
+    }))
+  } catch {
+    // (fenêtre fermée pendant la lecture : la prochaine fois)
+  }
   return {
     titre: s.title,
     magasin: s.store,
+    hote: s.host,
     montree: !!s.current && !s.covered,
-    fenetre: s.current ? s.current.title : null,
+    vitrine: s.ready,
+    photo: !!s.snapshot,
+    hwnd: s.current ? String(s.current.hwnd) : null,
+    fenetre: s.current ? (borrowed(s.current.hwnd) ? '(fenêtre empruntée)' : s.current.title) : null,
     place: rect ? [rect.left, rect.top, rect.right, rect.bottom] : null,
+    partie: rect && s.current && s.box?.hwnd === BigInt(s.current.hwnd)
+      ? [rect.left + s.box.area.left, rect.top + s.box.area.top, rect.left + s.box.area.right, rect.top + s.box.area.bottom]
+      : null,
+    annuler: rect && s.box?.cancel ? [rect.left + s.box.cancel.x, rect.top + s.box.cancel.y] : null,
     appelee: !!s.current && s.summoned.has(BigInt(s.current.hwnd)),
-    redemarre: s.restartingSince !== 0
+    redemarre: s.restartingSince !== 0,
+    fenetres: windows
   }
 }
 
@@ -625,6 +697,8 @@ function openPanel(request: PanelRequest): boolean {
     expected: null,
     lastShownAt: 0,
     lastChange: now,
+    lastAppearance: now,
+    firstRects: new Map(),
     coveredSince: now,
     recovering: false,
     revealing: false,
@@ -651,6 +725,11 @@ function openPanel(request: PanelRequest): boolean {
     restartingSince: 0,
     processesCheckedAt: 0,
     crossClickAt: 0,
+    box: null,
+    boxGoneAt: 0,
+    boxBusy: false,
+    shrunk: null,
+    noShrink: false,
     mouseWasDown: false,
     clickTimer: setInterval(() => watchCrossClicks(s), CLICK_TICK),
     timer: setInterval(() => tick(s), TICK),
@@ -693,7 +772,9 @@ export function closeLauncherPanel(behind = true, refocusHost = behind, liftCove
   // Hub : la vitrine va se rétracter dans son bouton. Elle reçoit d'abord la PHOTO de la fenêtre, et la fenêtre ne
   // s'en va qu'une fois la photo affichée dessous : on voit Steam se rétracter, pas un cadre vide et sombre.
   const shown = s.host === 'hub' && behind && !s.covered && !s.revealing && !!s.current && wm.isWindowShown(s.current.hwnd)
-  const photo = shown ? snapshotOf(s.current!.hwnd) : null
+  // (Boîte d'Epic annulée : elle n'est déjà plus à l'écran, on garde la photo prise à l'ouverture)
+  const boxAnswered = s.boxGoneAt !== 0 && !!s.box
+  const photo = !shown ? null : boxAnswered ? s.snapshot : snapshotOf(s, s.current!.hwnd)
   if (photo) {
     s.snapshot = photo
     // (Montrée comme « cachée » : la vitrine remet sa bande de titre. Mais pour la suite, la fenêtre est toujours
@@ -864,7 +945,8 @@ function tick(s: PanelSession): void {
     }
 
     // 1 bis. Installation : téléchargement lancé et plus de fenêtre à remplir → retour à l'étagère
-    if (s.installStarted && !s.current) {
+    // (Epic garde sa grande fenêtre : c'est sa boîte « Installer » qui a disparu)
+    if (s.installStarted && (!s.current || (s.boxGoneAt && !s.box))) {
       console.log('[launcher-panel] Téléchargement lancé : panneau fermé')
       return closeLauncherPanel(true)
     }
@@ -921,18 +1003,22 @@ function tick(s: PanelSession): void {
     keepHubAboveProgram(s)
     keepCurrentAboveHost(s)
     keepCurrentAboveCurtain(s)
+    watchEpicBox(s, windows)
     dressWindow(s) // (après : le masque se range juste au-dessus de la fenêtre, là où elle est maintenant)
     updateEscapeShortcut(s)
 
     // 5. Tout est en place et ne bouge plus : le rideau se lève (fondu), on découvre le panneau prêt
+    //    (Magasin qui démarre, voir storeStarting : c'est peut-être une fenêtre de passage, voir quietNeeded.
+    //    Seulement pour la PREMIÈRE apparition : ensuite le magasin est démarré.)
     const coveredLongEnough = Date.now() - s.coveredSince >= (s.minCoveredMs ?? 0)
+    const quiet = quietNeeded(s)
     if (
       s.covered &&
       !s.recovering &&
       !s.revealing &&
       s.current &&
       coveredLongEnough &&
-      Date.now() - s.lastChange >= SETTLE_MS &&
+      Date.now() - quiet.since >= quiet.ms &&
       isWorthShowing(s, s.current)
     ) {
       console.log('[launcher-panel] Fenêtre prête : elle apparaît')
@@ -994,7 +1080,7 @@ async function revealWindow(s: PanelSession): Promise<void> {
     // Première fenêtre : la vitrine naît du bouton cliqué (elle était invisible jusqu'ici), puis la fenêtre y apparaît
     if (!s.ready) {
       // Elle en naît avec la PHOTO de la fenêtre dedans : on voit déjà Steam pendant qu'elle grandit
-      s.snapshot = snapshotOf(target.hwnd)
+      s.snapshot = snapshotOf(s, target.hwnd)
       s.ready = true
       sendState(s)
       await wait(CARD_GROW_MS)
@@ -1037,10 +1123,10 @@ const MASK_APPEAR_MS = 240
  * dans la vitrine. Windows demande à la fenêtre de se dessiner dans l'image (wm.captureWindow) : ça marche même
  * cachée derrière le hub. null si la photo est impossible (la vitrine montre alors son cadre vide).
  */
-function snapshotOf(hwnd: wm.Hwnd): PanelSnapshot | null {
+function snapshotOf(s: PanelSession, hwnd: wm.Hwnd): PanelSnapshot | null {
   try {
     const rect = wm.getWindowScreenRect(hwnd)
-    const hole = maskHole(hwnd)
+    const hole = maskHole(hwnd, boxAreaOf(s, hwnd))
     const image = wm.captureWindow(hwnd)
     if (!image) return null
     // (Les pixels arrivent sans transparence remplie : on les rend tous opaques)
@@ -1110,22 +1196,107 @@ function titleNamesGame(s: PanelSession, w: wm.WindowInfo): boolean {
 function isWorthShowing(s: PanelSession, w: wm.WindowInfo): boolean {
   if (s.summoned.has(BigInt(w.hwnd))) return true // (appelée par le launcher : le joueur doit la voir)
   if (isHelperWindow(s, w)) return titleNamesGame(s, w)
+  // Steam (installation par une PETITE fenêtre à part, `prefer: 'small'`) : sa grande fenêtre n'est pas celle qu'on
+  // attend. Steam fermé au clic l'ouvre en démarrant, parfois quelques secondes avant « Installer » : elle était
+  // montrée, puis remplacée par la petite (deux fenêtres de tailles différentes à la suite). Elle n'est montrée que
+  // si rien d'autre ne vient (Steam y affiche une erreur, sa page…).
+  if (s.installGameId && s.prefer === 'small' && !isDialogSized(s, w)) return Date.now() - s.lastChange >= BIG_WINDOW_WAIT_MS
+  // Un écran d'accueil (Riot : 1300 × 600, sans barre de titre, 2 à 3 s, puis sa vraie fenêtre d'une autre taille) :
+  // il n'est montré que s'il reste. (Les « toujours au-dessus » sont déjà écartés, voir isLauncherSplash.)
+  if (s.installGameId && s.prefer === 'large' && s.store !== 'Epic Games' && wm.isFramelessWindow(w)) {
+    return Date.now() - Math.max(s.lastChange, s.lastAppearance) >= FRAMELESS_WAIT_MS
+  }
   if (!s.installGameId || s.store !== 'Epic Games') return true
+  // Sa boîte « Installer » est là, et ne bouge plus (elle s'ouvre avec une petite animation) : montrée tout de suite
+  if (s.box) return Date.now() - s.box.since >= BOX_STILL_MS
+  // Elle vient de disparaître (le joueur a répondu) : le téléchargement va commencer, ou une autre boîte arriver.
+  // Sa grande fenêtre n'est montrée que si rien ne vient (Epic y affiche peut-être autre chose).
+  if (s.boxGoneAt) return Date.now() - s.boxGoneAt >= BOX_GONE_WAIT_MS
   if (findEpicCancel(w.hwnd)) return true
   // Pas de boîte « Installer », mais Epic attend le JOUEUR (se connecter, accepter quelque chose, une erreur…) :
   // sa fenêtre ne bouge plus et aucun autre programme n'a pris le relais. On la montre, au lieu de la laisser
   // cachée derrière le hub jusqu'au filet de sécurité (15 s : le joueur allait la chercher derrière).
   // (Gamer Room ne lit pas le contenu de la fenêtre : seulement ces signes, comme pour les lancements bloqués)
-  return !s.helperSeen && Date.now() - s.lastChange >= WAITS_FOR_PLAYER_MS
+  const wait = s.storeStarting && !s.ready ? WAITS_FOR_PLAYER_STARTING_MS : WAITS_FOR_PLAYER_MS
+  return !s.helperSeen && Date.now() - s.lastChange >= wait
 }
 
 /** Fenêtre du magasin immobile depuis ce temps, sans boîte « Installer » : elle attend le joueur (ms) */
-const WAITS_FOR_PLAYER_MS = 3_000
+const WAITS_FOR_PLAYER_MS = 4_000
+/** Pareil quand Epic était fermé : il lui faut plus de temps pour démarrer et ouvrir sa boîte */
+const WAITS_FOR_PLAYER_STARTING_MS = 9_000
+/** Un écran d'accueil n'est montré qu'immobile depuis ce temps (ms) : c'était la vraie fenêtre, après tout */
+const FRAMELESS_WAIT_MS = 6_000
+/** La boîte « Installer » d'Epic est montrée une fois immobile depuis ce temps (ms) */
+const BOX_STILL_MS = 250
+/** Epic : la boîte a disparu, et rien ne vient depuis ce temps : sa grande fenêtre est montrée (ms) */
+const BOX_GONE_WAIT_MS = 6_000
+/** Epic : la boîte a disparu, on laisse ce temps à la boîte suivante avant de fermer le panneau (ms) */
+const BOX_NEXT_WAIT_MS = 1_800
+
+/** Installation par une petite fenêtre : la GRANDE fenêtre du magasin n'est montrée qu'immobile depuis ce temps (ms) */
+const BIG_WINDOW_WAIT_MS = 8_000
+
+/**
+ * La fenêtre a-t-elle la taille d'une boîte (moins de 900 × 800 points à 100 %) ? « Installer » de Steam : 540 × 480 ;
+ * sa grande fenêtre : 1280 × 800 au moins. Mesurée à son ARRIVÉE (le panneau la rétrécit ensuite pour qu'elle tienne :
+ * sur un petit écran, la grande fenêtre rétrécie aurait eu la taille d'une boîte). Pas « moins de la moitié de
+ * l'écran » (isSmallWindow) : la grande fenêtre de Steam en fait 49 % sur un écran 1080p.
+ */
+function isDialogSized(s: PanelSession, w: wm.WindowInfo): boolean {
+  return isDialogRect(s.firstRects.get(BigInt(w.hwnd)) ?? w.rect)
+}
+
+function isDialogRect(rect: wm.Rect): boolean {
+  const scale = screen.getDisplayNearestPoint(screen.screenToDipPoint({ x: rect.left, y: rect.top })).scaleFactor || 1
+  return (rect.right - rect.left) / scale < 900 && (rect.bottom - rect.top) / scale < 800
+}
+
+/**
+ * Depuis quand rien ne doit avoir bougé pour montrer la fenêtre (`since` : dernier changement vu, `ms` : durée).
+ *
+ * Le magasin était fermé au clic (voir storeStarting) : il ouvre des fenêtres de passage (« Mise à jour »,
+ * « Se connecter… »). Elles durent moins de STARTUP_SETTLE_MS : on attend ce temps-là… sauf si la fenêtre est déjà
+ * CELLE QU'ON ATTEND (isAwaited), montrée presque tout de suite. Avant, on attendait 4 s dans tous les cas : « Installer »
+ * de Steam était prêt au bout de 3 s et montré au bout de 7.
+ */
+function quietNeeded(s: PanelSession): { since: number; ms: number } {
+  // Epic : sa boîte « Installer » est repérée, c'est elle qui compte (voir watchEpicBox)
+  if (s.box && s.current && boxAreaOf(s, s.current.hwnd)) return { since: s.box.since, ms: BOX_STILL_MS }
+  if (!s.storeStarting || s.ready || !s.current) return { since: s.lastChange, ms: SETTLE_MS }
+  // (Petite fenêtre : celles qui arrivent après elle ne la remplacent plus, voir pickWindow. Elles ne comptent pas.)
+  if (isAwaited(s, s.current)) {
+    return s.prefer === 'small'
+      ? { since: s.lastChange, ms: SETTLE_MS }
+      : { since: Math.max(s.lastChange, s.lastAppearance), ms: MAIN_WINDOW_SETTLE_MS }
+  }
+  return { since: Math.max(s.lastChange, s.lastAppearance), ms: STARTUP_SETTLE_MS }
+}
+
+/**
+ * Un magasin qui démarre : est-ce déjà la fenêtre qu'on attend, ou une fenêtre de passage ?
+ *  - Steam (petite fenêtre à part) : une boîte dont le titre ne parle pas de Steam (« Installer »). Ses fenêtres de
+ *    passage s'appellent toutes « Steam », ou « Se connecter à Steam », dans toutes les langues ;
+ *  - les autres (leur grande fenêtre) : une grande fenêtre avec un cadre. Leurs fenêtres de passage sont petites
+ *    (« Identifiant Battle.net ») ou des écrans d'accueil sans cadre (Riot). Epic : voir isWorthShowing.
+ */
+function isAwaited(s: PanelSession, w: wm.WindowInfo): boolean {
+  if (s.prefer === 'small') return isDialogSized(s, w) && !w.title.toLowerCase().includes(s.store.toLowerCase())
+  return !isDialogSized(s, w) && !wm.isFramelessWindow(w)
+}
+
+/** Magasin fermé au clic : une fenêtre qui est peut-être « de passage » n'est montrée qu'après ce calme (ms) */
+const STARTUP_SETTLE_MS = 4_000
+/** Magasin fermé au clic : sa grande fenêtre vient de s'ouvrir, elle charge encore sa page (ms) */
+const MAIN_WINDOW_SETTLE_MS = 1_200
 
 /** Un launcher d'éditeur qui démarre peut être long (Ubisoft Connect : ~10 s) : filet de sécurité plus long */
 const HELPER_MAX_COVERED_MS = 30_000
+/** Un magasin qui démarre (et se met peut-être à jour) aussi */
+const STARTUP_MAX_COVERED_MS = 40_000
 function maxCoveredTime(s: PanelSession): number {
-  return s.current && isHelperWindow(s, s.current) ? HELPER_MAX_COVERED_MS : MAX_COVERED_MS
+  if (s.current && isHelperWindow(s, s.current)) return HELPER_MAX_COVERED_MS
+  return s.storeStarting && !s.ready ? STARTUP_MAX_COVERED_MS : MAX_COVERED_MS
 }
 
 /** On regarde le bouton de la souris toutes les CLICK_TICK ms (un clic dure bien plus longtemps) */
@@ -1161,6 +1332,15 @@ function watchCrossClicks(s: PanelSession): void {
       const cursor = wm.getCursorPos()
       const rect = wm.getWindowScreenRect(s.current.hwnd)
       const scale = screen.getDisplayNearestPoint(screen.screenToDipPoint(cursor)).scaleFactor || 1
+      const box = boxAreaOf(s, s.current.hwnd) ? s.box : null
+      if (box) {
+        // La boîte d'Epic : sa croix ou son « Annuler » (le joueur annule), ou « Installer ». On regarde vite si elle
+        // disparaît, pour ne pas laisser voir la bibliothèque d'Epic à sa place
+        if (isBoxCancelClick(box, { x: cursor.x - rect.left, y: cursor.y - rect.top }, scale)) s.crossClickAt = Date.now()
+        for (const delay of BOX_LOOKS_AFTER_CLICK) setTimeout(() => session === s && watchEpicBox(s), delay)
+        s.mouseWasDown = down
+        return
+      }
       const inCorner =
         cursor.x < rect.right &&
         cursor.x >= rect.right - CROSS_ZONE_WIDTH * scale &&
@@ -1172,6 +1352,152 @@ function watchCrossClicks(s: PanelSession): void {
   } catch (error) {
     console.error('[launcher-panel] Erreur en regardant les clics', error)
   }
+}
+
+// ---------------------------------------------------------------------------------------------------------
+//  La boîte « Installer » d'Epic
+// ---------------------------------------------------------------------------------------------------------
+
+/** Après un clic dans la boîte d'Epic, on la regarde à ces moments-là (ms), en plus de la vérification normale */
+const BOX_LOOKS_AFTER_CLICK = [80, 160, 240, 330, 430, 550, 700, 900, 1_100]
+
+/** La partie de cette fenêtre à montrer (la boîte « Installer » d'Epic), ou null pour toute la fenêtre. */
+function boxAreaOf(s: PanelSession, hwnd: wm.Hwnd): wm.Rect | null {
+  return s.box && s.box.hwnd === BigInt(hwnd) ? s.box.area : null
+}
+
+/**
+ * Epic : cherche sa boîte « Installer » sur une photo de sa grande fenêtre (epicInstallBox.ts). Tant qu'elle est là,
+ * le masque ne montre qu'elle : le joueur ne voit pas la bibliothèque d'Epic derrière. Quand elle disparaît :
+ *  - après un clic sur sa croix ou « Annuler » : le panneau se ferme, comme avec Steam ;
+ *  - sinon (« Installer ») : le cadre se referme. Si une autre boîte vient, c'est elle qu'on montre ; si la page d'Epic
+ *    est libre (plus rien d'ouvert par-dessus), l'installation est lancée : le panneau se ferme.
+ * La photo est prise dans un autre fil : Epic qui démarre met parfois longtemps à répondre.
+ */
+function watchEpicBox(s: PanelSession, windows: wm.WindowInfo[] = []): void {
+  if (!s.installGameId || s.store !== 'Epic Games' || s.host !== 'hub' || s.boxBusy || s.recovering) return
+  const w = s.current
+  if (!w || !isWindowExeOfStore(s.store, pathOf(w.pid)) || !wm.isWindowShown(w.hwnd)) {
+    s.box = null
+    return
+  }
+  if (s.box && s.box.hwnd !== BigInt(w.hwnd)) s.box = null
+  // « Parcourir » : le choix du dossier est ouvert par-dessus, la boîte est toujours dessous
+  if (windows.some((other) => isDialogOfCurrent(s, other))) return
+  s.boxBusy = true
+  void (async () => {
+    try {
+      let look = await lookForEpicBox(w.hwnd)
+      // Plus là ? Une deuxième photo avant d'y croire (la première a pu tomber pendant qu'Epic se redessinait)
+      if (!look.box && s.box) look = await lookForEpicBox(w.hwnd)
+      if (session !== s || s.current !== w) return
+      const { box } = look
+      if (box) {
+        const before = s.box?.area
+        const moved =
+          !before || before.left !== box.area.left || before.top !== box.area.top || before.right !== box.area.right || before.bottom !== box.area.bottom
+        if (!before) {
+          console.log(`[launcher-panel] Epic : boîte « Installer » repérée (${box.area.right - box.area.left}×${box.area.bottom - box.area.top}), on ne montre qu'elle`)
+        }
+        s.box = { hwnd: BigInt(w.hwnd), ...box, since: moved ? Date.now() : s.box!.since }
+        s.boxGoneAt = 0
+        if (shrinkAroundBox(s, w)) return
+        if (moved) dressWindow(s)
+        return
+      }
+      if (!s.box) {
+        // La fenêtre rétrécie ne montre plus la boîte : sa taille lui est rendue (réponse donnée, ou boîte trop grande)
+        if (s.shrunk && s.covered && !s.revealing && Date.now() - s.shrunk.at >= SHRINK_TRY_MS) {
+          if (!s.boxGoneAt) s.noShrink = true
+          giveSizeBack(s, w.hwnd)
+          s.lastChange = Date.now()
+          return
+        }
+        if (s.boxGoneAt && s.covered && look.free && Date.now() - s.boxGoneAt >= BOX_NEXT_WAIT_MS) {
+          console.log('[launcher-panel] Epic : installation lancée, plus rien à répondre : panneau fermé')
+          closeLauncherPanel(true)
+        }
+        return
+      }
+      // Pas encore montrée au joueur (une boîte d'avant, qu'Epic remplace par celle de ce jeu) : on continue d'attendre
+      if (s.covered) {
+        s.box = null
+        return
+      }
+      s.boxGoneAt = Date.now()
+      if (Date.now() - s.crossClickAt < CROSS_CLICK_MS) {
+        console.log('[launcher-panel] Epic : boîte « Installer » annulée, panneau fermé')
+        s.crossClickAt = 0
+        closeLauncherPanel(true)
+        return
+      }
+      console.log('[launcher-panel] Epic : la boîte « Installer » a disparu, on attend la suite')
+      recover(s) // (le masque se referme d'abord avec le trou de la boîte, puis on oublie la boîte)
+      s.box = null
+    } catch (error) {
+      console.error("[launcher-panel] Erreur en cherchant la boîte d'Epic", error)
+    } finally {
+      s.boxBusy = false
+    }
+  })()
+}
+
+/** Place laissée autour de la boîte d'Epic dans sa fenêtre rétrécie (pixels « à 100 % ») : sa barre de titre en haut */
+const SHRINK_SIDE = 34
+const SHRINK_TOP = 60
+/** Fenêtre rétrécie : la boîte doit y réapparaître avant ce temps (ms) */
+const SHRINK_TRY_MS = 1_300
+
+/**
+ * Epic : tant que rien n'est montré, sa grande fenêtre est rétrécie autour de sa boîte « Installer » (Epic la garde au
+ * milieu). Le panneau a ainsi la taille de la boîte, comme pour Steam, au lieu d'un grand cadre sombre avec une petite
+ * boîte au milieu. Sa taille lui est rendue en quittant le panneau (releaseWindow). Renvoie true si elle vient de changer.
+ */
+function shrinkAroundBox(s: PanelSession, w: wm.WindowInfo): boolean {
+  if (!s.box || !s.covered || s.revealing || s.shrunk || s.noShrink) return false
+  const rect = wm.getWindowScreenRect(w.hwnd)
+  const scale = screen.getDisplayNearestPoint(screen.screenToDipPoint({ x: rect.left, y: rect.top })).scaleFactor || 1
+  const { area } = s.box
+  const width = area.right - area.left + Math.round(2 * SHRINK_SIDE * scale)
+  const height = area.bottom - area.top + Math.round(2 * SHRINK_TOP * scale)
+  if (width >= rect.right - rect.left || height >= rect.bottom - rect.top) return false
+  s.shrunk = { hwnd: BigInt(w.hwnd), width: rect.right - rect.left, height: rect.bottom - rect.top, at: Date.now() }
+  wm.resizeWindow(w.hwnd, width, height)
+  s.box = null // (à retrouver dans la fenêtre rétrécie, où Epic la remet au milieu)
+  s.lastChange = Date.now()
+  for (const delay of BOX_LOOKS_AFTER_CLICK) setTimeout(() => session === s && watchEpicBox(s), delay)
+  return true
+}
+
+/** Epic : sa fenêtre retrouve la taille qu'elle avait avant d'être rétrécie autour de sa boîte. */
+function giveSizeBack(s: PanelSession, hwnd: wm.Hwnd): void {
+  const before = s.shrunk
+  if (!before || before.hwnd !== BigInt(hwnd)) return
+  s.shrunk = null
+  if (wm.windowExists(hwnd)) wm.resizeWindow(hwnd, before.width, before.height)
+}
+
+/** Une photo de la fenêtre d'Epic : sa boîte « Installer » (ou null), et si sa page est libre (voir isEpicPageFree). */
+async function lookForEpicBox(
+  hwnd: wm.Hwnd
+): Promise<{ box: { area: wm.Rect; cancel: { x: number; y: number } | null } | null; free: boolean }> {
+  const image = await wm.captureWindowInBackground(hwnd)
+  if (!image || !wm.windowExists(hwnd)) return { box: null, free: false }
+  const rect = wm.getWindowScreenRect(hwnd)
+  const scale = screen.getDisplayNearestPoint(screen.screenToDipPoint({ x: rect.left, y: rect.top })).scaleFactor || 1
+  const box = findEpicInstallBox(image, scale)
+  return {
+    box: box && { area: { left: box.left, top: box.top, right: box.right, bottom: box.bottom }, cancel: box.cancel },
+    free: !box && isEpicPageFree(image, scale)
+  }
+}
+
+/** Ce clic (depuis le coin de la fenêtre) est-il sur la croix de la boîte, ou sur son « Annuler » ? */
+function isBoxCancelClick(box: NonNullable<PanelSession['box']>, at: { x: number; y: number }, scale: number): boolean {
+  const { area, cancel } = box
+  const onCross = at.x >= area.right - CROSS_ZONE_WIDTH * scale && at.x < area.right && at.y >= area.top && at.y < area.top + CROSS_ZONE_WIDTH * scale
+  const onCancel = !!cancel && Math.abs(at.x - cancel.x) <= 50 * scale && Math.abs(at.y - cancel.y) <= 22 * scale
+  return onCross || onCancel
 }
 
 /** Combien de temps une fenêtre « en retard » peut encore rouvrir le panneau d'installation */
@@ -1240,9 +1566,12 @@ function rememberAppearances(s: PanelSession, windows: wm.WindowInfo[]): void {
     const h = BigInt(w.hwnd)
     if (s.firstSeen.has(h) || s.before.has(h)) continue
     s.firstSeen.set(h, Date.now())
+    s.lastAppearance = Date.now()
+    if (!s.firstRects.has(h)) s.firstRects.set(h, w.rect)
     s.appeared.add(h)
     if (isHelperWindow(s, w)) s.helperSeen = true
-    console.log(`[launcher-panel] Nouvelle fenêtre : "${w.title}"`)
+    const look = `${w.rect.right - w.rect.left}×${w.rect.bottom - w.rect.top}${wm.isFramelessWindow(w) ? ', sans cadre' : ''}`
+    console.log(`[launcher-panel] Nouvelle fenêtre : "${w.title}" (${look})`)
   }
   // Une fenêtre « d'avant » qui a été cachée n'est plus « d'avant » : si elle revient, c'est pour nous
   for (const h of [...s.before]) if (!visible.has(h)) s.before.delete(h)
@@ -1274,11 +1603,20 @@ function pickWindow(s: PanelSession, windows: wm.WindowInfo[]): wm.WindowInfo | 
     const asked = windows.find((w) => BigInt(w.hwnd) === BigInt(s.initial!))
     if (asked) return asked
   }
+  // Steam (installation par une petite fenêtre) : une fois sa petite fenêtre prise, sa GRANDE fenêtre ne la remplace
+  // plus jamais, même arrivée après elle (Steam fermé au clic : il ouvre sa grande fenêtre en démarrant, parfois
+  // quelques secondes après « Installer »). Voir aussi isWorthShowing.
+  const smallInstall = !!s.installGameId && s.prefer === 'small'
+  const dialogTaken = smallInstall && [...s.shown].some((h) => {
+    const rect = s.firstRects.get(h)
+    return !!rect && isDialogRect(rect)
+  })
   let best: { w: wm.WindowInfo; seen: number; game: boolean } | null = null
   for (const w of windows) {
     const h = BigInt(w.hwnd)
     const seen = s.firstSeen.get(h)
     if (seen === undefined) continue // (fenêtre « d'avant », ignorée)
+    if (dialogTaken && h !== current && !isDialogSized(s, w)) continue
     // Boîte de dialogue de la fenêtre montrée (« Connectez-vous » d'Apple Music…) : elle ne la remplace pas, elle
     // s'affiche par-dessus, au milieu (keepDialogsOnCurrent)
     if (s.current && h !== current && isDialogOfCurrent(s, w)) continue
@@ -1575,7 +1913,7 @@ function dressWindow(s: PanelSession): void {
 }
 
 function maskTargetOf(s: PanelSession, w: wm.WindowInfo): MaskTarget {
-  return { hwnd: w.hwnd, title: s.title, exePath: pathOf(w.pid), canClose: s.canClose }
+  return { hwnd: w.hwnd, title: s.title, exePath: pathOf(w.pid), canClose: s.canClose, area: boxAreaOf(s, w.hwnd) }
 }
 
 /** La fenêtre quitte le panneau : plus « toujours au-dessus » (rideau), rangée derrière ou laissée devant. */
@@ -1585,10 +1923,11 @@ function releaseWindow(s: PanelSession, hwnd: wm.Hwnd, behind: boolean): void {
   const saved = s.placements.get(h)
   s.placements.delete(h)
   s.summoned.delete(h)
-  if (!wm.isWindowShown(hwnd)) return
+  if (!wm.isWindowShown(hwnd)) return giveSizeBack(s, hwnd)
   wm.setTopmost(hwnd, false) // (plus « toujours au-dessus » : ni sur le rideau, ni sur le hub)
   if (behind) wm.sendToBack(hwnd)
-  else wm.bringToFront(hwnd)
+  giveSizeBack(s, hwnd) // (Epic, rétrécie autour de sa boîte : une fois derrière, ça ne se voit pas)
+  if (!behind) wm.bringToFront(hwnd)
   // Fenêtre empruntée : une fois derrière Gamer Room, elle retrouve la place et la taille que le joueur lui avait
   // données (« Ouvrir à part » : elle reste devant, telle quelle)
   if (saved && behind) {

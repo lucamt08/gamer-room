@@ -201,6 +201,7 @@ export default withMermaid(
             { text: '0051 · Le premier démarrage', link: '/decisions/0051-premier-demarrage' },
             { text: '0052 · Sauvegardes : seulement des copies', link: '/decisions/0052-sauvegardes-copies-seulement' },
             { text: '0053 · La souris dans le hub', link: '/decisions/0053-la-souris-dans-le-hub' },
+            { text: '0054 · « Installer » : une seule fenêtre', link: '/decisions/0054-une-seule-fenetre-pour-installer' },
             { text: '0055 · Des boutons sans boîte', link: '/decisions/0055-boutons-sans-boite' },
             { text: 'Modèle de fiche', link: '/decisions/modele' }
           ]

@@ -95,13 +95,16 @@ const GetWindowTextW = user32.func('int __stdcall GetWindowTextW(void *hwnd, _Ou
 const GetClassNameW = user32.func('int __stdcall GetClassNameW(void *hwnd, _Out_ uint8_t *buf, int max)')
 const MonitorFromWindow = user32.func('void * __stdcall MonitorFromWindow(void *hwnd, uint32 flags)')
 const GetMonitorInfoW = user32.func('bool __stdcall GetMonitorInfoW(void *hmon, _Inout_ MONITORINFO *info)')
-const SetWindowPos = user32.func(
+// (Versions « qui attendent la réponse » : ne pas les appeler directement, passer par SetWindowPos / ShowWindow /
+//  BringWindowToTop plus bas, qui n'attendent jamais une fenêtre figée. Voir « Fenêtres qui ne répondent pas ».)
+const SetWindowPosNative = user32.func(
   'bool __stdcall SetWindowPos(void *hwnd, void *after, int x, int y, int cx, int cy, uint32 flags)'
 )
-const ShowWindow = user32.func('bool __stdcall ShowWindow(void *hwnd, int cmd)')
+const ShowWindowNative = user32.func('bool __stdcall ShowWindow(void *hwnd, int cmd)')
+const ShowWindowAsync = user32.func('bool __stdcall ShowWindowAsync(void *hwnd, int cmd)')
 const SetForegroundWindow = user32.func('bool __stdcall SetForegroundWindow(void *hwnd)')
 const GetForegroundWindow = user32.func('void * __stdcall GetForegroundWindow()')
-const BringWindowToTop = user32.func('bool __stdcall BringWindowToTop(void *hwnd)')
+const BringWindowToTopNative = user32.func('bool __stdcall BringWindowToTop(void *hwnd)')
 const GetLastActivePopup = user32.func('void * __stdcall GetLastActivePopup(void *hwnd)') // sa boîte de dialogue ouverte
 const LockSetForegroundWindow = user32.func('bool __stdcall LockSetForegroundWindow(uint32 code)')
 const keybd_event = user32.func('void __stdcall keybd_event(uint8 vk, uint8 scan, uint32 flags, uintptr_t extra)')
@@ -197,6 +200,7 @@ const SWP_NOSIZE = 0x0001 // ne pas changer la taille
 const SWP_NOMOVE = 0x0002 // ne pas déplacer
 const SWP_NOACTIVATE = 0x0010 // ne pas donner la main à la fenêtre
 const SWP_NOZORDER = 0x0004 // ne pas changer sa place dans la pile des fenêtres
+const SWP_ASYNCWINDOWPOS = 0x4000 // déposer la demande sans attendre que le programme l'ait faite
 const HWND_BOTTOM: Hwnd = 1n // SetWindowPos : tout en bas de la pile des fenêtres
 
 const MONITOR_DEFAULTTONEAREST = 2
@@ -491,6 +495,57 @@ export function getTitleBarHeight(hwnd: Hwnd, max: number): number {
   }
   // (La croix est en haut à droite : sa colonne dit le mieux où finit la barre)
   return scan(visible.right - 20) || scan(Math.round((visible.left + visible.right) / 2))
+}
+
+// ---------- Fenêtres qui ne répondent pas : ne jamais les attendre ----------
+//
+//  Déplacer, ranger, cacher ou remontrer la fenêtre d'un AUTRE programme (SetWindowPos, ShowWindow,
+//  BringWindowToTop), c'est demander à CE programme de le faire : Windows envoie la demande au fil qui dessine
+//  ses fenêtres et Gamer Room ATTEND qu'il l'ait faite, sans limite de temps. Un programme dont ce fil est occupé
+//  ne répond pas : Gamer Room restait figé avec lui, pour de bon (le 22/12/2026, l'anti-triche d'Inazuma Eleven,
+//  EACLauncher.exe, caché après « Annuler » : « Electron ne répond pas », et le jeu a démarré quand même).
+//  Donc, avant : on demande à la fenêtre si elle répond (WM_NULL, message qui ne fait rien, 50 ms au plus). Si
+//  elle ne répond pas, la demande est seulement DÉPOSÉE (version « async » de Windows : elle sera faite dès que le
+//  programme se réveille) et Gamer Room continue. Nos propres fenêtres, elles, répondent toujours tout de suite.
+
+const WM_NULL = 0x0000
+/** Ce qu'on laisse à une fenêtre pour répondre (un fil qui tourne normalement répond en moins d'1 ms). */
+const ANSWER_WAIT_MS = 50
+/** Une fenêtre qui n'a pas répondu est crue « lente » pendant ce temps, sans le lui redemander (sinon 50 ms à chaque appel). */
+const SLOW_MEMORY_MS = 1_000
+const slowWindows = new Map<bigint, number>() // fenêtre → jusqu'à quand on la croit lente
+
+/** La fenêtre d'un autre programme est-elle trop occupée pour répondre en ce moment ? */
+function isSlowToAnswer(hwnd: Hwnd): boolean {
+  if (getWindowPid(hwnd) === process.pid) return false
+  const key = BigInt(hwnd)
+  const until = slowWindows.get(key)
+  if (until !== undefined && Date.now() < until) return true
+  const out = [0n]
+  if (SendMessageTimeoutW(hwnd, WM_NULL, 0, 0, SMTO_ABORTIFHUNG, ANSWER_WAIT_MS, out)) {
+    slowWindows.delete(key)
+    return false
+  }
+  if (slowWindows.size > 100) slowWindows.clear() // (des fenêtres fermées depuis longtemps)
+  slowWindows.set(key, Date.now() + SLOW_MEMORY_MS)
+  return true
+}
+
+/** SetWindowPos de Windows, sans jamais attendre une fenêtre qui ne répond pas (la demande est alors déposée). */
+function SetWindowPos(hwnd: Hwnd, after: Hwnd | null, x: number, y: number, cx: number, cy: number, flags: number): boolean {
+  const wait = !isSlowToAnswer(hwnd)
+  return Boolean(SetWindowPosNative(hwnd, after, x, y, cx, cy, (wait ? flags : flags | SWP_ASYNCWINDOWPOS) >>> 0))
+}
+
+/** ShowWindow de Windows, sans jamais attendre une fenêtre qui ne répond pas. */
+function ShowWindow(hwnd: Hwnd, cmd: number): boolean {
+  return Boolean(isSlowToAnswer(hwnd) ? ShowWindowAsync(hwnd, cmd) : ShowWindowNative(hwnd, cmd))
+}
+
+/** BringWindowToTop de Windows (= en haut de la pile), sans jamais attendre une fenêtre qui ne répond pas. */
+function BringWindowToTop(hwnd: Hwnd): boolean {
+  if (!isSlowToAnswer(hwnd)) return Boolean(BringWindowToTopNative(hwnd))
+  return Boolean(SetWindowPosNative(hwnd, null, 0, 0, 0, 0, (SWP_NOMOVE | SWP_NOSIZE | SWP_ASYNCWINDOWPOS) >>> 0))
 }
 
 /** Pid du processus propriétaire d'une fenêtre. */
@@ -1086,7 +1141,7 @@ export function isFullscreenInProgress(hwnd: Hwnd): boolean {
 }
 
 /** Appelle une fonction Windows dans un autre fil : Gamer Room continue de tourner pendant qu'elle attend. */
-function callInBackground<T>(fn: typeof SetWindowPos, ...args: unknown[]): Promise<T> {
+function callInBackground<T>(fn: typeof SetWindowPosNative, ...args: unknown[]): Promise<T> {
   return new Promise((resolve, reject) => {
     fn.async(...args, (error: unknown, result: T) => (error ? reject(error) : resolve(result)))
   })
@@ -1097,7 +1152,7 @@ async function applyBorderlessFullscreen(hwnd: Hwnd): Promise<boolean> {
 
   // 1. Restaurer si minimisée/maximisée
   if (IsIconic(hwnd) || IsZoomed(hwnd)) {
-    await callInBackground(ShowWindow, hwnd, SW_RESTORE)
+    await callInBackground(ShowWindowNative, hwnd, SW_RESTORE)
   }
 
   // 2. Retirer bordure et barre de titre (lire le style ne demande rien au jeu : pas besoin d'attendre)
@@ -1115,7 +1170,7 @@ async function applyBorderlessFullscreen(hwnd: Hwnd): Promise<boolean> {
   const monitor = getMonitorRectForWindow(hwnd)
   if (!monitor) return false
   const ok = await callInBackground<boolean>(
-    SetWindowPos,
+    SetWindowPosNative,
     hwnd,
     null, // HWND_TOP
     monitor.left,
@@ -1211,11 +1266,12 @@ export function setWindowInvisible(hwnd: Hwnd): { clickThrough: (on: boolean) =>
  * ⚠️ Gamer Room met lui-même « toujours au-dessus » la fenêtre de son panneau : à exclure par l'appelant.
  */
 export function isSplashWindow(info: WindowInfo): boolean {
-  return (
-    (info.exStyle & WS_EX_TOPMOST_STYLE) !== 0 &&
-    (info.style & WS_CAPTION) !== WS_CAPTION &&
-    (info.style & WS_THICKFRAME) === 0
-  )
+  return (info.exStyle & WS_EX_TOPMOST_STYLE) !== 0 && isFramelessWindow(info)
+}
+
+/** Ni barre de titre, ni bordure pour changer sa taille : un écran d'accueil, une notification, une bulle… */
+export function isFramelessWindow(info: WindowInfo): boolean {
+  return (info.style & WS_CAPTION) !== WS_CAPTION && (info.style & WS_THICKFRAME) === 0
 }
 
 /** Change la taille d'une fenêtre (pixels réels) sans la déplacer, sans la passer devant ni lui donner la main. */
@@ -2233,6 +2289,33 @@ export function captureWindow(hwnd: Hwnd): { width: number; height: number; pixe
 }
 
 /**
+ * Comme captureWindow, mais dans un autre fil (.async) : un programme qui démarre peut faire attendre sa photo
+ * plusieurs secondes, et le processus principal ne doit jamais rester bloqué. Pour une photo prise souvent.
+ */
+export async function captureWindowInBackground(hwnd: Hwnd): Promise<{ width: number; height: number; pixels: Buffer } | null> {
+  if (!windowExists(hwnd)) return null
+  const rect = getWindowRect(hwnd)
+  const width = rect.right - rect.left
+  const height = rect.bottom - rect.top
+  if (width <= 0 || height <= 0) return null
+  const screenDc = GetDC(null)
+  if (!screenDc) return null
+  const memoryDc = CreateCompatibleDC(screenDc)
+  const bitmap = CreateCompatibleBitmap(screenDc, width, height)
+  try {
+    if (!memoryDc || !bitmap) return null
+    const old = SelectObject(memoryDc, bitmap)
+    const drawn = await callInBackground<boolean>(PrintWindow, hwnd, memoryDc, PW_RENDERFULLCONTENT)
+    SelectObject(memoryDc, old)
+    return drawn ? readBitmap(memoryDc, bitmap, width, height) : null
+  } finally {
+    if (bitmap) DeleteObject(bitmap)
+    if (memoryDc) DeleteDC(memoryDc)
+    ReleaseDC(null, screenDc)
+  }
+}
+
+/**
  * La fenêtre est-elle encore TOUTE BLANCHE ? C'est l'allure d'une fenêtre que son programme n'a pas encore dessinée
  * (Elden Ring : 3 à 4 s de blanc pur au démarrage). true / false, ou null si on ne peut pas le savoir.
  *
@@ -2291,18 +2374,27 @@ function captureInto(
     const old = SelectObject(memoryDc, bitmap)
     const copied = draw(memoryDc, screenDc)
     SelectObject(memoryDc, old)
-    if (!copied) return null
-    const pixels = Buffer.alloc(width * height * 4)
-    // biHeight négatif = lignes de haut en bas ; 32 bits, sans compression
-    const info = { biSize: 40, biWidth: width, biHeight: -height, biPlanes: 1, biBitCount: 32, biCompression: 0,
-      biSizeImage: 0, biXPelsPerMeter: 0, biYPelsPerMeter: 0, biClrUsed: 0, biClrImportant: 0 }
-    const lines = GetDIBits(memoryDc, bitmap, 0, height, pixels, info, 0)
-    return lines === height ? { width, height, pixels } : null
+    return copied ? readBitmap(memoryDc, bitmap, width, height) : null
   } finally {
     if (bitmap) DeleteObject(bitmap)
     if (memoryDc) DeleteDC(memoryDc)
     ReleaseDC(null, screenDc)
   }
+}
+
+/** Les pixels d'une image de Windows : 4 octets par pixel, lignes de haut en bas. */
+function readBitmap(
+  memoryDc: unknown,
+  bitmap: unknown,
+  width: number,
+  height: number
+): { width: number; height: number; pixels: Buffer } | null {
+  const pixels = Buffer.alloc(width * height * 4)
+  // biHeight négatif = lignes de haut en bas ; 32 bits, sans compression
+  const info = { biSize: 40, biWidth: width, biHeight: -height, biPlanes: 1, biBitCount: 32, biCompression: 0,
+    biSizeImage: 0, biXPelsPerMeter: 0, biYPelsPerMeter: 0, biClrUsed: 0, biClrImportant: 0 }
+  const lines = GetDIBits(memoryDc, bitmap, 0, height, pixels, info, 0)
+  return lines === height ? { width, height, pixels } : null
 }
 
 

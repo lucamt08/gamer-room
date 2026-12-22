@@ -19,9 +19,14 @@ const KEYS = {
 
 /** Les pages de l'appli (hub, rideau « #curtain », menu en jeu « #overlay »…). */
 export async function listPages(port) {
-  const response = await fetch(`http://127.0.0.1:${port}/json`)
+  // (Une prise tenue par un autre programme accepte l'appel mais ne répond jamais : voir freePort dans autonome.mjs)
+  const response = await fetch(`http://127.0.0.1:${port}/json`, { signal: AbortSignal.timeout(ANSWER_MS) })
   return (await response.json()).filter((target) => target.type === 'page')
 }
+
+/** L'interface doit répondre dans ce temps à la connexion ; une commande peut durer plus longtemps (une promesse attendue). */
+const ANSWER_MS = 8_000
+const COMMAND_MS = 60_000
 
 /** Une page de l'appli, pilotée par le port de débogage. */
 export class Page {
@@ -38,6 +43,7 @@ export class Page {
     await new Promise((resolve, reject) => {
       this.socket.addEventListener('open', resolve, { once: true })
       this.socket.addEventListener('error', () => reject(new Error(`Connexion impossible à ${this.target.url}`)), { once: true })
+      setTimeout(() => reject(new Error(`Pas de réponse de ${this.target.url}`)), ANSWER_MS).unref()
     })
     this.socket.addEventListener('message', (event) => {
       const message = JSON.parse(event.data)
@@ -54,6 +60,10 @@ export class Page {
         this.consoleErrors.push({ t: Date.now(), text })
       }
     })
+    this.socket.addEventListener('close', () => {
+      for (const { reject } of [...this.pending.values()]) reject(new Error('Page fermée'))
+      this.pending.clear()
+    })
     await this.send('Runtime.enable')
     return this
   }
@@ -61,7 +71,16 @@ export class Page {
   send(method, params = {}) {
     const id = this.nextId++
     return new Promise((resolve, reject) => {
-      this.pending.set(id, { resolve, reject })
+      // (Page fermée ou figée en pleine commande : la réponse ne viendrait jamais)
+      const timer = setTimeout(() => {
+        this.pending.delete(id)
+        reject(new Error(`L'interface n'a pas répondu à ${method} en ${COMMAND_MS / 1000} s`))
+      }, COMMAND_MS)
+      const once = (then) => (value) => {
+        clearTimeout(timer)
+        then(value)
+      }
+      this.pending.set(id, { resolve: once(resolve), reject: once(reject) })
       this.socket.send(JSON.stringify({ id, method, params }))
     })
   }

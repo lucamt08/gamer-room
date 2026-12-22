@@ -178,7 +178,7 @@ Deux parades :
 La garde ne ferme **jamais** Steam, Epic, un autre magasin, ni un programme qui tournait avant le lancement. Elle
 s'arrête dès que le joueur relance un jeu (sinon elle fermerait celui qu'il vient de demander).
 
-Trois détails, trouvés en annulant de **vrais** jeux Steam (Elden Ring, Divinity: Original Sin 2) :
+Quatre détails, trouvés en annulant de **vrais** jeux (Elden Ring, Divinity: Original Sin 2, Hearthstone) :
 
 - **Fermer tout de suite.** Le programme est fermé par Windows directement (`wm.terminateProcess`), et ses fenêtres
   sont cachées juste avant. La commande `taskkill` met 0,3 s à démarrer : la fenêtre de l'anti-triche d'Elden Ring
@@ -190,6 +190,8 @@ Trois détails, trouvés en annulant de **vrais** jeux Steam (Elden Ring, Divini
   garde, le hub est donc « toujours au-dessus » tant qu'il est seul à l'écran, et reprend la main si une fenêtre
   **du lancement** la lui prend (`keepHubInFront`). Si le joueur va lui-même dans un autre programme, la garde
   lâche le hub : on ne le retient jamais contre son gré. Si le panneau des fenêtres s'ouvre, c'est lui qui gère.
+- **Annuler avant même que le jeu démarre.** Battle.net est ouvert d'abord, le jeu ensuite. Annuler entre les deux ne
+  mettait aucune garde : Battle.net finissait de s'ouvrir par-dessus le hub et gardait la main (Hearthstone).
 
 ### Un jeu qui ne démarre pas
 
@@ -215,6 +217,18 @@ Exemple : ARK prenait la fenêtre « BattlEye Launcher » pour le jeu.
 Beaucoup de jeux rangent des installateurs dans leur dossier (.NET, Visual C++, DirectX…). Ils ne sont **jamais** le
 jeu (`isInstallerExe`, [knownLaunchers.ts](../../src/main/knownLaunchers.ts)) : ni devinés, ni appris comme vrai
 `.exe`, ni pris pour sa fenêtre. Un installateur retenu par erreur par une ancienne version est oublié tout seul.
+:::
+
+::: danger Ne jamais attendre la fenêtre d'un autre programme
+Déplacer, cacher ou ranger une fenêtre (`SetWindowPos`, `ShowWindow`, `BringWindowToTop`), c'est demander à **son**
+programme de le faire, et Windows fait **attendre** Gamer Room jusqu'à ce que ce soit fait, sans limite. Le 22/12/2026,
+l'anti-triche d'Inazuma Eleven ne répondait plus : Gamer Room a voulu cacher sa fenêtre après « Annuler », s'est figé
+avec elle (« Electron ne répond pas »), et le jeu a démarré quand même, en double.
+
+Maintenant, `windowManager.ts` demande d'abord à la fenêtre si elle répond (50 ms au plus, `isSlowToAnswer`). Sinon,
+la demande est seulement **déposée** : elle sera faite quand le programme se réveillera, et Gamer Room continue. Les
+versions `…Native` de ces fonctions ne s'appellent jamais directement (sauf dans un autre fil). Rejoué par le scénario
+`annuler-anti-triche-fige` du [robot testeur](../robot-testeur.md).
 :::
 
 - **Le salon de League of Legends** est un launcher, pas le jeu : pas de plein écran forcé dessus.

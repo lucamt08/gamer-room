@@ -16,6 +16,9 @@
 //   GET  /programmes/<id du jeu> → les programmes de ce jeu qui tournent (ceux de son dossier, ou son vrai .exe)
 //   POST /oublier/<id du jeu>    → oublie le vrai .exe appris et « sauter le launcher » : le prochain lancement
 //                                  se passe comme le tout premier (launcher de l'éditeur compris)
+//   GET  /fenetres[/<id du jeu>] → les fenêtres des launchers (magasins, éditeurs, anti-triche) et du jeu, montrées
+//                                  ou cachées derrière Gamer Room : ce qu'un magasin ouvre en démarrant (la tournée,
+//                                  scripts/robot/tournee.mjs). Jamais les fenêtres des autres programmes du PC.
 // Pour le panneau du HUB avec un faux launcher (fenêtre appelée, launcher qui redémarre…) :
 //   POST /mails    { url, exe, args } → « Mes mails » : `url` = la messagerie réglée ('' = pas choisie) ; `exe` + `args` =
 //                                  le programme ouvert À LA PLACE du vrai navigateur (jamais la vraie boîte du joueur) ;
@@ -26,9 +29,11 @@
 //                                  virtuel du hub, input/useGyroPointer.ts ; seulement s'il est ouvert)
 //   POST /clips    { filmer } / { geler } / { reprendre } / { enregistrer: "nom du jeu" } → les clips sans vrai jeu :
 //                                  filme l'écran principal, gèle comme à l'ouverture du menu en jeu, enregistre
+//   POST /masque/photo, /masque/fini → le masque du panneau apparaît sur les photos de l'écran (jamais, d'habitude)
 //   POST /panneau  { titre, exe, args, reste } → ouvre le panneau sur ce programme, comme le menu « Musique »
 //                                  (`reste` : le panneau attend la fenêtre suivante, comme pour une installation)
 
+import { app } from 'electron'
 import { createServer } from 'node:http'
 import { bringHubToFront, getHub, isHubFullscreen } from './hub'
 import { getCurtainWindow, isCurtainCovering } from './curtain'
@@ -36,6 +41,7 @@ import { isOverlayOpen, isOverlayReadyForChoice } from './gameOverlay'
 import { spawn } from 'node:child_process'
 import { dirname } from 'node:path'
 import { describePanel, getPanelTarget, isPanelOpen, openAppPanel } from './launcherEmbed'
+import { showMaskOnPhotos } from './panelMask'
 import { sendMotionForTests } from './padRelay'
 import { closePanelKeyboard, describePanelKeyboard, openPanelKeyboard, testPanelKeyboard } from './panelKeyboard'
 import { openPanelMail, setMailOpenerForTests } from './panelMail'
@@ -45,6 +51,9 @@ import { clipStatus, freezeClips, resumeClips, saveClip, startClipsForTests } fr
 import { clipAdded } from './carnet/carnet'
 import { getGame, updateGame } from './library'
 import { isInside, samePath } from './launchLearning'
+import type { Game } from '@shared/types'
+import { isAntiCheatExe, isKnownLauncherExe } from './knownLaunchers'
+import { basename } from 'node:path'
 import * as wm from './windowManager'
 
 interface GuideHandlers {
@@ -58,13 +67,16 @@ function readState(): Record<string, unknown> {
   const curtain = getCurtainWindow()
   const playing = getPlayingGame()
   return {
+    pid: process.pid, // (si Gamer Room se fige, le robot enquête sur ce programme : scripts/robot/blocage.mjs)
     lancement: isGameRunning(), // un jeu est en cours (lancement compris)
     enJeu: !!playing, // la fenêtre du jeu a été trouvée
     jeu: playing?.game.name ?? null,
     hub: hub
       ? {
           visible: hub.isVisible(),
-          aLaMain: hub.isFocused(),
+          // (isFocused seul ne suffit pas : il répond « oui » quand Windows a refusé de passer le hub devant la fenêtre
+          // d'un programme « administrateur », Flawless Widescreen par exemple)
+          aLaMain: hub.isFocused() && wm.getForegroundWindow() === wm.hwndFromBuffer(hub.getNativeWindowHandle()),
           reduit: hub.isMinimized(),
           pleinEcran: isHubFullscreen(hub),
           opacite: hub.getOpacity()
@@ -78,16 +90,68 @@ function readState(): Record<string, unknown> {
   }
 }
 
+/**
+ * Où est ce jeu : son dossier et son vrai .exe. Un jeu du PC (« + Ajouter un jeu ») n'a souvent que son .exe : son
+ * dossier est alors celui du .exe, sauf un endroit où l'on range de tout (Bureau, Téléchargements, racine d'un disque).
+ */
+function gamePlace(game: Game): { dossier: string | null; vrai: string | null } {
+  const byStore = game.launchKind === 'store' || game.launchKind === 'steam' // (exePath = le magasin, jamais le jeu)
+  const vrai = game.realExePath ?? (byStore ? null : game.exePath)
+  if (game.gameFolder || byStore) return { dossier: game.gameFolder ?? null, vrai }
+  const folder = dirname(game.exePath)
+  const shared = [app.getPath('desktop'), app.getPath('downloads'), app.getPath('documents'), app.getPath('home')]
+  const tooWide = dirname(folder) === folder || shared.some((path) => samePath(path, folder))
+  return { dossier: tooWide ? null : folder, vrai }
+}
+
 /** Les programmes d'un jeu qui tournent en ce moment : ceux de son dossier, ou son vrai .exe. */
 function gameProcesses(gameId: string): { pid: number; nom: string; chemin: string; demarre: number | null }[] {
   const game = getGame(gameId)
   if (!game) throw new Error('Jeu introuvable.')
+  const { dossier, vrai } = gamePlace(game)
   const found: { pid: number; nom: string; chemin: string; demarre: number | null }[] = []
   for (const info of wm.snapshotProcesses().values()) {
     const path = wm.getProcessPath(info.pid)
     if (!path) continue
-    const mine = samePath(path, game.realExePath) || (!!game.gameFolder && isInside(path, game.gameFolder))
+    const mine = samePath(path, vrai) || (!!dossier && isInside(path, dossier))
     if (mine) found.push({ pid: info.pid, nom: info.exeName, chemin: path, demarre: wm.getProcessStartTime(info.pid) })
+  }
+  return found
+}
+
+/**
+ * Les fenêtres affichées des launchers (Steam, Epic, éditeurs, anti-triche…) et, si `gameId` est donné, des
+ * programmes du jeu. `devant` : au-dessus de toutes les fenêtres de Gamer Room (hub, rideau) dans la pile de
+ * Windows, donc visible ; `jeu` : un programme du jeu. Seulement ces programmes-là : jamais le titre d'une autre
+ * fenêtre du PC.
+ */
+function launcherWindows(
+  gameId?: string
+): { hwnd: string; exe: string; titre: string; taille: number[]; devant: boolean; jeu: boolean }[] {
+  const game = gameId ? getGame(gameId) : null
+  const place = game ? gamePlace(game) : null
+  const order = wm.listAllWindowHandles().map((h) => BigInt(h))
+  // (La plus haute des fenêtres de Gamer Room à l'écran : ce qui est au-dessus d'elle se voit)
+  const ours = [getHub(), getCurtainWindow()]
+    .filter((w): w is NonNullable<typeof w> => !!w && !w.isDestroyed() && w.isVisible())
+    .map((w) => order.indexOf(BigInt(wm.hwndFromBuffer(w.getNativeWindowHandle()))))
+    .filter((i) => i >= 0)
+  const topOfOurs = ours.length ? Math.min(...ours) : Infinity
+  const found: { hwnd: string; exe: string; titre: string; taille: number[]; devant: boolean; jeu: boolean }[] = []
+  for (const w of wm.listAppWindows(true)) {
+    if (w.pid === process.pid) continue
+    const path = wm.getProcessPath(w.pid)
+    if (!path) continue
+    const ofGame = !!place && (samePath(path, place.vrai) || (!!place.dossier && isInside(path, place.dossier)))
+    if (!ofGame && !isKnownLauncherExe(path) && !isAntiCheatExe(path)) continue
+    found.push({
+      hwnd: String(w.hwnd),
+      exe: basename(path),
+      titre: w.title,
+      taille: [w.rect.right - w.rect.left, w.rect.bottom - w.rect.top],
+      devant: order.indexOf(BigInt(w.hwnd)) < topOfOurs,
+      jeu: ofGame
+    })
   }
   return found
 }
@@ -103,6 +167,12 @@ export function startTestBridge(guide: GuideHandlers): void {
     }
     try {
       if (request.method === 'GET' && request.url === '/etat') return reply(200, readState())
+      if (request.method === 'POST' && request.url === '/quitter') {
+        // (la tournée autonome ferme Gamer Room proprement : barre des tâches remise, réglages enregistrés)
+        reply(200, { ok: true })
+        setTimeout(() => app.quit(), 100)
+        return
+      }
       if (request.method === 'POST' && request.url === '/bouton-court') {
         guide.onShortPress()
         return reply(200, { ok: true })
@@ -224,6 +294,15 @@ export function startTestBridge(guide: GuideHandlers): void {
       }
       const [, action, id] = decodeURIComponent(request.url ?? '').split('/')
       if (request.method === 'GET' && action === 'programmes' && id) return reply(200, gameProcesses(id))
+      if (request.method === 'GET' && action === 'dossier' && id) {
+        const game = getGame(id) // (où est le jeu : pour le fermer si Gamer Room se fige)
+        return reply(200, game ? gamePlace(game) : { dossier: null, vrai: null })
+      }
+      if (request.method === 'POST' && action === 'masque') {
+        showMaskOnPhotos(id === 'photo')
+        return reply(200, { ok: true })
+      }
+      if (request.method === 'GET' && action === 'fenetres') return reply(200, launcherWindows(id || undefined))
       if (request.method === 'POST' && action === 'oublier' && id) {
         const game = updateGame(id, { realExePath: null, skipLauncher: undefined })
         console.log(`[test] "${game.name}" : vrai .exe oublié, le prochain lancement sera comme le premier`)

@@ -116,7 +116,11 @@ exposition dans `preload/index.ts` → utilisation via `window.api.xxx()`.
     arrondit les coins ; jamais `setOpacity` sur lui (Electron ne le remontrait plus). Dans le hub : pas de rideau,
     la fenêtre se prépare cachée derrière le hub, et une PHOTO d'elle (`snapshotOf`) remplit la vitrine pendant
     qu'elle naît du bouton et s'y rétracte. La lave continue 3 s après la perte du focus (sinon image figée).
-  - Installer : Steam ouvre une petite fenêtre à part ; Epic, Battle.net, Riot montrent leur GRANDE fenêtre.
+  - Installer (`docs/decisions/0054-…`) : UNE seule fenêtre à l'écran, la bonne. Steam : sa petite fenêtre à part ; Epic :
+    seulement sa boîte « Installer », repérée sur une photo (`epicInstallBox.ts`), fenêtre rétrécie autour puis TOUJOURS
+    remise à sa taille (`giveSizeBack`) ; Battle.net, Riot : leur GRANDE fenêtre. Magasin fermé au clic : ses fenêtres
+    de passage restent cachées (`isAwaited`), jamais une attente fixe pour toutes (4 s de trop, refusé par Isaac).
+    Notifications des magasins : rangées derrière (`splashGuard.ts`). Riot lent à rouvrir : laissé comme ça (Isaac).
   - Panneau fermé (Échap, ou clic sur la croix de la fenêtre) = fenêtres fermées ; le launcher reste près de
     l'horloge, le téléchargement continue. Epic ignore la fermeture (et Échap) avec sa boîte « Installer » :
     Gamer Room clique sur son « Annuler », repéré sur une photo (`epicCancelButton.ts` ; souris posée PUIS clic),
@@ -236,10 +240,14 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   jeu tant qu'elle bouge encore (`WINDOW_SETTLE_MS` : 2,5 s sans changement ; sinon Metro 2033 Redux plante, et s'il
   passe en plein écran tout seul il n'y a rien à lui faire, `docs/fonctionnalites/plein-ecran-sans-bordure.md`). `makeBorderlessFullscreen` tourne
   dans un autre fil (`.async` de koffi) : un jeu qui charge ne répond pas à Windows (`docs/decisions/0007-…`).
+- **Ne JAMAIS attendre la fenêtre d'un autre programme** (`windowManager.ts`, `lancement-d-un-jeu.md`) : `SetWindowPos`,
+  `ShowWindow`, `BringWindowToTop` attendent sans limite un programme qui ne répond plus (anti-triche d'Inazuma : Gamer
+  Room figé pour de bon). Toujours les versions du fichier (`isSlowToAnswer`), jamais les `…Native` hors d'un autre fil.
 - **Rideau des transitions** (`curtain.ts`, `docs/fonctionnalites/rideau.md`) : TOUTE transition hub ↔ jeu passe par
   lui. Il couvre l'écran en fondu (`coverScreen`) et ne se lève (`liftCurtain`) qu'une fois la suite prête ET
   DESSINÉE (`paintAck.ts`). Pendant la partie : rideau noir et figé juste derrière le jeu (jamais le bureau), hub caché ;
   jeu disparu → le noir s'efface en fondu tout de suite (`syncBackdrop`), sans attendre la fin de ses programmes.
+  Doublure noire derrière lui (`curtainBacking.ts`) : elle cache le bureau quand le jeu disparaît pendant le fondu.
   Le rideau n'y devient JAMAIS transparent : une fenêtre de jeu neuve est souvent vide et laisse voir derrière
   (fondu au noir puis jeu, `docs/decisions/0009-…`).
   Ne jamais faire apparaître / disparaître le hub ou le jeu d'un coup : Windows remontre la DERNIÈRE image d'une
@@ -293,7 +301,9 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   `curtain.ts`, `taskbar.ts`, `splashGuard.ts`. Fenêtre du hub : sa taille ne change pas après l'ouverture (place
   réservée pour ce qui arrive d'Internet, vérifié par `robot.mjs menus`). Vrais jeux : `lancer-appli.cmd vrais` puis
   `robot.mjs vrais "<jeu>"` (`--oublier` = comme un premier lancement) et `robot.mjs installer "<jeu>"` (ouvre et
-  ferme la fenêtre « Installer », ne clique JAMAIS dans le magasin).
+  ferme la fenêtre « Installer », ne clique JAMAIS dans le magasin). Plusieurs jeux de chaque magasin, magasin fermé :
+  `robot.mjs tournee` ; joueur parti pour des heures : `tournee-autonome.cmd` (onglet Terminal ; arrêt d'urgence
+  Ctrl + Alt + S). Ne pas modifier `scripts/robot/` pendant une tournée.
 - **Launcher de l'éditeur** (jeu Steam, ex. REDlauncher, `SupportTool.exe` « LariLauncher » de Larian) : reconnu à
   son nom ou au titre de sa fenêtre ; vu au 1er lancement → `skipLauncher: true` + vrai .exe appris (`realExePath`) ;
   ensuite lancement direct, seulement si Steam est déjà ouvert. Retour à Steam si le jeu refuse. Le vrai jeu n'est

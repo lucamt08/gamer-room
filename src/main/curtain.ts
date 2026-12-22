@@ -11,7 +11,8 @@
 //  - « couvre » : au-dessus de tout, opaque (écran de chargement, « Retour à Gamer Room… ») ;
 //  - « fond » : pendant la partie, juste DERRIÈRE le jeu, NOIR et figé (rien ne se dessine). Si le jeu se
 //    ferme ou se réduit, c'est lui qu'on voit, jamais le bureau : le noir s'efface alors en fondu sur
-//    « Retour à Gamer Room… », animé tout de suite (voir syncBackdrop).
+//    « Retour à Gamer Room… », animé tout de suite (voir syncBackdrop). Derrière lui, une doublure toute noire
+//    (curtainBacking.ts) garde la place quand il repasse devant le jeu en fondu.
 //
 // Ce que le rideau affiche : voir CurtainApp.tsx (même interface que le hub, adresse « #curtain »).
 // Les opérations passent l'une après l'autre (file d'attente) : un fondu n'en croise jamais un autre.
@@ -22,6 +23,7 @@ import { IPC } from '@shared/ipc'
 import type { CurtainContent } from '@shared/types'
 import * as wm from './windowManager'
 import { getHub } from './hub'
+import { hideBacking, keepBackingUnder, placeBacking } from './curtainBacking'
 import { newPaintRequest } from './paintAck'
 import { watchRenderer } from './rendererWatch'
 import { getSettings } from './settings'
@@ -125,8 +127,8 @@ function showContent(window: BrowserWindow, next: CurtainContent): Promise<void>
   return request.done
 }
 
-/** Fondu de l'opacité du rideau de `from` à `to`. */
-function fade(window: BrowserWindow, from: number, to: number, ms = FADE_MS): Promise<void> {
+/** Fondu de l'opacité du rideau de `from` à `to`. `onStep` : à chaque image du fondu. */
+function fade(window: BrowserWindow, from: number, to: number, ms = FADE_MS, onStep?: () => void): Promise<void> {
   return new Promise((resolve) => {
     const start = Date.now()
     window.setOpacity(from)
@@ -135,6 +137,7 @@ function fade(window: BrowserWindow, from: number, to: number, ms = FADE_MS): Pr
         clearInterval(timer)
         return resolve()
       }
+      onStep?.()
       const t = Math.min(1, (Date.now() - start) / ms)
       const eased = t * t * (3 - 2 * t) // départ et arrivée en douceur
       window.setOpacity(from + (to - from) * eased)
@@ -178,12 +181,14 @@ export function coverScreen(next: CurtainContent, focus = false, instant = false
       // en fondu LONG, pour que la lave du hub devienne naturellement celle du rideau
       // `instant` : le rideau montre déjà la même image que le hub (le même noir absolu, à la fin de l'animation de
       // lancement ou de reprise) : il apparaît presque d'un coup (un fondu de 80 ms)
-      await fade(window, 0, 1, instant ? 80 : next.mode === 'launcher' ? FADE_MS : LAVA_FADE_MS)
+      // (Le jeu peut disparaître pendant ce fondu : la doublure noire est derrière lui, voir curtainBacking.ts)
+      await fade(window, 0, 1, instant ? 80 : next.mode === 'launcher' ? FADE_MS : LAVA_FADE_MS, () => keepBackingUnder(hwnd))
       state = 'covering'
     } else {
       wm.setTopmost(hwnd, true)
       await showContent(window, next)
     }
+    hideBacking() // (le rideau, opaque, couvre tout)
     if (focus) {
       wm.bringToFront(hwnd)
       window.focus()
@@ -213,6 +218,7 @@ export function liftCurtain(behind?: wm.Hwnd | null): Promise<void> {
         await showContent(window, { ...content, dark: true })
         await delay(FADE_MS) // (le noir apparaît en fondu, voir .curtain-dark)
       }
+      placeBacking(window.getBounds(), behind) // (tant que le rideau est encore devant : ça ne se voit pas)
       wm.setTopmost(hwnd, false)
       wm.placeBehind(hwnd, behind)
       // Figé derrière le jeu (rien ne se dessine), encore noir
@@ -222,6 +228,7 @@ export function liftCurtain(behind?: wm.Hwnd | null): Promise<void> {
       watchGameDrawn(window)
       return
     }
+    hideBacking()
     if (state === 'covering') await fade(window, 1, 0)
     else window.setOpacity(0)
     wm.setTopmost(hwnd, false)

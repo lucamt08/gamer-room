@@ -35,7 +35,7 @@ désinstallé.
 | Magasin | Ce qu'ouvre Gamer Room |
 | --- | --- |
 | Steam | Le lien `steam://install/<numéro>` : Steam ouvre sa petite fenêtre « Installer » (choix du disque…) |
-| Epic Games | Le lien du launcher Epic avec `action=install` |
+| Epic Games | Le lien du launcher Epic avec `action=install` : seule sa boîte « Installer » est montrée |
 | Battle.net | `Battle.net.exe --exec="launch <code>"` : Battle.net s'ouvre sur la page du jeu |
 | Riot Games | Le Riot Client s'ouvre sur la page du jeu |
 
@@ -57,9 +57,10 @@ d'Ubisoft Connect, sa fenêtre principale…). Donc, sous le rideau :
   montre un écran de chargement puis sa fenêtre principale ; l'écran de chargement a la même taille et le même
   style que la bonne fenêtre, seul le titre les distingue (et le nom du jeu marche dans toutes les langues) ;
 - quand un autre programme prend le relais alors que le rideau était levé, il redescend pendant le changement ;
-- les autres cas (Steam, Battle.net, Riot, jeux Epic normaux) n'attendent pas plus longtemps ;
+- un magasin **fermé** au moment du clic ouvre des fenêtres de passage en démarrant : elles restent cachées (voir
+  [Le panneau des fenêtres](./panneau-des-fenetres.md#le-magasin-etait-ferme-une-seule-fenetre-la-bonne)) ;
 - filet de sécurité : le rideau se lève quand même au bout de 15 s (30 s pour le launcher d'un éditeur, qui
-  peut mettre une dizaine de secondes à démarrer).
+  peut mettre une dizaine de secondes à démarrer ; 40 s pour un magasin qui démarre et se met peut-être à jour).
 
 ### Les suivis en arrière-plan
 

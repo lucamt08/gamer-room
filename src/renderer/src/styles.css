@@ -3556,6 +3556,13 @@ html.overlay-window body {
   transition: opacity 0.25s ease-out;
 }
 
+/* Le trou ne montre qu'une partie de la fenêtre (la boîte « Installer » d'Epic) : son ombre couvre tout le masque,
+   découpé aux coins arrondis de la vitrine */
+.panel-mask.partial {
+  overflow: hidden;
+  border-radius: var(--panel-well-radius, 26px);
+}
+
 /* Le trou au milieu : transparent (on y voit la fenêtre) ; son ombre PLEINE peint le cadre et les coins */
 .panel-mask-hole {
   position: absolute;

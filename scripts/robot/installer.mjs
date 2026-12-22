@@ -43,7 +43,7 @@ async function close(r, n) {
  *  - pendant : une seule à la fois ;
  *  - après la fermeture : plus aucune, et c'est Gamer Room qui a la main.
  */
-function checkCycle(r, seen, n, next) {
+export function checkCycle(r, seen, n, next) {
   const long = (entries, min) => entries.filter((e) => e.fin - e.t >= min)
   const list = (entries) => [...new Set(entries.flatMap((e) => e.fenetres.map(describe)))].join(', ')
   const shownAt = r.has(`Fenêtre montrée n°${n}`) ? r.timeOf(`Fenêtre montrée n°${n}`) : null

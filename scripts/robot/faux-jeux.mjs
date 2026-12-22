@@ -119,6 +119,18 @@ export const FAKE_GAMES = [
     extra: { gameFolder: join(GAMES_DIR, 'MagasinJeu') }
   },
   {
+    // Comme Inazuma Eleven (Steam) : le magasin démarre l'ANTI-TRICHE du jeu, dont la fenêtre ne répond plus (son fil
+    // attend que le jeu démarre). « Annuler » le ferme : Gamer Room ne doit jamais attendre cette fenêtre (il restait
+    // figé avec elle, le 22/12/2026). Nom en « _EAC » : reconnu comme un anti-triche (isAntiCheatExe).
+    id: 'anti-triche-fige',
+    name: 'Jeu avec anti-triche figé',
+    exe: exe('AntiTricheFige', 'Magasin'),
+    kind: 'store',
+    args: `--magasin --detache --apres 1000 --lance ${exe('AntiTricheFigeJeu', '_EAC')} --lance-args ${child('--titre', 'AntiTricheFige', '--delai', '300', '--taille', '800x450', '--fige', '20000')}`,
+    copies: [exe('AntiTricheFigeJeu', '_EAC')],
+    extra: { gameFolder: join(GAMES_DIR, 'AntiTricheFigeJeu') }
+  },
+  {
     // Magasin en erreur (façon Battle.net déconnecté) : sa grande fenêtre, une boîte de message, et jamais de jeu
     id: 'magasin-erreur',
     name: 'Jeu de magasin en erreur',

@@ -7,6 +7,7 @@ Reprendre le jeu, plongée de la jaquette
 
 **Fichiers :**
 [curtain.ts](../../src/main/curtain.ts) ·
+[curtainBacking.ts](../../src/main/curtainBacking.ts) ·
 [paintAck.ts](../../src/main/paintAck.ts) ·
 [usePaintAck.ts](../../src/renderer/src/usePaintAck.ts) ·
 [splashGuard.ts](../../src/main/splashGuard.ts) ·
@@ -60,6 +61,15 @@ du hub au jeu (et inversement). Derrière lui, il peut se passer n'importe quoi 
 
 Les deux fonctions principales : `coverScreen()` (le rideau tombe, en fondu de 220 ms) et `liftCurtain()` (il se
 lève). Les opérations passent **l'une après l'autre** (file d'attente) : un fondu n'en croise jamais un autre.
+
+### La doublure noire, derrière le rideau ([curtainBacking.ts](../../src/main/curtainBacking.ts))
+
+« Quitter le jeu » (ou le bouton Xbox / PS) : le rideau quitte sa place **derrière** le jeu et revient **par-dessus**
+lui, en fondu, en partant de transparent. Pendant cette demi-seconde, plus rien ne cachait le bureau. Metro 2033 Redux
+(plein écran exclusif) se retire dès qu'il perd la main : on voyait le bureau un dixième de seconde, une fois sur deux.
+
+Une deuxième fenêtre, toute noire et sans page web (elle ne coûte rien), reste donc derrière le jeu avec le rideau. Le
+jeu disparaît pendant le fondu ? On voit du noir. Elle est cachée dès que le rideau couvre tout.
 
 ### Exemple : le retour au hub
 
@@ -204,6 +214,9 @@ redevient à la fermeture du panneau. Voir [la décision](../decisions/0011-ride
 Certains launchers ouvrent d'abord un petit écran « toujours au-dessus », sans barre de titre (ex. le logo du Riot
 Client pendant 2-3 s). Plus récent que le rideau, il passait **devant**. Windows prévient Gamer Room dès qu'une
 fenêtre apparaît : tant que le rideau couvre l'écran, ces écrans d'accueil sont aussitôt renvoyés derrière.
+
+Les **notifications** des magasins (coin en bas à droite) sont rangées derrière de la même façon : voir
+[Le panneau des fenêtres](./panneau-des-fenetres.md#les-notifications-des-magasins).
 
 Pareil pour l'écran d'accueil **du jeu lui-même** (un programme du lancement en cours), mais seulement s'il est
 petit (moins de 60 % de l'écran) : la vraie fenêtre d'un jeu en plein écran est souvent, elle aussi, « toujours

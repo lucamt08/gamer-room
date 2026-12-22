@@ -19,7 +19,7 @@
 /** Un vrai jeu peut mettre longtemps à ouvrir sa fenêtre (Steam, anti-triche, premier démarrage). */
 const GAME_TIMEOUT = 240_000
 
-async function loadingScreen(r) {
+export async function loadingScreen(r) {
   return r.until('Écran de chargement', (s) => s.rideau.couvre && !s.hub?.visible, 25_000)
 }
 
@@ -70,7 +70,7 @@ async function inGame(r, play) {
   return false
 }
 
-async function quitFromMenu(r) {
+export async function quitFromMenu(r) {
   await r.longPress()
   await r.until('Menu en jeu ouvert', (s) => s.menuEnJeu, 10_000)
   await r.sleep(1_200) // (un choix fait juste après l'ouverture est ignoré, exprès)
@@ -81,7 +81,7 @@ async function quitFromMenu(r) {
  * Après une annulation, pendant `ms` : le hub reste seul à l'écran, avec la main, et le jeu ne revient pas. Les
  * programmes du jeu aperçus (le magasin les démarre parfois quand même, la garde les ferme) sont notés.
  */
-async function staysCancelled(r, ms) {
+export async function staysCancelled(r, ms) {
   if (!(await r.untilHubBack(45_000))) return
   r.step('Hub revenu')
   const start = Date.now()

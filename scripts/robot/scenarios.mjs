@@ -126,6 +126,22 @@ const gameSeenFullscreen = (seen, r) => {
   for (const e of small) r.fail(`Jeu vu dans une petite fenêtre (${(e.max * 100).toFixed(0)} % de l'écran) pendant ${(e.duration / 1000).toFixed(2)} s`)
 }
 
+/**
+ * Gamer Room répond-il toujours ? Pendant `ms`, l'état est demandé toutes les 250 ms : aucune réponse ne doit
+ * mettre plus de 1,5 s (un processus principal figé = plus de souris, de clavier ni de manette).
+ */
+async function staysResponsive(r, ms, when) {
+  const end = Date.now() + ms
+  let worst = 0
+  while (Date.now() < end) {
+    const asked = Date.now()
+    await r.state()
+    worst = Math.max(worst, Date.now() - asked)
+    await r.sleep(250)
+  }
+  r.expect(worst < 1_500, `Gamer Room n'a pas répondu pendant ${(worst / 1000).toFixed(1)} s ${when}`)
+}
+
 /** Après le scénario : le faux jeu n'a jamais ouvert sa fenêtre (d'après son propre journal). */
 const windowNeverOpened = (r) => {
   const opened = r.journal().filter((e) => /^fenetre-visible/.test(e.what))
@@ -201,6 +217,25 @@ export const SCENARIOS = [
       await r.untilHubBack()
       await r.sleepSinceLaunch(14_000) // (le magasin démarre le jeu 12 s après l'ordre)
       windowNeverOpened(r)
+      r.afterwards(neverGameAfter('Annuler'))
+    }
+  },
+  {
+    name: 'annuler-anti-triche-fige',
+    title: 'Annuler pendant que l’anti-triche du jeu ne répond plus (comme Inazuma Eleven) : Gamer Room ne se fige pas',
+    mayRemain: /Magasin/,
+    async run(r) {
+      await r.launch('anti-triche-fige')
+      await r.until('Écran de chargement', (s) => s.rideau.couvre && !s.hub?.visible)
+      // (la fenêtre de l'anti-triche est là… et ne répond plus pendant 20 s)
+      await r.untilJournal(/^fenetre-visible/)
+      await r.sleep(1_500)
+      const asked = Date.now()
+      await r.cancel()
+      await r.untilHubBack(10_000)
+      const took = Date.now() - asked
+      r.expect(took < 5_000, `Hub revenu ${(took / 1000).toFixed(1)} s après « Annuler » : Gamer Room attendait la fenêtre figée`)
+      await staysResponsive(r, 6_000, 'après « Annuler »')
       r.afterwards(neverGameAfter('Annuler'))
     }
   },
@@ -367,8 +402,7 @@ export const SCENARIOS = [
     async run(r) {
       const hub = await r.page('hub')
       const staged = `(!!document.querySelector('.launch-stage') || !!document.querySelector('.app')?.classList.contains('staging'))`
-      // D'abord revenir sur le carrousel : après une partie où le hub a été rouvert (scénario d'avant), le clavier est
-      // resté sur le bouton « Jouer » sous le jeu, et Entrée y lance le jeu directement, sans avant-lancement.
+      // D'abord revenir sur le carrousel (une fiche ou un avant-lancement laissé ouvert par le scénario d'avant)
       await hub.key('Escape')
       await r.sleep(300)
       // Le faux jeu « Jeu normal » choisi dans le carrousel, aux flèches (vers la droite, puis vers la gauche)
