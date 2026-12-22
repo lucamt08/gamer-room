@@ -26,7 +26,7 @@ partagé, perspective, homographie, matrix3d
 
 ## En une phrase
 
-« Infos » (sous le jeu ou dans l'[avant-lancement](./avant-lancement.md)), `I` ou View ouvre la **fiche du jeu** :
+« Infos » (dans l'[avant-lancement](./avant-lancement.md)), `I` ou View ouvre la **fiche du jeu** :
 la bande-annonce Steam en fond, à gauche le jeu et ses boutons, à droite sa description (venant de Steam, ou de
 Wikipédia s'il n'est pas sur Steam), les avis, les joueurs en ligne, l'âge conseillé, les actualités et, pour les
 jeux Steam, ses **succès**. (Le résumé qui s'affiche avant de lancer un jeu, à la manette, au clavier ou d'un clic sur
@@ -34,13 +34,14 @@ le jeu du centre, c'est [l'avant-lancement](./avant-lancement.md). Ce clic ouvra
 
 ## Ce que voit le joueur
 
-- Ouverture : clic sur la boîte du centre, touche `I`, bouton View / Share de la manette, ou la tuile « Fiche du
+- Ouverture : touche `I`, bouton View / Share de la manette, ou la tuile « Fiche du
   jeu » de l'étage du jeu (sous le carrousel, [Les étages du hub](./etages-du-hub.md)), ou « Infos » dans
   [l'avant-lancement](./avant-lancement.md). La jaquette **monte** à sa place, puis le reste arrive en cascade.
 - Fermeture (B, `Échap`) : la jaquette redescend un peu en s'effaçant, le reste s'estompe.
 - **En fond** : la **bande-annonce** du jeu, avec le son (mode « cinéma » : la lave est cachée pour bien voir la
   vidéo). Sans bande-annonce : l'image du jeu sur la lave, comme avant.
-- **À gauche** : la jaquette, les boutons Jouer, Modifier, Jaquette, et la **barre de volume** de la bande-annonce.
+- **À gauche** : la jaquette, « Jouer », puis « Modifier » et « Jaquette » dessous ([boutons sans boîte](./apparence.md)),
+  et la **barre de volume** de la bande-annonce.
 - **À droite** :
   - pour tous les jeux : d'où il vient (Steam, Epic…), temps de jeu, dernière partie, taille ;
   - le bouton **« Voir l'extrait »** et l'interrupteur **« Bande-annonce »** ;

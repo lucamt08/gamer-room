@@ -49,7 +49,8 @@ Complément (16/12/2026, retours d'Isaac) :
 - ✅ Tout est à un geste du carrousel, avec des nouvelles dessus (jeux gratuits, amis en ligne).
 - ✅ Une tuile ajoutée dans `sections.ts` apparaît dans les deux accueils.
 - ✅ Le haut et le bas de la manette ont enfin un rôle sur le carrousel.
-- ⚠️ Au clavier, `↓` va d'abord sur les boutons sous le jeu, puis dans les étages (deux appuis).
+- ⚠️ Au clavier, `↓` va d'abord sur les boutons sous le jeu, puis dans les étages (deux appuis). (Plus depuis le
+  22/12/2026 : un seul appui, [0055](./0055-boutons-sans-boite.md).)
 - ⚠️ Remplace 0018 et 0019 pour le menu rapide (les icônes de boutons et la légende de 0018 restent).
 
 ## Liens
