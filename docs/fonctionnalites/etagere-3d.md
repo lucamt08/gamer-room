@@ -165,4 +165,5 @@ passage au WebGL (voir [la décision](../decisions/0001-etagere-en-webgl.md)).
 ## Pour aller plus loin
 
 - [Navigation : clavier, souris, manette](./navigation.md) : molette, glisser, élan.
-- [Panneau de détails](./panneau-de-details.md) : ce qui s'ouvre au clic sur la carte du centre.
+- [Avant-lancement](./avant-lancement.md) : ce qui s'ouvre au clic sur la carte du centre ;
+  [Panneau de détails](./panneau-de-details.md) : la grande fiche du jeu (« Infos »).

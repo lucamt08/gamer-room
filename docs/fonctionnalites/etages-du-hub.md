@@ -5,7 +5,8 @@ tuiles, icônes, rail, profondeur, stick vers le bas, stick vers le haut, bouton
 Paramètres, Plein écran, Nouveautés, Jeux gratuits, Actus, Promos, Magasin, Meilleurs prix, Clés en promo, Carnet, Mon avis,
 Bibliothèques, Ajouter des jeux, Musique,
 Mes applis, Jeu en cours, jeu choisi, fiche du jeu, éventail, jaquettes, animations, ressort, repli des cartes,
-menu console, raccourcis (ancien), menu rapide (ancien)
+menu console, raccourcis (ancien), menu rapide (ancien), souris, poignée « Menu », glisser vers le haut, molette,
+tiroir qui se referme, ligne sous le bandeau
 
 **Fichiers :**
 [floorList.ts](../../src/renderer/src/floors/floorList.ts) ·
@@ -20,6 +21,7 @@ menu console, raccourcis (ancien), menu rapide (ancien)
 [App.tsx](../../src/renderer/src/App.tsx) ·
 [TopBar.tsx](../../src/renderer/src/components/TopBar.tsx) ·
 [Shelf.tsx](../../src/renderer/src/components/Shelf.tsx) ·
+[useDragScroll.ts](../../src/renderer/src/input/useDragScroll.ts) ·
 [ShelfScene.ts](../../src/renderer/src/shelf3d/ShelfScene.ts) ·
 [uiSounds.ts](../../src/renderer/src/uiSounds.ts)
 
@@ -35,7 +37,11 @@ dans des **tiroirs**, pour que chaque rangée reste courte.
 ### En bas : les étages
 
 Un coup de stick vers le bas et le carrousel **remonte** en petit en haut de l'écran ; en dessous apparaissent les
-étages, des rangées de tuiles avec de grandes icônes. De haut en bas :
+étages, des rangées de tuiles avec de grandes icônes. **À la souris**, tout en bas au milieu de l'écran, une petite
+poignée discrète, **« MENU »** et une flèche vers le bas, y mène aussi (un clic, ou la molette vers le bas dessus) ;
+de même qu'un coup de souris **vers le haut** sur le carrousel (bouton enfoncé, comme on tire un tiroir). Une fois
+dans les étages, la **molette** passe d'un étage à l'autre, n'importe où sur l'écran, et vers le haut elle ramène aux
+jeux. De haut en bas :
 
 | Étage | Ce qu'il contient |
 | --- | --- |
@@ -106,21 +112,23 @@ En haut à droite, dans la barre du haut, cinq cases : **Rechercher · Amis · S
   sans tiroir), bas **ramène aux jeux**. Haut remonte dans le tiroir. **B** ressort du tiroir, puis ramène aux jeux.
 - **Au repos, à la manette**, le bandeau n'est qu'une petite rangée d'icônes discrètes ; leurs noms se déplient quand
   il s'allume. Au clavier et à la souris, les noms sont toujours écrits.
-- **À la souris** : passer sur une case déroule son tiroir, clic sur un élément = le choisir. La souris partie, il se
-  replie.
+- **À la souris** : se **poser** sur une case déroule son tiroir (passer vite sur le bandeau n'ouvre rien), un clic
+  sur la case le déroule tout de suite, un clic sur un élément = le choisir. On peut **descendre** dans le tiroir,
+  même en biais en passant sur une case voisine : il ne se referme pas. La souris partie, il attend un tout petit peu
+  (elle revient peut-être), puis se replie.
 - Dans les étages, le bandeau s'efface : on regarde en bas.
 
 ### Les commandes
 
 | Action | Clavier / souris | Manette |
 | --- | --- | --- |
-| Descendre dans les étages | `↓` (d'abord sur les boutons sous le jeu, puis encore `↓`), clic sur « ☰ Menu », molette | Stick gauche ou croix vers le bas, ou bouton Menu ☰ |
-| Changer d'étage | `↑` / `↓`, molette, clic sur le rail ou sur l'étage du dessous | Haut / bas |
+| Descendre dans les étages | `↓` (d'abord sur les boutons sous le jeu, puis encore `↓`), clic (ou molette vers le bas) sur la poignée « MENU » en bas de l'écran, coup de souris vers le haut sur le carrousel, clic sur « ☰ Menu » | Stick gauche ou croix vers le bas, ou bouton Menu ☰ |
+| Changer d'étage | `↑` / `↓`, molette (n'importe où), clic sur le rail ou sur l'étage du dessous | Haut / bas |
 | Choisir une tuile | `←` / `→`, ou passer la souris dessus | Gauche / droite |
 | Ouvrir la tuile, entrer dans un tiroir | `Entrée`, ou clic | A / Croix |
 | Ressortir d'un tiroir | `Échap`, `↑` | B / Rond, haut |
-| Revenir aux jeux | `Échap`, `↑` tout en haut, clic sur le carrousel remonté, 2e clic sur « ☰ Menu » | B / Rond, bouton Menu ☰, haut tout en haut |
-| Allumer le bandeau | `↑` depuis le carrousel, ou passer la souris dessus | Stick gauche ou croix vers le haut |
+| Revenir aux jeux | `Échap`, `↑` tout en haut, molette vers le haut, clic sur le carrousel remonté, 2e clic sur « ☰ Menu » | B / Rond, bouton Menu ☰, haut tout en haut |
+| Allumer le bandeau | `↑` depuis le carrousel, ou poser la souris sur une case | Stick gauche ou croix vers le haut |
 | Dans le bandeau | `←` / `→` (cases), `↓` / `↑` (tiroir), `Entrée`, `Échap` | Gauche / droite, bas / haut, A, B |
 
 Le bouton Menu ☰ mène directement au premier étage (pendant une partie, « Jeu en cours » ; sinon le jeu choisi).
@@ -244,8 +252,35 @@ marchent aussi depuis les étages et le bandeau.
   rond de la tuile : un double cercle.
 - ⚠️ **Le bandeau n'est jamais à moitié transparent** (`opacity` < 1) : seulement ses icônes et ses noms. Un parent
   pas tout à fait opaque empêche le verre de son tiroir de flouter : le tiroir paraissait « très transparent, puis
-  flouté ». Le tiroir s'ouvre en se déroulant (`clip-path`), sans fondu, pour la même raison (voir
+  flouté ». Le tiroir s'ouvre en se déroulant (sa hauteur grandit), sans fondu, pour la même raison (voir
   [Apparence](./apparence.md), le verre).
+- ⚠️ **Un tiroir du bandeau se replie en ACCÉLÉRANT et disparaît à l'instant même où il est plié** (`band.css`,
+  `--band-fold`, `visibility` au bout des 0,2 s). Il se repliait en ralentissant (la courbe douce des ouvertures) : plié
+  en 0,1 s, il restait encore 0,2 s à l'écran réduit à son bord et à son reflet, **un trait clair sous le bandeau**.
+  En passant vite la souris sur le bandeau, ce trait « popait et restait un peu » (vidéo d'Isaac du 21/12/2026). À
+  l'ouverture, pareil : il n'apparaît qu'au moment où il commence à se dérouler. Et la petite marge qui laisse
+  dépasser l'anneau du premier élément (`overflow-clip-margin`) n'existe que tiroir ouvert : en se repliant, rien ne
+  dépasse sous le verre.
+- ⚠️ **La souris ouvre un tiroir du bandeau en s'y POSANT, pas en passant** (`HubBand.tsx`) : toutes les 80 ms, on
+  regarde si elle a bougé de moins de 14 px. Avant, chaque case survolée déroulait son tiroir, et un passage rapide
+  laissait des tiroirs à moitié déroulés. Un tiroir déjà ouvert, glisser le long du bandeau change de case tout de
+  suite (comme les menus d'un ordinateur), SAUF si la souris descend (vers le tiroir, qui s'étend sous les cases
+  voisines) : là aussi elle doit se poser.
+- ⚠️ **La souris sortie, le tiroir attend 320 ms avant de se replier** (`LEAVE_GRACE_MS`). Il y a un espace entre une
+  case et son tiroir : en le traversant, la souris « sortait » du bandeau et le tiroir se refermait sous elle, on ne
+  pouvait pas descendre cliquer dedans (Isaac, 21/12/2026). Les minuteries appellent toujours la dernière version de
+  `onHover` (une `ref`), sinon elles décideraient avec l'état d'il y a 320 ms.
+- ⚠️ **La poignée « MENU » est À CÔTÉ de `.hub-floors`, au-dessus du nom du jeu** (`.hub-floors-peek`, z-index 6). Le
+  nom du jeu et ses boutons (`.details`, z-index 5) ont une grande marge transparente en bas de l'écran : posée dans
+  les étages (z-index 4), la poignée était dessous et ne recevait aucun clic. Elle n'est là qu'au clavier et à la
+  souris (à la manette, le stick), carrousel seul à l'écran (`floorsReachable`, `App.tsx`).
+- **Étages ouverts, `.hub-floors` prend la souris sur tout l'écran** (`pointer-events: auto`) : la molette n'y marchait
+  qu'au-dessus d'une rangée, entre deux elle ne faisait rien. Rien de cliquable n'est dessous (le carrousel et le nom
+  du jeu ne prennent plus la souris pendant les étages).
+- **Le coup de souris vers le haut** (`useDragScroll.ts`, `onSwipeUp`) : dès que la souris part plus vers le haut ou
+  le bas que de côté, ce n'est plus un glisser de l'étagère (elle ne défile pas) ; à 8 % de la hauteur de l'écran vers
+  le haut, les étages arrivent. Le clic qui suit est annulé. Il marche même si le glisser est coupé dans les
+  Paramètres.
 - **Chaque étage se souvient de sa tuile**, et le bandeau de sa case : en y revenant, on retrouve l'endroit où l'on
   était (comme sur une console). En changeant d'étage, on ressort du tiroir.
 - **Essayé à la manette sans manette** : une fausse manette « standard » branchée dans la page (`navigator.getGamepads`

@@ -109,6 +109,73 @@ html.window-open .hub-floors-veil {
   filter: brightness(0.75) saturate(0.9);
 }
 
+/* Étages ouverts : ils prennent la molette PARTOUT sur l'écran (avant, seulement au-dessus d'une rangée : entre deux,
+   elle ne faisait rien). Rien de cliquable n'est dessous : le carrousel et le nom du jeu ne prennent plus la souris. */
+.hub-floors.is-open {
+  pointer-events: auto;
+}
+
+/* La poignée, tout en bas au milieu, sous le carrousel (souris et clavier ; à la manette : le stick) : un mot et une
+   petite flèche vers le bas, discrets. Survolée, elle s'allume et la flèche descend un peu : « par ici ».
+   (À côté de .hub-floors, pas dedans : le nom du jeu et ses boutons (.details, 5) ont une grande marge transparente
+   en bas, qui passait par-dessus elle et prenait ses clics. Sous la légende des contrôles (6).) */
+.hub-floors-peek {
+  position: absolute;
+  z-index: 6;
+  left: 50%;
+  bottom: 1.4vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3vh;
+  padding: 0.9vh 3vh 0.7vh;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 1.15vh;
+  font-weight: 600;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  text-shadow: 0 1px 0.8vh rgba(0, 0, 0, 0.55);
+  cursor: pointer;
+  outline: none;
+  opacity: 0;
+  translate: -50% 1vh;
+  pointer-events: none;
+  transition:
+    opacity 0.45s var(--ease-soft),
+    translate 0.7s var(--floor-ease),
+    color 0.3s var(--ease-soft);
+}
+.hub-floors-peek.is-shown {
+  opacity: 0.8;
+  translate: -50% 0;
+  pointer-events: auto;
+}
+.hub-floors-peek.is-shown:hover {
+  opacity: 1;
+  color: var(--text);
+}
+/* (le mot est un peu décalé à droite par son espacement : on le recentre au-dessus de la flèche) */
+.hub-floors-peek-label {
+  margin-right: -0.28em;
+}
+.hub-floors-peek-chevron {
+  width: 2.6vh;
+  height: 1.3vh;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 1px 0.5vh rgba(0, 0, 0, 0.5));
+  transition: transform 0.55s var(--floor-ease-pop);
+}
+.hub-floors-peek:hover .hub-floors-peek-chevron {
+  transform: translateY(0.45vh);
+}
+
 /* Le haut de l'écran (le carrousel remonté) : un clic y ramène (sous la barre du haut, qui reste cliquable) */
 .hub-floors-back {
   position: absolute;
@@ -1060,7 +1127,9 @@ html.window-open .hub-floors {
   .floor-stack::before,
   .floor-stack::after,
   .floor-drawer,
-  .floor-item {
+  .floor-item,
+  .hub-floors-peek,
+  .hub-floors-peek-chevron {
     transition-duration: 0.01s !important;
     transition-delay: 0s !important;
   }

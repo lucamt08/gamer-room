@@ -1101,12 +1101,7 @@ export default function App() {
         else goToFloor(1)
         break
       case 'confirm':
-        // A (Entrée) ne lance pas le jeu tout de suite : l'avant-lancement d'abord, un 2e A lance.
-        // Hub ouvert en pleine partie : pareil sur le jeu en cours, avec « Reprendre le jeu » (avant, A le reprenait
-        // tout de suite : l'avant-lancement n'était là qu'une fois sur deux, a dit Isaac, 20/12/2026).
-        if (selectedGame && !running.running) openStage()
-        else if (selectedGame && isPlaying(selectedGame)) openStageInGame(selectedGame.id, true)
-        else launch(selectedGame)
+        confirmShelfGame()
         break
       case 'edit':
         if (selectedGame) setModal({ kind: 'edit', gameId: selectedGame.id })
@@ -1143,6 +1138,18 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [!!modal, detailsOpen])
 
+  /**
+   * A (Entrée), ou un clic, sur le jeu du centre : il ne se lance pas tout de suite, l'avant-lancement d'abord, un 2e A
+   * (ou « Jouer ») lance. Hub ouvert en pleine partie : pareil sur le jeu en cours, avec « Reprendre le jeu » (avant, A
+   * le reprenait tout de suite : l'avant-lancement n'était là qu'une fois sur deux, a dit Isaac, 20/12/2026).
+   * (Le clic ouvrait la grande fiche « Infos » : à la souris, on n'arrivait pas au même endroit qu'au clavier, Isaac,
+   * 21/12/2026. La fiche reste à un clic : « Infos » sous le jeu et dans l'avant-lancement.)
+   */
+  const confirmShelfGame = (): void => {
+    if (selectedGame && !running.running) openStage()
+    else if (selectedGame && isPlaying(selectedGame)) openStageInGame(selectedGame.id, true)
+    else launch(selectedGame)
+  }
   /** Ouvre l'avant-lancement (A sur le carrousel) : la boîte du jeu se décale, ses infos descendent d'en haut. */
   const openStage = (): void => {
     stageOpenedAt.current = performance.now()
@@ -1542,6 +1549,9 @@ export default function App() {
   // (« Rideau levé » = le passage de covered de true à false, une seule fois : un hub qui reprend la main en douce
   // pendant la partie, derrière le jeu, ne fait pas revenir les cartes.)
   const [cardsOut, setCardsOut] = useState(false)
+  /** Le carrousel est à l'écran, seul : la souris peut descendre dans les étages (poignée « Menu », coup vers le haut). */
+  const floorsReachable =
+    page === 'games' && floor === 0 && stage === 'off' && !gridMode && !shelfChecked && !detailsOpen && !cardsOut && !firstRun
   const lastCovered = useRef(running.covered)
   useEffect(() => {
     const lifted = lastCovered.current === true && running.covered === false
@@ -1862,10 +1872,13 @@ export default function App() {
           allGames={games}
           selectedIndex={selected}
           onSelect={setSelected}
-          onOpen={(index) => {
-            setSelected(index)
+          onOpen={() => {
+            // (clic sur le jeu du centre : comme Entrée, l'avant-lancement, voir confirmShelfGame)
             setFooterFocus(null)
-            setDetailsOpen(true)
+            confirmShelfGame()
+          }}
+          onSwipeUp={() => {
+            if (floorsReachable) goToFloor(1)
           }}
           scroll={scroll}
           checkedIds={shelfChecked ?? undefined}
@@ -2013,6 +2026,7 @@ export default function App() {
           setFloorDrawer(item)
         }}
         onRunItem={(at, index, item) => floors[at]?.tiles[index]?.items?.[item]?.run()}
+        peek={floorsReachable && !padUi && !modal}
       />
 
       {/* Les pages à côté des jeux (pages/) : le Carnet à gauche (LT), le Magasin à droite (RT). Toujours là, rangées
@@ -2070,7 +2084,11 @@ export default function App() {
           launching={stage === 'launch' && !stageLive}
           covered={detailsOpen}
           onFocus={setStageFocus}
-          onChoose={chooseStage}
+          onChoose={(button) => {
+            // (un clic juste après l'ouverture ne compte pas, comme le 2e A : un double-clic sur le jeu l'ouvrait, et
+            // son 2e clic tombait sur « Jouer », « Retour » ou à côté)
+            if (performance.now() - stageOpenedAt.current >= STAGE_GRACE_MS) chooseStage(button)
+          }}
         />
       )}
 

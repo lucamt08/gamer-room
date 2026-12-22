@@ -63,6 +63,7 @@ déjà faite.
 | [0050](./0050-compte-gamer-room.md) | Un compte Gamer Room facultatif (e-mail + mot de passe) sur un serveur à nous, qui ne voit jamais la clé des amis | 21/12/2026 |
 | [0051](./0051-premier-demarrage.md) | Le premier démarrage : dans le hub, dans la DA principale, et pas pour ceux qui ont déjà Gamer Room | 21/12/2026 |
 | [0052](./0052-sauvegardes-copies-seulement.md) | Les sauvegardes : seulement des copies, Gamer Room n'écrit plus jamais dans un jeu | 21/12/2026 |
+| [0053](./0053-la-souris-dans-le-hub.md) | La souris dans le hub : un tiroir s'ouvre quand elle se pose, une poignée et un coup vers le haut pour les étages, clic sur le jeu = Entrée | 22/12/2026 |
 
 *Les fiches 0001 à 0008 ont été reconstituées le 29/11/2026 à partir du code, de ses commentaires et de l'historique
 Git. Les « alternatives écartées » sont celles qu'on peut déduire du code : relisez-les et corrigez-les si vous vous

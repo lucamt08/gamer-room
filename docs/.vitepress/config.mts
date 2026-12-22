@@ -200,6 +200,7 @@ export default withMermaid(
             { text: '0050 · Le compte Gamer Room', link: '/decisions/0050-compte-gamer-room' },
             { text: '0051 · Le premier démarrage', link: '/decisions/0051-premier-demarrage' },
             { text: '0052 · Sauvegardes : seulement des copies', link: '/decisions/0052-sauvegardes-copies-seulement' },
+            { text: '0053 · La souris dans le hub', link: '/decisions/0053-la-souris-dans-le-hub' },
             { text: 'Modèle de fiche', link: '/decisions/modele' }
           ]
         },
