@@ -26,10 +26,11 @@ partagé, perspective, homographie, matrix3d
 
 ## En une phrase
 
-Un clic sur la boîte du centre ouvre la **fiche du jeu** : la bande-annonce Steam en fond, à gauche le jeu et ses
-boutons, à droite sa description (venant de Steam, ou de Wikipédia s'il n'est pas sur Steam), les avis, les joueurs
-en ligne, l'âge conseillé, les actualités et, pour les jeux Steam, ses **succès**. (Le résumé qui s'affiche avant de
-lancer un jeu à la manette ou au clavier, c'est [l'avant-lancement](./avant-lancement.md).)
+« Infos » (sous le jeu ou dans l'[avant-lancement](./avant-lancement.md)), `I` ou View ouvre la **fiche du jeu** :
+la bande-annonce Steam en fond, à gauche le jeu et ses boutons, à droite sa description (venant de Steam, ou de
+Wikipédia s'il n'est pas sur Steam), les avis, les joueurs en ligne, l'âge conseillé, les actualités et, pour les
+jeux Steam, ses **succès**. (Le résumé qui s'affiche avant de lancer un jeu, à la manette, au clavier ou d'un clic sur
+le jeu du centre, c'est [l'avant-lancement](./avant-lancement.md). Ce clic ouvrait la fiche avant le 21/12/2026.)
 
 ## Ce que voit le joueur
 
@@ -101,7 +102,7 @@ actualités, elles, restent dans la langue de l'éditeur (Steam ne les traduit p
 
 ### La boîte devient la jaquette ([coverHandoff.ts](../../src/renderer/src/components/coverHandoff.ts))
 
-Règle : **une seule jaquette à l'écran**, à chaque image. En ouvrant la fiche (Infos, View, clic sur la boîte), la
+Règle : **une seule jaquette à l'écran**, à chaque image. En ouvrant la fiche (Infos, View), la
 boîte de l'étagère vole jusqu'à la place de la jaquette de la fiche et **devient** cette jaquette ; en refermant, elle
 y retourne. Comment :
 

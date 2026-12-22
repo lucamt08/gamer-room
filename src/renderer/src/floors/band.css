@@ -187,16 +187,22 @@
      cadre et son anneau ne doivent pas être coupés. (La petite marge : son anneau, quand c'est le premier.) */
   overflow-x: visible;
   overflow-y: clip;
-  overflow-clip-margin: 0.6vh;
+  /* (la marge seulement tiroir ouvert : en se repliant, rien de son contenu ne dépasse sous le verre) */
+  overflow-clip-margin: 0;
   transform: translateY(-1.2vh) scale(0.97);
   transform-origin: 100% 0;
   visibility: hidden;
   pointer-events: none;
+  /* Il se REPLIE en accélérant (comme une porte qu'on referme), et disparaît à l'instant même où il est plié.
+     Avant, il se repliait en ralentissant (--ease-soft) : plié en 0,1 s, il restait encore 0,2 s visible, réduit à
+     son bord et à son reflet, un trait clair sous le bandeau (« une ligne qui pop et qui reste », vidéo d'Isaac du
+     21/12/2026, en passant vite la souris sur le bandeau). */
   transition:
-    grid-template-rows 0.32s var(--ease-soft),
-    padding 0.32s var(--ease-soft),
+    grid-template-rows 0.2s var(--band-fold),
+    padding 0.2s var(--band-fold),
     transform 0.5s var(--floor-ease),
-    visibility 0s linear 0.32s;
+    visibility 0s linear 0.2s;
+  --band-fold: cubic-bezier(0.4, 0, 1, 1);
 }
 .band-drawer-list {
   min-height: 0;
@@ -204,14 +210,21 @@
   flex-direction: column;
   gap: 0.3vh;
 }
-/* Il se déroule dès que sa case est choisie (au clavier, à la manette ou en la survolant) */
+/* Il se déroule dès que sa case est choisie (au clavier, à la manette, ou la souris qui s'y pose : HubBand.tsx) */
 .band-slot.is-open .band-drawer {
   grid-template-rows: 1fr;
   padding: 0.8vh;
+  overflow-clip-margin: 0.6vh;
   transform: none;
   visibility: visible;
   pointer-events: auto;
-  transition-delay: 0.05s, 0.05s, 0.05s, 0s;
+  transition:
+    grid-template-rows 0.32s var(--ease-soft),
+    padding 0.32s var(--ease-soft),
+    transform 0.5s var(--floor-ease),
+    visibility 0s;
+  /* (il n'apparaît qu'au moment où il commence à se dérouler : pas de trait plié pendant le petit délai) */
+  transition-delay: 0.05s;
 }
 /* On passe à une autre case : l'ancien tiroir s'efface d'un coup (comme les menus d'un ordinateur), seul le nouveau
    se déroule. Sinon, en passant vite, plusieurs tiroirs à moitié roulés s'empilaient sous le bandeau. */
@@ -243,9 +256,10 @@
   outline: none;
   opacity: 0;
   translate: 0 -0.8vh;
+  /* (en se repliant, ils s'effacent tous ensemble : pas de cascade) */
   transition:
-    opacity 0.28s var(--ease-soft) calc(min(var(--j), 8) * 28ms),
-    translate 0.5s var(--floor-ease) calc(min(var(--j), 8) * 28ms),
+    opacity 0.28s var(--ease-soft),
+    translate 0.5s var(--floor-ease),
     transform 0.45s var(--ease-soft),
     background-color 0.3s var(--ease-soft),
     box-shadow 0.4s var(--ease-soft),
@@ -254,6 +268,8 @@
 .band-slot.is-open .band-item {
   opacity: 1;
   translate: 0 0;
+  /* (à l'ouverture, ils arrivent l'un après l'autre) */
+  transition-delay: calc(min(var(--j), 8) * 28ms), calc(min(var(--j), 8) * 28ms), 0s, 0s, 0s, 0s;
 }
 .band-item:hover {
   color: var(--text);
