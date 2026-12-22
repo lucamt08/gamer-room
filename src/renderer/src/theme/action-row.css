@@ -1,0 +1,275 @@
+/* ==========================================================================
+   Boutons « sans boîte » (components/ActionRow.tsx) : de simples mots, et un trait de la couleur de la palette sous
+   celui qui est choisi. Design choisi par Isaac le 22/12/2026 (maquettes/boutons-sous-le-jeu, hors de Git) : les pilules
+   de verre avec un rond et des majuscules espacées faisaient « AI slop ».
+   DA principale seulement. Nouvelle DA, Cinéma et Pop gardent leurs boutons (da-windows.css, .play-btn de styles.css).
+
+   Les règles :
+    1. Pas de fond, pas de bord, pas de majuscules espacées. Le bouton principal est écrit dans la police des titres.
+    2. UN SEUL trait par rangée. Rien ne grossit : le mot s'éclaire, le trait glisse jusqu'à lui.
+    3. La ligne grise n'existe que pendant un téléchargement : elle montre ce qui reste.
+   Le trait prend la largeur du bouton et se pose tout en bas de lui (ActionRow.tsx) : la place du trait est donc la marge
+   du bas du bouton, et un bouton n'a pas de marge sur les côtés.
+   ========================================================================== */
+
+.action-row {
+  position: relative;
+}
+/* DA de test : ni trait ni ligne de téléchargement */
+.action-line,
+.action-gauge {
+  display: none;
+}
+.play-icon {
+  display: block;
+  width: 1.2em;
+  height: 1.2em;
+}
+
+html.da-classic {
+  --action-shadow: 0 1px 2px rgba(0, 0, 0, 0.6), 0 0 20px rgba(0, 0, 0, 0.55);
+  --action-line: clamp(3px, 0.28vh, 6px);
+  /* (la place du trait, sous le mot) */
+  --action-room: clamp(10px, 1.3vh, 22px);
+}
+html.da-classic .action-row {
+  display: flex;
+  /* (tous à la même hauteur : le trait glisse bien droit d'un mot à l'autre) */
+  align-items: stretch;
+  gap: clamp(20px, 2.6vh, 44px);
+  width: max-content;
+  max-width: 100%;
+}
+
+html.da-classic .action-row :is(.btn, .play-btn, .gd-watch, .gd-switch, .action-word):is(.action-word, .play-btn) {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  margin: 0;
+  padding: 0 0 var(--action-room);
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  transform: none;
+  outline: none;
+  text-shadow: var(--action-shadow);
+  text-transform: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+html.da-classic .action-row .action-word::before {
+  content: none;
+}
+
+/* Un mot : Infos, Retour, Modifier… */
+html.da-classic .action-row .action-word.action-word {
+  font-family: inherit;
+  font-size: clamp(15px, 1.76vh, 30px);
+  font-weight: 450;
+  line-height: 1.6;
+  letter-spacing: 0;
+  color: color-mix(in srgb, var(--text) 80%, transparent);
+  transition:
+    color 0.25s var(--ease-soft),
+    opacity 0.6s ease;
+}
+html.da-classic .action-row .action-word.action-word:is(:hover, :focus-visible, .is-focus, .gd-pad-focus) {
+  color: var(--text);
+}
+
+/* Le bouton principal : « Jouer » */
+html.da-classic .action-row .play-btn.play-btn.play-btn {
+  gap: 0.3em;
+  font-family: var(--font-title);
+  font-size: clamp(21px, 2.6vh, 46px);
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  transition: color 0.25s var(--ease-soft);
+}
+html.da-classic .action-row .play-btn-icon.play-btn-icon {
+  width: auto;
+  height: auto;
+  padding: 0;
+  /* (le dessin a de l'air autour de lui : le bord du triangle tombe au bord du mot, donc du trait) */
+  margin: 0 0 0 -0.32em;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  transform: none;
+  color: inherit;
+  font-size: 0.86em;
+  transition: color 0.25s var(--ease-soft);
+}
+html.da-classic .action-row .play-btn-icon:has(.play-icon-install) {
+  margin-left: -0.2em;
+}
+html.da-classic .action-row .play-icon {
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45));
+}
+/* Sous la souris, ou choisi : son dessin prend la couleur de la palette */
+html.da-classic .action-row .play-btn:enabled:is(:hover, :focus-visible, .is-focus, .gd-pad-focus) .play-btn-icon {
+  color: var(--accent);
+}
+/* On appuie : le mot s'enfonce d'un rien */
+html.da-classic .action-row button.action-word.action-word:enabled:active,
+html.da-classic .action-row button.play-btn.play-btn:enabled:active {
+  color: color-mix(in srgb, var(--text) 62%, transparent);
+}
+/* Un autre jeu tourne : « Jouer » s'éteint, et le trait s'en va */
+html.da-classic .action-row .play-btn.play-btn:disabled {
+  opacity: 1;
+  color: color-mix(in srgb, var(--text) 42%, transparent);
+  cursor: default;
+}
+/* Il se lance : pas éteint (le hub s'efface avec lui) */
+html.da-classic .action-row .play-btn.play-btn.is-launching {
+  color: var(--text);
+}
+
+/* Le trait */
+html.da-classic .action-line {
+  display: block;
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: var(--action-line);
+  border-radius: 99px;
+  background: var(--accent);
+  box-shadow: 0 0 14px rgba(var(--accent-rgb), 0.7), 0 1px 3px rgba(0, 0, 0, 0.55);
+  opacity: 0;
+  pointer-events: none;
+  transform-origin: 0 50%;
+  transition:
+    translate 0.46s var(--ease-soft),
+    width 0.46s var(--ease-soft),
+    opacity 0.25s;
+}
+html.da-classic .action-line.is-on {
+  opacity: 1;
+}
+
+/* Téléchargement : la ligne grise, et ce qui est déjà arrivé, dans la couleur de la palette */
+html.da-classic .action-row .play-btn.has-progress::after,
+html.da-classic .action-gauge {
+  content: '';
+  display: block;
+  position: absolute;
+  inset: auto auto 0 0;
+  width: 100%;
+  height: var(--action-line);
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--text) 24%, transparent);
+  box-shadow: none;
+}
+html.da-classic .action-gauge {
+  z-index: 1;
+  width: var(--progress);
+  background: var(--accent);
+  box-shadow: 0 0 14px rgba(var(--accent-rgb), 0.5);
+  transition: width 0.8s linear;
+}
+/* (seul sous le jeu : une ligne assez longue pour qu'on la voie avancer) */
+html.da-classic .details .play-btn.has-progress {
+  min-width: 40vh;
+}
+
+/* ---------- Le jeu choisi, à côté du carrousel (GameFooter.tsx) ---------- */
+
+/* (un peu d'air entre le nom, ou le logo, et le bouton) */
+.details .action-row {
+  margin-top: clamp(8px, 1.2vh, 20px);
+}
+/* La ligne d'infos : des mots espacés, plus de points ni d'étiquette de couleur. (Aussi dans la grande fiche.) */
+.game-facts,
+html.da-classic .gd-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2em 1.5em;
+}
+.game-facts {
+  margin-top: clamp(6px, 0.9vh, 14px);
+  font-size: clamp(13px, 1.58vh, 26px);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: color-mix(in srgb, var(--text) 78%, transparent);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75), 0 0 16px rgba(0, 0, 0, 0.6);
+}
+.game-facts > :first-child {
+  font-weight: 500;
+  color: var(--text);
+}
+.game-facts > .is-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6em;
+  font-weight: 500;
+  color: var(--accent);
+}
+.game-facts > .is-live::before {
+  content: '';
+  width: 0.42em;
+  height: 0.42em;
+  border-radius: 50%;
+  background: currentColor;
+  animation: action-breathe 2.4s ease-in-out infinite;
+}
+@keyframes action-breathe {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+/* Le magasin du jeu, dans l'avant-lancement et dans la fiche : le même mot simple, sans étiquette */
+html.da-classic .origin-tag {
+  padding: 0;
+  border: 0;
+  background: none;
+  backdrop-filter: none;
+  font-size: clamp(13px, 1.58vh, 26px);
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--text);
+}
+
+/* ---------- La grande fiche (GameDetails.tsx) ---------- */
+
+/* Jouer, et dessous Modifier et Jaquette */
+.gd-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+}
+html.da-classic .gd-actions {
+  align-items: center;
+  gap: clamp(8px, 1.1vh, 18px);
+}
+html.da-classic .gd-actions .gd-left-actions {
+  gap: clamp(20px, 2.6vh, 44px);
+}
+/* « Voir l'extrait » : le triangle est dans la couleur du mot, sans rond autour */
+html.da-classic .action-row .gd-watch-icon {
+  width: auto;
+  height: auto;
+  padding: 0;
+  margin-left: -0.32em;
+  background: none;
+  box-shadow: none;
+  font-size: 1em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.da-classic .action-line,
+  html.da-classic .action-gauge {
+    transition: none;
+  }
+  .game-facts > .is-live::before {
+    animation: none;
+  }
+}

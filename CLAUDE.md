@@ -100,6 +100,10 @@ exposition dans `preload/index.ts` → utilisation via `window.api.xxx()`.
   fenêtres dans `theme/da-windows.css`, le reste dans `theme/da-surfaces.css` ; et celle de la DA principale (choisie
   dans la maquette `maquettes/da-originale/`) dans `theme/da-classic.css`, versions au choix en classes `dav-…`. Dessiné par le main
   (`highlight.ts`) : lire `homeStyle` et `palette` dans les réglages. `docs/fonctionnalites/da-cinema-et-pop.md`.
+- **Boutons de la DA principale** : un mot sans boîte et UN trait de la palette sous celui qui est choisi (`ActionRow.tsx`,
+  `PlayButton.tsx`, `theme/action-row.css` ; pages : `theme/action-words.css`). Sous le jeu : « Jouer » seulement. Jamais
+  de ligne grise, sauf la jauge d'un téléchargement. Une LIGNE dans un panneau s'allume sur place, ne grossit JAMAIS
+  (`theme/in-panel.css`). `docs/decisions/0055-…`.
 - **Toujours une solution générale** : l'appli tourne sur d'autres PC (dossiers différents). Ne jamais coder un chemin
   en dur : lire où sont les choses dans les fichiers / le registre du launcher, comme les modules de `pcGames/`.
 - Le hub couvre TOUT l'écran, tout le temps. Son plein écran est « fait maison » (`setHubFullscreen` / `isHubFullscreen`,
@@ -391,6 +395,9 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   suivant, jamais dans un tiroir (A y entre, `docs/decisions/0035-…`) ; un tiroir montre son contenu dessous dès
   qu'on s'y arrête. A dans le tiroir Son du bandeau change la sortie du son du PC : jamais dans un test automatique. Voile sous les étages :
   à côté de `.hub-floors` (`.hub-floors-veil`), jamais son `::before` (il rétrécit avec le hub : bande claire aux bords).
+  Souris (`docs/decisions/0053-…`) : un tiroir du bandeau s'ouvre quand elle se POSE et attend 320 ms avant de se
+  replier ; il se replie en accélérant, caché pile à la fin (sinon trait clair sous le bandeau) ; poignée « MENU » à
+  côté de `.hub-floors` (dedans, la marge de `.details` la recouvre) ; clic sur le jeu du centre = `Entrée`.
 - **Pages du hub** (`pages/`, `docs/fonctionnalites/pages-du-hub.md`, `docs/decisions/0043-…`) : Carnet ← Jeux →
   Magasin, DA principale seulement ; glissement 100 % CSS (`--page-at`, `translate`). Rien ne défile jamais sur le
   côté : `overflow: clip` sur `#root` (pas sur `.app`, des voiles en dépassent exprès). `pages.css` RECOPIE les

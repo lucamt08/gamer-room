@@ -14,7 +14,9 @@
 // L'étage 0 (le carrousel) n'est pas dessiné ici : c'est l'étagère en 3D, qui remonte en petit (floors.css).
 //
 // À la souris : la survoler (en bougeant) = la choisir, clic sur une tuile = l'ouvrir (un tiroir : y entrer), molette =
-// changer d'étage, clic en haut de l'écran (sur le carrousel remonté) = revenir aux jeux.
+// changer d'étage (partout sur l'écran), clic en haut de l'écran (sur le carrousel remonté) = revenir aux jeux.
+// Pour y descendre depuis le carrousel : la POIGNÉE « Menu » tout en bas au milieu (clic, ou molette dessus), ou un
+// coup de souris vers le haut sur le carrousel (Shelf.tsx, comme on tire un tiroir). Pas à la manette : le stick.
 
 import { useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type WheelEvent } from 'react'
 import FloorIcon from './FloorIcon'
@@ -39,6 +41,8 @@ interface Props {
   onDrawerFocus: (floor: number, index: number, item: number) => void
   /** Clic sur un élément d'un tiroir. */
   onRunItem: (floor: number, index: number, item: number) => void
+  /** La poignée sous le carrousel se montre (carrousel à l'écran, à la souris ou au clavier). */
+  peek: boolean
 }
 
 /** Temps minimum entre deux changements d'étage à la molette (une molette envoie plein de petits crans). */
@@ -52,16 +56,22 @@ const DRAWER_ROOM_CHIPS = '14vh'
 const moved = (e: MouseEvent): boolean => e.movementX !== 0 || e.movementY !== 0
 
 export default function HubFloors(props: Props) {
-  const { floors, floor, focus, drawer, onFloor } = props
+  const { floors, floor, focus, drawer, onFloor, peek } = props
   const open = floor > 0
   const lastWheel = useRef(0)
 
-  const onWheel = (e: WheelEvent): void => {
-    if (!open || Math.abs(e.deltaY) < 8) return
+  /** Un cran de molette (pas plus d'un étage à la fois). Renvoie le sens (1 = vers le bas), ou 0 si on l'ignore. */
+  const wheelStep = (e: WheelEvent): number => {
+    if (Math.abs(e.deltaY) < 8) return 0
     const now = performance.now()
-    if (now - lastWheel.current < WHEEL_GAP_MS) return
+    if (now - lastWheel.current < WHEEL_GAP_MS) return 0
     lastWheel.current = now
-    onFloor(Math.max(0, Math.min(floors.length - 1, floor + Math.sign(e.deltaY))))
+    return Math.sign(e.deltaY)
+  }
+  const onWheel = (e: WheelEvent): void => {
+    if (!open) return
+    const step = wheelStep(e)
+    if (step) onFloor(Math.max(0, Math.min(floors.length - 1, floor + step)))
   }
 
   // Le tiroir de la tuile choisie se devine : l'étage du dessous lui laisse la place
@@ -105,6 +115,26 @@ export default function HubFloors(props: Props) {
           ))}
         </nav>
       </div>
+
+      {/* La poignée, sous le carrousel : un clic (ou la molette vers le bas dessus) et les étages arrivent. À part
+          des étages, par-dessus le nom du jeu et ses boutons (sa grande marge du bas la recouvrait, floors.css) */}
+      {floors.length > 1 && (
+        <button
+          type="button"
+          tabIndex={-1}
+          className={`hub-floors-peek${peek && !open ? ' is-shown' : ''}`}
+          aria-label="Descendre dans le menu"
+          onClick={() => onFloor(1)}
+          onWheel={(e) => {
+            if (!open && wheelStep(e) > 0) onFloor(1)
+          }}
+        >
+          <span className="hub-floors-peek-label">Menu</span>
+          <svg className="hub-floors-peek-chevron" viewBox="0 0 24 12" aria-hidden="true">
+            <path d="M3 2.5 12 9.5 21 2.5" />
+          </svg>
+        </button>
+      )}
     </>
   )
 }

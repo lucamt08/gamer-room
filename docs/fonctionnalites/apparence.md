@@ -4,7 +4,8 @@
 raymarching, verre, flou, glass, blur, frosted, police, Outfit, Unbounded, boutons, animations, menus qui grandissent, ressort,
 fond animé, ralenti, fixe, performances, couleurs du jeu, fond aux couleurs de la jaquette, carte graphique, bulles, ondes, rubans, fils, encre, fluide, aurore,
 aurore boréale, cosmos, étoiles, nébuleuse, espace, lucioles, bokeh, pénombre, fond noir, presque noir, sobre, changer de fond, maquette, volet, plein écran,
-versions au choix, fenêtres qui montent, horloge
+versions au choix, fenêtres qui montent, horloge, boutons sans boîte, bouton Jouer, trait, soulignement, ligne grise,
+bouton qui grossit, bouton qui dépasse, jauge de téléchargement
 
 **Fichiers :**
 [palettes.ts](../../src/shared/palettes.ts) ·
@@ -27,6 +28,12 @@ versions au choix, fenêtres qui montent, horloge
 [lavaLink.ts](../../src/renderer/src/lava/lavaLink.ts) ·
 [morph.ts](../../src/renderer/src/components/morph.ts) ·
 [da-classic.css](../../src/renderer/src/theme/da-classic.css) ·
+[action-row.css](../../src/renderer/src/theme/action-row.css) ·
+[action-words.css](../../src/renderer/src/theme/action-words.css) ·
+[in-panel.css](../../src/renderer/src/theme/in-panel.css) ·
+[ActionRow.tsx](../../src/renderer/src/components/ActionRow.tsx) ·
+[PlayButton.tsx](../../src/renderer/src/components/PlayButton.tsx) ·
+[GameFooter.tsx](../../src/renderer/src/components/GameFooter.tsx) ·
 [unbounded.woff2](../../src/renderer/src/assets/fonts/unbounded.woff2) ·
 [TopBar.tsx](../../src/renderer/src/components/TopBar.tsx) ·
 [SettingSlider.tsx](../../src/renderer/src/components/SettingSlider.tsx) ·
@@ -84,9 +91,11 @@ lave en 3D**, des fenêtres et des menus en **verre** à travers lesquels on voi
   - les **titres** (logo, nom du jeu, titre des fenêtres, horloge) en **Unbounded**, le reste en Outfit ; le logo
     « GAMER / ROOM » sur deux lignes ;
   - la **barre du haut** discrète : ☰ seul (sans le mot « Menu »), le nombre de jeux caché, l'**horloge** à droite ;
-  - les **boutons en texte seul** (sans pilule), le bouton principal souligné de la couleur de la palette ; les
-    onglets des bibliothèques aussi, celui affiché souligné ;
-  - à la manette, l'élément choisi **grandit** un peu (au lieu d'un anneau) ;
+  - les **boutons en texte seul** (sans boîte), avec un trait de la couleur de la palette sous celui qui est choisi
+    (voir [Les boutons sans boîte](#les-boutons-sans-boite)) ; les onglets des bibliothèques aussi, celui affiché
+    souligné ;
+  - à la manette, un élément choisi posé sur le fond **grandit** un peu (au lieu d'un anneau) ; une **ligne** dans une
+    fenêtre ou un tiroir s'allume sur place, sans grandir ;
   - les **légendes des touches** petites et pâles ;
   - les **fenêtres** : une flèche « retour » à gauche, le titre au milieu, les rubriques en **colonne** à gauche
     (celle ouverte éclairée de la palette), une ligne par réglage (voir [Paramètres](./parametres.md)) ; les cases à
@@ -278,8 +287,28 @@ par les couleurs de la pochette qui joue (`.media-tinted` change `--accent` et `
 couleurs calculées par `coverTint.ts`, voir [Musique et vocal](./musique-et-vocal.md)). La police **Unbounded** (licence libre OFL, voir `unbounded-OFL.txt` à côté
 d'elle) est une police « variable » : un seul fichier pour toutes les épaisseurs.
 
+### Les boutons sans boîte
+
+Dans la DA principale, un bouton est un **mot**, et le bouton choisi a un **trait** de la palette dessous. Sous le jeu,
+il n'y a que « Jouer ». Pourquoi : [décision 0055](../decisions/0055-boutons-sans-boite.md).
+
+| Fichier | Rôle |
+| --- | --- |
+| [ActionRow.tsx](../../src/renderer/src/components/ActionRow.tsx) | Une rangée de boutons et **son seul trait** : il glisse sous le bouton choisi (manette, clavier) ou survolé (souris qui bouge). Quand le bouton suivant est sur une autre ligne (la fiche), il ne glisse pas : il se pose à sa place, sinon il barrerait les mots en passant |
+| [PlayButton.tsx](../../src/renderer/src/components/PlayButton.tsx) | « Jouer » (ou « Installer », « Reprendre »), le même partout. Pendant un téléchargement, le trait devient une **jauge** : c'est le seul moment où il y a une ligne grise |
+| [GameFooter.tsx](../../src/renderer/src/components/GameFooter.tsx) | Le jeu choisi, à côté du carrousel : nom ou logo, « Jouer », ligne d'infos |
+| [action-row.css](../../src/renderer/src/theme/action-row.css) | L'allure de tout ça (DA principale), et de la fiche |
+| [action-words.css](../../src/renderer/src/theme/action-words.css) | Le même dessin pour les boutons des pages, qui ne sont pas dans une rangée : premier démarrage, Carnet, Magasin |
+| [in-panel.css](../../src/renderer/src/theme/in-panel.css) | L'élément choisi **dans un panneau** (tiroir, liste, onglets), dans les quatre DA : il s'allume sur place, son cadre est dessiné à l'intérieur de lui |
+
+Un nouveau bouton d'action : le mettre dans un `ActionRow` (et `PlayButton` pour « Jouer »), pas de nouveau style.
+
 ## Pièges et choses à savoir
 
+- **Une ligne qui prend toute la largeur de son panneau ne grossit jamais.** Agrandie, elle sortait du panneau de chaque
+  côté (deux bords l'un sur l'autre), ou elle était coupée par la liste (« on voit que c'est un bouton qui grossit, qui
+  dépasse de la fenêtre juste derrière », Isaac, 22/12/2026). Règle commune dans
+  [in-panel.css](../../src/renderer/src/theme/in-panel.css).
 - **Une fenêtre ne change pas de taille après son ouverture.** Quand une partie du contenu arrive plus tard (liste
   venue d'Internet, recherche sur le disque, réglage lu dans le processus principal), la place est **réservée** dès
   le début : hauteur fixe pour la liste des radios (`.radio-list`) et pour « Jeux de ce PC » (`.pc-modal`) ; la

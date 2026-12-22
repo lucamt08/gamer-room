@@ -33,6 +33,10 @@ import './theme/da-curtain.css'
 import './theme/da-transitions.css'
 // La DA principale, telle que choisie dans la maquette (titres, boutons, fenêtres en volet… : en dernier)
 import './theme/da-classic.css'
+import './theme/action-row.css'
+import './theme/action-words.css'
+// L'élément choisi DANS un panneau (tiroir, liste, onglets) : la même règle dans les quatre DA (après elles toutes)
+import './theme/in-panel.css'
 import { introStarted } from './intro/introBoot'
 import { startVoiceEngine } from './voice/voiceEngine'
 import { startClipRecorder } from './clips/clipRecorder'

@@ -181,8 +181,10 @@ html.da-classic .btn.btn-active {
   color: var(--accent);
 }
 
-/* ---------- Sélection : l'élément choisi grossit et se soulève ---------- */
-html.da-classic :is(.topbar, .details-actions, .details-help) .pad-focus,
+/* ---------- Sélection : l'élément choisi grossit et se soulève ----------
+   Seulement ce qui est LIBRE à l'écran (un bouton, une tuile). Une ligne DANS un panneau (tiroir du bandeau, liste à
+   cocher, onglets sur un rail) ne grossit jamais, elle s'éclaire sur place : theme/in-panel.css. */
+html.da-classic .topbar .pad-focus:not(.band-item),
 html.da-classic .gd-left .gd-pad-focus {
   transform: scale(1.1) translateY(-3px);
   box-shadow:
@@ -194,19 +196,13 @@ html.da-classic.pad-mode .modal :focus,
 html.da-classic .pad-mode .modal :focus {
   outline: none;
 }
-html.da-classic.pad-mode .modal :is(.btn, .tab, .palette-card):focus,
-html.da-classic .pad-mode .modal :is(.btn, .tab, .palette-card):focus {
+html.da-classic.pad-mode .modal :is(.btn, .tabs:not([role='tablist']) .tab, .palette-card):focus,
+html.da-classic .pad-mode .modal :is(.btn, .tabs:not([role='tablist']) .tab, .palette-card):focus {
   transform: scale(1.06);
   background: rgba(255, 255, 255, 0.1);
   box-shadow:
     0 12px 26px rgba(0, 0, 0, 0.4),
     0 0 0 1px rgba(255, 255, 255, 0.4);
-}
-html.da-classic.pad-mode .modal label.checkbox:focus-within,
-html.da-classic .pad-mode .modal label.checkbox:focus-within {
-  background: rgba(255, 255, 255, 0.08);
-  border-radius: 12px;
-  transform: scale(1.02);
 }
 html.da-classic :is(.modal label.checkbox, .modal .palette-card, .modal .tab) {
   transition:
@@ -472,7 +468,6 @@ html.da-classic .form label.checkbox {
   flex-direction: row-reverse;
   justify-content: space-between;
   gap: 18px;
-  padding: 4px 6px;
 }
 html.da-classic .form label.checkbox > input[type='checkbox'] {
   flex: none;

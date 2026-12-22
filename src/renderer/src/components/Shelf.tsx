@@ -39,8 +39,10 @@ interface Props {
   allGames: Game[]
   selectedIndex: number
   onSelect: (index: number) => void
-  /** Clic sur la boîte du centre : ouvre le panneau de détails de ce jeu (voir GameDetails.tsx). */
+  /** Clic sur la boîte du centre : comme Entrée (dans l'accueil principal, l'avant-lancement, App.tsx). */
   onOpen: (index: number) => void
+  /** Glisser vers le HAUT (souris enfoncée) : on « tire » les étages du hub, sous le carrousel (input/useDragScroll.ts). */
+  onSwipeUp?: () => void
   /** Réglages de la molette et du glisser (venant des Paramètres). */
   scroll: ScrollSettings
   /**
@@ -99,6 +101,7 @@ const Shelf = forwardRef<HTMLDivElement, Props>(function Shelf(
     selectedIndex,
     onSelect,
     onOpen,
+    onSwipeUp,
     scroll,
     checkedIds,
     onToggle,
@@ -384,6 +387,7 @@ const Shelf = forwardRef<HTMLDivElement, Props>(function Shelf(
     enabled: scroll.dragScroll && !grid, // (pas de glisser dans le mur de jaquettes)
     sensitivity: scroll.dragSensitivity,
     moveBy,
+    onSwipeUp: grid ? undefined : onSwipeUp,
     // L'étagère suit le curseur entre deux crans (sinon elle avance par à-coups)
     onDrag: (offset, dragging) => {
       scene.current?.setDrag(offset, dragging)
@@ -449,7 +453,7 @@ const Shelf = forwardRef<HTMLDivElement, Props>(function Shelf(
         // Mur de jaquettes : on revient au carrousel sur le jeu cliqué
         if (grid) return onGridPick(index)
         // Mode sélection : on coche / décoche la carte (et on la met au centre).
-        // Sinon : clic sur le jeu du centre = ses détails, clic sur un jeu de côté = on le met au centre.
+        // Sinon : clic sur le jeu du centre = onOpen (comme Entrée), clic sur un jeu de côté = on le met au centre.
         if (checkedIds && onToggle) onToggle(index)
         else if (index === selectedIndex) return onOpen(index)
         target.current = index

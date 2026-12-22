@@ -402,8 +402,7 @@ export const SCENARIOS = [
     async run(r) {
       const hub = await r.page('hub')
       const staged = `(!!document.querySelector('.launch-stage') || !!document.querySelector('.app')?.classList.contains('staging'))`
-      // D'abord revenir sur le carrousel : après une partie où le hub a été rouvert (scénario d'avant), le clavier est
-      // resté sur le bouton « Jouer » sous le jeu, et Entrée y lance le jeu directement, sans avant-lancement.
+      // D'abord revenir sur le carrousel (une fiche ou un avant-lancement laissé ouvert par le scénario d'avant)
       await hub.key('Escape')
       await r.sleep(300)
       // Le faux jeu « Jeu normal » choisi dans le carrousel, aux flèches (vers la droite, puis vers la gauche)
@@ -461,10 +460,6 @@ export const SCENARIOS = [
       await r.sleep(1_500)
       r.expect(!(await hub.eval(staged)), '« Retour » (Échap) n’a pas refermé l’avant-lancement')
       r.photo('carrousel-pendant-la-partie')
-      // (au clavier, le choix est resté sur le bouton « Reprendre le jeu » sous le jeu : Échap revient sur le carrousel.
-      //  À la manette, ce bouton ne compte pas : A est toujours « sur le carrousel ».)
-      await hub.key('Escape')
-      await r.sleep(300)
       r.step('Entrée sur le jeu en cours, dans le carrousel')
       await hub.key('Enter')
       await r.sleep(1_500)

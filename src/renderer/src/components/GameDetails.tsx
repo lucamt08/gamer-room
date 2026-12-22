@@ -17,6 +17,8 @@ import type { NavAction } from '../input/actions'
 import { gameOrigin, originLabel } from '@shared/duplicates'
 import { morphIn, morphOut } from './morph'
 import { handOffToDetails, handOffToShelf, release } from './coverHandoff'
+import ActionRow from './ActionRow'
+import PlayButton, { PlayIcon } from './PlayButton'
 import TrailerBackground from './TrailerBackground'
 import TrailerVolume, { useTrailerVolume } from './TrailerVolume'
 import TrailerTimeline, { seekVideo, togglePlay } from './TrailerTimeline'
@@ -29,9 +31,11 @@ interface Props {
   /** Les autres exemplaires du même jeu (ex. aussi sur Epic Games), voir shared/duplicates.ts. */
   otherCopies: Game[]
   /** Ligne « 12 h de jeu · Joué hier · 48 Go », préparée par App.tsx. */
-  stats: string
+  stats: string[]
   /** Texte du bouton : « Jouer », « Installer » ou « Installation… 42 % » (préparé par App.tsx) */
   playLabel: string
+  /** Téléchargement en cours (0 à 100). */
+  progress?: number
   running: boolean
   /** false = le hub n'est plus à l'écran (jeu lancé, hub caché) : la bande-annonce se met en pause. */
   active: boolean
@@ -229,7 +233,7 @@ function closeFlight(ghost: HTMLElement, trailerFrame: string | null, gameId: st
 }
 
 const GameDetails = forwardRef<HTMLDivElement, Props>(function GameDetails(
-  { game, otherCopies, stats, playLabel, running, active, navRef, onClose, onPlay, onEdit, onCover },
+  { game, otherCopies, stats, playLabel, progress, running, active, navRef, onClose, onPlay, onEdit, onCover },
   ref
 ) {
   const [info, setInfo] = useState<GameInfo | null>(null)
@@ -523,20 +527,25 @@ const GameDetails = forwardRef<HTMLDivElement, Props>(function GameDetails(
         <div className="gd-cover">
           {coverUrl ? <img src={coverUrl} alt="" /> : <span>{game.name.charAt(0)}</span>}
         </div>
-        <button className={`play-btn${focusClass('play')}`} onClick={onPlay} disabled={running}>
-          <span className="play-btn-icon" aria-hidden="true">
-            {game.installed === false ? '⬇' : '▶'}
-          </span>
-          {playLabel}
-        </button>
-        <div className="gd-left-actions">
-          <button className={`btn${focusClass('edit')}`} onClick={onEdit}>
-            Modifier
-          </button>
-          <button className={`btn${focusClass('cover')}`} onClick={onCover}>
-            Jaquette
-          </button>
-        </div>
+        {/* Jouer, et dessous Modifier et Jaquette : un seul trait pour les trois (ActionRow.tsx) */}
+        <ActionRow className="gd-actions" active={padFocus === null || padFocus === 'play' ? 0 : padFocus === 'edit' ? 1 : padFocus === 'cover' ? 2 : null}>
+          <PlayButton
+            className={focusClass('play').trim()}
+            label={playLabel}
+            install={game.installed === false}
+            progress={game.installed === false ? progress : undefined}
+            onClick={onPlay}
+            disabled={running}
+          />
+          <div className="gd-left-actions">
+            <button className={`btn action-word${focusClass('edit')}`} onClick={onEdit}>
+              Modifier
+            </button>
+            <button className={`btn action-word${focusClass('cover')}`} onClick={onCover}>
+              Jaquette
+            </button>
+          </div>
+        </ActionRow>
         {/* Volume de la bande-annonce, sous le jeu. Sa place est gardée dès l'ouverture (sinon la jaquette
             remonterait quand la vidéo démarre) ; il apparaît en fondu quand elle joue. */}
         {cinema && <TrailerVolume control={trailerVolume} visible={trailerPlaying} padFocus={padFocus === 'volume'} />}
@@ -553,29 +562,36 @@ const GameDetails = forwardRef<HTMLDivElement, Props>(function GameDetails(
             </span>
           )}
         </div>
-        <p className="gd-stats">{stats}</p>
+        <p className="gd-stats">
+          {stats.map((text) => (
+            <span key={text}>{text}</span>
+          ))}
+        </p>
 
         {/* « Voir l'extrait » : cache les infos pour regarder la bande-annonce en grand. Sa place est gardée dès
             l'ouverture (sinon les infos sauteraient quand la vidéo démarre) ; il apparaît quand elle joue. */}
         {/* À côté : l'interrupteur « Bande-annonce » (coupe / remet la vidéo pour toutes les fiches, retenu dans
             les paramètres). Visible pour tout jeu qui a une bande-annonce, même coupée. */}
         {hasTrailer && trailerVolume.enabled !== null && (
-          <div className="gd-trailer-row">
+          <ActionRow
+            className="gd-trailer-row"
+            active={padFocus === 'watch' ? 0 : padFocus === 'trailerSwitch' ? (cinema ? 1 : 0) : null}
+          >
             {cinema && (
               <button
-                className={`gd-watch${trailerPlaying ? ' visible' : ''}${focusClass('watch')}`}
+                className={`gd-watch action-word${trailerPlaying ? ' visible' : ''}${focusClass('watch')}`}
                 onClick={startWatching}
                 tabIndex={trailerPlaying ? 0 : -1}
                 aria-hidden={!trailerPlaying}
               >
                 <span className="gd-watch-icon" aria-hidden="true">
-                  ▶
+                  <PlayIcon />
                 </span>
                 Voir l'extrait
               </button>
             )}
             <button
-              className={`gd-switch${trailerVolume.enabled ? ' on' : ''}${focusClass('trailerSwitch')}`}
+              className={`gd-switch action-word${trailerVolume.enabled ? ' on' : ''}${focusClass('trailerSwitch')}`}
               role="switch"
               aria-checked={trailerVolume.enabled === true}
               onClick={() => trailerVolume.setEnabled(!trailerVolume.enabled)}
@@ -586,7 +602,7 @@ const GameDetails = forwardRef<HTMLDivElement, Props>(function GameDetails(
               </span>
               Bande-annonce
             </button>
-          </div>
+          </ActionRow>
         )}
 
         {/* Avis des joueurs, joueurs en ligne, âge : de la page Steam du jeu (aussi pour un jeu Epic qui y est) ;

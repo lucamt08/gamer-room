@@ -11,6 +11,8 @@
 import { useLayoutEffect, useState, type MouseEvent } from 'react'
 import type { Game } from '@shared/types'
 import { stageRect } from '../shelf3d/stageRect'
+import ActionRow from './ActionRow'
+import PlayButton from './PlayButton'
 import './launchStage.css'
 
 /** Une info du jeu (« Temps de jeu » : « 12 h 30 »). */
@@ -25,13 +27,13 @@ export type StageButton = (typeof STAGE_BUTTONS)[number]
 
 interface Props {
   game: Game
-  /** D'où vient le jeu : « Steam », « Epic Games », « Jeu local (sans launcher) »… */
+  /** D'où vient le jeu : « Steam », « Epic Games », « Jeu local »… */
   origin: string
-  /** Classe de couleur de l'étiquette du launcher (comme sous le jeu : `origin-steam`…). */
-  originClass: string
   facts: GameFact[]
-  /** « Jouer », « Installer », « Installation… 42 % », ou « Reprendre le jeu » (partie en cours). */
+  /** « Jouer », « Installer », « Installation 42 % », ou « Reprendre le jeu » (partie en cours). */
   playLabel: string
+  /** Téléchargement en cours (0 à 100). */
+  progress?: number
   /** Ce jeu est en cours de partie (hub rouvert par le bouton Xbox / PS) : « Partie en cours » au lieu de « Prêt à jouer ». */
   playing: boolean
   /** Bouton choisi (numéro dans STAGE_BUTTONS). */
@@ -54,9 +56,9 @@ function gapAfterCard(): number {
 export default function LaunchStage({
   game,
   origin,
-  originClass,
   facts,
   playLabel,
+  progress,
   playing,
   focus,
   leaving,
@@ -79,6 +81,7 @@ export default function LaunchStage({
   }
   const buttonClass = (index: number, base: string): string => `${base}${focus === index ? ' is-focus' : ''}`
   const notInstalled = game.installed === false
+  const state = playing ? 'Partie en cours' : !notInstalled ? 'Prêt à jouer' : progress !== undefined ? 'Installation en cours' : 'À installer'
 
   return (
     <div
@@ -88,11 +91,10 @@ export default function LaunchStage({
       <div className="launch-stage-backdrop" onClick={() => onChoose('back')} />
       <div className="launch-stage-panel" style={place ? { left: place.left, top: place.top } : undefined}>
         <div className="launch-stage-eyebrow">
-          <span className={`origin-tag ${originClass}`}>{origin}</span>
-          <span className="launch-stage-ready">{notInstalled ? 'À installer' : playing ? 'Partie en cours' : 'Prêt à jouer'}</span>
+          <span className="origin-tag">{origin}</span>
+          <span className="launch-stage-ready">{state}</span>
         </div>
         <h2 className="launch-stage-title">{game.name}</h2>
-        <div className="launch-stage-rule" />
         <dl className="launch-stage-facts">
           {facts.map((fact) => (
             <div key={fact.label} className="launch-stage-fact">
@@ -101,20 +103,22 @@ export default function LaunchStage({
             </div>
           ))}
         </dl>
-        <div className="launch-stage-actions">
-          <button className={buttonClass(0, 'play-btn launch-stage-play')} onMouseMove={hoverFocus(0)} onClick={() => onChoose('play')}>
-            <span className="play-btn-icon" aria-hidden="true">
-              {notInstalled ? '⬇' : '▶'}
-            </span>
-            {playLabel}
-          </button>
-          <button className={buttonClass(1, 'launch-stage-btn')} onMouseMove={hoverFocus(1)} onClick={() => onChoose('details')}>
+        <ActionRow className="launch-stage-actions" active={focus}>
+          <PlayButton
+            className={buttonClass(0, 'launch-stage-play')}
+            label={playLabel}
+            install={notInstalled && !playing}
+            progress={notInstalled && !playing ? progress : undefined}
+            onMouseMove={hoverFocus(0)}
+            onClick={() => onChoose('play')}
+          />
+          <button className={buttonClass(1, 'action-word')} onMouseMove={hoverFocus(1)} onClick={() => onChoose('details')}>
             Infos
           </button>
-          <button className={buttonClass(2, 'launch-stage-btn')} onMouseMove={hoverFocus(2)} onClick={() => onChoose('back')}>
+          <button className={buttonClass(2, 'action-word')} onMouseMove={hoverFocus(2)} onClick={() => onChoose('back')}>
             Retour
           </button>
-        </div>
+        </ActionRow>
       </div>
     </div>
   )
