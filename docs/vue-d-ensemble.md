@@ -75,6 +75,7 @@ Le même code React affiche plusieurs fenêtres différentes :
 | --- | --- | --- |
 | **Hub** | L'étagère de jeux, plein écran | [hub.ts](../src/main/hub.ts), [App.tsx](../src/renderer/src/App.tsx) |
 | **Rideau** | Écran qui couvre tout pendant les passages hub ↔ jeu | [curtain.ts](../src/main/curtain.ts), [CurtainApp.tsx](../src/renderer/src/components/CurtainApp.tsx) |
+| **Voile du plein écran** | Fenêtre transparente (page à part, sans React) : le hub qui grandit ou rétrécit (F11) | [hubZoom.ts](../src/main/hubZoom.ts), [zoom.ts](../src/renderer/src/hubZoom/zoom.ts) |
 | **Menu en jeu** | Le menu sur le côté (appui long sur le bouton Xbox / PS) | [gameOverlay.ts](../src/main/gameOverlay.ts) |
 
 ## Où est quoi dans le code

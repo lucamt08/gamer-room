@@ -40,6 +40,7 @@ import './theme/in-panel.css'
 import { introStarted } from './intro/introBoot'
 import { startVoiceEngine } from './voice/voiceEngine'
 import { startClipRecorder } from './clips/clipRecorder'
+import { answerHubSizeRequests } from './hubZoom/hubResized'
 
 watchMorphTriggers()
 // En développement : signale dans la console tout verre qui ne peut pas flouter (voir theme/glassGuard.ts)
@@ -68,6 +69,8 @@ const isClips = window.location.hash === '#clips'
 if (isClips) startClipRecorder()
 
 const isHub = !isOverlay && !isCurtain && !isPanelMask && !isToast && !isVoice && !isClips && !isPanelKeyboard
+// Le hub passe en plein écran (F11) : il prévient quand il est redessiné en grand (main/hubZoom.ts)
+if (isHub) answerHubSizeRequests()
 
 /** Les styles du hub affichés par AppConsole.tsx (les autres valeurs, ou une valeur inconnue : App.tsx). */
 const CONSOLE_STYLES: readonly HubVariant[] = ['console', 'cinema', 'pop']

@@ -22,6 +22,8 @@ export default function ActionRow({ children, active, className }: Props) {
   const line = useRef<HTMLElement>(null)
   /** Hauteur du trait, la dernière fois (px) : les boutons peuvent être sur deux lignes (la fiche). */
   const lastTop = useRef(0)
+  /** Taille de la fenêtre au dernier placement. */
+  const lastSize = useRef('')
   /** Le bouton sous la souris, ou atteint avec Tab. */
   const [pointed, setPointed] = useState<number | null>(null)
   const padUi = useInputMode() === 'pad'
@@ -53,16 +55,20 @@ export default function ActionRow({ children, active, className }: Props) {
       // Il était effacé, ou il change de ligne (la fiche : « Jouer » → « Modifier », dessous) : il se pose directement à sa
       // place et s'y trace. S'il y glissait, il traverserait les autres boutons et barrerait leurs mots.
       const appears = !trait.classList.contains('is-on')
-      const jumps = appears || Math.abs(top - lastTop.current) > 2
+      // La fenêtre a changé de taille (plein écran) : il suit son mot tout de suite, sans rejouer son apparition.
+      const size = `${window.innerWidth}x${window.innerHeight}`
+      const resized = !appears && size !== lastSize.current
+      const jumps = !resized && (appears || Math.abs(top - lastTop.current) > 2)
       lastTop.current = top
-      if (jumps) trait.style.transition = 'none'
+      lastSize.current = size
+      if (jumps || resized) trait.style.transition = 'none'
       trait.style.width = `${button.offsetWidth}px`
       trait.style.translate = `${button.offsetLeft}px ${top}px`
       trait.classList.add('is-on')
-      if (jumps) {
+      if (jumps || resized) {
         void trait.offsetWidth
         trait.style.transition = ''
-        if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        if (jumps && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
           trait.animate([{ scale: '0 1', opacity: 0 }, { scale: '1 1', opacity: 1 }], { duration: 380, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' })
         }
       }

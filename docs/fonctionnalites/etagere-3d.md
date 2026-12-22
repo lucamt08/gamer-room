@@ -108,6 +108,13 @@ Le pourquoi de ce choix : [décision 0026](../decisions/0026-etagere-et-lave-lie
 
 ## Pièges et choses à savoir
 
+- **Fenêtre qui change de taille : jamais toutes les cartes d'un coup.** Le dessin d'une carte dépend un peu de la taille
+  de la fenêtre (bord en verre, badges). Avant, les 240 cartes d'Isaac étaient refaites et envoyées ensemble à la carte
+  graphique : hub bloqué plusieurs secondes en passant en plein écran. Maintenant (`refreshFronts`) : les cartes qu'on
+  voit d'abord, **une par image**, chacune attendant que la carte graphique ait fini la précédente (`hurryUp`,
+  `gpuFree`) ; les autres ensuite, quand l'appli n'a rien à faire. En attendant, l'ancien dessin reste très présentable.
+- **Changer la taille du canvas l'efface** : l'étagère se redessine tout de suite après (`redrawNow`), sinon les cartes
+  disparaissaient un instant.
 - **La photo de la lave est lue sans attendre la carte graphique** (`readLight` / `collectLight` dans
   `LavaRenderer.ts`) : on la demande, on la récupère une ou deux images plus tard. La lire tout de suite
   bloquerait le processeur à chaque fois (à-coups dans le défilement).

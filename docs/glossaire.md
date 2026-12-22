@@ -286,6 +286,10 @@ Une fenêtre plein écran, au-dessus de tout, qui couvre l'écran pendant les pa
 Elle cache tout ce qui se passe derrière (launchers qui s'ouvrent, fenêtres qui clignotent) et affiche l'écran de
 chargement. *Code : [curtain.ts](../src/main/curtain.ts)*
 
+### Voile (du plein écran)
+Une fenêtre transparente posée un instant sur tout l'écran quand le hub passe en plein écran, ou en fenêtre. Elle montre
+une photo du hub qui grandit pendant que le vrai change de taille dessous. *Code : [hubZoom.ts](../src/main/hubZoom.ts)*
+
 ### Bouclier
 Le rideau en mode « toujours au-dessus » pendant un lancement : les launchers s'ouvrent derrière lui au lieu de
 passer devant.
