@@ -348,6 +348,9 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   Changer `index.js` : `node server/jaquettes/verifier.mjs`, puis `npx wrangler deploy` (compte Cloudflare d'Isaac, depuis
   l'onglet Terminal) : rien ne change pour les joueurs avant. Après un import, 4 jaquettes à la fois
   (`COVER_SEARCHES_AT_ONCE`), pas plus : limite du serveur, 300 demandes par minute et par adresse.
+- **Infos des jeux Steam** (`steamAppInfo.ts`, `detection-des-jeux-du-pc.md`) : deux rangements à lire, le dossier
+  `appcache\appinfo\` (256 fichiers, depuis décembre 2026) et l'ancien `appinfo.vdf` ; garder les deux. Un fichier
+  illisible ne vide jamais la liste (on garde ce qu'on savait). Ces fichiers : lecture seule.
 - **Fiches de jeux** : recherche Steam (`storesearch`) seulement avec un pays (`cc`), nom identique seulement
   (`gameKey`). Wikidata : noms souvent en langue `mul`, numéro Steam (P1733) pas fiable. Garder l'adresse du projet
   dans le User-Agent (`httpJson.ts`) : Wikipédia limite très fort sans.
