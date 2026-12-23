@@ -50,7 +50,8 @@ src/main/          Processus principal (Node). Un fichier = une responsabilité.
   steam*.ts          Steam : bibliothèque, temps de jeu, succès, installations, fiches
   news/              Menu « Nouveautés » : promos Steam, jeux gratuits Epic, sorties, actus (+ lecteur d'articles)
   shop/              Menu « Magasin » : jeux à acheter, fiche d'un jeu et ses prix (Steam, GOG, DLCompare, Instant
-                     Gaming, CheapShark) ; gameFilter.ts : les jeux qu'on ne propose pas (Magasin et Nouveautés)
+                     Gaming, CheapShark) ; gameFilter.ts : les jeux qu'on ne propose pas (Magasin et Nouveautés) ;
+                     shopMore.ts : la suite des listes ; steamLists.ts : les listes de Steam et les genres
   pcGames/           « + Jeux de ce PC » : un fichier par launcher (Epic, Battle.net, Riot, GOG) + détection générale
   social/            « Partie vocale » : identité, amis (code à 6 chiffres : inviteCode.ts), messages par Nostr, parties à
                      plusieurs (party.ts), fenêtre cachée de la voix (WebRTC), notification en jeu (partyToast.ts)
@@ -64,7 +65,7 @@ src/main/          Processus principal (Node). Un fichier = une responsabilité.
   clips/             Clips des 30 dernières secondes d'une partie : fenêtre cachée qui filme (clipWindow.ts), chef
                      d'orchestre (clips.ts), fichiers rangés sur le PC (clipStore.ts)
 src/preload/       contextBridge → window.api (fonctions IPC explicites uniquement)
-src/renderer/      Interface React : App.tsx, components/, input/ (clavier + manette), shelf3d/ (étagère three.js), floors/ (le hub en croix : étages sous le carrousel, bandeau en haut), pages/ (Carnet ← Jeux → Magasin : pages en plein écran, aux gâchettes), firstRun/ (premier démarrage), carnet/ (le carnet, son fil, les clips), clips/ (l'enregistreur de la fenêtre cachée), lava/ (fond animé au choix : lampe à lave, bulles, ondes, encre, aurore, cosmos, lucioles, pénombre), theme/ (palettes)
+src/renderer/      Interface React : App.tsx, components/, input/ (clavier + manette), shelf3d/ (étagère three.js), floors/ (le hub en croix : étages sous le carrousel, bandeau en haut), pages/ (Carnet ← Jeux → Magasin : pages en plein écran, aux gâchettes), firstRun/ (premier démarrage), carnet/ (le carnet, son fil, les clips), clips/ (l'enregistreur de la fenêtre cachée), lava/ (fond animé au choix : lampe à lave, bulles, ondes, encre, aurore, cosmos, lucioles, pénombre), theme/ (couleurs, DA)
 src/shared/        Types et règles communs au main et à l'interface (types.ts, ipc.ts, launch.ts, libraries.ts… ; i18n/ : langues)
 server/jaquettes/  Serveur des jaquettes (Worker Cloudflare, PAS dans l'installateur : mis en ligne à part,
                    docs/fonctionnalites/serveur-des-jaquettes.md) ; son adresse : shared/artServer.ts
@@ -92,25 +93,31 @@ exposition dans `preload/index.ts` → utilisation via `window.api.xxx()`.
 - Sécurité Electron : `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`. Ne jamais exposer
   `ipcRenderer` ou Node directement à l'interface.
 - Tout nouveau code Win32 va dans `windowManager.ts`.
-- **Légendes des contrôles** : toujours `ControlHints` (ou `ControlKey` dans un bouton) avec les deux versions,
-  manette (`pad`, icône `PadGlyph`) et clavier (`keys`) ; seule celle de l'appareil utilisé s'affiche
-  (`inputMode.ts`). Jamais de « A », « B », « Croix » écrits en texte. À la manette, le hub est une croix
+- **Légendes des contrôles** : seulement à la manette (`ControlHints` : `pad`, icône `PadGlyph` ; `keys` note la touche
+  sans l'afficher). À la souris et au clavier, AUCUNE touche écrite, sauf là où on resterait bloqué (`ControlKey` :
+  Échap dans le panneau d'un launcher, Entrée pour « Afficher le launcher ») et dans les Paramètres
+  (`docs/decisions/0058-…`). Jamais de « A », « B », « Croix » écrits en texte. À la manette, le hub est une croix
   (`floors/`) : bandeau en haut (stick vers le haut), étages en bas (stick vers le bas ou bouton Menu ☰),
   `docs/decisions/0032-…` et `0035-…` ; plus trois pages côte à côte (`pages/` : Carnet ← Jeux → Magasin, gâchettes
   LT / RT, `docs/decisions/0043-…`).
-- **Couleurs** : jamais en dur. Elles viennent de la palette (`shared/palettes.ts`) via `var(--accent)`,
-  `rgba(var(--accent-rgb), …)`, `rgba(var(--glass-rgb), …)`. Fenêtre ou menu = verre (`.glass`), animée par `morph.ts`
+- **Couleurs** : jamais en dur. Deux réglages séparés (`shared/palettes.ts`, `docs/decisions/0060-…`) : boutons
+  (`buttonColor` : « Normal » ou une teinte) et fond animé (`backgroundColor` : « Couleurs du jeu » ou un fond fixe) ; ne
+  jamais changer un `id`. Dans les styles : `var(--accent)`, `rgba(var(--accent-rgb), …)`, `rgba(var(--glass-rgb), …)`.
+  Un bouton a un RÔLE (jouer, prix, note, ami…) : un élément coloré qui ne sert pas à se repérer s'ajoute à la liste de
+  son rôle dans `theme/roles.css` (chargé en dernier), sinon il est blanc avec « Normal ». Texte posé SUR une couleur :
+  `var(--on-accent)`. Toujours vérifier avec « Normal ». Fenêtre ou menu = verre (`.glass`), animée par `morph.ts`
   (déjà fait par `Modal.tsx`) : elle monte du bas dans la DA principale, naît de son bouton dans les DA de test
   (`docs/decisions/0036-…`). Détails : `docs/fonctionnalites/apparence.md`.
 - **Tout suit la DA choisie** (`theme/look.ts` : classes `da-…` sur `<html>` de TOUTES les fenêtres de l'appli,
   menu en jeu, masque du panneau et notifications compris). Un nouvel élément d'interface a son allure Cinéma et Pop :
   fenêtres dans `theme/da-windows.css`, le reste dans `theme/da-surfaces.css` ; et celle de la DA principale (choisie
   dans la maquette `maquettes/da-originale/`) dans `theme/da-classic.css`, versions au choix en classes `dav-…`. Dessiné par le main
-  (`highlight.ts`) : lire `homeStyle` et `palette` dans les réglages. `docs/fonctionnalites/da-cinema-et-pop.md`.
+  (`highlight.ts`) : lire `homeStyle` et `buttonColor` (par `paletteOf`) dans les réglages. `docs/fonctionnalites/da-cinema-et-pop.md`.
 - **Boutons de la DA principale** : un mot sans boîte et UN trait de la palette sous celui qui est choisi (`ActionRow.tsx`,
   `PlayButton.tsx`, `theme/action-row.css` ; pages : `theme/action-words.css`). Sous le jeu : « Jouer » seulement. Jamais
   de ligne grise, sauf la jauge d'un téléchargement. Une LIGNE dans un panneau s'allume sur place, ne grossit JAMAIS
-  (`theme/in-panel.css`). `docs/decisions/0055-…`.
+  (`theme/in-panel.css`). `docs/decisions/0055-…`. Une rangée d'onglets : `WordTabs` (`components/wordTabs/`), jamais deux
+  mots l'un sur l'autre (un mot n'arrive que quand sa place est libre), `docs/decisions/0058-…`.
 - **Toujours une solution générale** : l'appli tourne sur d'autres PC (dossiers différents). Ne jamais coder un chemin
   en dur : lire où sont les choses dans les fichiers / le registre du launcher, comme les modules de `pcGames/`.
 - Le hub couvre TOUT l'écran, tout le temps. Son plein écran est « fait maison » (`setHubFullscreen` / `isHubFullscreen`,
@@ -378,6 +385,11 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   Jeux sexuels, trolls ou politiques (`gameFilter.ts`, `docs/decisions/0056-…`) : toute NOUVELLE liste de jeux passe par
   lui (`toListedGame` pour une liste, `toNewsGame` pour une recherche, `isUnwantedName` sans mots-clés). Jamais se fier
   à la seule étiquette « pour adultes » de Steam (cochée par le créateur du jeu) ; un jeu gênant de plus = `HIDDEN_NAMES`.
+  Page de la DA principale (`docs/decisions/0057-…`) : la molette ne fait que DÉFILER, seul « Tout voir » (Y) transforme la
+  page. Tout est placé par `shopStage.ts`, image par image : jamais une carte déplacée en CSS ni recréée par React. Ce qui
+  charge a déjà sa place dessinée, UNE lumière la dévoile (`shopLight.ts` : mêmes durées que `shopLoading.css`). Carte gardée
+  par React : son image ne se recharge pas, `onload` ne revient jamais (regarder `complete`). Nouvelle liste avec une suite =
+  `SOURCES` (`shopMore.ts`). Icône de manette : `useInputMode()`, pas `.pad-mode` (il reste au clavier).
 - **Bande-annonce** (`TrailerBackground.tsx`, `panneau-de-details.md`) : `video.volume` TOUJOURS borné entre 0 et 1
   (sinon erreur → toute l'interface effacée, écran noir). L'heure de `requestAnimationFrame` peut précéder `performance.now()`.
 - **Changement de taille du hub** (`hub-et-barre-des-taches.md`, `etagere-3d.md`) : JAMAIS redessiner toutes les cartes
@@ -388,9 +400,9 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   WebGL (`shelf3d/`). `cover://` (`covers.ts`) envoie `Access-Control-Allow-Origin` (textures). `force_high_performance_gpu`
   (`index.ts`) choisit la carte graphique la plus puissante. Ressort du carrousel : raideur plafonnée
   (`MAX_SPRING_SPEED`), et dans le mur il ne défile pas (sinon position `NaN` → plus aucune boîte, `mur-de-jaquettes.md`).
-  Étagère et lave se parlent par `lava/lavaLink.ts` (`docs/decisions/0026-…`) : petite photo de la lave pour
-  éclairer les cartes (`cardLight.ts`), lue SANS attendre la carte graphique (jamais de lecture directe : à-coups) ;
-  lueur du jeu choisi faite par la lave ; en fond « Fixe », prévenir la lave (`notifyLava`) quand la lueur change.
+  Lueur, ombre et trait clair (`shelf3d/cardAura.ts`, `docs/decisions/0059-…`) : SEULEMENT la carte choisie, à la couleur
+  de SA jaquette, jamais celle du fond derrière elle ni une couleur de la palette ; éteinte pendant un lancement.
+  `FOCUS_SCALE` = `--focus-scale`. Étagère et lave ne partagent plus que l'horloge (`lava/lavaLink.ts`).
   Lumière volontairement DOUCE (plus forte = « discothèque ») ; plus de grain par-dessus l'écran (retiré par Isaac) ;
   pas de lave DEVANT les cartes (essayée, refusée par Isaac).
 - **Fenêtres qui naissent de leur bouton ou montent du bas** (`morph.ts`, `apparence.md`) : les fenêtres ouvertes = une LISTE, jamais un
@@ -455,8 +467,8 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   (deux logos). Tout ce qui referme la fiche rend la boîte (`release`). Infos ouvre la fiche PAR-DESSUS
   l'avant-lancement ; B y ramène.
 - **Fond animé de la DA principale** (`lava/backgroundStyles.ts`, liste : `shared/backgrounds.ts`,
-  `docs/decisions/0031-…`) : un fond = seulement un dessin (shader) ; couleurs, lancement, lueur et étagère restent
-  dans `LavaRenderer.ts`, communs à tous. Un nouveau dessin DOIT envahir l'écran quand `E` monte et finir au noir
+  `docs/decisions/0031-…`) : un fond = seulement un dessin (shader) ; couleurs (`lavaColors.ts`) et lancement
+  (`LavaRenderer.ts`) sont communs à tous. Un nouveau dessin DOIT envahir l'écran quand `E` monte et finir au noir
   absolu quand `D` vaut 1 (`finish()` de `shaderCommon.ts`). Jamais de variable `flat` dans un shader (mot réservé :
   plus rien ne se dessine). Dans le code, « lave » = le fond animé, quel qu'il soit. La DA d'origine est la DA
   principale ; les trois autres sont secondaires, mais tout changement doit continuer d'y marcher.
