@@ -2837,58 +2837,16 @@ html.overlay-window body {
 
 /* ---------- Bibliothèques (onglets au-dessus de l'étagère, voir shared/libraries.ts) ---------- */
 
-/* Les onglets : « Tous les jeux · Joués récemment · Steam… » centrés sous la barre du haut */
-/* (posés sur une pilule de verre sombre : sans elle, ils disparaissaient dans les couleurs claires de la lave) */
+/* Leur allure est dans components/wordTabs/wordTabs.css (le même dessin que « Jouer ») ; ici, seulement leur place. Leur
+   hauteur ne change jamais : le carrousel se pose dessous (Shelf.tsx, topInset). */
 .library-tabs {
-  position: relative;
   z-index: 5;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  flex-wrap: wrap;
-  align-self: center;
-  max-width: calc(100% - 64px);
+  flex: none;
   margin-bottom: 4px;
-  padding: 5px;
-  border-radius: 999px;
-  background: rgba(var(--glass-rgb), 0.5);
-  backdrop-filter: blur(18px) saturate(1.3);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: var(--glass-edge), 0 10px 30px rgba(0, 0, 0, 0.25);
 }
-
-.library-tab {
-  padding: 6px 14px;
-  border: none;
-  border-radius: 999px;
-  background: transparent;
-  color: #fff;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0.5px;
-  cursor: pointer;
-  transition:
-    background 0.2s,
-    color 0.2s;
-}
-
-.library-tab:hover {
-  color: var(--text);
-  background: rgba(255, 255, 255, 0.06);
-}
-
-.library-tab-active,
-.library-tab-active:hover {
-  background: #fff;
-  color: #000;
-}
-
-.library-tab-count {
-  margin-left: 6px;
-  font-weight: 400;
-  opacity: 0.6;
+/* Mur de jaquettes : elles passent derrière les mots, qui doivent donc être plus clairs */
+.app.grid-open .library-tab:not(.is-active, [data-over]) {
+  color: color-mix(in srgb, var(--text) 88%, transparent);
 }
 
 /* Paramètres → Bibliothèques : une ligne par bibliothèque, case à cocher + flèches ↑ ↓ */
@@ -4376,7 +4334,7 @@ html.window-open .topbar {
    Légendes des contrôles (ControlHints.tsx, PadGlyph.tsx)
    ========================================================================== */
 
-/* Icône de manette ou de souris : elle prend la couleur du texte. Les petits traits « découpés » dans les boutons
+/* Icône de manette : elle prend la couleur du texte. Les petits traits « découpés » dans les boutons
    ronds (☰ du bouton Menu…) prennent la couleur du verre derrière. */
 .pad-glyph {
   display: block;
@@ -4385,7 +4343,7 @@ html.window-open .topbar {
   overflow: visible;
 }
 
-/* Une touche du clavier dans une légende : petite touche claire, plus épaisse en bas (comme une vraie touche) */
+/* Une touche du clavier dans un bouton (ControlKey) : petite touche claire, plus épaisse en bas (comme une vraie touche) */
 .key-cap {
   display: inline-grid;
   place-items: center;
@@ -4453,18 +4411,6 @@ html.window-open .topbar {
 .control-hints-corner .control-hint {
   gap: 5px;
 }
-/* Les touches : juste un contour fin, sans fond */
-.control-hints-corner .key-cap {
-  min-width: 18px;
-  height: 17px;
-  padding: 0 4px;
-  border-radius: 4px;
-  border-width: 1px;
-  border-color: rgba(255, 255, 255, 0.45);
-  background: rgba(0, 0, 0, 0.18);
-  font-size: 10px;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
-}
 
 /* Dans une fenêtre (Rechercher, clavier virtuel…) : à sa place, centrée */
 .control-hints-inline {
@@ -4481,27 +4427,6 @@ html.window-open .topbar {
 
 .control-hint-label {
   opacity: 1;
-}
-
-/* « Échap / clic » : petit séparateur entre deux touches au choix */
-.control-hint-or {
-  margin: 0 -3px;
-  opacity: 0.45;
-}
-
-/* Onglets des bibliothèques : la touche / le bouton qui y mène, de chaque côté */
-.library-tabs-key {
-  --glyph-cut: rgb(var(--glass-rgb));
-  display: flex;
-  align-items: center;
-  padding: 0 6px;
-  opacity: 0.9;
-}
-.library-tabs-key kbd {
-  background: rgba(255, 255, 255, 0.13);
-  border-color: rgba(255, 255, 255, 0.24);
-  font-family: inherit;
-  font-size: 10px;
 }
 
 /* À la manette, les boutons de la barre du haut s'effacent (tout est dans les étages du hub, floors/) */
@@ -5061,7 +4986,8 @@ html.window-open .topbar {
   gap: 6px;
   line-height: 1.35;
 }
-.party-toast .control-hints {
+.party-toast .control-hints,
+.party-toast-how {
   justify-content: flex-start;
   font-size: 12px;
   color: var(--muted);

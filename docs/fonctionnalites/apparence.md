@@ -92,11 +92,11 @@ lave en 3D**, des fenêtres et des menus en **verre** à travers lesquels on voi
     « GAMER / ROOM » sur deux lignes ;
   - la **barre du haut** discrète : ☰ seul (sans le mot « Menu »), le nombre de jeux caché, l'**horloge** à droite ;
   - les **boutons en texte seul** (sans boîte), avec un trait de la couleur de la palette sous celui qui est choisi
-    (voir [Les boutons sans boîte](#les-boutons-sans-boite)) ; les onglets des bibliothèques aussi, celui affiché
-    souligné ;
+    (voir [Les boutons sans boîte](#les-boutons-sans-boite)) ; les onglets des bibliothèques aussi, avec un trait qui
+    glisse sous celui affiché (voir [Bibliothèques](./bibliotheques.md)) ;
   - à la manette, un élément choisi posé sur le fond **grandit** un peu (au lieu d'un anneau) ; une **ligne** dans une
     fenêtre ou un tiroir s'allume sur place, sans grandir ;
-  - les **légendes des touches** petites et pâles ;
+  - les **légendes de la manette** petites et pâles ; à la souris et au clavier, aucune touche écrite ;
   - les **fenêtres** : une flèche « retour » à gauche, le titre au milieu, les rubriques en **colonne** à gauche
     (celle ouverte éclairée de la palette), une ligne par réglage (voir [Paramètres](./parametres.md)) ; les cases à
     cocher deviennent des **interrupteurs en relief**, les curseurs se remplissent de la couleur de la palette.
@@ -302,6 +302,8 @@ il n'y a que « Jouer ». Pourquoi : [décision 0055](../decisions/0055-boutons-
 | [in-panel.css](../../src/renderer/src/theme/in-panel.css) | L'élément choisi **dans un panneau** (tiroir, liste, onglets), dans les quatre DA : il s'allume sur place, son cadre est dessiné à l'intérieur de lui |
 
 Un nouveau bouton d'action : le mettre dans un `ActionRow` (et `PlayButton` pour « Jouer »), pas de nouveau style.
+Une rangée d'**onglets** (choisir ce qu'on regarde) : [WordTabs.tsx](../../src/renderer/src/components/wordTabs/WordTabs.tsx), le même dessin, expliqué dans
+[Bibliothèques](./bibliotheques.md).
 
 ## Pièges et choses à savoir
 

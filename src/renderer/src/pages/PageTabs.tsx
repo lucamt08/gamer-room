@@ -1,6 +1,6 @@
 // Les onglets des pages du hub, dans la barre du haut : « Carnet · Jeux · Magasin » (hubPages.ts).
-// De chaque côté, le contrôle qui mène à la page voisine : à la manette la gâchette allumée (LT / RT), au clavier
-// la touche (Ctrl+← / Ctrl+→). Il s'efface au bout de la rangée (plus de page de ce côté). Un clic sur un nom y va.
+// À la manette, de chaque côté, la gâchette qui mène à la page voisine (LT / RT) ; elle s'efface au bout de la rangée (plus
+// de page de ce côté). Au clavier : Ctrl+← / Ctrl+→, jamais écrit à l'écran. Un clic sur un nom y va.
 // « Carnet » porte un point de la couleur de la palette quand il y a du nouveau dans le fil depuis notre dernière
 // visite (un ami a noté un jeu, publié un clip, aimé un de nos avis) : c'est ce qui donne envie d'y repasser.
 import PadGlyph from '../components/PadGlyph'
@@ -11,7 +11,7 @@ import './pages.css'
 
 interface Props {
   page: HubPageId
-  /** On joue à la manette : les gâchettes plutôt que les touches. */
+  /** On joue à la manette : montrer les gâchettes. */
   padUi: boolean
   onPick: (page: HubPageId) => void
 }
@@ -22,11 +22,11 @@ export default function PageTabs({ page, padUi, onPick }: Props) {
   const carnetNews = !!carnet && page !== 'carnet' && freshCount(carnet) > 0
   const side = (step: -1 | 1) => (
     <span className={`page-tabs-key${neighbourPage(page, step) ? '' : ' is-off'}`} aria-hidden="true">
-      {padUi ? <PadGlyph name={step < 0 ? 'lt' : 'rt'} size={18} /> : <kbd>{step < 0 ? 'Ctrl ←' : 'Ctrl →'}</kbd>}
+      <PadGlyph name={step < 0 ? 'lt' : 'rt'} size={18} />
     </span>
   )
   return (
-    <nav className="page-tabs" aria-label="Pages">
+    <nav className={`page-tabs${padUi ? ' page-tabs-pad' : ''}`} aria-label="Pages">
       {side(-1)}
       {HUB_PAGES.map((item) => (
         <button

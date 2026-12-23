@@ -1,6 +1,6 @@
 // Avec quoi joue-t-on en ce moment : la manette, ou le clavier / la souris ?
-// Les légendes des contrôles (components/ControlHints.tsx) n'affichent QUE les contrôles de cet appareil, et le
-// hub cache les boutons faits pour la souris quand on est à la manette (App.tsx).
+// Les légendes des contrôles (components/ControlHints.tsx) ne se montrent qu'à la manette, et le hub cache les
+// boutons faits pour la souris quand on y est (App.tsx).
 //
 // Qui décide :
 //  - un bouton de manette → « pad » (via pointerVisibility.ts, qui cache aussi la flèche de la souris) ;

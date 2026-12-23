@@ -53,7 +53,7 @@ lancé par erreur.
 - **Jouer** : la boîte part de là où elle est vers l'écran de chargement (l'animation de lancement habituelle,
   [Le rideau](./rideau.md)). Un jeu pas installé : « Installer » ouvre la fenêtre du magasin et l'avant-lancement
   se referme.
-- La légende des contrôles (en bas à droite) montre Choisir, Valider, Infos, Retour.
+- À la manette, la légende des contrôles (en bas à droite) montre Choisir, Valider, Infos, Retour.
 
 ### Pendant une partie
 

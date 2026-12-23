@@ -4,12 +4,14 @@
 // côté s'ouvre alors directement sur la partie vocale), ou cliquer sur la carte.
 import { useEffect, useState } from 'react'
 import type { PartyToastContent } from '@shared/types'
+import { useInputMode } from '../input/inputMode'
 import ControlHints from './ControlHints'
 import { ICON_PARTY } from '../party/partyIcons'
 import { playInviteChime } from '../party/chime'
 
 export default function PartyToast() {
   const [content, setContent] = useState<PartyToastContent | null>(null)
+  const padUi = useInputMode() === 'pad'
   useEffect(
     () =>
       window.api.onPartyToast((next) => {
@@ -30,12 +32,12 @@ export default function PartyToast() {
       <span className="party-toast-icon">{ICON_PARTY}</span>
       <span className="party-toast-text">
         {content.text}
-        {content.kind === 'invite' && (
-          <ControlHints
-            placement="inline"
-            hints={[{ pad: 'guide', keys: ['clic'], label: 'Maintenir : répondre', keyLabel: 'Répondre' }]}
-          />
-        )}
+        {content.kind === 'invite' &&
+          (padUi ? (
+            <ControlHints placement="inline" hints={[{ pad: 'guide', label: 'Maintenir : répondre' }]} />
+          ) : (
+            <span className="party-toast-how">Clique ici pour répondre</span>
+          ))}
       </span>
     </button>
   )

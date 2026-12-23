@@ -43,9 +43,11 @@ carrousel) au milieu, le **Magasin** à droite. Une **gâchette** suffit pour gl
 | Revenir aux jeux | `Échap` (quand il n'y a plus rien à refermer), ou clic sur « Jeux » | B / Rond |
 | Monter dans le bandeau (Rechercher, Amis, Son…) | `↑` tout en haut de la page | Haut tout en haut de la page |
 
-- **Les onglets « Carnet · Jeux · Magasin »** sont dans la barre du haut, à côté du logo. La page où l'on est est
-  soulignée. De chaque côté, un petit dessin montre la gâchette (ou la touche) qui mène à la page voisine ; il
-  s'efface au bout de la rangée.
+- **Les onglets « Carnet · Jeux · Magasin »** sont dans la barre du haut, à côté du logo : de simples mots, la page où
+  l'on est en clair. Pas de trait dessous : il n'y en a qu'un en haut du hub, sous la
+  [bibliothèque](./bibliotheques.md) affichée ([décision 0058](../decisions/0058-haut-du-hub-en-quatre-mots.md)). À la
+  manette, de chaque côté, un petit dessin montre la gâchette qui mène à la page voisine ; il s'efface au bout de la
+  rangée. Il est posé dans la marge : rien ne se décale quand on prend la manette.
 - **On ne fait pas le tour** : sur le Magasin, RT ne fait rien (un petit son de refus). On sait toujours où l'on est.
 - **Toute la page des jeux glisse** (onglets des bibliothèques, carrousel, nom du jeu) pendant que la nouvelle page
   arrive de l'autre côté, d'un seul mouvement. Le fond animé, lui, ne bouge pas.

@@ -151,12 +151,6 @@ html.da-pop.bg-light .da-pop .control-hints-corner {
 html.da-pop.bg-light .da-pop .control-hints-corner .pad-glyph {
   filter: none;
 }
-html.da-pop.bg-light .da-pop .control-hints-corner .key-cap {
-  border-color: rgba(var(--glass-rgb), 0.5);
-  background: rgba(var(--glass-rgb), 0.06);
-  box-shadow: none;
-  color: var(--da-ink);
-}
 /* La page « Tous les jeux » : l'en-tête qui cache les jaquettes en défilant prend la couleur du fond */
 html.da-pop.bg-light .da-pop .library-page-head {
   background: linear-gradient(var(--da-background) 70%, transparent);

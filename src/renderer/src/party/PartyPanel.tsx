@@ -472,7 +472,7 @@ export default function PartyPanel({ state, games, actionRef, onExit }: Props) {
             {ICON_ERASE}
           </button>
         </div>
-        {hints([{ keys: ['0-9'], label: 'Taper' }])}
+        {hints()}
       </div>
     )
   }

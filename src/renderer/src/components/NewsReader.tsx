@@ -63,11 +63,11 @@ export default function NewsReader({ url, title, onClose }: Props) {
   return (
     <div className="news-reader">
       <div className="news-reader-bar">
-        <button className="btn btn-ghost" onClick={onClose} title="Revenir à la liste (Échap, B à la manette)">
+        <button className="btn btn-ghost" onClick={onClose} title="Revenir à la liste">
           ← Retour
         </button>
         {state.canGoBack && (
-          <button className="btn btn-ghost" onClick={() => void window.api.newsReaderBack()} title="Page précédente (Alt + ←)">
+          <button className="btn btn-ghost" onClick={() => void window.api.newsReaderBack()} title="Page précédente">
             Page précédente
           </button>
         )}
