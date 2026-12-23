@@ -351,6 +351,11 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
 - **Infos des jeux Steam** (`steamAppInfo.ts`, `detection-des-jeux-du-pc.md`) : deux rangements à lire, le dossier
   `appcache\appinfo\` (256 fichiers, depuis décembre 2026) et l'ancien `appinfo.vdf` ; garder les deux. Un fichier
   illisible ne vide jamais la liste (on garde ce qu'on savait). Ces fichiers : lecture seule.
+- **Trouver le bon jeu** (`autoCover`, `gameNames.ts`, `docs/fonctionnalites/jaquettes.md`) : un nom DEVINÉ (dossier, .exe)
+  n'est accepté que s'il est identique au jeu trouvé (`isIdenticalGame`), jamais « ressemblant » (« Desktop » → « Desktop
+  Dungeons ») ; jamais un dossier du joueur ni son nom de session ; nom d'un magasin ou écrit par le joueur : jamais
+  remplacé par un autre jeu. Faux jeux du robot : aucune jaquette (`GAMER_ROOM_NO_ART`), une vraie jaquette verte
+  trompait l'espion.
 - **Fiches de jeux** : recherche Steam (`storesearch`) seulement avec un pays (`cc`), nom identique seulement
   (`gameKey`). Wikidata : noms souvent en langue `mul`, numéro Steam (P1733) pas fiable. Garder l'adresse du projet
   dans le User-Agent (`httpJson.ts`) : Wikipédia limite très fort sans.
