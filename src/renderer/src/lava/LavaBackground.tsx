@@ -3,8 +3,7 @@
 // voisins, « lave » veut dire « le fond animé », quel qu'il soit.
 // Il réagit doucement à ce que fait le joueur :
 //  - le jeu choisi → le fond prend TOUTES les couleurs de sa jaquette (`gameColors` : coverPalette.ts), sauf si le
-//    joueur a choisi un fond fixe (Paramètres → Apparence → « Couleurs ») ; et le liquide s'éclaire à ses couleurs
-//    derrière sa carte (la « lueur » de l'étagère, faite par la lave elle-même : voir lavaLink.ts) ;
+//    joueur a choisi un fond fixe (Paramètres → Apparence → « Couleurs ») ;
 //  - on lance un jeu → la lave prend les couleurs de sa jaquette, s'illumine, accélère et grossit jusqu'à tout
 //    envahir, pendant le fondu au noir.
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -134,25 +133,7 @@ export default function LavaBackground({ active, motion, game, launching: launch
   useEffect(() => rendererRef.current?.setDisperse(disperse, disperseMs), [disperse, disperseMs])
   useEffect(() => rendererRef.current?.setEnergy(launching ? 1 : 0, instant), [launching, instant])
 
-  // Couleur de la lueur derrière la carte du jeu choisi (attend un peu : en défilant vite, on ne recalcule pas chaque
-  // jaquette). Elle suit le jeu même sur un fond fixe : c'est la lumière de sa jaquette, pas la couleur du fond.
   const coverFile = game?.coverFile
-  useEffect(() => {
-    if (!coverFile) {
-      rendererRef.current?.setHaloColor(null)
-      return
-    }
-    let cancelled = false
-    const timer = window.setTimeout(() => {
-      coverColor(coverFile).then((rgb) => {
-        if (!cancelled) rendererRef.current?.setHaloColor(rgb) // (voir lavaLink.ts)
-      })
-    }, 250)
-    return () => {
-      cancelled = true
-      clearTimeout(timer)
-    }
-  }, [coverFile])
 
   // Couleurs du jeu choisi (quand on s'arrête dessus) : le fond entier les prend, en glissant
   useEffect(() => {

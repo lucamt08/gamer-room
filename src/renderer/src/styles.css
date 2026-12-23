@@ -38,7 +38,7 @@
   --box-width: clamp(130px, 27vh, 380px); /* largeur d'une boîte : grande, elle s'adapte à la hauteur de la fenêtre */
   --box-height: calc(var(--box-width) * 1.5); /* format jaquette 600x900 */
   --box-depth: calc(var(--box-width) * 0.14); /* épaisseur du boîtier */
-  --focus-scale: 1.32; /* agrandissement de la boîte du centre */
+  --focus-scale: 1.36; /* agrandissement de la boîte du centre (comme FOCUS_SCALE dans shelf3d/ShelfScene.ts) */
   /* La police des textes. (Les alphabets que ces polices n'ont pas : theme/fonts-by-language.css) */
   --font-text: 'Outfit Variable', 'Segoe UI', system-ui, sans-serif;
   /* Place gardée autour d'une zone qui défile, pour le cadre de l'élément choisi (theme/in-panel.css) */
@@ -304,13 +304,8 @@ html.launching .app > :not(.lava-background):not(.shelf-scroll):not(.hub-backdro
   transition: --edge 0.5s;
 }
 
-/* Les cartes s'effacent doucement vers les bords de l'écran */
-/* (--edge : largeur du fondu ; 0 dans le mur de jaquettes, où toutes les colonnes doivent se voir) */
-.cf-light {
-  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 var(--edge), #000 calc(100% - var(--edge)), transparent 100%);
-  mask-image: linear-gradient(90deg, transparent 0%, #000 var(--edge), #000 calc(100% - var(--edge)), transparent 100%);
-}
-
+/* Les cartes s'effacent doucement vers les bords de l'écran (mask-image de .cf-canvas, plus bas).
+   --edge : largeur du fondu ; 0 dans le mur de jaquettes, où toutes les colonnes doivent se voir. */
 /* Largeur du fondu des bords, animable (déclarée comme un vrai pourcentage) */
 @property --edge {
   syntax: '<percentage>';
@@ -318,54 +313,14 @@ html.launching .app > :not(.lava-background):not(.shelf-scroll):not(.hub-backdro
   initial-value: 10%;
 }
 
-/* Mur de jaquettes (vue d'ensemble) : pas de fondu sur les bords, ni halo, ni sol */
+/* Mur de jaquettes (vue d'ensemble) : pas de fondu sur les bords */
 .cf-stage.cf-grid {
   --edge: 0%;
-}
-
-.cf-light {
-  transition: opacity 0.4s;
-}
-
-.cf-grid .cf-light {
-  opacity: 0;
 }
 
 /* Pendant qu'on fait glisser les jaquettes à la souris (voir input/useDragScroll.ts) */
 .cf-stage.dragging {
   cursor: grabbing !important; /* (plus fort que la main posée au survol par Shelf.tsx) */
-}
-
-/* Halo de lumière bleutée derrière le jeu du centre */
-.cf-light {
-  position: absolute;
-  left: 50%;
-  top: 0;
-  width: calc(var(--box-width) * 5);
-  height: var(--stage-height);
-  transform: translateX(-50%);
-  background: radial-gradient(ellipse at 50% 45%, rgba(var(--accent-rgb), 0.22), transparent 62%);
-  pointer-events: none;
-}
-
-/*
-  Petit flash de lumière à chaque cran (le halo est recréé à chaque changement de jeu, voir Shelf.tsx).
-  On anime l'opacité d'une copie plus lumineuse (et pas un `filter`) : la carte graphique s'en charge
-  seule, alors qu'un filtre animé était redessiné par le processeur à chaque image.
-*/
-.cf-light::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(ellipse at 50% 45%, rgba(var(--accent-rgb), 0.2), transparent 62%);
-  opacity: 0;
-  animation: light-pulse 0.5s ease-out;
-}
-
-@keyframes light-pulse {
-  from {
-    opacity: 1;
-  }
 }
 
 /* Les boîtes et leur reflet, dessinés en 3D par la carte graphique (voir shelf3d/ShelfScene.ts).
@@ -1199,7 +1154,7 @@ input[type='range']:focus-visible {
   animation: loading-float 3s ease-in-out infinite;
 }
 
-/* La carte du hub (image déjà arrondie, avec son cadre en verre) : ni fond, ni coins, ni reflet en plus */
+/* La carte du hub (image déjà arrondie) : ni fond, ni coins, ni reflet en plus */
 .loading-cover-card {
   overflow: visible;
   border-radius: 0;

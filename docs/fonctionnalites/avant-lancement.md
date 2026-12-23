@@ -101,7 +101,7 @@ moment où la copie laissait la place à la boîte 3D, ça se voyait (deux image
 - Où se pose la boîte : `STAGE_OFFSET` (à gauche du milieu de l'écran), `STAGE_LIFT` (de combien elle monte),
   `STAGE_SCALE` (de combien elle grandit), dans [launchLayout.ts](../../src/renderer/src/launchLayout.ts), à côté de
   la place de l'écran de chargement.
-- La lueur de la lave suit la boîte (sa place à l'écran est remesurée à chaque image pendant le mouvement).
+- La lueur est accrochée à la boîte (`cardAura.ts`) : elle bouge, grandit et tourne avec elle.
 - **Lancement depuis l'avant-lancement** : `setLaunching` part de la place décalée, puis la boîte va vers l'écran de
   chargement comme d'habitude. Si l'avant-lancement est rangé pendant que la boîte est là-bas (fin de la partie),
   `dropStage` ajoute son décalage au trajet du lancement : rien ne bouge à l'écran.
@@ -145,7 +145,8 @@ Pendant une partie, deux choses le mettent dans l'état `launch` (`openStageInGa
 - **Lueur coupée net** (vu le 16/12/2026) : la zone de l'étagère (`.shelf-scroll`) coupait tout ce qui dépasse. La
   boîte décalée est plus grande et plus haute : sa lueur et son reflet étaient coupés par un trait droit, en haut et
   en bas. La coupe se fait maintenant avec un `clip-path`, qui **s'ouvre en douceur** pendant l'avant-lancement.
-  Fermé, il coupe exactement comme avant (un `overflow` qui change se serait vu d'un coup).
+  Un `overflow` qui change se serait vu d'un coup. Fermé, il laisse 100 px en haut, sinon c'est la lueur du carrousel
+  au centre qui est coupée sous les onglets ([L'étagère 3D](./etagere-3d.md)).
 - **L'écran sourd** (vu par Isaac le 19/12/2026, avec Zelda) : après un jeu lancé par l'avant-lancement, un appui
   court sur le bouton PS ramenait le hub sur « Jouer / Infos / Retour »… qui ne répondait ni à la manette ni au
   clavier. L'état `launch` voulait dire « le jeu se lance, ne touche à rien », même une fois le hub revenu. Depuis,

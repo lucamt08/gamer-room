@@ -7,8 +7,7 @@
 //  - T : le temps (il accélère tout seul pendant un lancement) ;
 //  - E : l'énergie du lancement (0 → 1) : le fond doit s'illuminer et envahir l'écran ;
 //  - D : la dispersion (0 → 1) : tout doit partir vers les bords et finir au NOIR ABSOLU (docs/decisions/0015-…) ;
-//  - C0…C3 : les 4 couleurs de la palette (ou de la jaquette du jeu lancé), de la plus sombre à la plus claire ;
-//  - HP, HC, HA : où est la carte du jeu choisi, sa couleur et la force de la lueur à faire derrière elle.
+//  - C0…C3 : les 4 couleurs de la palette (ou de la jaquette du jeu lancé), de la plus sombre à la plus claire.
 
 /** Début d'un fond : les informations reçues + quelques outils. */
 export const SHADER_HEAD = /* glsl */ `#version 300 es
@@ -21,13 +20,7 @@ uniform float TA;    // force de la teinte du jeu choisi (0 = aucune)
 uniform vec3 C0, C1, C2, C3; // couleurs de la palette, de la plus sombre à la plus claire
 uniform vec3 BG, TINT;
 uniform vec3 LG;     // lueur d'ambiance de la palette
-uniform vec4 HP;     // carte du jeu choisi : centre (x, y) et demi-taille (z, w), dans le repère de l'écran (uv)
-uniform vec3 HC;     // couleur de sa jaquette
-uniform float HA;    // force de la lueur derrière elle (0 = aucune)
 out vec4 o;
-
-float HALO;      // part de « couleur de la jaquette » pour le pixel en cours (voir cardGlow)
-float CARD_DIST; // distance (au carré) à la carte du jeu choisi, en « tailles de carte »
 
 // Nombre au hasard (toujours le même pour la même entrée)
 float h(float n) { return fract(sin(n) * 43758.5453); }
@@ -36,20 +29,7 @@ float h(float n) { return fract(sin(n) * 43758.5453); }
 vec3 ramp(float heat) {
   float x = clamp(heat, 0.0, 1.0) * 3.0;
   vec3 c = x < 1.0 ? mix(C0, C1, x) : x < 2.0 ? mix(C1, C2, x - 1.0) : mix(C2, C3, x - 2.0);
-  c = mix(c, TINT, TA);
-  return mix(c, HC, HALO);   // près de la carte du jeu choisi : la couleur de la jaquette
-}
-
-// À appeler en premier : prépare la lueur du jeu choisi pour ce pixel (uv : 0 au centre, hauteur de l'écran = 2)
-void cardGlow(vec2 uv) {
-  vec2 toCard = (uv - HP.xy) / max(HP.zw, vec2(1e-3));
-  CARD_DIST = dot(toCard, toCard);
-  HALO = HA * 0.5 * exp(-CARD_DIST * 0.45);
-}
-
-// Le voile de lumière derrière la carte du jeu choisi (un cœur + un grand voile), à ajouter au fond
-vec3 cardVeil() {
-  return HC * HA * (0.13 * exp(-CARD_DIST * 0.5) + 0.045 * exp(-CARD_DIST * 0.12));
+  return mix(c, TINT, TA);
 }
 
 // À appeler en dernier : coins assombris, lumières fortes adoucies, extinction pendant la dispersion, grain

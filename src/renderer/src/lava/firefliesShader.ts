@@ -27,8 +27,7 @@ float noise(vec2 p) {
 void main() {
   vec2 uv = (2.0 * gl_FragCoord.xy - R) / R.y;
   float px = 2.0 / R.y;
-  cardGlow(uv);
-  vec3 col = BG + LG * 0.012 + cardVeil();
+  vec3 col = BG + LG * 0.012;
   // Une brume très légère, plus claire en bas : la lumière vient de là
   col += ramp(0.45) * 0.03 * smoothstep(1.3, -1.1, uv.y);
 
@@ -65,7 +64,7 @@ void main() {
     float heat = mix(0.35, 1.0, h2(cell + 4.4));
     // (les lumières proches, plus grandes, sont plus pâles : la même lumière étalée sur un plus grand disque)
     float light = (disc * 0.55 + rim * 0.35) * mix(0.55, 0.16, near) * breathe * lit * strength;
-    col += ramp(heat) * light * (1.0 + E * 1.6) * (1.0 + HALO * 0.6);
+    col += ramp(heat) * light * (1.0 + E * 1.6);
     // Un petit halo autour des points lointains (ils scintillent dans l'air)
     col += ramp(heat) * exp(-d * d / (radius * radius * 2.25)) * 0.06 * (1.0 - near) * breathe * lit * strength;
   }

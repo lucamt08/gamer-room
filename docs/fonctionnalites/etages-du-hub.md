@@ -179,8 +179,7 @@ marchent aussi depuis les étages et le bandeau.
     Avant (16/12/2026), une courbe à rebond (`SNAP`) par carte, décalées l'une après l'autre, faisait **trembler** le
     redéploiement (aucune image perdue : c'étaient les rebonds qui se chevauchaient), et la valeur sautait si on
     remontait avant la fin du repli ;
-  - la lave arrête de faire la lueur derrière la carte du centre (elle suivrait la carte par à-coups, car sa place
-    n'est remesurée que toutes les 250 ms).
+  - la lueur du jeu choisi reste allumée : accrochée à sa carte, elle monte et rapetisse avec elle.
 - **Les courbes « ressort »** (`--floor-ease`, `--floor-ease-soft`, `--floor-ease-pop`, en haut de
   [floors.css](../../src/renderer/src/floors/floors.css)) : la fonction CSS `linear()` reprend les points d'un vrai
   ressort amorti, calculés une fois pour toutes. Seules des propriétés que la carte graphique anime seule bougent

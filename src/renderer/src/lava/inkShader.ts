@@ -38,7 +38,6 @@ float fbm(vec2 p, int octaves) {
 
 void main() {
   vec2 uv = (2.0 * gl_FragCoord.xy - R) / R.y;
-  cardGlow(uv);
   float t = T * 0.045;
   // (étiré en largeur : le fluide coule plutôt de côté. Dispersion : on « zoome » vers le centre, donc tout ce qui
   // est dessiné glisse vers les bords)
@@ -65,8 +64,8 @@ void main() {
   // Les creux à l'ombre prennent la couleur plus sombre de la palette, au lieu d'assombrir la claire (un jaune
   // assombri devient du brun : l'encre paraissait sale)
   vec3 c = ramp(heat * (0.45 + 0.65 * lit));
-  vec3 col = BG + LG * 0.012 + cardVeil();
-  col += c * ink * (0.07 + 0.36 * lit * lit) * (1.0 + E * 1.3) * (1.0 + HALO * 0.6);
+  vec3 col = BG + LG * 0.012;
+  col += c * ink * (0.07 + 0.36 * lit * lit) * (1.0 + E * 1.3);
   col += mix(c, vec3(1.0), 0.4) * shine * ink * 0.12 * (1.0 + E);
   // Le bord de l'encre, là où elle s'étire en voile très fin : la lumière le traverse, il s'éclaire
   col += ramp(min(heat + 0.3, 1.0)) * pow(ink * (1.0 - ink) * 4.0, 3.0) * 0.07;

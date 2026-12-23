@@ -4,17 +4,16 @@
 // à chaque image, et l'appli ramait sur les grands écrans rapides (174 Hz). Ici, tout est envoyé à la
 // carte graphique : le processeur ne fait plus que quelques calculs de position par image.
 //
-// Chaque jeu est une CARTE EN VERRE (plus une boîte de jeu) : une plaque aux coins arrondis, comme les boutons et
-// les fenêtres de l'appli, avec la jaquette posée dedans (dessinée par textures.ts) :
+// Chaque jeu est une CARTE : une plaque aux coins arrondis, avec la jaquette posée dessus (dessinée par textures.ts) :
 //  - le jeu sélectionné au centre, de face et agrandi ; les autres de chaque côté, tournés vers le centre,
 //  - la carte du centre flotte, un éclat de brillance la balaie, elle pivote pour suivre la souris,
+//  - la carte choisie a une lueur courte de la couleur de sa jaquette et un trait clair (cardAura.ts) ; les autres sont
+//    un peu plus sombres, sans bord ni reflet : une jaquette garde ses vraies couleurs, quel que soit le fond,
 //  - des ombres douces, teintées par la palette (pas de sol : l'étagère flotte dans la lampe à lave, voir lava/).
 //
-// L'étagère et la lave ne font qu'une image (voir lava/lavaLink.ts) :
-//  - la lave éclaire les cartes : bord en verre, reflet, et « brume » sur les cartes loin du centre (cardLight.ts) ;
-//  - la lueur aux couleurs de la jaquette, derrière la carte du centre, c'est la LAVE qui la fait (on lui dit où
-//    est la carte) ; l'ancienne image floue de la jaquette ne reste qu'en léger renfort ;
-//  - la carte du centre flotte au rythme de la lave (son horloge), les autres ondulent à peine.
+// La carte du centre flotte au rythme de la lave (son horloge, voir lava/lavaLink.ts), les autres ondulent à peine.
+// (Jusqu'au 22/12/2026, le fond éclairait les cartes : bord, reflet, brume et grande lueur derrière la carte du centre.
+// Retiré : avec une image du jeu en fond, toutes les jaquettes se teintaient, d'un côté seulement.)
 // (Des gouttes de lave qui passaient DEVANT les cartes ont été essayées puis retirées : Isaac n'en a pas voulu.)
 // (Dans le code, une carte s'appelle encore souvent « boîte » : c'était des boîtes de jeu avant.)
 //
@@ -42,12 +41,11 @@ import { language } from '@shared/i18n'
 import { cubicBezier, EASE_IN_OUT, EASE_OUT, Tween } from './tween'
 import { LAUNCH_COVER_WIDTH, LAUNCH_OFFSET, STAGE_LIFT, STAGE_OFFSET, STAGE_SCALE } from '../launchLayout'
 import { centerFlatPose, freePose, isFreePlace, TODAY_PLACEMENT, type CardPose, type Placement } from './carouselLayout'
-import { lavaClockRunning, lavaLink, notifyLava } from '../lava/lavaLink'
-import { CardLight } from './cardLight'
+import { lavaClockRunning, lavaLink } from '../lava/lavaLink'
+import { CardAuras, setAuraColor, type CardAura } from './cardAura'
 import {
   CARD_RADIUS,
   coverUrl,
-  createAmbientTexture,
   createFrontCanvas,
   createShadowTexture,
   drawFront,
@@ -58,8 +56,10 @@ import {
 
 /** Distance de la « caméra » (comme `perspective: 1300px` en CSS). */
 const PERSPECTIVE = 1300
-/** Agrandissement de la boîte du centre. */
-const FOCUS_SCALE = 1.32
+/** Agrandissement de la boîte du centre (comme --focus-scale dans styles.css). */
+export const FOCUS_SCALE = 1.36
+/** Agrandissement de la carte du jeu dans l'avant-lancement (carrousel du milieu). */
+const STAGE_CARD_SCALE = 1.32 * STAGE_SCALE
 /** Au-delà de cette distance du centre, les boîtes ne sont pas dessinées. */
 const MAX_VISIBLE_DISTANCE = 16
 /** Au repos, une image toutes les 33 ms (30 images/s) : assez pour le flottement et l'éclat, lents. */
@@ -79,34 +79,21 @@ const PREPARE_GAP_MS = 40
  */
 const REFRESH_NOW = 16
 const REFRESH_AFTER_MS = 1200
-/** La carte dont on donne la distance au jeu choisi (lavaLink.card.reach) : la 6e, assez loin pour bien mesurer l'écart. */
+/** La carte dont on donne la distance au jeu choisi (cardMark) : la 6e, assez loin pour bien mesurer l'écart. */
 const REACH_CARDS = 6
 
 /**
- * Brume : la part du voile sombre des cartes loin du centre qui devient de la couleur de la lave (le reste
- * assombrit encore un peu la carte). Avant, tout le voile était noir : les cartes du fond avaient l'air éteintes,
- * posées devant la lave au lieu d'être dedans.
+ * Voile sombre des cartes qui ne sont pas choisies : elles se mettent un peu en retrait, sans perdre leurs couleurs.
+ * `first` : la carte juste à côté du jeu choisi ; `step` : un peu plus à chaque carte ; `last` : jamais plus sombre.
+ * Carrousel du milieu en 3D : les cartes s'empilent, celles du fond s'assombrissent davantage. Autres dispositions
+ * (carouselLayout.ts) : elles sont côte à côte, toutes doivent rester lisibles.
  */
-const HAZE_AMOUNT = 0.7
-const HAZE_DARK = 0.45
-/**
- * Sans brume (une image du jeu est derrière le carrousel, pas la lave) : la part du voile qui assombrit la carte.
- * La brume prenait la couleur de l'image : sur une image claire, un voile blanc délavait les jaquettes de côté.
- */
-const VEIL_DARK_NO_HAZE = 0.85
-/**
- * Voile le plus fort d'une carte loin du jeu choisi. Carrousel du début : les cartes du fond s'empilent et se
- * fondent dans la lave (0,6). Autres dispositions (carouselLayout.ts) : les cartes sont côte à côte, toutes
- * lisibles ; un voile qui grandit avec la distance rendait les dernières grises.
- */
-const FAR_SHADE = 0.6
-const FAR_SHADE_POSED = 0.22
-/** Carrousel du début devant une image du jeu : sans brume, un voile de 0,6 rendait les cartes du fond toutes noires. */
-const FAR_SHADE_NO_HAZE = 0.3
-/** Force de l'ancienne lueur (image floue de la jaquette) quand c'est la lave qui fait la lueur : un léger renfort. */
-const AMBIENT_WITH_LAVA = 0.3
-/** Cette lueur est posée derrière la carte, à cette distance (px). */
-const AMBIENT_BACK = 60
+const VEIL_STACKED = { first: 0.24, step: 0.024, last: 0.34 }
+const VEIL_IN_LINE = { first: 0.195, step: 0.0135, last: 0.22 }
+/** Une carte survolée à la souris perd presque tout son voile. */
+const VEIL_HOVERED = 0.017
+/** Force de l'éclat de brillance et du reflet de la souris, sur la jaquette choisie. */
+const SHINE = 0.47
 /** Flottement de la carte du centre (px) et légère ondulation des autres, au rythme de la lave. */
 const FLOAT_HEIGHT = 7
 const FLOAT_DRIFT = 3
@@ -115,9 +102,6 @@ const FLOAT_WAVE = 2
 const FLOAT_RATE = 2.6
 /** Sans lave qui bouge (fond « Fixe ») : l'horloge du flottement avance toute seule, à la vitesse d'une lave normale. */
 const OWN_CLOCK_SPEED = 0.5
-/** La place de l'étagère dans la fenêtre est remesurée au plus toutes les 250 ms (voir measureScreen). */
-const MEASURE_EVERY_MS = 250
-
 const DEG = Math.PI / 180
 
 /**
@@ -307,8 +291,6 @@ function boxOf(points: Array<[number, number]>): PlainRect {
 /** Photo à chaque image (setLiveSnapshot). */
 export interface LiveShot {
   sheen: boolean
-  /** La lueur de la lave se rallume derrière la carte (sa photo revient vers elle). */
-  halo: boolean
   measure: () => { clip: PlainRect | null; edge: number }
   sink: (shot: ShelfShot) => void
 }
@@ -329,15 +311,12 @@ interface Item {
   frontCanvas: HTMLCanvasElement
   frontTexture: Texture
   frontMaterial: MeshBasicMaterial
-  shadow: Mesh // ombre normale
-  glow: Mesh // ombre + halo bleu de la boîte du centre
-  light: Mesh<PlaneGeometry, ShaderMaterial> // lumière de la lave sur la carte + brume (cardLight.ts)
-  ambient: Mesh | null // lueur colorée (créée la première fois que la boîte passe au centre)
+  shadow: Mesh // ombre d'une carte qui n'est pas choisie
+  aura: CardAura // ombre, lueur et trait clair de la carte choisie (cardAura.ts)
   // Valeurs animées (la place dans l'étagère, elle, vient de la position du ressort)
   /** Survol à la souris (0 = non, 1 = oui) : la boîte se soulève et s'éclaircit. */
   hover: Tween
-  ambientOpacity: Tween
-  /** Mur de jaquettes : 1 = c'est la boîte choisie (un peu plus grande, avec son halo). */
+  /** Mur de jaquettes : 1 = c'est la boîte choisie (un peu plus grande, avec sa lueur). */
   focus: Tween
   /** Moment où la boîte est arrivée au centre (pour le pop, le flottement et l'éclat). */
   selectedAt: number
@@ -346,6 +325,15 @@ interface Item {
   /** Repli des étages et avant-lancement : valeur de la carte au début de la vague en cours (voir Wave). */
   foldFrom: number
   stageFrom: number
+}
+
+/** Place de la carte du jeu choisi (voir ShelfScene.cardMark). */
+export interface CardMark {
+  x: number
+  y: number
+  width: number
+  height: number
+  reach: number
 }
 
 export class ShelfScene {
@@ -442,27 +430,20 @@ export class ShelfScene {
    */
   private placement: Placement = TODAY_PLACEMENT
   private free = false
-  /** Part de brume dans le voile des cartes de côté : 1 devant la lave, 0 devant une image du jeu (en douceur). */
-  private hazeShare = lavaLink.covered ? 0 : 1
   private freeTopInset = 0
   private frontGeometry = new PlaneGeometry(1, 1)
   private shadowGeometry = new PlaneGeometry(1, 1)
   private shadowTexture: Texture | null = null
-  private glowTexture: Texture | null = null
-  /** Couleur du halo (r, g, b de 0 à 255), celle de la palette choisie. */
-  private glowRgb: Rgb = [255, 122, 69]
-  /** Couleur du verre des cartes (r, g, b de 0 à 255), celle de la palette choisie. */
-  private glassRgb: Rgb = [40, 20, 30]
   /** Couleur des ombres (r, g, b de 0 à 255) : une teinte très sombre de la palette, plus du noir pur. */
   private shadowRgb: Rgb = [20, 4, 8]
 
-  // Lien avec la lampe à lave (voir lava/lavaLink.ts)
-  private cardLight = new CardLight()
+  /** Ombre, lueur et trait clair de la carte choisie. */
+  private auras = new CardAuras()
+
   /** Horloge du flottement : celle de la lave quand elle bouge, sinon la sienne (sans saut quand on passe de l'une à l'autre). */
   private floatClock = 0
   private clockOffset = 0
   private onLavaClock = false
-  private measuredAt = -Infinity
   /** Carrousel remonté en haut de l'écran (étages du hub, voir setDimmed). */
   private dimmed = false
   /** Repli des cartes (0 = déployées, 1 = repliées) : une vague, chaque carte a son retard (voir Wave). */
@@ -472,7 +453,7 @@ export class ShelfScene {
   /** Trajet de la carte du jeu vers sa place de l'avant-lancement, et cette place à l'écran (voir setStaged). */
   private stageMove = { dx: 0, dy: 0 }
   /** Agrandissement de la carte du jeu dans l'avant-lancement (dans une petite place, elle grandit beaucoup plus). */
-  private stageGrow = STAGE_SCALE
+  private stageGrow = STAGE_CARD_SCALE / FOCUS_SCALE
   private stageRect: { left: number; top: number; width: number; height: number } | null = null
   /** Où en est la carte du jeu dans l'avant-lancement (0 à 1), à l'image en cours. */
   private stageSel = 0
@@ -537,10 +518,6 @@ export class ShelfScene {
       })
     )
     this.overlay.renderOrder = 10
-
-    // La lave sait qu'une étagère l'écoute : elle prend sa petite photo et fera la lueur du jeu choisi
-    lavaLink.listeners++
-    notifyLava()
 
     this.ensureLoop()
   }
@@ -620,9 +597,8 @@ export class ShelfScene {
   }
 
   /**
-   * On est descendu dans les étages du hub (floors/) : le carrousel remonte en petit en haut de l'écran. La lave
-   * ne fait plus la lueur derrière sa carte (elle s'éteint en douceur) : sinon elle suivrait la carte par à-coups,
-   * à chaque nouvelle mesure de sa place (toutes les 250 ms).
+   * On est descendu dans les étages du hub (floors/) : le carrousel remonte en petit en haut de l'écran, et ses cartes
+   * se replient derrière celle du jeu choisi.
    */
   setDimmed(dimmed: boolean): void {
     if (dimmed === this.dimmed) return
@@ -691,7 +667,7 @@ export class ShelfScene {
       // (petite place, en bas ou en haut : la carte vient au milieu de l'écran, aussi grande que dans le carrousel du
       // début ; au milieu, en grand : elle monte à peine, comme avant)
       const targetY = this.free ? window.innerHeight * 0.48 : rest.y - STAGE_LIFT
-      this.stageGrow = this.free ? (this.boxH * FOCUS_SCALE * STAGE_SCALE) / Math.max(1, rest.height) : STAGE_SCALE
+      this.stageGrow = this.free ? (this.boxH * STAGE_CARD_SCALE) / Math.max(1, rest.height) : STAGE_CARD_SCALE / FOCUS_SCALE
       // (1 unité 3D = 1 pixel d'écran ; en 3D, y monte)
       this.stageMove = { dx: targetX - rest.x, dy: rest.y - targetY }
       const width = rest.width * this.stageGrow
@@ -770,7 +746,6 @@ export class ShelfScene {
     this.placement = placement
     this.freeTopInset = topInset
     this.wake(400)
-    this.measureScreen()
   }
 
   /** Place d'une carte à l'écart `offset` du jeu choisi, ou null : carrousel du début (calculé dans render). */
@@ -827,7 +802,6 @@ export class ShelfScene {
     this.floorY = vy - topRoom - stageHeight
 
     if (boxChanged) this.rebuildSizes()
-    this.measureScreen()
     this.redrawNow()
     if (boxChanged) this.refreshFronts()
   }
@@ -875,21 +849,6 @@ export class ShelfScene {
     this.setFence()
   }
 
-  /** Halo de la boîte du centre : ombre + lueur de la couleur de la palette (voir shared/palettes.ts). */
-  private createGlowTexture(): Texture {
-    const [r, g, b] = this.glowRgb
-    return createShadowTexture(
-      this.boxW,
-      this.boxH,
-      SHADOW_MARGIN,
-      [
-        { offsetY: 30, blur: 60, color: `rgba(${this.shadowRgb.join(', ')}, 0.75)` },
-        { offsetY: 0, blur: 50, color: `rgba(${r}, ${g}, ${b}, 0.35)` }
-      ],
-      `rgba(${r}, ${g}, ${b}, 0.3)`
-    )
-  }
-
   /** Ombre d'une carte : teintée par la palette (une ombre noire sur un fond lumineux et coloré sonnait faux). */
   private createCardShadowTexture(): Texture {
     return createShadowTexture(this.boxW, this.boxH, SHADOW_MARGIN, [
@@ -897,37 +856,18 @@ export class ShelfScene {
     ])
   }
 
-  /**
-   * Couleurs de la palette (quand on en choisit une autre dans les Paramètres) : `glow` = halo de la carte du centre,
-   * `glass` = teinte du verre des cartes, `shadow` = couleur des ombres (une teinte très sombre de la palette).
-   */
-  setColors(glow: Rgb, glass: Rgb, shadow: Rgb): void {
-    const same = (a: Rgb, b: Rgb): boolean => a.every((v, i) => v === b[i])
-    const shadowChanged = !same(shadow, this.shadowRgb)
-    const glowChanged = !same(glow, this.glowRgb) || shadowChanged
-    const glassChanged = !same(glass, this.glassRgb)
-    this.glowRgb = glow
-    this.glassRgb = glass
+  /** Couleur des ombres (quand on choisit une autre palette dans les Paramètres) : une teinte très sombre de la palette. */
+  setShadowColor(shadow: Rgb): void {
+    this.auras.setShadowColor(shadow)
+    const changed = shadow.some((v, i) => v !== this.shadowRgb[i])
     this.shadowRgb = shadow
-    if (!this.glowTexture) return // les textures seront créées à la première mise à la taille
-    if (glowChanged) {
-      this.glowTexture.dispose()
-      this.glowTexture = this.createGlowTexture()
-    }
-    if (shadowChanged) {
-      this.shadowTexture?.dispose()
-      this.shadowTexture = this.createCardShadowTexture()
-    }
+    if (!changed || !this.shadowTexture) return // (la texture sera créée à la première mise à la taille)
+    this.shadowTexture.dispose()
+    this.shadowTexture = this.createCardShadowTexture()
     for (const item of [...this.items, ...this.parked.values()]) {
-      if (glowChanged) {
-        ;(item.glow.material as MeshBasicMaterial).map = this.glowTexture
-        ;(item.glow.material as MeshBasicMaterial).needsUpdate = true
-      }
-      if (shadowChanged) {
-        ;(item.shadow.material as MeshBasicMaterial).map = this.shadowTexture
-        ;(item.shadow.material as MeshBasicMaterial).needsUpdate = true
-      }
-      if (glassChanged) this.redrawFront(item)
+      const material = item.shadow.material as MeshBasicMaterial
+      material.map = this.shadowTexture
+      material.needsUpdate = true
     }
     this.wake()
   }
@@ -939,41 +879,34 @@ export class ShelfScene {
     this.frontGeometry = new PlaneGeometry(w, h)
     this.shadowGeometry.dispose()
     this.shadowGeometry = new PlaneGeometry(w + 2 * SHADOW_MARGIN, h + 2 * SHADOW_MARGIN)
-    // (déjà des ombres : elles restent, étirées, le temps que refreshFronts les refasse)
+    // (déjà une ombre : elle reste, étirée, le temps que refreshFronts la refasse)
     this.shadowTexture ??= this.createCardShadowTexture()
-    this.glowTexture ??= this.createGlowTexture()
     this.overlay.geometry = this.frontGeometry
     this.overlay.material.uniforms.uSize.value.set(w, h)
     this.overlay.position.z = d + 0.4
-    this.cardLight.setCardSize(w, h)
+    this.auras.setCardSize(w, h)
 
     for (const item of [...this.items, ...this.parked.values()]) {
       item.mesh.geometry = this.frontGeometry
       item.shadow.geometry = this.shadowGeometry
-      item.glow.geometry = this.shadowGeometry
-      item.light.geometry = this.frontGeometry
-      item.light.position.z = d + 0.2
       item.mesh.position.z = d
       item.shadow.position.z = d - 0.4
-      item.glow.position.z = d - 0.3
+      this.auras.place(item.aura, d)
       this.staleFronts.add(item)
-      if (item.selectedAt < 0) this.disposeAmbient(item)
     }
   }
 
-  /** Refait l'ombre et le halo des cartes à la nouvelle taille. */
-  private rebuildShadows(which: 'shadow' | 'glow'): void {
-    const old = which === 'shadow' ? this.shadowTexture : this.glowTexture
-    const texture = which === 'shadow' ? this.createCardShadowTexture() : this.createGlowTexture()
-    if (which === 'shadow') this.shadowTexture = texture
-    else this.glowTexture = texture
-    for (const item of [...this.items, ...this.parked.values()]) (item[which].material as MeshBasicMaterial).map = texture
+  /** Refait l'ombre des cartes à la nouvelle taille. */
+  private rebuildShadows(): void {
+    const old = this.shadowTexture
+    this.shadowTexture = this.createCardShadowTexture()
+    for (const item of [...this.items, ...this.parked.values()]) (item.shadow.material as MeshBasicMaterial).map = this.shadowTexture
     old?.dispose()
   }
 
   /**
    * Redessine les cartes à la nouvelle taille. Leur dessin a toujours le même nombre de pixels (FRONT_W × FRONT_H) : seule
-   * l'épaisseur du bord en verre et des badges change un peu, l'ancien reste donc très présentable en attendant.
+   * la taille des badges et des arrondis change un peu, l'ancien reste donc très présentable en attendant.
    * ⚠️ JAMAIS toutes d'un coup : 240 jaquettes envoyées à la carte graphique figeaient le hub de 1,5 à 4 s à chaque
    * changement de taille (ancienne image dans un coin et du noir autour, en passant en plein écran, 22/12/2026).
    * Celles qu'on voit : une par image (hurryUp). Les autres : tranquillement, ensuite.
@@ -986,9 +919,7 @@ export class ShelfScene {
       .slice(0, REFRESH_NOW)
     const current = this.items[this.selected]
     this.hurry = [
-      () => this.rebuildShadows('shadow'),
-      () => this.rebuildShadows('glow'),
-      () => current && this.items.includes(current) && this.refreshAmbient(current),
+      () => this.rebuildShadows(),
       // (jeu retiré entre-temps : plus dans la liste)
       ...seen.map((item) => () => this.staleFronts.has(item) && this.redrawFront(item))
     ]
@@ -1036,8 +967,10 @@ export class ShelfScene {
         if (signature !== item.signature) {
           item.signature = signature
           if (coverChanged) this.loadCover(item)
-          else this.redrawFront(item)
-          this.refreshAmbient(item)
+          else {
+            this.redrawFront(item)
+            setAuraColor(item.aura, game, item.img)
+          }
         }
       } else {
         item = this.createItem(game, index, now)
@@ -1057,7 +990,6 @@ export class ShelfScene {
       // Premier affichage : l'étagère est directement à la bonne place (sans défiler depuis le début)
       this.position = this.glide = this.selected
       this.velocity = 0
-      this.prepareAmbients()
       // Prépare tout de suite les programmes de la carte graphique (sinon : à-coup au 1er défilement), EN
       // ARRIÈRE-PLAN (compileAsync) : préparés d'un bloc, ils figeaient tout l'écran ~1 s, écran de lancement compris
       // (la carte graphique ne dessinait plus rien d'autre). Pas d'image de l'étagère avant la fin (voir loop).
@@ -1184,7 +1116,7 @@ export class ShelfScene {
 
   /**
    * Photo de la carte du centre à chaque image (null = arrêt) : sa photo en vol suit exactement la carte, qui flotte
-   * et dont la lumière bouge avec la lave. `measure` donne la découpe et le fondu du bord du moment (voir snapshotSelected).
+   * au rythme de la lave. `measure` donne la découpe et le fondu du bord du moment (voir snapshotSelected).
    */
   setLiveSnapshot(live: LiveShot | null): void {
     this.liveShot = live
@@ -1204,7 +1136,7 @@ export class ShelfScene {
   }
 
   /**
-   * PHOTO de la carte du centre telle qu'elle est dessinée en ce moment (lueur et lumière de la lave comprises), et
+   * PHOTO de la carte du centre telle qu'elle est dessinée en ce moment (sa lueur et son ombre comprises), et
    * rien d'autre : la scène est redessinée avec elle seule, recopiée, puis redessinée normalement, dans la même tâche
    * (rien ne se voit à l'écran). Ce qui coupe ou estompe le dessin à l'écran est appliqué à la photo : la découpe de
    * l'étagère (`clip`) et le fondu du bord du canvas (en haut sur 100 px, sur les côtés sur `edge` px, styles.css).
@@ -1220,8 +1152,8 @@ export class ShelfScene {
       const quad = this.localQuad(item.mesh, this.boxW, this.boxH)
       const card = boxOf(quad)
       // La photo : la carte, sa lueur et son ombre (+ 2 px d'arrondi), seulement ce qui est dans le canvas et la découpe
-      const parts = [card, this.localBox(item.glow, this.boxW + 2 * SHADOW_MARGIN, this.boxH + 2 * SHADOW_MARGIN)]
-      if (item.ambient?.visible) parts.push(this.localBox(item.ambient, this.boxW * 0.92 + 220, this.boxH * 0.92 + 220))
+      const margin = 2 * this.auras.marginPx
+      const parts = [card, this.localBox(item.aura.shadow, this.boxW + margin, this.boxH + margin)]
       let x0 = Math.min(...parts.map((r) => r.x)) - 2
       let y0 = Math.min(...parts.map((r) => r.y)) - 2
       let x1 = Math.max(...parts.map((r) => r.x + r.width)) + 2
@@ -1357,6 +1289,7 @@ export class ShelfScene {
     item.root.removeFromParent()
     if (this.overlay.parent === item.box) this.overlay.removeFromParent()
     item.selectedAt = -1
+    this.auras.turnOff(item.aura)
     this.parked.set(item.game.id, item)
   }
 
@@ -1437,17 +1370,13 @@ export class ShelfScene {
     this.dragging = dragging
   }
 
-  /** Le jeu du centre a changé : pop, flottement, lueur, éclat (la position, elle, suit le ressort). */
+  /** Le jeu du centre a changé : pop, flottement, éclat (la position, elle, suit le ressort). */
   private onSelectionChanged(now: number): void {
     this.items.forEach((item, index) => {
       const selected = index === this.selected
-      item.ambientOpacity.set(selected ? 0.6 : 0, now)
       item.focus.set(selected ? 1 : 0, now)
-      if (selected && item.selectedAt < 0) {
-        item.selectedAt = now
-        if (!item.ambient) this.createAmbient(item)
-      }
       if (!selected) item.selectedAt = -1
+      else if (item.selectedAt < 0) item.selectedAt = now
     })
     // L'éclat et le reflet de la souris suivent la boîte du centre
     const current = this.items[this.selected]
@@ -1458,21 +1387,6 @@ export class ShelfScene {
     this.tiltY.set(0, now)
     this.glareOpacity.jump(0)
     this.glareOpacity.set(0.45, now)
-  }
-
-  /**
-   * Lueurs colorées préparées à l'avance, une par une quand l'appli n'a rien à faire :
-   * sinon chaque jeu qui passe au centre pour la première fois la fabrique pendant le défilement (petit à-coup).
-   */
-  private prepareAmbients(): void {
-    const next = (): void => {
-      const item = this.items.find((candidate) => !candidate.ambient && candidate.img)
-      if (!item) return
-      this.createAmbient(item)
-      requestIdleCallback(next)
-    }
-    // On attend un peu que les jaquettes soient chargées
-    setTimeout(() => requestIdleCallback(next), 1500)
   }
 
   // ---------------------------------------------------------------------------
@@ -1583,20 +1497,18 @@ export class ShelfScene {
   private createItem(game: Game, index: number, now: number, background = false): Item {
     const frontCanvas = createFrontCanvas()
     const frontTexture = toTexture(frontCanvas)
-    // La carte : une simple plaque (le verre est à moitié transparent : la lave se voit à travers son bord)
+    // La carte : une simple plaque (transparente seulement hors de ses coins arrondis)
     const frontMaterial = new MeshBasicMaterial({ map: frontTexture, transparent: true })
     const mesh = new Mesh(this.frontGeometry, frontMaterial)
-    const shadowMaterial = (map: Texture | null): MeshBasicMaterial =>
-      new MeshBasicMaterial({ map, transparent: true, depthWrite: false })
-    const shadow = new Mesh(this.shadowGeometry, shadowMaterial(this.shadowTexture))
-    const glow = new Mesh(this.shadowGeometry, shadowMaterial(this.glowTexture))
+    const shadow = new Mesh(
+      this.shadowGeometry,
+      new MeshBasicMaterial({ map: this.shadowTexture, transparent: true, depthWrite: false })
+    )
+    const aura = this.auras.create()
     // La carte est posée là où était la face avant des anciennes boîtes (z = épaisseur), l'ombre juste derrière
     mesh.position.z = this.boxD
     shadow.position.z = this.boxD - 0.4
-    glow.position.z = this.boxD - 0.3
-    // La lumière de la lave, posée juste devant la carte (sous l'éclat de brillance)
-    const light = new Mesh(this.frontGeometry, this.cardLight.createMaterial())
-    light.position.z = this.boxD + 0.2
+    this.auras.place(aura, this.boxD)
 
     const root = new Group()
     const wrap = new Group()
@@ -1608,7 +1520,7 @@ export class ShelfScene {
     wrap.add(float)
     float.add(snap)
     snap.add(box)
-    box.add(mesh, shadow, glow, light)
+    box.add(mesh, shadow, aura.shadow, aura.glow, aura.line)
     this.shelf.add(root)
 
     const dist = Math.abs(index - this.selected)
@@ -1626,11 +1538,8 @@ export class ShelfScene {
       frontTexture,
       frontMaterial,
       shadow,
-      glow,
-      light,
-      ambient: null,
+      aura,
       hover: new Tween(0, 400, SMOOTH),
-      ambientOpacity: new Tween(0, 800),
       focus: new Tween(index === this.selected ? 1 : 0, 220, SMOOTH),
       selectedAt: -1,
       // Apparition en cascade au lancement de l'appli (pas pour un jeu ajouté ensuite)
@@ -1652,6 +1561,7 @@ export class ShelfScene {
   private loadCover(item: Item, onDone?: () => void): void {
     const url = coverUrl(item.game)
     item.img = null
+    setAuraColor(item.aura, item.game, null) // (celle de la jaquette, dès qu'elle est chargée)
     if (!onDone || !url) this.redrawFront(item)
     if (!url) return onDone?.()
     const img = new Image()
@@ -1664,7 +1574,7 @@ export class ShelfScene {
         if (coverUrl(item.game) !== url) return // la jaquette a changé entre-temps
         item.img = img
         this.redrawFront(item)
-        this.refreshAmbient(item)
+        setAuraColor(item.aura, item.game, img)
       })
       .catch(() => {
         if (onDone && coverUrl(item.game) === url) this.redrawFront(item) // jaquette illisible : carte sans jaquette
@@ -1738,56 +1648,21 @@ export class ShelfScene {
 
   private redrawFront(item: Item): void {
     this.staleFronts.delete(item)
-    drawFront(item.frontCanvas, item.game, item.img, this.boxW, this.glassRgb, this.checkOf(item.game))
+    drawFront(item.frontCanvas, item.game, item.img, this.boxW, this.checkOf(item.game))
     item.frontTexture.needsUpdate = true
     // Envoyée tout de suite à la carte graphique : sinon elle le serait au moment où la boîte
     // apparaît à l'écran, en plein défilement (petit à-coup)
     this.renderer.initTexture(item.frontTexture)
   }
 
-  /** Lueur colorée derrière la boîte (une copie floue de la jaquette), comme `.box-ambient`. */
-  private createAmbient(item: Item): void {
-    const w = this.boxW * 0.92
-    const h = this.boxH * 0.92
-    const margin = 110
-    const texture = createAmbientTexture(item.game, item.img, w, h, margin)
-    const ambient = new Mesh(
-      new PlaneGeometry(w + 2 * margin, h + 2 * margin),
-      new MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false, opacity: 0 })
-    )
-    // Placée un peu derrière la boîte, légèrement plus grande, alignée sur le bas
-    ambient.position.set(0, -this.boxH * 0.04, -AMBIENT_BACK)
-    ambient.scale.setScalar(1.05)
-    item.snap.add(ambient)
-    item.ambient = ambient
-  }
-
-  /** Refait la lueur (nouvelle jaquette, nouvelle taille) si la boîte est au centre. */
-  private refreshAmbient(item: Item): void {
-    this.disposeAmbient(item)
-    if (item.selectedAt >= 0) this.createAmbient(item)
-  }
-
-  private disposeAmbient(item: Item): void {
-    if (!item.ambient) return
-    item.ambient.removeFromParent()
-    item.ambient.geometry.dispose()
-    const material = item.ambient.material as MeshBasicMaterial
-    material.map?.dispose()
-    material.dispose()
-    item.ambient = null
-  }
-
   private disposeItem(item: Item): void {
     this.staleFronts.delete(item)
     item.root.removeFromParent()
     if (this.overlay.parent === item.box) this.overlay.removeFromParent()
-    this.disposeAmbient(item)
     item.frontTexture.dispose()
     item.frontMaterial.dispose()
     ;(item.shadow.material as Material).dispose()
-    ;(item.glow.material as Material).dispose()
-    item.light.material.dispose()
+    this.auras.disposeAura(item.aura)
   }
 
   // ---------------------------------------------------------------------------
@@ -1867,8 +1742,7 @@ export class ShelfScene {
     const stageItem = this.items[this.selected]
     this.stageSel = staging && stageItem ? waveValue(this.stageWave, stageItem.stageFrom, now, 0, true) : 0
 
-    // Lien avec la lave : l'horloge du flottement (celle de la lave quand elle bouge), la photo de la lave pour
-    // la lumière des cartes, et la lueur derrière la carte du centre (pas dans le mur, ni pendant un lancement)
+    // L'horloge du flottement : celle de la lave quand elle bouge
     const lavaMoving = lavaClockRunning(now)
     if (lavaMoving) {
       if (!this.onLavaClock) this.clockOffset = this.floatClock - lavaLink.time
@@ -1876,19 +1750,6 @@ export class ShelfScene {
     } else this.floatClock += Math.min(dt, 0.1) * OWN_CLOCK_SPEED
     this.onLavaClock = lavaMoving
     const clock = this.floatClock
-    this.cardLight.update(clock)
-    // (pendant l'avant-lancement, la carte du jeu bouge : on la suit à chaque image, la lueur de la lave aussi)
-    if (now - this.measuredAt > MEASURE_EVERY_MS || !waveDone(this.stageWave, now)) this.measureScreen(now)
-    // (carte passée dans la fiche du jeu : la lueur s'éteint en douceur, elle se rallume à son retour)
-    const away = this.handoffHidden && !this.liveShot?.halo
-    const halo = this.items.length > 0 && !this.dimmed && !away ? carousel * calm : 0
-    if (Math.abs(halo - lavaLink.halo) > 0.004 || (halo === 0) !== (lavaLink.halo === 0)) {
-      lavaLink.halo = halo
-      notifyLava()
-    }
-    // (la lave fait la lueur : l'ancienne image floue de la jaquette n'est plus qu'un léger renfort)
-    // (lave cachée par une image du jeu, components/HubBackdrop.tsx : la lueur ne vient plus d'elle)
-    const ambientScale = lavaLink.drawn && !lavaLink.covered ? AMBIENT_WITH_LAVA : 1
     if (this.gridOn || z > 0) {
       // Le mur défile doucement vers la rangée du jeu choisi
       const k = 1 - Math.exp(-Math.min(dt, 0.1) * 14)
@@ -1901,11 +1762,6 @@ export class ShelfScene {
     const anchorX = restPose?.x ?? 0
     /** Jusqu'où dépasse le paquet de cartes repliées (px) : un peu plus que la largeur de la carte choisie. */
     const foldReach = (restPose?.scale ?? 1) * w * FOLD_REACH
-    // Brume seulement devant la lave : devant une image du jeu, le voile des cartes de côté redevient sombre
-    this.hazeShare += ((lavaLink.covered ? 0 : 1) - this.hazeShare) * (1 - Math.exp(-Math.min(dt, 0.1) * 6))
-    if (Math.abs((lavaLink.covered ? 0 : 1) - this.hazeShare) < 0.002) this.hazeShare = lavaLink.covered ? 0 : 1
-    const hazeShare = this.hazeShare
-    const veilDark = HAZE_DARK + (VEIL_DARK_NO_HAZE - HAZE_DARK) * (1 - hazeShare)
     this.items.forEach((item, index) => {
       // Écart (avec virgule) entre cette boîte et la position de l'étagère : 0 = au centre
       const offset = index - this.position
@@ -1918,6 +1774,7 @@ export class ShelfScene {
       const inCarousel = dist <= MAX_VISIBLE_DISTANCE + 1
       const inGrid = rowOnScreen > -1.2 && rowOnScreen < grid.visibleRows + 0.2
       item.root.visible = z <= 0.001 ? inCarousel : z >= 0.999 ? inGrid : inCarousel || inGrid
+      if (!item.root.visible && index !== this.selected) this.auras.turnOff(item.aura)
       if (this.selectedHidden && index === this.selected) item.root.visible = false
       if (this.solo && index !== this.selected) item.root.visible = false
       if (!item.root.visible) return
@@ -2042,40 +1899,20 @@ export class ShelfScene {
       item.box.rotation.y =
         (selected ? this.tiltY.value(now) : 0) * carousel * calm + (index === this.selected ? STAGE_TURN * stage * calm : 0)
 
-      // Voile sombre : plus une boîte est loin du centre, plus elle est sombre (sauf survolée).
-      // Dans le mur : toutes un peu voilées, sauf la boîte choisie et celle sous la souris.
-      // Ce voile n'est plus tout noir : une part est de la BRUME, de la couleur de la lave derrière la carte
-      // (cardLight.ts), l'autre assombrit encore un peu la carte. Une carte du fond se fond dans la lampe.
-      const farShade = pose ? FAR_SHADE_POSED : FAR_SHADE_NO_HAZE + (FAR_SHADE - FAR_SHADE_NO_HAZE) * hazeShare
-      const shade = dist < 1 ? 0.155 * dist : Math.min(dist * 0.035 + 0.12, farShade)
-      // (Dans le mur, toutes les cartes sont à la même distance : pas de brume, le voile reste sombre comme avant.)
-      const carouselVeil = shade + (0.02 - shade) * hover * (1 - centered)
+      // Voile sombre des cartes qui ne sont pas choisies (sauf celle sous la souris), un peu plus fort en s'éloignant.
+      // Dans le mur : toutes pareil, sauf la boîte choisie et celle sous la souris.
+      const { first, step, last } = pose ? VEIL_IN_LINE : VEIL_STACKED
+      const rest = dist < 1 ? first * dist : Math.min(first + (dist - 1) * step, last)
+      const carouselVeil = rest + (VEIL_HOVERED - rest) * hover * (1 - centered)
       const veil = mix(carouselVeil, 0.28 * (1 - Math.max(focus, hover)))
-      item.frontMaterial.color.setScalar(Math.pow(1 - mix(carouselVeil * veilDark, veil), 2.2)) // couleurs « linéaires »
-      const lightUniforms = item.light.material.uniforms
-      lightUniforms.uHaze.value = carouselVeil * HAZE_AMOUNT * hazeShare * carousel
-      // (la carte du jeu qui se lance perd sa lumière : elle rejoint l'image fixe de l'écran de chargement)
-      lightUniforms.uLight.value = (1 - veil * 0.5) * (index === this.selected ? calm : 1)
-      lightUniforms.uSide.value = Math.abs(side) * carousel
-      const glow = mix(centered, focus)
-      ;(item.glow.material as MeshBasicMaterial).opacity = glow * fade
-      ;(item.shadow.material as MeshBasicMaterial).opacity = (1 - glow) * fade
+      item.frontMaterial.color.setScalar(Math.pow(1 - veil, 2.2)) // couleurs « linéaires »
       item.frontMaterial.opacity = fade
-      lightUniforms.uFade.value = fade
-      item.glow.visible = glow * fade > 0.001
+      // La carte choisie : son ombre, sa lueur et son trait clair. Les autres : une ombre, c'est tout.
+      // (la carte du jeu qui se lance perd sa lueur : elle rejoint l'image fixe de l'écran de chargement)
+      const chosen = mix(centered, focus) // 1 = pile à la place du jeu choisi
+      ;(item.shadow.material as MeshBasicMaterial).opacity = (1 - chosen) * fade
+      this.auras.update(item.aura, index === this.selected && calm > 0.5, chosen, fade, dt)
       if (fade < 0.002) item.root.visible = false // (effacée : rien à dessiner, et pas de clic dessus)
-      if (item.ambient) {
-        const opacity = item.ambientOpacity.value(now) * carousel * ambientScale * fade // (pas de lueur dans le mur)
-        ;(item.ambient.material as MeshBasicMaterial).opacity = opacity
-        item.ambient.visible = opacity > 0.001
-        // Autre place que le milieu de l'écran : la carte est loin du point de fuite, et la lueur, plus loin
-        // qu'elle, se voyait décalée vers le milieu (tache claire d'un seul côté de la carte). On la pousse
-        // d'autant vers l'extérieur : elle reste pile derrière la carte.
-        const pull = this.free ? AMBIENT_BACK / (PERSPECTIVE - item.root.position.z) : 0
-        const centerY = this.floorY + item.root.position.y - h / 2 + (item.wrap.scale.x * h) / 2
-        item.ambient.position.x = item.root.position.x * pull
-        item.ambient.position.y = -this.boxH * 0.04 + centerY * pull
-      }
       // (passée dans la fiche du jeu : calculée comme d'habitude, mais pas dessinée)
       if (this.handoffHidden && index === this.selected && !this.solo) item.root.visible = false
     })
@@ -2091,13 +1928,13 @@ export class ShelfScene {
         // (revenue de la fiche du jeu pendant un passage de l'éclat : il attend le suivant, pas d'éclat qui surgit)
         if (f < 0.35 && now - (since % 4500) > this.shownAt) {
           uniforms.uSheen.value = -0.7 + 1.4 * EASE_IN_OUT(f / 0.35)
-          uniforms.uSheenAlpha.value = carousel * calm
+          uniforms.uSheenAlpha.value = SHINE * carousel * calm
         }
       }
     }
     uniforms.uGlare.value.copy(this.glare)
     uniforms.uGlareAlpha.value =
-      this.glareOpacity.value(now) * carousel * calm * Math.min(1, Math.max(0, (now - this.shownAt) / 400))
+      SHINE * this.glareOpacity.value(now) * carousel * calm * Math.min(1, Math.max(0, (now - this.shownAt) / 400))
     if (this.solo && !this.solo.sheen) {
       uniforms.uSheenAlpha.value = 0
       uniforms.uGlareAlpha.value = 0
@@ -2110,53 +1947,37 @@ export class ShelfScene {
   }
 
   /**
-   * Où est l'étagère dans la fenêtre ? Sert à deux choses (voir lava/lavaLink.ts) : les cartes savent quel morceau
-   * de la photo de la lave est derrière elles, et la lave sait où est la carte du centre pour faire sa lueur.
-   * (La place « au repos » de la carte du centre : la lueur ne suit ni son flottement ni son inclinaison.)
+   * Où est la carte du jeu choisi dans la fenêtre, au repos (sans son flottement) : son milieu et sa taille, en pixels.
+   * `reach` : la distance jusqu'à une carte plus loin dans la rangée. Pour le passage en plein écran
+   * (hubZoom/hubResized.ts) : le voile suit les cartes d'une taille à l'autre.
    */
-  private measureScreen(now = performance.now()): void {
-    this.measuredAt = now
+  cardMark(): CardMark | null {
+    if (this.items.length === 0) return null
     const rect = this.renderer.domElement.getBoundingClientRect()
-    const ratio = this.renderer.getPixelRatio()
-    this.cardLight.setScreen(rect.left * ratio, (window.innerHeight - rect.bottom) * ratio, window.innerWidth * ratio, window.innerHeight * ratio)
-    // (autre place que celle du début : la carte du jeu choisi, au repos, est là où carouselLayout.ts la pose)
     const rest = this.poseAt(0)
     const s = rest ? rest.scale : FOCUS_SCALE
     const cx = rest ? rest.x : 0
     const cy = rest ? this.floorY + rest.y : this.floorY + (this.boxH * s) / 2
     const center = new Vector3(cx, cy, this.boxD * s).project(this.camera)
     const corner = new Vector3(cx + (this.boxW * s) / 2, cy + (this.boxH * s) / 2, this.boxD * s).project(this.camera)
-    const x = rect.left + ((center.x + 1) / 2) * rect.width
-    const y = rect.top + ((1 - center.y) / 2) * rect.height
-    // (avant-lancement : la carte du jeu est décalée, et un peu plus grande)
+    // (avant-lancement : la carte du jeu est décalée, et d'une autre taille)
     const st = this.stageSel
-    const grow = 1 + (STAGE_SCALE - 1) * st
-    const card = {
-      x: x + st * this.stageMove.dx,
-      y: y - st * this.stageMove.dy,
-      width: (corner.x - center.x) * rect.width * grow,
-      height: (corner.y - center.y) * rect.height * grow,
-      reach: 0
-    }
+    const grow = 1 + (this.stageGrow - 1) * st
     const far = this.poseAt(REACH_CARDS)
-    card.reach = far ? (Math.abs(new Vector3(far.x, cy, this.boxD * s).project(this.camera).x - center.x) / 2) * rect.width : card.width
-    const old = lavaLink.card
-    const moved = !old || [old.x - card.x, old.y - card.y, old.width - card.width, old.height - card.height, old.reach - card.reach].some((d) => Math.abs(d) > 0.5)
-    if (!moved || !Number.isFinite(x + y + card.width + card.height)) return
-    lavaLink.card = card
-    notifyLava()
+    const width = (corner.x - center.x) * rect.width * grow
+    const mark = {
+      x: rect.left + ((center.x + 1) / 2) * rect.width + st * this.stageMove.dx,
+      y: rect.top + ((1 - center.y) / 2) * rect.height - st * this.stageMove.dy,
+      width,
+      height: (corner.y - center.y) * rect.height * grow,
+      reach: far ? (Math.abs(new Vector3(far.x, cy, this.boxD * s).project(this.camera).x - center.x) / 2) * rect.width : width
+    }
+    return Object.values(mark).every(Number.isFinite) ? mark : null
   }
 
   dispose(): void {
     this.disposed = true
     window.clearTimeout(this.refreshTimer)
-    lavaLink.listeners = Math.max(0, lavaLink.listeners - 1)
-    if (lavaLink.listeners === 0) {
-      lavaLink.card = null
-      lavaLink.halo = 0
-    }
-    notifyLava()
-    this.cardLight.dispose()
     cancelAnimationFrame(this.frame)
     this.running = false
     this.active = false
@@ -2167,7 +1988,7 @@ export class ShelfScene {
     this.frontGeometry.dispose()
     this.shadowGeometry.dispose()
     this.shadowTexture?.dispose()
-    this.glowTexture?.dispose()
+    this.auras.dispose()
     this.overlay.material.dispose()
     this.renderer.dispose()
   }

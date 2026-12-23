@@ -83,14 +83,12 @@ boutons et celle du fond animé.
     arrêté dessus, en glissant doucement, voir
     [Le carrousel et le fond du hub](./carrousel-et-fond.md#le-fond-anime-aux-couleurs-du-jeu)). Avec un **fond fixe**
     (Braise, Océan…), elle garde ses couleurs quel que soit le jeu ;
-  - derrière la carte du jeu choisi, le liquide s'éclaire aux couleurs de sa jaquette (même sur un fond fixe), et les gouttes qui passent
-    par là prennent cette couleur : c'est la « lueur » du carrousel, faite par la lave elle-même. En retour, la
-    lave éclaire les cartes (voir [L'étagère 3D](./etagere-3d.md#l-etagere-et-la-lave-ne-font-qu-une-image)) ;
   - quand on lance un jeu, elle prend les couleurs de la jaquette, s'illumine et accélère, puis **se disperse**
     vers les bords jusqu'au noir (voir [Le rideau](./rideau.md#l-animation-de-lancement-du-hub-au-rideau-sur-du-noir)) ;
   - au retour dans le hub (fin de partie, bouton Xbox / PS), elle arrive embrasée puis se calme en ~1,5 s.
-- **Les jeux de l'étagère sont des cartes en verre**, comme les boutons, plus des boîtes de jeu vidéo (voir
-  [L'étagère 3D](./etagere-3d.md)).
+- **Les jeux de l'étagère sont de simples cartes** (la jaquette, aux coins arrondis) ; seule celle du jeu choisi a une
+  lueur, aux couleurs de sa jaquette. Le fond ne l'éclaire pas (voir
+  [L'étagère 3D](./etagere-3d.md#la-lueur-de-la-carte-choisie)).
 - **Les fenêtres et les menus** (Paramètres, Rechercher, Modifier, fiche d'un jeu…) sont en verre teinté et
   légèrement granuleux. On voit la lave floue à travers.
 - **Ouvrir une fenêtre** : elle **monte du bas** de l'écran en fondu, et y redescend à la fermeture
@@ -149,7 +147,7 @@ boutons et celle du fond animé.
 | [lavaShader.ts](../../src/renderer/src/lava/lavaShader.ts) | Le dessin de la lave, exécuté par la carte graphique pour chaque pixel (et sa version « Bulles », sans les amas) |
 | [backgrounds.ts](../../src/shared/backgrounds.ts) | Les identifiants des fonds animés et celui du départ (lus aussi par le processus principal, qui remplace un fond inconnu par celui du départ) |
 | [backgroundStyles.ts](../../src/renderer/src/lava/backgroundStyles.ts) | **La liste des fonds animés** : nom, phrase d'explication, dessin |
-| [shaderCommon.ts](../../src/renderer/src/lava/shaderCommon.ts) | Ce que les nouveaux dessins ont en commun : les informations reçues, la palette, la lueur de la carte, la finition |
+| [shaderCommon.ts](../../src/renderer/src/lava/shaderCommon.ts) | Ce que les nouveaux dessins ont en commun : les informations reçues, la palette, la finition |
 | [wavesShader.ts](../../src/renderer/src/lava/wavesShader.ts) | Le dessin « Ondes » : des rubans faits de fils de lumière qui ondulent |
 | [inkShader.ts](../../src/renderer/src/lava/inkShader.ts) | Le dessin « Encre » : des volutes en relief qui se mélangent |
 | [auroraShader.ts](../../src/renderer/src/lava/auroraShader.ts) | Le dessin « Aurore » : des rideaux de lumière dans un ciel étoilé |
@@ -157,9 +155,9 @@ boutons et celle du fond animé.
 | [firefliesShader.ts](../../src/renderer/src/lava/firefliesShader.ts) | Le dessin « Lucioles » : des points de lumière flous qui flottent |
 | [shadeShader.ts](../../src/renderer/src/lava/shadeShader.ts) | Le dessin « Pénombre » : presque noir, avec trois grandes lueurs floues qui dérivent lentement |
 | [look.ts](../../src/renderer/src/theme/look.ts) | Retient le fond choisi et prévient le rideau (une autre fenêtre) |
-| [coverColor.ts](../../src/renderer/src/lava/coverColor.ts) | La couleur dominante d'une jaquette (lueur derrière la carte, lancement) |
+| [coverColor.ts](../../src/renderer/src/lava/coverColor.ts) | La couleur dominante d'une jaquette (teinte du fond, lancement) |
 | [coverPalette.ts](../../src/renderer/src/lava/coverPalette.ts) | Les 4 couleurs principales d'une jaquette : le fond animé prend celles du jeu choisi |
-| [lavaLink.ts](../../src/renderer/src/lava/lavaLink.ts) | Le lien avec l'étagère : la lave lui donne une petite photo d'elle-même et son horloge, l'étagère lui dit où est la carte du jeu choisi |
+| [lavaLink.ts](../../src/renderer/src/lava/lavaLink.ts) | L'horloge du fond, que l'étagère suit : la carte du jeu choisi flotte au même rythme |
 | [morph.ts](../../src/renderer/src/components/morph.ts) | Les fenêtres qui montent du bas (DA principale) ou naissent de leur bouton (DA de test) |
 | [da-classic.css](../../src/renderer/src/theme/da-classic.css) | L'allure de la maquette pour la DA principale : titres, boutons, fenêtres en volet ou plein écran, menu en jeu, vitrine |
 | [styles.css](../../src/renderer/src/styles.css) | Le verre (`.glass`), les boutons, la police, les réglages communs (flou, rayons, courbe d'animation) |
@@ -188,10 +186,9 @@ lave a failli être retirée, puis Isaac l'a gardée telle quelle : c'est le fon
 départ.
 
 **Le principe : un fond = seulement un dessin.** Tout ce qui fait « vivre » le fond est commun et reste dans
-`LavaRenderer.ts` : les couleurs de la palette, la teinte du jeu choisi, la lueur derrière sa carte, l'embrasement
-aux couleurs de la jaquette quand on lance un jeu, la dispersion jusqu'au noir, la petite photo qui éclaire les cartes
-de l'étagère, le passage du hub au rideau. Chaque dessin (un [shader](../glossaire.md#shader)) reçoit exactement les
-mêmes informations et décide comment les montrer :
+`LavaRenderer.ts` : les couleurs de la palette, la teinte du jeu choisi, l'embrasement aux couleurs de la
+jaquette quand on lance un jeu, la dispersion jusqu'au noir, le passage du hub au rideau. Chaque dessin (un
+[shader](../glossaire.md#shader)) reçoit exactement les mêmes informations et décide comment les montrer :
 
 | Information | Ce que le dessin doit en faire |
 | --- | --- |
@@ -199,7 +196,6 @@ mêmes informations et décide comment les montrer :
 | `E` (énergie, 0 → 1) | Lancement d'un jeu : s'illuminer et envahir l'écran |
 | `D` (dispersion, 0 → 1) | Fin du lancement : tout part vers les bords et finit au **noir absolu** |
 | `C0` … `C3` | Les 4 couleurs de la palette, ou celles de la jaquette du jeu lancé |
-| `HP`, `HC`, `HA` | La place de la carte du jeu choisi, sa couleur, la force de la lueur à faire derrière |
 
 C'est pour ça que l'animation de lancement marche avec n'importe quel fond, et qu'on peut revenir à la lampe à lave
 d'un clic : rien d'autre ne change (voir [la fiche 0031](../decisions/0031-fonds-animes-interchangeables.md)).

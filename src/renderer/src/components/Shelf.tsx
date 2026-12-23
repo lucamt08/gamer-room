@@ -20,7 +20,7 @@ import {
   WHEEL_FLICK_NOTCHES,
   WHEEL_FLICK_SPEED
 } from '../input/useMomentum'
-import { ShelfScene } from '../shelf3d/ShelfScene'
+import { FOCUS_SCALE, ShelfScene } from '../shelf3d/ShelfScene'
 import { isFreePlace, TODAY_PLACEMENT, type Placement } from '../shelf3d/carouselLayout'
 import { registerStageRect } from '../shelf3d/stageRect'
 import { handoffShelf } from '../shelf3d/handoffMeasure'
@@ -148,19 +148,18 @@ const Shelf = forwardRef<HTMLDivElement, Props>(function Shelf(
     if (empty || !canvas.current || !stage.current || !probe.current) return
     const shelf = new ShelfScene(canvas.current)
     scene.current = shelf
-    // Halo de la carte du centre, verre des cartes et ombres : couleurs de la palette (Paramètres → Apparence).
-    // Les ombres ne sont pas noires : c'est la couleur la plus froide de la lave, très assombrie (les cartes flottent
+    // Les ombres ne sont pas noires : c'est la couleur la plus froide de la palette, très assombrie (les cartes flottent
     // dans la lampe, leur ombre garde un peu de sa couleur).
     const applyColors = (palette: Palette): void => {
       const [r, g, b] = hexToRgb(palette.lava[0])
-      shelf.setColors(hexToRgb(palette.accent), hexToRgb(palette.glass), [Math.round(r * 0.16), Math.round(g * 0.16), Math.round(b * 0.16)])
+      shelf.setShadowColor([Math.round(r * 0.16), Math.round(g * 0.16), Math.round(b * 0.16)])
     }
     applyColors(currentPalette())
     const stopPalette = onPaletteChange(applyColors)
     const resize = (): void => {
       const boxWidth = probe.current?.offsetWidth ?? 200
       const boxHeight = boxWidth * 1.5
-      const stageHeight = boxHeight * 1.32 + 24
+      const stageHeight = boxHeight * FOCUS_SCALE + 24 // (comme --stage-height dans styles.css)
       const inset = topInset()
       shelf.setPlacement(placementRef.current, inset)
       if (isFreePlace(placementRef.current)) {
@@ -190,7 +189,7 @@ const Shelf = forwardRef<HTMLDivElement, Props>(function Shelf(
     // La boîte du centre devient la jaquette de la fiche du jeu, et inversement (coverHandoff.ts)
     const stopHandoff = registerHandoffShelf(handoffShelf(shelf, canvas.current))
     // Passage en plein écran : la photo du hub attend que l'étagère soit dessinée (hubZoom/hubResized.ts)
-    const stopDrawn = registerShelfDrawn(() => shelf.isDrawn())
+    const stopDrawn = registerShelfDrawn(() => shelf.isDrawn(), () => shelf.cardMark())
     const observer = new ResizeObserver(resize)
     observer.observe(stage.current)
     return () => {
@@ -243,7 +242,7 @@ const Shelf = forwardRef<HTMLDivElement, Props>(function Shelf(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [launching, empty])
 
-  // Étages du hub : le carrousel remonté en petit ne fait plus la lueur dans la lave (ShelfScene.setDimmed)
+  // Étages du hub : les cartes se replient derrière celle du jeu choisi (ShelfScene.setDimmed)
   useEffect(() => {
     scene.current?.setDimmed(dimmed)
   }, [dimmed, empty])
@@ -478,9 +477,6 @@ const Shelf = forwardRef<HTMLDivElement, Props>(function Shelf(
       }}
     >
       <div ref={probe} className="cf-probe" />
-      {/* Halo de lumière derrière le jeu du centre */}
-      {/* La "key" change à chaque jeu : le halo est recréé et refait son petit flash (le cran) */}
-      <div className="cf-light" key={selectedIndex} />
       {/* Les cartes des jeux, en 3D */}
       <canvas ref={canvas} className="cf-canvas" />
       {/* Lancement : la carte du jeu qui s'envole vers le haut */}

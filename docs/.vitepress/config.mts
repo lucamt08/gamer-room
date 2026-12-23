@@ -206,6 +206,7 @@ export default withMermaid(
             { text: '0055 · Des boutons sans boîte', link: '/decisions/0055-boutons-sans-boite' },
             { text: '0056 · Les jeux qu’on ne propose pas', link: '/decisions/0056-tri-des-jeux-proposes' },
             { text: '0058 · Le haut du hub en quatre mots', link: '/decisions/0058-haut-du-hub-en-quatre-mots' },
+            { text: '0059 · La lueur de la jaquette choisie', link: '/decisions/0059-lueur-de-la-jaquette-choisie' },
             { text: '0060 · Couleur des boutons et du fond', link: '/decisions/0060-couleur-des-boutons-et-du-fond' },
             { text: '0061 · Un voile pour le plein écran', link: '/decisions/0061-voile-du-plein-ecran' },
             { text: '0062 · Le français sert de clé', link: '/decisions/0062-le-francais-sert-de-cle' },

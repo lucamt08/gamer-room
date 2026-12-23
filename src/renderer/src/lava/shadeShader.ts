@@ -18,12 +18,11 @@ export const SHADE_FRAGMENT = /* glsl */ `${SHADER_HEAD}
 
 void main() {
   vec2 uv = (2.0 * gl_FragCoord.xy - R) / R.y;   // 0 au centre, hauteur de l'écran = 2
-  cardGlow(uv);
   float t = T * 0.045;
   float wide = R.x / R.y;                         // demi-largeur de l'écran dans ce repère
 
   // Le fond : presque noir, jamais tout à fait (un soupçon de la couleur sombre de la palette, et de sa lueur)
-  vec3 col = BG + ramp(0.12) * 0.012 + LG * 0.004 + cardVeil();
+  vec3 col = BG + ramp(0.12) * 0.012 + LG * 0.004;
 
   for (int i = 0; i < GLOWS; i++) {
     float fi = float(i);
@@ -37,7 +36,7 @@ void main() {
     vec2 d = (uv - at) / radius;
     float glow = exp(-dot(d, d));                  // une tache floue : pas de bord, jamais
     // (chaque lueur, sa couleur : des plus sombres aux plus claires de la palette, de moins en moins forte)
-    col += ramp(0.22 + 0.22 * fi) * glow * (0.042 - 0.008 * fi) * (1.0 + E * 5.0) * (1.0 + HALO * 0.6);
+    col += ramp(0.22 + 0.22 * fi) * glow * (0.042 - 0.008 * fi) * (1.0 + E * 5.0);
   }
   // Au lancement, l'écran entier s'éclaire
   col += ramp(0.6) * E * E * 0.22;
