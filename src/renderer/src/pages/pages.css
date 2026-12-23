@@ -85,45 +85,6 @@
 }
 
 /* ---------------------------------------------------------------------------------------------------------------
-   Les ondes, plus douces derrière les pages (App.tsx, entre la lave et l'image du jeu : lave < calme < image).
-   Sur le Carnet et le Magasin, le fond animé reste visible et net, mais moins éclatant : ses fines lignes claires
-   brouillaient les petits textes. La couleur du fond de la palette (presque noire dans toutes) : les ondes gardent
-   leurs couleurs, sans teinte en plus ni « brouillard ».
-   Ce calque est FIXE : il ne glisse pas avec la page (sinon son bord traverserait l'écran), il arrive et repart en
-   fondu pendant que seul le contenu glisse. --pages-calm : sa force (0 = ondes telles quelles, 1 = fond uni).
-   --------------------------------------------------------------------------------------------------------------- */
-.app {
-  --pages-calm: 0.5;
-}
-/* (fond « Pénombre », déjà presque noir et sans motif : rien à adoucir, il resterait trop sombre) */
-html.bg-shade .app {
-  --pages-calm: 0;
-}
-.hub-pages-calm {
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background: var(--bg);
-  opacity: 0;
-  /* (retour aux jeux, fond animé : les ondes reprennent leur éclat pendant que les jeux reviennent) */
-  transition: opacity 0.6s var(--ease-soft);
-}
-.app:not(.page-games) .hub-pages-calm {
-  opacity: var(--pages-calm);
-}
-/* L'image du jeu couvre tout l'écran (bd-covering) : le calque se pose dessous d'un coup (personne ne le voit), puis
-   l'image s'efface par-dessus lui. Les ondes ne se montrent jamais en plein éclat entre les deux. */
-.app.bd-covering:not(.page-games) .hub-pages-calm {
-  transition-duration: 0s;
-}
-/* Retour aux jeux avec une image du jeu (bd-image) : il attend qu'elle soit revenue par-dessus lui (hubBackdrop.css :
-   0,15 s d'attente + 0,9 s de fondu), puis s'efface dessous. Sans image prête, il s'efface quand même, en douceur. */
-.app.bd-image.page-games .hub-pages-calm {
-  transition: opacity 0.5s var(--ease-soft) 0.8s;
-}
-
-/* ---------------------------------------------------------------------------------------------------------------
    Lire sur le fond animé : pas de voile, mais une ombre portée douce sous tout le texte des pages (elle se transmet
    aux enfants). Sur une onde claire, les lettres gardent un contour sombre ; sur le fond sombre, elle ne se voit pas.
    (Sur un bouton plein, son texte sombre la cache : rien à enlever.)
@@ -299,10 +260,6 @@ html.window-open .hub-page {
 @media (prefers-reduced-motion: reduce) {
   .app {
     --page-ms: 0.01s;
-  }
-  /* (sélecteur plus fort que tous ceux du calque des ondes, plus haut) */
-  .app.app.app.app .hub-pages-calm {
-    transition: opacity 0.01s;
   }
 }
 

@@ -73,6 +73,7 @@ déjà faite.
 | [0060](./0060-couleur-des-boutons-et-du-fond.md) | La couleur des boutons et celle du fond réglées à part, et « Normal » : une couleur par rôle | 22/12/2026 |
 | [0061](./0061-voile-du-plein-ecran.md) | Un voile pour passer le hub en plein écran en douceur (F11) | 22/12/2026 |
 | [0062](./0062-le-francais-sert-de-cle.md) | Douze langues, et le français du code sert de clé | 22/12/2026 |
+| [0064](./0064-fond-nuit-derriere-les-pages.md) | Derrière le Carnet et le Magasin, le fond animé prend les couleurs de « Nuit » | 23/12/2026 |
 
 *Les fiches 0001 à 0008 ont été reconstituées le 29/11/2026 à partir du code, de ses commentaires et de l'historique
 Git. Les « alternatives écartées » sont celles qu'on peut déduire du code : relisez-les et corrigez-les si vous vous

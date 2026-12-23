@@ -236,6 +236,10 @@ export default function App() {
   const [backdrop, setBackdrop] = useState<HubBackdropMode>(DEFAULT_HUB_BACKDROP)
   /** L'image du jeu en fond recouvre entièrement la lave : elle se met en pause (HubBackdrop.tsx). */
   const [backdropCovering, setBackdropCovering] = useState(false)
+  // Derrière le Carnet et le Magasin, le fond animé passe aux couleurs de « Nuit » (lava/LavaBackground.tsx). Au retour,
+  // il reprend les siennes ; avec une image du jeu en fond, seulement une fois qu'elle est revenue par-dessus lui
+  // (hubBackdrop.css : 0,15 + 0,9 s), sinon un éclat de couleur se verrait entre les deux.
+  const [nightBackground, setNightBackground] = useState(false)
   const freePlace = isFreePlace(placement)
   // Panneau où s'affiche la vraie fenêtre du launcher (connexion, installation) : voir LauncherPanel.tsx
   // (pendant son fondu de fermeture, il ne bloque déjà plus la navigation)
@@ -1409,6 +1413,11 @@ export default function App() {
     }
     setFloor(target)
   }
+  useEffect(() => {
+    if (page !== 'games' || backdrop === 'motion') return setNightBackground(page !== 'games')
+    const timer = setTimeout(() => setNightBackground(false), 1100)
+    return () => clearTimeout(timer)
+  }, [page, backdrop])
   /**
    * Montre une page du hub (pages/hubPages.ts) : tout glisse sur le côté (pages.css). On quitte d'abord ce qu'on
    * faisait sur l'ancienne : étages, bandeau, grande fiche et mur de jaquettes.
@@ -1718,7 +1727,7 @@ export default function App() {
 
   return (
     <div
-      className={`app hub-pages page-${page}${floor > 0 ? ' floors-open' : ''}${floorsLeaving ? ' floors-leaving' : ''}${bandFocus !== null && bandAwake ? ' band-open' : ''}${staged ? ' staging' : ''}${stage === 'leaving' ? ' stage-leaving' : ''} cp-${placement.place} cs-${placement.style}${freePlace ? ' cp-free' : ''}${gridMode ? ' grid-open' : ''}${backdrop !== 'motion' ? ' bd-image' : ''}${backdropCovering ? ' bd-covering' : ''}${firstRun ? ' first-run-open' : ''}` /* (place et style du carrousel : components/carouselPlaces.css ; une image du jeu en fond, et si elle couvre tout l'écran : pour les ondes derrière les pages, pages/pages.css) */}
+      className={`app hub-pages page-${page}${floor > 0 ? ' floors-open' : ''}${floorsLeaving ? ' floors-leaving' : ''}${bandFocus !== null && bandAwake ? ' band-open' : ''}${staged ? ' staging' : ''}${stage === 'leaving' ? ' stage-leaving' : ''} cp-${placement.place} cs-${placement.style}${freePlace ? ' cp-free' : ''}${gridMode ? ' grid-open' : ''}${firstRun ? ' first-run-open' : ''}` /* (place et style du carrousel : components/carouselPlaces.css) */}
       // (étage où l'on est : plus on descend, plus le carrousel s'éloigne en haut, floors.css ; page affichée :
       // -1 Carnet, 0 Jeux, 1 Magasin, tout glisse sur le côté, pages/pages.css)
       style={{ '--floor': floor, '--page-at': pagePlace(page) } as React.CSSProperties}
@@ -1742,6 +1751,7 @@ export default function App() {
           lancement, dès que l'appli est prête : son démarrage, un peu lourd, se fait caché et pas pendant l'ouverture
           sur le hub. Et pendant le panneau des fenêtres : c'est la fenêtre de Steam… qui a la main, mais la lave se
           voit floutée derrière la vitrine) */}
+        night={nightBackground}
         motion={lavaMotion}
         game={firstRun ? undefined : selectedGame /* (premier démarrage : pas les couleurs d'un jeu, il n'y en a pas de choisi) */}
         launching={igniting || !!running.covered /* (sous le rideau, le hub garde la lave du rideau, aux couleurs
@@ -1749,9 +1759,6 @@ export default function App() {
         disperse={launchSteps.disperse}
         disperseMs={launchKind === 'resume' ? RESUME_TIMELINE.DISPERSE_MS : LAUNCH_TIMELINE.DISPERSE_MS}
       />
-      {/* Sur le Carnet ou le Magasin, les ondes plus douces (le texte s'y lit). Fixe : il ne glisse pas avec les pages,
-          il arrive et repart en fondu (pages/pages.css) */}
-      <div className="hub-pages-calm" aria-hidden="true" />
       {/* Une image du jeu choisi en fond, par-dessus la lave (Paramètres → Apparence → « Derrière le carrousel ») : la
           lave se met en pause dessous, et reprend la main au lancement d'un jeu (voir HubBackdrop.tsx) */}
       <HubBackdrop

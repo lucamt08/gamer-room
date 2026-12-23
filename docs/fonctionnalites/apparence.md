@@ -264,6 +264,9 @@ Deux réglages séparés ([fiche 0060](../decisions/0060-couleur-des-boutons-et-
 
 Les DA de test n'ont pas de fond animé : elles ne montrent que la ligne « Boutons ».
 
+Sur le Carnet et le Magasin, le fond animé prend toujours les couleurs de « Nuit », quel que soit ce choix
+([fiche 0064](../decisions/0064-fond-nuit-derriere-les-pages.md)).
+
 **Une couleur par rôle.** Avec « Normal », un bouton n'a pas « sa » couleur : il a un **rôle**, et c'est le rôle qui a une
 couleur.
 
