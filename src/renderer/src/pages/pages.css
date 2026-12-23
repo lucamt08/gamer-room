@@ -21,14 +21,15 @@
 }
 
 /* ---------------------------------------------------------------------------------------------------------------
-   Les onglets, dans la barre du haut : du texte seul, la page affichée soulignée de la couleur de la palette
-   (comme les onglets des bibliothèques). Le trait s'étire depuis le milieu quand on arrive sur la page.
+   Les onglets, dans la barre du haut : de simples mots, la page affichée en clair. Pas de trait : il n'y en a qu'un en
+   haut du hub, sous la bibliothèque choisie (choix d'Isaac, 22/12/2026).
    --------------------------------------------------------------------------------------------------------------- */
 .page-tabs {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 22px;
-  margin-left: 38px;
+  gap: 26px;
+  margin-left: 54px;
 }
 .page-tab {
   position: relative;
@@ -38,63 +39,49 @@
   color: var(--text);
   font: inherit;
   font-family: var(--font-title, inherit);
-  font-size: 13px;
-  font-weight: 500;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  opacity: 0.55;
+  font-size: 15px;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  opacity: 0.5;
   cursor: pointer;
   text-shadow:
     0 1px 3px rgba(0, 0, 0, 0.8),
     0 0 14px rgba(0, 0, 0, 0.6);
-  transition:
-    opacity 0.35s var(--ease-soft),
-    transform 0.5s var(--floor-ease-pop);
+  transition: opacity 0.35s var(--ease-soft);
 }
 .page-tab:hover {
-  opacity: 0.9;
+  opacity: 0.85;
 }
-.page-tab::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 2.5px;
-  border-radius: 2px;
-  background: var(--accent);
-  box-shadow: 0 0 10px var(--accent);
-  transform: scaleX(0);
-  transition: transform 0.5s var(--ease-soft);
-}
-.page-tab-active {
+.page-tab-active,
+.page-tab-active:hover {
   opacity: 1;
-  transform: scale(1.08);
 }
-.page-tab-active::after {
-  transform: scaleX(1);
+/* (mur de jaquettes : elles passent derrière les mots, donc plus clairs) */
+.app.grid-open .page-tab:not(.page-tab-active, :hover) {
+  opacity: 0.75;
 }
-/* La gâchette (ou la touche) qui mène à la page voisine ; presque effacée au bout de la rangée */
+/* À la manette, la gâchette qui mène à la page voisine ; presque effacée au bout de la rangée. Posée dans la marge : rien
+   ne se décale quand on prend la manette. */
 .page-tabs-key {
   --glyph-cut: rgba(0, 0, 0, 0.6);
+  position: absolute;
+  right: calc(100% + 12px);
   display: flex;
   align-items: center;
-  opacity: 0.85;
+  opacity: 0;
+  pointer-events: none;
   filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6));
   transition: opacity 0.35s var(--ease-soft);
 }
-.page-tabs-key.is-off {
-  opacity: 0.2;
+.page-tabs-key:last-child {
+  right: auto;
+  left: calc(100% + 16px);
 }
-.page-tabs-key kbd {
-  padding: 2px 6px;
-  border: 1px solid rgba(255, 255, 255, 0.4);
-  border-radius: 5px;
-  background: rgba(0, 0, 0, 0.2);
-  color: var(--text);
-  font-family: inherit;
-  font-size: 10px;
-  white-space: nowrap;
+.page-tabs-pad .page-tabs-key {
+  opacity: 0.85;
+}
+.page-tabs-pad .page-tabs-key.is-off {
+  opacity: 0.2;
 }
 
 /* ---------------------------------------------------------------------------------------------------------------

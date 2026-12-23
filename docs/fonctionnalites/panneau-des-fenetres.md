@@ -53,7 +53,7 @@ cliqué, « Installer »…, et s'y rétracte). Un clic à côté de la vitrine 
 
 Dans la **DA principale** (choix de la maquette) : pas de plaque de verre autour, seulement la fenêtre dans un fin
 cadre sombre, avec une grande ombre et une lueur de la palette ; le titre plus grand sans l'icône, « Fermer » en
-pilule. Dessous, **seulement la légende** des touches : les tuiles des boutons de la fenêtre et « Mes mails »
+pilule. Dessous, à la manette, **seulement la légende** des boutons : les tuiles des boutons de la fenêtre et « Mes mails »
 disparaissent (la croix choisit le bouton dans la fenêtre elle-même, avec le cadre lumineux de `highlight.ts`, et
 Menu ☰ ouvre les mails). Elles reviennent pour une question de Gamer Room (« Où sont tes mails ? » : les tuiles sont
 ses réponses), « Ouvrir à part » devient un simple lien. La rangée garde sa place **sous** la légende : la fenêtre

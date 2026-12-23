@@ -265,8 +265,8 @@ dessiner. Voir [Mes manettes](./fonctionnalites/mes-manettes.md).
 *Code : [identify.ts](../src/renderer/src/controllers/identify.ts), [windowManager.ts](../src/main/windowManager.ts)*
 
 ### Légende des contrôles
-La petite bande en bas à droite qui dit quel bouton fait quoi. Elle ne montre que la manette OU le clavier, selon
-ce qu'on utilise, avec des dessins de boutons (le bouton à presser est allumé).
+La petite bande en bas à droite qui dit quel bouton de la manette fait quoi, avec des dessins de boutons (le bouton à
+presser est allumé). À la souris et au clavier, elle ne se montre pas : aucune touche n'est écrite.
 *Code : [ControlHints.tsx](../src/renderer/src/components/ControlHints.tsx), [PadGlyph.tsx](../src/renderer/src/components/PadGlyph.tsx)*
 
 ### Navigation spatiale

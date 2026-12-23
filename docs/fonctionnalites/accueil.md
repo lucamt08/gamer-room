@@ -83,7 +83,7 @@ Cet accueil est la **nouvelle DA, en test** : on l'allume dans **Paramètres →
 | Rangée | ↓, LB, RB | ↓, Tab | Descendre aux sections |
 | Rangée | ↑ | ↑ | Monter sur la pastille du haut (rechercher, son, plein écran) |
 | Pastille du haut | ← → puis A | ← → puis Entrée | Choisir un bouton et l'utiliser (↓ ou B : redescendre) |
-| Sections | LB / RB | Maj+Tab / Tab | Section précédente / suivante |
+| Sections | LB / RB (icônes montrées à la manette seulement) | Maj+Tab / Tab | Section précédente / suivante |
 | Sections | ← → puis A | ← → puis Entrée | Choisir et ouvrir une tuile |
 | Sections | ↑ ou B | ↑ ou Échap | Remonter à la rangée |
 | Partout | L3 | Ctrl+F | Rechercher un jeu |

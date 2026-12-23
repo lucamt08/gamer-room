@@ -67,6 +67,7 @@ déjà faite.
 | [0054](./0054-une-seule-fenetre-pour-installer.md) | « Installer » : le joueur ne voit qu'une seule fenêtre, la bonne (magasin fermé, boîte d'Epic) | 22/12/2026 |
 | [0055](./0055-boutons-sans-boite.md) | Des boutons sans boîte, et « Jouer » tout seul sous le jeu | 22/12/2026 |
 | [0056](./0056-tri-des-jeux-proposes.md) | Les jeux sexuels, trolls ou politiques ne sont pas proposés (Magasin et Nouveautés) : deux niveaux, interdit et douteux | 22/12/2026 |
+| [0058](./0058-haut-du-hub-en-quatre-mots.md) | Le haut du hub en quatre mots, et plus de touches écrites à la souris | 22/12/2026 |
 | [0061](./0061-voile-du-plein-ecran.md) | Un voile pour passer le hub en plein écran en douceur (F11) | 22/12/2026 |
 | [0062](./0062-le-francais-sert-de-cle.md) | Douze langues, et le français du code sert de clé | 22/12/2026 |
 

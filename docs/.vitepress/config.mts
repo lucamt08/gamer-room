@@ -205,6 +205,7 @@ export default withMermaid(
             { text: '0054 · « Installer » : une seule fenêtre', link: '/decisions/0054-une-seule-fenetre-pour-installer' },
             { text: '0055 · Des boutons sans boîte', link: '/decisions/0055-boutons-sans-boite' },
             { text: '0056 · Les jeux qu’on ne propose pas', link: '/decisions/0056-tri-des-jeux-proposes' },
+            { text: '0058 · Le haut du hub en quatre mots', link: '/decisions/0058-haut-du-hub-en-quatre-mots' },
             { text: '0061 · Un voile pour le plein écran', link: '/decisions/0061-voile-du-plein-ecran' },
             { text: '0062 · Le français sert de clé', link: '/decisions/0062-le-francais-sert-de-cle' },
             { text: 'Modèle de fiche', link: '/decisions/modele' }

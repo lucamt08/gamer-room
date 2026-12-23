@@ -45,7 +45,7 @@ import { useHubFloors } from './floors/floorList'
 import { useHubBand, type BandActions } from './floors/bandList'
 import { useHomeSections } from './home/sections'
 import ControlHints, { type ControlHint } from './components/ControlHints'
-import PadGlyph from './components/PadGlyph'
+import WordTabs from './components/wordTabs/WordTabs'
 import SearchPanel from './components/SearchPanel'
 import VirtualKeyboard, { virtualKeyboardAction } from './components/VirtualKeyboard'
 import { closeVirtualKeyboard, keyboardTarget } from './input/virtualKeyboard'
@@ -62,7 +62,13 @@ import HubBackdrop from './components/HubBackdrop'
 import './components/carouselPlaces.css'
 import { isFreePlace, type Placement } from './shelf3d/carouselLayout'
 import { loadArt } from './home/useShowcase'
-import { DEFAULT_CAROUSEL_PLACE, DEFAULT_CAROUSEL_STYLE, DEFAULT_HUB_BACKDROP, type HubBackdrop as HubBackdropMode } from '@shared/carousel'
+import {
+  DEFAULT_CAROUSEL_PLACE,
+  DEFAULT_CAROUSEL_STYLE,
+  DEFAULT_HUB_BACKDROP,
+  isLeftPlace,
+  type HubBackdrop as HubBackdropMode
+} from '@shared/carousel'
 import { useLanguage } from './i18n/language'
 import { applyLook, lookOf } from './theme/look'
 import LaunchBlack, { useLaunchSteps, type LaunchKind } from './components/LaunchBlack'
@@ -1551,7 +1557,7 @@ export default function App() {
 
   /**
    * Légende du coin (ControlHints.tsx) : seulement les contrôles utiles à ce qu'on regarde, quelques-uns.
-   * Chaque ligne a sa version manette (`pad`) et clavier / souris (`keys`) ; la légende ne montre que l'une des deux.
+   * Seulement à la manette (`pad`) : à la souris et au clavier, aucune touche n'est écrite (`keys` = la même, au clavier).
    */
   const hubHints = (): ControlHint[] => {
     const close: ControlHint = { pad: 'face-right', keys: [t('Échap')], label: t('Retour') }
@@ -1642,7 +1648,6 @@ export default function App() {
       { pad: 'face-up', keys: ['E'], label: t('Modifier') },
       { pad: 'face-left', keys: ['C'], label: t('Jaquette') },
       // (les pages voisines, Carnet et Magasin : leurs gâchettes sont dans la barre du haut, PageTabs.tsx)
-      { keys: ['Z'], label: t("Vue d'ensemble") },
       // (les deux branches de la croix : en haut le bandeau, en bas les étages)
       { pad: 'dpad-up', keys: ['↑'], label: t('Amis et réglages') },
       { pad: 'dpad-down', label: t('Menu') }
@@ -1805,26 +1810,26 @@ export default function App() {
         }
       />
 
-      {/* Les bibliothèques (Paramètres → Bibliothèques) : LB / RB à la manette, Tab / Maj+Tab, ou un clic.
-          De chaque côté, le contrôle qui y mène (manette : le bouton du dessus allumé ; clavier : la touche) */}
+      {/* Les bibliothèques (Paramètres → Bibliothèques) : LB / RB à la manette, Tab / Maj+Tab, la molette ou un clic.
+          La rangée commence là où est le carrousel : à gauche, avec ses jaquettes, ou au milieu. Celles des launchers
+          tiennent dans un seul mot, qui se déplie (components/wordTabs/). */}
       {libraries.length > 1 && (
-        <nav className="library-tabs" aria-label={t('Bibliothèques')}>
-          <span className="library-tabs-key">{padUi ? <PadGlyph name="lb" size={18} /> : <kbd>{t('Maj+Tab')}</kbd>}</span>
-          {libraries.map(({ def, content }, index) => (
-            <button
-              key={def.id}
-              type="button"
-              tabIndex={-1}
-              className={`library-tab${index === libraryIndex ? ' library-tab-active' : ''}`}
-              onClick={() => showLibrary(index)}
-              title={def.description}
-            >
-              {def.label}
-              <span className="library-tab-count">{content.visible.length}</span>
-            </button>
-          ))}
-          <span className="library-tabs-key">{padUi ? <PadGlyph name="rb" size={18} /> : <kbd>{t('Tab')}</kbd>}</span>
-        </nav>
+        <WordTabs
+          className="library-tabs"
+          tabClassName="library-tab"
+          label={t('Bibliothèques')}
+          groupLabel={t('Launchers')}
+          anchor={isLeftPlace(placement.place) ? 'left' : 'center'}
+          tabs={libraries.map(({ def, content }) => ({
+            id: def.id,
+            label: def.label,
+            title: def.description,
+            count: content.visible.length,
+            grouped: def.id.startsWith('origin-')
+          }))}
+          active={libraryIndex}
+          onPick={showLibrary}
+        />
       )}
 
       <main className="shelf-scroll">

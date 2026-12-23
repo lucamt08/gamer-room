@@ -15,6 +15,7 @@ manette pas détectée, manette invisible, DualShock 4, Bluetooth, mode complet,
 [pointerVisibility.ts](../../src/renderer/src/input/pointerVisibility.ts) ·
 [inputMode.ts](../../src/renderer/src/input/inputMode.ts) ·
 [ControlHints.tsx](../../src/renderer/src/components/ControlHints.tsx) ·
+[WordTabs.tsx](../../src/renderer/src/components/wordTabs/WordTabs.tsx) ·
 [PadGlyph.tsx](../../src/renderer/src/components/PadGlyph.tsx) ·
 [HubFloors.tsx](../../src/renderer/src/floors/HubFloors.tsx) ·
 [padMode.ts](../../src/main/padMode.ts) ·
@@ -41,7 +42,7 @@ le reste de l'interface ne réagit qu'à ces actions, sans savoir d'où elles vi
 | Jaquette | `C` | X | Carré |
 | Modifier | `E` | Y | Triangle |
 | Détails du jeu | `I` | View | Share |
-| Bibliothèque précédente / suivante | `Maj+Tab` / `Tab` (ou `Page↑` / `Page↓`) | LB / RB | L1 / R1 |
+| Bibliothèque précédente / suivante | `Maj+Tab` / `Tab` (ou `Page↑` / `Page↓`), ou la molette sur la rangée | LB / RB | L1 / R1 |
 | Page de gauche (Carnet) / de droite (Magasin), voir [Les pages du hub](./pages-du-hub.md) | `Ctrl+←` / `Ctrl+→`, ou les onglets en haut | LT / RT | L2 / R2 |
 | Mur de jaquettes (dézoomer / rezoomer) | `Z` (ou `Ctrl` + molette) | — (à choisir dans [Mes manettes](./mes-manettes.md)) | — |
 | Lettre précédente / suivante (mur) | Taper la lettre | Stick droit haut / bas | Stick droit haut / bas |
@@ -58,11 +59,15 @@ Les bibliothèques et le mur de jaquettes ont leur page : [Bibliothèques](./bib
 
 ## Légende des contrôles et étages du hub
 
-- **Une légende par appareil** ([inputMode.ts](../../src/renderer/src/input/inputMode.ts)) : un bouton de manette
-  → on est « à la manette » ; la vraie souris ou une vraie touche → « au clavier ». La légende
-  ([ControlHints.tsx](../../src/renderer/src/components/ControlHints.tsx)), en bas à droite, ne montre que les
-  contrôles de l'appareil utilisé, et seulement ceux utiles à l'écran actuel (étagère, vue d'ensemble, fiche du jeu,
-  mode sélection, partie en cours).
+- **Une légende à la manette seulement** ([inputMode.ts](../../src/renderer/src/input/inputMode.ts)) : un bouton de
+  manette → on est « à la manette » ; la vraie souris ou une vraie touche → « au clavier ». La légende
+  ([ControlHints.tsx](../../src/renderer/src/components/ControlHints.tsx)), en bas à droite, ne se montre qu'à la
+  manette, avec seulement les boutons utiles à l'écran actuel (étagère, vue d'ensemble, fiche du jeu, mode sélection,
+  partie en cours).
+- **À la souris et au clavier, aucune touche n'est écrite** ([décision 0058](../decisions/0058-haut-du-hub-en-quatre-mots.md)) :
+  tout se voit et se clique, et les touches du tableau marchent toujours. Quelques-unes restent écrites, là où elles
+  évitent de rester bloqué ou là où on vient les apprendre : `Échap` pour fermer la fenêtre d'un launcher, `Entrée` pour
+  « Afficher le launcher » pendant un lancement ou pour chercher une radio, et les explications des Paramètres.
 - **Pas de lettres pour la manette** : A, B, Croix, Rond… changent selon la marque. [PadGlyph.tsx](../../src/renderer/src/components/PadGlyph.tsx)
   dessine tout un groupe (4 boutons en losange, croix directionnelle, les deux sticks, boutons du dessus, boutons du
   milieu) et **allume** celui à presser. Le même dessin sert partout : hub, menu en jeu, panneau des fenêtres,
@@ -80,11 +85,12 @@ Les bibliothèques et le mur de jaquettes ont leur page : [Bibliothèques](./bib
   puis une ligne d'infos ([décision 0055](../decisions/0055-boutons-sans-boite.md)). Infos, Modifier et Jaquette ont
   leur touche et leur bouton de manette (voir le tableau), et sont dans la [fiche du jeu](./panneau-de-details.md).
   Le tout reste loin du bord de l'écran (environ 11 % de sa hauteur).
-- **Lisibilité sur la lave** : la légende et les onglets des bibliothèques sont posés sur une pilule de verre sombre ;
-  les petits textes (temps de jeu, nombre de jeux) sont plus clairs, avec un halo sombre.
+- **Lisibilité sur la lave** : les mots du haut (bibliothèques, pages) et les petits textes (temps de jeu, nombre de
+  jeux) ont une ombre sombre sous les lettres, sans boîte derrière eux ; sur le mur de jaquettes, ils sont plus clairs.
 
-Pourquoi ce choix : [décision 0018](../decisions/0018-menu-rapide-a-la-manette.md) (icônes de boutons, légende) et
-[décision 0032](../decisions/0032-hub-en-etages.md) (les étages, qui remplacent le menu rapide).
+Pourquoi ce choix : [décision 0018](../decisions/0018-menu-rapide-a-la-manette.md) (icônes de boutons, légende),
+[décision 0032](../decisions/0032-hub-en-etages.md) (les étages, qui remplacent le menu rapide) et
+[décision 0058](../decisions/0058-haut-du-hub-en-quatre-mots.md) (plus de touches écrites).
 
 Le bouton **Xbox / PS** a un rôle à part (ouvrir le hub, menu en jeu) : voir
 [Bouton Xbox / PS et menu en jeu](./bouton-xbox-ps-et-menu-en-jeu.md).
@@ -184,10 +190,11 @@ Pourquoi ce choix plutôt qu'un autre : [décision 0030](../decisions/0030-manet
 - **Stick droit dans une fenêtre** : il envoie `prevLetter` / `nextLetter` (lettre d'avant / d'après dans le mur de
   jaquettes). Une fenêtre peut s'en servir pour faire défiler (le Magasin, voir [Magasin](./magasin.md)).
 - Pendant qu'on écrit dans une zone de texte, les touches du clavier ne déclenchent pas d'action.
-- **Une nouvelle légende** passe toujours par `ControlHints` (ou `ControlKey` dans un bouton), avec sa version
-  manette ET clavier : jamais de `<kbd>A</kbd>` écrit à la main (il s'afficherait aussi à la souris).
+- **Une nouvelle légende** passe toujours par `ControlHints`, avec son bouton de manette (`pad`) ; `keys` note la touche
+  du clavier qui fait la même chose, sans jamais l'afficher. Jamais de `<kbd>` écrit à la main. `ControlKey` (la touche
+  ou l'icône DANS un bouton) est réservé aux endroits où le joueur pourrait rester bloqué.
 - Le passage « au clavier » ignore les touches tapées par le clavier virtuel (`isTrusted`) : sinon la légende
-  sauterait au clavier à chaque lettre tapée à la manette.
+  disparaîtrait à chaque lettre tapée à la manette.
 - ⚠️ **Donner le focus : toujours `focusOptions()`** (`focusNav.ts`), jamais `el.focus()` tout seul. À la manette,
   il demande à Chromium de dessiner le cadre de sélection (`focusVisible: true`). Sans lui, après un clic de souris,
   Chromium ne dessine plus le cadre (`:focus-visible`) jusqu'à la prochaine touche du clavier : la manette déplaçait

@@ -30,14 +30,14 @@ export default function StatusPill({ onSearch, onSound, onFullscreen, focus = -1
 
   return (
     <div className="status-pill glass">
-      <button type="button" tabIndex={-1} className={`status-pill-btn${focusClass(0)}`} onClick={onSearch} title={t('Rechercher un jeu (Ctrl+F)')}>
+      <button type="button" tabIndex={-1} className={`status-pill-btn${focusClass(0)}`} onClick={onSearch} title={t('Rechercher un jeu')}>
         <TileIcon name="search" size={20} />
       </button>
       <span className="status-pill-sep" />
       <button type="button" tabIndex={-1} className={`status-pill-btn${focusClass(1)}`} onClick={onSound} title={t('Sortie du son')}>
         <TileIcon name="speaker" size={20} />
       </button>
-      <button type="button" tabIndex={-1} className={`status-pill-btn${focusClass(2)}`} onClick={onFullscreen} title={t('Plein écran (F11)')}>
+      <button type="button" tabIndex={-1} className={`status-pill-btn${focusClass(2)}`} onClick={onFullscreen} title={t('Plein écran')}>
         <TileIcon name="fullscreen" size={20} />
       </button>
       <span className="status-pill-sep" />
