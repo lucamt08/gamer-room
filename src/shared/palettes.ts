@@ -81,7 +81,7 @@ export const BUTTON_COLORS: ButtonColor[] = [
   { id: 'azur', get name() { return t('Bleu') }, color: '#6cacf5' },
   { id: 'aurore', get name() { return t('Violet') }, color: '#ac97fa' },
   { id: 'orchidee', get name() { return t('Rose¦couleur') }, color: '#f08fc0' },
-  { id: 'craie', get name() { return t('Blanc') }, color: '#ece7e1' }
+  { id: 'craie', get name() { return t('Blanc¦couleur') }, color: '#ece7e1' }
 ]
 
 /** Cette couleur de boutons existe-t-elle ? (settings.json peut contenir n'importe quoi) */

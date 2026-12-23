@@ -1,90 +1,120 @@
-// La grande image du jeu choisi, en haut à droite de la page Magasin (ShopPage.tsx). Elle s'efface vers la gauche et
-// vers le bas, dans le fond des pages (sombre et uni, pages.css).
+// La GRANDE IMAGE d'un jeu, dans la page Magasin : en haut des lignes, dans la grande case d'une ligne déployée
+// (ShopRows.tsx) et dans la fiche (ShopSheet.tsx). Elle remplit l'élément qui la contient.
 //
-// Elle ne change JAMAIS d'un coup : la nouvelle image est d'abord chargée (cachée), puis posée par-dessus l'ancienne
-// en fondu ; l'ancienne n'est retirée qu'ensuite. Pas d'écran vide entre deux jeux, pas d'image qui se remplit sous
-// nos yeux. Pendant qu'on fait défiler les cartes, on attend d'être arrêté (`SETTLE_MS`) : sinon tout clignote.
+// Elle ne change JAMAIS d'un coup, et on ne voit JAMAIS deux images mêlées : la nouvelle est d'abord chargée (cachée),
+// puis elle arrive par-dessus l'ancienne, qui n'est retirée qu'une fois couverte.
 //
-// Quelle image : la très grande image du jeu (Steam « library_hero », sans titre dessus) quand on la connaît ;
-// sinon sa bannière du magasin, FLOUTÉE (elle est petite : agrandie telle quelle, elle serait toute pixellisée ;
-// floue, elle donne juste ses couleurs).
+// Quelle image : la très grande image du jeu (Steam « library_hero », sans titre dessus) quand elle existe ; sinon la
+// petite bannière du magasin. Agrandie sur tout le haut de l'écran, elle serait pixellisée : elle y est FLOUTÉE (elle ne
+// donne que ses couleurs) ; dans un cadre net (--shp-net, shopStage.ts), le flou s'efface et on la voit telle quelle.
 import { useEffect, useRef, useState } from 'react'
 import type { ShopGame } from '@shared/types'
+import type { FeatureLook } from './shopStage'
 
-/** Temps sans changer de jeu avant de charger son image (ms) */
-const SETTLE_MS = 240
-/** Durée du fondu (ms) : l'ancienne image est retirée après (voir shopPage.css, shp-hero-in) */
-const FADE_MS = 700
 /** Adresse des images du magasin Steam, pour un jeu dont on n'a que le numéro */
 const STEAM_ASSETS = 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/'
+/** Les images déjà arrivées (vrai) ou introuvables (faux) depuis l'ouverture de Gamer Room. */
+const known = new Map<string, boolean>()
 
-interface Layer {
-  id: number
+export interface HeroPicture {
   url: string
-  /** Petite image agrandie : floutée. */
-  soft: boolean
+  /** Petite bannière : floutée tant qu'elle n'est pas dans un cadre net. */
+  small: boolean
+}
+interface Layer extends HeroPicture {
+  id: number
+  gameId: string
+  arrive: 'none' | 'quick' | 'calm' | 'late'
 }
 
 /** Charge une image ; répond true si elle est prête à s'afficher. */
 function preload(url: string): Promise<boolean> {
+  if (known.get(url) !== undefined) return Promise.resolve(known.get(url)!)
   return new Promise((resolve) => {
     const img = new Image()
-    img.onload = () => resolve(true)
-    img.onerror = () => resolve(false)
+    const done = (ok: boolean) => (): void => {
+      known.set(url, ok)
+      resolve(ok)
+    }
+    img.onload = done(true)
+    img.onerror = done(false)
     img.src = url
   })
 }
 
 /** Les images à essayer pour ce jeu, la meilleure d'abord. */
-function candidates(game: ShopGame): { url: string; soft: boolean }[] {
-  const list: { url: string; soft: boolean }[] = []
-  if (game.hero) list.push({ url: game.hero, soft: false })
-  else if (game.steamAppId) list.push({ url: `${STEAM_ASSETS}${game.steamAppId}/library_hero.jpg`, soft: false })
-  if (game.image) list.push({ url: game.image, soft: true })
+function candidates(game: ShopGame): HeroPicture[] {
+  const list: HeroPicture[] = []
+  if (game.hero) list.push({ url: game.hero, small: false })
+  else if (game.steamAppId) list.push({ url: `${STEAM_ASSETS}${game.steamAppId}/library_hero.jpg`, small: false })
+  if (game.image) list.push({ url: game.image, small: true })
   return list
 }
 
-export default function ShopHero({ game }: { game: ShopGame | null }) {
-  const [layers, setLayers] = useState<Layer[]>([])
-  const nextId = useRef(0)
-  /** L'image affichée (ou en train d'arriver) */
-  const shownUrl = useRef<string | null>(null)
-  const gameId = game?.id
+interface Props {
+  game: ShopGame | null
+  /** En fondu (`calm`) ; vite (`quick`) ou d'un coup (`cut`) : la bannière d'abord, si la grande image n'est pas prête. */
+  look?: FeatureLook
+  /** L'image à montrer dès l'ouverture (la fiche part de celle de la carte). */
+  first?: HeroPicture | null
+  /** L'image retourne dans sa carte : elle redevient celle de la carte, en chemin. */
+  returning?: boolean
+}
+
+export default function ShopHero({ game, look = 'calm', first = null, returning = false }: Props) {
+  const nextId = useRef(1)
+  const [layers, setLayers] = useState<Layer[]>(() => (first && game ? [{ ...first, id: 0, gameId: game.id, arrive: 'none' }] : []))
+  /** Ce qui est montré (ou en train d'arriver) */
+  const shown = useRef<Layer | null>(layers[0] ?? null)
 
   useEffect(() => {
     if (!game) return
-    let cancelled = false
-    const timer = window.setTimeout(async () => {
-      for (const candidate of candidates(game)) {
-        if (!(await preload(candidate.url))) continue
-        if (cancelled) return
-        // (la même image que celle affichée : rien à faire)
-        if (shownUrl.current === candidate.url) return
-        shownUrl.current = candidate.url
-        const id = ++nextId.current
-        setLayers((list) => [...list.slice(-1), { id, ...candidate }])
-        // Le fondu fini, l'ancienne image (dessous) est retirée. (Ce ménage n'est jamais annulé : un fondu déjà
-        // parti doit se finir, même si on a changé de jeu entre-temps.)
-        window.setTimeout(() => setLayers((list) => list.filter((layer) => layer.id >= id)), FADE_MS + 60)
-        return
+    let stale = false
+    const show = (picture: HeroPicture, arrive: Layer['arrive']): void => {
+      if (shown.current?.url === picture.url && shown.current.gameId === game.id) return
+      const layer = { ...picture, id: nextId.current++, gameId: game.id, arrive }
+      shown.current = layer
+      setLayers((list) => (arrive === 'none' ? [layer] : [...list.slice(-2), layer]))
+    }
+    if (returning) {
+      if (first) show(first, 'late')
+      return
+    }
+    const list = candidates(game)
+    // On déploie sans attendre : la bannière (déjà dans la carte) prend la place tout de suite, la grande arrive dessus
+    if (look !== 'calm' && shown.current?.gameId !== game.id && game.image && known.get(list[0].url) !== true) {
+      show({ url: game.image, small: true }, look === 'cut' ? 'none' : 'quick')
+    }
+    void (async () => {
+      for (const picture of list) {
+        const ready = known.get(picture.url) === true
+        if (!(await preload(picture.url))) continue
+        if (stale) return
+        return show(picture, look === 'cut' && (ready || !shown.current) ? 'none' : look === 'calm' ? 'calm' : 'quick')
       }
-    }, SETTLE_MS)
+    })()
     return () => {
-      cancelled = true
-      window.clearTimeout(timer)
+      stale = true
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gameId])
+  }, [game?.id, game?.steamAppId, game?.hero, look, returning])
 
   return (
-    <div className="shp-hero" aria-hidden="true">
+    <span className="shp-hero" aria-hidden="true">
       {layers.map((layer) => (
-        <div
+        <span
           key={layer.id}
-          className={`shp-hero-layer${layer.soft ? ' is-soft' : ''}`}
-          style={{ backgroundImage: `url("${layer.url}")` }}
-        />
+          className={`shp-picture is-${layer.arrive}`}
+          data-game={layer.gameId}
+          data-url={layer.url}
+          data-small={layer.small || undefined}
+          // (elle a fini d'arriver : celles qu'elle couvre sont retirées)
+          onAnimationEnd={() => setLayers((list) => list.filter((other) => other.id >= layer.id))}
+        >
+          <img src={layer.url} alt="" draggable={false} />
+          {layer.small && <img className="shp-picture-blur" src={layer.url} alt="" draggable={false} />}
+        </span>
       ))}
-    </div>
+    </span>
   )
 }

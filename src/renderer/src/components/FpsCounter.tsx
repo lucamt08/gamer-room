@@ -41,7 +41,7 @@ export default function FpsCounter() {
   const level = fps >= 50 ? 'good' : fps >= 30 ? 'medium' : 'bad'
   return (
     <div className={`fps-counter ${level}`} title={t('Images par seconde de Gamer Room (F3 pour cacher)')}>
-      {fps} FPS
+      {fps} FPS {/* pas-a-traduire */}
     </div>
   )
 }

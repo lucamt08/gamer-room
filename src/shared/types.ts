@@ -909,6 +909,15 @@ export interface ShopSection {
   /** Une phrase sous le titre (d'où viennent les prix…). */
   hint?: string
   games: ShopGame[]
+  /** Cette liste a une suite (« Tout voir ») : `games` n'en est que le début (main/shop/shopMore.ts). */
+  more?: boolean
+}
+
+/** La suite d'une rangée du magasin, morceau par morceau. */
+export interface ShopMore {
+  games: ShopGame[]
+  /** D'où repartir pour le morceau suivant ; null : c'est le bout de la liste. */
+  next: number | null
 }
 
 /** Les onglets du magasin, déjà remplis. */

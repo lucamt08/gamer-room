@@ -67,6 +67,7 @@ déjà faite.
 | [0054](./0054-une-seule-fenetre-pour-installer.md) | « Installer » : le joueur ne voit qu'une seule fenêtre, la bonne (magasin fermé, boîte d'Epic) | 22/12/2026 |
 | [0055](./0055-boutons-sans-boite.md) | Des boutons sans boîte, et « Jouer » tout seul sous le jeu | 22/12/2026 |
 | [0056](./0056-tri-des-jeux-proposes.md) | Les jeux sexuels, trolls ou politiques ne sont pas proposés (Magasin et Nouveautés) : deux niveaux, interdit et douteux | 22/12/2026 |
+| [0057](./0057-magasin-lignes-et-tout-voir.md) | Le Magasin : des lignes à attraper, « Tout voir » pour les déployer presque sans fin, les genres, et la lumière du chargement | 23/12/2026 |
 | [0058](./0058-haut-du-hub-en-quatre-mots.md) | Le haut du hub en quatre mots, et plus de touches écrites à la souris | 22/12/2026 |
 | [0059](./0059-lueur-de-la-jaquette-choisie.md) | Une lueur courte autour de la jaquette choisie, et d'elle seule | 22/12/2026 |
 | [0060](./0060-couleur-des-boutons-et-du-fond.md) | La couleur des boutons et celle du fond réglées à part, et « Normal » : une couleur par rôle | 22/12/2026 |
