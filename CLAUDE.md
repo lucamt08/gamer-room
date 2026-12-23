@@ -50,7 +50,7 @@ src/main/          Processus principal (Node). Un fichier = une responsabilité.
   steam*.ts          Steam : bibliothèque, temps de jeu, succès, installations, fiches
   news/              Menu « Nouveautés » : promos Steam, jeux gratuits Epic, sorties, actus (+ lecteur d'articles)
   shop/              Menu « Magasin » : jeux à acheter, fiche d'un jeu et ses prix (Steam, GOG, DLCompare, Instant
-                     Gaming, CheapShark)
+                     Gaming, CheapShark) ; gameFilter.ts : les jeux qu'on ne propose pas (Magasin et Nouveautés)
   pcGames/           « + Jeux de ce PC » : un fichier par launcher (Epic, Battle.net, Riot, GOG) + détection générale
   social/            « Partie vocale » : identité, amis (code à 6 chiffres : inviteCode.ts), messages par Nostr, parties à
                      plusieurs (party.ts), fenêtre cachée de la voix (WebRTC), notification en jeu (partyToast.ts)
@@ -351,6 +351,14 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   Changer `index.js` : `node server/jaquettes/verifier.mjs`, puis `npx wrangler deploy` (compte Cloudflare d'Isaac, depuis
   l'onglet Terminal) : rien ne change pour les joueurs avant. Après un import, 4 jaquettes à la fois
   (`COVER_SEARCHES_AT_ONCE`), pas plus : limite du serveur, 300 demandes par minute et par adresse.
+- **Infos des jeux Steam** (`steamAppInfo.ts`, `detection-des-jeux-du-pc.md`) : deux rangements à lire, le dossier
+  `appcache\appinfo\` (256 fichiers, depuis décembre 2026) et l'ancien `appinfo.vdf` ; garder les deux. Un fichier
+  illisible ne vide jamais la liste (on garde ce qu'on savait). Ces fichiers : lecture seule.
+- **Trouver le bon jeu** (`autoCover`, `gameNames.ts`, `docs/fonctionnalites/jaquettes.md`) : un nom DEVINÉ (dossier, .exe)
+  n'est accepté que s'il est identique au jeu trouvé (`isIdenticalGame`), jamais « ressemblant » (« Desktop » → « Desktop
+  Dungeons ») ; jamais un dossier du joueur ni son nom de session ; nom d'un magasin ou écrit par le joueur : jamais
+  remplacé par un autre jeu. Faux jeux du robot : aucune jaquette (`GAMER_ROOM_NO_ART`), une vraie jaquette verte
+  trompait l'espion.
 - **Fiches de jeux** : recherche Steam (`storesearch`) seulement avec un pays (`cc`), nom identique seulement
   (`gameKey`). Wikidata : noms souvent en langue `mul`, numéro Steam (P1733) pas fiable. Garder l'adresse du projet
   dans le User-Agent (`httpJson.ts`) : Wikipédia limite très fort sans.
@@ -360,6 +368,9 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   `objectType`, `extraId`), clé PC, édition normale, valable dans le pays ; jamais de vente de compte ni de cadeau
   Steam. Un site = une ligne (`oneLinePerShop`). Navigation spatiale : toujours les places au repos (`restingRect`) :
   une carte soulevée (`translateY`) envoyait « bas » à gauche.
+  Jeux sexuels, trolls ou politiques (`gameFilter.ts`, `docs/decisions/0056-…`) : toute NOUVELLE liste de jeux passe par
+  lui (`toListedGame` pour une liste, `toNewsGame` pour une recherche, `isUnwantedName` sans mots-clés). Jamais se fier
+  à la seule étiquette « pour adultes » de Steam (cochée par le créateur du jeu) ; un jeu gênant de plus = `HIDDEN_NAMES`.
 - **Bande-annonce** (`TrailerBackground.tsx`, `panneau-de-details.md`) : `video.volume` TOUJOURS borné entre 0 et 1
   (sinon erreur → toute l'interface effacée, écran noir). L'heure de `requestAnimationFrame` peut précéder `performance.now()`.
 - **Changement de taille du hub** (`hub-et-barre-des-taches.md`, `etagere-3d.md`) : JAMAIS redessiner toutes les cartes

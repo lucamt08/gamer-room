@@ -17,3 +17,14 @@ if (folder) {
   app.setPath('documents', join(folder, 'Documents'))
   console.log(`[test] Profil de test : les données sont rangées dans ${folder}`)
 }
+
+/**
+ * Ne chercher aucune image sur SteamGridDB (donc ni jaquette, ni nom « officiel ») : voir canFetchArt, steamgriddb.ts.
+ *
+ * Pour les FAUX jeux du robot. « Jeu qui plante » (dossier « Plante ») recevait la jaquette verte de « Plantera », un
+ * vrai jeu, et l'espion prenait ce vert pour son fond témoin : fausse alerte « Bureau visible ».
+ * Demandé par scripts/robot/lancer-appli.cmd (GAMER_ROOM_NO_ART), et seulement avec un profil de test : jamais chez un
+ * joueur, ni avec « lancer-appli.cmd vrais ». Les autres profils de test (scripts/premier-demarrage.cmd) gardent leurs
+ * jaquettes : ils montrent l'appli telle qu'un joueur la verrait.
+ */
+export const artSearchOff = !!folder && process.env['GAMER_ROOM_NO_ART'] === '1'
