@@ -1,9 +1,9 @@
 # Paramètres
 
 **Mots-clés :** réglages, options, settings, settings.json, clé API SteamGridDB, raccourci de fermeture forcée,
-Ctrl+Alt+F4, démarrer en plein écran, son, volume, molette, manette, onglets, apparence, palette, fond animé,
+Ctrl+Alt+F4, démarrer en plein écran, son, volume, molette, manette, onglets, apparence, palette, couleurs, fond animé,
 gyroscope, sensibilité du gyroscope, comptes, Spotify, Apple Music, se connecter, rubriques, sous-pages, lignes,
-enregistrement automatique, sans bouton Enregistrer, carrousel, forme des fenêtres
+enregistrement automatique, sans bouton Enregistrer, carrousel, forme des fenêtres, langue, Language
 
 **Fichiers :**
 [settings.ts](../../src/main/settings.ts) ·
@@ -13,6 +13,7 @@ enregistrement automatique, sans bouton Enregistrer, carrousel, forme des fenêt
 [GeneralSettings.tsx](../../src/renderer/src/components/GeneralSettings.tsx) ·
 [AppearanceSettings.tsx](../../src/renderer/src/components/AppearanceSettings.tsx) ·
 [CarouselSettings.tsx](../../src/renderer/src/components/CarouselSettings.tsx) ·
+[ColorChoice.tsx](../../src/renderer/src/components/ColorChoice.tsx) ·
 [InputSettings.tsx](../../src/renderer/src/components/InputSettings.tsx) ·
 [SettingSlider.tsx](../../src/renderer/src/components/SettingSlider.tsx) ·
 [LibrarySettings.tsx](../../src/renderer/src/components/LibrarySettings.tsx) ·
@@ -22,12 +23,13 @@ enregistrement automatique, sans bouton Enregistrer, carrousel, forme des fenêt
 [shortcuts.ts](../../src/main/shortcuts.ts) ·
 [scroll.ts](../../src/shared/scroll.ts) ·
 [types.ts](../../src/shared/types.ts) ·
-[SavesSettings.tsx](../../src/renderer/src/components/saves/SavesSettings.tsx) (rubrique Sauvegardes)
+[SavesSettings.tsx](../../src/renderer/src/components/saves/SavesSettings.tsx) (rubrique Sauvegardes) ·
+[LanguageSettings.tsx](../../src/renderer/src/components/LanguageSettings.tsx) (rubrique Langue)
 
 ## En une phrase
 
 Les paramètres sont rangés dans `settings.json`, sur le PC de chacun. La fenêtre « Paramètres » (touche `P`, ou
-« Paramètres » dans le bandeau du hub) est rangée comme les réglages d'une console : six rubriques à gauche, une ligne
+« Paramètres » dans le bandeau du hub) est rangée comme les réglages d'une console : huit rubriques à gauche, une ligne
 par réglage avec sa valeur, une petite page pour choisir. **Il n'y a pas de bouton « Enregistrer »** : chaque
 changement est enregistré tout seul.
 
@@ -35,8 +37,8 @@ changement est enregistré tout seul.
 
 ### La fenêtre
 
-- **À gauche, les rubriques** : Général, Comptes, Apparence, Clavier / Souris, Manette, Bibliothèques. Celle sur
-  laquelle on est s'affiche tout de suite à droite.
+- **À gauche, les rubriques** : Général, Comptes, Apparence, Clavier / Souris, Manette, Bibliothèques,
+  Sauvegardes, et tout en bas **Langue**, avec un globe et le mot « Language ». Celle sur laquelle on est s'affiche tout de suite à droite.
 - **À droite, une ligne par réglage**, avec sa valeur actuelle en clair (« Carrousel : En 3D · en bas à gauche »).
   Une ligne avec `›` ouvre sa **page**, où l'on choisit. Un réglage oui / non est un **interrupteur**, directement
   dans la liste. Comptes et Bibliothèques montrent leur contenu tel quel.
@@ -59,11 +61,12 @@ changement est enregistré tout seul.
 | --- | --- |
 | **Général** | Clé API SteamGridDB · « Mes mails » : la messagerie de ce bouton (code reçu par mail pendant une connexion, voir [Panneau des fenêtres](./panneau-des-fenetres.md)) · raccourci pour forcer la fermeture du jeu · démarrer le hub en plein écran · « clic » du défilement et son volume · sons de l'interface (valider, retour, lancement…) et leur volume, voir [Son](./sortie-du-son.md) · compter le temps de jeu hors de Gamer Room · **Clips des 30 dernières secondes** (éteint au départ : Gamer Room filme la partie, voir [Les clips](./clips.md)) · Flawless Widescreen · « Revoir l'accueil de Gamer Room » (DA principale : rouvre le [premier démarrage](./premier-demarrage.md)) · « Vérifier les mises à jour » |
 | **Comptes** | **Compte Gamer Room** (facultatif) : le créer, s'y connecter, mot de passe oublié ; connecté : nouveau mot de passe, nouveau code de secours, se déconnecter, effacer le compte (voir [Le compte Gamer Room](./compte-gamer-room.md)) · Spotify et Apple Music : « Ouvrir Spotify » / « Ouvrir Apple Music » ouvrent leur site dans Gamer Room, où on se connecte une fois ; la carte dit où on en est (« Apple Music est ouvert », « Connecté à Apple Music »). Rien n'est rangé dans `settings.json` : la connexion est gardée par le navigateur à part de Gamer Room (voir [Musique et vocal](./musique-et-vocal.md)) |
-| **Apparence** | **Style du hub** : Gamer Room (original), Nouvelle DA (test), Cinéma (test) ou Pop (test) ; le hub change de style quand on **ferme** les Paramètres (il se recharge, voir [L'accueil](./accueil.md) et [Les DA « Cinéma » et « Pop »](./da-cinema-et-pop.md)) · avec la DA d'origine : **Carrousel** (en 3D ou à plat, et sa place) et **Derrière le carrousel** (image animée, bande-annonce, image du jeu, jaquette floutée ou fond animé), voir [Le carrousel et le fond du hub](./carrousel-et-fond.md) ; ses **versions au choix**, une page chacune : « Forme des fenêtres » (Volet sur le côté ou Plein écran, `classicWindowForm`) et « Menu en jeu » (Grosses lettres ou Rail d'icônes, `classicOverlayLayout`), voir [Apparence](./apparence.md#la-da-de-la-maquette) · le **fond de la DA** choisie, en cartes avec un aperçu (Nouvelle DA : Dégradé, Sombre ; Cinéma : Affiche, Affiche floue, Salle obscure ; Pop : Sombre, Blanc, Couleur, Dégradé ; réglages `consoleBackground`, `cinemaBackground`, `popBackground`) ; avec la DA d'origine, le **fond animé** : Lampe à lave, Bulles, Ondes, Encre, Aurore, Cosmos, Lucioles, Pénombre (`classicBackground`), avec son mouvement : Animé, Ralenti ou Fixe ; avec Cinéma, « Poussières de lumière » (Animé, Ralenti, Fixe) et l'interrupteur « Ambiance sonore » · **Palette** de couleurs (voir [Apparence](./apparence.md)). Tout se voit tout de suite |
+| **Apparence** | **Style du hub** : Gamer Room (original), Nouvelle DA (test), Cinéma (test) ou Pop (test) ; le hub change de style quand on **ferme** les Paramètres (il se recharge, voir [L'accueil](./accueil.md) et [Les DA « Cinéma » et « Pop »](./da-cinema-et-pop.md)) · avec la DA d'origine : **Carrousel** (en 3D ou à plat, et sa place) et **Derrière le carrousel** (image animée, bande-annonce, image du jeu, jaquette floutée ou fond animé), voir [Le carrousel et le fond du hub](./carrousel-et-fond.md) ; ses **versions au choix**, une page chacune : « Forme des fenêtres » (Volet sur le côté ou Plein écran, `classicWindowForm`) et « Menu en jeu » (Grosses lettres ou Rail d'icônes, `classicOverlayLayout`), voir [Apparence](./apparence.md#la-da-de-la-maquette) · le **fond de la DA** choisie, en cartes avec un aperçu (Nouvelle DA : Dégradé, Sombre ; Cinéma : Affiche, Affiche floue, Salle obscure ; Pop : Sombre, Blanc, Couleur, Dégradé ; réglages `consoleBackground`, `cinemaBackground`, `popBackground`) ; avec la DA d'origine, le **fond animé** : Lampe à lave, Bulles, Ondes, Encre, Aurore, Cosmos, Lucioles, Pénombre (`classicBackground`), avec son mouvement : Animé, Ralenti ou Fixe ; avec Cinéma, « Poussières de lumière » (Animé, Ralenti, Fixe) et l'interrupteur « Ambiance sonore » · **Couleurs**, une page à deux lignes : les **boutons** (« Normal », une couleur par sorte de bouton, ou une seule teinte ; `buttonColor`) et, avec la DA d'origine, le **fond animé** (« Couleurs du jeu » ou un fond fixe ; `backgroundColor`), avec une ligne d'exemples dessous, voir [Apparence](./apparence.md#les-couleurs). Tout se voit tout de suite |
 | **Clavier / Souris** | « Molette » : sa vitesse et son accélération · « Glisser à la souris » et sa sensibilité |
 | **Manette** | « Mes manettes » (ouvre la manette dessinée, voir [Mes manettes](./mes-manettes.md)) · « Défilement » : vitesse et accélération quand on maintient une direction · clavier virtuel : viser les touches en bougeant une manette PlayStation (gyroscope, `gyroKeyboard`, coché au départ) et sa sensibilité de 1 à 9 (`gyroSensitivity`, 5 = moyen), voir [Recherche et clavier virtuel](./recherche-et-clavier-virtuel.md) · bouton Xbox / PS · priorité de ce bouton sur la Game Bar et Steam |
 | **Bibliothèques** | Les onglets à afficher au-dessus de l'étagère, et leur ordre (voir [Bibliothèques](./bibliotheques.md)) |
 | **Sauvegardes** | Copie automatique à la fin d'une partie (`savesAuto`) · copies gardées par jeu : 5, 10, 20 ou 50 (`savesKept`) · « Copier tous les jeux maintenant » · où sont rangées les copies (et la liste des jeux copiés) · la liste de Ludusavi · « Comment ça marche ? » (voir [Sauvegardes](./sauvegardes.md)) |
+| **Langue** | « Automatique » (la langue de Windows) ou une des 12 langues, chacune écrite dans sa langue (`language`). Après un changement, un bouton ramène à la langue d'avant (voir [Les langues](./langues.md)) |
 
 ## Comment ça marche
 
@@ -83,7 +86,7 @@ changement est enregistré tout seul.
 
 Une rubrique change un réglage par `update(morceau)` ([SettingsPanel.tsx](../../src/renderer/src/components/SettingsPanel.tsx)) :
 
-1. le réglage change tout de suite dans la fenêtre, et le hub l'applique (palette, carrousel, fond…) ;
+1. le réglage change tout de suite dans la fenêtre, et le hub l'applique (couleurs, carrousel, fond…) ;
 2. 250 ms plus tard (plusieurs crans de jauge d'affilée = un seul envoi), **seulement ce qui a changé** part au
    processus principal (`saveSettings(morceau)`), qui l'écrit dans `settings.json` ;
 3. « ✓ Enregistré » s'affiche, ou l'erreur (raccourci invalide, adresse de mail qui ne commence pas par `https://`).
@@ -130,7 +133,10 @@ Il contient la **clé API SteamGridDB** personnelle. Il vit dans `%APPDATA%\Game
 - Les réglages du **gyroscope** sont lus à l'**ouverture** du clavier virtuel : un changement compte à la prochaine
   ouverture du clavier (décocher la case coupe aussi l'envoi du gyroscope par le processus principal).
 
-- **Plus d'aperçu annulé à la fermeture** : avant, la palette ou le fond changés sans « Enregistrer » revenaient
+- **L'ancien réglage `palette`** (une seule palette pour les boutons et le fond) n'est plus utilisé, mais il reste dans le
+  fichier. À la première ouverture après la mise à jour, `settings.ts` en tire la couleur des boutons
+  (`colorsFromOldPalette` ; une palette inconnue donne Orange). Une couleur inconnue redevient celle du départ.
+- **Plus d'aperçu annulé à la fermeture** : avant, les couleurs ou le fond changés sans « Enregistrer » revenaient
   en arrière en fermant. Maintenant, ce qu'on voit est ce qui est gardé.
 - Une **jauge** n'est pas un champ de texte : ses flèches passent par la navigation des fenêtres, comme à la manette
   ([useKeyboard.ts](../../src/renderer/src/input/useKeyboard.ts)). Sinon Page↑ / Page↓ faisaient sauter la jauge au

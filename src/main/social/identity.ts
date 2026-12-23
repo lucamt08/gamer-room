@@ -15,6 +15,7 @@ import { userInfo } from 'node:os'
 import { generateSecretKey, getPublicKey } from 'nostr-tools/pure'
 import * as nip19 from 'nostr-tools/nip19'
 import { readJson, writeJson } from '../jsonStore'
+import { t } from '@shared/i18n'
 
 const FILE = 'social-identity.json'
 const MAX_NAME = 24
@@ -53,9 +54,9 @@ export function cleanName(name: string): string {
 
 function defaultName(): string {
   try {
-    return cleanName(userInfo().username) || 'Joueur'
+    return cleanName(userInfo().username) || t('Joueur')
   } catch {
-    return 'Joueur'
+    return t('Joueur')
   }
 }
 
@@ -105,7 +106,7 @@ export function exportIdentity(): { secretKey: string; name: string } {
  * démarré avec elle, Gamer Room doit donc redémarrer juste après (main/account/account.ts).
  */
 export function replaceIdentityFile(secretKey: string, name: string): void {
-  if (!/^[0-9a-f]{64}$/.test(secretKey)) throw new Error('Clé secrète mal formée')
+  if (!/^[0-9a-f]{64}$/.test(secretKey)) throw new Error(t('Clé secrète mal formée'))
   replaced = true
   const old = readJson<StoredIdentity | null>(FILE, null)
   if (old) writeJson('social-identity.avant-compte.json', old)

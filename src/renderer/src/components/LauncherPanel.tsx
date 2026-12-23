@@ -12,6 +12,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { claimTrigger, morphIn, morphOut } from './morph'
 import type { LauncherPanelState, PanelPadState } from '@shared/types'
+import { t } from '@shared/i18n'
 import { ControlKey } from './ControlHints'
 import PadGlyph from './PadGlyph'
 
@@ -120,7 +121,7 @@ export default function LauncherPanel({ state, closing = false }: Props) {
               <span>{state.title}</span>
               {state.canClose && (
                 <button className="panel-mask-close" onClick={() => window.api.closeLauncherPanel()}>
-                  <ControlKey pad="face-right" keyName="Échap" /> Fermer
+                  <ControlKey pad="face-right" keyName={t('Échap')} /> {t('Fermer')}
                 </button>
               )}
             </header>
@@ -154,7 +155,7 @@ export default function LauncherPanel({ state, closing = false }: Props) {
                 </span>
                 {/* Le launcher s'est fermé pour se mettre à jour : on attend sa nouvelle fenêtre (launcherEmbed.ts) */}
                 <p className="hint">
-                  {state.restarting ? `${state.store} redémarre (une mise à jour, sûrement)…` : `Ouverture de ${state.store}…`}
+                  {state.restarting ? t('{store} redémarre (une mise à jour, sûrement)…', { store: state.store }) : t('Ouverture de {store}…', { store: state.store })}
                 </p>
               </div>
             )}
@@ -175,10 +176,6 @@ const WAITING_HEADER_CSS = 50
  */
 const SLOT_MARGIN_CSS = 300
 
-/** « à Steam », « au magasin » : le nom du programme après « Revenir » (un nom qui commence par « Le » : « au »). */
-function backTo(store: string): string {
-  return /^le /i.test(store) ? `au ${store.slice(3)}` : `à ${store}`
-}
 
 /** L'icône « magasin » quand on n'a pas celle du programme */
 function StoreIcon() {
@@ -252,23 +249,23 @@ function PadFooter({ pad, state }: { pad: PanelPadState | null; state: LauncherP
           <button
             className="launcher-tile launcher-tile-mail"
             onClick={() => window.api.openLauncherPanelMail()}
-            title="Lire un code reçu par mail, sans quitter Gamer Room"
+            title={t('Lire un code reçu par mail, sans quitter Gamer Room')}
           >
             <MailIcon />
-            <span>Mes mails</span>
+            <span>{t('Mes mails')}</span>
           </button>
         )}
         {!asking && state.canDetach && state.phase === 'embedded' && (
           <button
             className="launcher-tile launcher-tile-detach"
             onClick={() => window.api.closeLauncherPanel(true)}
-            title="Afficher la fenêtre normalement, en dehors de Gamer Room"
+            title={t('Afficher la fenêtre normalement, en dehors de Gamer Room')}
           >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <rect x="4" y="4" width="16" height="16" rx="3" />
               <path d="M14 4h6v6M20 4l-8 8" />
             </svg>
-            <span>Ouvrir à part</span>
+            <span>{t('Ouvrir à part')}</span>
           </button>
         )}
       </div>
@@ -279,23 +276,23 @@ function PadFooter({ pad, state }: { pad: PanelPadState | null; state: LauncherP
           {pad?.connected ? (
             <>
               <span>
-                <PadGlyph name="dpad" size={18} /> Choisir
-                <PadGlyph name="face-down" size={18} /> Valider
+                <PadGlyph name="dpad" size={18} /> {t('Choisir')}
+                <PadGlyph name="face-down" size={18} /> {t('Valider')}
               </span>
               <span>
-                <PadGlyph name="face-right" size={18} /> Annuler
+                <PadGlyph name="face-right" size={18} /> {t('Annuler')}
               </span>
             </>
           ) : (
-            <span>Clique sur ta messagerie</span>
+            <span>{t('Clique sur ta messagerie')}</span>
           )}
-          <span>Ça se change dans Paramètres → Général. Gamer Room ne lit jamais tes mails.</span>
+          <span>{t('Ça se change dans Paramètres → Général. Gamer Room ne lit jamais tes mails.')}</span>
         </p>
       ) : pad?.connected && pad.keyboard ? (
         // Clavier virtuel ouvert (main/panelKeyboard.ts) : la manette écrit, elle ne vise plus ; il a sa propre aide
         <p className="launcher-pad-help">
           <span className="active">
-            <PadGlyph name="face-right" size={18} /> Fermer le clavier pour viser à nouveau
+            <PadGlyph name="face-right" size={18} /> {t('Fermer le clavier pour viser à nouveau')}
           </span>
         </p>
       ) : pad?.connected ? (
@@ -303,26 +300,26 @@ function PadFooter({ pad, state }: { pad: PanelPadState | null; state: LauncherP
           {/* (icônes de la manette, le bouton à presser allumé : PadGlyph.tsx) */}
           <span className={pad.mode === 'mouse' ? 'active' : ''}>
             {/* A ne clique qu'après avoir visé (voir main/panelGamepad.ts) */}
-            <PadGlyph name="stick-left" size={18} /> {pad.aimed ? 'Curseur' : 'Viser d’abord'}
-            <PadGlyph name="face-down" size={18} /> Cliquer
+            <PadGlyph name="stick-left" size={18} /> {pad.aimed ? t('Curseur') : t('Viser d’abord')}
+            <PadGlyph name="face-down" size={18} /> {t('Cliquer')}
           </span>
           <span className={choosing ? 'active' : ''}>
-            <PadGlyph name="dpad" size={18} /> {pad.buttons.length > 0 ? 'Choisir un bouton' : 'Aller aux boutons'}
+            <PadGlyph name="dpad" size={18} /> {pad.buttons.length > 0 ? t('Choisir un bouton') : t('Aller aux boutons')}
           </span>
           <span>
-            <PadGlyph name="face-left" size={18} /> Clic droit
-            <PadGlyph name="stick-right" size={18} /> Défiler
+            <PadGlyph name="face-left" size={18} /> {t('Clic droit')}
+            <PadGlyph name="stick-right" size={18} /> {t('Défiler')}
           </span>
           <span>
             {/* Écrire dans la fenêtre (identifiant, code…) : cliquer dans la zone de texte, puis ce bouton */}
-            <PadGlyph name="face-up" size={18} /> Clavier
+            <PadGlyph name="face-up" size={18} /> {t('Clavier')}
           </span>
           <span>
             {/* Un code reçu par mail : la boîte mail s'ouvre dans le panneau, B ramène ici */}
-            <PadGlyph name="menu" size={18} /> Mes mails
+            <PadGlyph name="menu" size={18} /> {t('Mes mails')}
           </span>
           <span>
-            <PadGlyph name="face-right" size={18} /> {state.summoned ? `Revenir ${backTo(state.store)}` : pad.canClose ? 'Fermer' : 'Annuler'}
+            <PadGlyph name="face-right" size={18} /> {state.summoned ? t('Revenir à {magasin}', { magasin: state.store }) : pad.canClose ? t('Fermer') : t('Annuler')}
           </span>
         </p>
       ) : (
@@ -330,13 +327,14 @@ function PadFooter({ pad, state }: { pad: PanelPadState | null; state: LauncherP
           {state.summoned ? (
             // (Fenêtre d'un autre programme, appelée par le launcher : main/summonedWindows.ts)
             <>
-              {state.store} a ouvert cette fenêtre pour toi. Gamer Room ne voit pas ce que tu y tapes, et la remettra à
-              sa place sans la fermer. <ControlKey pad="face-right" keyName="Échap" /> Revenir {backTo(state.store)}
+              {t('{magasin} a ouvert cette fenêtre pour toi. Gamer Room ne voit pas ce que tu y tapes, et la remettra à sa place sans la fermer.', {
+                magasin: state.store
+              })}{' '}
+              <ControlKey pad="face-right" keyName={t('Échap')} /> {t('Revenir à {magasin}', { magasin: state.store })}
             </>
           ) : (
             <>
-              C'est la vraie fenêtre de {state.store} : ce que tu y tapes (identifiant, mot de passe) va directement à{' '}
-              {state.store}, Gamer Room ne le voit pas. À la manette, un clavier s'ouvre pour y écrire.
+              {t("C'est la vraie fenêtre de {store} : ce que tu y tapes (identifiant, mot de passe) va directement à {store}, Gamer Room ne le voit pas. À la manette, un clavier s'ouvre pour y écrire.", { store: state.store })}
             </>
           )}
         </p>

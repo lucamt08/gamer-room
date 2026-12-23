@@ -80,7 +80,7 @@ const FOLDERS_FILE = 'sauvegardes-dossiers.json'
 /** Nom de dossier possible sous Windows (sans < > : " / \ | ? * ni point ou espace à la fin). */
 function folderName(name: string): string {
   const clean = name.replace(/[<>:"/\\|?*\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().replace(/[. ]+$/, '')
-  return clean.slice(0, 80) || 'Jeu'
+  return clean.slice(0, 80) || 'Jeu' // pas-a-traduire
 }
 
 interface GameFolderInfo {
@@ -243,7 +243,7 @@ export async function listCopiedGames(): Promise<SavesCopiedGame[]> {
 
 /** Efface une copie (seulement dans le dossier des copies : renommée d'abord, puis effacée). */
 async function deletePoint(point: StoredPoint): Promise<void> {
-  if (!insideRoot(point.dir)) throw new Error(`Refus d'effacer hors du dossier des copies : ${point.dir}`)
+  if (!insideRoot(point.dir)) throw new Error(`Refus d'effacer hors du dossier des copies : ${point.dir}`) // pas-a-traduire
   const trash = join(point.dir, '..', `.efface-${point.info.id}`)
   await renameRetry(point.dir, trash)
   await rm(trash, { recursive: true, force: true })
@@ -318,7 +318,7 @@ async function copyChecked(file: SaveFile, work: string): Promise<PointFile> {
     if (copy === before) return { path: file.path, stored, size: file.size, mtimeMs: file.mtimeMs, sha256: copy }
     await new Promise((r) => setTimeout(r, 400)) // (le jeu écrivait encore dedans : on réessaie un peu après)
   }
-  throw new Error(`Copie impossible à vérifier : ${file.path}`)
+  throw new Error(`Copie impossible à vérifier : ${file.path}`) // pas-a-traduire
 }
 
 // ─────────────────────────── Ménage ───────────────────────────

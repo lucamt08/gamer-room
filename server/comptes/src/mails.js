@@ -5,6 +5,7 @@
 // Essai sur le PC (« npx wrangler dev --var MAILS:journal ») : les mails s'écrivent dans le terminal au lieu de
 // partir. Ce mode ne marche QUE sur le PC (adresse localhost) : en ligne, un code ne va jamais dans le journal.
 
+import { textesDe } from './langues.js'
 import { MINUTE, compter } from './limites.js'
 import { Refus } from './outils.js'
 
@@ -59,55 +60,24 @@ export async function envoyer(c, email, { sujet, texte }) {
 }
 
 /** Un petit avis (pas un code) : envoyé si possible, en arrière-plan, sans jamais faire échouer la demande. */
-export function prevenir(c, email, mail) {
+export function prevenir(c, email, avis) {
   c.ctx.waitUntil(
     reserverEnvoi(c, email)
-      .then(() => envoyer(c, email, mail))
+      .then(() => envoyer(c, email, avis))
       .catch(() => {})
   )
 }
 
-// --- Les textes des mails ---
+// --- Les mails (leurs textes, dans la langue du joueur : langues.js) ---
 
-const SIGNATURE = '\n\n— Gamer Room\n(Mail envoyé automatiquement : inutile d’y répondre.)'
-
-export const codeInscription = (code) => ({
-  sujet: `Ton code Gamer Room : ${code}`,
-  texte:
-    `Bonjour,\n\nVoici ton code pour créer ton compte Gamer Room : ${code}\nIl marche pendant 10 minutes.\n\n` +
-    'Si tu n’as rien demandé, ignore ce mail : sans ce code, aucun compte n’est créé.' +
-    SIGNATURE
+/** Un mail : son sujet et son texte, le code à sa place, la signature à la fin. */
+const mail = (textes, sujet, corps, code = '') => ({
+  sujet: textes[sujet].replaceAll('{code}', code),
+  texte: `${textes[corps].replaceAll('{code}', code)}\n\n${textes.signature}`
 })
 
-export const dejaUnCompte = () => ({
-  sujet: 'Tu as déjà un compte Gamer Room',
-  texte:
-    'Bonjour,\n\nQuelqu’un (peut-être toi) a voulu créer un compte Gamer Room avec cette adresse, mais elle en a déjà un.\n' +
-    'Pour y entrer : « Se connecter ». Mot de passe perdu : « Mot de passe oublié ».\n\n' +
-    'Si ce n’était pas toi, ignore ce mail : ton compte ne change pas.' +
-    SIGNATURE
-})
-
-export const codeOubli = (code) => ({
-  sujet: `Ton code Gamer Room : ${code}`,
-  texte:
-    `Bonjour,\n\nVoici ton code pour choisir un nouveau mot de passe : ${code}\nIl marche pendant 10 minutes.\n\n` +
-    'Si tu n’as rien demandé, ignore ce mail : ton mot de passe ne change pas.' +
-    SIGNATURE
-})
-
-export const motDePasseChange = () => ({
-  sujet: 'Ton mot de passe Gamer Room a changé',
-  texte:
-    'Bonjour,\n\nLe mot de passe de ton compte Gamer Room vient de changer, et les autres PC ont été déconnectés.\n\n' +
-    'Si ce n’était pas toi, choisis vite un nouveau mot de passe avec « Mot de passe oublié ».' +
-    SIGNATURE
-})
-
-export const compteEfface = () => ({
-  sujet: 'Ton compte Gamer Room est effacé',
-  texte:
-    'Bonjour,\n\nTon compte Gamer Room et tout ce qu’il gardait viennent d’être effacés.\n' +
-    'Gamer Room continue de marcher sur ton PC, sans compte.' +
-    SIGNATURE
-})
+export const codeInscription = (langue, code) => mail(textesDe(langue), 'code', 'inscription', code)
+export const dejaUnCompte = (langue) => mail(textesDe(langue), 'dejaSujet', 'deja')
+export const codeOubli = (langue, code) => mail(textesDe(langue), 'code', 'oubli', code)
+export const motDePasseChange = (langue) => mail(textesDe(langue), 'changeSujet', 'change')
+export const compteEfface = (langue) => mail(textesDe(langue), 'effaceSujet', 'efface')

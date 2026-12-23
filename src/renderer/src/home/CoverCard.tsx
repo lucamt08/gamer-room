@@ -3,6 +3,7 @@
 // Jeu sans jaquette : son nom écrit sur une carte de verre. Jeu pas installé : un peu éteint, avec ⬇.
 
 import type { Game } from '@shared/types'
+import { formatPercent, t } from '@shared/i18n'
 import { originLabel } from '@shared/duplicates'
 import { coverUrl } from './useShowcase'
 
@@ -34,9 +35,9 @@ export default function CoverCard({ game, focused, playing, installPercent, onCl
         <span className="cover-card-name">{game.name}</span>
       )}
       <span className="cover-card-badge">{originLabel(game)}</span>
-      {playing && <span className="cover-card-state">En cours</span>}
+      {playing && <span className="cover-card-state">{t('En cours')}</span>}
       {!playing && notInstalled && (
-        <span className="cover-card-state">{installPercent !== undefined ? `${installPercent} %` : '⬇'}</span>
+        <span className="cover-card-state">{installPercent !== undefined ? formatPercent(installPercent) : '⬇'}</span>
       )}
     </button>
   )

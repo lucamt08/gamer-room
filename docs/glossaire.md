@@ -265,8 +265,8 @@ dessiner. Voir [Mes manettes](./fonctionnalites/mes-manettes.md).
 *Code : [identify.ts](../src/renderer/src/controllers/identify.ts), [windowManager.ts](../src/main/windowManager.ts)*
 
 ### Légende des contrôles
-La petite bande en bas à droite qui dit quel bouton fait quoi. Elle ne montre que la manette OU le clavier, selon
-ce qu'on utilise, avec des dessins de boutons (le bouton à presser est allumé).
+La petite bande en bas à droite qui dit quel bouton de la manette fait quoi, avec des dessins de boutons (le bouton à
+presser est allumé). À la souris et au clavier, elle ne se montre pas : aucune touche n'est écrite.
 *Code : [ControlHints.tsx](../src/renderer/src/components/ControlHints.tsx), [PadGlyph.tsx](../src/renderer/src/components/PadGlyph.tsx)*
 
 ### Navigation spatiale
@@ -285,6 +285,10 @@ L'image de couverture d'un jeu, téléchargée sur [SteamGridDB](#steamgriddb) e
 Une fenêtre plein écran, au-dessus de tout, qui couvre l'écran pendant les passages du hub au jeu et du jeu au hub.
 Elle cache tout ce qui se passe derrière (launchers qui s'ouvrent, fenêtres qui clignotent) et affiche l'écran de
 chargement. *Code : [curtain.ts](../src/main/curtain.ts)*
+
+### Voile (du plein écran)
+Une fenêtre transparente posée un instant sur tout l'écran quand le hub passe en plein écran, ou en fenêtre. Elle montre
+une photo du hub qui grandit pendant que le vrai change de taille dessous. *Code : [hubZoom.ts](../src/main/hubZoom.ts)*
 
 ### Bouclier
 Le rideau en mode « toujours au-dessus » pendant un lancement : les launchers s'ouvrent derrière lui au lieu de
@@ -422,6 +426,11 @@ Une étiquette donnée à un élément de l'interface (`key="…"`) : React s'en
 doivent jamais avoir la même clé : React se trompe et peut garder un ancien élément à l'écran (voir
 [Le rideau](./fonctionnalites/rideau.md), « Deux écrans de chargement l'un sur l'autre »).
 
+### Clé de traduction
+Le texte français écrit dans le code (`t('Retour')`) : il sert à retrouver la traduction dans le fichier de chaque
+langue. À ne pas confondre avec la clé React. Voir [Les langues](./fonctionnalites/langues.md).
+*Code : [i18n/index.ts](../src/shared/i18n/index.ts)*
+
 ### TypeScript
 Du JavaScript avec des **types** : on précise ce que contient chaque variable (un texte, un nombre, un jeu…).
 L'ordinateur vérifie qu'on ne se trompe pas avant même de lancer l'appli (`npm run typecheck`).
@@ -459,8 +468,13 @@ devient un disque doux. Le fond animé « Lucioles » en est fait. Voir
 [Apparence](./fonctionnalites/apparence.md#plusieurs-fonds-animes).
 
 ### Palette
-L'ensemble des couleurs de Gamer Room (fond, gouttes de lave, couleur principale, teinte du verre), au choix dans
-Paramètres → Apparence. *Code : [palettes.ts](../src/shared/palettes.ts)*
+L'ensemble des couleurs de Gamer Room du moment (boutons, fond animé, teinte du verre). Elle vient de deux choix faits dans
+Paramètres → Apparence → « Couleurs » : celle des boutons et celle du fond. *Code : [palettes.ts](../src/shared/palettes.ts)*
+
+### Rôle (d'une couleur)
+Ce à quoi sert un élément coloré : se repérer, jouer, montrer un prix, une note, un ami… Avec les boutons « Normal », chaque
+rôle a sa couleur. Voir [Apparence](./fonctionnalites/apparence.md#les-couleurs). *Code :
+[roles.css](../src/renderer/src/theme/roles.css)*
 
 ### Verre (backdrop-filter)
 L'effet des fenêtres et des menus : ce qui est derrière (la lave) se voit à travers, flou et teinté. En CSS, c'est

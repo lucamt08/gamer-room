@@ -7,6 +7,7 @@
 //    pour les messages des amis) : on en voit l'image.
 import { useState } from 'react'
 import { MAX_CAPTION, postCheerKey } from '@shared/carnet'
+import { t } from '@shared/i18n'
 import type { CarnetBook } from './useCarnetBook'
 import { clipCheers, type ClipItem } from './feed'
 import Face from './Face'
@@ -33,7 +34,7 @@ export default function ClipScreen({ book, clip }: { book: CarnetBook; clip: Cli
         ) : clip.poster ? (
           <img className="ck-clip-still" src={clip.poster} alt="" draggable={false} />
         ) : (
-          <p className="ck-hint">L'image de ce clip n'est pas arrivée.</p>
+          <p className="ck-hint">{t("L'image de ce clip n'est pas arrivée.")}</p>
         )}
       </div>
 
@@ -46,9 +47,9 @@ export default function ClipScreen({ book, clip }: { book: CarnetBook; clip: Cli
               className="ck-caption-input"
               value={caption}
               maxLength={MAX_CAPTION}
-              placeholder="Quelques mots sur ce clip (si tu veux)…"
-              aria-label="Quelques mots sur ce clip"
-              data-vk-label="Quelques mots sur ce clip"
+              placeholder={t('Quelques mots sur ce clip (si tu veux)…')}
+              aria-label={t('Quelques mots sur ce clip')}
+              data-vk-label={t('Quelques mots sur ce clip')}
               spellCheck={false}
               onChange={(event) => setCaption(event.target.value)}
               // (clip déjà publié : les mots s'enregistrent quand on quitte le champ, comme le reste du carnet)
@@ -59,8 +60,8 @@ export default function ClipScreen({ book, clip }: { book: CarnetBook; clip: Cli
           )}
           <div className="ck-muted">
             {person.name} · {clip.name} · {when(clip.at)} · {clipLength(clip.seconds)}
-            {clip.draft ? ' · pas encore publié' : ''}
-            {book.clips.length > 1 ? ` · ${index + 1} sur ${book.clips.length}` : ''}
+            {clip.draft ? ` · ${t('pas encore publié')}` : ''}
+            {book.clips.length > 1 ? ` · ${t('{numero} sur {total}', { numero: index + 1, total: book.clips.length })}` : ''}
           </div>
           <ReactSummary book={book} owner={clip.owner?.id ?? 'me'} keyId={key} list={reactions} />
         </div>
@@ -69,24 +70,24 @@ export default function ClipScreen({ book, clip }: { book: CarnetBook; clip: Cli
           <ActionRow book={book} owner={clip.owner.id} keyId={key} mine={myReaction(reactions)}>
             <LikeButton book={book} owner={clip.owner.id} keyId={key} cheers={cheers} />
             {!inMyCarnet && (
-              <ActButton icon="pile" label="À jouer" onClick={(button) => book.togglePile(clip, button)} />
+              <ActButton icon="pile" label={t('À jouer')} onClick={(button) => book.togglePile(clip, button)} />
             )}
           </ActionRow>
         ) : (
           <div className="ck-actions">
             {clip.draft ? (
               <button type="button" className="ck-btn-main" data-first onClick={() => book.publishClip(clip.id, caption)}>
-                Publier
+                {t('Publier')}
               </button>
             ) : (
               <>
                 <LikeCount count={cheers.count} />
-                <ActButton icon="hide" label="Retirer du carnet" onClick={() => book.unpublishClip(clip.id)} />
+                <ActButton icon="hide" label={t('Retirer du carnet')} onClick={() => book.unpublishClip(clip.id)} />
               </>
             )}
             <ActButton
               icon="trash"
-              label="Effacer le clip"
+              label={t('Effacer le clip')}
               onClick={() => {
                 book.deleteClip(clip.id)
                 book.back()
@@ -98,7 +99,7 @@ export default function ClipScreen({ book, clip }: { book: CarnetBook; clip: Cli
 
       {!clip.video && clip.owner && (
         <p className="ck-hint ck-clip-note">
-          Pour l'instant, la vidéo reste sur le PC de {clip.owner.name} : entre amis, on voit l'image du clip et ses quelques mots.
+          {t("Pour l'instant, la vidéo reste sur le PC de {name} : entre amis, on voit l'image du clip et ses quelques mots.", { name: clip.owner.name })}
         </p>
       )}
     </div>

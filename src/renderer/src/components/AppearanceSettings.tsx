@@ -4,35 +4,36 @@
 //  - DA principale : ses « versions au choix » (forme des fenêtres, allure du menu en jeu : theme/da-classic.css) ;
 //  - le FOND de la DA choisie (chaque DA a ses propres fonds ; pour la DA d'origine, son fond animé : lampe à lave,
 //    ondes… et son mouvement) ;
-//  - la palette de couleurs ;
+//  - les couleurs : celle des boutons, et celle du fond animé (ColorChoice.tsx) ;
 //  - interrupteur : ambiance sonore (DA Cinéma).
 // Tout s'applique tout de suite, pour le voir en vrai, et s'enregistre tout seul. Seul le style du hub attend la
 // fermeture des Paramètres : le hub se recharge alors pour passer à l'autre DA (SettingsPanel.tsx).
 import type { Settings } from '@shared/types'
-import { PALETTES } from '@shared/palettes'
-import { applyPalette } from '../theme/theme'
+import { locale, t } from '@shared/i18n'
+import { backgroundColorName, buttonColorName } from '@shared/palettes'
 import { BACKGROUND_STYLES } from '../lava/backgroundStyles'
 import { BackdropPage, CarouselPage, backdropLabel, carouselSummary } from './CarouselSettings'
+import ColorChoice from './ColorChoice'
 import { ChoiceList, type Choice, type SettingsContext, type SettingsItem } from './settingsItems'
 
 const MOTIONS: { id: Settings['backgroundMotion']; label: string; hint: string }[] = [
-  { id: 'normal', label: 'Animé', hint: 'Ça bouge en continu.' },
-  { id: 'slow', label: 'Ralenti', hint: 'Plus lent et plus léger pour la carte graphique.' },
-  { id: 'still', label: 'Fixe', hint: 'Une image immobile : le plus économe.' }
+  { id: 'normal', get label() { return t('Animé') }, get hint() { return t('Ça bouge en continu.') } },
+  { id: 'slow', get label() { return t('Ralenti') }, get hint() { return t('Plus lent et plus léger pour la carte graphique.') } },
+  { id: 'still', get label() { return t('Fixe') }, get hint() { return t('Une image immobile : le plus économe.') } }
 ]
 
 const STYLES: Choice<Settings['homeStyle']>[] = [
-  { id: 'classic', label: 'Gamer Room (original)', hint: "L'étagère en 3D, son fond animé et les étages en dessous." },
-  { id: 'console', label: 'Nouvelle DA (test)', hint: 'Un accueil de console : jaquettes plates, sections, fiche en carte.' },
+  { id: 'classic', get label() { return t('Gamer Room (original)') }, get hint() { return t("L'étagère en 3D, son fond animé et les étages en dessous.") } },
+  { id: 'console', get label() { return t('Nouvelle DA (test)') }, get hint() { return t('Un accueil de console : jaquettes plates, sections, fiche en carte.') } },
   {
     id: 'cinema',
-    label: 'Cinéma (test)',
-    hint: 'Le jeu choisi en plein écran comme une affiche, un bandeau de vignettes, des sons feutrés.'
+    get label() { return t('Cinéma (test)') },
+    get hint() { return t('Le jeu choisi en plein écran comme une affiche, un bandeau de vignettes, des sons feutrés.') }
   },
   {
     id: 'pop',
-    label: 'Pop (test)',
-    hint: 'Un fond uni, de grandes tuiles carrées, une barre de boutons ronds, des petits sons clairs.'
+    get label() { return t('Pop (test)') },
+    get hint() { return t('Un fond uni, de grandes tuiles carrées, une barre de boutons ronds, des petits sons clairs.') }
   }
 ]
 
@@ -47,18 +48,18 @@ const VERSIONS: {
 }[] = [
   {
     key: 'classicWindowForm',
-    title: 'Forme des fenêtres',
+    get title() { return t('Forme des fenêtres') },
     choices: [
-      { id: 'side', label: 'Volet sur le côté', hint: 'La fenêtre arrive par la droite et prend toute la hauteur.' },
-      { id: 'full', label: 'Plein écran', hint: 'La fenêtre prend tout l’écran, comme les réglages d’une console.' }
+      { id: 'side', get label() { return t('Volet sur le côté') }, get hint() { return t('La fenêtre arrive par la droite et prend toute la hauteur.') } },
+      { id: 'full', get label() { return t('Plein écran') }, get hint() { return t('La fenêtre prend tout l’écran, comme les réglages d’une console.') } }
     ]
   },
   {
     key: 'classicOverlayLayout',
-    title: 'Menu en jeu',
+    get title() { return t('Menu en jeu') },
     choices: [
-      { id: 'words', label: 'Grosses lettres', hint: 'Pas de panneau : de grands mots sur un dégradé sombre.' },
-      { id: 'rail', label: 'Rail d’icônes', hint: 'Une colonne d’icônes rondes à gauche ; celle choisie déplie son nom.' }
+      { id: 'words', get label() { return t('Grosses lettres') }, get hint() { return t('Pas de panneau : de grands mots sur un dégradé sombre.') } },
+      { id: 'rail', get label() { return t('Rail d’icônes') }, get hint() { return t('Une colonne d’icônes rondes à gauche ; celle choisie déplie son nom.') } }
     ]
   }
 ]
@@ -72,7 +73,7 @@ interface BackgroundChoice {
 
 /**
  * Les fonds de chaque DA de test : le réglage où le choix est rangé, et les choix. Leur petit aperçu est dessiné
- * en CSS (theme/da-windows.css, classes « look-preview-<DA>-<fond> ») avec les couleurs de la palette.
+ * en CSS (theme/da-windows.css, classes « look-preview-<DA>-<fond> ») avec les couleurs choisies.
  * Pour ajouter un fond : une ligne ici, sa valeur dans shared/types.ts, son aperçu et son style (classe « bg-<id> »
  * posée sur <html> par theme/look.ts).
  */
@@ -87,32 +88,32 @@ const BACKGROUNDS: Partial<
   >
 > = {
   // DA principale : ses fonds bougent (lava/backgroundStyles.ts, où on en ajoute), aperçus dans theme/da-windows.css
-  classic: { key: 'classicBackground', title: 'Fond animé', choices: BACKGROUND_STYLES },
+  classic: { key: 'classicBackground', get title() { return t('Fond animé') }, choices: BACKGROUND_STYLES },
   console: {
     key: 'consoleBackground',
-    title: 'Fond de la « Nouvelle DA »',
+    get title() { return t('Fond de la « Nouvelle DA »') },
     choices: [
-      { id: 'gradient', label: 'Dégradé', hint: 'Sombre, éclairé dans les coins par les deux couleurs de la palette.' },
-      { id: 'dark', label: 'Sombre', hint: 'Presque noir, sans couleur : seule la grande image du jeu ressort.' }
+      { id: 'gradient', get label() { return t('Dégradé') }, get hint() { return t('Sombre, éclairé dans les coins par la couleur des boutons.') } },
+      { id: 'dark', get label() { return t('Sombre') }, get hint() { return t('Presque noir, sans couleur : seule la grande image du jeu ressort.') } }
     ]
   },
   cinema: {
     key: 'cinemaBackground',
-    title: 'Fond de « Cinéma »',
+    get title() { return t('Fond de « Cinéma »') },
     choices: [
-      { id: 'poster', label: 'Affiche', hint: 'La grande image du jeu choisi, nette, sur tout l’écran.' },
-      { id: 'blurred', label: 'Affiche floue', hint: 'La jaquette du jeu, floutée : des couleurs, sans détails. Plus calme.' },
-      { id: 'dark', label: 'Salle obscure', hint: 'Pas d’image : le noir, un faisceau de lumière et les poussières.' }
+      { id: 'poster', get label() { return t('Affiche') }, get hint() { return t('La grande image du jeu choisi, nette, sur tout l’écran.') } },
+      { id: 'blurred', get label() { return t('Affiche floue') }, get hint() { return t('La jaquette du jeu, floutée : des couleurs, sans détails. Plus calme.') } },
+      { id: 'dark', get label() { return t('Salle obscure') }, get hint() { return t('Pas d’image : le noir, un faisceau de lumière et les poussières.') } }
     ]
   },
   pop: {
     key: 'popBackground',
-    title: 'Fond de « Pop »',
+    get title() { return t('Fond de « Pop »') },
     choices: [
-      { id: 'dark', label: 'Sombre', hint: 'Un fond uni et sombre, teinté par la palette.' },
-      { id: 'light', label: 'Blanc', hint: 'Un fond blanc, avec les textes en foncé.' },
-      { id: 'color', label: 'Couleur', hint: 'Un fond uni de la couleur de la palette.' },
-      { id: 'gradient', label: 'Dégradé', hint: 'Un dégradé entre les deux couleurs de la palette.' }
+      { id: 'dark', get label() { return t('Sombre') }, get hint() { return t('Un fond uni et sombre, à peine teinté.') } },
+      { id: 'light', get label() { return t('Blanc') }, get hint() { return t('Un fond blanc, avec les textes en foncé.') } },
+      { id: 'color', get label() { return t('Couleur') }, get hint() { return t('Un fond uni, de la couleur des boutons.') } },
+      { id: 'gradient', get label() { return t('Dégradé') }, get hint() { return t('La couleur des boutons, en dégradé.') } }
     ]
   }
 }
@@ -120,7 +121,7 @@ const BACKGROUNDS: Partial<
 /** Les lignes de la rubrique Apparence. */
 export function appearanceItems(ctx: SettingsContext): SettingsItem[] {
   const { settings, update } = ctx
-  const { palette, homeStyle } = settings
+  const { homeStyle } = settings
   const motion = settings.backgroundMotion
   const backgrounds = BACKGROUNDS[homeStyle]
   const background = backgrounds ? settings[backgrounds.key] : ''
@@ -131,12 +132,12 @@ export function appearanceItems(ctx: SettingsContext): SettingsItem[] {
   items.push({
     kind: 'page',
     id: 'style',
-    label: 'Style du hub',
+    label: t('Style du hub'),
     value: STYLES.find((s) => s.id === homeStyle)?.label,
     render: () => (
       <>
-        <ChoiceList label="Style du hub" choices={STYLES} value={homeStyle} onChange={(id) => update({ homeStyle: id })} />
-        <p className="hint">Le hub change de style quand tu fermes les paramètres.</p>
+        <ChoiceList label={t('Style du hub')} choices={STYLES} value={homeStyle} onChange={(id) => update({ homeStyle: id })} />
+        <p className="hint">{t('Le hub change de style quand tu fermes les paramètres.')}</p>
       </>
     )
   })
@@ -144,11 +145,11 @@ export function appearanceItems(ctx: SettingsContext): SettingsItem[] {
   // DA principale : le carrousel (3D ou à plat, sa place) et le fond derrière lui (CarouselSettings.tsx)
   if (classic) {
     items.push(
-      { kind: 'page', id: 'carousel', label: 'Carrousel', value: carouselSummary(settings), render: () => <CarouselPage {...ctx} /> },
+      { kind: 'page', id: 'carousel', label: t('Carrousel'), value: carouselSummary(settings), render: () => <CarouselPage {...ctx} /> },
       {
         kind: 'page',
         id: 'backdrop',
-        label: 'Derrière le carrousel',
+        label: t('Derrière le carrousel'),
         value: backdropLabel(settings),
         render: () => <BackdropPage {...ctx} />
       }
@@ -180,7 +181,7 @@ export function appearanceItems(ctx: SettingsContext): SettingsItem[] {
       kind: 'page',
       id: 'background',
       label: backgrounds.title,
-      value: classic ? `${choice?.label ?? ''} · ${motionLabel.toLowerCase()}` : choice?.label,
+      value: classic ? `${choice?.label ?? ''} · ${motionLabel.toLocaleLowerCase(locale())}` : choice?.label,
       render: () => (
         <>
           <div className="palette-list" role="radiogroup" aria-label={backgrounds.title}>
@@ -202,12 +203,12 @@ export function appearanceItems(ctx: SettingsContext): SettingsItem[] {
           </div>
           <p className="hint">
             {choice?.hint}
-            {classic && ' Ses couleurs : celles du jeu choisi.'}
+            {classic && ` ${t('Ses couleurs se choisissent dans « Couleurs ».')}`}
             {classic &&
               settings.hubBackdrop !== 'motion' &&
-              ' Avec une image du jeu derrière le carrousel, ce fond se voit surtout au lancement d’un jeu.'}
+              ` ${t('Avec une image du jeu derrière le carrousel, ce fond se voit surtout au lancement d’un jeu.')}`}
           </p>
-          {classic && <MotionChoice title="Mouvement" {...ctx} />}
+          {classic && <MotionChoice title={t('Mouvement')} {...ctx} />}
         </>
       )
     })
@@ -218,55 +219,28 @@ export function appearanceItems(ctx: SettingsContext): SettingsItem[] {
     items.push({
       kind: 'page',
       id: 'motion',
-      label: 'Poussières de lumière',
+      label: t('Poussières de lumière'),
       value: motionLabel,
-      render: () => <MotionChoice title="Poussières de lumière" {...ctx} />
+      render: () => <MotionChoice title={t('Poussières de lumière')} {...ctx} />
     })
   }
 
+  // Les couleurs : les boutons d'un côté, le fond animé de l'autre
+  const buttons = buttonColorName(settings.buttonColor)
   items.push({
     kind: 'page',
-    id: 'palette',
-    label: 'Palette',
-    value: PALETTES.find((p) => p.id === palette)?.name,
-    render: () => (
-      <>
-        <div className="palette-list" role="radiogroup" aria-label="Palette">
-          {PALETTES.map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              role="radio"
-              aria-checked={palette === p.id}
-              className={`palette-card${palette === p.id ? ' palette-card-active' : ''}`}
-              onClick={() => {
-                applyPalette(p.id)
-                update({ palette: p.id })
-              }}
-            >
-              <span className="palette-swatches" style={{ background: p.background }}>
-                {p.lava.map((color) => (
-                  <span key={color} style={{ background: color }} />
-                ))}
-              </span>
-              {p.name}
-            </button>
-          ))}
-        </div>
-        <p className="hint">
-          Les couleurs des boutons, des fenêtres et des lumières.
-          {classic && ' Le fond animé, lui, prend les couleurs du jeu choisi (celles de la palette quand il n’y a pas de jeu).'}
-        </p>
-      </>
-    )
+    id: 'colors',
+    label: t('Couleurs'),
+    value: classic ? `${buttons} · ${backgroundColorName(settings.backgroundColor)}` : buttons,
+    render: () => <ColorChoice settings={settings} onChange={update} />
   })
 
   if (homeStyle === 'cinema') {
     items.push({
       kind: 'switch',
       id: 'ambience',
-      label: 'Ambiance sonore',
-      hint: 'Une nappe très douce sur l’accueil (son volume suit celui du « clic », rubrique Général → Son).',
+      label: t('Ambiance sonore'),
+      hint: t('Une nappe très douce sur l’accueil (son volume suit celui du « clic », rubrique Général → Son).'),
       on: settings.homeAmbience,
       onChange: (homeAmbience) => update({ homeAmbience })
     })
@@ -296,7 +270,7 @@ function MotionChoice({ title, settings, update }: SettingsContext & { title: st
       </div>
       <p className="hint">
         {MOTIONS.find((m) => m.id === motion)?.hint}
-        {settings.homeStyle === 'classic' && ' Le fond s’arrête tout seul pendant les parties.'}
+        {settings.homeStyle === 'classic' && ` ${t('Le fond s’arrête tout seul pendant les parties.')}`}
       </p>
     </>
   )

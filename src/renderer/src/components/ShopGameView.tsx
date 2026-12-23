@@ -12,8 +12,9 @@
 // En attendant les prix, la fiche montre déjà ce que la carte savait (nom, image) : rien ne saute à l'arrivée.
 import { forwardRef } from 'react'
 import type { GameSheet, ShopGame, ShopGamePage, ShopOffer } from '@shared/types'
+import { locale, t } from '@shared/i18n'
 import ControlHints from './ControlHints'
-import { ShopOfferRow, offerKind, priceLabel } from './ShopCards'
+import { ShopOfferRow, lowerFirst, offerKind, priceLabel } from './ShopCards'
 
 interface Props {
   /** La carte qui a ouvert la fiche (affichée tout de suite). */
@@ -31,18 +32,13 @@ interface Props {
 function facts(sheet: GameSheet | null): [string, string][] {
   if (!sheet) return []
   const list: [string, string][] = []
-  if (sheet.developers.length) list.push(['Développeur', sheet.developers.join(', ')])
-  if (sheet.publishers.length) list.push(['Éditeur', sheet.publishers.join(', ')])
-  if (sheet.releaseDate) list.push(['Sortie', sheet.releaseDate])
-  if (sheet.modes.length) list.push(['Modes de jeu', sheet.modes.join(', ')])
-  if (sheet.controllerSupport) list.push(['Manette', sheet.controllerSupport === 'full' ? 'Compatible' : 'Compatibilité partielle'])
+  if (sheet.developers.length) list.push([t('Développeur'), sheet.developers.join(', ')])
+  if (sheet.publishers.length) list.push([t('Éditeur'), sheet.publishers.join(', ')])
+  if (sheet.releaseDate) list.push([t('Sortie'), sheet.releaseDate])
+  if (sheet.modes.length) list.push([t('Modes de jeu'), sheet.modes.join(', ')])
+  if (sheet.controllerSupport) list.push([t('Manette'), sheet.controllerSupport === 'full' ? t('Compatible') : t('Compatibilité partielle')])
   if (sheet.metacritic) list.push(['Metacritic', `${sheet.metacritic} / 100`])
   return list
-}
-
-/** « Clé Steam » → « clé Steam » : seule la première lettre passe en minuscule (le nom du launcher garde la sienne). */
-function lowerFirst(text: string): string {
-  return text.charAt(0).toLowerCase() + text.slice(1)
 }
 
 /**
@@ -50,7 +46,7 @@ function lowerFirst(text: string): string {
  * pas dessinée par la police de l'appli : on lisait « 121135 ». On la remplace par une espace ordinaire, insécable.)
  */
 function thousands(count: number): string {
-  return count.toLocaleString('fr-FR').replace(/\u202f/g, '\u00a0')
+  return count.toLocaleString(locale()).replace(/\u202f/g, '\u00a0')
 }
 
 /** Une famille d'offres (launchers, sites de clés), avec sa phrase d'explication. */
@@ -86,7 +82,7 @@ const ShopGameView = forwardRef<HTMLDivElement, Props>(function ShopGameView({ c
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
-          Retour au magasin
+          {t('Retour au magasin')}
         </button>
         <div className="shop-hero-main">
           <div className="shop-hero-image">{image ? <img src={image} alt="" draggable={false} /> : <span>{name}</span>}</div>
@@ -102,10 +98,10 @@ const ShopGameView = forwardRef<HTMLDivElement, Props>(function ShopGameView({ c
               </div>
             )}
             <div className="shop-hero-line">
-              {owned && <span className="shop-owned shop-owned-inline">Déjà dans ta bibliothèque</span>}
+              {owned && <span className="shop-owned shop-owned-inline">{t('Déjà dans ta bibliothèque')}</span>}
               {page?.reviews && (
                 <span className="shop-reviews">
-                  Avis Steam : {page.reviews.label} · {page.reviews.percent} % ({thousands(page.reviews.count)})
+                  {t('Avis Steam : {label} · {percent} % ({thousands})', { label: page.reviews.label, percent: page.reviews.percent, thousands: thousands(page.reviews.count) })}
                 </span>
               )}
             </div>
@@ -114,10 +110,10 @@ const ShopGameView = forwardRef<HTMLDivElement, Props>(function ShopGameView({ c
             {best && (
               <p className="shop-best">
                 <span className="shop-best-label">
-                  Meilleur prix<span className="shop-best-colon"> : </span>
+                  {t('Meilleur prix')}<span className="shop-best-colon"> : </span>
                 </span>
                 <strong>{priceLabel(best.priceText, best.approximate)}</strong>
-                <span className="shop-best-where"> chez {best.store}</span>
+                <span className="shop-best-where"> {t('chez {store}', { store: best.store })}</span>
                 <span className="shop-best-kind"> ({lowerFirst(offerKind(best))})</span>
               </p>
             )}
@@ -126,45 +122,43 @@ const ShopGameView = forwardRef<HTMLDivElement, Props>(function ShopGameView({ c
       </div>
 
       <div className="shop-page-cols">
-        <section className="shop-buy" aria-label="Où l'acheter">
-          <h3 className="form-section">Où l’acheter</h3>
-          {!page && !failed && <p className="hint shop-wait">Recherche des meilleurs prix dans les magasins…</p>}
-          {failed && <p className="hint shop-wait">Impossible de lire les prix pour le moment (pas d’Internet, ou les magasins ne répondent pas).</p>}
-          {page && offers.length === 0 && <p className="hint shop-wait">Aucun magasin ne vend ce jeu en ce moment.</p>}
+        <section className="shop-buy" aria-label={t("Où l'acheter")}>
+          <h3 className="form-section">{t('Où l’acheter')}</h3>
+          {!page && !failed && <p className="hint shop-wait">{t('Recherche des meilleurs prix dans les magasins…')}</p>}
+          {failed && <p className="hint shop-wait">{t('Impossible de lire les prix pour le moment (pas d’Internet, ou les magasins ne répondent pas).')}</p>}
+          {page && offers.length === 0 && <p className="hint shop-wait">{t('Aucun magasin ne vend ce jeu en ce moment.')}</p>}
           <OfferGroup
-            title="Dans le magasin d’un launcher"
-            hint={launchers.length && keys.length ? 'Le jeu s’achète directement dans le launcher où il s’installe.' : undefined}
+            title={t('Dans le magasin d’un launcher')}
+            hint={launchers.length && keys.length ? t('Le jeu s’achète directement dans le launcher où il s’installe.') : undefined}
             offers={launchers}
             bestId={best?.id ?? null}
             onBuy={onBuy}
           />
           <OfferGroup
-            title="Sites de clés"
-            hint="Une clé est un code à entrer dans le launcher (Steam le plus souvent) : le jeu s’ajoute à ton compte, comme s’il y avait été acheté."
+            title={t('Sites de clés')}
+            hint={t('Une clé est un code à entrer dans le launcher (Steam le plus souvent) : le jeu s’ajoute à ton compte, comme s’il y avait été acheté.')}
             offers={keys}
             bestId={best?.id ?? null}
             onBuy={onBuy}
           />
           {approximate && (
-            <p className="hint shop-note">≈ : prix américain converti dans ta monnaie. Le prix exact s’affiche sur le site.</p>
+            <p className="hint shop-note">{t('≈ : prix américain converti dans ta monnaie. Le prix exact s’affiche sur le site.')}</p>
           )}
           {keys.some((offer) => offer.promoCode || offer.feesIncluded) && (
             <p className="hint shop-note">
-              Prix des sites de clés : avec le code promo indiqué (à taper au moment de payer) et les frais de paiement
-              du site, d’après le comparateur DLCompare.
+              {t('Prix des sites de clés : avec le code promo indiqué (à taper au moment de payer) et les frais de paiement du site, d’après le comparateur DLCompare.')}
             </p>
           )}
           {keys.some((offer) => offer.marketplace) && (
             <p className="hint shop-note">
-              Place de marché (G2A, Kinguin, Eneba…) : des vendeurs particuliers y revendent leurs clés. Souvent moins cher,
-              mais sans la garantie de l’éditeur : regarde les avis du vendeur.
+              {t('Place de marché (G2A, Kinguin, Eneba…) : des vendeurs particuliers y revendent leurs clés. Souvent moins cher, mais sans la garantie de l’éditeur : regarde les avis du vendeur.')}
             </p>
           )}
-          <p className="hint shop-note">Le paiement se fait sur le site du magasin, avec ton compte : Gamer Room ne voit rien.</p>
+          <p className="hint shop-note">{t('Le paiement se fait sur le site du magasin, avec ton compte : Gamer Room ne voit rien.')}</p>
         </section>
 
         {/* (focusable : à la manette, on peut y aller pour faire défiler la description) */}
-        <section className="shop-about" tabIndex={0} aria-label="À propos du jeu">
+        <section className="shop-about" tabIndex={0} aria-label={t('À propos du jeu')}>
           {sheet?.shortDescription && <p className="shop-desc">{sheet.shortDescription}</p>}
           {sheet && sheet.screenshots.length > 0 && (
             <div className="shop-shots">
@@ -176,8 +170,8 @@ const ShopGameView = forwardRef<HTMLDivElement, Props>(function ShopGameView({ c
           )}
           {facts(sheet).length > 0 && (
             <dl className="shop-facts">
-              {facts(sheet).map(([label, value]) => (
-                <div key={label} className="shop-fact">
+              {facts(sheet).map(([label, value], index) => (
+                <div key={index} className="shop-fact">
                   <dt>{label}</dt>
                   <dd>{value}</dd>
                 </div>
@@ -185,9 +179,9 @@ const ShopGameView = forwardRef<HTMLDivElement, Props>(function ShopGameView({ c
             </dl>
           )}
           {sheet && (
-            <p className="gd-source">{sheet.source === 'gog' ? 'Source : page GOG du jeu' : 'Source : page Steam du jeu'}</p>
+            <p className="gd-source">{sheet.source === 'gog' ? t('Source : page GOG du jeu') : t('Source : page Steam du jeu')}</p>
           )}
-          {page && !sheet && <p className="hint">Pas d’autres infos sur ce jeu.</p>}
+          {page && !sheet && <p className="hint">{t('Pas d’autres infos sur ce jeu.')}</p>}
         </section>
       </div>
 
@@ -195,9 +189,9 @@ const ShopGameView = forwardRef<HTMLDivElement, Props>(function ShopGameView({ c
         placement="inline"
         className="shop-help"
         hints={[
-          { pad: 'face-down', keys: ['Entrée', 'clic'], label: 'Acheter ici' },
-          { pad: 'stick-right', keys: ['molette'], label: 'Faire défiler' },
-          { pad: 'face-right', keys: ['Échap'], label: 'Retour au magasin' }
+          { pad: 'face-down', keys: [t('Entrée'), 'clic'], label: t('Acheter ici') },
+          { pad: 'stick-right', keys: ['molette'], label: t('Faire défiler') },
+          { pad: 'face-right', keys: [t('Échap')], label: t('Retour au magasin') }
         ]}
       />
     </div>

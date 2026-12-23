@@ -5,6 +5,7 @@
 // Manette : haut / bas (et stick droit) font défiler la page, B revient à la liste (NewsPanel.tsx, onAction).
 import { useEffect, useRef, useState } from 'react'
 import type { NewsReaderState } from '@shared/types'
+import { t } from '@shared/i18n'
 import ControlHints from './ControlHints'
 
 /** Place d'un élément dans la fenêtre, sans les animations en cours (voir LauncherPanel.tsx, même calcul). */
@@ -63,27 +64,27 @@ export default function NewsReader({ url, title, onClose }: Props) {
   return (
     <div className="news-reader">
       <div className="news-reader-bar">
-        <button className="btn btn-ghost" onClick={onClose} title="Revenir à la liste (Échap, B à la manette)">
-          ← Retour
+        <button className="btn btn-ghost" onClick={onClose} title={t('Revenir à la liste')}>
+          {t('← Retour')}
         </button>
         {state.canGoBack && (
-          <button className="btn btn-ghost" onClick={() => void window.api.newsReaderBack()} title="Page précédente (Alt + ←)">
-            Page précédente
+          <button className="btn btn-ghost" onClick={() => void window.api.newsReaderBack()} title={t('Page précédente')}>
+            {t('Page précédente')}
           </button>
         )}
         <span className="news-reader-title">{state.title || title}</span>
-        {state.loading && <span className="news-reader-loading">Chargement…</span>}
+        {state.loading && <span className="news-reader-loading">{t('Chargement…')}</span>}
         <ControlHints
           placement="inline"
           className="news-reader-help"
           hints={[
-            { pad: 'dpad-v', keys: ['↑↓', 'molette'], label: 'Défiler' },
-            { pad: 'face-right', keys: ['Échap'], label: 'Retour' }
+            { pad: 'dpad-v', keys: ['↑↓', 'molette'], label: t('Défiler') },
+            { pad: 'face-right', keys: [t('Échap')], label: t('Retour') }
           ]}
         />
       </div>
       <div ref={slotRef} className="news-reader-slot">
-        <span className="hint">Chargement de la page…</span>
+        <span className="hint">{t('Chargement de la page…')}</span>
       </div>
     </div>
   )

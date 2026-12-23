@@ -8,6 +8,7 @@
 
 import { useEffect, useRef, type RefObject } from 'react'
 import type { Game, InstallProgress } from '@shared/types'
+import { t, tn } from '@shared/i18n'
 import CoverCard from './CoverCard'
 import TabStrip from './TabStrip'
 import TileIcon from './TileIcon'
@@ -74,28 +75,28 @@ export default function LibraryPage(props: Props) {
       </div>
       <div className="library-page-scroll" ref={scroller}>
         <div className="library-page-head">
-          <h2 className="library-page-title">Mes jeux</h2>
+          <h2 className="library-page-title">{t('Mes jeux')}</h2>
           <span className="library-page-count">
-            ({games.length} jeu{games.length > 1 ? 'x' : ''})
+            ({tn(games.length, '{n} jeu', '{n} jeux')})
           </span>
           <label className={`library-search glass${toolbarFocus('search') ? ' pad-focus' : ''}`}>
             <TileIcon name="search" size={18} />
             <input
               ref={searchRef}
               type="search"
-              placeholder="Rechercher des jeux…"
+              placeholder={t('Rechercher des jeux…')}
               value={choices.query}
               onChange={(e) => props.onQuery(e.target.value)}
               spellCheck={false}
             />
           </label>
-          {choiceButton('installedFirst', choices.installedFirst ? 'Installés en premier' : 'Tout mélangé')}
+          {choiceButton('installedFirst', choices.installedFirst ? t('Installés en premier') : t('Tout mélangé'))}
           {choiceButton('sort', SORT_LABELS[choices.sort])}
           {choiceButton('filter', FILTER_LABELS[choices.filter])}
         </div>
         {games.length === 0 ? (
           <p className="library-page-empty">
-            {choices.query ? `Aucun jeu ne contient « ${choices.query} ».` : 'Aucun jeu ici pour le moment.'}
+            {choices.query ? t('Aucun jeu ne contient « {query} ».', { query: choices.query }) : t('Aucun jeu ici pour le moment.')}
           </p>
         ) : (
           <div className="library-grid" ref={gridRef}>

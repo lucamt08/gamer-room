@@ -1,5 +1,6 @@
 // Fenêtre « Paramètres », rangée comme les réglages d'une console :
-//  - à gauche, les rubriques : Général, Comptes, Apparence, Clavier / Souris, Manette, Bibliothèques, Sauvegardes ;
+//  - à gauche, les rubriques : Général, Comptes, Apparence, Clavier / Souris, Manette, Bibliothèques, Sauvegardes,
+//    Langue ;
 //  - à droite, les réglages de la rubrique, une LIGNE chacun avec sa valeur actuelle (GeneralSettings.tsx,
 //    AppearanceSettings.tsx, InputSettings.tsx, LibrarySettings.tsx, saves/SavesSettings.tsx) ; une ligne s'ouvre sur
 //    sa petite page.
@@ -11,9 +12,11 @@
 // La fenêtre garde la même taille quoi qu'on ouvre dedans (le contenu défile).
 import { forwardRef, useEffect, useRef, useState, type MutableRefObject } from 'react'
 import type { FwsStatus, Settings } from '@shared/types'
+import { t } from '@shared/i18n'
 import type { NavAction } from '../input/actions'
 import Modal from './Modal'
 import ControlHints from './ControlHints'
+import LanguageSettings, { LanguageLabel } from './LanguageSettings'
 import LibrarySettings from './LibrarySettings'
 import AccountsSettings from './AccountsSettings'
 import { appearanceItems } from './AppearanceSettings'
@@ -38,16 +41,18 @@ interface Props {
   actionRef?: MutableRefObject<((action: NavAction) => boolean) | null>
 }
 
-export type SettingsTab = 'general' | 'accounts' | 'appearance' | 'mouse' | 'gamepad' | 'libraries' | 'saves'
+export type SettingsTab = 'general' | 'accounts' | 'appearance' | 'mouse' | 'gamepad' | 'libraries' | 'saves' | 'language'
 
 const SECTIONS: { id: SettingsTab; label: string }[] = [
-  { id: 'general', label: 'Général' },
-  { id: 'accounts', label: 'Comptes' },
-  { id: 'appearance', label: 'Apparence' },
-  { id: 'mouse', label: 'Clavier / Souris' },
-  { id: 'gamepad', label: 'Manette' },
-  { id: 'libraries', label: 'Bibliothèques' },
-  { id: 'saves', label: 'Sauvegardes' }
+  { id: 'general', get label() { return t('Général') } },
+  { id: 'accounts', get label() { return t('Comptes') } },
+  { id: 'appearance', get label() { return t('Apparence') } },
+  { id: 'mouse', get label() { return t('Clavier / Souris') } },
+  { id: 'gamepad', get label() { return t('Manette') } },
+  { id: 'libraries', get label() { return t('Bibliothèques') } },
+  { id: 'saves', get label() { return t('Sauvegardes') } },
+  // (tout en bas, avec un globe et le mot « Language » : trouvable sans rien lire d'autre, LanguageSettings.tsx)
+  { id: 'language', get label() { return t('Langue') } }
 ]
 
 /** Attente avant d'enregistrer (ms) : plusieurs crans de jauge d'affilée = un seul enregistrement. */
@@ -105,7 +110,7 @@ const SettingsPanel = forwardRef<HTMLDivElement, Props>(function SettingsPanel(
       const saved = await window.api.saveSettings(patch)
       onSavedRef.current(saved)
       window.clearTimeout(statusTimer.current)
-      setStatus({ text: '✓ Enregistré' })
+      setStatus({ text: t('✓ Enregistré') })
       statusTimer.current = window.setTimeout(() => setStatus(null), SAVED_SHOWN_MS)
     } catch (e) {
       window.clearTimeout(statusTimer.current)
@@ -191,6 +196,7 @@ const SettingsPanel = forwardRef<HTMLDivElement, Props>(function SettingsPanel(
     if (mode === 'local') return
     pending.current = { ...pending.current, ...patch }
     window.clearTimeout(saveTimer.current)
+    if (mode === 'now') return void flush()
     saveTimer.current = window.setTimeout(() => void flush(), mode === 'typing' ? TYPING_DELAY_MS : SAVE_DELAY_MS)
   }
 
@@ -209,7 +215,14 @@ const SettingsPanel = forwardRef<HTMLDivElement, Props>(function SettingsPanel(
         node: <LibrarySettings enabled={settings.libraries} onChange={(libraries) => update({ libraries })} />
       }
     ],
-    saves: () => savesItems(ctx, savesData)
+    saves: () => savesItems(ctx, savesData),
+    language: () => [
+      {
+        kind: 'node',
+        id: 'language',
+        node: <LanguageSettings choice={settings.language} onChange={(language) => update({ language }, 'now')} />
+      }
+    ]
   }
   const items = itemsOf[tab]()
   const openPage = items.find((item): item is Extract<SettingsItem, { kind: 'page' }> => item.kind === 'page' && item.id === page)
@@ -337,9 +350,9 @@ const SettingsPanel = forwardRef<HTMLDivElement, Props>(function SettingsPanel(
   }
 
   return (
-    <Modal title="Paramètres" onClose={onClose} ref={setBox} className="settings-modal">
+    <Modal title={t('Paramètres')} onClose={onClose} ref={setBox} className="settings-modal">
       <div className="settings-layout">
-        <div className="settings-nav" role="tablist" aria-orientation="vertical" aria-label="Rubriques des paramètres">
+        <div className="settings-nav" role="tablist" aria-orientation="vertical" aria-label={t('Rubriques des paramètres')}>
           {SECTIONS.map((s) => (
             <button
               key={s.id}
@@ -350,7 +363,7 @@ const SettingsPanel = forwardRef<HTMLDivElement, Props>(function SettingsPanel(
               className={`settings-nav-item${tab === s.id ? ' is-current' : ''}`}
               onClick={() => showTab(s.id, null)}
             >
-              {s.label}
+              {s.id === 'language' ? <LanguageLabel /> : s.label}
             </button>
           ))}
         </div>
@@ -392,15 +405,15 @@ const SettingsPanel = forwardRef<HTMLDivElement, Props>(function SettingsPanel(
 
       <footer className="settings-footer">
         <span className={`settings-status${status?.error ? ' error' : ''}`} role="status">
-          {status?.text ?? 'Chaque changement est enregistré tout de suite.'}
+          {status?.text ?? t('Chaque changement est enregistré tout de suite.')}
         </span>
         <ControlHints
           placement="inline"
           hints={[
-            { pad: 'dpad', keys: ['↑↓←→'], label: 'Choisir' },
-            { pad: 'face-down', keys: ['Entrée'], label: 'Valider' },
-            { pad: 'face-right', keys: ['Échap'], label: 'Retour' },
-            { pad: 'lb-rb', label: 'Rubrique' }
+            { pad: 'dpad', keys: ['↑↓←→'], label: t('Choisir') },
+            { pad: 'face-down', keys: [t('Entrée')], label: t('Valider') },
+            { pad: 'face-right', keys: [t('Échap')], label: t('Retour') },
+            { pad: 'lb-rb', label: t('Rubrique') }
           ]}
         />
       </footer>

@@ -10,6 +10,7 @@
 // tant qu'il est ouvert). Chaque écran est dans son fichier.
 import { useEffect, useRef, useState, type MutableRefObject, type ReactElement } from 'react'
 import type { Game, Settings } from '@shared/types'
+import { t } from '@shared/i18n'
 import type { NavAction } from '../input/actions'
 import { focusElement, handleModalNav } from '../input/focusNav'
 import ControlHints from '../components/ControlHints'
@@ -150,7 +151,7 @@ export default function FirstRun({ actionRef, onSettings, onDone, onGamesAdded }
   return (
     <div className={`first-run${leaving ? ' is-leaving' : ''}`} ref={rootRef}>
       {screen !== 'welcome' && (
-        <ol className="fr-rail" aria-label="Étapes">
+        <ol className="fr-rail" aria-label={t('Étapes')}>
           {FIRST_RUN_STEPS.map((step, i) => {
             const done = screen === 'ready' || i < stepIndex
             return (
@@ -167,7 +168,7 @@ export default function FirstRun({ actionRef, onSettings, onDone, onGamesAdded }
       <div key={screen} className={`fr-page fr-page-${screen} fr-from-${direction > 0 ? 'right' : 'left'}`}>
         {stepIndex >= 0 && (
           <p className="fr-kicker">
-            Étape {stepIndex + 1} sur {FIRST_RUN_STEPS.length}
+            {t('Étape {numero} sur {total}', { numero: stepIndex + 1, total: FIRST_RUN_STEPS.length })}
           </p>
         )}
         {screen === 'welcome' && <WelcomeScreen {...props} />}
@@ -184,9 +185,9 @@ export default function FirstRun({ actionRef, onSettings, onDone, onGamesAdded }
         <ControlHints
           className="fr-hints"
           hints={[
-            { label: 'Choisir', pad: 'dpad', keys: ['↑↓←→'] },
-            { label: 'Valider', pad: 'face-down', keys: ['Entrée'] },
-            { label: 'Retour', pad: 'face-right', keys: ['Échap'] }
+            { label: t('Choisir'), pad: 'dpad', keys: ['↑↓←→'] },
+            { label: t('Valider'), pad: 'face-down', keys: [t('Entrée')] },
+            { label: t('Retour'), pad: 'face-right', keys: [t('Échap')] }
           ]}
         />
       )}

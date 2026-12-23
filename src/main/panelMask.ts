@@ -86,7 +86,7 @@ function getWindow(): BrowserWindow {
     skipTaskbar: true,
     hasShadow: false,
     thickFrame: false,
-    title: 'Gamer Room — cadre du panneau',
+    title: 'Gamer Room — cadre du panneau', // pas-a-traduire
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,

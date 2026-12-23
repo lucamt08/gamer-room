@@ -1,22 +1,24 @@
 // Radios en ligne (fenêtre « Musique et vocal » → Radios) : gratuites, sans compte, sans rien installer.
-// En haut, des choix rapides (les plus écoutées en France, des genres, les favoris) et une recherche par nom ;
+// En haut, des choix rapides (les plus écoutées du pays, des genres, les favoris) et une recherche par nom ;
 // dessous, la liste. Un clic (ou A) joue la radio ; ★ l'ajoute aux favoris (gardés dans l'interface,
 // localStorage). La radio continue quand on ferme la fenêtre (elle est jouée par main/radio.ts).
 import { useEffect, useState } from 'react'
 import type { RadioState, RadioStation } from '@shared/types'
+import { later, t } from '@shared/i18n'
+import { rich } from '../i18n/rich'
 
-/** Les choix rapides : 'top' = les plus écoutées d'un pays (code pays), 'tag' = un genre de l'annuaire. */
+/** Les choix rapides : 'top' = les plus écoutées du pays du joueur (main/radio.ts), 'tag' = un genre de l'annuaire. */
 const CHOICES: { label: string; kind: 'top' | 'tag' | 'favorites'; text: string }[] = [
-  { label: 'Populaires en France', kind: 'top', text: 'FR' },
-  { label: 'Favoris', kind: 'favorites', text: '' },
-  { label: 'Pop', kind: 'tag', text: 'pop' },
-  { label: 'Rock', kind: 'tag', text: 'rock' },
-  { label: 'Rap', kind: 'tag', text: 'hip-hop' },
-  { label: 'Électro', kind: 'tag', text: 'electronic' },
+  { get label() { return t('Populaires dans ton pays') }, kind: 'top', text: 'top' },
+  { get label() { return t('Favoris') }, kind: 'favorites', text: '' },
+  { get label() { return t('Pop') }, kind: 'tag', text: 'pop' },
+  { get label() { return t('Rock') }, kind: 'tag', text: 'rock' },
+  { get label() { return t('Rap') }, kind: 'tag', text: 'hip-hop' },
+  { get label() { return t('Électro') }, kind: 'tag', text: 'electronic' },
   { label: 'Lo-fi', kind: 'tag', text: 'lofi' },
   { label: 'Jazz', kind: 'tag', text: 'jazz' },
-  { label: 'Classique', kind: 'tag', text: 'classical' },
-  { label: 'Jeux vidéo', kind: 'tag', text: 'video game music' }
+  { get label() { return t('Classique') }, kind: 'tag', text: 'classical' },
+  { get label() { return t('Jeux vidéo') }, kind: 'tag', text: 'video game music' }
 ]
 
 const FAVORITES_KEY = 'radioFavorites'
@@ -74,11 +76,12 @@ export default function RadioBrowser() {
       {current && (
         <div className={`radio-current${radio.error ? ' radio-current-error' : ''}`}>
           <span className="radio-current-text">
-            {radio.error ? 'Cette radio ne répond pas : ' : radio.playing ? 'En écoute : ' : 'Connexion à '}
-            <strong>{current.name}</strong>
+            {rich(radio.error ? later('Cette radio ne répond pas : {radio}') : radio.playing ? later('En écoute : {radio}') : later('Connexion à {radio}'), {
+              radio: <strong>{current.name}</strong>
+            })}
           </span>
           <button className="btn" onClick={() => void window.api.stopRadio()}>
-            ■ Arrêter
+            {t('■ Arrêter')}
           </button>
         </div>
       )}
@@ -93,7 +96,7 @@ export default function RadioBrowser() {
         <input
           type="search"
           value={query}
-          placeholder="Chercher une radio par son nom (Entrée)"
+          placeholder={t('Chercher une radio par son nom (Entrée)')}
           onChange={(e) => setQuery(e.target.value)}
         />
       </form>
@@ -108,10 +111,10 @@ export default function RadioBrowser() {
       </div>
 
       <div className="radio-list">
-        {stations === null && <p className="hint">Recherche des radios…</p>}
+        {stations === null && <p className="hint">{t('Recherche des radios…')}</p>}
         {stations?.length === 0 && (
           <p className="hint">
-            {CHOICES[choice]?.kind === 'favorites' ? 'Pas encore de favori : ★ à côté d’une radio.' : 'Aucune radio trouvée.'}
+            {CHOICES[choice]?.kind === 'favorites' ? t('Pas encore de favori : ★ à côté d’une radio.') : t('Aucune radio trouvée.')}
           </p>
         )}
         {stations?.map((station) => {
@@ -129,8 +132,8 @@ export default function RadioBrowser() {
               <button
                 className={`btn btn-ghost radio-fav${favorite ? ' radio-fav-on' : ''}`}
                 onClick={() => toggleFavorite(station)}
-                aria-label={favorite ? 'Retirer des favoris' : 'Ajouter aux favoris'}
-                title={favorite ? 'Retirer des favoris' : 'Ajouter aux favoris'}
+                aria-label={favorite ? t('Retirer des favoris') : t('Ajouter aux favoris')}
+                title={favorite ? t('Retirer des favoris') : t('Ajouter aux favoris')}
               >
                 {favorite ? '★' : '☆'}
               </button>
@@ -138,7 +141,7 @@ export default function RadioBrowser() {
           )
         })}
       </div>
-      <p className="hint">Radios de l’annuaire libre Radio Browser. La radio continue quand on ferme la fenêtre.</p>
+      <p className="hint">{t('Radios de l’annuaire libre Radio Browser. La radio continue quand on ferme la fenêtre.')}</p>
     </div>
   )
 }

@@ -1,6 +1,7 @@
 // Types partagés entre le processus principal (main) et l'interface (renderer).
 // Si tu ajoutes un champ à un jeu ou aux paramètres, c'est ici qu'il faut le déclarer.
 
+import type { LanguageChoice } from './i18n/languages'
 import type { ClassicBackground } from './backgrounds'
 import type { CarouselPlace, CarouselStyle, HubBackdrop } from './carousel'
 
@@ -305,6 +306,8 @@ export type GamePatch = Partial<Pick<Game, 'name' | 'args' | 'forceFullscreen' |
 
 /** Paramètres de l'application (stockés localement, jamais dans le dépôt Git). */
 export interface Settings {
+  /** La langue de Gamer Room : 'auto' (celle de Windows, au départ) ou une langue de shared/i18n/languages.ts. */
+  language: LanguageChoice
   /** Clé API SteamGridDB personnelle (vide = pas de jaquettes automatiques). */
   steamGridDbApiKey: string
   /**
@@ -387,8 +390,15 @@ export interface Settings {
   libraries: string[]
 
   // --- Apparence ---
-  /** Palette de couleurs (identifiant de shared/palettes.ts, ex. 'braise'). */
-  palette: string
+  /** Couleur des boutons : 'normal' (une couleur par rôle) ou une teinte de shared/palettes.ts (ex. 'braise' = Orange). */
+  buttonColor: string
+  /** Couleur du fond animé : 'jeu' (celles de la jaquette choisie) ou un fond de shared/palettes.ts (ex. 'nuit'). */
+  backgroundColor: string
+  /**
+   * L'ANCIEN réglage (une seule palette pour les boutons et le fond). Plus utilisé : main/settings.ts en a tiré la
+   * couleur des boutons. Il reste dans le fichier tel quel.
+   */
+  palette?: string
   /** Fond lampe à lave : animé normalement, ralenti, ou fixe (pour les PC moins puissants). */
   backgroundMotion: 'normal' | 'slow' | 'still'
   /**
@@ -408,11 +418,11 @@ export interface Settings {
   homeAmbience: boolean
   /**
    * Le fond de chaque DA de test, au choix (Paramètres → Apparence, sous « Style du hub » ; renderer theme/look.ts).
-   *  - « Nouvelle DA » : 'gradient' = dégradé aux couleurs de la palette ; 'dark' = presque noir, sans couleur.
+   *  - « Nouvelle DA » : 'gradient' = dégradé de la couleur des boutons ; 'dark' = presque noir, sans couleur.
    *  - « Cinéma » : 'poster' = la grande image du jeu, nette ; 'blurred' = la même, floutée (plus calme) ;
    *    'dark' = pas d'image, seulement le faisceau de lumière et les poussières.
-   *  - « Pop » : 'dark' = uni sombre ; 'light' = blanc (textes foncés) ; 'color' = uni, de la couleur de la palette ;
-   *    'gradient' = dégradé entre les deux couleurs de la palette.
+   *  - « Pop » : 'dark' = uni sombre ; 'light' = blanc (textes foncés) ; 'color' = uni, de la couleur des boutons ;
+   *    'gradient' = la même, en dégradé.
    */
   consoleBackground: 'gradient' | 'dark'
   /**
@@ -899,6 +909,15 @@ export interface ShopSection {
   /** Une phrase sous le titre (d'où viennent les prix…). */
   hint?: string
   games: ShopGame[]
+  /** Cette liste a une suite (« Tout voir ») : `games` n'en est que le début (main/shop/shopMore.ts). */
+  more?: boolean
+}
+
+/** La suite d'une rangée du magasin, morceau par morceau. */
+export interface ShopMore {
+  games: ShopGame[]
+  /** D'où repartir pour le morceau suivant ; null : c'est le bout de la liste. */
+  next: number | null
 }
 
 /** Les onglets du magasin, déjà remplis. */

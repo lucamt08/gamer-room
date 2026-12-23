@@ -8,16 +8,20 @@
 // est empilé (GAMER au-dessus de ROOM), le nombre de jeux s'efface, et l'heure est tout à droite.
 
 import { useEffect, useState, type ReactNode } from 'react'
+import { locale, t, tn } from '@shared/i18n'
+import { useLanguage } from '../i18n/language'
 
-const timeNow = (): string => new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+const timeNow = (): string => new Date().toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })
 
 /** L'heure, à droite de la barre (relue toutes les 5 s : elle change à la bonne minute, à 5 s près). */
 function Clock() {
   const [time, setTime] = useState(timeNow)
+  const lang = useLanguage() // (« 11:22 PM » en anglais, « 23:22 » en français : à réécrire tout de suite)
   useEffect(() => {
+    setTime(timeNow())
     const timer = window.setInterval(() => setTime(timeNow()), 5000)
     return () => window.clearInterval(timer)
-  }, [])
+  }, [lang])
   return <span className="topbar-clock">{time}</span>
 }
 
@@ -40,16 +44,16 @@ export default function TopBar({ count, padUi, onOpenMenu, band, pages }: Props)
       <button
         className="btn topbar-menu"
         onClick={onOpenMenu}
-        title="Menu : ce jeu, nouveautés, bibliothèques, musique"
+        title={t('Menu : ce jeu, nouveautés, bibliothèques, musique')}
       >
-        <span aria-hidden="true">☰</span> <span className="topbar-menu-label">Menu</span>
+        <span aria-hidden="true">☰</span> <span className="topbar-menu-label">{t('Menu')}</span>
       </button>
       <h1 className="logo">
         GAMER<span>ROOM</span>
       </h1>
       {pages}
       <span className="count">
-        {count} jeu{count > 1 ? 'x' : ''}
+        {tn(count, '{n} jeu', '{n} jeux')}
       </span>
       <span className="spacer" />
       {band}

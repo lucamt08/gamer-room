@@ -7,6 +7,7 @@
 // pour que le masque et le panneau du hub, dessous, ne fassent qu'un.
 import { useEffect, useState } from 'react'
 import type { PanelMaskState } from '@shared/types'
+import { t } from '@shared/i18n'
 import { ControlKey } from './ControlHints'
 
 export default function PanelMask() {
@@ -45,7 +46,7 @@ export default function PanelMask() {
         <span className="panel-mask-title">{state.title}</span>
         {state.canClose && (
           <button className="panel-mask-close" onClick={() => window.api.closeLauncherPanel()}>
-            <ControlKey pad="face-right" keyName="Échap" /> Fermer
+            <ControlKey pad="face-right" keyName={t('Échap')} /> {t('Fermer')}
           </button>
         )}
       </header>

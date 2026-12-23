@@ -5,6 +5,7 @@
 // (« Mes manettes » : controllers/identify.ts ; tiroir Son : window.api.audioOutputs).
 import { useEffect, useState, type ReactElement, type ReactNode } from 'react'
 import type { AudioDevice, ControllerDevice, PcHardware, Settings } from '@shared/types'
+import { t, tn } from '@shared/i18n'
 import { describeControllers, type ConnectedController } from '../controllers/identify'
 import { FAMILY_LABEL } from '../controllers/controllerFamily'
 import { usablePads } from '../input/useGamepad'
@@ -19,9 +20,9 @@ function guideName(pad: ConnectedController | undefined): string {
 }
 
 const MOTIONS: { id: Settings['backgroundMotion']; label: string }[] = [
-  { id: 'normal', label: 'En mouvement' },
-  { id: 'slow', label: 'Ralenti' },
-  { id: 'still', label: 'Fixe' }
+  { id: 'normal', get label() { return t('En mouvement') } },
+  { id: 'slow', get label() { return t('Ralenti') } },
+  { id: 'still', get label() { return t('Fixe') } }
 ]
 
 interface Row {
@@ -79,24 +80,24 @@ export default function PcStep({ next, settings, save }: StepProps): ReactElemen
     ? [
         {
           id: 'screen',
-          label: 'Écran',
+          label: t('Écran'),
           value: hardware.screen.label,
-          detail: `${hardware.screen.width} × ${hardware.screen.height} · ${hardware.screen.hz} Hz`,
+          detail: t('{width} × {height} · {hz} Hz', { width: hardware.screen.width, height: hardware.screen.height, hz: hardware.screen.hz }),
           effect:
             hardware.screen.hz > 60
-              ? `Gamer Room le prend en entier, et ses animations suivent tes ${hardware.screen.hz} Hz.`
-              : 'Gamer Room le prend en entier.'
+              ? t('Gamer Room le prend en entier, et ses animations suivent tes {hz} Hz.', { hz: hardware.screen.hz })
+              : t('Gamer Room le prend en entier.')
         },
         {
           id: 'gpu',
-          label: 'Carte graphique',
-          value: hardware.gpu?.name ?? 'Pas reconnue',
-          detail: hardware.gpu && hardware.gpu.count > 1 ? `La plus puissante de tes ${hardware.gpu.count} cartes` : undefined,
+          label: t('Carte graphique'),
+          value: hardware.gpu?.name ?? t('Pas reconnue'),
+          detail: hardware.gpu && hardware.gpu.count > 1 ? tn(hardware.gpu.count, 'Ta carte graphique', 'La plus puissante de tes {n} cartes') : undefined,
           effect: hardware.onBattery
-            ? 'Tu es sur batterie : un fond ralenti ou fixe la fait durer plus longtemps.'
-            : 'C’est elle qui dessine le fond animé. S’il saccade, ralentis-le ou fige-le.',
+            ? t('Tu es sur batterie : un fond ralenti ou fixe la fait durer plus longtemps.')
+            : t('C’est elle qui dessine le fond animé. S’il saccade, ralentis-le ou fige-le.'),
           control: (
-            <div className="fr-seg" role="radiogroup" aria-label="Mouvement du fond animé">
+            <div className="fr-seg" role="radiogroup" aria-label={t('Mouvement du fond animé')}>
               {MOTIONS.map((m) => (
                 <button
                   key={m.id}
@@ -114,18 +115,18 @@ export default function PcStep({ next, settings, save }: StepProps): ReactElemen
         },
         {
           id: 'cpu',
-          label: 'Processeur et mémoire',
-          value: hardware.cpu || 'Processeur',
-          detail: `${hardware.memoryGb} Go de mémoire`,
-          effect: 'Pendant tes parties, Gamer Room s’efface pour laisser toute la place au jeu.'
+          label: t('Processeur et mémoire'),
+          value: hardware.cpu || t('Processeur'),
+          detail: t('{memoryGb} Go de mémoire', { memoryGb: hardware.memoryGb }),
+          effect: t('Pendant tes parties, Gamer Room s’efface pour laisser toute la place au jeu.')
         },
         pad
           ? {
               id: 'pad',
-              label: 'Manette',
+              label: t('Manette'),
               value: pad.name || FAMILY_LABEL[pad.family],
               detail: pad.connection || undefined,
-              effect: `Appui court sur le bouton ${guideName(pad)} : le hub. Appui long : le menu sur le côté.`,
+              effect: t('Appui court sur le bouton {guideName} : le hub. Appui long : le menu sur le côté.', { guideName: guideName(pad) }),
               control: (
                 <button
                   type="button"
@@ -134,7 +135,7 @@ export default function PcStep({ next, settings, save }: StepProps): ReactElemen
                   className={`fr-mini-toggle settings-switch${settings.guideButton ? ' is-on' : ''}`}
                   onClick={() => void save({ guideButton: !settings.guideButton })}
                 >
-                  <span>Le bouton {guideName(pad)} ouvre Gamer Room</span>
+                  <span>{t('Le bouton {guideName} ouvre Gamer Room', { guideName: guideName(pad) })}</span>
                   <span className="settings-switch-track" aria-hidden="true">
                     <span />
                   </span>
@@ -143,19 +144,19 @@ export default function PcStep({ next, settings, save }: StepProps): ReactElemen
             }
           : {
               id: 'pad',
-              label: 'Manette',
-              value: 'Pas de manette branchée',
-              effect: 'Branche-la quand tu veux : elle sera reconnue tout de suite.',
+              label: t('Manette'),
+              value: t('Pas de manette branchée'),
+              effect: t('Branche-la quand tu veux : elle sera reconnue tout de suite.'),
               empty: true
             },
         output
           ? {
               id: 'sound',
-              label: 'Son',
+              label: t('Son'),
               value: output.name,
-              effect: 'Les sons de Gamer Room passent par là. Tu pourras changer de sortie dans le bandeau du haut.'
+              effect: t('Les sons de Gamer Room passent par là. Tu pourras changer de sortie dans le bandeau du haut.')
             }
-          : { id: 'sound', label: 'Son', value: output === undefined ? '…' : 'Pas de sortie trouvée', effect: '', empty: true }
+          : { id: 'sound', label: t('Son'), value: output === undefined ? '…' : t('Pas de sortie trouvée'), effect: '', empty: true }
       ]
     : []
 
@@ -163,11 +164,11 @@ export default function PcStep({ next, settings, save }: StepProps): ReactElemen
     <div className="fr-form fr-wide">
       <div className="fr-head-row">
         <div>
-          <h1 className="fr-title">Ton PC</h1>
-          <p className="fr-text">On a regardé ce qu’il y a dedans, et on a tout réglé pour lui. Change ce que tu veux.</p>
+          <h1 className="fr-title">{t('Ton PC')}</h1>
+          <p className="fr-text">{t('On a regardé ce qu’il y a dedans, et on a tout réglé pour lui. Change ce que tu veux.')}</p>
         </div>
         <p className={`fr-scan${hardware ? ' is-done' : ''}`} style={{ '--n': rows.length } as React.CSSProperties}>
-          {hardware ? 'Tout est réglé' : 'On regarde ton PC…'}
+          {hardware ? t('Tout est réglé') : t('On regarde ton PC…')}
         </p>
       </div>
 
@@ -187,7 +188,7 @@ export default function PcStep({ next, settings, save }: StepProps): ReactElemen
 
       <div className="fr-actions">
         <button type="button" className="fr-btn fr-btn-main" onClick={next} data-autofocus>
-          Continuer
+          {t('Continuer')}
         </button>
       </div>
     </div>

@@ -107,6 +107,7 @@ export default withMermaid(
             { text: 'Panneau de détails', link: '/fonctionnalites/panneau-de-details' },
             { text: 'Gérer la bibliothèque', link: '/fonctionnalites/gerer-la-bibliotheque' },
             { text: 'Paramètres', link: '/fonctionnalites/parametres' },
+            { text: 'Les langues', link: '/fonctionnalites/langues' },
             { text: 'Le hub et la barre des tâches', link: '/fonctionnalites/hub-et-barre-des-taches' }
           ]
         },
@@ -203,6 +204,13 @@ export default withMermaid(
             { text: '0053 · La souris dans le hub', link: '/decisions/0053-la-souris-dans-le-hub' },
             { text: '0054 · « Installer » : une seule fenêtre', link: '/decisions/0054-une-seule-fenetre-pour-installer' },
             { text: '0055 · Des boutons sans boîte', link: '/decisions/0055-boutons-sans-boite' },
+            { text: '0056 · Les jeux qu’on ne propose pas', link: '/decisions/0056-tri-des-jeux-proposes' },
+            { text: '0057 · Le Magasin : lignes et « Tout voir »', link: '/decisions/0057-magasin-lignes-et-tout-voir' },
+            { text: '0058 · Le haut du hub en quatre mots', link: '/decisions/0058-haut-du-hub-en-quatre-mots' },
+            { text: '0059 · La lueur de la jaquette choisie', link: '/decisions/0059-lueur-de-la-jaquette-choisie' },
+            { text: '0060 · Couleur des boutons et du fond', link: '/decisions/0060-couleur-des-boutons-et-du-fond' },
+            { text: '0061 · Un voile pour le plein écran', link: '/decisions/0061-voile-du-plein-ecran' },
+            { text: '0062 · Le français sert de clé', link: '/decisions/0062-le-francais-sert-de-cle' },
             { text: 'Modèle de fiche', link: '/decisions/modele' }
           ]
         },

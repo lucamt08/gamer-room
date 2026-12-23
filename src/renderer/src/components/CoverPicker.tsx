@@ -5,6 +5,7 @@
 // essaie toute seule des orthographes corrigées et propose le nom officiel le plus probable.
 import { forwardRef, useEffect, useState } from 'react'
 import type { Game, SgdbGame, SgdbGrid } from '@shared/types'
+import { t } from '@shared/i18n'
 import Modal from './Modal'
 
 interface Props {
@@ -78,7 +79,7 @@ const CoverPicker = forwardRef<HTMLDivElement, Props>(function CoverPicker(
   const nameDiffers = chosen !== null && chosen.name.toLowerCase() !== game.name.toLowerCase()
 
   return (
-    <Modal title={`Jaquette — ${game.name}`} onClose={onClose} ref={ref}>
+    <Modal title={t('Jaquette — {name}', { name: game.name })} onClose={onClose} ref={ref}>
       <form
         className="search-row"
         onSubmit={(e) => {
@@ -86,13 +87,13 @@ const CoverPicker = forwardRef<HTMLDivElement, Props>(function CoverPicker(
           search()
         }}
       >
-        <input value={term} onChange={(e) => setTerm(e.target.value)} placeholder="Nom du jeu" />
+        <input value={term} onChange={(e) => setTerm(e.target.value)} placeholder={t('Nom du jeu')} />
         <button type="submit" className="btn">
-          Rechercher
+          {t('Rechercher')}
         </button>
       </form>
 
-      {loading && <p className="hint">Chargement…</p>}
+      {loading && <p className="hint">{t('Chargement…')}</p>}
       {error && <p className="error">{error}</p>}
 
       {!chosen && results && (
@@ -101,7 +102,7 @@ const CoverPicker = forwardRef<HTMLDivElement, Props>(function CoverPicker(
           {suggestion && correction && (
             <div className="name-suggestion">
               <p>
-                Aucun résultat pour « {correction.typed} ». Tu voulais dire :
+                {t('Aucun résultat pour « {typed} ». Tu voulais dire :', { typed: correction.typed })}
               </p>
               <button className="btn btn-primary" onClick={() => choose(suggestion)}>
                 {suggestion.name} {suggestion.year && `(${suggestion.year})`}
@@ -111,10 +112,10 @@ const CoverPicker = forwardRef<HTMLDivElement, Props>(function CoverPicker(
 
           <p className="hint">
             {results.length === 0
-              ? 'Aucun résultat, même en corrigeant le nom. Essaie un autre nom (ex. le nom affiché sur Steam).'
+              ? t('Aucun résultat, même en corrigeant le nom. Essaie un autre nom (ex. le nom affiché sur Steam).')
               : suggestion
-                ? 'Sinon, choisis le bon jeu dans la liste :'
-                : 'Quel est le bon jeu ?'}
+                ? t('Sinon, choisis le bon jeu dans la liste :')
+                : t('Quel est le bon jeu ?')}
           </p>
           <div className="result-list">
             {results.map((r) => (
@@ -130,16 +131,16 @@ const CoverPicker = forwardRef<HTMLDivElement, Props>(function CoverPicker(
         <>
           <p className="hint">
             <button className="btn btn-ghost" onClick={() => setChosen(null)}>
-              ← Autres jeux
+              {t('← Autres jeux')}
             </button>{' '}
-            {grids.length === 0 ? `Aucune jaquette 600x900 pour « ${chosen.name} ».` : `Choisis une jaquette :`}
+            {grids.length === 0 ? t('Aucune jaquette 600x900 pour « {name} ».', { name: chosen.name }) : t('Choisis une jaquette :')}
           </p>
 
           {/* Proposition de corriger aussi le nom du jeu dans la bibliothèque */}
           {nameDiffers && grids.length > 0 && (
             <label className="rename-option">
               <input type="checkbox" checked={renameGame} onChange={(e) => setRenameGame(e.target.checked)} />
-              Renommer aussi le jeu en « {chosen.name} »
+              {t('Renommer aussi le jeu en « {nom} »', { nom: chosen.name })}
             </label>
           )}
 

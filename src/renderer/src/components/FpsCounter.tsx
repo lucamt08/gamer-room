@@ -1,6 +1,7 @@
 // Compteur d'images par seconde (FPS) de l'interface, pour voir si le hub rame.
 // Touche F3 : affiche / cache. Il est caché au démarrage et ne calcule rien tant qu'il est caché.
 import { useEffect, useState } from 'react'
+import { t } from '@shared/i18n'
 
 export default function FpsCounter() {
   const [visible, setVisible] = useState(false)
@@ -39,8 +40,8 @@ export default function FpsCounter() {
   // Couleur : vert si fluide, orange si moyen, rouge si ça rame
   const level = fps >= 50 ? 'good' : fps >= 30 ? 'medium' : 'bad'
   return (
-    <div className={`fps-counter ${level}`} title="Images par seconde de Gamer Room (F3 pour cacher)">
-      {fps} FPS
+    <div className={`fps-counter ${level}`} title={t('Images par seconde de Gamer Room (F3 pour cacher)')}>
+      {fps} FPS {/* pas-a-traduire */}
     </div>
   )
 }

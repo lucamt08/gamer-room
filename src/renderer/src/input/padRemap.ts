@@ -10,6 +10,7 @@
 
 import { useSyncExternalStore } from 'react'
 import type { PadRemap } from '@shared/types'
+import { t } from '@shared/i18n'
 import type { NavAction } from './actions'
 import type { PadGlyphName } from '../components/PadGlyph'
 
@@ -41,25 +42,25 @@ export const GUIDE_BUTTON = 16
  * Page de droite = majuscule (VirtualKeyboard.tsx).
  */
 export const ASSIGNABLE_ACTIONS: { action: NavAction | 'none'; label: string }[] = [
-  { action: 'confirm', label: 'Valider' },
-  { action: 'back', label: 'Retour / fermer' },
-  { action: 'up', label: 'Haut' },
-  { action: 'down', label: 'Bas' },
-  { action: 'left', label: 'Gauche' },
-  { action: 'right', label: 'Droite' },
-  { action: 'menu', label: 'Menu (étages du hub)' },
-  { action: 'details', label: 'Fiche du jeu' },
-  { action: 'search', label: 'Rechercher un jeu' },
-  { action: 'cover', label: 'Changer la jaquette' },
-  { action: 'edit', label: 'Modifier le jeu' },
-  { action: 'prevLibrary', label: 'Bibliothèque précédente' },
-  { action: 'nextLibrary', label: 'Bibliothèque suivante' },
-  { action: 'pagePrev', label: 'Page de gauche (Carnet)' },
-  { action: 'pageNext', label: 'Page de droite (Magasin)' },
-  { action: 'zoom', label: "Vue d'ensemble" },
-  { action: 'settings', label: 'Paramètres' },
-  { action: 'add', label: 'Ajouter un jeu' },
-  { action: 'none', label: 'Rien' }
+  { action: 'confirm', get label() { return t('Valider') } },
+  { action: 'back', get label() { return t('Retour / fermer') } },
+  { action: 'up', get label() { return t('Haut') } },
+  { action: 'down', get label() { return t('Bas') } },
+  { action: 'left', get label() { return t('Gauche') } },
+  { action: 'right', get label() { return t('Droite') } },
+  { action: 'menu', get label() { return t('Menu (étages du hub)') } },
+  { action: 'details', get label() { return t('Fiche du jeu') } },
+  { action: 'search', get label() { return t('Rechercher un jeu') } },
+  { action: 'cover', get label() { return t('Changer la jaquette') } },
+  { action: 'edit', get label() { return t('Modifier le jeu') } },
+  { action: 'prevLibrary', get label() { return t('Bibliothèque précédente') } },
+  { action: 'nextLibrary', get label() { return t('Bibliothèque suivante') } },
+  { action: 'pagePrev', get label() { return t('Page de gauche (Carnet)') } },
+  { action: 'pageNext', get label() { return t('Page de droite (Magasin)') } },
+  { action: 'zoom', get label() { return t("Vue d'ensemble") } },
+  { action: 'settings', get label() { return t('Paramètres') } },
+  { action: 'add', get label() { return t('Ajouter un jeu') } },
+  { action: 'none', get label() { return t('Rien') } }
 ]
 
 /** Ces actions doivent toujours rester sur au moins un bouton : sinon on ne pourrait plus rien faire à la manette. */

@@ -21,7 +21,7 @@
 import { app, BrowserWindow, ipcMain, screen } from 'electron'
 import { join } from 'node:path'
 import { IPC } from '@shared/ipc'
-import { keyAt, keyboardRows, keyCenter, type KeyboardKey, type PanelKeyboardState } from '@shared/keyboardLayout'
+import { keyAt, keyboardRows, keyCenter, nextKeyboardPage, upperKey, type KeyboardKey, type PanelKeyboardState } from '@shared/keyboardLayout'
 import * as wm from './windowManager'
 import { watchRenderer } from './rendererWatch'
 
@@ -71,7 +71,7 @@ function createWindow(): BrowserWindow {
     focusable: false, // ne prend jamais la main : les lettres vont à la fenêtre du programme
     width: WIDTH,
     height: HEIGHT,
-    title: 'Gamer Room · Clavier',
+    title: 'Gamer Room · Clavier', // pas-a-traduire
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,
@@ -87,7 +87,7 @@ function createWindow(): BrowserWindow {
     win = null
     pageReady = false
   })
-  watchRenderer(window, 'clavier du panneau')
+  watchRenderer(window, 'clavier du panneau') // pas-a-traduire
   if (!app.isPackaged && process.env['ELECTRON_RENDERER_URL']) {
     void window.loadURL(`${process.env['ELECTRON_RENDERER_URL']}#panel-keyboard`)
   } else {
@@ -225,7 +225,7 @@ function press(key: KeyboardKey): void {
   if (!open) return
   const state = open.state
   if (key.text) {
-    type(state.shift === 'off' ? key.text : key.text.toUpperCase())
+    type(state.shift === 'off' ? key.text : upperKey(key.text))
     if (state.shift === 'once') open.state = { ...state, shift: 'off' }
     return
   }
@@ -235,7 +235,7 @@ function press(key: KeyboardKey): void {
       open.state = { ...state, shift: state.shift === 'off' ? 'once' : state.shift === 'once' ? 'locked' : 'off' }
       break
     case 'page':
-      open.state = { ...state, page: state.page === 'letters' ? 'symbols' : 'letters' }
+      open.state = { ...state, page: nextKeyboardPage(state.page) }
       break
     case 'backspace':
       tap(wm.VK.backspace)

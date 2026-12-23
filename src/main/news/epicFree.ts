@@ -6,9 +6,11 @@
 // (upcomingPromotionalOffers) = gratuit bientôt.
 // ⚠️ L'ancienne adresse sans « .ak » (store-site-backend-static.epicgames.com) n'existe plus.
 
-import { app } from 'electron'
 import type { NewsGame } from '@shared/types'
+import { t } from '@shared/i18n'
+import { epicLanguage, playerCountry } from '../appLanguage'
 import { getJson } from '../httpJson'
+import { isUnwantedName } from '../shop/gameFilter'
 
 interface EpicOffer {
   startDate?: string
@@ -50,14 +52,15 @@ function pageSlug(element: EpicElement): string | null {
 
 /** Les jeux gratuits : ceux d'aujourd'hui d'abord, puis ceux à venir. */
 export async function epicFreeGames(): Promise<NewsGame[]> {
-  const country = app.getLocaleCountryCode() || 'US'
-  const url = `https://store-site-backend-static.ak.epicgames.com/freeGamesPromotions?locale=fr&country=${country}&allowCountries=${country}`
+  const country = playerCountry()
+  const store = `https://store.epicgames.com/${epicLanguage()}`
+  const url = `https://store-site-backend-static.ak.epicgames.com/freeGamesPromotions?locale=${epicLanguage()}&country=${country}&allowCountries=${country}`
   const data = (await getJson(url)) as { data?: { Catalog?: { searchStore?: { elements?: EpicElement[] } } } } | null
   const games: NewsGame[] = []
   for (const element of data?.data?.Catalog?.searchStore?.elements ?? []) {
     const now = freeOffer(element.promotions?.promotionalOffers)
     const offer = now ?? freeOffer(element.promotions?.upcomingPromotionalOffers)
-    if (!offer || !element.title) continue
+    if (!offer || !element.title || isUnwantedName(element.title)) continue
     const slug = pageSlug(element)
     const image =
       element.keyImages?.find((k) => k.type === 'OfferImageWide')?.url ??
@@ -67,11 +70,11 @@ export async function epicFreeGames(): Promise<NewsGame[]> {
     games.push({
       id: `epic-${slug ?? element.id ?? element.title}`,
       // Jeu « mystère » (soldes de Noël) : Epic ne dit pas encore lequel
-      name: slug ? element.title : 'Jeu mystère',
+      name: slug ? element.title : t('Jeu mystère'),
       image,
-      url: slug ? `https://store.epicgames.com/fr/p/${slug}` : 'https://store.epicgames.com/fr/free-games',
+      url: slug ? `${store}/p/${slug}` : `${store}/free-games`,
       discountPercent: 100,
-      price: 'Gratuit',
+      price: t('Gratuit'),
       originalPrice: slug ? element.price?.totalPrice?.fmtPrice?.originalPrice || null : null,
       endsAt: offer.endDate ? Date.parse(offer.endDate) : null,
       startsAt: now ? null : offer.startDate ? Date.parse(offer.startDate) : null,

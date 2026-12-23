@@ -22,7 +22,7 @@ export async function oubli(c) {
   // La MÊME réponse qu'il y ait un compte ou non (ici, personne ne peut savoir si une adresse a un compte)
   if (compte) {
     const code = await nouveauCode(c.db, email, 'oubli')
-    await envoyer(c, email, codeOubli(code))
+    await envoyer(c, email, codeOubli(c.langue, code))
   }
   return reponse({ ok: true })
 }
@@ -58,6 +58,6 @@ export async function nouveauMotDePasse(c) {
   ])
   await effacerCode(c.db, email, 'oubli')
   const jeton = await ouvrirSession(c.db, compte.id)
-  prevenir(c, email, motDePasseChange())
+  prevenir(c, email, motDePasseChange(c.langue))
   return reponse({ jeton, compte: profil(compte), coffre })
 }

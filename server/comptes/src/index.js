@@ -42,6 +42,7 @@
 
 import { confirmerInscription, inscription } from './inscription.js'
 import { changerMotDePasse, connexion, deconnexion } from './connexion.js'
+import { langueDe } from './langues.js'
 import { MINUTE } from './limites.js'
 import { changerMoi, effacerMoi, lireMoi } from './moi.js'
 import { confirmerOubli, nouveauMotDePasse, oubli } from './oubli.js'
@@ -97,7 +98,7 @@ export default {
     try {
       if (!env.DB) throw new Refus(503, 'pas-pret', 'Le serveur des comptes n’est pas encore prêt.')
       await limiter(env, request, route)
-      return await traiter({ request, env, ctx, url, db: env.DB })
+      return await traiter({ request, env, ctx, url, db: env.DB, langue: langueDe(request) })
     } catch (e) {
       if (e instanceof Refus) return e.enReponse()
       // Dans le journal : la route et l'erreur, jamais ce que la demande contenait

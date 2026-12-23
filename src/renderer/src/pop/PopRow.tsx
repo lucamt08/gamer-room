@@ -9,6 +9,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Game, InstallProgress } from '@shared/types'
+import { formatPercent, t } from '@shared/i18n'
 import type { EdgeBump } from '../home/homeProps'
 import TileIcon from '../home/TileIcon'
 import PopCover from './PopCover'
@@ -82,10 +83,10 @@ export default function PopRow({ games, focus, anchor, playingId, installProgres
           const installPercent = installProgress[game.id]
           const state =
             game.id === playingId
-              ? 'En cours'
+              ? t('En cours')
               : game.installed === false
                 ? installPercent !== undefined
-                  ? `${installPercent} %`
+                  ? formatPercent(installPercent)
                   : '⬇'
                 : null
           return (
@@ -118,7 +119,7 @@ export default function PopRow({ games, focus, anchor, playingId, installProgres
           onClick={onOpenLibrary}
           data-slot={allIndex}
         >
-          <span className="pop-tile-label">Tous les jeux</span>
+          <span className="pop-tile-label">{t('Tous les jeux')}</span>
           <span className="pop-tile-face">
             <TileIcon name="grid" size={34} />
           </span>

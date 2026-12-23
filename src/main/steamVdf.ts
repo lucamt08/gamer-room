@@ -1,11 +1,11 @@
 // Lecteur du format « VDF binaire » de Valve (Steam), utilisé par plusieurs fichiers de Steam :
-//  - appcache\appinfo.vdf (voir steamAppInfo.ts) ;
+//  - appcache\appinfo\ ou appcache\appinfo.vdf (voir steamAppInfo.ts) ;
 //  - appcache\stats\UserGameStatsSchema_<jeu>.bin et UserGameStats_<compte>_<jeu>.bin (succès, voir steamAchievements.ts).
 //
 // Le format : une suite de « clé → valeur ». Pour chaque entrée : un octet de type, la clé, puis la valeur.
 // Types : 0 = bloc { … } (contient d'autres entrées), 1 = texte, 2 = entier 32 bits, 3 = décimal,
 // 7 et 10 = entier 64 bits, 8 = fin du bloc.
-// Les clés sont des textes terminés par un octet 0, sauf dans appinfo.vdf v29 où ce sont des numéros
+// Les clés sont des textes terminés par un octet 0, sauf dans appinfo (v29 et v30) où ce sont des numéros
 // dans une table de textes (paramètre `strings`).
 
 /** Un bloc lu : clé → texte, nombre ou sous-bloc. */

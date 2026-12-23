@@ -65,6 +65,6 @@ export async function changerMotDePasse(c) {
       .bind(compte.id, nouveau, coffre, Date.now()),
     fermerLesAutres(c.db, compte.id, jeton)
   ])
-  prevenir(c, compte.email, motDePasseChange())
+  prevenir(c, compte.email, motDePasseChange(c.langue))
   return reponse({ ok: true })
 }

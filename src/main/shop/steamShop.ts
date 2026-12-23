@@ -5,9 +5,10 @@
 //  - la recherche du magasin (store.steampowered.com/api/storesearch) pour trouver un jeu par son nom ;
 //  - IStoreBrowseService/GetItems pour les détails : prix en centimes DANS LA MONNAIE DU PAYS du joueur, réduction,
 //    fin de la promo, images, avis des joueurs.
-// Les jeux pour adultes et les DLC sont écartés (toNewsGame).
+// Les DLC, et les jeux sexuels, trolls ou politiques, sont écartés (toNewsGame, règles : gameFilter.ts).
 
 import type { NewsGame, ShopGame, ShopGamePage, ShopOffer } from '@shared/types'
+import { locale, t } from '@shared/i18n'
 import { getJson } from '../httpJson'
 import { playerCountry, steamLanguage } from '../appLanguage'
 import { steamList, storeItems, toNewsGame, type StoreItem } from '../news/steamNews'
@@ -78,23 +79,28 @@ function steamOffer(item: StoreItem, card: NewsGame | null): Omit<ShopOffer, 'id
     return {
       ...base,
       price: cents / 100,
-      priceText: cents === 0 ? 'Gratuit' : (option.formatted_final_price ?? formatPrice(cents / 100)),
+      priceText: cents === 0 ? t('Gratuit') : (option.formatted_final_price ?? formatPrice(cents / 100)),
       originalPriceText: discount > 0 ? (option.formatted_original_price ?? (original ? formatPrice(original / 100) : null)) : null,
       discountPercent: discount,
       endsAt: discount > 0 && end ? end * 1000 : null
     }
   }
-  if (item.is_free) return { ...base, price: 0, priceText: 'Gratuit', originalPriceText: null, discountPercent: 0, endsAt: null }
+  if (item.is_free) return { ...base, price: 0, priceText: t('Gratuit'), originalPriceText: null, discountPercent: 0, endsAt: null }
   if (item.release?.is_coming_soon) {
-    const when = card?.releaseText ?? (card?.startsAt ? new Date(card.startsAt).toLocaleDateString('fr-FR') : null)
-    return { ...base, price: null, priceText: when ? `Sortie : ${when}` : 'Bientôt', originalPriceText: null, discountPercent: 0, endsAt: null }
+    const when = card?.releaseText ?? (card?.startsAt ? new Date(card.startsAt).toLocaleDateString(locale()) : null)
+    return { ...base, price: null, priceText: when ? t('Sortie : {when}', { when }) : t('Bientôt'), originalPriceText: null, discountPercent: 0, endsAt: null }
   }
   return null // plus en vente sur Steam
 }
 
+/** Le nom anglais d'un jeu sur Steam : celui que les autres magasins connaissent (null : pas de réponse). */
+export async function steamEnglishName(appId: number): Promise<string | null> {
+  return (await storeItems([appId], 'english'))[0]?.name ?? null
+}
+
 /** Nom, image, avis et prix Steam d'un jeu (null : pas de réponse de Steam, ou jeu à ne pas montrer). */
 export async function steamPageInfo(appId: number): Promise<SteamPageInfo | null> {
-  const [item] = await storeItems([appId], true)
+  const [item] = await storeItems([appId])
   if (!item?.appid || !item.name) return null
   const card = toNewsGame(item)
   const summary = item.reviews?.summary_filtered

@@ -4,7 +4,9 @@
 
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import { IPC } from '@shared/ipc'
+import type { LanguageId, LanguagePack } from '@shared/i18n'
 import type { PanelKeyboardState } from '@shared/keyboardLayout'
+import type { HubMark, HubSizeRequest, ZoomMessage } from '@shared/hubZoom'
 import type { CarnetEntryInput, CarnetState } from '@shared/carnet'
 import type { SavesAllResult, SavesInfo } from '@shared/saves'
 import type { ClipCommand, ClipEvent, ClipSaved, ClipStatus } from '@shared/clips'
@@ -56,6 +58,7 @@ import type {
   ShopGame,
   ShopGamePage,
   ShopHome,
+  ShopMore,
   ShopPageRequest,
   MediaApp,
   NowPlaying,
@@ -81,6 +84,17 @@ function listen<T>(channel: string, callback: (payload: T) => void): () => void 
 }
 
 const api = {
+  // --- Langue ---
+  /**
+   * La langue de Gamer Room et tous ses textes. Réponse immédiate (`sendSync`, une seule fois au chargement) : sans
+   * elle, chaque fenêtre s'afficherait d'abord en français, puis changerait.
+   */
+  getLanguage: (): LanguagePack => ipcRenderer.sendSync(IPC.getLanguage) as LanguagePack,
+  /** La langue vient de changer (Paramètres › Langue) : voici les nouveaux textes. */
+  onLanguageChanged: (cb: (pack: LanguagePack) => void) => listen(IPC.languageChanged, cb),
+  /** La langue de Windows, parmi celles de Gamer Room. */
+  systemLanguage: (): Promise<LanguageId> => ipcRenderer.invoke(IPC.getSystemLanguage),
+
   // --- Bibliothèque ---
   getGames: (): Promise<Game[]> => ipcRenderer.invoke(IPC.getGames),
   pickExecutable: (): Promise<string | null> => ipcRenderer.invoke(IPC.pickExecutable),
@@ -192,8 +206,13 @@ const api = {
   saveSettings: (patch: Partial<Settings>): Promise<Settings> => ipcRenderer.invoke(IPC.saveSettings, patch),
 
   // --- Fenêtre ---
-  toggleFullscreen: (): Promise<boolean> => ipcRenderer.invoke(IPC.toggleFullscreen),
+  toggleFullscreen: (): Promise<void> => ipcRenderer.invoke(IPC.toggleFullscreen),
   setFullscreen: (value: boolean): Promise<void> => ipcRenderer.invoke(IPC.setFullscreen, value),
+  /** Le voile du passage en plein écran : ce qu'il doit dessiner (voir main/hubZoom.ts). */
+  onHubZoom: (cb: (message: ZoomMessage) => void) => listen(IPC.hubZoom, cb),
+  /** Le hub vient de changer de taille : répondre par `hubRedrawn` une fois redessiné. */
+  onHubSizeRequest: (cb: (request: HubSizeRequest) => void) => listen(IPC.hubSize, cb),
+  hubRedrawn: (id: number, marks: HubMark[]): Promise<void> => ipcRenderer.invoke(IPC.hubRedrawn, id, marks),
 
   // --- Mise à jour ---
   onUpdateStatus: (cb: (status: UpdateStatus) => void) => listen(IPC.updateStatus, cb),
@@ -234,6 +253,8 @@ const api = {
   // --- Magasin (acheter des jeux) ---
   /** Les onglets du magasin (gardés 15 min ; `refresh` : retélécharger). */
   shopHome: (refresh = false): Promise<ShopHome> => ipcRenderer.invoke(IPC.shopHome, refresh),
+  /** La suite d'une rangée (son `id`), après les `from` premiers jeux déjà reçus. */
+  shopMore: (section: string, from: number): Promise<ShopMore> => ipcRenderer.invoke(IPC.shopMore, section, from),
   /** Cherche un jeu à acheter (Steam, puis GOG). */
   shopSearch: (query: string): Promise<ShopGame[]> => ipcRenderer.invoke(IPC.shopSearch, query),
   /** La fiche d'un jeu du magasin et où l'acheter, le moins cher d'abord. */

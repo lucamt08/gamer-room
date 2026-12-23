@@ -75,6 +75,7 @@ Le même code React affiche plusieurs fenêtres différentes :
 | --- | --- | --- |
 | **Hub** | L'étagère de jeux, plein écran | [hub.ts](../src/main/hub.ts), [App.tsx](../src/renderer/src/App.tsx) |
 | **Rideau** | Écran qui couvre tout pendant les passages hub ↔ jeu | [curtain.ts](../src/main/curtain.ts), [CurtainApp.tsx](../src/renderer/src/components/CurtainApp.tsx) |
+| **Voile du plein écran** | Fenêtre transparente (page à part, sans React) : le hub qui grandit ou rétrécit (F11) | [hubZoom.ts](../src/main/hubZoom.ts), [zoom.ts](../src/renderer/src/hubZoom/zoom.ts) |
 | **Menu en jeu** | Le menu sur le côté (appui long sur le bouton Xbox / PS) | [gameOverlay.ts](../src/main/gameOverlay.ts) |
 
 ## Où est quoi dans le code
@@ -100,9 +101,10 @@ Le même code React affiche plusieurs fenêtres différentes :
 | `src/renderer/src/styles.css` | Tout le style de l'interface (couleurs, tailles, animations) |
 | `src/renderer/src/utils.ts` | Petites fonctions de l'interface (ex. raccourcir un message d'erreur, faire plusieurs tâches à la fois) |
 | `src/shared/` | Ce qui sert aux deux côtés : les types (`types.ts`), les noms des canaux IPC (`ipc.ts`), des règles communes |
+| `src/shared/i18n/` | Les [langues](./fonctionnalites/langues.md) : la fonction `t('…')` et un fichier de traductions par langue |
 | `server/` | Nos deux petits serveurs chez Cloudflare, mis en ligne à part : les [jaquettes](./fonctionnalites/serveur-des-jaquettes.md) et les [comptes](./fonctionnalites/compte-gamer-room.md) |
 | `docs/` | Cette documentation |
-| `build/`, `scripts/` | L'icône de l'appli, de petits scripts (icône, rappel de documentation) |
+| `build/`, `scripts/` | L'icône de l'appli, de petits scripts (icône, rappel de documentation, vérification des traductions) |
 
 ## Où sont rangées les données
 

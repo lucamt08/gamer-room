@@ -26,7 +26,9 @@ import {
 import { moveFocus } from '../input/focusNav'
 import { useGyroPointer } from '../input/useGyroPointer'
 import PadGlyph from './PadGlyph'
-import { keyAt, keyboardRows, keyCenter, type KeyboardKey, type KeyboardPage, type KeyboardShift } from '@shared/keyboardLayout'
+import { keyAt, keyboardRows, keyCenter, nextKeyboardPage, upperKey, type KeyboardKey, type KeyboardPage, type KeyboardShift } from '@shared/keyboardLayout'
+import { t } from '@shared/i18n'
+import { useLanguage } from '../i18n/language'
 import ControlHints from './ControlHints'
 
 // (Les touches et leur disposition : shared/keyboardLayout.ts, communes avec le clavier du panneau des fenêtres)
@@ -38,7 +40,7 @@ const rowsFor = (page: Page): Key[][] => keyboardRows(page, 'field')
 /** Ce qu'on affiche comme titre au-dessus du texte : le nom du champ. */
 function fieldLabel(input: TextField): string {
   const label = input.closest('label')?.firstChild?.textContent?.trim()
-  return input.dataset.vkLabel || label || input.getAttribute('aria-label') || input.placeholder || 'Texte'
+  return input.dataset.vkLabel || label || input.getAttribute('aria-label') || input.placeholder || t('Texte')
 }
 
 // Le composant enregistre ici sa fonction qui réagit à la manette (appelée par App.tsx, voir virtualKeyboardAction)
@@ -59,6 +61,9 @@ export default function VirtualKeyboard() {
   const [cursor, setCursor] = useState({ row: 1, col: 0 }) // sur le « q »
   // Le texte du champ, pour l'afficher (relu à chaque changement)
   const [, setTick] = useState(0)
+  // Langue changée pendant que le clavier est ouvert : le nom du champ est relu une fois la page réécrite
+  const lang = useLanguage()
+  useEffect(() => setTick((n) => n + 1), [lang])
 
   // Ouverture / fermeture du clavier
   useEffect(
@@ -111,7 +116,7 @@ export default function VirtualKeyboard() {
   /** Appui sur une touche (A à la manette, ou clic). */
   const press = (key: Key): void => {
     if (key.text) {
-      typeText(shift === 'off' ? key.text : key.text.toUpperCase())
+      typeText(shift === 'off' ? key.text : upperKey(key.text))
       if (shift === 'once') setShift('off')
       return
     }
@@ -130,7 +135,7 @@ export default function VirtualKeyboard() {
         moveCaret(key.action === 'left' ? -1 : 1)
         break
       case 'page': {
-        const next: Page = page === 'letters' ? 'symbols' : 'letters'
+        const next: Page = nextKeyboardPage(page)
         setPage(next)
         break
       }
@@ -187,8 +192,8 @@ export default function VirtualKeyboard() {
       case 'pageNext': // RT : majuscule
         press({ label: '⇧', action: 'shift', width: 1 })
         break
-      case 'pagePrev': // LT : symboles et accents
-        setPage(page === 'letters' ? 'symbols' : 'letters')
+      case 'pagePrev': // LT : page suivante (symboles et accents, cyrillique)
+        setPage(nextKeyboardPage(page))
         break
       case 'prevLibrary': // LB
       case 'nextLibrary': // RB
@@ -210,7 +215,7 @@ export default function VirtualKeyboard() {
   const caret = caretPosition(input)
 
   return (
-    <div className="vkb" role="dialog" aria-label="Clavier virtuel">
+    <div className="vkb" role="dialog" aria-label={t('Clavier virtuel')}>
       <div className="vkb-field">
         <span className="vkb-label">{fieldLabel(input)}</span>
         <span className="vkb-text">
@@ -245,7 +250,7 @@ export default function VirtualKeyboard() {
                   {key.action === 'shift' && shift === 'locked'
                     ? '⇪'
                     : key.text && shift !== 'off'
-                      ? key.label.toUpperCase()
+                      ? upperKey(key.label)
                       : key.label}
                   {key.pad && (
                     <span className="vkb-pad">
@@ -265,8 +270,8 @@ export default function VirtualKeyboard() {
         placement="inline"
         className="vkb-help"
         hints={[
-          { pad: 'face-down', label: 'Taper la lettre', keys: ['clic'] },
-          { pad: 'face-right', label: 'Fermer le clavier', keys: ['Échap'] }
+          { pad: 'face-down', label: t('Taper la lettre'), keys: ['clic'] },
+          { pad: 'face-right', label: t('Fermer le clavier'), keys: [t('Échap')] }
         ]}
       />
     </div>

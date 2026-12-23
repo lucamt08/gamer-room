@@ -9,13 +9,16 @@
 
 import { net } from 'electron'
 import type { AutoCoverResult, Game, SgdbGame, SgdbGrid, SgdbSearchResult } from '@shared/types'
+import { later, t } from '@shared/i18n'
 import { ART_SERVER_URL } from '@shared/artServer'
 import { getSettings } from './settings'
 import { downloadCover, coverPath } from './covers'
 import { getGame, guessName, updateGame } from './library'
 import {
   fallbackNames,
+  isCredibleGame,
   isGenericName,
+  isIdenticalGame,
   isSameName,
   nameVariants,
   normalizeName,
@@ -24,18 +27,26 @@ import {
 } from './gameNames'
 import { readExeInfo } from './exeInfo'
 import { detectLaunchKind } from './launcherDetect'
+import { artSearchOff } from './testProfile'
 import { rmSync } from 'node:fs'
 
 const API = 'https://www.steamgriddb.com/api/v2'
 
 /** Début du message quand le serveur des jaquettes ne peut pas répondre (voir isFatalArtError). */
-const SERVER_TROUBLE = 'Le serveur des jaquettes ne répond pas'
+const SERVER_TROUBLE = later('Le serveur des jaquettes ne répond pas')
+
+/** Le message quand la clé du joueur est refusée. */
+const KEY_REFUSED = later('Clé API SteamGridDB refusée (401). Vérifie-la dans les Paramètres.')
 
 /** Trop de demandes d'un coup au serveur (réponse 429) : on attend ce temps avant de réessayer, 2 fois au plus. */
 const SERVER_RETRY_MS = 20_000
 
-/** Peut-on demander des images à SteamGridDB ? Oui avec la clé du joueur, ou par le serveur des jaquettes. */
+/**
+ * Peut-on demander des images à SteamGridDB ? Oui avec la clé du joueur, ou par le serveur des jaquettes.
+ * Jamais pour les faux jeux du robot testeur (artSearchOff, testProfile.ts).
+ */
 export function canFetchArt(): boolean {
+  if (artSearchOff) return false
   return !!getSettings().steamGridDbApiKey.trim() || !!ART_SERVER_URL
 }
 
@@ -44,7 +55,7 @@ export function canFetchArt(): boolean {
  * Alors inutile d'essayer les jeux suivants (coverCatchUp.ts).
  */
 export function isFatalArtError(message: string): boolean {
-  return message.includes('(401)') || message.startsWith(SERVER_TROUBLE)
+  return message === t(KEY_REFUSED) || message.startsWith(t(SERVER_TROUBLE))
 }
 
 /** Demande au serveur des jaquettes. S'il dit « trop de demandes » (premier import d'une grosse bibliothèque), on attend. */
@@ -58,24 +69,24 @@ async function fetchFromServer(path: string): Promise<Response> {
 
 /** Appelle l'API (clé du joueur, sinon serveur des jaquettes) et renvoie le champ `data` de la réponse. */
 async function call<T>(path: string): Promise<T> {
+  if (!canFetchArt()) throw new Error(t('Aucune clé API SteamGridDB. Ajoute-la dans les Paramètres.'))
   const key = getSettings().steamGridDbApiKey.trim()
   const viaServer = !key
-  if (viaServer && !ART_SERVER_URL) throw new Error('Aucune clé API SteamGridDB. Ajoute-la dans les Paramètres.')
 
   const response = viaServer
     ? await fetchFromServer(path)
     : await net.fetch(`${API}${path}`, { headers: { Authorization: `Bearer ${key}` } })
   if (!viaServer && response.status === 401) {
-    throw new Error('Clé API SteamGridDB refusée (401). Vérifie-la dans les Paramètres.')
+    throw new Error(t(KEY_REFUSED))
   }
   // (le serveur répond 502 / 503 quand SA clé ou SteamGridDB a un problème, 429 s'il est débordé)
   if (viaServer && (response.status >= 500 || response.status === 429)) {
-    throw new Error(`${SERVER_TROUBLE} (HTTP ${response.status})`)
+    throw new Error(`${t(SERVER_TROUBLE)} (HTTP ${response.status})`)
   }
-  if (!response.ok) throw new Error(`Erreur SteamGridDB (HTTP ${response.status})`)
+  if (!response.ok) throw new Error(t('Erreur SteamGridDB (HTTP {status})', { status: response.status }))
 
   const body = (await response.json()) as { success: boolean; data: T; errors?: string[] }
-  if (!body.success) throw new Error(body.errors?.join(', ') || 'Erreur SteamGridDB')
+  if (!body.success) throw new Error(body.errors?.join(', ') || t('Erreur SteamGridDB'))
   return body.data
 }
 
@@ -155,7 +166,7 @@ export async function getAnimatedHeroes(sgdbGameId: number): Promise<SgdbAnimate
 /** Télécharge une jaquette, la met en cache et l'associe au jeu. */
 export async function setCover(gameId: string, gridUrl: string, sgdbGameId: number): Promise<Game> {
   const game = getGame(gameId)
-  if (!game) throw new Error('Jeu introuvable.')
+  if (!game) throw new Error(t('Jeu introuvable.'))
   const fileName = await downloadCover(gridUrl, gameId)
   // On supprime l'ancienne jaquette du cache
   if (game.coverFile) rmSync(coverPath(game.coverFile), { force: true })
@@ -183,11 +194,17 @@ function realGameNames(game: Game): string[] {
   return [...hints, ...fromRealExe].filter((name) => name && !isGenericName(name))
 }
 
+/** Le nom du jeu a-t-il été donné par son magasin (Steam, Epic, Battle.net, Riot, GOG) ? Il est alors déjà le bon. */
+function isNamedByStore(game: Game): boolean {
+  return !!game.steamAppId || game.launchKind === 'steam' || game.launchKind === 'store' || (!!game.source && game.source !== 'pc')
+}
+
 /**
  * Le nom actuel du jeu est-il celui du launcher plutôt que celui du jeu ?
  * Ex. "Longshot" (LongshotLauncher.exe), "REDprelauncher", "b1", "launcher".
  */
 export function nameComesFromLauncher(game: Game, info = readExeInfo(game.exePath)): boolean {
+  if (isNamedByStore(game)) return false
   if (isGenericName(game.name)) return true
   if (game.launchKind !== 'launcher' && game.launchKind !== 'relay') return false
   return isSameName(game.name, guessName(game.exePath)) || (!!info.productName && isSameName(game.name, info.productName))
@@ -213,19 +230,23 @@ async function findMatch(name: string): Promise<{ match: SgdbGame | null; result
  *  1. on lit la carte d'identité du .exe (nom du produit, éditeur) et on garde l'éditeur ;
  *  2. on cherche avec le nom du jeu, SAUF s'il ne veut rien dire ("launcher", "game"...) ;
  *  3. si ce nom est introuvable, on essaie les autres noms possibles : nom du produit écrit
- *     dans le .exe, puis nom du dossier (voir fallbackNames dans gameNames.ts) ;
+ *     dans le .exe, puis nom du dossier (voir fallbackNames dans gameNames.ts). Ceux-là sont devinés : le jeu trouvé
+ *     doit porter exactement ce nom, sinon un jeu inconnu recevait le nom et la jaquette d'un autre
+ *     (« Desktop » → « Desktop Dungeons ») ;
  *  4. dès qu'un jeu est trouvé avec certitude → on applique sa première jaquette et on renomme
- *     le jeu avec son nom officiel ("launcher" devient "The Last of Us Part I") ;
+ *     le jeu avec son nom officiel ("launcher" devient "The Last of Us Part I"), sauf si le joueur a écrit
+ *     lui-même le nom ;
  *  5. sinon, plusieurs résultats possibles → on renvoie la liste, l'interface demande à l'utilisateur ;
  *     aucun résultat / pas de clé ni de serveur des jaquettes → la boîte générique reste affichée.
  * Cas particuliers :
  *  - jeu Steam : on demande directement le jeu par son numéro Steam (résultat exact) ;
+ *  - jeu d'un magasin : son nom est déjà le bon, on n'en essaie pas d'autre (son .exe est celui du magasin) ;
  *  - launcher ou relais : on cherche d'abord avec les noms du VRAI jeu (son .exe, la config du launcher),
  *    surtout si le nom actuel est celui du launcher ("Longshot" → "The Legend of Zelda: Ocarina of Time").
  */
 export async function autoCover(gameId: string): Promise<AutoCoverResult> {
   const game = getGame(gameId)
-  if (!game) return { status: 'error', message: 'Jeu introuvable.' }
+  if (!game) return { status: 'error', message: t('Jeu introuvable.') }
 
   // L'éditeur servira plus tard (fiche d'infos du jeu). Pour un launcher, on préfère celui du vrai jeu.
   const info = readExeInfo(game.exePath)
@@ -247,15 +268,29 @@ export async function autoCover(gameId: string): Promise<AutoCoverResult> {
     const real = realGameNames(game)
     const own = fallbackNames(game.exePath, info)
     // Pour un launcher, son propre nom ("REDlauncher", "Longshot Launcher") n'aide pas : on garde les noms du vrai jeu
-    const others = (game.launchKind === 'launcher' && real.length > 0 ? real : [...real, ...own]).filter(
-      (name, index, list) => !isSameName(name, game.name) && list.findIndex((n) => isSameName(n, name)) === index
+    const guessed = isNamedByStore(game) ? [] : game.launchKind === 'launcher' && real.length > 0 ? real : [...real, ...own]
+    const fromLauncher = nameComesFromLauncher(game, info)
+    // Déjà essayé ? « GTA5 » et « Grand Theft Auto V » sont le même nom, mais SteamGridDB ne répond pas pareil : on essaie
+    // les deux. Pas pour un launcher : « Longshot Launcher » ne doit pas revenir quand on écarte « Longshot ».
+    const alreadyTried = (name: string): boolean =>
+      fromLauncher ? isSameName(name, game.name) : name.toLowerCase() === normalizeName(game.name).toLowerCase()
+    const others = guessed.filter(
+      (name, index, list) => !alreadyTried(name) && list.findIndex((n) => isSameName(n, name)) === index
     )
-    const candidates = nameComesFromLauncher(game, info) ? others : [game.name, ...others]
+    const candidates = fromLauncher ? others : [game.name, ...others]
+    // Le nom vient-il du .exe ou du dossier ? Sinon le joueur l'a écrit lui-même : on ne le remplace pas par un autre.
+    const isAutomaticName = fromLauncher || [guessName(game.exePath), ...own].some((name) => isSameName(name, game.name))
+
+    /** Le jeu trouvé avec ce nom est-il assez sûr ? (launcher : on cherche large, son nom à lui ne veut rien dire) */
+    const isSure = (name: string, found: SgdbGame): boolean => {
+      if (fromLauncher || real.includes(name)) return true
+      return name === game.name ? isCredibleGame(name, found.name) : isIdenticalGame(name, found.name)
+    }
 
     let firstResults: SgdbGame[] = []
     for (const name of candidates) {
       const { match, results } = await findMatch(name)
-      if (!match) {
+      if (!match || !isSure(name, match)) {
         if (firstResults.length === 0) firstResults = results
         continue
       }
@@ -266,7 +301,7 @@ export async function autoCover(gameId: string): Promise<AutoCoverResult> {
       // Nom officiel : "HorizonForbiddenWest" devient "Horizon Forbidden West",
       // et un nom trouvé autrement ("launcher" → "The Last of Us Part I") remplace l'ancien.
       const foundElsewhere = name !== game.name
-      if (match.name !== game.name && (foundElsewhere || isSameName(match.name, game.name))) {
+      if (match.name !== game.name && ((foundElsewhere && isAutomaticName) || isSameName(match.name, game.name))) {
         updated = updateGame(gameId, { name: match.name })
       }
       return { status: 'applied', game: updated }

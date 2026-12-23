@@ -1,0 +1,40 @@
+/* ==========================================================================
+   Les polices, langue par langue (<html lang>, posé par i18n/language.ts).
+
+   Outfit (les textes) et Unbounded (les titres) n'ont que l'alphabet latin, et Unbounded n'a pas toutes les lettres du
+   polonais (ł, ś…) ni du turc (ğ, ş…). Sans ces règles, Windows remplace lettre par lettre : deux polices dans le même
+   mot. Ici, la langue entière passe dans une police de Windows (rien à télécharger) qui a toutes ses lettres.
+   ========================================================================== */
+
+/* Polonais, turc : les titres dans la police des textes, qui a toutes leurs lettres */
+html:is(:lang(pl), :lang(tr)) {
+  --font-title: var(--font-text);
+}
+
+/* Russe : la police de Windows partout */
+html:lang(ru) {
+  --font-text: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  --font-title: 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif;
+}
+
+/* Japonais, chinois : les mots en lettres latines (noms de jeux, Steam…) gardent les polices de Gamer Room */
+html:lang(ja) {
+  --font-text: 'Outfit Variable', 'Yu Gothic UI', 'Meiryo UI', 'Segoe UI', system-ui, sans-serif;
+  --font-title: 'Unbounded Variable', 'Yu Gothic UI', 'Meiryo UI', 'Segoe UI', system-ui, sans-serif;
+}
+html:lang(zh) {
+  --font-text: 'Outfit Variable', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Segoe UI', system-ui, sans-serif;
+  --font-title: 'Unbounded Variable', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Segoe UI', system-ui, sans-serif;
+}
+
+/* Le carnet : sa police de revue (Sitka) a le russe, pas le japonais ni le chinois */
+html:lang(ja) .ck-stage {
+  --ck-revue: 'Sitka Display', 'Yu Mincho', 'Yu Gothic UI', serif;
+  --ck-revue-head: 'Sitka Heading', 'Yu Mincho', 'Yu Gothic UI', serif;
+  --ck-read: 'Sitka Text', 'Yu Mincho', 'Yu Gothic UI', serif;
+}
+html:lang(zh) .ck-stage {
+  --ck-revue: 'Sitka Display', 'Microsoft YaHei UI', sans-serif;
+  --ck-revue-head: 'Sitka Heading', 'Microsoft YaHei UI', sans-serif;
+  --ck-read: 'Sitka Text', 'Microsoft YaHei UI', sans-serif;
+}

@@ -1,10 +1,13 @@
 // Lit le cache de Steam pour connaître TOUS les jeux de la bibliothèque, même non installés.
 //
-// Deux fichiers de Steam, mis à jour par Steam lui-même :
+// Ce que Steam range sur le PC, et met à jour lui-même (on ne fait que LIRE) :
 //  - appcache\librarycache\<numéro du jeu>\ : un dossier d'images par jeu de la bibliothèque
 //    (c'est notre liste des jeux possédés, sans clé ni Internet) ;
-//  - appcache\appinfo.vdf : infos sur chaque app (nom, type jeu/démo/outil/DLC, tailles des fichiers).
-//    C'est un fichier BINAIRE (format "VDF binaire" de Valve), lu ici octet par octet.
+//  - les infos sur chaque app (nom, type jeu/démo/outil/DLC, tailles des fichiers), en BINAIRE (format "VDF binaire"
+//    de Valve), lues ici octet par octet. Selon la version de Steam, elles sont :
+//      · dans le dossier appcache\appinfo\ : 256 petits fichiers (depuis fin 2026, voir steamAppInfoShards.ts) ;
+//      · ou dans un seul fichier, appcache\appinfo.vdf (avant, versions 28 et 29).
+//    Les deux sont lus : tous les PC n'ont pas la même version de Steam.
 //
 // Format de appinfo.vdf (versions 28 et 29) :
 //   en-tête : magic (4 octets) + univers (4) [+ v29 : position de la table des textes (8)]
@@ -13,7 +16,8 @@
 //   3 = décimal, 7 et 10 = entier 64 bits, 8 = fin du bloc. En v29, les clés sont des numéros dans une table de textes.
 
 import { readdirSync, readFileSync, statSync } from 'node:fs'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
+import { parseShard, SHARD_NAME } from './steamAppInfoShards'
 import { sub, VdfReader, type Kv } from './steamVdf'
 
 const MAGIC_V28 = 0x07564428
@@ -80,11 +84,26 @@ function estimateInstallBytes(app: Kv): number {
   return total
 }
 
-/** Lit appinfo.vdf en entier (environ 1 Mo, quelques millisecondes). */
+/** Ce qu'on garde d'une app, d'après ses infos complètes (null si elle n'a pas de nom). */
+function toAppInfo(appId: number, root: Kv): SteamAppInfo | null {
+  const app = sub(root, 'appinfo') ?? root
+  const common = sub(app, 'common')
+  const name = common?.['name']
+  if (typeof name !== 'string' || !name) return null
+  return {
+    appId,
+    name,
+    type: String(common?.['type'] ?? '').toLowerCase(),
+    installBytes: estimateInstallBytes(app),
+    launchExe: defaultLaunchExe(app)
+  }
+}
+
+/** Lit l'ancien appinfo.vdf en entier (environ 1 Mo, quelques millisecondes). */
 function parseAppInfo(file: string): Map<number, SteamAppInfo> {
   const buf = readFileSync(file)
   const magic = buf.readUInt32LE(0)
-  if (magic !== MAGIC_V28 && magic !== MAGIC_V29) throw new Error(`Format de appinfo.vdf inconnu (${magic.toString(16)})`)
+  if (magic !== MAGIC_V28 && magic !== MAGIC_V29) throw new Error(`Format de appinfo.vdf inconnu (${magic.toString(16)})`) // pas-a-traduire
 
   // v29 : table des textes à la fin du fichier
   let strings: string[] | null = null
@@ -111,19 +130,8 @@ function parseAppInfo(file: string): Map<number, SteamAppInfo> {
     try {
       const reader = new VdfReader(buf, strings)
       reader.pos = pos + 8 + 60 // on saute les 60 octets d'infos (dates, empreintes…)
-      const root = reader.block()
-      const app = sub(root, 'appinfo') ?? root
-      const common = sub(app, 'common')
-      const name = common?.['name']
-      if (typeof name === 'string' && name) {
-        apps.set(appId, {
-          appId,
-          name,
-          type: String(common?.['type'] ?? '').toLowerCase(),
-          installBytes: estimateInstallBytes(app),
-          launchExe: defaultLaunchExe(app)
-        })
-      }
+      const info = toAppInfo(appId, reader.block())
+      if (info) apps.set(appId, info)
     } catch {
       // une app illisible n'empêche pas de lire les autres
     }
@@ -132,21 +140,87 @@ function parseAppInfo(file: string): Map<number, SteamAppInfo> {
   return apps
 }
 
-let cache: { file: string; modifiedAt: number; apps: Map<number, SteamAppInfo> } | null = null
+/** Un fichier d'infos de Steam, et sa version (date et taille) : inchangés = pas besoin de le relire. */
+interface InfoFile {
+  path: string
+  modifiedAt: number
+  size: number
+}
 
-/** Infos de toutes les apps connues de Steam (relu seulement si le fichier a changé). */
-export function readAppInfo(steamFolder: string): Map<number, SteamAppInfo> {
-  const file = join(steamFolder, 'appcache', 'appinfo.vdf')
+function infoFile(path: string): InfoFile | null {
   try {
-    const modifiedAt = statSync(file).mtimeMs
-    if (cache && cache.file === file && cache.modifiedAt === modifiedAt) return cache.apps
-    const apps = parseAppInfo(file)
-    cache = { file, modifiedAt, apps }
-    return apps
-  } catch (error) {
-    console.warn('[steam] Impossible de lire appinfo.vdf', error)
-    return cache?.apps ?? new Map()
+    const { mtimeMs, size } = statSync(path)
+    return { path, modifiedAt: mtimeMs, size }
+  } catch {
+    return null // (pas de fichier)
   }
+}
+
+/** Les fichiers à lire : ceux du nouveau dossier, ou l'ancien fichier. Les deux sont là ? Le plus récent sert. */
+function findInfoFiles(steamFolder: string): InfoFile[] {
+  const folder = join(steamFolder, 'appcache', 'appinfo')
+  let names: string[] = []
+  try {
+    names = readdirSync(folder).filter((name) => SHARD_NAME.test(name))
+  } catch {
+    // pas de dossier : ancienne version de Steam
+  }
+  const shards = names.map((name) => infoFile(join(folder, name))).filter((f) => f !== null)
+  const single = infoFile(join(steamFolder, 'appcache', 'appinfo.vdf'))
+  if (!single) return shards
+  return shards.some((f) => f.modifiedAt >= single.modifiedAt) ? shards : [single]
+}
+
+/** Lit un de ces fichiers, quel que soit son format. */
+function parseInfoFile(path: string): Map<number, SteamAppInfo> {
+  if (!SHARD_NAME.test(basename(path))) return parseAppInfo(path)
+  const apps = new Map<number, SteamAppInfo>()
+  for (const [appId, root] of parseShard(readFileSync(path))) {
+    const info = toAppInfo(appId, root)
+    if (info) apps.set(appId, info)
+  }
+  return apps
+}
+
+/** Fichiers déjà lus (chemin → version lue et ses apps), et toutes leurs apps réunies. */
+let filesRead = new Map<string, { file: InfoFile; apps: Map<number, SteamAppInfo> }>()
+let allApps = new Map<number, SteamAppInfo>()
+let missingNoted = false
+
+/** Infos de toutes les apps connues de Steam (seuls les fichiers qui ont changé sont relus). */
+export function readAppInfo(steamFolder: string): Map<number, SteamAppInfo> {
+  const files = findInfoFiles(steamFolder)
+  if (files.length === 0) {
+    if (!missingNoted) console.warn("[steam] Cache d'infos de Steam introuvable (ni appcache\\appinfo, ni appinfo.vdf)")
+    missingNoted = true
+    return allApps
+  }
+
+  let changed = files.length !== filesRead.size
+  const problems: string[] = []
+  const read: typeof filesRead = new Map()
+  for (const file of files) {
+    const before = filesRead.get(file.path)
+    if (before && before.file.modifiedAt === file.modifiedAt && before.file.size === file.size) {
+      read.set(file.path, before)
+      continue
+    }
+    changed = true
+    try {
+      read.set(file.path, { file, apps: parseInfoFile(file.path) })
+    } catch (error) {
+      // Illisible (Steam est peut-être en train de l'écrire) : on garde ce qu'on en savait. Il sera relu dès que sa
+      // date changera.
+      problems.push(`${basename(file.path)} : ${error instanceof Error ? error.message : String(error)}`)
+      read.set(file.path, { file, apps: before?.apps ?? new Map() })
+    }
+  }
+  if (problems.length > 0) console.warn(`[steam] ${problems.length} fichier(s) d'infos illisible(s), dont ${problems[0]}`)
+  if (!changed) return allApps
+
+  filesRead = read
+  allApps = new Map([...read.values()].flatMap(({ apps }) => [...apps]))
+  return allApps
 }
 
 /** Numéros des jeux de la bibliothèque Steam : un dossier d'images par jeu dans librarycache. */

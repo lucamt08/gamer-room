@@ -3,6 +3,7 @@
 // Elle apparaît en bas de l'écran, au-dessus de la barre de volume, seulement pendant l'extrait.
 // À la manette (ou aux flèches) : gauche / droite reculent / avancent de 5 s, A met en pause (voir GameDetails.tsx).
 import { useEffect, useState, type CSSProperties } from 'react'
+import { t } from '@shared/i18n'
 
 interface Props {
   /** La vidéo de la bande-annonce (TrailerBackground.tsx), ou null tant qu'elle n'existe pas. */
@@ -67,7 +68,7 @@ export default function TrailerTimeline({ video, visible }: Props) {
         className="gd-timeline-play"
         tabIndex={-1}
         onClick={() => togglePlay(video)}
-        aria-label={paused ? 'Lecture' : 'Pause'}
+        aria-label={paused ? t('Lecture') : t('Pause')}
       >
         <svg viewBox="0 0 24 24" aria-hidden="true">
           {paused ? (
@@ -84,7 +85,7 @@ export default function TrailerTimeline({ video, visible }: Props) {
         max={duration || 1}
         step={0.1}
         value={Math.min(time, duration || 1)}
-        aria-label="Position dans la bande-annonce"
+        aria-label={t('Position dans la bande-annonce')}
         // (pas de focus clavier : les flèches sont gérées par la fiche, comme la manette)
         tabIndex={-1}
         // (la partie déjà vue de la barre est remplie, voir .gd-timeline dans styles.css)

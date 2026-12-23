@@ -112,7 +112,7 @@ function createOverlay(): BrowserWindow {
     ready = false
     closing = false
   })
-  watchRenderer(window, 'menu en jeu')
+  watchRenderer(window, 'menu en jeu') // pas-a-traduire
 
   if (!app.isPackaged && process.env['ELECTRON_RENDERER_URL']) {
     window.loadURL(`${process.env['ELECTRON_RENDERER_URL']}#overlay`)

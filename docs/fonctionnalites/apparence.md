@@ -5,12 +5,21 @@ raymarching, verre, flou, glass, blur, frosted, police, Outfit, Unbounded, bouto
 fond animé, ralenti, fixe, performances, couleurs du jeu, fond aux couleurs de la jaquette, carte graphique, bulles, ondes, rubans, fils, encre, fluide, aurore,
 aurore boréale, cosmos, étoiles, nébuleuse, espace, lucioles, bokeh, pénombre, fond noir, presque noir, sobre, changer de fond, maquette, volet, plein écran,
 versions au choix, fenêtres qui montent, horloge, boutons sans boîte, bouton Jouer, trait, soulignement, ligne grise,
-bouton qui grossit, bouton qui dépasse, jauge de téléchargement
+bouton qui grossit, bouton qui dépasse, jauge de téléchargement, couleur des boutons, Normal, rôle, couleur par rôle,
+Turquoise, Orange, pastille, --accent, roles.css, texte illisible, bouton blanc
 
 **Fichiers :**
 [palettes.ts](../../src/shared/palettes.ts) ·
 [theme.ts](../../src/renderer/src/theme/theme.ts) ·
+[roles.css](../../src/renderer/src/theme/roles.css) ·
+[ColorChoice.tsx](../../src/renderer/src/components/ColorChoice.tsx) ·
+[ColorDots.tsx](../../src/renderer/src/components/ColorDots.tsx) ·
+[GameColorsSwatch.tsx](../../src/renderer/src/components/GameColorsSwatch.tsx) ·
+[colorChoice.css](../../src/renderer/src/components/colorChoice.css) ·
+[colorFills.ts](../../src/renderer/src/components/colorFills.ts) ·
 [LavaBackground.tsx](../../src/renderer/src/lava/LavaBackground.tsx) ·
+[lavaColors.ts](../../src/renderer/src/lava/lavaColors.ts) ·
+[demoColors.ts](../../src/renderer/src/lava/demoColors.ts) ·
 [LavaRenderer.ts](../../src/renderer/src/lava/LavaRenderer.ts) ·
 [lavaShader.ts](../../src/renderer/src/lava/lavaShader.ts) ·
 [backgroundStyles.ts](../../src/renderer/src/lava/backgroundStyles.ts) ·
@@ -49,7 +58,8 @@ bouton qui grossit, bouton qui dépasse, jauge de téléchargement
 
 Gamer Room a une direction artistique **minimaliste et premium** : un fond sombre où flottent des **gouttes de
 lave en 3D**, des fenêtres et des menus en **verre** à travers lesquels on voit la lave floutée, et des fenêtres qui
-**naissent du bouton** qu'on a cliqué. Toutes les couleurs viennent d'une **palette** qu'on choisit dans les Paramètres.
+**naissent du bouton** qu'on a cliqué. Toutes les couleurs viennent de **deux choix** faits dans les Paramètres : celle des
+boutons et celle du fond animé.
 
 ## Ce que voit le joueur
 
@@ -69,18 +79,16 @@ lave en 3D**, des fenêtres et des menus en **verre** à travers lesquels on voi
   le bas de la paroi, et dehors, à travers le verre, on devine quelques lumières floues très faibles. Le liquide est doucement éclairé par l'ampoule, et de minuscules
   particules y montent.
 - **La lave réagit doucement**, sans jamais casser le calme :
-  - dans la DA principale, elle prend **les couleurs de la jaquette du jeu choisi** (une fois arrêté dessus, en
-    glissant doucement ; la palette garde sa luminosité, voir
-    [Le carrousel et le fond du hub](./carrousel-et-fond.md#le-fond-anime-aux-couleurs-du-jeu)). Sans jeu choisi, ce
-    sont les couleurs de la palette ;
-  - derrière la carte du jeu choisi, le liquide s'éclaire aux couleurs de sa jaquette, et les gouttes qui passent
-    par là prennent cette couleur : c'est la « lueur » du carrousel, faite par la lave elle-même. En retour, la
-    lave éclaire les cartes (voir [L'étagère 3D](./etagere-3d.md#l-etagere-et-la-lave-ne-font-qu-une-image)) ;
+  - avec « **Couleurs du jeu** » (le choix du départ), elle prend **les couleurs de la jaquette du jeu choisi** (une fois
+    arrêté dessus, en glissant doucement, voir
+    [Le carrousel et le fond du hub](./carrousel-et-fond.md#le-fond-anime-aux-couleurs-du-jeu)). Avec un **fond fixe**
+    (Braise, Océan…), elle garde ses couleurs quel que soit le jeu ;
   - quand on lance un jeu, elle prend les couleurs de la jaquette, s'illumine et accélère, puis **se disperse**
     vers les bords jusqu'au noir (voir [Le rideau](./rideau.md#l-animation-de-lancement-du-hub-au-rideau-sur-du-noir)) ;
   - au retour dans le hub (fin de partie, bouton Xbox / PS), elle arrive embrasée puis se calme en ~1,5 s.
-- **Les jeux de l'étagère sont des cartes en verre**, comme les boutons, plus des boîtes de jeu vidéo (voir
-  [L'étagère 3D](./etagere-3d.md)).
+- **Les jeux de l'étagère sont de simples cartes** (la jaquette, aux coins arrondis) ; seule celle du jeu choisi a une
+  lueur, aux couleurs de sa jaquette. Le fond ne l'éclaire pas (voir
+  [L'étagère 3D](./etagere-3d.md#la-lueur-de-la-carte-choisie)).
 - **Les fenêtres et les menus** (Paramètres, Rechercher, Modifier, fiche d'un jeu…) sont en verre teinté et
   légèrement granuleux. On voit la lave floue à travers.
 - **Ouvrir une fenêtre** : elle **monte du bas** de l'écran en fondu, et y redescend à la fermeture
@@ -92,11 +100,11 @@ lave en 3D**, des fenêtres et des menus en **verre** à travers lesquels on voi
     « GAMER / ROOM » sur deux lignes ;
   - la **barre du haut** discrète : ☰ seul (sans le mot « Menu »), le nombre de jeux caché, l'**horloge** à droite ;
   - les **boutons en texte seul** (sans boîte), avec un trait de la couleur de la palette sous celui qui est choisi
-    (voir [Les boutons sans boîte](#les-boutons-sans-boite)) ; les onglets des bibliothèques aussi, celui affiché
-    souligné ;
+    (voir [Les boutons sans boîte](#les-boutons-sans-boite)) ; les onglets des bibliothèques aussi, avec un trait qui
+    glisse sous celui affiché (voir [Bibliothèques](./bibliotheques.md)) ;
   - à la manette, un élément choisi posé sur le fond **grandit** un peu (au lieu d'un anneau) ; une **ligne** dans une
     fenêtre ou un tiroir s'allume sur place, sans grandir ;
-  - les **légendes des touches** petites et pâles ;
+  - les **légendes de la manette** petites et pâles ; à la souris et au clavier, aucune touche écrite ;
   - les **fenêtres** : une flèche « retour » à gauche, le titre au milieu, les rubriques en **colonne** à gauche
     (celle ouverte éclairée de la palette), une ligne par réglage (voir [Paramètres](./parametres.md)) ; les cases à
     cocher deviennent des **interrupteurs en relief**, les curseurs se remplissent de la couleur de la palette.
@@ -106,7 +114,8 @@ lave en 3D**, des fenêtres et des menus en **verre** à travers lesquels on voi
     [Les DA « Cinéma » et « Pop »](./da-cinema-et-pop.md)). Le hub se recharge quand on ferme les Paramètres ;
   - avec la DA d'origine, le **carrousel** (en 3D ou à plat, sa place) et ce qu'il y a **derrière lui** : voir
     [Le carrousel et le fond du hub](./carrousel-et-fond.md) ;
-  - la **palette** (Braise, Aurore, Ambre, Ardoise) ;
+  - les **couleurs**, sur une page à deux lignes (voir [Les couleurs](#les-couleurs)) : celle des **boutons**
+    (« Normal » ou une teinte) et, avec la DA d'origine, celle du **fond animé** (« Couleurs du jeu » ou un fond fixe) ;
   - avec la DA d'origine, le **fond animé**, en cartes avec un aperçu : « Lampe à lave » (celui du départ),
     « Bulles », « Ondes », « Encre », « Aurore », « Cosmos », « Lucioles » ou « Pénombre » (voir
     [Plusieurs fonds animés](#plusieurs-fonds-animes)), réglage `classicBackground` ;
@@ -125,14 +134,20 @@ lave en 3D**, des fenêtres et des menus en **verre** à travers lesquels on voi
 
 | Fichier | Rôle |
 | --- | --- |
-| [palettes.ts](../../src/shared/palettes.ts) | **La liste des palettes** : fond, 4 couleurs de lave, lueur de la lampe, couleur principale, 2e couleur, teinte du verre |
-| [theme.ts](../../src/renderer/src/theme/theme.ts) | Applique la palette : variables CSS (`--accent`, `--glass-rgb`…) et prévient la lave et l'étagère |
-| [LavaBackground.tsx](../../src/renderer/src/lava/LavaBackground.tsx) | Le composant React du fond : reçoit le jeu choisi (teinte) et le lancement |
+| [palettes.ts](../../src/shared/palettes.ts) | **La liste des couleurs** : les teintes des boutons, les couleurs de « Normal » (une par rôle), les fonds fixes ; `paletteOf()` réunit les deux choix en une « palette » |
+| [theme.ts](../../src/renderer/src/theme/theme.ts) | Applique les deux choix : variables CSS (`--accent`, `--c-price`, `--glass-rgb`…), et prévient le fond animé, l'étagère et les autres fenêtres |
+| [roles.css](../../src/renderer/src/theme/roles.css) | **Quelle couleur va où** : la liste des endroits de chaque rôle |
+| [ColorChoice.tsx](../../src/renderer/src/components/ColorChoice.tsx) | Les deux lignes de couleurs et la ligne d'exemples (Paramètres et premier démarrage) |
+| [ColorDots.tsx](../../src/renderer/src/components/ColorDots.tsx) | Une rangée de pastilles et son anneau, qui glisse jusqu'au choix |
+| [GameColorsSwatch.tsx](../../src/renderer/src/components/GameColorsSwatch.tsx) | La pastille « Couleurs du jeu » : une bande de jaquettes |
+| [LavaBackground.tsx](../../src/renderer/src/lava/LavaBackground.tsx) | Le composant React du fond : reçoit le jeu choisi et le lancement, et donne ses couleurs au moteur |
+| [lavaColors.ts](../../src/renderer/src/lava/lavaColors.ts) | Les couleurs du fond animé : celles du fond choisi ou du jeu, jamais trop claires |
+| [demoColors.ts](../../src/renderer/src/lava/demoColors.ts) | Premier démarrage : le vrai fond prend les couleurs des jaquettes de la pastille |
 | [LavaRenderer.ts](../../src/renderer/src/lava/LavaRenderer.ts) | La boucle d'animation (WebGL2) : tout glisse en douceur, arrêt quand le hub n'est pas à l'écran |
 | [lavaShader.ts](../../src/renderer/src/lava/lavaShader.ts) | Le dessin de la lave, exécuté par la carte graphique pour chaque pixel (et sa version « Bulles », sans les amas) |
 | [backgrounds.ts](../../src/shared/backgrounds.ts) | Les identifiants des fonds animés et celui du départ (lus aussi par le processus principal, qui remplace un fond inconnu par celui du départ) |
 | [backgroundStyles.ts](../../src/renderer/src/lava/backgroundStyles.ts) | **La liste des fonds animés** : nom, phrase d'explication, dessin |
-| [shaderCommon.ts](../../src/renderer/src/lava/shaderCommon.ts) | Ce que les nouveaux dessins ont en commun : les informations reçues, la palette, la lueur de la carte, la finition |
+| [shaderCommon.ts](../../src/renderer/src/lava/shaderCommon.ts) | Ce que les nouveaux dessins ont en commun : les informations reçues, la palette, la finition |
 | [wavesShader.ts](../../src/renderer/src/lava/wavesShader.ts) | Le dessin « Ondes » : des rubans faits de fils de lumière qui ondulent |
 | [inkShader.ts](../../src/renderer/src/lava/inkShader.ts) | Le dessin « Encre » : des volutes en relief qui se mélangent |
 | [auroraShader.ts](../../src/renderer/src/lava/auroraShader.ts) | Le dessin « Aurore » : des rideaux de lumière dans un ciel étoilé |
@@ -140,9 +155,9 @@ lave en 3D**, des fenêtres et des menus en **verre** à travers lesquels on voi
 | [firefliesShader.ts](../../src/renderer/src/lava/firefliesShader.ts) | Le dessin « Lucioles » : des points de lumière flous qui flottent |
 | [shadeShader.ts](../../src/renderer/src/lava/shadeShader.ts) | Le dessin « Pénombre » : presque noir, avec trois grandes lueurs floues qui dérivent lentement |
 | [look.ts](../../src/renderer/src/theme/look.ts) | Retient le fond choisi et prévient le rideau (une autre fenêtre) |
-| [coverColor.ts](../../src/renderer/src/lava/coverColor.ts) | La couleur dominante d'une jaquette (lueur derrière la carte, lancement) |
+| [coverColor.ts](../../src/renderer/src/lava/coverColor.ts) | La couleur dominante d'une jaquette (teinte du fond, lancement) |
 | [coverPalette.ts](../../src/renderer/src/lava/coverPalette.ts) | Les 4 couleurs principales d'une jaquette : le fond animé prend celles du jeu choisi |
-| [lavaLink.ts](../../src/renderer/src/lava/lavaLink.ts) | Le lien avec l'étagère : la lave lui donne une petite photo d'elle-même et son horloge, l'étagère lui dit où est la carte du jeu choisi |
+| [lavaLink.ts](../../src/renderer/src/lava/lavaLink.ts) | L'horloge du fond, que l'étagère suit : la carte du jeu choisi flotte au même rythme |
 | [morph.ts](../../src/renderer/src/components/morph.ts) | Les fenêtres qui montent du bas (DA principale) ou naissent de leur bouton (DA de test) |
 | [da-classic.css](../../src/renderer/src/theme/da-classic.css) | L'allure de la maquette pour la DA principale : titres, boutons, fenêtres en volet ou plein écran, menu en jeu, vitrine |
 | [styles.css](../../src/renderer/src/styles.css) | Le verre (`.glass`), les boutons, la police, les réglages communs (flou, rayons, courbe d'animation) |
@@ -171,10 +186,9 @@ lave a failli être retirée, puis Isaac l'a gardée telle quelle : c'est le fon
 départ.
 
 **Le principe : un fond = seulement un dessin.** Tout ce qui fait « vivre » le fond est commun et reste dans
-`LavaRenderer.ts` : les couleurs de la palette, la teinte du jeu choisi, la lueur derrière sa carte, l'embrasement
-aux couleurs de la jaquette quand on lance un jeu, la dispersion jusqu'au noir, la petite photo qui éclaire les cartes
-de l'étagère, le passage du hub au rideau. Chaque dessin (un [shader](../glossaire.md#shader)) reçoit exactement les
-mêmes informations et décide comment les montrer :
+`LavaRenderer.ts` : les couleurs de la palette, la teinte du jeu choisi, l'embrasement aux couleurs de la
+jaquette quand on lance un jeu, la dispersion jusqu'au noir, le passage du hub au rideau. Chaque dessin (un
+[shader](../glossaire.md#shader)) reçoit exactement les mêmes informations et décide comment les montrer :
 
 | Information | Ce que le dessin doit en faire |
 | --- | --- |
@@ -182,7 +196,6 @@ mêmes informations et décide comment les montrer :
 | `E` (énergie, 0 → 1) | Lancement d'un jeu : s'illuminer et envahir l'écran |
 | `D` (dispersion, 0 → 1) | Fin du lancement : tout part vers les bords et finit au **noir absolu** |
 | `C0` … `C3` | Les 4 couleurs de la palette, ou celles de la jaquette du jeu lancé |
-| `HP`, `HC`, `HA` | La place de la carte du jeu choisi, sa couleur, la force de la lueur à faire derrière |
 
 C'est pour ça que l'animation de lancement marche avec n'importe quel fond, et qu'on peut revenir à la lampe à lave
 d'un clic : rien d'autre ne change (voir [la fiche 0031](../decisions/0031-fonds-animes-interchangeables.md)).
@@ -193,8 +206,8 @@ commencent par `SHADER_HEAD` et finissent par `finish()`), ajouter son identifia
 `theme/da-windows.css` (classe `look-preview-classic-<id>`). Puis le regarder au repos, au lancement (`E` à 1 : il
 doit envahir l'écran) et à la fin du lancement (`D` à 1 : noir absolu).
 
-**Le rideau suit.** Le rideau est une autre fenêtre : il apprend le fond choisi comme il apprend la DA et la palette,
-par `theme/look.ts` (le fond est noté dans le `localStorage`). Le hub et le rideau ont donc toujours le même dessin.
+**Le rideau suit.** Le rideau est une autre fenêtre : il apprend le fond choisi comme il apprend la DA,
+par `theme/look.ts` (le fond est noté dans le `localStorage`), et les couleurs par `theme/theme.ts`, de la même façon. Le hub et le rideau ont donc toujours le même dessin.
 
 Dans le code, « lave » (`LavaBackground`, `lavaLink`…) veut maintenant dire « le fond animé », quel qu'il soit : les
 noms n'ont pas été changés pour ne pas toucher à tout ce qui s'en sert.
@@ -240,13 +253,55 @@ Pour chaque pixel, la carte graphique lance un rayon depuis la caméra et avance
 « cône arrondi » avec une traînée (elles ressemblaient à des gouttes d'eau, voire à des spermatozoïdes) ; 12 gouttes
 de 3 tailles (petites et moyennes peu réalistes). Luca a préféré de grosses masses irrégulières qui montent.
 
-### Les palettes
+### Les couleurs
 
-Aucune couleur de l'interface n'est écrite en dur dans `styles.css` : tout passe par les variables posées par
-`theme.ts`. **Pour créer une palette**, il suffit de copier un bloc dans `palettes.ts` et de changer son `id`, son nom
-et ses couleurs. Les 4 couleurs de lave vont de la plus froide (en haut) à la plus chaude (près de l'ampoule). Elle apparaît toute seule dans Paramètres → Apparence. La dernière palette est aussi retenue dans le
-`localStorage` : elle est posée dès le démarrage (et dans la fenêtre du rideau), avant même la lecture de
-`settings.json`.
+Deux réglages séparés ([fiche 0060](../decisions/0060-couleur-des-boutons-et-du-fond.md)) :
+
+| Réglage | Choix | Au départ |
+| --- | --- | --- |
+| **Boutons** (`buttonColor`) | « Normal », ou une teinte pour tout : Rouge, Orange, Or, Vert, Turquoise, Bleu, Violet, Rose, Blanc | Normal |
+| **Fond animé** (`backgroundColor`) | « Couleurs du jeu », ou un fond fixe : Braise, Ambre, Forêt, Lagon, Océan, Aurore, Orchidée, Nuit | Couleurs du jeu |
+
+Les DA de test n'ont pas de fond animé : elles ne montrent que la ligne « Boutons ».
+
+**Une couleur par rôle.** Avec « Normal », un bouton n'a pas « sa » couleur : il a un **rôle**, et c'est le rôle qui a une
+couleur.
+
+| Rôle | Où | Avec « Normal » |
+| --- | --- | --- |
+| `nav` | Se repérer : onglets, rubriques, ce qui est choisi, cadre d'une carte | Blanc |
+| `act` | Jouer, Installer, « Prêt à jouer », le bouton principal | Vert |
+| `on` | Ce qui est allumé : interrupteurs, curseurs, coches | Vert |
+| `price` | Prix, promos | Corail |
+| `note` | Étoiles, trophées, « du nouveau » | Or |
+| `heart` | J'aime | Corail |
+| `social` | Amis, partie vocale, invitations | Bleu |
+
+Avec une teinte, les sept rôles ont la même couleur.
+
+**Comment c'est fait sans toucher à tous les styles.** Les fichiers CSS lisent tous `var(--accent)`, sans savoir de quel
+rôle il s'agit. [roles.css](../../src/renderer/src/theme/roles.css), chargé en dernier, change la **valeur** de `--accent`
+endroit par endroit : dans `.play-btn`, elle vaut la couleur du rôle « jouer » ; dans `.shp-cut` (une promo), celle des
+prix. Partout ailleurs, elle vaut celle de « se repérer ».
+
+- **Un nouvel élément coloré** : rien à faire s'il sert à se repérer ; sinon, ajouter sa classe à la liste de son rôle.
+- **Un texte posé SUR une couleur** (le « -38 % » d'une promo) : `var(--on-accent)`, presque noir. Toutes les couleurs des
+  boutons sont claires : un texte blanc ne s'y lirait pas.
+- **Ajouter une teinte ou un fond fixe** : copier une ligne dans `palettes.ts` (`BUTTON_COLORS` ou `BACKGROUND_COLORS`),
+  changer son `id`, son nom et ses couleurs. Il apparaît tout seul dans les Paramètres. Les 4 couleurs d'un fond vont de la
+  plus sombre à la plus claire.
+
+**La pastille « Couleurs du jeu »** est une petite bande de jaquettes de la bibliothèque, chacune posée sur ses couleurs :
+on comprend, même sans lire, que le fond vient du jeu et change avec lui. Elle choisit, parmi les 14 derniers jeux joués,
+les 5 jaquettes aux couleurs les plus différentes, et avance toutes les 4 secondes environ. Mouvement du fond sur « Fixe » :
+elle ne bouge pas. Pas encore de jaquette : elle en montre des dessinées. Avant, c'était un rond de la couleur du jeu du
+moment ; il était vert ce jour-là, et Isaac a cru choisir du vert.
+
+**Dès le démarrage.** Les deux choix sont aussi retenus dans le `localStorage` : ils sont posés avant même la lecture de
+`settings.json`, et les autres fenêtres (rideau, menu en jeu, notifications) sont prévenues quand ils changent.
+
+**L'ancien réglage** (`palette` : une seule palette pour tout) est repris une fois par `settings.ts` : Braise → Orange,
+Ambre → Or, Aurore → Violet, Ardoise → Turquoise, et le fond suit le jeu, comme avant. Il reste dans le fichier, tel quel.
 
 ### Les fenêtres qui grandissent
 
@@ -302,6 +357,8 @@ il n'y a que « Jouer ». Pourquoi : [décision 0055](../decisions/0055-boutons-
 | [in-panel.css](../../src/renderer/src/theme/in-panel.css) | L'élément choisi **dans un panneau** (tiroir, liste, onglets), dans les quatre DA : il s'allume sur place, son cadre est dessiné à l'intérieur de lui |
 
 Un nouveau bouton d'action : le mettre dans un `ActionRow` (et `PlayButton` pour « Jouer »), pas de nouveau style.
+Une rangée d'**onglets** (choisir ce qu'on regarde) : [WordTabs.tsx](../../src/renderer/src/components/wordTabs/WordTabs.tsx), le même dessin, expliqué dans
+[Bibliothèques](./bibliotheques.md).
 
 ## Pièges et choses à savoir
 
@@ -316,7 +373,17 @@ Un nouveau bouton d'action : le mettre dans un `ActionRow` (et `PlayButton` pour
   d'un coup, ce qui fait « pas fini ». Le [robot testeur](../robot-testeur.md) le vérifie (`robot.mjs menus`).
 - **`palettes.ts` est dans `src/shared/`** : le processus principal la lit aussi, pour la couleur du cadre de la
   manette dans une fenêtre d'un autre programme (`highlight.ts`) et pour le fond du hub et du rideau avant leur
-  première image. Avant, ce cadre était d'un bleu écrit en dur, quelle que soit la palette.
+  première image. Avant, ce cadre était d'un bleu écrit en dur, quelles que soient les couleurs choisies.
+- **Un élément blanc qui devrait être coloré** (seulement avec « Normal ») : sa classe manque dans `roles.css`, ou elle a
+  été renommée. Avec une teinte, ça ne se voit pas : toujours vérifier un nouvel élément avec « Normal ».
+- **Le même identifiant désigne deux couleurs** : `ardoise` est Turquoise pour les boutons et Océan (bleu) pour le fond,
+  parce que les teintes ont gardé les noms des anciennes palettes. Ne jamais changer un `id` : il est dans le
+  `settings.json` des joueurs.
+- **Un jeu très clair** (Elden Ring, tout jaune) donnait un fond si clair que « Jouer » s'y perdait : `lavaColors.ts`
+  plafonne la clarté des couleurs d'une jaquette, et assombrit un peu la lampe à lave et les bulles (de grandes surfaces
+  pleines, qui éclairent plus que des ondes).
+- **Pop sur fond blanc** : le blanc de « Normal » y serait invisible. Ce qui est choisi y prend la couleur du fond de cette
+  DA (`--wash` : du bleu avec « Normal », sinon la teinte).
 
 - **`flat` est un mot réservé** dans les shaders (GLSL ES 3.0) : une variable qui s'appelle ainsi empêche tout le
   dessin de se compiler (le fond ne s'affiche pas). Même chose pour `smooth` et `centroid`. Dans « Ondes », la
@@ -327,7 +394,7 @@ Un nouveau bouton d'action : le mettre dans un `ActionRow` (et `PlayButton` pour
 - **Les couleurs de lave doivent être vives** : ce sont elles qui éclairent tout l'écran (et, à travers le verre,
   les fenêtres). Une couleur sombre ou grise donne une lave terne.
 - **Ne jamais écrire une couleur en dur** dans `styles.css` ou un composant. Il faut utiliser `var(--accent)`,
-  `rgba(var(--accent-rgb), …)`, `rgba(var(--accent-2-rgb), …)` ou `rgba(var(--glass-rgb), …)`, sinon la couleur ne suit pas la palette.
+  `rgba(var(--accent-rgb), …)`, `rgba(var(--accent-2-rgb), …)` ou `rgba(var(--glass-rgb), …)`, sinon la couleur ne suit pas le choix du joueur.
   Exceptions : les couleurs des marques (étiquettes Steam, Epic…) et le rouge / vert des erreurs et réussites.
 - **La lave coûte de la carte graphique.** Elle est dessinée au plus 60 fois par seconde (`MAX_FPS`), même sur un
   écran 144 / 174 Hz : elle bouge lentement, la différence ne se voit pas, et la carte graphique travaille ~3 fois
@@ -396,10 +463,14 @@ Un nouveau bouton d'action : le mettre dans un `ActionRow` (et `PlayButton` pour
   au démarrage, pas seulement quand le focus change : une fenêtre qui a déjà le focus au lancement ne reçoit aucun
   événement, et la lave restait figée. Elle continue encore 3 s après la perte du focus (`LAVA_GRACE_MS`) : au
   clic sur « Installer », Steam prend le focus et la lave se figeait pile pendant l'ouverture du panneau.
+- **Unbounded et Outfit n'ont pas toutes les lettres** : en polonais, turc, russe, japonais et chinois, une autre police
+  prend le relais pour toute la langue ([fonts-by-language.css](../../src/renderer/src/theme/fonts-by-language.css),
+  [Les langues](./langues.md)).
 
 ## Pour aller plus loin
 
-- La décision : [0013 · La lave en vraie 3D](../decisions/0013-lave-en-vraie-3d.md).
+- Les décisions : [0013 · La lave en vraie 3D](../decisions/0013-lave-en-vraie-3d.md),
+  [0060 · La couleur des boutons et celle du fond](../decisions/0060-couleur-des-boutons-et-du-fond.md).
 - Revoir l'ancienne apparence (avant la refonte) : étiquette Git `ancienne-da`, voir [0014 · Nouvelle direction artistique par défaut](../decisions/0014-nouvelle-direction-artistique-par-defaut.md).
 - [L'étagère 3D](./etagere-3d.md) : son halo prend la couleur de la palette, et elle n'a plus de sol.
 - [Paramètres](./parametres.md) : l'onglet Apparence.

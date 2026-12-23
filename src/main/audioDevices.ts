@@ -19,6 +19,7 @@
 
 import koffi, { type TypeObject } from 'koffi'
 import type { AudioDevice, AudioVolume } from '@shared/types'
+import { compareNames, t } from '@shared/i18n'
 
 const ole32 = koffi.load('ole32.dll')
 
@@ -155,17 +156,17 @@ function deviceId(device: ComObject): string {
 /** Nom lisible d'un périphérique (celui des Paramètres de Windows). */
 function deviceName(device: ComObject): string {
   const out: unknown[] = [null]
-  if (callMethod(device, VT_OPEN_PROPS, OpenPropertyStore, STGM_READ, out) < 0) return 'Sortie inconnue'
+  if (callMethod(device, VT_OPEN_PROPS, OpenPropertyStore, STGM_READ, out) < 0) return t('Sortie inconnue')
   const store = out[0]
   // PROPVARIANT : 24 octets ; son type au début, et pour un texte, l'adresse du texte à l'octet 8
   const value = koffi.alloc('uint8', 24)
   try {
     koffi.encode(value, 'uint8', new Array(24).fill(0), 24)
-    if (callMethod(store, VT_GET_VALUE, GetValue, PKEY_Device_FriendlyName, value) < 0) return 'Sortie inconnue'
+    if (callMethod(store, VT_GET_VALUE, GetValue, PKEY_Device_FriendlyName, value) < 0) return t('Sortie inconnue')
     const type = koffi.decode(value, 'uint16') as number
     const name = type === VT_LPWSTR ? (koffi.decode(koffi.decode(value, 8, 'void *'), 'char16_t', -1) as string) : ''
     PropVariantClear(value)
-    return name || 'Sortie inconnue'
+    return name || t('Sortie inconnue')
   } finally {
     koffi.free(value)
     release(store)
@@ -202,7 +203,7 @@ export function listAudioOutputs(): AudioDevice[] {
         release(item[0])
       }
     }
-    return devices.sort((a, b) => a.name.localeCompare(b.name, 'fr'))
+    return devices.sort((a, b) => compareNames(a.name, b.name))
   } finally {
     release(collection)
     release(enumerator)

@@ -9,6 +9,8 @@
 //  - Une seule musique à la fois : lancer une radio met YouTube Music en pause (ytMusic.ts), et inversement.
 
 import { BrowserWindow } from 'electron'
+import { playerCountry } from './appLanguage'
+import { locale } from '@shared/i18n'
 import type { RadioState, RadioStation } from '@shared/types'
 import { IPC } from '@shared/ipc'
 import { getJson } from './httpJson'
@@ -27,6 +29,7 @@ interface RawStation {
   url_resolved: string
   favicon: string
   country: string
+  countrycode?: string
   tags: string
   codec: string
   bitrate: number
@@ -42,6 +45,13 @@ async function query(path: string): Promise<RawStation[]> {
   return []
 }
 
+/** Le pays dans la langue du joueur (l'annuaire l'écrit en anglais). */
+function countryName(raw: RawStation): string {
+  const code = raw.countrycode ?? ''
+  if (!/^[A-Z]{2}$/i.test(code)) return raw.country
+  return new Intl.DisplayNames([locale()], { type: 'region' }).of(code.toUpperCase()) ?? raw.country
+}
+
 function toStation(raw: RawStation): RadioStation {
   return {
     id: raw.stationuuid,
@@ -49,7 +59,7 @@ function toStation(raw: RawStation): RadioStation {
     url: raw.url_resolved,
     // Seulement les logos en https : l'interface n'affiche pas les images http (sécurité, index.html)
     logo: raw.favicon?.startsWith('https://') ? raw.favicon : null,
-    country: raw.country,
+    country: countryName(raw),
     tags: raw.tags
       .split(',')
       .map((tag) => tag.trim())
@@ -59,13 +69,13 @@ function toStation(raw: RawStation): RadioStation {
 }
 
 /**
- * Cherche des radios. `kind` : 'top' (les plus écoutées d'un pays), 'tag' (un genre : pop, lofi…) ou 'name'.
+ * Cherche des radios. `kind` : 'top' (les plus écoutées du pays du joueur), 'tag' (un genre : pop, lofi…) ou 'name'.
  * Les radios « HLS » (flux découpés en morceaux, ex. RTL) sont écartées : le lecteur ne sait jouer que les flux
  * simples (MP3, AAC, OGG), comme la plupart des radios.
  */
 export async function searchRadios(kind: 'top' | 'tag' | 'name', text: string): Promise<RadioStation[]> {
   const params = new URLSearchParams({ hidebroken: 'true', order: 'clickcount', reverse: 'true', limit: '60' })
-  if (kind === 'top') params.set('countrycode', text.toUpperCase())
+  if (kind === 'top') params.set('countrycode', playerCountry())
   else if (kind === 'tag') params.set('tag', text.toLowerCase())
   else params.set('name', text)
   const raw = await query(`/json/stations/search?${params.toString()}`)
@@ -115,7 +125,7 @@ async function getPlayer(): Promise<BrowserWindow> {
   const created = new BrowserWindow({
     show: false,
     skipTaskbar: true,
-    title: 'Gamer Room · Radio',
+    title: 'Gamer Room · Radio', // pas-a-traduire
     webPreferences: {
       sandbox: true,
       contextIsolation: true,

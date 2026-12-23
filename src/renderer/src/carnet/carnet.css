@@ -936,13 +936,23 @@ button.ck-who:hover {
   color: var(--text);
   text-wrap: balance;
 }
+/* (les guillemets de la langue affichée, d'après <html lang> ; en français, avec leur espace) */
+.ck-pull {
+  quotes: auto;
+}
 .ck-pull::before {
-  content: '« ';
+  content: open-quote;
   color: var(--accent);
 }
 .ck-pull::after {
-  content: ' »';
+  content: close-quote;
   color: var(--accent);
+}
+.ck-pull:lang(fr)::before {
+  content: '« ';
+}
+.ck-pull:lang(fr)::after {
+  content: ' »';
 }
 .ck-quote-game {
   display: flex;

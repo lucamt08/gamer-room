@@ -5,6 +5,7 @@
 // refermant le calque, ou tout de suite avec « Publier ».
 import { useState } from 'react'
 import { MAX_REVIEW, MOODS, moodLabel, statusLabel } from '@shared/carnet'
+import { t } from '@shared/i18n'
 import type { CarnetBook } from './useCarnetBook'
 import type { CarnetGameRef } from './carnetView'
 import { Icon } from './carnetIcons'
@@ -25,14 +26,14 @@ export default function ComposeSheet({ book, game }: { book: CarnetBook; game: C
   }
 
   return (
-    <div className="ck-sheet" role="dialog" aria-label={`Ton avis sur ${game.name}`}>
+    <div className="ck-sheet" role="dialog" aria-label={t('Ton avis sur {name}', { name: game.name })}>
       <div className="ck-sheet-head">
         <Cover cover={game.cover} name={game.name} />
         <div>
           <h2>{game.name}</h2>
-          <div className="ck-sub">Ton avis</div>
+          <div className="ck-sub">{t('Ton avis')}</div>
         </div>
-        <button type="button" className="ck-icon-btn ck-close" aria-label="Fermer" onClick={() => book.closeModal()}>
+        <button type="button" className="ck-icon-btn ck-close" aria-label={t('Fermer')} onClick={() => book.closeModal()}>
           <Icon name="close" />
         </button>
       </div>
@@ -43,7 +44,7 @@ export default function ComposeSheet({ book, game }: { book: CarnetBook; game: C
           type="button"
           className={`ck-heart-btn${draft.liked ? ' is-on' : ''}`}
           aria-pressed={draft.liked}
-          aria-label="Coup de cœur"
+          aria-label={t('Coup de cœur')}
           onClick={(event) => {
             book.edit(game, { liked: !draft.liked })
             if (draft.liked) carnetSounds.unlike()
@@ -62,8 +63,8 @@ export default function ComposeSheet({ book, game }: { book: CarnetBook; game: C
         value={draft.review}
         maxLength={MAX_REVIEW}
         tabIndex={0}
-        data-vk-label={`Ton avis sur ${game.name}`}
-        placeholder="Qu'est-ce que tu en as pensé ?"
+        data-vk-label={t('Ton avis sur {name}', { name: game.name })}
+        placeholder={t("Qu'est-ce que tu en as pensé ?")}
         onChange={(event) => book.edit(game, { review: event.target.value })}
       />
 
@@ -89,25 +90,25 @@ export default function ComposeSheet({ book, game }: { book: CarnetBook; game: C
 
       <div className="ck-compose-options">
         <button type="button" className="ck-opt" onClick={() => book.openModal({ kind: 'status', game })}>
-          {draft.status ? statusLabel(draft.status) : 'Où tu en es'}
+          {draft.status ? statusLabel(draft.status) : t('Où tu en es')}
           <Icon name="down" />
         </button>
         <button type="button" className={`ck-opt${draft.moods.length ? ' is-on' : ''}`} aria-expanded={moodsOpen} onClick={() => setMoodsOpen(!moodsOpen)}>
           <Icon name="moods" />
-          {draft.moods.length ? draft.moods.map(moodLabel).join(', ') : 'Humeurs'}
+          {draft.moods.length ? draft.moods.map(moodLabel).join(', ') : t('Humeurs')}
         </button>
         <button
           type="button"
           className={`ck-opt${draft.spoiler ? ' is-on' : ''}`}
           aria-pressed={draft.spoiler}
-          title="Ton avis reste caché chez tes amis tant qu'ils ne demandent pas à le lire"
+          title={t("Ton avis reste caché chez tes amis tant qu'ils ne demandent pas à le lire")}
           onClick={() => book.edit(game, { spoiler: !draft.spoiler })}
         >
           <Icon name="eye" />
-          {draft.spoiler ? 'Contient des spoilers' : 'Spoilers ?'}
+          {draft.spoiler ? t('Contient des spoilers') : t('Spoilers ?')}
         </button>
         <button type="button" className="ck-btn-main" onClick={() => book.publish(game)}>
-          Publier
+          {t('Publier')}
         </button>
       </div>
       {draft.review.length > MAX_REVIEW - 100 && (

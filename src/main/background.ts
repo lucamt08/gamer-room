@@ -9,8 +9,10 @@
 
 import { app, Menu, nativeImage, Tray } from 'electron'
 import iconPath from '../../build/icon.png?asset'
-import { getSettings } from './settings'
+import { getSettings, saveSettings } from './settings'
+import { appLanguage, applyLanguage } from './appLanguage'
 import { getHub, showHub } from './hub'
+import { LANGUAGES, t } from '@shared/i18n'
 
 /** Argument ajouté au lancement automatique avec Windows : on démarre sans ouvrir le hub. */
 export const HIDDEN_ARG = '--hidden'
@@ -68,13 +70,33 @@ export function setGameTray(playing: boolean): void {
 function createTray(): void {
   const icon = nativeImage.createFromPath(iconPath).resize({ width: 32, height: 32 })
   tray = new Tray(icon)
-  tray.setToolTip(isBackgroundMode() ? 'Gamer Room — compte ton temps de jeu' : 'Gamer Room')
+  tray.on('click', () => showHub())
+  refreshTray()
+}
+
+/** Écrit les textes de l'icône et de son menu (à sa création, et quand la langue change). */
+export function refreshTray(): void {
+  if (!tray) return
+  tray.setToolTip(isBackgroundMode() ? t('Gamer Room — compte ton temps de jeu') : 'Gamer Room')
   tray.setContextMenu(
     Menu.buildFromTemplate([
-      { label: 'Ouvrir Gamer Room', click: () => showHub() },
+      { label: t('Ouvrir Gamer Room'), click: () => showHub() },
       { type: 'separator' },
-      { label: 'Quitter Gamer Room', click: () => app.quit() }
+      // La sortie de secours d'un joueur perdu dans une langue qu'il ne lit pas : « Language » toujours en anglais,
+      // chaque langue écrite dans la sienne
+      {
+        label: 'Language',
+        submenu: LANGUAGES.map((l) => ({
+          label: l.name,
+          type: 'radio' as const,
+          checked: l.id === appLanguage(),
+          click: () => {
+            saveSettings({ language: l.id })
+            void applyLanguage()
+          }
+        }))
+      },
+      { label: t('Quitter Gamer Room'), click: () => app.quit() }
     ])
   )
-  tray.on('click', () => showHub())
 }

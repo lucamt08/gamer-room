@@ -16,6 +16,7 @@
 // (« Nouvelle DA », « Cinéma », « Pop ») = leur propre fond, sans lave, et DaLoadingScreen.tsx.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CurtainContent, Game, InstallProgress, RunningState } from '@shared/types'
+import { t } from '@shared/i18n'
 import { storeName } from '@shared/launch'
 import { DEFAULT_SCROLL_SETTINGS } from '@shared/scroll'
 import type { NavAction } from '../input/actions'
@@ -37,8 +38,8 @@ const DARK_FADE_MS = 220
 /** Texte à la place des étapes du lancement (reprise du jeu, ouverture du launcher pour une installation). */
 function curtainText(content: CurtainContent, game: Game | undefined): string | undefined {
   if (content.text) return content.text
-  if (content.mode === 'resume') return `Reprise de ${game?.name ?? 'ton jeu'}…`
-  if (content.mode === 'launcher') return `Ouverture de ${game ? storeName(game) : 'du launcher'}…`
+  if (content.mode === 'resume') return game ? t('Reprise de {jeu}…', { jeu: game.name }) : t('Reprise de ton jeu…')
+  if (content.mode === 'launcher') return game ? t('Ouverture de {magasin}…', { magasin: storeName(game) }) : t('Ouverture du launcher…')
   return undefined
 }
 

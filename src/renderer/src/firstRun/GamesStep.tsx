@@ -3,6 +3,7 @@
 // dans Gamer Room (comme « + Jeux de ce PC », components/PcImport.tsx), et App.tsx cherche ensuite leurs jaquettes.
 import { useEffect, useMemo, useState, type ReactElement } from 'react'
 import type { Game } from '@shared/types'
+import { t, tn } from '@shared/i18n'
 import { forgetFoundGames, loadFoundGames, SOURCE_LABEL, STEAM_PREFIX, type FoundGame, type FoundSource } from './foundGames'
 import type { StepProps } from './FirstRun'
 
@@ -99,7 +100,7 @@ export default function GamesStep({ next, onGamesAdded }: StepProps): ReactEleme
       onGamesAdded(added)
       next()
     } catch {
-      setError('Impossible d’ajouter ces jeux pour l’instant. Réessaie, ou ajoute-les plus tard avec « + Jeux de ce PC ».')
+      setError(t('Impossible d’ajouter ces jeux pour l’instant. Réessaie, ou ajoute-les plus tard avec « + Jeux de ce PC ».'))
       setBusy(false)
     }
   }
@@ -107,31 +108,31 @@ export default function GamesStep({ next, onGamesAdded }: StepProps): ReactEleme
   if (!games) {
     return (
       <div className="fr-form fr-wide">
-        <h1 className="fr-title">Tes jeux</h1>
-        <p className="fr-text fr-searching">On cherche tes jeux sur ce PC (Steam, Epic, Battle.net…)…</p>
+        <h1 className="fr-title">{t('Tes jeux')}</h1>
+        <p className="fr-text fr-searching">{t('On cherche tes jeux sur ce PC (Steam, Epic, Battle.net…)…')}</p>
       </div>
     )
   }
 
   const total = shown.length
   const uninstalled = games.filter((g) => !g.installed).length
-  const label = busy ? 'On ajoute tes jeux…' : toAdd.length ? `Ajouter ${toAdd.length > 1 ? `les ${toAdd.length} jeux` : 'ce jeu'}` : 'Continuer sans jeu'
+  const label = busy ? t('On ajoute tes jeux…') : toAdd.length ? tn(toAdd.length, 'Ajouter ce jeu', 'Ajouter les {n} jeux') : t('Continuer sans jeu')
 
   return (
     <div className="fr-form fr-wide">
-      <h1 className="fr-title">{total === 0 ? 'Pas de jeu installé trouvé' : `On a trouvé ${total} jeu${total > 1 ? 'x' : ''}`}</h1>
+      <h1 className="fr-title">{total === 0 ? t('Pas de jeu installé trouvé') : tn(total, 'On a trouvé {n} jeu', 'On a trouvé {n} jeux')}</h1>
       <p className="fr-text">
         {total > 0
-          ? 'Coche ceux que tu veux voir sur ton étagère : ceux dont on est sûrs le sont déjà.'
+          ? t('Coche ceux que tu veux voir sur ton étagère : ceux dont on est sûrs le sont déjà.')
           : uninstalled > 0
-            ? 'Tes jeux pas installés sont là, si tu veux les voir sur ton étagère.'
-            : 'Ajoute-les plus tard avec « + Jeux de ce PC », ou glisse un .exe dans la fenêtre de Gamer Room.'}
+            ? t('Tes jeux pas installés sont là, si tu veux les voir sur ton étagère.')
+            : t('Ajoute-les plus tard avec « + Jeux de ce PC », ou glisse un .exe dans la fenêtre de Gamer Room.')}
       </p>
 
       {games.length > 0 && (
         <div className="fr-chips">
           <button type="button" className={`fr-filter${filter === 'all' ? ' is-on' : ''}`} onClick={() => setFilter('all')}>
-            Tous <span className="fr-filter-n">{shown.length}</span>
+            {t('Tous¦les jeux')} <span className="fr-filter-n">{shown.length}</span>
           </button>
           {sources.map((s) => (
             <button key={s.source} type="button" className={`fr-filter${filter === s.source ? ' is-on' : ''}`} onClick={() => setFilter(s.source)}>
@@ -146,7 +147,7 @@ export default function GamesStep({ next, onGamesAdded }: StepProps): ReactEleme
               className={`fr-filter fr-filter-switch${showUninstalled ? ' is-on' : ''}`}
               onClick={() => setShowUninstalled((on) => !on)}
             >
-              Jeux pas installés <span className="fr-filter-n">{uninstalled}</span>
+              {t('Jeux pas installés')} <span className="fr-filter-n">{uninstalled}</span>
             </button>
           )}
         </div>
@@ -167,7 +168,7 @@ export default function GamesStep({ next, onGamesAdded }: StepProps): ReactEleme
               <span className="fr-game-cover">
                 <Cover game={g} />
                 <span className="fr-game-check">{CHECK}</span>
-                {!g.installed && <span className="fr-game-tag">Pas installé</span>}
+                {!g.installed && <span className="fr-game-tag">{t('Pas installé')}</span>}
               </span>
               <span className="fr-game-name">{g.name}</span>
             </button>
@@ -182,7 +183,7 @@ export default function GamesStep({ next, onGamesAdded }: StepProps): ReactEleme
         </button>
         {inGrid.length > 0 && (
           <button type="button" className="fr-btn" onClick={toggleAll}>
-            {allChecked ? 'Tout décocher' : 'Tout cocher'}
+            {allChecked ? t('Tout décocher') : t('Tout cocher')}
           </button>
         )}
       </div>

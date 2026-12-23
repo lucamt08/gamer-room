@@ -32,6 +32,7 @@ import { globalShortcut, nativeImage, screen, type BrowserWindow } from 'electro
 import type { Game, LauncherPanelState, PanelPadState, PanelSlot, PanelSnapshot } from '@shared/types'
 import { IPC } from '@shared/ipc'
 import { storeName } from '@shared/launch'
+import { t } from '@shared/i18n'
 import * as wm from './windowManager'
 import {
   isAntiCheatExe,
@@ -460,7 +461,7 @@ export function showWindowOnLoadingScreen(
   console.log(`[launcher-panel] Fenêtre "${info.title}" montrée sur l'écran de chargement${options.question ? ' (question)' : ''}`)
   return openPanel({
     host: 'curtain',
-    title: options.question ? `${options.store} attend ta réponse` : options.store,
+    title: options.question ? t('{store} attend ta réponse', { store: options.store }) : options.store,
     store: options.store,
     candidates: options.question
       ? () => (wm.isWindowShown(target) ? [wm.getWindowInfo(target)] : [])
@@ -614,7 +615,7 @@ export function describePanel(): {
   try {
     windows = s.candidates().map((w) => ({
       hwnd: String(w.hwnd),
-      titre: borrowed(w.hwnd) ? '(fenêtre empruntée)' : w.title,
+      titre: borrowed(w.hwnd) ? '(fenêtre empruntée)' : w.title, // pas-a-traduire
       taille: [w.rect.right - w.rect.left, w.rect.bottom - w.rect.top]
     }))
   } catch {
@@ -628,7 +629,7 @@ export function describePanel(): {
     vitrine: s.ready,
     photo: !!s.snapshot,
     hwnd: s.current ? String(s.current.hwnd) : null,
-    fenetre: s.current ? (borrowed(s.current.hwnd) ? '(fenêtre empruntée)' : s.current.title) : null,
+    fenetre: s.current ? (borrowed(s.current.hwnd) ? '(fenêtre empruntée)' : s.current.title) : null, // pas-a-traduire
     place: rect ? [rect.left, rect.top, rect.right, rect.bottom] : null,
     partie: rect && s.current && s.box?.hwnd === BigInt(s.current.hwnd)
       ? [rect.left + s.box.area.left, rect.top + s.box.area.top, rect.left + s.box.area.right, rect.top + s.box.area.bottom]
@@ -1570,7 +1571,7 @@ function rememberAppearances(s: PanelSession, windows: wm.WindowInfo[]): void {
     if (!s.firstRects.has(h)) s.firstRects.set(h, w.rect)
     s.appeared.add(h)
     if (isHelperWindow(s, w)) s.helperSeen = true
-    const look = `${w.rect.right - w.rect.left}×${w.rect.bottom - w.rect.top}${wm.isFramelessWindow(w) ? ', sans cadre' : ''}`
+    const look = `${w.rect.right - w.rect.left}×${w.rect.bottom - w.rect.top}${wm.isFramelessWindow(w) ? ', sans cadre' : ''}` // pas-a-traduire
     console.log(`[launcher-panel] Nouvelle fenêtre : "${w.title}" (${look})`)
   }
   // Une fenêtre « d'avant » qui a été cachée n'est plus « d'avant » : si elle revient, c'est pour nous
@@ -2004,11 +2005,11 @@ function summon(s: PanelSession, hwnd: wm.Hwnd, why: 'main' | 'clignote' | 'atte
   if (s.current && !s.summoned.has(BigInt(s.current.hwnd))) s.beforeSummon = BigInt(s.current.hwnd)
   s.lastChange = Date.now()
   const reason =
-    why === 'main' ? 'elle a pris la main'
-    : why === 'clignote' ? "elle demande l'attention"
-    : why === 'attendue' ? 'page ouverte par Gamer Room'
-    : why === 'page' ? 'une page est arrivée dans le navigateur'
-    : 'pendant le lancement'
+    why === 'main' ? 'elle a pris la main' // pas-a-traduire
+    : why === 'clignote' ? "elle demande l'attention" // pas-a-traduire
+    : why === 'attendue' ? 'page ouverte par Gamer Room' // pas-a-traduire
+    : why === 'page' ? 'une page est arrivée dans le navigateur' // pas-a-traduire
+    : 'pendant le lancement' // pas-a-traduire
   console.log(`[launcher-panel] Fenêtre de ${exeLabel(wm.getWindowPid(hwnd))} appelée par ${s.store} (${reason}) : empruntée pour le panneau`)
   return true
 }

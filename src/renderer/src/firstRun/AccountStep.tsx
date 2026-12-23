@@ -7,6 +7,8 @@
 // clavier virtuel ne s'ouvre pas sur type="email").
 import { useEffect, useRef, useState, type FormEvent, type ReactElement } from 'react'
 import type { AccountAction, AccountReply, AccountStatus } from '@shared/types'
+import { t } from '@shared/i18n'
+import { rich } from '../i18n/rich'
 import type { StepProps } from './FirstRun'
 import ProfileCard from './ProfileCard'
 
@@ -141,7 +143,7 @@ export default function AccountStep({ next, nextScreen, backRef, focusFirst }: S
 
   const samePasswords = (): boolean => {
     if (password === password2) return true
-    setError('Les deux mots de passe ne sont pas pareils.')
+    setError(t('Les deux mots de passe ne sont pas pareils.'))
     return false
   }
 
@@ -157,15 +159,15 @@ export default function AccountStep({ next, nextScreen, backRef, focusFirst }: S
   )
   const emailField = (
     <label className="fr-field">
-      <span className="fr-label">Ton e-mail</span>
+      <span className="fr-label">{t('Ton e-mail')}</span>
       <input
         type="text"
         inputMode="email"
         autoComplete="email"
         value={email}
         onChange={(e) => setEmail(e.target.value)}
-        placeholder="nom@exemple.fr"
-        data-vk-label="Ton adresse e-mail"
+        placeholder={t('nom@exemple.fr')}
+        data-vk-label={t('Ton adresse e-mail')}
         data-vk-next
         data-autofocus
       />
@@ -179,7 +181,7 @@ export default function AccountStep({ next, nextScreen, backRef, focusFirst }: S
         autoComplete="new-password"
         value={value}
         onChange={(e) => set(e.target.value)}
-        placeholder={label === 'Mot de passe' ? '8 caractères au moins' : undefined}
+        placeholder={label === t('Mot de passe') ? t('8 caractères au moins') : undefined}
         data-vk-label={label}
         {...(last ? { 'data-vk-submit': '' } : { 'data-vk-next': '' })}
         {...(autofocus ? { 'data-autofocus': '' } : {})}
@@ -188,7 +190,7 @@ export default function AccountStep({ next, nextScreen, backRef, focusFirst }: S
   )
   const codeField = (
     <label className="fr-field fr-field-code">
-      <span className="fr-label">Le code reçu</span>
+      <span className="fr-label">{t('Le code reçu')}</span>
       <input
         type="text"
         inputMode="numeric"
@@ -197,7 +199,7 @@ export default function AccountStep({ next, nextScreen, backRef, focusFirst }: S
         value={code}
         onChange={(e) => setCode(e.target.value)}
         placeholder="• • • • • •"
-        data-vk-label="Le code à 6 chiffres"
+        data-vk-label={t('Le code à 6 chiffres')}
         data-vk-submit
         data-autofocus
       />
@@ -206,23 +208,23 @@ export default function AccountStep({ next, nextScreen, backRef, focusFirst }: S
   const errorLine = error && <p className="fr-error">{error}</p>
 
   let left: ReactElement
-  let card: ReactElement | null = <ProfileCard name={view === 'pseudo' || view === 'rescue' ? pseudo : undefined} sub={email || 'Bientôt à toi'} />
+  let card: ReactElement | null = <ProfileCard name={view === 'pseudo' || view === 'rescue' ? pseudo : undefined} sub={email || t('Bientôt à toi')} />
 
   switch (view) {
     case 'signup':
       left = (
-        <form className="fr-form" onSubmit={submit(() => samePasswords() && void send({ kind: 'signup', email, password, pseudo: pseudo.trim().length >= 2 ? pseudo : 'Joueur' }, () => {
+        <form className="fr-form" onSubmit={submit(() => samePasswords() && void send({ kind: 'signup', email, password, pseudo: pseudo.trim().length >= 2 ? pseudo : t('Joueur') }, () => {
           setCode('')
           go('code')
         }))}>
-          <h1 className="fr-title">Créer ton compte</h1>
-          <p className="fr-text">Ton e-mail sert seulement à te reconnecter et à retrouver ton compte sur un autre PC.</p>
+          <h1 className="fr-title">{t('Créer ton compte')}</h1>
+          <p className="fr-text">{t('Ton e-mail sert seulement à te reconnecter et à retrouver ton compte sur un autre PC.')}</p>
           {emailField}
-          {passwordField('Mot de passe', password, setPassword, false)}
-          {passwordField('Le même, encore une fois', password2, setPassword2, true)}
-          <p className="fr-note">Ton mot de passe ne quitte jamais ce PC : même nous, on ne le connaît pas.</p>
+          {passwordField(t('Mot de passe'), password, setPassword, false)}
+          {passwordField(t('Le même, encore une fois'), password2, setPassword2, true)}
+          <p className="fr-note">{t('Ton mot de passe ne quitte jamais ce PC : même nous, on ne le connaît pas.')}</p>
           {errorLine}
-          <div className="fr-actions">{primary('Continuer')}</div>
+          <div className="fr-actions">{primary(t('Continuer'))}</div>
         </form>
       )
       break
@@ -236,18 +238,19 @@ export default function AccountStep({ next, nextScreen, backRef, focusFirst }: S
           setRescueCode(r.rescueCode ?? '')
           go('pseudo')
         }))}>
-          <h1 className="fr-title">Vérifie tes mails</h1>
+          <h1 className="fr-title">{t('Vérifie tes mails')}</h1>
           <p className="fr-text">
-            On vient d’envoyer un code à 6 chiffres à <strong>{reply?.email ?? email}</strong>. Regarde aussi dans les
-            indésirables : il marche 10 minutes.
+            {rich('On vient d’envoyer un code à 6 chiffres à {email}. Regarde aussi dans les indésirables : il marche 10 minutes.', {
+              email: <strong>{reply?.email ?? email}</strong>
+            })}
           </p>
           {codeField}
-          {view === 'code' && <p className="fr-note">Si cette adresse a déjà un compte, le mail te le dit : reviens en arrière et retrouve-le.</p>}
+          {view === 'code' && <p className="fr-note">{t('Si cette adresse a déjà un compte, le mail te le dit : reviens en arrière et retrouve-le.')}</p>}
           {errorLine}
           <div className="fr-actions">
-            {primary('Valider')}
+            {primary(t('Valider'))}
             <button type="button" className="fr-btn" onClick={() => void send({ kind: 'resend-code' }, () => setError(''))}>
-              Renvoyer le code
+              {t('Renvoyer le code')}
             </button>
           </div>
         </form>
@@ -258,66 +261,65 @@ export default function AccountStep({ next, nextScreen, backRef, focusFirst }: S
       left = (
         <form className="fr-form" onSubmit={submit(() => {
           const clean = pseudo.trim()
-          if (clean.length < 2) return setError('Ton pseudo doit faire au moins 2 caractères.')
+          if (clean.length < 2) return setError(t('Ton pseudo doit faire au moins 2 caractères.'))
           void window.api.setMyName(clean).then(() => go('rescue'))
         })}>
-          <h1 className="fr-title">Comment on t’appelle ?</h1>
-          <p className="fr-text">C’est le nom que verront tes amis. Tu pourras le changer quand tu veux.</p>
+          <h1 className="fr-title">{t('Comment on t’appelle ?')}</h1>
+          <p className="fr-text">{t('C’est le nom que verront tes amis. Tu pourras le changer quand tu veux.')}</p>
           <label className="fr-field">
-            <span className="fr-label">Ton pseudo</span>
-            <input type="text" value={pseudo} onChange={(e) => setPseudo(e.target.value)} maxLength={24} data-vk-label="Ton pseudo" data-vk-submit data-autofocus />
+            <span className="fr-label">{t('Ton pseudo')}</span>
+            <input type="text" value={pseudo} onChange={(e) => setPseudo(e.target.value)} maxLength={24} data-vk-label={t('Ton pseudo')} data-vk-submit data-autofocus />
           </label>
           {errorLine}
-          <div className="fr-actions">{primary('Continuer')}</div>
+          <div className="fr-actions">{primary(t('Continuer'))}</div>
         </form>
       )
-      card = <ProfileCard name={pseudo} sub="Sur Gamer Room depuis aujourd’hui" />
+      card = <ProfileCard name={pseudo} sub={t('Sur Gamer Room depuis aujourd’hui')} />
       break
 
     case 'rescue':
       left = (
         <div className="fr-form">
-          <h1 className="fr-title">Ton code de secours</h1>
+          <h1 className="fr-title">{t('Ton code de secours')}</h1>
           <p className="fr-text">
-            La 2e clé de ton compte : si tu oublies ton mot de passe, il te rend tes amis. Personne d’autre ne l’a, même
-            pas nous, et il ne sera plus jamais affiché.
+            {t('La 2e clé de ton compte : si tu oublies ton mot de passe, il te rend tes amis. Personne d’autre ne l’a, même pas nous, et il ne sera plus jamais affiché.')}
           </p>
           <div className="fr-rescue" aria-label={rescueCode}>
             {rescueCode.split('-').map((group, i) => (
               <span key={i}>{group}</span>
             ))}
           </div>
-          <p className="fr-note fr-note-lock">Note-le sur papier ou dans ton gestionnaire de mots de passe, et garde-le comme un mot de passe.</p>
+          <p className="fr-note fr-note-lock">{t('Note-le sur papier ou dans ton gestionnaire de mots de passe, et garde-le comme un mot de passe.')}</p>
           <div className="fr-actions">
             <button type="button" className="fr-btn fr-btn-main" onClick={next} data-autofocus>
-              Je l’ai noté
+              {t('Je l’ai noté')}
             </button>
             <button
               type="button"
               className="fr-btn"
-              onClick={() => void navigator.clipboard.writeText(rescueCode).then(() => setCopied(true), () => setError("Impossible de le copier : recopie-le à la main."))}
+              onClick={() => void navigator.clipboard.writeText(rescueCode).then(() => setCopied(true), () => setError(t('Impossible de le copier : recopie-le à la main.')))}
             >
-              {copied ? 'Copié' : 'Le copier'}
+              {copied ? t('Copié') : t('Le copier')}
             </button>
           </div>
           {errorLine}
         </div>
       )
-      card = <ProfileCard name={pseudo} sub="Sur Gamer Room depuis aujourd’hui" badge="Protégé par ton code de secours" />
+      card = <ProfileCard name={pseudo} sub={t('Sur Gamer Room depuis aujourd’hui')} badge={t('Protégé par ton code de secours')} />
       break
 
     case 'login':
       left = (
         <form className="fr-form" onSubmit={submit(() => void send({ kind: 'login', email, password }, afterSignIn))}>
-          <h1 className="fr-title">Retrouver ton compte</h1>
-          <p className="fr-text">Ton identité pour les amis et ta liste d’amis reviennent sur ce PC.</p>
+          <h1 className="fr-title">{t('Retrouver ton compte')}</h1>
+          <p className="fr-text">{t('Ton identité pour les amis et ta liste d’amis reviennent sur ce PC.')}</p>
           {emailField}
-          {passwordField('Mot de passe', password, setPassword, true)}
+          {passwordField(t('Mot de passe'), password, setPassword, true)}
           {errorLine}
           <div className="fr-actions">
-            {primary('Me connecter')}
+            {primary(t('Me connecter'))}
             <button type="button" className="fr-btn" onClick={() => go('forgot')}>
-              Mot de passe oublié
+              {t('Mot de passe oublié')}
             </button>
           </div>
         </form>
@@ -330,11 +332,11 @@ export default function AccountStep({ next, nextScreen, backRef, focusFirst }: S
           setCode('')
           go('forgot-code')
         }))}>
-          <h1 className="fr-title">Mot de passe oublié</h1>
-          <p className="fr-text">Un code à 6 chiffres va partir à ton adresse e-mail.</p>
+          <h1 className="fr-title">{t('Mot de passe oublié')}</h1>
+          <p className="fr-text">{t('Un code à 6 chiffres va partir à ton adresse e-mail.')}</p>
           {emailField}
           {errorLine}
-          <div className="fr-actions">{primary('Envoyer le code')}</div>
+          <div className="fr-actions">{primary(t('Envoyer le code'))}</div>
         </form>
       )
       break
@@ -342,20 +344,20 @@ export default function AccountStep({ next, nextScreen, backRef, focusFirst }: S
     case 'new-password':
       left = (
         <form className="fr-form" onSubmit={submit(() => samePasswords() && void send({ kind: 'forgot-finish', password, rescueCode: rescueInput }, afterSignIn))}>
-          <h1 className="fr-title">Nouveau mot de passe</h1>
-          {passwordField('Mot de passe', password, setPassword, false, true)}
-          {passwordField('Le même, encore une fois', password2, setPassword2, false)}
+          <h1 className="fr-title">{t('Nouveau mot de passe')}</h1>
+          {passwordField(t('Mot de passe'), password, setPassword, false, true)}
+          {passwordField(t('Le même, encore une fois'), password2, setPassword2, false)}
           <label className="fr-field">
-            <span className="fr-label">Ton code de secours (facultatif)</span>
-            <input type="text" autoComplete="off" value={rescueInput} onChange={(e) => setRescueInput(e.target.value)} placeholder="XXXX-XXXX-XXXX-XXXX-XXXX" data-vk-label="Ton code de secours" data-vk-submit />
+            <span className="fr-label">{t('Ton code de secours (facultatif)')}</span>
+            <input type="text" autoComplete="off" value={rescueInput} onChange={(e) => setRescueInput(e.target.value)} placeholder="XXXX-XXXX-XXXX-XXXX-XXXX" data-vk-label={t('Ton code de secours')} data-vk-submit />
           </label>
           <p className="fr-note">
             {reply?.sameIdentity
-              ? 'Ce PC a déjà ton identité pour les amis : même sans code de secours, rien n’est perdu.'
-              : 'Sans ton code de secours, les amis gardés dans ton compte sont perdus : ton compte repartira avec ce PC.'}
+              ? t('Ce PC a déjà ton identité pour les amis : même sans code de secours, rien n’est perdu.')
+              : t('Sans ton code de secours, les amis gardés dans ton compte sont perdus : ton compte repartira avec ce PC.')}
           </p>
           {errorLine}
-          <div className="fr-actions">{primary('Continuer')}</div>
+          <div className="fr-actions">{primary(t('Continuer'))}</div>
         </form>
       )
       break
@@ -363,18 +365,17 @@ export default function AccountStep({ next, nextScreen, backRef, focusFirst }: S
     case 'replace':
       left = (
         <div className="fr-form">
-          <h1 className="fr-title">Un autre profil</h1>
+          <h1 className="fr-title">{t('Un autre profil')}</h1>
           <p className="fr-text">
-            Ton compte a une autre identité pour les amis que ce PC. La prendre remplace celle de ce PC (une copie est
-            gardée), puis Gamer Room redémarre.
+            {t('Ton compte a une autre identité pour les amis que ce PC. La prendre remplace celle de ce PC (une copie est gardée), puis Gamer Room redémarre.')}
           </p>
           {errorLine}
           <div className="fr-actions">
             <button type="button" className="fr-btn fr-btn-main" onClick={() => void send({ kind: 'replace', accept: true }, afterSignIn)} data-autofocus>
-              {busy ? '…' : 'Prendre celle du compte'}
+              {busy ? '…' : t('Prendre celle du compte')}
             </button>
             <button type="button" className="fr-btn" onClick={() => void send({ kind: 'replace', accept: false }, () => go('choice'))}>
-              Ne pas me connecter
+              {t('Ne pas me connecter')}
             </button>
           </div>
         </div>
@@ -384,8 +385,8 @@ export default function AccountStep({ next, nextScreen, backRef, focusFirst }: S
     case 'restart':
       left = (
         <div className="fr-form">
-          <h1 className="fr-title">Te revoilà !</h1>
-          <p className="fr-text">Ton identité et tes amis arrivent sur ce PC : Gamer Room redémarre, et on continue juste après.</p>
+          <h1 className="fr-title">{t('Te revoilà !')}</h1>
+          <p className="fr-text">{t('Ton identité et tes amis arrivent sur ce PC : Gamer Room redémarre, et on continue juste après.')}</p>
         </div>
       )
       card = <ProfileCard name={status.state === 'signed-in' ? status.pseudo : undefined} sub={email} />
@@ -394,11 +395,11 @@ export default function AccountStep({ next, nextScreen, backRef, focusFirst }: S
     case 'signed-in':
       left = (
         <div className="fr-form">
-          <h1 className="fr-title">Te revoilà{status.state === 'signed-in' ? `, ${status.pseudo}` : ''} !</h1>
-          <p className="fr-text">Ce PC est connecté à ton compte : ton identité et tes amis sont là.</p>
+          <h1 className="fr-title">{status.state === 'signed-in' ? t('Te revoilà, {pseudo} !', { pseudo: status.pseudo }) : t('Te revoilà !')}</h1>
+          <p className="fr-text">{t('Ce PC est connecté à ton compte : ton identité et tes amis sont là.')}</p>
           <div className="fr-actions">
             <button type="button" className="fr-btn fr-btn-main" onClick={next} data-autofocus>
-              Continuer
+              {t('Continuer')}
             </button>
           </div>
         </div>
@@ -411,26 +412,26 @@ export default function AccountStep({ next, nextScreen, backRef, focusFirst }: S
       card = null
       left = (
         <div className="fr-choice">
-          <h1 className="fr-title fr-center">Bienvenue sur Gamer Room</h1>
-          <p className="fr-text fr-center">Ton compte garde ton identité pour les amis et ta liste d’amis. Il est facultatif : Gamer Room marche sans.</p>
+          <h1 className="fr-title fr-center">{t('Bienvenue sur Gamer Room')}</h1>
+          <p className="fr-text fr-center">{t('Ton compte garde ton identité pour les amis et ta liste d’amis. Il est facultatif : Gamer Room marche sans.')}</p>
           <div className="fr-cards">
             <button type="button" className="fr-card" onClick={() => go('signup')} data-autofocus>
               <span className="fr-card-icon is-main">{PLUS}</span>
-              <span className="fr-card-title">Créer mon compte</span>
-              <span className="fr-card-sub">Je suis nouveau sur Gamer Room</span>
+              <span className="fr-card-title">{t('Créer mon compte')}</span>
+              <span className="fr-card-sub">{t('Je suis nouveau sur Gamer Room')}</span>
             </button>
             <button type="button" className="fr-card" onClick={() => go('login')}>
               <span className="fr-card-icon">{KEY}</span>
-              <span className="fr-card-title">J’ai déjà un compte</span>
-              <span className="fr-card-sub">Le retrouver avec mon e-mail</span>
+              <span className="fr-card-title">{t('J’ai déjà un compte')}</span>
+              <span className="fr-card-sub">{t('Le retrouver avec mon e-mail')}</span>
             </button>
           </div>
           <div className="fr-actions fr-center">
             <button type="button" className="fr-btn" onClick={next}>
-              Plus tard
+              {t('Plus tard')}
             </button>
           </div>
-          <p className="fr-note fr-center">Plus tard : tu pourras le créer dans Paramètres › Comptes.</p>
+          <p className="fr-note fr-center">{t('Plus tard : tu pourras le créer dans Paramètres › Comptes.')}</p>
         </div>
       )
   }

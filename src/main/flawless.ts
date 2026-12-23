@@ -22,6 +22,7 @@ import { execFileSync } from 'node:child_process'
 import { closeSync, existsSync, openSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import type { FwsGameInfo, FwsModule, FwsStatus, Game } from '@shared/types'
+import { compareNames, t } from '@shared/i18n'
 import * as wm from './windowManager'
 import { getSettings } from './settings'
 import { samePath } from './launchLearning'
@@ -174,7 +175,7 @@ export function listModules(fwsFolder: string): FwsModule[] {
       })
     }
   }
-  return modules.sort((a, b) => a.name.localeCompare(b.name, 'fr'))
+  return modules.sort((a, b) => compareNames(a.name, b.name))
 }
 
 // ----------------------------------------------------------------------------
@@ -435,21 +436,21 @@ export async function prepareForGame(game: Game, onStart: (m: FwsModule) => void
 
     // Autorisation administrateur : demandée une seule fois (ou si FWS a été déplacé)
     if (!(await isAuthorized(folder)) && !(await authorize())) {
-      return 'Flawless Widescreen : autorisation refusée, jeu lancé sans correctif'
+      return t('Flawless Widescreen : autorisation refusée, jeu lancé sans correctif')
     }
 
     // FWS déjà ouvert : on le ferme, il doit redémarrer pour lire la case cochée
     if (fwsPid() !== null) {
       await runTask(TASK_CLOSE)
       if (!(await waitUntil(() => fwsPid() === null, CLOSE_TIMEOUT, cancelled))) {
-        return cancelled() ? null : "Flawless Widescreen n'a pas pu être redémarré : jeu lancé sans correctif"
+        return cancelled() ? null : t("Flawless Widescreen n'a pas pu être redémarré : jeu lancé sans correctif")
       }
     }
 
     checkFixEnabled(folder, m)
     openModuleTab(folder, m)
 
-    if (!(await runTask(TASK_LAUNCH))) return "Flawless Widescreen n'a pas pu être lancé : jeu lancé sans correctif"
+    if (!(await runTask(TASK_LAUNCH))) return t("Flawless Widescreen n'a pas pu être lancé : jeu lancé sans correctif")
     const windowShown = await waitUntil(
       () => {
         const pid = fwsPid()
@@ -464,6 +465,6 @@ export async function prepareForGame(game: Game, onStart: (m: FwsModule) => void
     return null
   } catch (error) {
     console.error('[flawless] Erreur', error)
-    return 'Flawless Widescreen : erreur, jeu lancé sans correctif'
+    return t('Flawless Widescreen : erreur, jeu lancé sans correctif')
   }
 }

@@ -8,11 +8,13 @@
 // case de plus au bout : « Tous les jeux ».
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Game, InstallProgress, MediaApp, NewsArticle, NewsGame, RunningState, SgdbGame, Settings, ShopGame } from '@shared/types'
+import { t, tn } from '@shared/i18n'
 import { formatPlaytime, formatSize, totalPlaytimeSeconds } from '@shared/playtime'
 import { DEFAULT_SCROLL_SETTINGS, type ScrollSettings } from '@shared/scroll'
 import { LAUNCH_TIMELINE, RESUME_TIMELINE } from '@shared/launchTimeline'
 import { groupDuplicates } from '@shared/duplicates'
 import { DEFAULT_LIBRARIES, visibleLibraries } from '@shared/libraries'
+import { useLanguage } from './i18n/language'
 import GameEditor from './components/GameEditor'
 import CoverPicker from './components/CoverPicker'
 import SettingsPanel, { type SettingsTab } from './components/SettingsPanel'
@@ -45,7 +47,7 @@ import { cleanError, countColumns, COVER_SEARCHES_AT_ONCE, forEachFewAtATime } f
 import { playTick } from './sound'
 import ConsoleBackground from './home/ConsoleBackground'
 import LaunchBlack, { useLaunchSteps, type LaunchKind } from './components/LaunchBlack'
-import { applyPalette } from './theme/theme'
+import { applyColors } from './theme/theme'
 import { applyLook, lookOf, useLook } from './theme/look'
 import Home from './home/Home'
 import HomeBackdrop from './home/HomeBackdrop'
@@ -80,12 +82,12 @@ import {
  * On compte en jours "calendaires" (minuit à minuit), pas en tranches de 24 h.
  */
 function formatLastPlayed(lastPlayedAt: string | null): string {
-  if (!lastPlayedAt) return 'Jamais joué'
+  if (!lastPlayedAt) return t('Jamais joué')
   const startOfDay = (date: Date): number => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime()
   const days = Math.round((startOfDay(new Date()) - startOfDay(new Date(lastPlayedAt))) / 86_400_000)
-  if (days <= 0) return "Joué aujourd'hui"
-  if (days === 1) return 'Joué hier'
-  return `Joué il y a ${days} jours`
+  if (days <= 0) return t("Joué aujourd'hui")
+  if (days === 1) return t('Joué hier')
+  return tn(days, 'Joué il y a {n} jour', 'Joué il y a {n} jours')
 }
 
 /**
@@ -96,13 +98,13 @@ function formatLastPlayed(lastPlayedAt: string | null): string {
 function formatGameStats(game: Game, installPercent: number | undefined): string {
   const parts: string[] = []
   const playtime = formatPlaytime(totalPlaytimeSeconds(game))
-  if (playtime) parts.push(`${playtime} de jeu`)
+  if (playtime) parts.push(t('{playtime} de jeu', { playtime }))
   // Temps de départ saisi à la main mais jamais lancé : pas de "Jamais joué" à côté
   if (game.lastPlayedAt || !playtime) parts.push(formatLastPlayed(game.lastPlayedAt))
   const size = formatSize(game.sizeBytes)
   if (game.installed === false) {
-    if (installPercent !== undefined) parts.push(`Installation… ${installPercent} %`)
-    else parts.push(size ? `⬇ Non installé · ≈ ${size}` : '⬇ Non installé')
+    if (installPercent !== undefined) parts.push(t('Installation… {installPercent} %', { installPercent }))
+    else parts.push(size ? t('⬇ Non installé · ≈ {size}', { size }) : t('⬇ Non installé'))
   } else if (size) {
     parts.push(size)
   }
@@ -114,8 +116,8 @@ function formatGameStats(game: Game, installPercent: number | undefined): string
  * Steam (un clic ouvre alors la page des téléchargements de Steam).
  */
 function playButtonLabel(game: Game, installPercent: number | undefined): string {
-  if (game.installed !== false) return 'Jouer'
-  return installPercent !== undefined ? `Installation… ${installPercent} %` : 'Installer'
+  if (game.installed !== false) return t('Jouer')
+  return installPercent !== undefined ? t('Installation… {installPercent} %', { installPercent }) : t('Installer')
 }
 
 /** Temps laissé à l'accueil pour charger ses jaquettes, sous l'écran de lancement (ms après le chargement des jeux). */
@@ -275,7 +277,7 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
     setScroll(settings)
     setLook({ backgroundMotion: settings.backgroundMotion, homeAmbience: settings.homeAmbience })
     setLibraryIds(settings.libraries)
-    applyPalette(settings.palette)
+    applyColors(settings)
     // (le fond de la DA : appliqué ici ET retenu pour le rideau, voir theme/look.ts)
     if (settings.homeStyle === variant) applyLook(lookOf(settings))
   }
@@ -459,7 +461,7 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
         const game = await window.api.addGame(path)
         setGames((list) => [...list, game])
         setSelectId(game.id) // on choisit le nouveau jeu
-        showToast(`${game.name} ajouté`)
+        showToast(t('{name} ajouté', { name: game.name }))
         await findCover(game)
       } catch (e) {
         showToast(cleanError(e), true)
@@ -482,7 +484,7 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
         if (askIfUnsure) setModal({ kind: 'cover', gameId: game.id, results: result.results })
         break
       case 'no-key':
-        showToast('Astuce : ajoute ta clé SteamGridDB dans les Paramètres pour avoir les jaquettes.')
+        showToast(t('Astuce : ajoute ta clé SteamGridDB dans les Paramètres pour avoir les jaquettes.'))
         break
       case 'error':
         showToast(result.message, true)
@@ -502,7 +504,7 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
     setModal(null)
     if (added.length === 0) return
     setGames((list) => [...list, ...added])
-    showToast(`${added.length} jeu${added.length > 1 ? 'x' : ''} ajouté${added.length > 1 ? 's' : ''}`)
+    showToast(tn(added.length, '{n} jeu ajouté', '{n} jeux ajoutés'))
     // (plusieurs à la fois : une par une, une grosse bibliothèque attendait ses jaquettes de longues minutes)
     await forEachFewAtATime(added, COVER_SEARCHES_AT_ONCE, (game) => findCover(game, added.length === 1))
   }
@@ -513,8 +515,8 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
   /** Ouvre une appli de musique / vocal (comme dans la fenêtre Musique et vocal). */
   const openMediaApp = (app: MediaApp): void => {
     void window.api.openMediaApp(app.id).then((result) => {
-      if (!result) showToast(`Impossible d'ouvrir ${app.name}.`)
-      else if (result === 'store') showToast(`${app.name} n'est pas installé : voici sa page du Microsoft Store.`)
+      if (!result) showToast(t("Impossible d'ouvrir {name}.", { name: app.name }))
+      else if (result === 'store') showToast(t("{name} n'est pas installé : voici sa page du Microsoft Store.", { name: app.name }))
     })
   }
 
@@ -522,7 +524,7 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
   const pickFromSearch = (game: Game): void => {
     setModal(null)
     setDetailsOpen(false)
-    if (!goToGame(game.id)) showToast(`« ${game.name} » n'est dans aucune des bibliothèques affichées.`)
+    if (!goToGame(game.id)) showToast(t("« {name} » n'est dans aucune des bibliothèques affichées.", { name: game.name }))
   }
 
   // --- Les sections de l'accueil (home/sections.ts) ---
@@ -548,9 +550,10 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
     resumeGame: resumeFromHub,
     killGame: () => window.api.killGame()
   }
+  const lang = useLanguage()
   const librarySummaries = useMemo(
-    () => libraries.map(({ def, content }) => ({ label: def.label, count: content.visible.length })),
-    [libraries]
+    () => libraries.map(({ def, content }) => ({ id: def.id, label: def.label, count: content.visible.length })),
+    [libraries, lang]
   )
   // DA Pop : pas de sections, une barre d'icônes (une seule ligne, voir pop/dockItems.ts). Les sections ne sont
   // alors jamais remplies (pas de Nouveautés demandées à Internet pour rien).
@@ -1077,83 +1080,83 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
    * Chaque ligne a sa version manette (`pad`) et clavier / souris (`keys`) ; la légende ne montre que l'une des deux.
    */
   const hubHints = (): ControlHint[] => {
-    const close: ControlHint = { pad: 'face-right', keys: ['Échap'], label: 'Retour' }
+    const close: ControlHint = { pad: 'face-right', keys: [t('Échap')], label: t('Retour') }
     if (detailsOpen && !fullDetails) {
       // Comme la vidéo d'exemple : Options de lancement · Fermer · Sélectionner
       return [
-        { pad: 'face-left', keys: ['C'], label: 'Options de lancement' },
-        { ...close, label: 'Fermer' },
-        { pad: 'face-down', keys: ['Entrée'], label: 'Sélectionner' }
+        { pad: 'face-left', keys: ['C'], label: t('Options de lancement') },
+        { ...close, label: t('Fermer') },
+        { pad: 'face-down', keys: [t('Entrée')], label: t('Sélectionner') }
       ]
     }
     if (detailsOpen) {
       return [
-        { pad: 'dpad', keys: ['↑↓←→'], label: 'Parcourir' },
-        { pad: 'face-down', keys: ['Entrée'], label: 'Valider' },
-        { ...close, label: 'Fermer' }
+        { pad: 'dpad', keys: ['↑↓←→'], label: t('Parcourir') },
+        { pad: 'face-down', keys: [t('Entrée')], label: t('Valider') },
+        { ...close, label: t('Fermer') }
       ]
     }
     const play: ControlHint | null = selectedGame
       ? {
           pad: 'menu',
-          label: isPlaying(selectedGame) ? 'Reprendre' : playButtonLabel(selectedGame, installProgress[selectedGame.id])
+          label: isPlaying(selectedGame) ? t('Reprendre') : playButtonLabel(selectedGame, installProgress[selectedGame.id])
         }
       : null
     if (view === 'library') {
       if (pageZone === 'toolbar') {
         return [
-          { pad: 'dpad-h', keys: ['←→'], label: 'Choisir' },
-          { pad: 'face-down', keys: ['Entrée'], label: 'Changer' },
-          { pad: 'dpad-down', keys: ['↓'], label: 'Jeux' },
+          { pad: 'dpad-h', keys: ['←→'], label: t('Choisir') },
+          { pad: 'face-down', keys: [t('Entrée')], label: t('Changer') },
+          { pad: 'dpad-down', keys: ['↓'], label: t('Jeux') },
           close
         ]
       }
       return [
         play,
-        { pad: 'stick-left-click', keys: ['Ctrl+F'], label: 'Rechercher' },
-        { pad: 'lb-rb', keys: ['Tab'], label: 'Bibliothèques' },
+        { pad: 'stick-left-click', keys: [t('Ctrl+F')], label: t('Rechercher') },
+        { pad: 'lb-rb', keys: [t('Tab')], label: t('Bibliothèques') },
         close,
-        { pad: 'face-down', keys: ['Entrée'], label: 'Sélectionner' }
+        { pad: 'face-down', keys: [t('Entrée')], label: t('Sélectionner') }
       ].filter((hint): hint is ControlHint => !!hint)
     }
     // (DA Pop : pas de sections sous la rangée, mais une barre d'icônes : on l'appelle « Menu »)
-    const below = variant === 'pop' ? 'Menu' : 'Sections'
+    const below = variant === 'pop' ? t('Menu') : t('Sections')
     if (zone === 'top') {
       return [
-        { pad: 'dpad-h', keys: ['←→'], label: 'Choisir' },
-        { pad: 'dpad-down', keys: ['↓'], label: 'Jeux récents' },
-        { pad: 'face-down', keys: ['Entrée'], label: 'Sélectionner' }
+        { pad: 'dpad-h', keys: ['←→'], label: t('Choisir') },
+        { pad: 'dpad-down', keys: ['↓'], label: t('Jeux récents') },
+        { pad: 'face-down', keys: [t('Entrée')], label: t('Sélectionner') }
       ]
     }
     if (zone === 'actions') {
       return [
-        { pad: 'dpad-up', keys: ['↑'], label: 'Jeux récents' },
+        { pad: 'dpad-up', keys: ['↑'], label: t('Jeux récents') },
         { pad: 'dpad-down', keys: ['↓'], label: below },
-        { pad: 'face-down', keys: ['Entrée'], label: actionIndex === 0 ? (play?.label ?? 'Jouer') : 'Fiche du jeu' }
+        { pad: 'face-down', keys: [t('Entrée')], label: actionIndex === 0 ? (play?.label ?? t('Jouer')) : t('Fiche du jeu') }
       ]
     }
     if (zone === 'sections') {
       const hints: (ControlHint | false)[] = [
-        variant !== 'pop' && { pad: 'lb-rb', keys: ['Tab'], label: 'Sections' },
-        { pad: 'dpad-up', keys: ['↑'], label: 'Jeux récents' },
-        { pad: 'face-down', keys: ['Entrée'], label: 'Sélectionner' }
+        variant !== 'pop' && { pad: 'lb-rb', keys: [t('Tab')], label: t('Sections') },
+        { pad: 'dpad-up', keys: ['↑'], label: t('Jeux récents') },
+        { pad: 'face-down', keys: [t('Entrée')], label: t('Sélectionner') }
       ]
       return hints.filter((hint): hint is ControlHint => !!hint)
     }
     if (!selectedGame) {
       const hints: (ControlHint | false)[] = [
-        onAllGamesSlot && { pad: 'face-down', keys: ['Entrée'], label: 'Tous les jeux' },
+        onAllGamesSlot && { pad: 'face-down', keys: [t('Entrée')], label: t('Tous les jeux') },
         { pad: 'dpad-down', keys: ['↓'], label: below }
       ]
       return hints.filter((hint): hint is ControlHint => !!hint)
     }
     return [
       play,
-      { pad: 'stick-left-click', keys: ['Ctrl+F'], label: 'Rechercher' },
+      { pad: 'stick-left-click', keys: [t('Ctrl+F')], label: t('Rechercher') },
       playingNow
-        ? { ...close, label: 'Retour au jeu' }
-        : { pad: 'dpad-down', keys: ['↓'], label: variant === 'cinema' ? 'Jouer' : below },
-      { pad: 'face-down', keys: ['Entrée'], label: 'Sélectionner' }
+        ? { ...close, label: t('Retour au jeu') }
+        : { pad: 'dpad-down', keys: ['↓'], label: variant === 'cinema' ? t('Jouer') : below },
+      { pad: 'face-down', keys: [t('Entrée')], label: t('Sélectionner') }
     ].filter((hint): hint is ControlHint => !!hint)
   }
 
@@ -1325,7 +1328,7 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
           playLabel={
             selectedGame
               ? isPlaying(selectedGame)
-                ? 'Reprendre'
+                ? t('Reprendre')
                 : playButtonLabel(selectedGame, installProgress[selectedGame.id])
               : ''
           }
@@ -1372,7 +1375,7 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
         <GameCard
           game={selectedGame}
           playLabel={
-            isPlaying(selectedGame) ? 'Reprendre' : playButtonLabel(selectedGame, installProgress[selectedGame.id])
+            isPlaying(selectedGame) ? t('Reprendre') : playButtonLabel(selectedGame, installProgress[selectedGame.id])
           }
           navRef={detailsNavRef}
           onClose={() => setDetailsOpen(false)}
@@ -1408,7 +1411,7 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
 
       {shownPanel && <LauncherPanel state={shownPanel.state} closing={shownPanel.closing} />}
 
-      {dragging && <div className="drop-overlay">Dépose ton .exe ou raccourci ici</div>}
+      {dragging && <div className="drop-overlay">{t('Dépose ton .exe ou raccourci ici')}</div>}
 
       {toast && <div className={`toast${toast.error ? ' toast-error' : ''}`}>{toast.text}</div>}
 
@@ -1460,7 +1463,7 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
         <AudioPicker
           ref={modalRef}
           onClose={() => setModal(null)}
-          onChanged={(device) => showToast(`Le son sort maintenant par : ${device.name}`)}
+          onChanged={(device) => showToast(t('Le son sort maintenant par : {name}', { name: device.name }))}
         />
       )}
       {modal?.kind === 'pc' && <PcImport ref={modalRef} onClose={() => setModal(null)} onAdded={onImported} />}
@@ -1488,7 +1491,7 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
           onGoToGame={(gameId) => {
             setModal(null)
             setDetailsOpen(false)
-            if (!goToGame(gameId)) showToast(`Ce jeu n'est dans aucune des bibliothèques affichées.`)
+            if (!goToGame(gameId)) showToast(t("Ce jeu n'est dans aucune des bibliothèques affichées."))
           }}
           />
         )}
@@ -1526,7 +1529,7 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
             const removed = new Set(ids)
             setGames((list) => list.filter((g) => !removed.has(g.id)))
             setModal(null)
-            showToast(`${ids.length} jeu${ids.length > 1 ? 'x' : ''} retiré${ids.length > 1 ? 's' : ''} de Gamer Room`)
+            showToast(tn(ids.length, '{n} jeu retiré de Gamer Room', '{n} jeux retirés de Gamer Room'))
           }}
         />
       )}

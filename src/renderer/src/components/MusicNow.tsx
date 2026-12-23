@@ -9,6 +9,7 @@
 // Les dessins des boutons : musicIcons.tsx.
 import { useEffect, useState, type ReactElement } from 'react'
 import type { NowPlaying, MusicPlaylist } from '@shared/types'
+import { t } from '@shared/i18n'
 import MusicVolumeSlider from './MusicVolumeSlider'
 import { NextIcon, PauseIcon, PlayIcon, PreviousIcon, ShuffleIcon } from './musicIcons'
 import { formatTime, type MusicView } from './useSpotify'
@@ -149,7 +150,7 @@ export function WebPlayerButtons({ onOpenWeb }: { onOpenWeb: (id: 'spotify' | 'a
         </span>
         <span className="music-connect-text">
           <b>Spotify</b>
-          <small>ton compte, sur son site</small>
+          <small>{t('ton compte, sur son site')}</small>
         </span>
       </button>
       <button className="btn music-connect" onClick={() => onOpenWeb('applemusic')}>
@@ -158,7 +159,7 @@ export function WebPlayerButtons({ onOpenWeb }: { onOpenWeb: (id: 'spotify' | 'a
         </span>
         <span className="music-connect-text">
           <b>Apple Music</b>
-          <small>ton compte, sur son site</small>
+          <small>{t('ton compte, sur son site')}</small>
         </span>
       </button>
     </div>
@@ -176,13 +177,13 @@ export default function MusicNow({ track, music, controls, onPlay, onShowLists, 
           <TrackArt track={track} />
         </span>
         <span className="music-text">
-          <b className="music-title">{track?.title ?? 'Rien ne joue'}</b>
-          <span className="music-artist">{track ? track.artist : 'Cherche une musique en haut, ou lance une playlist.'}</span>
+          <b className="music-title">{track?.title ?? t('Rien ne joue')}</b>
+          <span className="music-artist">{track ? track.artist : t('Cherche une musique en haut, ou lance une playlist.')}</span>
           {track?.from && (
             <small className="music-from">
               {track.controlled ? '♫ ' : ''}
               {track.from}
-              {!track.controlled && ' · contrôle simple'}
+              {!track.controlled && ` · ${t('contrôle simple')}`}
             </small>
           )}
         </span>
@@ -197,27 +198,27 @@ export default function MusicNow({ track, music, controls, onPlay, onShowLists, 
           <button
             className={`btn btn-ghost music-ctl music-shuffle${track.shuffle ? ' on' : ''}`}
             onClick={controls.shuffle}
-            aria-label="Aléatoire"
+            aria-label={t('Aléatoire')}
             aria-pressed={track.shuffle}
-            title={track.shuffle ? 'Aléatoire : activé' : 'Aléatoire : désactivé'}
+            title={track.shuffle ? t('Aléatoire : activé') : t('Aléatoire : désactivé')}
           >
             <ShuffleIcon />
           </button>
         ) : (
           <span className="music-shuffle-space" aria-hidden="true" />
         )}
-        <button className="btn btn-ghost music-ctl" onClick={controls.previous} aria-label="Morceau précédent" title="Morceau précédent">
+        <button className="btn btn-ghost music-ctl" onClick={controls.previous} aria-label={t('Morceau précédent')} title={t('Morceau précédent')}>
           <PreviousIcon size={24} />
         </button>
         <button
           className="btn media-play music-play"
           onClick={controls.playPause}
-          aria-label={track?.playing ? 'Pause' : 'Lecture'}
-          title={track?.playing ? 'Pause' : 'Lecture'}
+          aria-label={track?.playing ? t('Pause') : t('Lecture')}
+          title={track?.playing ? t('Pause') : t('Lecture')}
         >
           {track?.playing ? <PauseIcon size={28} /> : <PlayIcon size={28} />}
         </button>
-        <button className="btn btn-ghost music-ctl" onClick={controls.next} aria-label="Morceau suivant" title="Morceau suivant">
+        <button className="btn btn-ghost music-ctl" onClick={controls.next} aria-label={t('Morceau suivant')} title={t('Morceau suivant')}>
           <NextIcon size={24} />
         </button>
         <span className="music-shuffle-space" aria-hidden="true" />
@@ -228,14 +229,14 @@ export default function MusicNow({ track, music, controls, onPlay, onShowLists, 
       {music.connected ? (
         <>
           <div className="music-cap">
-            <span>Tes playlists</span>
+            <span>{t('Tes playlists')}</span>
             <button className="btn btn-ghost music-see-all" onClick={onShowLists}>
-              Tout voir ›
+              {t('Tout voir ›')}
             </button>
           </div>
           <div className="music-strip">
             {lists.map((p) => (
-              <button key={p.uri} className="btn music-pl" onClick={() => onPlay(p)} title={`Jouer « ${p.name} »`}>
+              <button key={p.uri} className="btn music-pl" onClick={() => onPlay(p)} title={t('Jouer « {name} »', { name: p.name })}>
                 <span className="music-pl-cover">
                   <PlaylistArt playlist={p} />
                   {track?.contextUri === p.uri && track.playing && <Equalizer className="music-pl-eq" />}
@@ -243,14 +244,14 @@ export default function MusicNow({ track, music, controls, onPlay, onShowLists, 
                 <span className="music-pl-name">{p.name}</span>
               </button>
             ))}
-            {music.playlists === null && <p className="hint">Lecture de tes playlists…</p>}
+            {music.playlists === null && <p className="hint">{t('Lecture de tes playlists…')}</p>}
             {typeof music.playlists === 'string' && <p className="hint">{music.playlists}</p>}
           </div>
         </>
       ) : music.offerWeb ? (
         <>
           <div className="music-cap">
-            <span>Écouter sur le web</span>
+            <span>{t('Écouter sur le web')}</span>
           </div>
           <WebPlayerButtons onOpenWeb={onOpenWeb} />
           {music.note && <p className="hint music-web-note">{music.note}</p>}
@@ -261,8 +262,8 @@ export default function MusicNow({ track, music, controls, onPlay, onShowLists, 
             ♫
           </span>
           <span className="music-connect-text">
-            <b>Connecte ton compte Spotify</b>
-            <small>pour choisir tes playlists ici</small>
+            <b>{t('Connecte ton compte Spotify')}</b>
+            <small>{t('pour choisir tes playlists ici')}</small>
           </span>
           <span aria-hidden="true">›</span>
         </button>
@@ -283,10 +284,10 @@ export function MusicMini({ track, controls }: { track: Track | null; controls: 
         <b className="music-mini-title">{track.title}</b>
         <span className="music-artist">{track.artist}</span>
       </span>
-      <button className="btn btn-ghost music-ctl" onClick={controls.playPause} aria-label={track.playing ? 'Pause' : 'Lecture'}>
+      <button className="btn btn-ghost music-ctl" onClick={controls.playPause} aria-label={track.playing ? t('Pause') : t('Lecture')}>
         {track.playing ? <PauseIcon size={20} /> : <PlayIcon size={20} />}
       </button>
-      <button className="btn btn-ghost music-ctl" onClick={controls.next} aria-label="Morceau suivant">
+      <button className="btn btn-ghost music-ctl" onClick={controls.next} aria-label={t('Morceau suivant')}>
         <NextIcon size={20} />
       </button>
     </div>

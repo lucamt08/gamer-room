@@ -1,81 +1,60 @@
-// Le jeu choisi, en GRAND, en haut à gauche de la page Magasin (ShopPage.tsx) : d'où il vient (catégorie, rangée),
-// son nom, sa réduction et son prix, où il est à ce prix, et le bouton qui ouvre sa fiche (« Voir les prix »).
-// Il change avec la carte choisie dans les rangées ; sa grande image est à côté (ShopHero.tsx).
-//
-// La ligne du prix se lit dans le même ordre que sous les cartes (ShopRows.tsx) : réduction, prix, ancien prix
-// barré, puis où et jusqu'à quand. La pastille de la réduction a le même dessin aux deux endroits (shopPage.css).
+// Le jeu regardé, en GRAND, en haut à gauche de la page Magasin (ShopPage.tsx) : son nom, son prix, et un seul mot à
+// presser (« Voir les prix » : sa fiche). Sa grande image est derrière (ShopHero.tsx).
+// Il suit la carte choisie : l'ancien texte s'efface, PUIS le nouveau arrive (jamais deux textes l'un sur l'autre).
+// Quand on déploie une ligne, c'est shopStage.ts qui l'emmène vers le haut en l'effaçant.
+import { forwardRef, useEffect, useRef, useState } from 'react'
 import type { ShopGame } from '@shared/types'
-import { ControlKey } from '../components/ControlHints'
-import { shortDate } from '../components/NewsCards'
-import { oldPriceLabel, priceLabel } from '../components/ShopCards'
+import { t } from '@shared/i18n'
+import { BigPrice, isUpcoming } from './ShopPrice'
+import ShopVeil, { type Bar } from './ShopVeil'
+import { NO_GAME } from './shopGhosts'
+
+/** Le temps que l'ancien texte s'efface (ms ; shopPage.css, .shp-spot > *) */
+const LEAVE_MS = 170
+/** Tant que le Magasin s'ouvre : la place du nom, du prix, et du mot à presser */
+const BARS: Bar[] = [
+  ['56%', '3.8vh', '1.6vh'],
+  ['32%', '2.4vh', '3.8vh'],
+  ['17%', '1.7vh', '4.5vh']
+]
 
 interface Props {
-  game: ShopGame
-  /** « Clés en promo · Les clés les moins chères… » : la catégorie et la rangée d'où vient le jeu. */
-  eyebrow: string
+  game: ShopGame | null
   /** Déjà dans la bibliothèque du joueur. */
-  owned: boolean
+  owned: (game: ShopGame) => boolean
+  /** La page est effacée à ce moment-là : le texte change tout de suite. */
+  atOnce: boolean
   onOpen: () => void
 }
 
-/** Les morceaux d'une phrase (« chez Steam », « jusqu'au 4 janv. »), séparés par un point médian. */
-function joined(parts: (string | false | null | undefined)[]): string {
-  return parts.filter(Boolean).join(' · ')
-}
+const ShopSpotlight = forwardRef<HTMLDivElement, Props>(function ShopSpotlight({ game, owned, atOnce, onOpen }, ref) {
+  const [shown, setShown] = useState(game)
+  const latest = useRef(game)
+  latest.current = game
+  // (une place vide ne s'efface pas : le texte la remplace)
+  const empty = !shown || shown === NO_GAME
+  const leaving = shown !== game
+  useEffect(() => {
+    if (!leaving) return
+    // (le jeu peut encore changer pendant que l'ancien texte s'efface : c'est le dernier qui compte)
+    const timer = setTimeout(() => setShown(latest.current), empty || atOnce ? 0 : LEAVE_MS)
+    return () => clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [leaving, atOnce])
 
-/** Le prix en grand : gratuit (jeu offert), pas encore sorti (sa date), ou réduction, prix et ancien prix. */
-function Price({ game }: { game: ShopGame }) {
-  const now = Date.now()
-  const oldText = oldPriceLabel(game.originalPrice)
-  const oldPrice = oldText && <s className="shp-price-old">{oldText}</s>
-  // Jeu offert (Epic) : gratuit maintenant, ou bientôt
-  if (game.discountPercent === 100 && game.price === 'Gratuit') {
-    const soon = !!game.startsAt && game.startsAt > now
-    const when = soon && game.startsAt ? `dès le ${shortDate(game.startsAt)}` : game.endsAt ? `jusqu'au ${shortDate(game.endsAt)}` : ''
-    const where = joined([game.store && `chez ${game.store}`, when])
-    return (
-      <div className="shp-price">
-        <span className="shp-price-now">{soon ? 'Bientôt gratuit' : 'Gratuit'}</span>
-        {oldPrice}
-        {where && <span className="shp-price-where">{where}</span>}
-      </div>
-    )
-  }
-  // Pas encore sorti (et pas de prix) : sa date
-  if (!game.price) {
-    const when = game.releaseText ?? (game.startsAt && game.startsAt > now ? `Sortie le ${shortDate(game.startsAt)}` : null)
-    return when ? (
-      <div className="shp-price">
-        <span className="shp-price-where shp-price-date">{when}</span>
-      </div>
-    ) : null
-  }
-  const until = !!game.endsAt && game.endsAt > now && `jusqu'au ${shortDate(game.endsAt)}`
-  const where = joined([game.store && `chez ${game.store}`, until])
   return (
-    <div className="shp-price">
-      {game.discountPercent > 0 && <span className="shp-cut shp-price-cut">-{game.discountPercent} %</span>}
-      <span className="shp-price-now">{priceLabel(game.price, game.approximate)}</span>
-      {oldPrice}
-      {where && <span className="shp-price-where">{where}</span>}
+    <div className={`shp-spot${leaving && !empty ? ' is-leaving' : ''}`} ref={ref}>
+      {shown && (
+        <ShopVeil className="shp-spot-text" ready={!empty} bars={BARS}>
+          <h2 className="shp-title">{shown.name}</h2>
+          <BigPrice game={shown} owned={owned(shown)} />
+          <button type="button" tabIndex={-1} className="shp-open" onClick={onOpen}>
+            {isUpcoming(shown) ? t('Voir le jeu') : t('Voir les prix')}
+          </button>
+        </ShopVeil>
+      )}
     </div>
   )
-}
+})
 
-export default function ShopSpotlight({ game, eyebrow, owned, onOpen }: Props) {
-  return (
-    // (la clé : le bloc rejoue sa petite arrivée à chaque jeu, shopPage.css)
-    <div className="shp-spot" key={game.id}>
-      <p className="shp-eyebrow">{eyebrow}</p>
-      <h2 className="shp-title">{game.name}</h2>
-      <Price game={game} />
-      <div className="shp-spot-actions">
-        <button type="button" tabIndex={-1} className="shp-open" onClick={onOpen}>
-          <ControlKey pad="face-down" keyName="Entrée" size={18} />
-          Voir les prix
-        </button>
-        {owned && <span className="shp-owned">Déjà dans ta bibliothèque</span>}
-      </div>
-    </div>
-  )
-}
+export default ShopSpotlight

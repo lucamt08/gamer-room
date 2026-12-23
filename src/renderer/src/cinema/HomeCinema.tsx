@@ -13,6 +13,8 @@
 
 import { useEffect, useState } from 'react'
 import { totalPlaytimeSeconds } from '@shared/playtime'
+import { locale, t } from '@shared/i18n'
+import { useLanguage } from '../i18n/language'
 import PadGlyph from '../components/PadGlyph'
 import type { HomeProps } from '../home/homeProps'
 import { hoursText, lastPlayedText } from '../home/GameCard'
@@ -24,7 +26,7 @@ import '../home/home.css'
 import './cinema.css'
 
 /** L'heure, ex. « 22:37 ». */
-const timeNow = (): string => new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+const timeNow = (): string => new Date().toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })
 
 export default function HomeCinema(props: HomeProps) {
   const { zone, game, showcase, sections } = props
@@ -32,10 +34,12 @@ export default function HomeCinema(props: HomeProps) {
   const section = sections[props.sectionIndex] ?? sections[0]
 
   const [time, setTime] = useState(timeNow)
+  const lang = useLanguage() // (l'heure s'écrit autrement selon la langue)
   useEffect(() => {
+    setTime(timeNow())
     const timer = window.setInterval(() => setTime(timeNow()), 5000)
     return () => clearInterval(timer)
-  }, [])
+  }, [lang])
 
   // Bouton du haut choisi à la manette : 0 = Jeux, 1 = Bibliothèque, puis les ronds de droite (2 à 5)
   const topFocus = zone === 'top' ? props.topIndex : -1
@@ -74,18 +78,18 @@ export default function HomeCinema(props: HomeProps) {
           className={`cinema-tab cinema-tab-active${focusClass(topFocus === 0)}`}
           onClick={() => props.onScrollTo(false)}
         >
-          Jeux
+          {t('Jeux')}
         </button>
         <button type="button" tabIndex={-1} className={`cinema-tab${focusClass(topFocus === 1)}`} onClick={props.onOpenLibrary}>
-          Bibliothèque
+          {t('Bibliothèque')}
         </button>
       </nav>
 
       <div className="cinema-top">
-        {topButton(2, 'search', 'Rechercher', props.onSearch)}
-        {topButton(3, 'speaker', 'Sortie du son', props.onSound)}
-        {topButton(4, 'gear', 'Paramètres', props.onSettings)}
-        {topButton(5, 'fullscreen', 'Plein écran', props.onFullscreen)}
+        {topButton(2, 'search', t('Rechercher'), props.onSearch)}
+        {topButton(3, 'speaker', t('Sortie du son'), props.onSound)}
+        {topButton(4, 'gear', t('Paramètres'), props.onSettings)}
+        {topButton(5, 'fullscreen', t('Plein écran'), props.onFullscreen)}
         <span className="cinema-time">{time}</span>
       </div>
 
@@ -99,7 +103,7 @@ export default function HomeCinema(props: HomeProps) {
           onPick={props.onPickGame}
         />
       ) : (
-        <p className="cinema-empty">Ta bibliothèque est vide : descends dans « Bibliothèque » pour ajouter les jeux de ce PC.</p>
+        <p className="cinema-empty">{t('Ta bibliothèque est vide : descends dans « Bibliothèque » pour ajouter les jeux de ce PC.')}</p>
       )}
 
       {/* Le jeu choisi (la clé fait disparaître l'ancien d'un coup, puis le nouveau revient en fondu) */}
@@ -127,8 +131,8 @@ export default function HomeCinema(props: HomeProps) {
               tabIndex={-1}
               className={`cinema-more${focusClass(actionFocus === 1)}`}
               onClick={props.onDetails}
-              title="Fiche du jeu"
-              aria-label="Fiche du jeu"
+              title={t('Fiche du jeu')}
+              aria-label={t('Fiche du jeu')}
             >
               <span />
               <span />
@@ -141,11 +145,11 @@ export default function HomeCinema(props: HomeProps) {
       {game && (
         <aside className="cinema-card" key={`card-${game.id}`}>
           <div className="cinema-card-stat">
-            <span className="cinema-card-label">Temps de jeu</span>
+            <span className="cinema-card-label">{t('Temps de jeu')}</span>
             <span className="cinema-card-value">{hoursText(totalPlaytimeSeconds(game))}</span>
           </div>
           <div className="cinema-card-stat">
-            <span className="cinema-card-label">Dernière partie</span>
+            <span className="cinema-card-label">{t('Dernière partie')}</span>
             <span className="cinema-card-value">{lastPlayedText(game.lastPlayedAt)}</span>
           </div>
         </aside>

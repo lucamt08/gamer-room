@@ -11,10 +11,16 @@
 import type { ShopGame, ShopOffer } from '@shared/types'
 import { gameKey } from '@shared/duplicates'
 import { getText } from '../httpJson'
-import { playerCountry } from '../appLanguage'
+import type { LanguageId } from '@shared/i18n'
+import { appLanguage, playerCountry } from '../appLanguage'
 import { convertPrice, formatPrice, playerCurrency } from './shopMoney'
+import { isUnwantedName } from './gameFilter'
+import type { ShopListPage } from './steamLists'
 
-const SITE = 'https://www.instant-gaming.com/fr'
+/** On cherche toujours sur la partie française du site (mêmes clés, mêmes prix en euros partout). */
+const SITE = 'https://www.instant-gaming.com'
+/** La partie du site qui parle la langue du joueur, pour la page ouverte par « Acheter ici » (sinon l'anglaise). */
+const SITE_LANGUAGES: Partial<Record<LanguageId, string>> = { fr: 'fr', es: 'es', de: 'de', it: 'it', pt: 'br', nl: 'nl', pl: 'pl' }
 const STORE = 'Instant Gaming'
 /** Combien de clés dans la rangée « Clés en promo » */
 const LIST_SIZE = 24
@@ -84,7 +90,7 @@ function readResults(html: string): Hit[] {
 
 /** Une recherche sur le site (`params` : « q=elden ring », un tri…). */
 async function search(params: string): Promise<Hit[]> {
-  const html = await getText(`${SITE}/rechercher/?${params}`)
+  const html = await getText(`${SITE}/fr/rechercher/?${params}`)
   return html ? readResults(html) : []
 }
 
@@ -97,8 +103,9 @@ function usable(hit: Hit): boolean {
   return countries.length === 0 || countries.includes('WORLDWIDE') || countries.includes(playerCountry().toUpperCase())
 }
 
+/** La page d'une clé. (Le site remet lui-même « acheter » dans la langue demandée.) */
 function pageUrl(hit: Hit): string {
-  return `${SITE}/${hit.prod_id}-acheter-${hit.seo_name ?? ''}/`
+  return `${SITE}/${SITE_LANGUAGES[appLanguage()] ?? 'en'}/${hit.prod_id}-acheter-${hit.seo_name ?? ''}/`
 }
 
 /** Le prix d'une clé dans la monnaie du joueur (le site est en euros). */
@@ -145,11 +152,17 @@ export async function instantGamingOffers(name: string): Promise<{ offer: Omit<S
 
 /** Les clés Steam les plus vendues du moment avec une belle réduction (rangée « Clés en promo »). */
 export async function instantGamingDeals(): Promise<ShopGame[]> {
-  const hits = await search('type%5B%5D=steam&sort_by=bestsellers_desc')
+  return (await instantGamingDealsPage(0)).games.slice(0, LIST_SIZE)
+}
+
+/** Une page de ces clés (shopMore.ts : la suite de la liste). */
+export async function instantGamingDealsPage(page: number): Promise<ShopListPage> {
+  const hits = await search(`type%5B%5D=steam&sort_by=bestsellers_desc${page ? `&page=${page + 1}` : ''}`)
   const cards: ShopGame[] = []
   const seen = new Set<string>()
   for (const hit of hits) {
     if (!usable(hit) || (hit.discount ?? 0) < MIN_DISCOUNT || hit.preorder === 1) continue
+    if (isUnwantedName(hit.name ?? '')) continue // (le site ne donne aucune étiquette : seul le nom peut servir)
     const key = gameKey(hit.name ?? '')
     if (seen.has(key)) continue
     const prices = await priceOf(hit)
@@ -169,7 +182,6 @@ export async function instantGamingDeals(): Promise<ShopGame[]> {
       store: STORE,
       approximate: playerCurrency() !== 'EUR'
     })
-    if (cards.length >= LIST_SIZE) break
   }
-  return cards
+  return { games: cards, last: hits.length === 0 }
 }

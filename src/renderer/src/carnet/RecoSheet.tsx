@@ -4,6 +4,7 @@
 // Le conseil ne voyage que vers l'ami choisi (main/carnet/friendCarnets.ts) ; on saura s'il l'a suivi (Activité).
 import { useRef, useState } from 'react'
 import { RECO_WORDS } from '@shared/carnet'
+import { t } from '@shared/i18n'
 import type { CarnetBook } from './useCarnetBook'
 import type { CarnetGameRef } from './carnetView'
 import { Icon } from './carnetIcons'
@@ -38,14 +39,14 @@ export default function RecoSheet({ book, game }: { book: CarnetBook; game: Carn
   }
 
   return (
-    <div className="ck-sheet ck-reco-sheet" role="dialog" aria-label={`Conseiller ${game.name}`} ref={sheet}>
+    <div className="ck-sheet ck-reco-sheet" role="dialog" aria-label={t('Conseiller {name}', { name: game.name })} ref={sheet}>
       <div className="ck-sheet-head">
         <Cover cover={game.cover} name={game.name} />
         <div>
-          <h2>Conseiller {game.name}</h2>
-          <div className="ck-sub">À qui ?</div>
+          <h2>{t('Conseiller {name}', { name: game.name })}</h2>
+          <div className="ck-sub">{t('À qui ?')}</div>
         </div>
-        <button type="button" className="ck-icon-btn ck-close" aria-label="Fermer" onClick={() => book.closeModal()}>
+        <button type="button" className="ck-icon-btn ck-close" aria-label={t('Fermer')} onClick={() => book.closeModal()}>
           <Icon name="close" />
         </button>
       </div>
@@ -73,7 +74,7 @@ export default function RecoSheet({ book, game }: { book: CarnetBook; game: Carn
               </span>
               <span className="ck-name">{friend.name}</span>
               <span className="ck-sub">
-                {done ? 'Déjà conseillé' : theirs ? theirs.rating ? <>L'a déjà <Stars rating={theirs.rating} size={13} /></> : "L'a déjà commencé" : 'Ne l’a pas encore'}
+                {done ? t('Déjà conseillé') : theirs ? theirs.rating ? <>{t("L'a déjà")} <Stars rating={theirs.rating} size={13} /></> : t("L'a déjà commencé") : t('Ne l’a pas encore')}
               </span>
             </button>
           )
@@ -83,7 +84,7 @@ export default function RecoSheet({ book, game }: { book: CarnetBook; game: Carn
       <div className="ck-reco-words">
         {RECO_WORDS.map((w) => (
           <button key={w} type="button" className={`ck-chip${word === w ? ' is-on' : ''}`} aria-pressed={word === w} onClick={() => setWord(word === w ? '' : w)}>
-            {w}
+            {t(w)}
           </button>
         ))}
       </div>
@@ -91,7 +92,7 @@ export default function RecoSheet({ book, game }: { book: CarnetBook; game: Carn
       <div className="ck-compose-options">
         <button type="button" className={`ck-btn-main${to.length ? '' : ' is-off'}`} aria-disabled={to.length === 0} onClick={send}>
           <Icon name="send" />
-          Envoyer
+          {t('Envoyer')}
         </button>
       </div>
     </div>

@@ -33,7 +33,7 @@ function getBacking(): BaseWindow {
     skipTaskbar: true,
     hasShadow: false,
     backgroundColor: '#000000',
-    title: 'Gamer Room — fond noir'
+    title: 'Gamer Room — fond noir' // pas-a-traduire
   })
   window.on('closed', () => {
     if (backing === window) backing = null

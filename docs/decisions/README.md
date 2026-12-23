@@ -36,7 +36,7 @@ déjà faite.
 | [0023](./0023-parties-vocales-en-maillage.md) | Parties vocales à plusieurs : chacun relié à chacun, dans le menu du bouton Xbox / PS | 11/12/2026 |
 | [0024](./0024-da-inspirees-des-consoles.md) | Des DA inspirées des menus de consoles (« Cinéma », « Pop »), pas copiées | 11/12/2026 |
 | [0025](./0025-rideau-et-fond-par-da.md) | Chaque DA de test a son rideau, ses transitions et ses fonds (sans thème clair complet) | 11/12/2026 |
-| [0026](./0026-etagere-et-lave-liees.md) | L'étagère et la lave liées par une petite photo de la lave (lumière, lueur, brume, rythme) | 11/12/2026 |
+| [0026](./0026-etagere-et-lave-liees.md) | L'étagère et la lave liées par une petite photo de la lave (lumière, lueur, brume, rythme) : remplacée en partie par 0059 | 11/12/2026 |
 | [0027](./0027-amis-sans-serveur-par-nostr.md) | Amis et partie vocale sans serveur à nous : Nostr pour les messages, WebRTC pour la voix | 06/12/2026 |
 | [0028](./0028-robot-testeur-avec-de-faux-jeux.md) | Tester les lancements avec un robot, de faux jeux et un espion d'écran, plutôt qu'au cas par cas | 13/12/2026 |
 | [0029](./0029-emprunter-les-fenetres-appelees.md) | Emprunter la fenêtre qu'un launcher appelle (navigateur…) et la rendre, plutôt que la laisser passer devant | 13/12/2026 |
@@ -66,6 +66,13 @@ déjà faite.
 | [0053](./0053-la-souris-dans-le-hub.md) | La souris dans le hub : un tiroir s'ouvre quand elle se pose, une poignée et un coup vers le haut pour les étages, clic sur le jeu = Entrée | 22/12/2026 |
 | [0054](./0054-une-seule-fenetre-pour-installer.md) | « Installer » : le joueur ne voit qu'une seule fenêtre, la bonne (magasin fermé, boîte d'Epic) | 22/12/2026 |
 | [0055](./0055-boutons-sans-boite.md) | Des boutons sans boîte, et « Jouer » tout seul sous le jeu | 22/12/2026 |
+| [0056](./0056-tri-des-jeux-proposes.md) | Les jeux sexuels, trolls ou politiques ne sont pas proposés (Magasin et Nouveautés) : deux niveaux, interdit et douteux | 22/12/2026 |
+| [0057](./0057-magasin-lignes-et-tout-voir.md) | Le Magasin : des lignes à attraper, « Tout voir » pour les déployer presque sans fin, les genres, et la lumière du chargement | 23/12/2026 |
+| [0058](./0058-haut-du-hub-en-quatre-mots.md) | Le haut du hub en quatre mots, et plus de touches écrites à la souris | 22/12/2026 |
+| [0059](./0059-lueur-de-la-jaquette-choisie.md) | Une lueur courte autour de la jaquette choisie, et d'elle seule | 22/12/2026 |
+| [0060](./0060-couleur-des-boutons-et-du-fond.md) | La couleur des boutons et celle du fond réglées à part, et « Normal » : une couleur par rôle | 22/12/2026 |
+| [0061](./0061-voile-du-plein-ecran.md) | Un voile pour passer le hub en plein écran en douceur (F11) | 22/12/2026 |
+| [0062](./0062-le-francais-sert-de-cle.md) | Douze langues, et le français du code sert de clé | 22/12/2026 |
 
 *Les fiches 0001 à 0008 ont été reconstituées le 29/11/2026 à partir du code, de ses commentaires et de l'historique
 Git. Les « alternatives écartées » sont celles qu'on peut déduire du code : relisez-les et corrigez-les si vous vous

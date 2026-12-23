@@ -13,10 +13,12 @@
 // approche : l'interface l'écrit avec « ≈ », et le vrai prix s'affiche sur le site du magasin.
 
 import type { NewsGame, ShopGame, ShopOffer } from '@shared/types'
+import { t } from '@shared/i18n'
 import { getJson, readCache, writeCache } from '../httpJson'
-import { storeItems, toNewsGame } from '../news/steamNews'
+import { storeItems, toListedGame } from '../news/steamNews'
 import { steamFullPrice } from './steamShop'
 import { convertPrice, formatPrice } from './shopMoney'
+import type { ShopListPage } from './steamLists'
 
 const API = 'https://www.cheapshark.com/api/1.0'
 const STORES_KEEP_FOR = 7 * 24 * 60 * 60_000 // 7 jours
@@ -94,15 +96,20 @@ async function localPrices(
 /**
  * Les meilleurs prix du moment, tous magasins confondus : le classement « Deal Rating » de CheapShark (grosse
  * réduction ET jeu bien noté), un jeu une seule fois. Seulement des jeux qui sont aussi sur Steam : on y prend leur
- * image, et on écarte les DLC et les jeux pour adultes comme partout (toNewsGame). Une promo de Steam lui-même
+ * image, et on écarte les DLC et les jeux gênants comme partout (toListedGame). Une promo de Steam lui-même
  * reprend le prix exact de Steam.
  */
 export async function bestDeals(): Promise<ShopGame[]> {
+  return (await bestDealsPage(0)).games.slice(0, LIST_SIZE)
+}
+
+/** Une page de ces promos (shopMore.ts : la suite de la liste). */
+export async function bestDealsPage(page: number): Promise<ShopListPage> {
   const [deals, stores] = await Promise.all([
-    getJson(`${API}/deals?sortBy=Deal%20Rating&onSale=1&steamRating=70&pageSize=60`) as Promise<Deal[] | null>,
+    getJson(`${API}/deals?sortBy=Deal%20Rating&onSale=1&steamRating=70&pageSize=60&pageNumber=${page}`) as Promise<Deal[] | null>,
     storeNames()
   ])
-  if (!Array.isArray(deals)) return []
+  if (!Array.isArray(deals)) throw new Error('CheapShark ne répond pas') // pas-a-traduire (journal)
   const seen = new Set<string>()
   const picked: Deal[] = []
   for (const deal of deals) {
@@ -113,15 +120,15 @@ export async function bestDeals(): Promise<ShopGame[]> {
   }
   const steam = new Map<number, { card: NewsGame; full: number | null }>()
   for (const item of await storeItems(picked.map((deal) => Number(deal.steamAppID)))) {
-    const card = toNewsGame(item)
+    const card = toListedGame(item)
     if (card?.steamAppId) steam.set(card.steamAppId, { card, full: steamFullPrice(item) })
   }
   const cards: ShopGame[] = []
   for (const deal of picked) {
     const found = steam.get(Number(deal.steamAppID))
-    if (!found) continue // DLC, jeu pour adultes, ou plus sur Steam
+    if (!found) continue // DLC, jeu écarté (gameFilter.ts), ou plus sur Steam
     const card = found.card
-    const storeName = LAUNCHER_STORES[deal.storeID ?? '']?.name ?? stores.get(deal.storeID ?? '')?.name ?? 'Magasin'
+    const storeName = LAUNCHER_STORES[deal.storeID ?? '']?.name ?? stores.get(deal.storeID ?? '')?.name ?? t('Magasin¦un site qui vend des jeux')
     if (deal.storeID === '1' && card.discountPercent > 0) {
       cards.push({ ...card, store: 'Steam' }) // promo de Steam : ses prix exacts
     } else {
@@ -138,9 +145,8 @@ export async function bestDeals(): Promise<ShopGame[]> {
         approximate: true
       })
     }
-    if (cards.length >= LIST_SIZE) break
   }
-  return cards
+  return { games: cards, last: deals.length === 0 }
 }
 
 /** Une promo d'un magasin pour un jeu, encore en dollars (le prix chez le joueur se calcule avec localOffers). */
@@ -176,7 +182,7 @@ export async function cheapSharkDeals(steamAppId: number | null, name: string): 
     if (!launcher && savings < 1) continue
     seenStores.add(storeId)
     found.push({
-      store: launcher?.name ?? store?.name ?? 'Magasin',
+      store: launcher?.name ?? store?.name ?? t('Magasin¦un site qui vend des jeux'),
       kind: launcher ? 'launcher' : 'keys',
       activatesOn: launcher?.activatesOn ?? null,
       sale: Number(deal.salePrice),

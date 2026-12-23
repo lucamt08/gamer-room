@@ -13,9 +13,11 @@
 //
 // Ce fichier dit QUOI afficher (useHomeSections) ; l'affichage est dans TileRow.tsx, la navigation dans App.tsx.
 
-import { useEffect, useMemo, useState, type MutableRefObject } from 'react'
+import { useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
 import type { MediaApp, NewsArticle, NewsFeed, NewsGame, ShopGame, ShopHome } from '@shared/types'
+import { formatPercent, t, tn } from '@shared/i18n'
 import type { CarnetState } from '@shared/carnet'
+import { useLanguage } from '../i18n/language'
 import type { TileIconName } from './TileIcon'
 import type { SettingsTab } from '../components/SettingsPanel'
 import type { MediaView } from '../components/MediaPanel'
@@ -84,6 +86,8 @@ export interface SectionActions {
 
 /** Les bibliothèques affichées (nom et nombre de jeux), dans l'ordre des onglets. */
 export interface LibrarySummary {
+  /** Son identifiant (shared/libraries.ts). */
+  id: string
   label: string
   count: number
   /** Ses premières jaquettes (adresses cover://), pour l'éventail des étages du hub. */
@@ -120,62 +124,70 @@ function carnetSection(carnet: CarnetState | null, actions: MutableRefObject<Sec
   const diary = carnet?.diary ?? []
   return {
     id: 'carnet',
-    label: 'Carnet',
+    label: t('Carnet'),
     tiles: [
       {
         id: 'carnet-profile',
-        label: 'Mon carnet',
-        sub: rated ? `${rated} jeu${rated > 1 ? 'x' : ''} noté${rated > 1 ? 's' : ''}` : 'Note tes jeux',
+        label: t('Mon carnet'),
+        sub: rated ? tn(rated, '{n} jeu noté', '{n} jeux notés') : t('Note tes jeux'),
         icon: 'book',
         covers: covers(favorites.length ? favorites : mine.map((e) => e.cover)),
         run: () => actions.current.openCarnet('profile')
       },
       {
         id: 'carnet-friends',
-        label: 'Fil des amis',
-        sub: fresh ? `${fresh} nouveauté${fresh > 1 ? 's' : ''}` : 'Notes, avis et conseils de tes amis',
+        label: t('Fil des amis'),
+        sub: fresh ? tn(fresh, '{n} nouveauté', '{n} nouveautés') : t('Notes, avis et conseils de tes amis'),
         icon: 'users',
         covers: covers(feed.map((e) => e.cover)),
         run: () => actions.current.openCarnet('friends')
       },
       {
         id: 'carnet-diary',
-        label: 'Journal',
-        sub: diary[0] ? `Dernier : ${diary[0].name}` : 'Jour après jour',
+        label: t('Journal'),
+        sub: diary[0] ? t('Dernier : {name}', { name: diary[0].name }) : t('Jour après jour'),
         icon: 'calendar',
         covers: covers(diary.map((d) => d.cover)),
         run: () => actions.current.openCarnet('diary')
       },
       {
         id: 'carnet-pile',
-        label: 'À jouer',
-        sub: pile.length ? `${pile.length} jeu${pile.length > 1 ? 'x' : ''} dans ta pile` : 'Pioche un jeu',
+        label: t('À jouer'),
+        sub: pile.length ? tn(pile.length, '{n} jeu dans ta pile', '{n} jeux dans ta pile') : t('Pioche un jeu'),
         icon: 'star',
         covers: covers(pile.map((e) => e.cover)),
         run: () => actions.current.openCarnet('pile')
       }
     ],
-    summary: [rated && `${rated} jeu${rated > 1 ? 'x' : ''} noté${rated > 1 ? 's' : ''}`, fresh && `${fresh} nouveauté${fresh > 1 ? 's' : ''} des amis`]
+    summary: [rated && tn(rated, '{n} jeu noté', '{n} jeux notés'), fresh && tn(fresh, '{n} nouveauté des amis', '{n} nouveautés des amis')]
       .filter(Boolean)
       .join(' · ') || undefined,
-    badge: fresh ? `${fresh} nouveau${fresh > 1 ? 'x' : ''}` : undefined
+    badge: fresh ? tn(fresh, '{n} nouveau', '{n} nouveaux') : undefined
   }
 }
 
-/** Choisit l'icône d'une bibliothèque d'après son nom. */
-function libraryIcon(index: number, label: string): TileIconName {
+/** L'icône de chaque bibliothèque (les autres : un magasin). */
+const LIBRARY_ICONS: Record<string, TileIconName> = {
+  recent: 'clock',
+  added: 'clock',
+  'most-played': 'clock',
+  'never-played': 'clock',
+  forgotten: 'clock',
+  installed: 'download',
+  'not-installed': 'download',
+  'origin-pc': 'pc'
+}
+
+/** Choisit l'icône d'une bibliothèque d'après son identifiant (son nom, lui, change avec la langue). */
+function libraryIcon(index: number, id: string): TileIconName {
   if (index === 0) return 'grid'
-  if (/récemment|joués|oubliés|jamais/i.test(label)) return 'clock'
-  if (/install/i.test(label)) return 'download'
-  if (/plus joués/i.test(label)) return 'trophy'
-  if (/sans launcher/i.test(label)) return 'pc'
-  return 'store'
+  return LIBRARY_ICONS[id] ?? 'store'
 }
 
 /** Prix d'une promo, ex. « -75 % · 4,99€ » (« ≈ 4,99 € » pour un prix converti depuis le dollar). */
 function dealText(game: NewsGame | ShopGame): string {
   const price = game.price && 'approximate' in game && game.approximate ? `≈ ${game.price}` : (game.price ?? '')
-  return [game.discountPercent ? `-${game.discountPercent} %` : '', price].filter(Boolean).join(' · ')
+  return [game.discountPercent ? formatPercent(-game.discountPercent) : '', price].filter(Boolean).join(' · ')
 }
 
 /**
@@ -195,6 +207,16 @@ export function useHomeSections(
   const [shopFailed, setShopFailed] = useState(false)
   const [apps, setApps] = useState<MediaApp[]>([])
   const carnet = useCarnet()
+
+  // Le joueur change de langue : ces textes viennent d'Internet, on les redemande (les anciens restent en attendant)
+  const lang = useLanguage()
+  const askedLang = useRef(lang)
+  useEffect(() => {
+    if (askedLang.current === lang) return
+    askedLang.current = lang
+    if (news) void window.api.getNews(false).then(setNews, () => {})
+    if (shop) void window.api.shopHome(false).then(setShop, () => {})
+  }, [lang, news, shop])
 
   useEffect(() => {
     if (!ready || news) return
@@ -222,10 +244,10 @@ export function useHomeSections(
     if (playing) {
       sections.push({
         id: 'playing',
-        label: 'Jeu en cours',
+        label: t('Jeu en cours'),
         tiles: [
-          { id: 'resume', label: 'Reprendre', sub: playing, icon: 'resume', run: () => actions.current.resumeGame() },
-          { id: 'kill', label: 'Forcer la fermeture', icon: 'stop', run: () => actions.current.killGame() }
+          { id: 'resume', label: t('Reprendre'), sub: playing, icon: 'resume', run: () => actions.current.resumeGame() },
+          { id: 'kill', label: t('Forcer la fermeture'), icon: 'stop', run: () => actions.current.killGame() }
         ]
       })
     }
@@ -237,7 +259,7 @@ export function useHomeSections(
         newsTiles.push({
           id: game.id,
           label: game.name,
-          sub: now ? 'Gratuit sur Epic' : 'Gratuit bientôt sur Epic',
+          sub: now ? t('Gratuit sur Epic') : t('Gratuit bientôt sur Epic'),
           image: game.image,
           group: 'free',
           run: () => actions.current.openNews({ game })
@@ -257,7 +279,7 @@ export function useHomeSections(
         newsTiles.push({
           id: game.id,
           label: game.name,
-          sub: `Promo Steam · ${dealText(game)}`,
+          sub: t('Promo Steam · {dealText}', { dealText: dealText(game) }),
           image: game.image,
           group: 'deals',
           run: () => actions.current.openNews({ game })
@@ -265,22 +287,22 @@ export function useHomeSections(
       }
     }
     if (news || newsFailed) {
-      newsTiles.push({ id: 'all-news', label: 'Toutes les nouveautés', icon: 'news', run: () => actions.current.openNews() })
+      newsTiles.push({ id: 'all-news', label: t('Toutes les nouveautés'), icon: 'news', run: () => actions.current.openNews() })
     }
     // Résumé : les jeux gratuits tout de suite, puis les promos
     const freeNow = news ? news.epicFree.filter((game) => game.startsAt === null || game.startsAt <= Date.now()).length : 0
     const deals = news ? Math.min(NEWS_DEALS, news.steamDeals.length) : 0
     sections.push({
       id: 'news',
-      label: 'Nouveautés',
+      label: t('Nouveautés'),
       tiles: newsTiles,
-      emptyText: 'Chargement des nouveautés…',
+      emptyText: t('Chargement des nouveautés…'),
       summary: news
-        ? [freeNow && `${freeNow} jeu${freeNow > 1 ? 'x' : ''} gratuit${freeNow > 1 ? 's' : ''}`, deals && `${deals} promos`]
+        ? [freeNow && tn(freeNow, '{n} jeu gratuit', '{n} jeux gratuits'), deals && tn(deals, '{n} promo', '{n} promos')]
             .filter(Boolean)
             .join(' · ') || undefined
         : undefined,
-      badge: freeNow ? `${freeNow} gratuit${freeNow > 1 ? 's' : ''}` : undefined
+      badge: freeNow ? tn(freeNow, '{n} gratuit', '{n} gratuits') : undefined
     })
 
     // Magasin : les meilleurs prix du moment, puis des clés en promo (une tuile = la fiche du jeu).
@@ -300,68 +322,70 @@ export function useHomeSections(
       }
     }
     if (shop || shopFailed) {
-      shopTiles.push({ id: 'all-shop', label: 'Tout le magasin', icon: 'store', run: () => actions.current.openShop() })
+      shopTiles.push({ id: 'all-shop', label: t('Tout le magasin'), icon: 'store', run: () => actions.current.openShop() })
     }
-    sections.push({ id: 'shop', label: 'Magasin', tiles: shopTiles, emptyText: 'Ouverture du magasin…' })
+    sections.push({ id: 'shop', label: t('Magasin'), tiles: shopTiles, emptyText: t('Ouverture du magasin…') })
 
     sections.push(carnetSection(carnet, actions))
 
     sections.push({
       id: 'library',
-      label: 'Bibliothèque',
+      label: t('Bibliothèque'),
       tiles: [
         ...libraries.map((library, index) => ({
           id: `library-${index}`,
           label: library.label,
-          sub: `${library.count} jeu${library.count > 1 ? 'x' : ''}`,
-          icon: libraryIcon(index, library.label),
+          sub: tn(library.count, '{n} jeu', '{n} jeux'),
+          icon: libraryIcon(index, library.id),
           covers: library.covers,
           run: () => actions.current.openLibraryPage(index)
         })),
-        { id: 'search', label: 'Rechercher un jeu', icon: 'search' as const, run: () => actions.current.openSearch() },
-        { id: 'pc', label: 'Jeux de ce PC', icon: 'pc' as const, run: () => actions.current.openPcImport() },
-        { id: 'add', label: 'Ajouter un jeu (.exe)', icon: 'plus' as const, run: () => actions.current.addGame() },
-        { id: 'manage', label: 'Gérer la bibliothèque', icon: 'list' as const, run: () => actions.current.openManage() }
+        { id: 'search', label: t('Rechercher un jeu'), icon: 'search' as const, run: () => actions.current.openSearch() },
+        { id: 'pc', label: t('Jeux de ce PC'), icon: 'pc' as const, run: () => actions.current.openPcImport() },
+        { id: 'add', label: t('Ajouter un jeu (.exe)'), icon: 'plus' as const, run: () => actions.current.addGame() },
+        { id: 'manage', label: t('Gérer la bibliothèque'), icon: 'list' as const, run: () => actions.current.openManage() }
       ]
     })
 
     sections.push({
       id: 'media',
-      label: 'Musique',
+      label: t('Musique'),
       tiles: [
         ...apps.map((app) => ({
           id: app.id,
           label: app.name,
-          sub: app.installed ? undefined : 'Pas installé',
+          sub: app.installed ? undefined : t('Pas installé'),
           icon: (app.id === 'discord' ? 'headset' : 'note') as TileIconName,
           muted: !app.installed,
           run: () => actions.current.openMediaApp(app)
         })),
-        { id: 'radios', label: 'Radios', icon: 'radio' as const, run: () => actions.current.openMedia('radios') },
+        { id: 'radios', label: t('Radios'), icon: 'radio' as const, run: () => actions.current.openMedia('radios') },
         { id: 'youtube', label: 'YouTube Music', icon: 'play' as const, run: () => actions.current.openMedia('youtube') },
-        { id: 'party', label: 'Partie vocale', icon: 'headset' as const, run: () => actions.current.openParty() },
-        { id: 'media', label: 'Lecteur audio', icon: 'note' as const, run: () => actions.current.openMedia('home') },
-        { id: 'sound', label: 'Sortie du son', icon: 'speaker' as const, run: () => actions.current.openSound() }
+        { id: 'party', label: t('Partie vocale'), icon: 'headset' as const, run: () => actions.current.openParty() },
+        { id: 'media', label: t('Lecteur audio'), icon: 'note' as const, run: () => actions.current.openMedia('home') },
+        { id: 'sound', label: t('Sortie du son'), icon: 'speaker' as const, run: () => actions.current.openSound() }
       ]
     })
 
     sections.push({
       id: 'settings',
-      label: 'Paramètres',
+      label: t('Paramètres'),
       tiles: [
-        { id: 'general', label: 'Général', icon: 'gear', run: () => actions.current.openSettings('general') },
-        { id: 'appearance', label: 'Apparence', icon: 'palette', run: () => actions.current.openSettings('appearance') },
-        { id: 'controllers', label: 'Mes manettes', icon: 'pad', run: () => actions.current.openControllers() },
-        { id: 'gamepad', label: 'Réglages manette', icon: 'gear', run: () => actions.current.openSettings('gamepad') },
-        { id: 'mouse', label: 'Clavier / Souris', icon: 'mouse', run: () => actions.current.openSettings('mouse') },
-        { id: 'libraries', label: 'Bibliothèques', icon: 'shelves', run: () => actions.current.openSettings('libraries') },
-        { id: 'saves', label: 'Sauvegardes', icon: 'clock', run: () => actions.current.openSettings('saves') },
-        { id: 'sound', label: 'Sortie du son', icon: 'speaker', run: () => actions.current.openSound() },
-        { id: 'fullscreen', label: 'Plein écran', sub: 'F11', icon: 'fullscreen', run: () => actions.current.toggleFullscreen() }
+        { id: 'general', label: t('Général'), icon: 'gear', run: () => actions.current.openSettings('general') },
+        { id: 'appearance', label: t('Apparence'), icon: 'palette', run: () => actions.current.openSettings('appearance') },
+        { id: 'controllers', label: t('Mes manettes'), icon: 'pad', run: () => actions.current.openControllers() },
+        { id: 'gamepad', label: t('Réglages manette'), icon: 'gear', run: () => actions.current.openSettings('gamepad') },
+        { id: 'mouse', label: t('Clavier / Souris'), icon: 'mouse', run: () => actions.current.openSettings('mouse') },
+        { id: 'libraries', label: t('Bibliothèques'), icon: 'shelves', run: () => actions.current.openSettings('libraries') },
+        { id: 'saves', label: t('Sauvegardes'), icon: 'clock', run: () => actions.current.openSettings('saves') },
+        { id: 'sound', label: t('Sortie du son'), icon: 'speaker', run: () => actions.current.openSound() },
+        { id: 'fullscreen', label: t('Plein écran'), sub: 'F11', icon: 'fullscreen', run: () => actions.current.toggleFullscreen() },
+        // (« Language » dessous : pour retrouver son chemin dans une langue qu'on ne lit pas, LanguageSettings.tsx)
+        { id: 'language', label: t('Langue'), sub: t('Langue') === 'Language' ? undefined : 'Language', icon: 'globe', run: () => actions.current.openSettings('language') }
       ]
     })
 
     return sections
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [news, newsFailed, shop, shopFailed, apps, libraries, playing, carnet])
+  }, [news, newsFailed, shop, shopFailed, apps, libraries, playing, carnet, lang])
 }

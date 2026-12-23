@@ -6,8 +6,9 @@
 //  - un autre : Jeux, Avis, À jouer (sa pile).
 // Le carnet public d'un autre est relu sur les relais à l'ouverture (même celui d'un ami : il peut être plus récent que
 // sa copie). Quelqu'un qui n'est pas notre ami : « Ajouter en ami » et « Masquer ».
-import { useEffect, useState } from 'react'
-import type { CarnetCard } from '@shared/carnet'
+import { useEffect, useState, type ReactNode } from 'react'
+import { diaryText, type CarnetCard } from '@shared/carnet'
+import { locale, t } from '@shared/i18n'
 import type { CarnetBook, FriendTab, ProfileTab } from './useCarnetBook'
 import { Icon } from './carnetIcons'
 import { Heart, Stars } from './Stars'
@@ -16,9 +17,17 @@ import Face from './Face'
 import { ActionRow, LikeButton, LikeCount, ReactSummary, myReaction } from './Reactions'
 import { DuoPhrases, StatsPhrases } from './Phrases'
 import { MAX_FAVORITES } from '@shared/carnet'
+import { richn } from '../i18n/rich'
 import { when } from './carnetView'
 
-const MONTHS = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre']
+/** « Décembre 2026 ». */
+function monthTitle(date: Date): string {
+  const text = date.toLocaleDateString(locale(), { month: 'long', year: 'numeric' })
+  return text.charAt(0).toLocaleUpperCase(locale()) + text.slice(1)
+}
+
+/** Un petit compteur : le nombre en gros, son mot dessous. */
+const strong = (children: ReactNode): ReactNode => <strong>{children}</strong>
 
 /** Un jeu joué (pas seulement mis dans la pile). */
 const played = (card: CarnetCard): boolean => (!!card.status && card.status !== 'wishlist') || !!card.rating || !!card.review
@@ -50,15 +59,15 @@ export default function ProfileView({ book, id }: Props) {
   const tab = isMe ? book.profileTab : book.friendTab
   const tabs: [ProfileTab | FriendTab, string, number | undefined][] = isMe
     ? [
-        ['games', 'Jeux', done.length],
-        ['diary', 'Journal', undefined],
-        ['reviews', 'Avis', reviews.length],
-        ['stats', 'Stats', undefined]
+        ['games', t('Jeux'), done.length],
+        ['diary', t('Journal'), undefined],
+        ['reviews', t('Avis'), reviews.length],
+        ['stats', t('Stats'), undefined]
       ]
     : [
-        ['games', 'Jeux', done.length],
-        ['reviews', 'Avis', reviews.length],
-        ['pile', 'À jouer', pile.length]
+        ['games', t('Jeux'), done.length],
+        ['reviews', t('Avis'), reviews.length],
+        ['pile', t('À jouer'), pile.length]
       ]
   const setTab = (next: ProfileTab | FriendTab): void => (isMe ? book.setProfileTab(next as ProfileTab) : book.setFriendTab(next as FriendTab))
 
@@ -70,34 +79,24 @@ export default function ProfileView({ book, id }: Props) {
           <div>
             <h2 className="ck-page-name">{person.name}</h2>
             <div className="ck-counts">
-              <span>
-                <strong>{done.length}</strong>
-                {done.length > 1 ? 'jeux' : 'jeu'}
-              </span>
-              <span>
-                <strong>{reviews.length}</strong>avis
-              </span>
+              <span>{richn(done.length, '<b>{n}</b>jeu', '<b>{n}</b>jeux', { b: strong })}</span>
+              <span>{richn(reviews.length, '<b>{n}</b>avis', '<b>{n}</b>avis¦plusieurs', { b: strong })}</span>
               {isMe ? (
-                <span>
-                  <strong>{book.okFriends.length}</strong>
-                  {book.okFriends.length > 1 ? 'amis' : 'ami'}
-                </span>
+                <span>{richn(book.okFriends.length, '<b>{n}</b>ami', '<b>{n}</b>amis', { b: strong })}</span>
               ) : (
-                <span>
-                  <strong>{chevet.length}</strong>de chevet
-                </span>
+                <span>{richn(chevet.length, '<b>{n}</b>de chevet', '<b>{n}</b>de chevet¦plusieurs', { b: strong })}</span>
               )}
             </div>
           </div>
           {isMe && (
             <div className="ck-profile-side">
               {state.public && (
-                <span className="ck-public-badge" title="Tout le monde peut lire ton carnet">
+                <span className="ck-public-badge" title={t('Tout le monde peut lire ton carnet')}>
                   <Icon name="globe" />
-                  Public
+                  {t('Public')}
                 </span>
               )}
-              <button type="button" className="ck-icon-btn" aria-label="Réglages du carnet" onClick={() => book.openModal({ kind: 'more' })}>
+              <button type="button" className="ck-icon-btn" aria-label={t('Réglages du carnet')} onClick={() => book.openModal({ kind: 'more' })}>
                 <Icon name="more" />
               </button>
             </div>
@@ -105,14 +104,14 @@ export default function ProfileView({ book, id }: Props) {
           {!isMe && status !== 'ok' && (
             <div className="ck-profile-side">
               {status === 'pending' ? (
-                <span className="ck-public-badge">Demande envoyée</span>
+                <span className="ck-public-badge">{t('Demande envoyée')}</span>
               ) : (
                 <button type="button" className="ck-btn-soft" data-first onClick={() => book.askFriend(id)}>
                   <Icon name="plus" />
-                  {status === 'request' ? 'Accepter en ami' : 'Ajouter en ami'}
+                  {status === 'request' ? t('Accepter en ami') : t('Ajouter en ami')}
                 </button>
               )}
-              <button type="button" className="ck-icon-btn" aria-label={`Masquer ${person.name}`} title="Masquer (tu ne verras plus rien de cette personne)" onClick={() => book.mute(id, true)}>
+              <button type="button" className="ck-icon-btn" aria-label={t('Masquer {name}', { name: person.name })} title={t('Masquer (tu ne verras plus rien de cette personne)')} onClick={() => book.mute(id, true)}>
                 <Icon name="hide" />
               </button>
             </div>
@@ -122,19 +121,19 @@ export default function ProfileView({ book, id }: Props) {
         {!isMe && !friend && (
           <p className="ck-hint">
             {load === 'loading' || load === undefined
-              ? 'Lecture de son carnet…'
+              ? t('Lecture de son carnet…')
               : status === 'ok'
-                ? `Son carnet n'est pas encore arrivé : il faut que ${person.name} ait Gamer Room ouverte en même temps que toi, ou que son carnet soit public (et qu'il le partage).`
+                ? t("Son carnet n'est pas encore arrivé : il faut que {name} ait Gamer Room ouverte en même temps que toi, ou que son carnet soit public (et qu'il le partage).", { name: person.name })
                 : load === 'offline'
-                  ? 'Les relais ne répondent pas : vérifie ta connexion à Internet.'
-                  : "Son carnet n'est pas public (ou n'existe plus)."}
+                  ? t('Les relais ne répondent pas : vérifie ta connexion à Internet.')
+                  : t("Son carnet n'est pas public (ou n'existe plus).")}
           </p>
         )}
         {friend && <DuoPhrases state={state} friendName={person.name} entries={friend.entries} />}
 
         {(chevet.length > 0 || isMe) && (
           <>
-            <h4 className="ck-section-title">Jeux de chevet</h4>
+            <h4 className="ck-section-title">{t('Jeux de chevet')}</h4>
             <div className="ck-chevet">
               {chevet.map((card, index) => (
                 <Cover key={card.key} cover={card.cover} name={card.name} onClick={() => book.openCard(card)} first={index === 0} />
@@ -144,14 +143,14 @@ export default function ProfileView({ book, id }: Props) {
                 <button
                   type="button"
                   className="ck-slot"
-                  aria-label="Choisir un jeu de chevet"
+                  aria-label={t('Choisir un jeu de chevet')}
                   onClick={() => book.openModal({ kind: 'picker', purpose: 'favorite' })}
                   data-first={chevet.length === 0 || undefined}
                 >
                   <Icon name="plus" />
                 </button>
               )}
-              {isMe && chevet.length === 0 && <p className="ck-chevet-hint">Les jeux qui te ressemblent, jusqu'à quatre : tes amis les verront en premier.</p>}
+              {isMe && chevet.length === 0 && <p className="ck-chevet-hint">{t("Les jeux qui te ressemblent, jusqu'à quatre : tes amis les verront en premier.")}</p>}
             </div>
           </>
         )}
@@ -172,8 +171,8 @@ export default function ProfileView({ book, id }: Props) {
           ))}
         </div>
 
-        {tab === 'games' && <Grid book={book} cards={done} empty={isMe ? 'Note un jeu (« Noter un jeu », à gauche) : il arrivera ici.' : 'Rien de noté pour l’instant.'} />}
-        {tab === 'pile' && <Grid book={book} cards={pile} empty="Sa pile est vide." />}
+        {tab === 'games' && <Grid book={book} cards={done} empty={isMe ? t('Note un jeu (« Noter un jeu », à gauche) : il arrivera ici.') : t('Rien de noté pour l’instant.')} />}
+        {tab === 'pile' && <Grid book={book} cards={pile} empty={t('Sa pile est vide.')} />}
         {tab === 'reviews' && <Reviews book={book} owner={id} cards={reviews} />}
         {tab === 'diary' && <Diary book={book} />}
         {tab === 'stats' && <StatsPhrases state={state} />}
@@ -204,7 +203,7 @@ function Grid({ book, cards, empty }: { book: CarnetBook; cards: CarnetCard[]; e
 function Reviews({ book, owner, cards }: { book: CarnetBook; owner: string; cards: CarnetCard[] }) {
   const state = book.state!
   const friend = owner === 'me' ? null : book.carnetOf(owner)
-  if (cards.length === 0) return <p className="ck-hint">{owner === 'me' ? 'Pas encore d’avis : écris-en un depuis la fiche d’un jeu.' : 'Pas encore d’avis.'}</p>
+  if (cards.length === 0) return <p className="ck-hint">{owner === 'me' ? t('Pas encore d’avis : écris-en un depuis la fiche d’un jeu.') : t('Pas encore d’avis.')}</p>
   return (
     <div className="ck-review-list">
       {cards.map((card) => {
@@ -245,7 +244,7 @@ export function ReviewText({ text, spoiler }: { text: string; spoiler: boolean }
     return (
       <button type="button" className="ck-spoiler" onClick={() => setRevealed(true)}>
         <p>{text}</p>
-        <span>Spoilers · le lire quand même</span>
+        <span>{t('Spoilers · le lire quand même')}</span>
       </button>
     )
   }
@@ -255,18 +254,18 @@ export function ReviewText({ text, spoiler }: { text: string; spoiler: boolean }
 /** Notre JOURNAL : ce qui s'est passé avec nos jeux, jour après jour, mois par mois. */
 function Diary({ book }: { book: CarnetBook }) {
   const state = book.state!
-  if (state.diary.length === 0) return <p className="ck-hint">Ton journal se remplit tout seul quand tu notes un jeu, le termines ou publies un clip.</p>
+  if (state.diary.length === 0) return <p className="ck-hint">{t('Ton journal se remplit tout seul quand tu notes un jeu, le termines ou publies un clip.')}</p>
   let month = ''
   return (
     <div className="ck-diary">
       {state.diary.map((line) => {
         const date = new Date(line.at)
-        const label = `${MONTHS[date.getMonth()]} ${date.getFullYear()}`
+        const label = monthTitle(date)
         const head = label !== month ? <h4 className="ck-month">{label}</h4> : null
         month = label
         const card = state.mine.find((e) => e.key === line.key)
         // (« Noté » se voit déjà aux étoiles, et « En cours » n'apprend rien : on les tait)
-        const what = /^(Noté|En cours)$/.test(line.what) ? '' : line.what
+        const what = /^(Noté|En cours)$/.test(line.what) ? '' : diaryText(line.what)
         return (
           <div key={line.id}>
             {head}

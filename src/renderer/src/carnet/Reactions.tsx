@@ -5,6 +5,7 @@
 //  - <ReactSummary> : les réactions déjà posées, en bulles, avec les visages de ceux qui les ont dites.
 import type { CSSProperties, ReactNode } from 'react'
 import { REACTIONS, reactionLabel, type ReactionId, type ReactionView } from '@shared/carnet'
+import { t, tn } from '@shared/i18n'
 import type { CarnetBook } from './useCarnetBook'
 import { Icon, type IconName } from './carnetIcons'
 import { Burst } from './Stars'
@@ -31,7 +32,7 @@ export function LikeButton({ book, owner, keyId, cheers }: LikeProps) {
         <Burst />
       </span>
       {cheers.count > 0 && <span className="ck-n">{cheers.count}</span>}
-      <span className="ck-say">J'aime</span>
+      <span className="ck-say">{t("J'aime")}</span>
     </button>
   )
 }
@@ -40,7 +41,7 @@ export function LikeButton({ book, owner, keyId, cheers }: LikeProps) {
 export function LikeCount({ count }: { count: number }) {
   if (count <= 0) return null
   return (
-    <span className="ck-act is-static" title={`Aimé par ${count} ami${count > 1 ? 's' : ''}`}>
+    <span className="ck-act is-static" title={tn(count, 'Aimé par {n} ami', 'Aimé par {n} amis')}>
       <span className="ck-ico">
         <Icon name="heartOn" />
       </span>
@@ -109,7 +110,7 @@ export function ActionRow({ book, owner, keyId, mine, children }: RowProps) {
       {children}
       <button type="button" className={`ck-act${mine ? ' is-on' : ''}`} data-react={id} onClick={() => book.openReact(owner, keyId)}>
         <Icon name="react" />
-        <span className="ck-say">{mine ? reactionLabel(mine) : 'Réagir'}</span>
+        <span className="ck-say">{mine ? reactionLabel(mine) : t('Réagir')}</span>
       </button>
     </div>
   )

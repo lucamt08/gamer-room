@@ -14,14 +14,15 @@
 //  - chaque page (ShopPage.tsx, CarnetPage.tsx) reçoit d'abord les boutons de la manette / du clavier par son
 //    `actionRef` ; ce qu'elle ne prend pas revient à App.tsx (Haut tout en haut = le bandeau, B = retour aux jeux).
 import type { NavAction } from '../input/actions'
+import { t } from '@shared/i18n'
 
 export type HubPageId = 'carnet' | 'games' | 'shop'
 
 /** Les pages, de gauche à droite. */
 export const HUB_PAGES: { id: HubPageId; label: string }[] = [
-  { id: 'carnet', label: 'Carnet' },
-  { id: 'games', label: 'Jeux' },
-  { id: 'shop', label: 'Magasin' }
+  { id: 'carnet', get label() { return t('Carnet') } },
+  { id: 'games', get label() { return t('Jeux') } },
+  { id: 'shop', get label() { return t('Magasin') } }
 ]
 
 /** Place d'une page par rapport aux jeux : -1 (à gauche), 0, 1 (à droite). C'est la valeur de `--page-at`. */

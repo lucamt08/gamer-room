@@ -13,9 +13,11 @@ import { initUpdater } from './updater'
 import { fixLauncherNamesAtStartup } from './launchLearning'
 import { fillMissingCovers } from './coverCatchUp'
 import type { Game } from '@shared/types'
-import { createHub, onHubClosed, sendToHub, showHub, showHubFullscreen } from './hub'
+import { createHub, onHubClosed, sendToHub, showHub } from './hub'
+import { openHubFullscreen, startHubZoom } from './hubZoom'
 import { createCurtain, sendToCurtain } from './curtain'
-import { applyBackgroundMode, isBackgroundMode, startedHidden } from './background'
+import { applyBackgroundMode, isBackgroundMode, refreshTray, startedHidden } from './background'
+import { applyLanguage, onLanguageChange, registerLanguageIpc } from './appLanguage'
 import { savePlaytimeNow, startPlaytimeTracker } from './playtimeTracker'
 import { startSaves } from './saves/saves'
 import { startSteamInstallWatcher } from './steamInstalls'
@@ -65,7 +67,12 @@ app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion')
 // Gamer Room relancée (raccourci, menu Démarrer…) alors qu'elle tourne déjà : on ouvre le hub
 app.on('second-instance', () => showHub())
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
+  // La langue avant tout le reste : la moindre fenêtre (ou le menu près de l'horloge) est déjà dans la bonne
+  registerLanguageIpc()
+  await applyLanguage()
+  onLanguageChange(refreshTray)
+
   handleCoverProtocol()
 
   registerIpcHandlers()
@@ -79,6 +86,8 @@ app.whenReady().then(() => {
   void listMediaApps()
   // Rideau des transitions (hub ↔ jeu) : créé tout de suite, caché, pour être prêt au premier lancement
   createCurtain()
+  // Passage du hub en plein écran, et retour, en douceur (F11)
+  startHubZoom()
   initClips()
   initGameLauncher((state) => {
     sendToHub(IPC.runningState, state)
@@ -150,7 +159,7 @@ app.whenReady().then(() => {
         // openHubDuringGame). Il repart avec « Reprendre le jeu » (voir resumeGame).
         openHubDuringGame()
       } else if (!isGameRunning()) {
-        showHubFullscreen()
+        openHubFullscreen()
       }
     },
     // Appui long : ouvre (ou ferme) le menu sur le côté. Hors jeu, il propose la partie vocale et le son.

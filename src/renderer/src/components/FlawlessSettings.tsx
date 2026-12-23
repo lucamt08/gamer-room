@@ -3,6 +3,8 @@
 //  - l'autorisation administrateur, donnée une seule fois (sinon elle est demandée au premier lancement).
 import { useEffect, useState } from 'react'
 import type { FwsStatus } from '@shared/types'
+import { t } from '@shared/i18n'
+import { richn } from '../i18n/rich'
 import { cleanError } from '../utils'
 
 /**
@@ -39,30 +41,30 @@ export default function FlawlessSettings({ initial = null }: { initial?: FwsStat
       {/* (le titre « Flawless Widescreen » est celui de sa page, dans les Paramètres) */}
       {status.folder ? (
         <p className="hint">
-          Trouvé dans <strong>{status.folder}</strong> — {status.moduleCount} correctif
-          {status.moduleCount > 1 ? 's' : ''} installé{status.moduleCount > 1 ? 's' : ''}. Au lancement d'un jeu qui a
-          un correctif, Gamer Room ouvre Flawless Widescreen avec « Fix Enabled » déjà coché (réglable jeu par jeu
-          dans « Modifier »).
+          {richn(status.moduleCount, 'Trouvé dans {dossier} — {n} correctif installé.', 'Trouvé dans {dossier} — {n} correctifs installés.', {
+            dossier: <strong>{status.folder}</strong>
+          })}{' '}
+          {t("Au lancement d'un jeu qui a un correctif, Gamer Room ouvre Flawless Widescreen avec « Fix Enabled » déjà coché (réglable jeu par jeu dans « Modifier »).")}
         </p>
       ) : (
-        <p className="hint">Pas trouvé sur ce PC. S'il est installé, indique son dossier.</p>
+        <p className="hint">{t("Pas trouvé sur ce PC. S'il est installé, indique son dossier.")}</p>
       )}
 
       {status.folder && (
         <p className="hint">
           {status.authorized
-            ? '✔ Autorisation administrateur donnée : Flawless Widescreen se lance sans fenêtre de confirmation.'
-            : 'Flawless Widescreen a besoin des droits administrateur. Autorise-le une seule fois (sinon ce sera demandé au premier lancement).'}
+            ? t('✔ Autorisation administrateur donnée : Flawless Widescreen se lance sans fenêtre de confirmation.')
+            : t('Flawless Widescreen a besoin des droits administrateur. Autorise-le une seule fois (sinon ce sera demandé au premier lancement).')}
         </p>
       )}
 
       <div className="form-actions">
         <button type="button" className="btn" disabled={busy} onClick={() => run(window.api.fwsPickFolder)}>
-          {status.folder ? 'Changer de dossier…' : 'Indiquer son dossier…'}
+          {status.folder ? t('Changer de dossier…') : t('Indiquer son dossier…')}
         </button>
         {status.folder && !status.authorized && (
           <button type="button" className="btn btn-primary" disabled={busy} onClick={() => run(window.api.fwsAuthorize)}>
-            Autoriser (une seule fois)
+            {t('Autoriser (une seule fois)')}
           </button>
         )}
       </div>

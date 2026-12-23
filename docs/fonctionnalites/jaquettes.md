@@ -1,7 +1,7 @@
 # Jaquettes (SteamGridDB)
 
 **Mots-clés :** image, cover, couverture, boîte, SteamGridDB, clé API, recherche de jaquette, nom officiel,
-faute de frappe, abréviation, cover://, cache des images
+faute de frappe, abréviation, cover://, cache des images, mauvaise jaquette, jeu mal renommé, nom du dossier
 
 **Fichiers :**
 [steamgriddb.ts](../../src/main/steamgriddb.ts) ·
@@ -51,10 +51,31 @@ flowchart TD
     E -- non --> F["Autres orthographes<br/>(gameNames.ts)"]
     F --> G["Autres noms possibles :<br/>carte d'identité du .exe,<br/>nom du dossier"]
     E -- "oui, sûr" --> H["1re jaquette appliquée<br/>+ nom officiel"]
-    G -- "sûr" --> H
+    G -- "nom identique" --> H
     E -- "plusieurs possibles" --> I["L'interface demande<br/>au joueur de choisir"]
     G -- "rien" --> J["Boîte de couleur unie"]
 ```
+
+### Quand le jeu trouvé est-il « sûr » ?
+
+SteamGridDB répond presque toujours quelque chose, même pour un jeu qu'il ne connaît pas. Avant le 22/12/2026, un nom
+seulement **ressemblant** suffisait : un jeu inconnu posé sur le Bureau (dossier `Desktop`) devenait « Desktop
+Dungeons », avec sa jaquette. Maintenant, ça dépend d'où vient le nom essayé :
+
+| Nom essayé | Ce qu'il faut pour l'accepter |
+| --- | --- |
+| **Le nom du jeu** | Il peut être en court ou avec une faute (« witcher3 », « horizon forbiden west »). Mais un seul mot qui ressemble ne suffit pas (« Plante » n'est pas « Plantera »), et le **numéro** doit être le même (« GTA5 » n'est pas « GTA: Underground ») : `isCredibleGame`. |
+| **Un nom deviné** (écrit dans le `.exe`, ou nom du dossier) | Il doit être **identique** à celui du jeu trouvé. L'édition et les espaces ne comptent pas : `isIdenticalGame`. |
+| **Le vrai jeu derrière un launcher** | Le plus ressemblant, comme avant : le nom du launcher, lui, ne veut rien dire. |
+
+- **Bureau, Téléchargements, Documents…** ne servent jamais de nom, ni les dossiers au-dessus
+  (`NOT_GAME_FOLDERS`). Un jeu posé dans `C:\Users\isaac` était cherché avec le nom de session du joueur : ça donnait
+  « Isaac the Adventurer », et ce nom n'a rien à faire dans une recherche sur Internet.
+- **Jeu d'un magasin** (Steam, Epic, Battle.net, Riot, GOG) : son nom est déjà le bon, on n'en essaie pas d'autre. Le
+  `.exe` noté pour lui est souvent celui du magasin : un jeu Riot inconnu aurait reçu la jaquette de « Riot Client ».
+- **Nom écrit par le joueur** : jamais remplacé par celui d'un autre jeu. Seule son écriture peut être corrigée
+  (« RE4 » devient « Resident Evil 4 »).
+- **Pas sûr ?** Le nom et la boîte unie restent. Quand on ajoute un seul jeu, l'interface propose la liste.
 
 ### Le rattrapage des jaquettes manquantes ([coverCatchUp.ts](../../src/main/coverCatchUp.ts))
 
@@ -107,6 +128,9 @@ vidéos et les images des [clips](./clips.md), seulement depuis leur dossier.
   Gamer Room ne devine pas. Le joueur choisit avec le bouton « Jaquette ».
 - Un jeu qui porte le nom de son **launcher** (« Longshot ») est recherché avec les noms du vrai jeu d'abord.
 - Le nom officiel n'est appliqué que si le résultat est **sûr**. Sinon, c'est le joueur qui choisit.
+- **Un jeu a déjà une mauvaise jaquette** (reçue avant le 22/12/2026) : elle reste, l'appli ne revient pas sur un jeu qui a
+  une jaquette. Choisir la bonne avec le bouton « Jaquette ».
+- **Les faux jeux du [robot testeur](../robot-testeur.md)** n'ont jamais de jaquette (`GAMER_ROOM_NO_ART`).
 - **Jaquettes carrées** : la DA « Pop » a des tuiles carrées. Pour elles, `squareCover.ts` télécharge EN PLUS une
   jaquette carrée du même jeu SteamGridDB, si elle existe (détails : [DA Cinéma et Pop](./da-cinema-et-pop.md)).
 

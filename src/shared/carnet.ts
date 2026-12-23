@@ -5,17 +5,35 @@
 // Ce fichier : les types et les règles communes au main et à l'interface (rien qui touche au disque ou au réseau).
 
 import { gameKey } from './duplicates'
+import { later, locale, t } from './i18n'
 
 /** Où on en est avec un jeu (null : rien de dit). */
 export type CarnetStatus = 'wishlist' | 'playing' | 'finished' | 'completed' | 'dropped'
 
 export const STATUSES: { id: CarnetStatus; label: string }[] = [
-  { id: 'wishlist', label: 'À jouer' },
-  { id: 'playing', label: 'En cours' },
-  { id: 'finished', label: 'Terminé' },
-  { id: 'completed', label: 'Fini à 100 %' },
-  { id: 'dropped', label: 'Abandonné' }
+  { id: 'wishlist', get label() { return t('À jouer') } },
+  { id: 'playing', get label() { return t('En cours') } },
+  { id: 'finished', get label() { return t('Terminé') } },
+  { id: 'completed', get label() { return t('Fini à 100 %') } },
+  { id: 'dropped', get label() { return t('Abandonné') } }
 ]
+
+/** Le même nom, toujours en français : pour ce qui est enregistré dans le journal ou envoyé à un ami. */
+const FRENCH_STATUSES: Record<CarnetStatus, string> = {
+  wishlist: later('À jouer'),
+  playing: later('En cours'),
+  finished: later('Terminé'),
+  completed: later('Fini à 100 %'),
+  dropped: later('Abandonné')
+}
+export const frenchStatus = (status: CarnetStatus): string => FRENCH_STATUSES[status]
+
+/** Une ligne du journal (« Terminé », « Note changée (3,5) »…, gardée en français) dans la langue du joueur. */
+export function diaryText(what: string): string {
+  const changed = /^Note changée \(([\d,]+)\)$/.exec(what)
+  if (!changed) return t(what)
+  return t('Note changée ({note})', { note: ratingNumber(Number(changed[1].replace(',', '.')) * 2) })
+}
 
 export function statusLabel(status: CarnetStatus | null): string {
   return STATUSES.find((s) => s.id === status)?.label ?? ''
@@ -23,20 +41,20 @@ export function statusLabel(status: CarnetStatus | null): string {
 
 /** Les « humeurs » qu'on peut coller sur un jeu (comme des étiquettes). */
 export const MOODS: { id: string; label: string }[] = [
-  { id: 'masterpiece', label: "Chef-d'œuvre" },
-  { id: 'cosy', label: 'Cosy' },
-  { id: 'adrenaline', label: 'Adrénaline' },
-  { id: 'story', label: 'Belle histoire' },
-  { id: 'gorgeous', label: 'Magnifique' },
-  { id: 'friends', label: 'Entre amis' },
-  { id: 'addictive', label: 'Addictif' },
-  { id: 'nostalgia', label: 'Nostalgie' },
-  { id: 'hard', label: 'Exigeant' },
-  { id: 'chill', label: 'Détente' },
-  { id: 'soundtrack', label: 'Bande-son' },
-  { id: 'rage', label: 'Rage de manette' },
-  { id: 'surprise', label: 'Bonne surprise' },
-  { id: 'letdown', label: 'Déçu' }
+  { id: 'masterpiece', get label() { return t("Chef-d'œuvre") } },
+  { id: 'cosy', get label() { return t('Cosy') } },
+  { id: 'adrenaline', get label() { return t('Adrénaline') } },
+  { id: 'story', get label() { return t('Belle histoire') } },
+  { id: 'gorgeous', get label() { return t('Magnifique') } },
+  { id: 'friends', get label() { return t('Entre amis') } },
+  { id: 'addictive', get label() { return t('Addictif') } },
+  { id: 'nostalgia', get label() { return t('Nostalgie') } },
+  { id: 'hard', get label() { return t('Exigeant') } },
+  { id: 'chill', get label() { return t('Détente') } },
+  { id: 'soundtrack', get label() { return t('Bande-son') } },
+  { id: 'rage', get label() { return t('Rage de manette') } },
+  { id: 'surprise', get label() { return t('Bonne surprise') } },
+  { id: 'letdown', get label() { return t('Déçu') } }
 ]
 const MOOD_IDS = new Set(MOODS.map((m) => m.id))
 
@@ -135,11 +153,11 @@ export function postCheerKey(postId: string): string {
  * Comme un « J'aime » (Cheer), mais avec le mot choisi. Une seule réaction par personne et par avis.
  */
 export const REACTIONS = [
-  { id: 'same', label: 'Pareil !' },
-  { id: 'try', label: 'Faut que j’essaie' },
+  { id: 'same', get label() { return t('Pareil !') } },
+  { id: 'try', get label() { return t('Faut que j’essaie') } },
   { id: 'gg', label: 'GG' },
-  { id: 'lol', label: 'Mdr' },
-  { id: 'nope', label: 'Pas d’accord' }
+  { id: 'lol', get label() { return t('Mdr') } },
+  { id: 'nope', get label() { return t('Pas d’accord') } }
 ] as const
 export type ReactionId = (typeof REACTIONS)[number]['id']
 const REACTION_IDS = new Set<string>(REACTIONS.map((r) => r.id))
@@ -156,8 +174,16 @@ export interface Reaction {
   at: number
 }
 
-/** Les petits mots tout prêts d'un conseil (on n'écrit rien : on en choisit un, ou aucun). */
-export const RECO_WORDS = ['Tu vas adorer', 'Joue-le avec moi', 'Fais-moi confiance', 'Pense à moi au boss final'] as const
+/**
+ * Les petits mots tout prêts d'un conseil (on n'écrit rien : on en choisit un, ou aucun). Ils voyagent en français
+ * d'un ami à l'autre, et s'affichent dans la langue de chacun : `t(word)`.
+ */
+export const RECO_WORDS: readonly string[] = [
+  later('Tu vas adorer'),
+  later('Joue-le avec moi'),
+  later('Fais-moi confiance'),
+  later('Pense à moi au boss final')
+]
 
 /**
  * Un CONSEIL : un jeu qu'on conseille à UN ami (« Joue-le avec moi »). Il ne voyage que vers cet ami
@@ -457,9 +483,12 @@ export function starsText(rating: number | null): string {
   return '★'.repeat(Math.floor(rating / 2)) + (rating % 2 ? '½' : '')
 }
 
+/** La même, toujours écrite à la française : pour le journal (voir diaryText). */
+export const frenchRating = (rating: number): string => String(rating / 2).replace('.', ',')
+
 /** Note en chiffres : 7 → « 3,5 ». */
 export function ratingNumber(rating: number): string {
-  return (rating / 2).toLocaleString('fr-FR', { maximumFractionDigits: 1 })
+  return (rating / 2).toLocaleString(locale(), { maximumFractionDigits: 1 })
 }
 
 /** Une fiche n'a plus rien dedans (on peut l'oublier). */

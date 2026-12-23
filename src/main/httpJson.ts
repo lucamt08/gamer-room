@@ -61,7 +61,7 @@ export function writeCache(name: string, data: unknown): void {
   }
 }
 
-/** Nom de fichier sans caractères interdits : "Batman: Arkham" → "batman-arkham". */
+/** Nom de fichier sans caractères interdits : "Batman: Arkham" → "batman-arkham" (les autres alphabets restent). */
 export function safeFileName(text: string): string {
-  return text.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase() || 'sans-nom'
+  return text.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').toLowerCase() || 'sans-nom'
 }

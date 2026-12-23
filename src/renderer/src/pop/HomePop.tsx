@@ -12,6 +12,7 @@ import PopRow from './PopRow'
 import PopDock from './PopDock'
 import '../home/home.css'
 import './pop.css'
+import { t } from '@shared/i18n'
 
 export default function HomePop(props: HomeProps) {
   const down = props.zone === 'sections'
@@ -42,7 +43,7 @@ export default function HomePop(props: HomeProps) {
         edge={props.edge}
       />
       {props.games.length === 0 && (
-        <p className="pop-empty">Ta bibliothèque est vide : ajoute tes jeux avec « Jeux de ce PC », dans la barre juste en dessous.</p>
+        <p className="pop-empty">{t('Ta bibliothèque est vide : ajoute tes jeux avec « Jeux de ce PC », dans la barre juste en dessous.')}</p>
       )}
 
       {dock && <PopDock section={dock} focus={down ? props.tileIndex : -1} onPick={props.onPickTile} />}

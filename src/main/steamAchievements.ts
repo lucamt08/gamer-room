@@ -17,6 +17,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import type { SteamAchievement } from '@shared/types'
 import { findSteamFolder } from './steamLibrary'
+import { steamLanguage } from './appLanguage'
 import { activeAccountId } from './steamPlaytime'
 import { sub, VdfReader, type Kv } from './steamVdf'
 
@@ -31,11 +32,11 @@ function readVdfFile(file: string): Kv | null {
   }
 }
 
-/** Texte dans la langue de l'utilisateur : français si le jeu le traduit, sinon anglais. */
+/** Texte dans la langue du joueur si le jeu la parle, sinon en anglais. */
 function localized(value: string | number | Kv | undefined): string {
   if (typeof value === 'string') return value
   if (!value || typeof value !== 'object') return ''
-  for (const language of ['french', 'english']) {
+  for (const language of [steamLanguage(), 'english']) {
     if (typeof value[language] === 'string') return value[language] as string
   }
   const first = Object.entries(value).find(([key, text]) => key !== 'token' && typeof text === 'string')

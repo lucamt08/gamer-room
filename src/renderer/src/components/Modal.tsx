@@ -5,6 +5,7 @@
 import { forwardRef, useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 import { morphIn, morphOut } from './morph'
 import { focusOptions } from '../input/focusNav'
+import { t } from '@shared/i18n'
 
 interface Props {
   title: string
@@ -53,7 +54,7 @@ const Modal = forwardRef<HTMLDivElement, Props>(function Modal({ title, onClose,
       <div className={`modal${className ? ` ${className}` : ''}`} ref={setBox} role="dialog" aria-label={title} style={style}>
         <header className="modal-header">
           <h2>{title}</h2>
-          <button className="btn btn-ghost modal-close" onClick={onClose} aria-label="Fermer">
+          <button className="btn btn-ghost modal-close" onClick={onClose} aria-label={t('Fermer')}>
             <span className="modal-close-x" aria-hidden="true">
               ✕
             </span>

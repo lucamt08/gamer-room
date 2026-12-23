@@ -12,6 +12,7 @@
 
 import { hostname } from 'node:os'
 import { IPC } from '@shared/ipc'
+import { t } from '@shared/i18n'
 import type { MusicControl, MusicPlayback, MusicPlayResult, MusicPlaylist } from '@shared/types'
 import { sendToHub } from '../hub'
 import { findMediaApp, isExeOfMediaApp, isStoreWindow, listMediaApps, openStoreSearch, startMediaApp } from '../mediaApps'
@@ -76,7 +77,7 @@ function problemOf(error: unknown): string {
     if (error.kind === 'auth') noteSpotifyLost()
     return error.message
   }
-  return 'Spotify ne répond pas.'
+  return t('Spotify ne répond pas.')
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -90,7 +91,7 @@ export async function getSpotifyPlaylists(): Promise<MusicPlaylist[] | { error: 
       spotifyRequest<{ items?: ApiPlaylist[] }>('GET', '/me/playlists?limit=50'),
       spotifyRequest<{ total?: number }>('GET', '/me/tracks?limit=1').catch(() => null)
     ])
-    const list: MusicPlaylist[] = [{ uri: 'liked', name: 'Titres likés', image: null, count: liked?.total ?? null }]
+    const list: MusicPlaylist[] = [{ uri: 'liked', name: t('Titres likés'), image: null, count: liked?.total ?? null }]
     for (const p of mine?.items ?? []) {
       if (!p?.uri) continue
       list.push({ uri: p.uri, name: p.name, image: pickImage(p.images), count: p.items?.total ?? p.tracks?.total ?? null })
@@ -187,7 +188,7 @@ export async function controlSpotify(control: MusicControl, value?: number): Pro
     refreshSoon()
     return { ok: true }
   } catch (error) {
-    if (error instanceof SpotifyError && error.kind === 'device') return { ok: false, message: "Rien ne joue : choisis d'abord une playlist." }
+    if (error instanceof SpotifyError && error.kind === 'device') return { ok: false, message: t("Rien ne joue : choisis d'abord une playlist.") }
     return { ok: false, message: problemOf(error) }
   }
 }
@@ -253,7 +254,7 @@ async function waitForDevice(): Promise<ApiDevice | null> {
 /** Joue une playlist (adresse spotify:playlist:…, ou 'liked'). */
 export async function playSpotify(uri: string): Promise<MusicPlayResult> {
   if (uri !== 'liked' && !/^spotify:(playlist|album|artist|show|user):[A-Za-z0-9:]+$/.test(uri)) {
-    return { ok: false, message: 'Playlist inconnue.' }
+    return { ok: false, message: t('Playlist inconnue.') }
   }
   try {
     const device = await pickDevice()
@@ -267,11 +268,11 @@ export async function playSpotify(uri: string): Promise<MusicPlayResult> {
   // Aucun appareil : l'appli Spotify du PC n'est pas ouverte. On l'ouvre DANS LE PANNEAU (jamais par-dessus le hub)
   const spotify = findMediaApp('spotify')
   const installed = (await listMediaApps()).find((a) => a.id === 'spotify')?.installed
-  if (!spotify) return { ok: false, message: "L'appli Spotify est introuvable." }
+  if (!spotify) return { ok: false, message: t("L'appli Spotify est introuvable.") }
   if (!installed) {
     // Pas installée : sa page du Microsoft Store, dans le panneau (comme « Mes applis »)
     await openAppPanel(`Microsoft Store · ${spotify.name}`, isStoreWindow, () => openStoreSearch(spotify))
-    return { ok: false, message: "La musique joue dans l'appli Spotify du PC : installe-la (gratuit), puis relance ta playlist." }
+    return { ok: false, message: t("La musique joue dans l'appli Spotify du PC : installe-la (gratuit), puis relance ta playlist.") }
   }
   console.log("[spotify] Aucun appareil : ouverture de l'appli Spotify dans le panneau")
   await openAppPanel(

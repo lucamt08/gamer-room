@@ -2,6 +2,7 @@
 // launcher envoie un code par mail pendant une connexion, Gamer Room ouvre la boîte mail du joueur dans son
 // navigateur, montrée dans le panneau. Gamer Room ne lit JAMAIS les mails : il ouvre seulement cette page.
 // Le joueur peut aussi donner une autre adresse (Paramètres → Général → Messagerie).
+// (pas-a-traduire: tout le fichier, des noms de messageries)
 
 export interface MailProvider {
   name: string

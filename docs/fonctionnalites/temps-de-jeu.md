@@ -21,7 +21,7 @@ plutôt le chiffre de Steam.
 - Sur la boîte et dans les détails : « 12 h de jeu · Joué hier ».
 - Avec l'option **« Compter le temps de jeu même quand le jeu n'est pas lancé depuis Gamer Room »** (activée par défaut) :
   - Gamer Room **démarre avec Windows**, sans ouvrir de fenêtre ;
-  - une **icône près de l'horloge** : clic = ouvrir le hub, clic droit → « Quitter Gamer Room » ;
+  - une **icône près de l'horloge** : clic = ouvrir le hub, clic droit → « Language » (changer de [langue](./langues.md)) et « Quitter Gamer Room » ;
   - la **croix** du hub ferme la fenêtre, mais Gamer Room continue de compter.
 
 ## Comment ça marche

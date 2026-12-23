@@ -27,7 +27,7 @@ import { fallbackNames } from '../gameNames'
 /** Code produit (dans product.db) → code à donner à Battle.net.exe --exec="launch …". */
 const LAUNCH_CODES: Record<string, string> = {
   hsb: 'WTCG', // Hearthstone
-  pro: 'Pro', // Overwatch
+  pro: 'Pro', // Overwatch (pas-a-traduire)
   wow: 'WoW', // World of Warcraft
   d3: 'D3', // Diablo III
   fenris: 'Fen', // Diablo IV
@@ -122,7 +122,7 @@ function readVarint(buf: Buffer, pos: number): [number, number] {
   let multiplier = 1
   for (;;) {
     const byte = buf[pos++]
-    if (byte === undefined) throw new Error('fin de fichier inattendue')
+    if (byte === undefined) throw new Error('fin de fichier inattendue') // pas-a-traduire
     result += (byte & 0x7f) * multiplier
     if (!(byte & 0x80)) return [result, pos]
     multiplier *= 128

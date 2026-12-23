@@ -8,6 +8,7 @@
 // (B la ferme, les directions s'y déplacent).
 import { forwardRef, useEffect, useRef, type MutableRefObject } from 'react'
 import type { Game } from '@shared/types'
+import { t } from '@shared/i18n'
 import type { NavAction } from '../input/actions'
 import Modal from '../components/Modal'
 import ControlHints from '../components/ControlHints'
@@ -41,7 +42,7 @@ const CarnetPanel = forwardRef<HTMLDivElement, Props>(function CarnetPanel({ gam
   })
 
   return (
-    <Modal title="Carnet" onClose={onClose} ref={ref} className="carnet-modal">
+    <Modal title={t('Carnet')} onClose={onClose} ref={ref} className="carnet-modal">
       <div className="ck-panel" ref={content}>
         <CarnetSheets book={book} onGoToGame={onGoToGame} designHeight={960} minWidth={1660} />
       </div>
@@ -49,12 +50,12 @@ const CarnetPanel = forwardRef<HTMLDivElement, Props>(function CarnetPanel({ gam
         placement="inline"
         className="ck-panel-hints"
         hints={[
-          onStars ? { pad: 'dpad-h', keys: ['←', '→'], label: 'Note' } : { pad: 'dpad', keys: ['↑↓←→'], label: 'Parcourir' },
-          { label: 'Choisir', pad: 'face-down', keys: ['Entrée'] },
-          !screen && modals.length === 0 && { label: 'Menu', pad: 'lb-rb', keys: ['Page↑', 'Page↓'] },
-          modals.length === 0 && { pad: 'stick-left-click', keys: ['Ctrl+F'], label: 'Noter un jeu' },
-          screen?.kind === 'clip' && book.clips.length > 1 && { pad: 'dpad-v', keys: ['↑↓'], label: 'Clip suivant' },
-          { label: screen || modals.length > 0 || book.view !== 'feed' ? 'Retour' : 'Fermer', pad: 'face-right', keys: ['Échap'] }
+          onStars ? { pad: 'dpad-h', keys: ['←', '→'], label: t('Note') } : { pad: 'dpad', keys: ['↑↓←→'], label: t('Parcourir') },
+          { label: t('Choisir'), pad: 'face-down', keys: [t('Entrée')] },
+          !screen && modals.length === 0 && { label: t('Menu'), pad: 'lb-rb', keys: [t('Page↑'), t('Page↓')] },
+          modals.length === 0 && { pad: 'stick-left-click', keys: [t('Ctrl+F')], label: t('Noter un jeu') },
+          screen?.kind === 'clip' && book.clips.length > 1 && { pad: 'dpad-v', keys: ['↑↓'], label: t('Clip suivant') },
+          { label: screen || modals.length > 0 || book.view !== 'feed' ? t('Retour') : t('Fermer'), pad: 'face-right', keys: [t('Échap')] }
         ]}
       />
     </Modal>

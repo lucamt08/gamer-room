@@ -101,7 +101,6 @@ export function handoffShelf(scene: ShelfScene, canvas: HTMLCanvasElement): Hand
       let view = measure(canvas)
       scene.setLiveSnapshot({
         sheen: !returning,
-        halo: returning,
         measure: () => {
           view = measure(canvas)
           return { clip: view.clip, edge: view.edge }

@@ -26,11 +26,10 @@ float noise1(float x) {
 void main() {
   vec2 uv = (2.0 * gl_FragCoord.xy - R) / R.y;
   float px = 2.0 / R.y;   // taille d'un pixel dans ce repère
-  cardGlow(uv);
   float t = T * 0.07;
 
   // Le ciel : presque noir, un peu plus clair vers le bas (l'horizon), et la lueur de la carte du jeu choisi
-  vec3 col = BG + LG * 0.01 + cardVeil();
+  vec3 col = BG + LG * 0.01;
   col += ramp(0.2) * 0.035 * smoothstep(1.2, -1.0, uv.y);
 
   // Les étoiles : une sur six cases à peu près, minuscules, qui scintillent lentement
@@ -78,7 +77,7 @@ void main() {
     float light = body * (0.25 + 0.75 * ray) * presence * mix(0.17, 0.36, near);
     // Liseré très clair au pied, lui aussi strié par les rayons (jamais un trait continu)
     light += edge * exp(-max(above, 0.0) * 40.0) * presence * (0.3 + 0.7 * ray) * 0.16 * near;
-    col += c * light * (1.0 + E * 1.4) * (1.0 + HALO * 0.6);
+    col += c * light * (1.0 + E * 1.4);
     sky *= 1.0 - clamp(light * 3.0, 0.0, 0.85);
   }
   col += stars * sky * (1.0 - E);

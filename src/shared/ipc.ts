@@ -3,6 +3,11 @@
 // main/ipc.ts et preload/index.ts utilisent les mêmes constantes.
 
 export const IPC = {
+  // Langue (main/appLanguage.ts)
+  getLanguage: 'language:get', // la langue et ses textes, demandés par chaque fenêtre avant de s'afficher
+  languageChanged: 'language:changed', // main → toutes les fenêtres : nouvelle langue et ses textes
+  getSystemLanguage: 'language:system', // la langue de Windows (« Automatique » dans les Paramètres)
+
   // Bibliothèque
   getGames: 'library:get',
   pickExecutable: 'library:pick',
@@ -53,6 +58,9 @@ export const IPC = {
   lavaState: 'lava:state', // fenêtre → main : la réponse (temps et énergie de la lave)
   lavaApply: 'lava:apply', // main → fenêtre : « prends cet état » (le hub et le rideau n'ont qu'une seule lave)
   painted: 'window:painted', // interface → main : l'état numéro X est dessiné à l'écran (voir main/paintAck.ts)
+  hubZoom: 'hub-zoom:message', // main → voile : le hub passe en plein écran ou en fenêtre (voir main/hubZoom.ts)
+  hubSize: 'hub-zoom:size', // main → hub : « préviens-moi quand tu es redessiné à cette taille »
+  hubRedrawn: 'hub-zoom:redrawn', // hub → main : « c'est fait », et où sont la carte et les infos du jeu
   padMode: 'input:pad-mode', // interface ↔ main : on joue à la manette (souris cachée partout, voir main/padMode.ts)
   getPadMode: 'input:get-pad-mode',
   sonyPads: 'input:sony-pads', // main → fenêtres : les manettes PlayStation lues par le main (voir main/padRelay.ts)
@@ -105,6 +113,7 @@ export const IPC = {
   newsReaderState: 'news-reader:state', // main → interface
   // Magasin : acheter des jeux (voir main/shop/)
   shopHome: 'shop:home',
+  shopMore: 'shop:more', // la suite d'une rangée (« Tout voir »)
   shopSearch: 'shop:search',
   shopPage: 'shop:page', // la fiche d'un jeu et où l'acheter
   shopBuy: 'shop:buy', // ouvre une offre dans le panneau (Steam, ou le navigateur du joueur)

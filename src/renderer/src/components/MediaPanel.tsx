@@ -17,6 +17,7 @@
 // Côté Windows : main/mediaApps.ts (trouver / ouvrir les applis) et main/nowPlaying.ts (ce qui joue).
 import { forwardRef, useCallback, useEffect, useRef, useState, type CSSProperties, type MutableRefObject, type ReactElement } from 'react'
 import type { MediaApp, NowPlaying, MusicPlaylist, MusicSearchItem } from '@shared/types'
+import { t } from '@shared/i18n'
 import type { NavAction } from '../input/actions'
 import Modal from './Modal'
 import RadioBrowser from './RadioBrowser'
@@ -44,9 +45,9 @@ interface Props {
 /** Les onglets de l'accueil de la fenêtre */
 type Tab = 'now' | 'lists' | 'sources'
 const TABS: { id: Tab; label: string }[] = [
-  { id: 'now', label: 'En écoute' },
-  { id: 'lists', label: 'Playlists' },
-  { id: 'sources', label: 'Sources' }
+  { id: 'now', get label() { return t('En écoute') } },
+  { id: 'lists', get label() { return t('Playlists') } },
+  { id: 'sources', get label() { return t('Sources') } }
 ]
 /** Dernier onglet ouvert (gardé d'une ouverture à l'autre) */
 let lastTab: Tab = 'now'
@@ -55,8 +56,8 @@ export type MediaView = 'home' | 'radios' | 'youtube'
 type View = MediaView
 
 const TITLES: Record<View, string> = {
-  home: 'Lecteur audio',
-  radios: 'Radios',
+  get home() { return t('Lecteur audio') },
+  get radios() { return t('Radios') },
   youtube: 'YouTube Music'
 }
 
@@ -91,7 +92,7 @@ const MediaPanel = forwardRef<HTMLDivElement, Props>(function MediaPanel({ onClo
   const service: MusicView = apple.connected && (!spotify.connected || apple.playback?.playing) ? apple : spotify
   const musicView: MusicView =
     service.offerWeb && apple.state === 'signed-out'
-      ? { ...service, note: "Apple Music est ouvert : connecte-toi dans sa fenêtre (une seule fois), tes playlists arrivent ici." }
+      ? { ...service, note: t('Apple Music est ouvert : connecte-toi dans sa fenêtre (une seule fois), tes playlists arrivent ici.') }
       : service
   /** null = liste en cours de lecture (seulement à la toute première ouverture). */
   const [apps, setApps] = useState<MediaApp[] | null>(lastApps)
@@ -114,7 +115,7 @@ const MediaPanel = forwardRef<HTMLDivElement, Props>(function MediaPanel({ onClo
     setAppleStarting(true)
     void window.api.appleWebStart().then((result) => {
       setAppleStarting(false)
-      if (result === 'signed-out') onMessage("Connecte-toi une fois à Apple Music : ensuite, il démarrera en arrière-plan.")
+      if (result === 'signed-out') onMessage(t('Connecte-toi une fois à Apple Music : ensuite, il démarrera en arrière-plan.'))
     })
   }, [searching, query, apple.connected, apple.state, onMessage])
   const clearSearch = (): void => {
@@ -176,8 +177,8 @@ const MediaPanel = forwardRef<HTMLDivElement, Props>(function MediaPanel({ onClo
   const open = (app: MediaApp): void => {
     onClose()
     void window.api.openMediaApp(app.id).then((result) => {
-      if (!result) onMessage(`Impossible d'ouvrir ${app.name}.`)
-      else if (result === 'store') onMessage(`${app.name} n'est pas installé : voici sa page du Microsoft Store.`)
+      if (!result) onMessage(t("Impossible d'ouvrir {name}.", { name: app.name }))
+      else if (result === 'store') onMessage(t("{name} n'est pas installé : voici sa page du Microsoft Store.", { name: app.name }))
     })
   }
 
@@ -215,8 +216,8 @@ const MediaPanel = forwardRef<HTMLDivElement, Props>(function MediaPanel({ onClo
     }
     void window.api.appleWebStart().then((result) => {
       if (result === 'connected') setTab('lists')
-      else if (result === 'loading') onMessage('Apple Music démarre en arrière-plan : tes playlists arrivent dans un instant.')
-      else if (result === 'signed-out') onMessage("Connecte-toi une fois à Apple Music : ensuite, il démarrera en arrière-plan.")
+      else if (result === 'loading') onMessage(t('Apple Music démarre en arrière-plan : tes playlists arrivent dans un instant.'))
+      else if (result === 'signed-out') onMessage(t('Connecte-toi une fois à Apple Music : ensuite, il démarrera en arrière-plan.'))
     })
   }
 
@@ -230,7 +231,7 @@ const MediaPanel = forwardRef<HTMLDivElement, Props>(function MediaPanel({ onClo
     }
     void window.api.spotifyPlay(playlist.uri).then((result) => {
       if (!result.ok) onMessage(result.message)
-      else if (result.waiting) onMessage(`Spotify s'ouvre : « ${playlist.name} » démarre dès qu'il est prêt.`)
+      else if (result.waiting) onMessage(t("Spotify s'ouvre : « {name} » démarre dès qu'il est prêt.", { name: playlist.name }))
     })
   }
 
@@ -252,13 +253,13 @@ const MediaPanel = forwardRef<HTMLDivElement, Props>(function MediaPanel({ onClo
       key={app.id}
       className={`btn media-app${app.installed ? '' : ' media-app-missing'}`}
       onClick={() => open(app)}
-      title={app.installed ? `Ouvrir ${app.name} dans Gamer Room` : `Télécharger ${app.name} (Microsoft Store)`}
+      title={app.installed ? t('Ouvrir {name} dans Gamer Room', { name: app.name }) : t('Télécharger {name} (Microsoft Store)', { name: app.name })}
     >
       <span className="media-app-icon" aria-hidden="true">
         {APP_ICON[app.id] ?? '♪'}
       </span>
       <span className="media-app-name">{app.name}</span>
-      <span className="media-app-state">{app.running ? 'Ouvert' : app.installed ? '' : '↓ Installer'}</span>
+      <span className="media-app-state">{app.running ? t('Ouvert') : app.installed ? '' : t('↓ Installer')}</span>
     </button>
   )
 
@@ -282,7 +283,7 @@ const MediaPanel = forwardRef<HTMLDivElement, Props>(function MediaPanel({ onClo
     >
       {view !== 'home' && (
         <button className="btn btn-ghost media-back" onClick={goHome}>
-          ← Lecteur audio
+          {t('← Lecteur audio')}
         </button>
       )}
 
@@ -348,60 +349,60 @@ const MediaPanel = forwardRef<HTMLDivElement, Props>(function MediaPanel({ onClo
 
       {view === 'home' && !searching && tab === 'sources' && (
         <>
-          <p className="form-section">Sans rien installer</p>
+          <p className="form-section">{t('Sans rien installer')}</p>
           <div className="media-apps">
             <button
               className="btn media-app"
               onClick={() => setView('radios')}
-              title="Des milliers de radios gratuites"
+              title={t('Des milliers de radios gratuites')}
             >
               <span className="media-app-icon" aria-hidden="true">
                 📻
               </span>
-              <span className="media-app-name">Radios</span>
-              <span className="media-app-state">Gratuit</span>
+              <span className="media-app-name">{t('Radios')}</span>
+              <span className="media-app-state">{t('Gratuit')}</span>
             </button>
             <button
               className="btn media-app"
               onClick={() => setView('youtube')}
-              title="YouTube Music, directement dans Gamer Room"
+              title={t('YouTube Music, directement dans Gamer Room')}
             >
               <span className="media-app-icon" aria-hidden="true">
                 ▶
               </span>
               <span className="media-app-name">YouTube Music</span>
-              <span className="media-app-state">Gratuit</span>
+              <span className="media-app-state">{t('Gratuit')}</span>
             </button>
-            <button className="btn media-app" onClick={() => openWeb('spotify')} title="Le site de Spotify, avec ton compte">
+            <button className="btn media-app" onClick={() => openWeb('spotify')} title={t('Le site de Spotify, avec ton compte')}>
               <span className="media-app-icon" aria-hidden="true">
                 ♫
               </span>
               <span className="media-app-name">Spotify</span>
-              <span className="media-app-state">Site web</span>
+              <span className="media-app-state">{t('Site web')}</span>
             </button>
-            <button className="btn media-app" onClick={() => openWeb('applemusic')} title="Le site d'Apple Music, avec ton compte">
+            <button className="btn media-app" onClick={() => openWeb('applemusic')} title={t("Le site d'Apple Music, avec ton compte")}>
               <span className="media-app-icon" aria-hidden="true">
                 ♬
               </span>
               <span className="media-app-name">Apple Music</span>
-              <span className="media-app-state">Site web</span>
+              <span className="media-app-state">{t('Site web')}</span>
             </button>
           </div>
 
-          <p className="form-section">Applis de musique</p>
+          <p className="form-section">{t('Applis de musique')}</p>
           <div className="media-apps">
-            {apps === null && <p className="hint">Recherche des applis…</p>}
+            {apps === null && <p className="hint">{t('Recherche des applis…')}</p>}
             {byInstalled(music).map(renderApp)}
           </div>
 
-          <p className="form-section">Discussion vocale</p>
+          <p className="form-section">{t('Discussion vocale')}</p>
           <div className="media-apps">{byInstalled(voice).map(renderApp)}</div>
 
           <p className="hint media-help">
-            L'appli s'ouvre dans Gamer Room. Fermer sa fenêtre ici la ferme aussi (Discord reste près de l'horloge).
+            {t("L'appli s'ouvre dans Gamer Room. Fermer sa fenêtre ici la ferme aussi (Discord reste près de l'horloge).")}
           </p>
           <button className="btn btn-ghost music-accounts" onClick={onOpenAccounts}>
-            Comptes connectés ›
+            {t('Comptes connectés ›')}
           </button>
         </>
       )}

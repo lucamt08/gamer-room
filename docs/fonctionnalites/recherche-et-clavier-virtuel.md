@@ -48,7 +48,7 @@ Tout le hub s'utilise à la manette : le bandeau du haut (« haut » depuis l'é
 | X | Effacer |
 | Y | Espace |
 | RT | Majuscule (1 appui = une lettre, 2 = verrouillée ⇪, 3 = normal) |
-| LT | Symboles et accents (é è à ç…) |
+| LT | Symboles et accents de la [langue](./langues.md) choisie (é è à ç…, ñ ¿ ¡, ä ö ß…) ; en russe, d'abord une page en cyrillique |
 | LB / RB | Déplacer le curseur dans le texte |
 
 Le bouton de la manette est écrit en petit sur la touche qui fait la même chose (« X » sur ⌫, « Y » sur Espace,
@@ -155,6 +155,8 @@ ligne seulement ; s'il n'y a rien, l'élément précédent / suivant.
   reçoit les manettes PlayStation par le processus principal (voir
   [Navigation](./navigation.md#les-manettes-playstation-passent-par-le-processus-principal) et la
   [décision 0030](../decisions/0030-manettes-playstation-relayees-par-le-main.md)).
+- **Le japonais et le chinois ne s'écrivent pas au clavier virtuel** : il faut choisir ses caractères dans une liste, ce
+  que fait Windows avec un vrai clavier. Les lettres latines suffisent pour chercher la plupart des jeux.
 - **L'anneau n'apparaît qu'au premier mouvement** : tant que la manette ne bouge pas, rien n'est envoyé, donc rien
   ne s'affiche. Il part alors du **milieu du clavier**, sur la touche la plus proche du milieu (qui devient la touche
   choisie). Avant, il partait de la touche choisie, le « q » tout à gauche : il fallait d'abord le retrouver.

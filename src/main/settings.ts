@@ -7,6 +7,7 @@ import { DEFAULT_SCROLL_SETTINGS } from '@shared/scroll'
 import { DEFAULT_LIBRARIES } from '@shared/libraries'
 import { SAVE_KEPT_CHOICES, SAVE_POINTS_KEPT } from '@shared/saves'
 import { DEFAULT_CLASSIC_BACKGROUND, isClassicBackground } from '@shared/backgrounds'
+import { DEFAULT_COLORS, colorsFromOldPalette, isBackgroundColor, isButtonColor } from '@shared/palettes'
 import {
   CAROUSEL_PLACES,
   CAROUSEL_STYLES,
@@ -16,11 +17,13 @@ import {
   HUB_BACKDROPS,
   isOneOf
 } from '@shared/carousel'
+import { isLanguage } from '@shared/i18n'
 import { readJson, writeJson } from './jsonStore'
 
 const FILE = 'settings.json'
 
 export const DEFAULT_SETTINGS: Settings = {
+  language: 'auto', // langue de Gamer Room : celle de Windows au départ (voir main/appLanguage.ts)
   steamGridDbApiKey: '',
   mailUrl: '', // boîte mail du joueur pour « Mes mails » du panneau ('' = demandée au premier appui)
   killShortcut: 'Ctrl+Alt+F4',
@@ -36,7 +39,7 @@ export const DEFAULT_SETTINGS: Settings = {
   gyroSensitivity: 5, // sensibilité de ce gyroscope (1 à 9)
   padRemap: {}, // touches changées dans le menu « Mes manettes » (aucune au départ)
   libraries: DEFAULT_LIBRARIES, // onglets au-dessus de l'étagère (voir shared/libraries.ts)
-  palette: 'braise', // couleurs de l'interface et de la lampe à lave (voir shared/palettes.ts)
+  ...DEFAULT_COLORS, // couleur des boutons (« Normal ») et du fond animé (« Couleurs du jeu ») : shared/palettes.ts
   backgroundMotion: 'normal', // lampe à lave : 'normal', 'slow' (ralenti) ou 'still' (fixe)
   clips: false, // clips des 30 dernières secondes : coupé tant que le joueur ne l'allume pas (menu en jeu, Paramètres)
   homeStyle: 'classic', // style du hub : 'classic' (DA d'origine), 'console', 'cinema' ou 'pop' (DA de test)
@@ -70,6 +73,14 @@ export function getSettings(): Settings {
     // Un settings.json d'AVANT le premier démarrage (Gamer Room déjà utilisée) : on ne le montre pas tout seul
     // (il se revoit dans Paramètres › Général)
     if (usedBefore && stored.firstRunDone === undefined) cache.firstRunDone = true
+    // Une langue inconnue (retirée un jour, faute de frappe) : celle de Windows
+    if (!isLanguage(cache.language)) cache.language = 'auto'
+    // Un settings.json d'AVANT les deux couleurs séparées (une seule palette) : ses boutons prennent la teinte de sa
+    // palette, son fond suit le jeu, comme avant. L'ancien réglage reste dans le fichier, tel quel.
+    if (usedBefore && stored.buttonColor === undefined) cache.buttonColor = colorsFromOldPalette(stored.palette).buttonColor
+    // (une couleur inconnue : celle du départ)
+    if (!isButtonColor(cache.buttonColor)) cache.buttonColor = DEFAULT_COLORS.buttonColor
+    if (!isBackgroundColor(cache.backgroundColor)) cache.backgroundColor = DEFAULT_COLORS.backgroundColor
     // Un fond animé inconnu (fond retiré un jour, faute de frappe) : on prend celui du départ, sinon aucune carte
     // ne serait choisie dans Paramètres → Apparence
     if (!isClassicBackground(cache.classicBackground)) cache.classicBackground = DEFAULT_CLASSIC_BACKGROUND

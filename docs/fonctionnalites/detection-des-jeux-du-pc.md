@@ -16,6 +16,7 @@ Riot, jeux sans launcher, .exe, détective, note, à vérifier, dossier de jeux
 [registry.ts](../../src/main/pcGames/registry.ts) ·
 [steamLibrary.ts](../../src/main/steamLibrary.ts) ·
 [steamAppInfo.ts](../../src/main/steamAppInfo.ts) ·
+[steamAppInfoShards.ts](../../src/main/steamAppInfoShards.ts) ·
 [duplicates.ts](../../src/shared/duplicates.ts) ·
 [PcImport.tsx](../../src/renderer/src/components/PcImport.tsx)
 
@@ -82,7 +83,7 @@ et sans se connecter à aucun compte**. Chaque launcher a sa propre façon de ra
 
 | Launcher | Où il note ses jeux installés | Jeux pas installés | Fichier |
 | --- | --- | --- | --- |
-| **Steam** | Un fichier `appmanifest_<numéro>.acf` par jeu, dans chaque bibliothèque Steam | Le cache de Steam (`appinfo.vdf`, fichier binaire, + `librarycache`) | [steamLibrary.ts](../../src/main/steamLibrary.ts), [steamAppInfo.ts](../../src/main/steamAppInfo.ts) |
+| **Steam** | Un fichier `appmanifest_<numéro>.acf` par jeu, dans chaque bibliothèque Steam | Le cache de Steam, en binaire (nouveau Steam : 256 petits fichiers dans `appcache\appinfo` ; ancien : un seul, `appinfo.vdf`), + `librarycache`. Les deux sont lus | [steamLibrary.ts](../../src/main/steamLibrary.ts), [steamAppInfo.ts](../../src/main/steamAppInfo.ts), [steamAppInfoShards.ts](../../src/main/steamAppInfoShards.ts) |
 | **Epic Games** | Ancien launcher : un fichier `.item` (du JSON) par jeu dans `ProgramData\Epic\…\Manifests`. Nouveau launcher : `installations.jsonl` dans `%LOCALAPPDATA%\com.epicgames.eglv2`. Les deux sont lus | Ancien : `catcache.bin` (du JSON caché en Base64). Nouveau : `cache\prod\catalog-cache.json`. Les deux sont lus | [epicSources.ts](../../src/main/pcGames/epicSources.ts), [epicGames.ts](../../src/main/pcGames/epicGames.ts) |
 | **Battle.net** | `product.db`, un fichier binaire au format [protobuf](../glossaire.md#protobuf) | Une liste écrite à la main (`CATALOG`) : jeux gratuits et jeux déjà installés un jour | [battleNetGames.ts](../../src/main/pcGames/battleNetGames.ts) |
 | **GOG** | Le [registre Windows](../glossaire.md#registre-windows) (`HKLM\…\GOG.com\Games`) | — | [gogGames.ts](../../src/main/pcGames/gogGames.ts) |
@@ -192,6 +193,19 @@ leur dossier est calculée en arrière-plan et les jaquettes sont cherchées che
   qui le dit. Il indique aussi `FortniteBootstrapper.exe` au lieu de `FortniteLauncher.exe` : un petit programme
   qui démarre le vrai jeu, jamais retenu comme « le jeu » (`STARTER_EXE`). Les fichiers du **compte** du nouveau
   launcher (dossier `auth`) ne sont jamais lus.
+- **Steam aussi a changé de rangement** (décembre 2026). Les infos de tous les jeux (nom, taille, programme à lancer)
+  étaient dans un seul fichier, `appcache\appinfo.vdf`. Steam l'a supprimé et les répartit dans **256 petits
+  fichiers** (`appcache\appinfo\appinfo_00.vdf` à `appinfo_ff.vdf`). Gamer Room ne trouvait plus rien, et rien ne le
+  montrait à l'écran : les jeux **pas installés** n'étaient plus proposés (18 jeux trouvés au lieu de 73 chez Isaac),
+  leur taille n'était plus estimée, et le launcher d'un éditeur n'était plus sauté dès le premier lancement. Depuis :
+  1. les **deux rangements** sont lus, car tous les PC n'ont pas la même version de Steam. Les deux sont là ? Le plus
+     récent sert (un vieux fichier peut traîner après une mise à jour) ;
+  2. rien ne dit dans lequel des 256 fichiers est un jeu : on les lit tous (environ 40 ms), puis seulement ceux qui ont
+     changé ;
+  3. un fichier **illisible** (Steam est peut-être en train de l'écrire) ne vide jamais la liste : on garde ce qu'on en
+     savait, et une ligne dans le journal le signale.
+
+  Le format exact est expliqué en haut de [steamAppInfoShards.ts](../../src/main/steamAppInfoShards.ts).
 - **Epic, jeux pas installés** : la liste vient d'un cache qu'Epic met à jour quand on ouvre son launcher. Un jeu
   acheté récemment n'apparaît qu'après avoir ouvert Epic au moins une fois.
 - **Battle.net** ne garde pas sur le PC la liste des jeux achetés : seulement les jeux installés. D'où la liste

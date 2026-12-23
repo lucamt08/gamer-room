@@ -10,6 +10,7 @@
 // (bouton A de la manette, ou Entrée).
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { Game, RunningState } from '@shared/types'
+import { t } from '@shared/i18n'
 import { shouldSkipLauncher, storeName } from '@shared/launch'
 import { takeCardRect, useLaunchCard } from '../lava/lavaSync'
 import LaunchBackdrop from './LaunchBackdrop'
@@ -55,23 +56,23 @@ export function phaseText(
   downloadPercent: number | undefined,
   storeUpdating: boolean
 ): string {
-  if (phase === 'closing') return 'Retour à Gamer Room…'
-  if (waiting === 'steam-login') return 'Connecte-toi à Steam : le jeu démarrera ensuite'
-  if (downloadPercent !== undefined) return `Steam met le jeu à jour… ${downloadPercent} %`
-  if (storeUpdating && game) return `${storeName(game)} met sûrement le jeu à jour…`
-  if (waiting === 'slow') return 'Le jeu met longtemps à démarrer…'
+  if (phase === 'closing') return t('Retour à Gamer Room…')
+  if (waiting === 'steam-login') return t('Connecte-toi à Steam : le jeu démarrera ensuite')
+  if (downloadPercent !== undefined) return t('Steam met le jeu à jour… {downloadPercent} %', { downloadPercent })
+  if (storeUpdating && game) return t('{storeName} met sûrement le jeu à jour…', { storeName: storeName(game) })
+  if (waiting === 'slow') return t('Le jeu met longtemps à démarrer…')
   if (waiting === 'launcher') {
     // Jeu Epic / Battle.net / Riot : on sait de quel launcher il s'agit
-    const who = game?.launchKind === 'store' ? storeName(game) : 'Le launcher'
-    return `${who} attend peut-être quelque chose de toi (connexion, mise à jour, « Jouer »…)`
+    const who = game?.launchKind === 'store' ? storeName(game) : t('Le launcher')
+    return t('{who} attend peut-être quelque chose de toi (connexion, mise à jour, « Jouer »…)', { who })
   }
-  if (phase === 'battlenet') return 'Ouverture de Battle.net…'
-  if (phase === 'flawless') return 'Activation du correctif Flawless Widescreen…'
-  if (phase === 'launcher') return 'Le launcher est ouvert derrière Gamer Room : si tu dois y cliquer sur « Jouer », clique sur « Afficher le launcher »'
-  if (game?.launchKind === 'steam') return 'Steam démarre le jeu…'
-  if (game?.launchKind === 'store') return `${storeName(game)} démarre le jeu…`
-  if (game?.launchKind === 'launcher' && !shouldSkipLauncher(game)) return 'Ouverture du launcher…'
-  return 'Lancement du jeu…'
+  if (phase === 'battlenet') return t('Ouverture de Battle.net…')
+  if (phase === 'flawless') return t('Activation du correctif Flawless Widescreen…')
+  if (phase === 'launcher') return t('Le launcher est ouvert derrière Gamer Room : si tu dois y cliquer sur « Jouer », clique sur « Afficher le launcher »')
+  if (game?.launchKind === 'steam') return t('Steam démarre le jeu…')
+  if (game?.launchKind === 'store') return t('{storeName} démarre le jeu…', { storeName: storeName(game) })
+  if (game?.launchKind === 'launcher' && !shouldSkipLauncher(game)) return t('Ouverture du launcher…')
+  return t('Lancement du jeu…')
 }
 
 export default function LoadingScreen({
@@ -109,7 +110,7 @@ export default function LoadingScreen({
     )
   }, [contentKey])
 
-  // La carte telle que le hub l'a dessinée (rideau, au lancement) : même cadre en verre, mêmes coins, pas de fausse jaquette
+  // La carte telle que le hub l'a dessinée (rideau, au lancement) : mêmes coins, mêmes badges, pas de fausse jaquette
   const hubCard = useLaunchCard(game?.id)
   const coverUrl = game?.coverFile ? `cover://img/${encodeURIComponent(game.coverFile)}` : null
   // Fondu d'entrée seulement si l'écran apparaît au clic sur « Jouer » (décidé une fois, à l'apparition :
@@ -141,7 +142,7 @@ export default function LoadingScreen({
         )}
         {/* Tout sous la jaquette : elle reste pile à sa place (un peu à gauche du centre, voir launchLayout.ts) */}
         <div className="loading-info">
-        <h2 className="loading-title">{game?.name ?? 'Jeu'}</h2>
+        <h2 className="loading-title">{game?.name ?? t('Jeu')}</h2>
         <div className="loading-bar">
           {updating ? (
             <div className="loading-bar-fill loading-bar-progress" style={{ width: `${downloadPercent}%` }} />
@@ -161,12 +162,12 @@ export default function LoadingScreen({
                 className={`btn loading-cancel ${waiting === 'launcher' ? 'btn-primary loading-attention' : 'btn-ghost'}`}
                 onClick={() => window.api.showLauncher()}
               >
-                {waiting === 'launcher' && <ControlKey pad="face-down" keyName="Entrée" />}
-                Afficher le launcher
+                {waiting === 'launcher' && <ControlKey pad="face-down" keyName={t('Entrée')} />}
+                {t('Afficher le launcher')}
               </button>
             )}
             <button className="btn btn-ghost loading-cancel" onClick={onCancel}>
-              Annuler
+              {t('Annuler')}
             </button>
           </div>
         )}

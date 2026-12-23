@@ -8,6 +8,7 @@
 
 import { shell } from 'electron'
 import { IPC } from '@shared/ipc'
+import { t } from '@shared/i18n'
 import type { SpotifyStatus } from '@shared/types'
 import { spotifyClientId } from '@shared/spotify'
 import { sendToHub } from '../hub'
@@ -16,7 +17,7 @@ import { cancelLogin, forgetConnection, hasConnection, prepareLogin } from './sp
 import { SpotifyError, spotifyRequest } from './spotifyApi'
 
 /** Titre du panneau pendant la connexion (pour savoir si c'est encore NOTRE panneau qui est ouvert) */
-const PANEL_TITLE = 'Connexion à Spotify'
+const panelTitle = (): string => t('Connexion à Spotify')
 
 let connecting = false
 let lastError: string | undefined
@@ -84,16 +85,16 @@ export async function loginToSpotify(): Promise<void> {
       // Fini : le panneau se referme (après un instant, pour que le joueur voie « C'est bon ! »), et la fenêtre
       // du navigateur retourne à sa place. Seulement si c'est encore NOTRE panneau.
       setTimeout(() => {
-        if (!problem && isPanelOpen('hub') && getPanelTarget()?.store === PANEL_TITLE) closeLauncherPanel()
+        if (!problem && isPanelOpen('hub') && getPanelTarget()?.store === panelTitle()) closeLauncherPanel()
       }, 1_500)
     })
   } catch {
     connecting = false
-    lastError = "Gamer Room n'a pas pu préparer la connexion (port déjà utilisé ?)."
+    lastError = t("Gamer Room n'a pas pu préparer la connexion (port déjà utilisé ?).")
     return announceSpotifyStatus()
   }
   console.log('[spotify] Page de connexion ouverte dans le navigateur')
-  openBrowserPagePanel(PANEL_TITLE, () => void shell.openExternal(url))
+  openBrowserPagePanel(panelTitle(), () => void shell.openExternal(url))
 }
 
 /** « Se déconnecter » */
