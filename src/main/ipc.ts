@@ -64,7 +64,9 @@ import { applyBackgroundMode } from './background'
 import { applyControllerPriority } from './controllerPriority'
 import * as fws from './flawless'
 import { fillMissingCovers } from './coverCatchUp'
-import { isHubFullscreen, sendToHub, setHubFullscreen } from './hub'
+import { sendToHub } from './hub'
+import type { HubMark } from '@shared/hubZoom'
+import { onHubRedrawn, switchHubFullscreen, toggleHubFullscreen } from './hubZoom'
 import { isAlreadyInLibrary } from '@shared/duplicates'
 import { getAudioVolume, listAudioOutputs, setAudioMuted, setAudioOutput, setAudioVolume } from './audioDevices'
 import * as social from './social/friends'
@@ -174,6 +176,7 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(IPC.resumeGame, () => resumeGame())
   ipcMain.handle(IPC.showLauncher, () => showLauncher())
   ipcMain.handle(IPC.painted, (_event, id: number) => onPainted(id))
+  ipcMain.handle(IPC.hubRedrawn, (_event, id: number, marks: HubMark[]) => onHubRedrawn(id, marks))
   ipcMain.on(IPC.padMode, (_event, on: boolean) => setPadMode(on === true))
   ipcMain.handle(IPC.getPadMode, () => getPadMode())
   // Menu « Mes manettes » : les manettes branchées et leur vrai modèle (lu auprès de Windows, voir windowManager.ts)
@@ -288,13 +291,9 @@ export function registerIpcHandlers(): void {
   })
 
   // --- Fenêtre du hub ---
-  // (Plein écran « fait maison » du hub, voir hub.ts : pas celui d'Electron)
-  ipcMain.handle(IPC.toggleFullscreen, (event) => {
-    const hub = windowOf(event)
-    setHubFullscreen(hub, !isHubFullscreen(hub))
-    return isHubFullscreen(hub)
-  })
-  ipcMain.handle(IPC.setFullscreen, (event, value: boolean) => setHubFullscreen(windowOf(event), value))
+  // (Plein écran « fait maison » du hub, hub.ts : pas celui d'Electron ; son mouvement : hubZoom.ts)
+  ipcMain.handle(IPC.toggleFullscreen, () => toggleHubFullscreen())
+  ipcMain.handle(IPC.setFullscreen, (_event, value: boolean) => switchHubFullscreen(value))
 
   // --- Mise à jour ---
   ipcMain.handle(IPC.checkUpdate, () => checkForUpdates())

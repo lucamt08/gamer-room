@@ -35,6 +35,7 @@ src/main/          Processus principal (Node). Un fichier = une responsabilité.
   windowManager.ts   TOUT le code Win32 (processus, fenêtres, borderless). N'importe pas Electron.
   gameLauncher.ts    Lancement d'un jeu, recherche de sa fenêtre (30 s), suivi du processus, fin de partie
   curtain.ts         Rideau des transitions hub ↔ jeu (paintAck.ts : « c'est dessiné »)
+  hubZoom.ts         Passage du hub fenêtre ↔ plein écran (F11) : voile animé (dessin : renderer/src/hubZoom/)
   launcherEmbed.ts   Panneau qui montre la fenêtre d'un autre programme (panelGamepad.ts : la manette dedans ;
                      panelMask.ts : le masque arrondi posé dessus)
   gamepads.ts        Manettes lues par le main : Xbox, PlayStation en HID (padRelay.ts : les PS envoyées à
@@ -109,6 +110,8 @@ exposition dans `preload/index.ts` → utilisation via `window.api.xxx()`.
 - Le hub couvre TOUT l'écran, tout le temps. Son plein écran est « fait maison » (`setHubFullscreen` / `isHubFullscreen`,
   `hub.ts`) : JAMAIS `setFullScreen` d'Electron (Chromium le raccourcit d'1 pixel quand un autre programme prend la
   main, barre des tâches en masquage automatique → flash noir sur tout l'écran, `docs/decisions/0017-…`).
+  Changer de mode à la demande du joueur : TOUJOURS `switchHubFullscreen` / `toggleHubFullscreen` (`hubZoom.ts`,
+  `docs/decisions/0061-…`), qui cachent le changement de taille sous un voile.
 - **Fenêtres des autres programmes** (launcher, page Steam, question qui bloque un lancement…) : TOUJOURS dans le
   panneau de `launcherEmbed.ts`, jamais ouvertes « à l'ancienne » par-dessus Gamer Room. **Jamais de `SetParent`**
   sur la fenêtre d'un autre programme (Steam fermait Gamer Room). Détails : `docs/fonctionnalites/panneau-des-fenetres.md`.
@@ -370,6 +373,10 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   à la seule étiquette « pour adultes » de Steam (cochée par le créateur du jeu) ; un jeu gênant de plus = `HIDDEN_NAMES`.
 - **Bande-annonce** (`TrailerBackground.tsx`, `panneau-de-details.md`) : `video.volume` TOUJOURS borné entre 0 et 1
   (sinon erreur → toute l'interface effacée, écran noir). L'heure de `requestAnimationFrame` peut précéder `performance.now()`.
+- **Changement de taille du hub** (`hub-et-barre-des-taches.md`, `etagere-3d.md`) : JAMAIS redessiner toutes les cartes
+  d'un coup (240 jaquettes = hub bloqué 3,7 s) : `refreshFronts`, une par image, celles qu'on voit d'abord. Photo du
+  hub seulement quand `isDrawn()` (sinon cartes absentes). Les deux photos se calent sur la carte (`marks.ts`), jamais
+  sur le milieu de l'écran.
 - **Étagère** (`docs/decisions/0001-…`) : ne JAMAIS refaire les boîtes en 3D CSS (`preserve-3d`, `box-reflect`…) :
   WebGL (`shelf3d/`). `cover://` (`covers.ts`) envoie `Access-Control-Allow-Origin` (textures). `force_high_performance_gpu`
   (`index.ts`) choisit la carte graphique la plus puissante. Ressort du carrousel : raideur plafonnée

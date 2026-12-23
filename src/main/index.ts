@@ -13,7 +13,8 @@ import { initUpdater } from './updater'
 import { fixLauncherNamesAtStartup } from './launchLearning'
 import { fillMissingCovers } from './coverCatchUp'
 import type { Game } from '@shared/types'
-import { createHub, onHubClosed, sendToHub, showHub, showHubFullscreen } from './hub'
+import { createHub, onHubClosed, sendToHub, showHub } from './hub'
+import { openHubFullscreen, startHubZoom } from './hubZoom'
 import { createCurtain, sendToCurtain } from './curtain'
 import { applyBackgroundMode, isBackgroundMode, startedHidden } from './background'
 import { savePlaytimeNow, startPlaytimeTracker } from './playtimeTracker'
@@ -79,6 +80,8 @@ app.whenReady().then(() => {
   void listMediaApps()
   // Rideau des transitions (hub ↔ jeu) : créé tout de suite, caché, pour être prêt au premier lancement
   createCurtain()
+  // Passage du hub en plein écran, et retour, en douceur (F11)
+  startHubZoom()
   initClips()
   initGameLauncher((state) => {
     sendToHub(IPC.runningState, state)
@@ -150,7 +153,7 @@ app.whenReady().then(() => {
         // openHubDuringGame). Il repart avec « Reprendre le jeu » (voir resumeGame).
         openHubDuringGame()
       } else if (!isGameRunning()) {
-        showHubFullscreen()
+        openHubFullscreen()
       }
     },
     // Appui long : ouvre (ou ferme) le menu sur le côté. Hors jeu, il propose la partie vocale et le son.

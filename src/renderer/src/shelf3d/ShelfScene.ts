@@ -70,6 +70,14 @@ const MAX_TILT_UP_DOWN = 14
 const SHADOW_MARGIN = 150
 /** Pause entre deux cartes préparées en arrière-plan (ms) : la carte graphique n'en reçoit qu'une à la fois. */
 const PREPARE_GAP_MS = 40
+/**
+ * Fenêtre qui change de taille : cartes redessinées en premier, au plus (celles qu'on voit, les plus proches du jeu
+ * choisi d'abord). Les autres attendent que la taille ne bouge plus (REFRESH_AFTER_MS), puis une à la fois.
+ */
+const REFRESH_NOW = 16
+const REFRESH_AFTER_MS = 1200
+/** La carte dont on donne la distance au jeu choisi (lavaLink.card.reach) : la 6e, assez loin pour bien mesurer l'écart. */
+const REACH_CARDS = 6
 
 /**
  * Brume : la part du voile sombre des cartes loin du centre qui devient de la couleur de la lave (le reste
@@ -352,6 +360,10 @@ export class ShelfScene {
   /** Jeux dont il faut préparer la boîte à l'avance, quand l'appli n'a rien à faire (voir `prepare`). */
   private toPrepare: Game[] = []
   private preparing = false
+  /** Cartes dessinées pour l'ancienne taille de la fenêtre (à peine différentes), à refaire tranquillement : voir refreshFronts. */
+  private staleFronts = new Set<Item>()
+  private refreshTimer = 0
+  private refreshRun = 0
   /** La scène a été jetée (dispose) : plus rien à préparer. */
   private disposed = false
   private selected = 0
@@ -548,6 +560,10 @@ export class ShelfScene {
   /** Jusqu'à quand dessiner chaque image après une action (ms, comme performance.now()). */
   private wakeUntil = 0
   private lastRender = 0
+  /** « Jalon » posé après un envoi à la carte graphique : il dit quand elle a vraiment fini (voir gpuFree). */
+  private fence: WebGLSync | null = null
+  /** Après un changement de taille : ce qu'il faut refaire vite, une chose par image (voir hurryUp). */
+  private hurry: (() => void)[] = []
   /** Où le ressort doit arriver (calculé dans stepSpring). */
   private goal = 0
 
@@ -579,6 +595,7 @@ export class ShelfScene {
 
   private loop = (now: number): void => {
     const busy = this.isBusy(now)
+    if (this.hurry.length > 0 && !this.compiling) this.hurryUp()
     // (pas d'image tant que les programmes de la carte graphique se préparent : voir setGames)
     if (!this.compiling && (busy || now - this.lastRender >= IDLE_FRAME_MS)) {
       this.lastRender = now
@@ -806,6 +823,51 @@ export class ShelfScene {
 
     if (boxChanged) this.rebuildSizes()
     this.measureScreen()
+    this.redrawNow()
+    if (boxChanged) this.refreshFronts()
+  }
+
+  /**
+   * Changer la taille du canvas l'efface : on le redessine TOUT DE SUITE, sinon les cartes disparaissent le temps d'une
+   * image (ou plus, si la carte graphique est occupée).
+   */
+  private redrawNow(): void {
+    if (this.compiling || this.items.length === 0 || this.liveShot) return
+    this.render(performance.now())
+    this.setFence()
+  }
+
+  private setFence(): void {
+    const gl = this.renderer.getContext() as WebGL2RenderingContext
+    gl.deleteSync(this.fence)
+    this.fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+    gl.flush()
+  }
+
+  /** La carte graphique a-t-elle fini ce qu'on lui a envoyé avant le dernier jalon ? */
+  private gpuFree(): boolean {
+    if (!this.fence) return true
+    const gl = this.renderer.getContext() as WebGL2RenderingContext
+    if (!gl.isContextLost() && gl.getSyncParameter(this.fence, gl.SYNC_STATUS) !== gl.SIGNALED) return false
+    gl.deleteSync(this.fence)
+    this.fence = null
+    return true
+  }
+
+  /** Après un changement de taille : tout ce qu'on voit est-il redessiné ? (photo du hub : hubZoom/hubResized.ts) */
+  isDrawn(): boolean {
+    return this.hurry.length === 0 && this.gpuFree()
+  }
+
+  /**
+   * Refait UNE chose (une carte, une ombre), si la carte graphique a fini la précédente. Tout d'un coup, elle ne
+   * dessinait plus rien d'autre pendant 0,1 s : le mouvement du passage en plein écran se figeait en route.
+   */
+  private hurryUp(): void {
+    this.wake(200)
+    if (!this.gpuFree()) return
+    this.hurry.shift()?.()
+    this.setFence()
   }
 
   /** Halo de la boîte du centre : ombre + lueur de la couleur de la palette (voir shared/palettes.ts). */
@@ -872,10 +934,9 @@ export class ShelfScene {
     this.frontGeometry = new PlaneGeometry(w, h)
     this.shadowGeometry.dispose()
     this.shadowGeometry = new PlaneGeometry(w + 2 * SHADOW_MARGIN, h + 2 * SHADOW_MARGIN)
-    this.shadowTexture?.dispose()
-    this.shadowTexture = this.createCardShadowTexture()
-    this.glowTexture?.dispose()
-    this.glowTexture = this.createGlowTexture()
+    // (déjà des ombres : elles restent, étirées, le temps que refreshFronts les refasse)
+    this.shadowTexture ??= this.createCardShadowTexture()
+    this.glowTexture ??= this.createGlowTexture()
     this.overlay.geometry = this.frontGeometry
     this.overlay.material.uniforms.uSize.value.set(w, h)
     this.overlay.position.z = d + 0.4
@@ -887,14 +948,57 @@ export class ShelfScene {
       item.glow.geometry = this.shadowGeometry
       item.light.geometry = this.frontGeometry
       item.light.position.z = d + 0.2
-      ;(item.shadow.material as MeshBasicMaterial).map = this.shadowTexture
-      ;(item.glow.material as MeshBasicMaterial).map = this.glowTexture
       item.mesh.position.z = d
       item.shadow.position.z = d - 0.4
       item.glow.position.z = d - 0.3
-      this.redrawFront(item)
-      this.refreshAmbient(item)
+      this.staleFronts.add(item)
+      if (item.selectedAt < 0) this.disposeAmbient(item)
     }
+  }
+
+  /** Refait l'ombre et le halo des cartes à la nouvelle taille. */
+  private rebuildShadows(which: 'shadow' | 'glow'): void {
+    const old = which === 'shadow' ? this.shadowTexture : this.glowTexture
+    const texture = which === 'shadow' ? this.createCardShadowTexture() : this.createGlowTexture()
+    if (which === 'shadow') this.shadowTexture = texture
+    else this.glowTexture = texture
+    for (const item of [...this.items, ...this.parked.values()]) (item[which].material as MeshBasicMaterial).map = texture
+    old?.dispose()
+  }
+
+  /**
+   * Redessine les cartes à la nouvelle taille. Leur dessin a toujours le même nombre de pixels (FRONT_W × FRONT_H) : seule
+   * l'épaisseur du bord en verre et des badges change un peu, l'ancien reste donc très présentable en attendant.
+   * ⚠️ JAMAIS toutes d'un coup : 240 jaquettes envoyées à la carte graphique figeaient le hub de 1,5 à 4 s à chaque
+   * changement de taille (ancienne image dans un coin et du noir autour, en passant en plein écran, 22/12/2026).
+   * Celles qu'on voit : une par image (hurryUp). Les autres : tranquillement, ensuite.
+   */
+  private refreshFronts(): void {
+    const near = (item: Item): number => Math.abs(this.items.indexOf(item) - this.selected)
+    const seen = this.items
+      .filter((item) => this.staleFronts.has(item) && item.root.visible && Math.abs(item.root.position.x) < (this.width + this.boxW) / 2)
+      .sort((a, b) => near(a) - near(b))
+      .slice(0, REFRESH_NOW)
+    const current = this.items[this.selected]
+    this.hurry = [
+      () => this.rebuildShadows('shadow'),
+      () => this.rebuildShadows('glow'),
+      () => current && this.items.includes(current) && this.refreshAmbient(current),
+      // (jeu retiré entre-temps : plus dans la liste)
+      ...seen.map((item) => () => this.staleFronts.has(item) && this.redrawFront(item))
+    ]
+    // Les autres : une à la fois, quand l'appli n'a rien à faire (comme `prepare`), celles de l'étagère d'abord
+    const run = ++this.refreshRun // (nouveau changement de taille entre-temps : cette tournée s'arrête, une autre commence)
+    const next = (): void => {
+      if (this.disposed || run !== this.refreshRun) return
+      const item = this.items.find((i) => i.root.visible && this.staleFronts.has(i)) ?? this.staleFronts.values().next().value
+      if (!item) return
+      this.redrawFront(item)
+      if (item.root.visible) this.wake(100)
+      this.refreshTimer = window.setTimeout(() => requestIdleCallback(next, { timeout: 1000 }), PREPARE_GAP_MS)
+    }
+    window.clearTimeout(this.refreshTimer)
+    this.refreshTimer = window.setTimeout(next, REFRESH_AFTER_MS)
   }
 
   // ---------------------------------------------------------------------------
@@ -1596,6 +1700,7 @@ export class ShelfScene {
   }
 
   private redrawFront(item: Item): void {
+    this.staleFronts.delete(item)
     drawFront(item.frontCanvas, item.game, item.img, this.boxW, this.glassRgb, this.checkOf(item.game))
     item.frontTexture.needsUpdate = true
     // Envoyée tout de suite à la carte graphique : sinon elle le serait au moment où la boîte
@@ -1637,6 +1742,7 @@ export class ShelfScene {
   }
 
   private disposeItem(item: Item): void {
+    this.staleFronts.delete(item)
     item.root.removeFromParent()
     if (this.overlay.parent === item.box) this.overlay.removeFromParent()
     this.disposeAmbient(item)
@@ -1992,10 +2098,13 @@ export class ShelfScene {
       x: x + st * this.stageMove.dx,
       y: y - st * this.stageMove.dy,
       width: (corner.x - center.x) * rect.width * grow,
-      height: (corner.y - center.y) * rect.height * grow
+      height: (corner.y - center.y) * rect.height * grow,
+      reach: 0
     }
+    const far = this.poseAt(REACH_CARDS)
+    card.reach = far ? (Math.abs(new Vector3(far.x, cy, this.boxD * s).project(this.camera).x - center.x) / 2) * rect.width : card.width
     const old = lavaLink.card
-    const moved = !old || [old.x - card.x, old.y - card.y, old.width - card.width, old.height - card.height].some((d) => Math.abs(d) > 0.5)
+    const moved = !old || [old.x - card.x, old.y - card.y, old.width - card.width, old.height - card.height, old.reach - card.reach].some((d) => Math.abs(d) > 0.5)
     if (!moved || !Number.isFinite(x + y + card.width + card.height)) return
     lavaLink.card = card
     notifyLava()
@@ -2003,6 +2112,7 @@ export class ShelfScene {
 
   dispose(): void {
     this.disposed = true
+    window.clearTimeout(this.refreshTimer)
     lavaLink.listeners = Math.max(0, lavaLink.listeners - 1)
     if (lavaLink.listeners === 0) {
       lavaLink.card = null

@@ -24,6 +24,7 @@ import { isFreePlace, TODAY_PLACEMENT, type Placement } from '../shelf3d/carouse
 import { registerStageRect } from '../shelf3d/stageRect'
 import { handoffShelf } from '../shelf3d/handoffMeasure'
 import { registerHandoffShelf } from './coverHandoff'
+import { registerShelfDrawn } from '../hubZoom/hubResized'
 import { registerCardProvider, registerCardRectProvider } from '../lava/lavaSync'
 import { currentPalette, onPaletteChange } from '../theme/theme'
 import { hexToRgb, type Palette } from '@shared/palettes'
@@ -185,6 +186,8 @@ const Shelf = forwardRef<HTMLDivElement, Props>(function Shelf(
     const stopRect = registerCardRectProvider(() => shelf.selectedRect())
     // La boîte du centre devient la jaquette de la fiche du jeu, et inversement (coverHandoff.ts)
     const stopHandoff = registerHandoffShelf(handoffShelf(shelf, canvas.current))
+    // Passage en plein écran : la photo du hub attend que l'étagère soit dessinée (hubZoom/hubResized.ts)
+    const stopDrawn = registerShelfDrawn(() => shelf.isDrawn())
     const observer = new ResizeObserver(resize)
     observer.observe(stage.current)
     return () => {
@@ -193,6 +196,7 @@ const Shelf = forwardRef<HTMLDivElement, Props>(function Shelf(
       stopCard()
       stopRect()
       stopHandoff()
+      stopDrawn()
       observer.disconnect()
       shelf.dispose()
       scene.current = null
