@@ -49,7 +49,7 @@ src/main/          Processus principal (Node). Un fichier = une responsabilité.
   steam*.ts          Steam : bibliothèque, temps de jeu, succès, installations, fiches
   news/              Menu « Nouveautés » : promos Steam, jeux gratuits Epic, sorties, actus (+ lecteur d'articles)
   shop/              Menu « Magasin » : jeux à acheter, fiche d'un jeu et ses prix (Steam, GOG, DLCompare, Instant
-                     Gaming, CheapShark)
+                     Gaming, CheapShark) ; gameFilter.ts : les jeux qu'on ne propose pas (Magasin et Nouveautés)
   pcGames/           « + Jeux de ce PC » : un fichier par launcher (Epic, Battle.net, Riot, GOG) + détection générale
   social/            « Partie vocale » : identité, amis (code à 6 chiffres : inviteCode.ts), messages par Nostr, parties à
                      plusieurs (party.ts), fenêtre cachée de la voix (WebRTC), notification en jeu (partyToast.ts)
@@ -360,6 +360,9 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   `objectType`, `extraId`), clé PC, édition normale, valable dans le pays ; jamais de vente de compte ni de cadeau
   Steam. Un site = une ligne (`oneLinePerShop`). Navigation spatiale : toujours les places au repos (`restingRect`) :
   une carte soulevée (`translateY`) envoyait « bas » à gauche.
+  Jeux sexuels, trolls ou politiques (`gameFilter.ts`, `docs/decisions/0056-…`) : toute NOUVELLE liste de jeux passe par
+  lui (`toListedGame` pour une liste, `toNewsGame` pour une recherche, `isUnwantedName` sans mots-clés). Jamais se fier
+  à la seule étiquette « pour adultes » de Steam (cochée par le créateur du jeu) ; un jeu gênant de plus = `HIDDEN_NAMES`.
 - **Bande-annonce** (`TrailerBackground.tsx`, `panneau-de-details.md`) : `video.volume` TOUJOURS borné entre 0 et 1
   (sinon erreur → toute l'interface effacée, écran noir). L'heure de `requestAnimationFrame` peut précéder `performance.now()`.
 - **Étagère** (`docs/decisions/0001-…`) : ne JAMAIS refaire les boîtes en 3D CSS (`preserve-3d`, `box-reflect`…) :

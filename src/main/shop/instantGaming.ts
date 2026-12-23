@@ -13,6 +13,7 @@ import { gameKey } from '@shared/duplicates'
 import { getText } from '../httpJson'
 import { playerCountry } from '../appLanguage'
 import { convertPrice, formatPrice, playerCurrency } from './shopMoney'
+import { isUnwantedName } from './gameFilter'
 
 const SITE = 'https://www.instant-gaming.com/fr'
 const STORE = 'Instant Gaming'
@@ -150,6 +151,7 @@ export async function instantGamingDeals(): Promise<ShopGame[]> {
   const seen = new Set<string>()
   for (const hit of hits) {
     if (!usable(hit) || (hit.discount ?? 0) < MIN_DISCOUNT || hit.preorder === 1) continue
+    if (isUnwantedName(hit.name ?? '')) continue // (le site ne donne aucune étiquette : seul le nom peut servir)
     const key = gameKey(hit.name ?? '')
     if (seen.has(key)) continue
     const prices = await priceOf(hit)
