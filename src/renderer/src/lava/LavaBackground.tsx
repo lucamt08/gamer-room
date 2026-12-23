@@ -122,7 +122,6 @@ export default function LavaBackground({ active, motion, game, launching: launch
   useEffect(() => {
     if (!coverFile) {
       rendererRef.current?.setTint(null)
-      rendererRef.current?.setHaloColor(null)
       return
     }
     let cancelled = false
@@ -130,8 +129,6 @@ export default function LavaBackground({ active, motion, game, launching: launch
       coverColor(coverFile).then((rgb) => {
         if (cancelled) return
         rendererRef.current?.setTint(rgb)
-        // La même couleur sert à la lueur derrière la carte du jeu (dans le hub, voir lavaLink.ts)
-        rendererRef.current?.setHaloColor(rgb)
       })
     }, 250)
     return () => {

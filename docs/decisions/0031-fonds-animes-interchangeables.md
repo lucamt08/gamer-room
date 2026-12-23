@@ -49,7 +49,9 @@ remplacé par celui du départ).
   carte graphique que la cire en 3D (moins de 0,4 ms par image en 1920 × 1080, contre ~1,4 ms pour « Bulles »).
 - ⚠️ Un nouveau dessin DOIT respecter le contrat : envahir l'écran quand `E` monte, et finir au noir absolu quand
   `D` arrive à 1 (`finish()` de `shaderCommon.ts` s'occupe de l'extinction). Sinon le passage hub → rideau se voit.
-- ⚠️ La lumière doit rester douce : le fond passe derrière l'étagère et éclaire les cartes (trop fort = « discothèque »).
+- ⚠️ La lumière doit rester douce : le fond passe derrière l'étagère (trop fort = « discothèque »). Depuis la
+  [décision 0059](./0059-lueur-de-la-jaquette-choisie.md), il n'éclaire plus les cartes et ne fait plus la lueur du jeu
+  choisi : un nouveau dessin n'a plus à s'en occuper.
 - ⚠️ Les DA secondaires n'ont pas de fond animé de ce type : rien ne change pour elles.
 
 ## Liens

@@ -109,7 +109,7 @@ export default function LoadingScreen({
     )
   }, [contentKey])
 
-  // La carte telle que le hub l'a dessinée (rideau, au lancement) : même cadre en verre, mêmes coins, pas de fausse jaquette
+  // La carte telle que le hub l'a dessinée (rideau, au lancement) : mêmes coins, mêmes badges, pas de fausse jaquette
   const hubCard = useLaunchCard(game?.id)
   const coverUrl = game?.coverFile ? `cover://img/${encodeURIComponent(game.coverFile)}` : null
   // Fondu d'entrée seulement si l'écran apparaît au clic sur « Jouer » (décidé une fois, à l'apparition :

@@ -27,9 +27,15 @@
 /* La zone de l'étagère coupe net ce qui dépasse. Pendant l'avant-lancement, la boîte est plus grande et plus haute :
    sa lueur et son reflet étaient coupés par un trait droit, en haut et en bas (16/12/2026). La coupe se fait donc avec
    un clip-path (et plus overflow: hidden) : il peut s'ouvrir EN DOUCEUR (un overflow qui change se verrait d'un coup).
-   Fermé (inset(0)), il coupe exactement comme avant. (Transition : floors.css, avec celles du carrousel.) */
+   Fermé, il laisse 100 px en haut : ce que le canvas dépasse au-dessus de l'étagère (TOP_ROOM, Shelf.tsx), et où il
+   s'efface en fondu. Avec inset(0), carrousel au centre, la lueur de la carte choisie était coupée par un trait droit
+   juste sous les onglets (22/12/2026). (Transition : floors.css, avec celles du carrousel.) */
 .app .shelf-scroll {
   overflow: visible;
+  clip-path: inset(-100px 0 0 0);
+}
+/* Dans le mur, des rangées entières passent en haut : carrousel au centre, elles s'arrêtent au bord, sous les onglets. */
+.app.grid-open .shelf-scroll {
   clip-path: inset(0);
 }
 .app.staging .shelf-scroll {

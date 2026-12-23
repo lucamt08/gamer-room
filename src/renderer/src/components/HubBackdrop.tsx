@@ -14,16 +14,14 @@
 // au-dessus de l'ancienne en fondu ; celles d'en dessous ne sont retirées qu'une fois cachées (et ce qu'elles
 // chargeaient est arrêté : image animée, bande-annonce). Repris de la maquette (maquettes/carrousel-fond).
 //
-// Sous le fond, la lave reste là, en pause (lavaLink.covered) : au lancement d'un jeu, le fond s'efface et la lave
+// Sous le fond, la lave reste là, en pause (onCoveringChange) : au lancement d'un jeu, le fond s'efface et la lave
 // prend la suite comme d'habitude (elle s'embrase aux couleurs du jeu puis finit au noir, voir LavaBackground.tsx).
 // Au retour au hub, l'image revient en fondu par-dessus la lave qui se calme.
-// Les cartes de l'étagère prennent la lumière de l'image (backdropLight.ts), comme elles prennent celle de la lave.
 import { useEffect, useRef, useState } from 'react'
 import type Hls from 'hls.js'
 import type { Game } from '@shared/types'
 import type { HubBackdrop as BackdropMode } from '@shared/carousel'
 import { coverUrl, loadArt } from '../home/useShowcase'
-import { lightFromImage, setLavaCovered, setLightBrightness } from './backdropLight'
 import { isCalmAnimation } from './animationCheck'
 import './hubBackdrop.css'
 
@@ -37,8 +35,6 @@ const TRAILER_DELAY_MS = 3000
 const TRAILER_START_S = 6
 /** Images animées regardées au plus pour un jeu (chacune une seule fois) : au-delà, l'image fixe reste. */
 const MAX_CHECKS = 3
-/** Lumière des cartes quand le fond est en retrait (il s'assombrit, elles aussi). */
-const DIM_LIGHT = 0.4
 
 interface Props {
   mode: BackdropMode
@@ -165,7 +161,6 @@ export default function HubBackdrop({ mode, game, shown, active, onCoveringChang
     layers.appendChild(layer)
     fadeIn(layer)
     setDim(false)
-    void lightFromImage(src, coverSrc, blurred)
     // Les couches d'en dessous partent quand la nouvelle est entièrement là
     window.setTimeout(() => {
       if (!layer.isConnected) return
@@ -293,20 +288,15 @@ export default function HubBackdrop({ mode, game, shown, active, onCoveringChang
     }
   }, [active, shown])
 
-  // La lumière des cartes suit le retrait du fond
-  useEffect(() => setLightBrightness(dim ? DIM_LIGHT : 1), [dim])
-
   // Le fond recouvre-t-il la lave ? Seulement une fois son fondu d'apparition fini ; dès qu'il commence à s'effacer
   // (lancement d'un jeu), la lave repart, en même temps.
   const covering = mode !== 'motion' && shown && ready
   useEffect(() => {
     if (!covering) {
-      setLavaCovered(false)
       coveringChanged.current(false)
       return
     }
     const timer = window.setTimeout(() => {
-      setLavaCovered(true)
       coveringChanged.current(true)
     }, FADE_MS)
     return () => window.clearTimeout(timer)
@@ -317,7 +307,6 @@ export default function HubBackdrop({ mode, game, shown, active, onCoveringChang
     () => () => {
       commitId.current++
       for (const layer of Array.from(layersRef.current?.children ?? [])) dropLayer(layer)
-      setLavaCovered(false)
     },
     []
   )
