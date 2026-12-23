@@ -56,6 +56,7 @@ import type {
   ShopGame,
   ShopGamePage,
   ShopHome,
+  ShopMore,
   ShopPageRequest,
   MediaApp,
   NowPlaying,
@@ -234,6 +235,8 @@ const api = {
   // --- Magasin (acheter des jeux) ---
   /** Les onglets du magasin (gardés 15 min ; `refresh` : retélécharger). */
   shopHome: (refresh = false): Promise<ShopHome> => ipcRenderer.invoke(IPC.shopHome, refresh),
+  /** La suite d'une rangée (son `id`), après les `from` premiers jeux déjà reçus. */
+  shopMore: (section: string, from: number): Promise<ShopMore> => ipcRenderer.invoke(IPC.shopMore, section, from),
   /** Cherche un jeu à acheter (Steam, puis GOG). */
   shopSearch: (query: string): Promise<ShopGame[]> => ipcRenderer.invoke(IPC.shopSearch, query),
   /** La fiche d'un jeu du magasin et où l'acheter, le moins cher d'abord. */

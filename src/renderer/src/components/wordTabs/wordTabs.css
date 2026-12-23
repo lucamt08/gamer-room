@@ -1,0 +1,108 @@
+/* ==========================================================================
+   Onglets « sans boîte » (WordTabs.tsx) : le même dessin que « Jouer » (theme/action-row.css). Choisi par Isaac le
+   22/12/2026 (maquettes/haut-du-hub, hors de Git).
+
+   Les règles :
+    1. Un mot, sans fond, ni bord, ni majuscules espacées.
+    2. UN SEUL trait, sous le mot choisi : il GLISSE d'un mot à l'autre. Sa couleur est var(--accent) : pour changer
+       celle d'une rangée, changer --accent sur elle.
+    3. Le nombre est petit, en haut à droite du mot. Il tient dans l'espace entre deux mots : rien ne bouge quand il
+       arrive.
+    4. Aucune touche écrite à la souris et au clavier ; à la manette, une icône de chaque côté.
+   Les mots sont posés un par un par WordRow.ts, d'où leur « position: absolute ». Il y lit l'écart (column-gap) et les
+   marges de la rangée (padding).
+   ========================================================================== */
+.word-tabs {
+  --tab-line: clamp(2px, 0.2vh, 4px);
+  /* (la place entre le mot et le trait) */
+  --tab-room: clamp(8px, 0.95vh, 16px);
+  --tab-gap: clamp(34px, 3.8vh, 64px);
+  position: relative;
+  box-sizing: border-box;
+  column-gap: var(--tab-gap);
+  /* (6vw : la marge du carrousel à gauche, et des infos du jeu, carouselPlaces.css) */
+  padding: 0 6vw;
+  font-size: clamp(14px, 1.55vh, 26px);
+  height: calc(1.6em + var(--tab-room) + var(--tab-line));
+}
+
+.word-tab {
+  position: absolute;
+  left: 0;
+  top: 0;
+  margin: 0;
+  padding: 0 0 calc(var(--tab-room) + var(--tab-line));
+  border: 0;
+  background: none;
+  outline: none;
+  /* (à l'ouverture, invisible jusqu'à ce que WordRow.ts l'ait posé) */
+  opacity: 0;
+  color: color-mix(in srgb, var(--text) 64%, transparent);
+  font: inherit;
+  font-weight: 450;
+  line-height: 1.6;
+  white-space: nowrap;
+  text-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.6),
+    0 0 20px rgba(0, 0, 0, 0.55);
+  cursor: pointer;
+  transition: color 0.3s ease;
+}
+/* On peut cliquer un peu autour du mot : jusqu'à mi-chemin de son voisin */
+.word-tab::before {
+  content: '';
+  position: absolute;
+  inset: -0.7em calc(var(--tab-gap) / -2) -0.2em;
+}
+.word-tab:is(.is-active, [data-over]) {
+  color: var(--text);
+}
+.word-tab:active {
+  color: color-mix(in srgb, var(--text) 80%, transparent);
+}
+
+.word-tab-count {
+  position: absolute;
+  left: 100%;
+  top: 0.1em;
+  margin-left: 0.4em;
+  font-size: 0.66em;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+.word-tab:is(.is-active, [data-over]) .word-tab-count {
+  opacity: 0.66;
+  transition: opacity 0.35s ease 0.12s;
+}
+
+.word-tabs-line {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: var(--tab-line);
+  border-radius: 99px;
+  background: var(--accent);
+  box-shadow:
+    0 0 10px color-mix(in srgb, var(--accent) 45%, transparent),
+    0 1px 3px rgba(0, 0, 0, 0.5);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.word-tabs-key {
+  --glyph-cut: rgba(0, 0, 0, 0.6);
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: grid;
+  place-items: center;
+  height: 1.6em;
+  opacity: 0;
+  pointer-events: none;
+}
+.word-tabs-key .pad-glyph {
+  height: 1.1em;
+  width: auto;
+}

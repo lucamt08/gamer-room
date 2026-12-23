@@ -1,0 +1,169 @@
+/* Ce qui CHARGE dans la page Magasin : la place est déjà dessinée, une lumière passe dessus, et c'est elle qui fait
+   apparaître le contenu (shopLight.ts dit quand ; ShopVeil.tsx pour ce qui n'est pas une carte).
+
+   Deux classes : `is-waiting` (la place vide, la lumière en boucle), `is-unveiling` (son dernier passage).
+   La lumière et le bord de ce qu'elle dévoile avancent ensemble : même durée, même élan (--shp-pass, --shp-pass-ease). Le
+   contenu est découvert par un MASQUE trois fois plus large que lui, qui glisse : plein, puis un bord doux, puis rien.
+   Les durées sont écrites aussi dans shopLight.ts (PASS_MS, PERIOD_MS). */
+.hub-page-shop {
+  --shp-pass: 0.56s;
+  --shp-pass-ease: cubic-bezier(0.45, 0.05, 0.4, 1);
+  /* une place vide, et la lumière qui passe dessus */
+  --shp-empty: color-mix(in srgb, var(--text) 9%, transparent);
+  --shp-lit: color-mix(in srgb, var(--text) 17%, transparent);
+  --shp-bar-radius: 0.5vh;
+  --shp-uncover: linear-gradient(100deg, #000 42%, transparent 58%);
+  --shp-cover: linear-gradient(100deg, transparent 42%, #000 58%);
+}
+
+/* --- Une image : son cadre, la lumière dedans --- */
+:is(.shp-card-image, .shps-shot)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+  background: linear-gradient(100deg, transparent 24%, var(--shp-lit) 50%, transparent 76%);
+  translate: -100%;
+  pointer-events: none;
+}
+:is(.shp-card-image, .shps-shot).is-waiting::after {
+  visibility: visible;
+  animation: shp-light 1.6s linear var(--shp-light-at, 0s) infinite;
+}
+:is(.shp-card-image, .shps-shot).is-unveiling::after {
+  visibility: visible;
+  animation: shp-light-once var(--shp-pass) var(--shp-pass-ease) both;
+}
+/* (un passage, puis un temps sans rien) */
+@keyframes shp-light {
+  0% {
+    translate: -100%;
+    animation-timing-function: cubic-bezier(0.45, 0.05, 0.4, 1);
+  }
+  35%,
+  100% {
+    translate: 100%;
+  }
+}
+@keyframes shp-light-once {
+  from {
+    translate: -100%;
+  }
+  to {
+    translate: 100%;
+  }
+}
+/* (jamais une image à moitié chargée) */
+:is(.shp-card-image, .shps-shot) > img:not(.is-loaded),
+:is(.shp-card-image, .shps-shot).is-waiting > img {
+  visibility: hidden;
+}
+
+/* --- Un texte : des traits de la longueur des mots --- */
+.shp-card-text,
+.shp-name {
+  --shp-line-top: calc(1.1vh + 0.3em);
+}
+:is(.shp-card-text, .shp-name):is(.is-waiting, .is-unveiling)::before,
+.shp-card-text:is(.is-waiting, .is-unveiling)::after,
+.shp-bars > i {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: var(--shp-line-top);
+  width: 64%;
+  height: 0.74em;
+  border-radius: var(--shp-bar-radius);
+  background:
+    linear-gradient(100deg, transparent 38%, var(--shp-lit) 50%, transparent 62%) 100% 0 / 300% 100% no-repeat,
+    var(--shp-empty);
+}
+.shp-card-text:is(.is-waiting, .is-unveiling)::after {
+  top: calc(1.4vh + 1.6em);
+  width: 30%;
+}
+.shp-name:is(.is-waiting, .is-unveiling)::before {
+  top: 1.05vh;
+  width: 15vw;
+  height: 1.7vh;
+}
+:is(.shp-card-text, .shp-name).is-waiting::before,
+.shp-card-text.is-waiting::after,
+.shp-veil .shp-bars > i {
+  animation: shp-light-in-bar 1.6s linear var(--shp-light-at, 0s) infinite;
+}
+@keyframes shp-light-in-bar {
+  0% {
+    background-position: 100% 0, 0 0;
+    animation-timing-function: cubic-bezier(0.45, 0.05, 0.4, 1);
+  }
+  35%,
+  100% {
+    background-position: 0 0, 0 0;
+  }
+}
+:is(.shp-card-text, .shp-name).is-waiting > * {
+  visibility: hidden;
+}
+
+/* --- La lumière dévoile : le contenu se découvre pendant que les traits se recouvrent --- */
+:is(.shp-card-image, .shps-shot).is-unveiling > img,
+:is(.shp-card-text, .shp-name).is-unveiling > *,
+.shp-veil.is-unveiling > :not(.shp-bars) {
+  mask: var(--shp-uncover) 0 0 / 300% 100% no-repeat;
+  animation: shp-unveil var(--shp-pass) var(--shp-pass-ease) var(--shp-veil-after, 0s) both;
+}
+:is(.shp-card-text, .shp-name).is-unveiling::before,
+.shp-card-text.is-unveiling::after,
+.shp-veil.is-unveiling .shp-bars {
+  mask: var(--shp-cover) 0 0 / 300% 100% no-repeat;
+  animation: shp-unveil var(--shp-pass) var(--shp-pass-ease) var(--shp-veil-after, 0s) both;
+}
+@keyframes shp-unveil {
+  from {
+    mask-position: 100% 0;
+  }
+  to {
+    mask-position: 0 0;
+  }
+}
+
+/* --- Ce qui n'est pas une carte (ShopVeil.tsx) --- */
+.shp-veil {
+  position: relative;
+}
+.shp-bars > i {
+  position: static;
+  display: block;
+}
+.shp-veil.is-waiting .shp-bars {
+  animation: shp-bars-in 0.5s ease-out var(--shp-bars-from, 0s) backwards;
+}
+@keyframes shp-bars-in {
+  from {
+    opacity: 0;
+  }
+}
+/* (le contenu a pris la place : les traits s'en vont par-dessus lui) */
+.shp-veil.is-unveiling .shp-bars {
+  position: absolute;
+  width: 100%;
+}
+.shp-bars > .shps-shots {
+  margin-top: 3.45vh;
+}
+/* (le grand jeu est posé sur les onglets : ses traits aussi, même si son nom prend deux lignes) */
+.shp-spot-text .shp-bars {
+  bottom: 0;
+  padding-bottom: 1.8vh;
+}
+
+
+/* Animations réduites (réglage de Windows) : les places restent dessinées, la lumière ne passe pas */
+@media (prefers-reduced-motion: reduce) {
+  .hub-page-shop :is(.is-waiting, .is-unveiling, .shp-bars, .shp-bars > i),
+  .hub-page-shop :is(.is-waiting, .is-unveiling)::before,
+  .hub-page-shop :is(.is-waiting, .is-unveiling)::after {
+    animation: none !important;
+  }
+}

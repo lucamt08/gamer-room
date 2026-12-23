@@ -105,6 +105,7 @@ export const IPC = {
   newsReaderState: 'news-reader:state', // main → interface
   // Magasin : acheter des jeux (voir main/shop/)
   shopHome: 'shop:home',
+  shopMore: 'shop:more', // la suite d'une rangée (« Tout voir »)
   shopSearch: 'shop:search',
   shopPage: 'shop:page', // la fiche d'un jeu et où l'acheter
   shopBuy: 'shop:buy', // ouvre une offre dans le panneau (Steam, ou le navigateur du joueur)

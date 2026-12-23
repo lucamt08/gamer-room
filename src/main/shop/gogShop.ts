@@ -12,6 +12,8 @@ import { gameKey } from '@shared/duplicates'
 import { getJson } from '../httpJson'
 import { playerCountry } from '../appLanguage'
 import { convertPrice, formatPrice, playerCurrency } from './shopMoney'
+import { isUnwantedOnGog } from './gameFilter'
+import type { ShopListPage } from './steamLists'
 
 /** Combien de jeux par liste */
 const LIST_SIZE = 24
@@ -31,6 +33,7 @@ interface GogProduct {
   releaseDate?: string // « 2023.08.03 »
   genres?: { name?: string }[]
   features?: { slug?: string; name?: string }[]
+  tags?: { slug?: string }[] // mots-clés (« nsfw » : jeu pour adultes)
   storeLink?: string
   price?: {
     final?: string
@@ -61,9 +64,10 @@ function discountOf(product: GogProduct): number {
   return Math.abs(parseInt(product.price?.discount ?? '', 10)) || 0
 }
 
-/** Un jeu GOG → une carte du magasin (null : pas de prix, ou pas encore en vente). */
+/** Un jeu GOG → une carte du magasin (null : pas de prix, pas encore en vente, ou jeu à ne pas montrer). */
 function toCard(product: GogProduct): ShopGame | null {
   if (!product.id || !product.title || !product.price?.final || product.productState === 'dreamlist') return null
+  if (isUnwantedOnGog(product.title, (product.tags ?? []).map((tag) => tag.slug ?? ''))) return null
   const discount = discountOf(product)
   return {
     id: `gog-${product.id}`,
@@ -86,6 +90,14 @@ export async function gogDeals(): Promise<ShopGame[]> {
   return (await catalog('order=desc:trending&discounted=eq:true'))
     .map(toCard)
     .filter((card): card is ShopGame => !!card)
+}
+
+/** La suite des promos (shopMore.ts), par pages de 100. */
+export async function gogDealsPage(page: number): Promise<ShopListPage> {
+  const products = await catalog(`order=desc:trending&discounted=eq:true&page=${page + 1}`, 100)
+  // (rien dès la première page : GOG n'a pas répondu, on réessaiera)
+  if (!products.length && page === 0) throw new Error('GOG ne répond pas')
+  return { games: products.map(toCard).filter((card): card is ShopGame => !!card), last: products.length < 100 }
 }
 
 /** Cherche des jeux sur GOG par leur nom. */

@@ -9,11 +9,13 @@ teinté, bande verticale, masque, ombre du texte, lisible, Pénombre, point du n
 [hubPages.ts](../../src/renderer/src/pages/hubPages.ts) ·
 [PageTabs.tsx](../../src/renderer/src/pages/PageTabs.tsx) ·
 [pages.css](../../src/renderer/src/pages/pages.css) ·
-[ShopPage.tsx](../../src/renderer/src/pages/ShopPage.tsx) ·
-[ShopHero.tsx](../../src/renderer/src/pages/ShopHero.tsx) ·
-[ShopSpotlight.tsx](../../src/renderer/src/pages/ShopSpotlight.tsx) ·
-[ShopRows.tsx](../../src/renderer/src/pages/ShopRows.tsx) ·
+[ShopPage.tsx](../../src/renderer/src/pages/ShopPage.tsx) (ses autres fichiers : [Magasin](./magasin.md)) ·
 [shopPage.css](../../src/renderer/src/pages/shopPage.css) ·
+[WordTabs.tsx](../../src/renderer/src/components/wordTabs/WordTabs.tsx) (les catégories du Magasin),
+[WordRow.ts](../../src/renderer/src/components/wordTabs/WordRow.ts),
+[rowLayout.ts](../../src/renderer/src/components/wordTabs/rowLayout.ts),
+[spring.ts](../../src/renderer/src/components/wordTabs/spring.ts),
+[wordTabs.css](../../src/renderer/src/components/wordTabs/wordTabs.css) ·
 [CarnetPage.tsx](../../src/renderer/src/pages/CarnetPage.tsx) ·
 [carnetPage.css](../../src/renderer/src/pages/carnetPage.css) ·
 [App.tsx](../../src/renderer/src/App.tsx) ·
@@ -61,22 +63,18 @@ carrousel) au milieu, le **Magasin** à droite. Une **gâchette** suffit pour gl
 
 ### La page Magasin (à droite)
 
-- **En haut à droite, la grande image du jeu choisi**, qui s'efface dans le fond animé. **À gauche, ce jeu en
-  grand** : son nom, sa réduction, son prix, son ancien prix barré, où il est à ce prix, et « Voir les prix ».
-- **En dessous, les catégories** (Meilleurs prix, Clés en promo, Promos, Populaires, À venir, Gratuits) et la
-  recherche.
-- **Puis des rangées de cartes**, une par famille de jeux, toutes à la suite : on descend de l'une à l'autre sans
-  changer d'écran, et la catégorie suit toute seule. La rangée du dessous se devine, plus pâle.
-- **A sur une carte** ouvre la fiche du jeu (ses infos et tous les endroits où l'acheter, le moins cher d'abord).
-  C'est la même fiche que dans la fenêtre des autres DA, voir [Magasin](./magasin.md).
+Refaite le 23/12/2026 ([décision 0057](../decisions/0057-magasin-lignes-et-tout-voir.md)) :
 
-| Manette | Clavier / souris | Dans la page Magasin |
-| --- | --- | --- |
-| Croix / stick gauche | Flèches, souris, molette | Changer de carte (gauche / droite) et de rangée (haut / bas) |
-| LB / RB | `Maj+Tab` / `Tab` (ou `Page↑` / `Page↓`), clic sur une catégorie | Catégorie précédente / suivante |
-| Clic du stick gauche (L3) | `Ctrl+F` | Rechercher un jeu |
-| A | `Entrée`, clic | Ouvrir la fiche du jeu |
-| B | `Échap` | Refermer la fiche, effacer la recherche, puis retour aux jeux |
+- **La grande image du jeu regardé** remplit le haut de l'écran et s'efface dans le fond animé. **À gauche, ce jeu en
+  grand** : son nom, son prix, sa réduction, son ancien prix barré, où et jusqu'à quand, et « Voir les prix ».
+- **En dessous, les catégories** (Meilleurs prix, Clés en promo, Promos, Populaires, À venir, Gratuits, Genres) et la
+  recherche.
+- **Puis des lignes de cartes**, une par famille de jeux, l'une sous l'autre : la molette passe à la suivante, et la
+  catégorie suit toute seule. On attrape une ligne à la souris pour la faire glisser. « Tout voir » (Y) la déploie sur
+  tout l'écran.
+- **A sur une carte** ouvre la fiche du jeu : tous les endroits où l'acheter, le moins cher d'abord.
+
+Toutes ses commandes, la suite des listes et le chargement : [Magasin](./magasin.md).
 
 ### La page Carnet (à gauche)
 
@@ -112,11 +110,12 @@ Refaite le 20/12/2026 « façon réseau social » :
     d'un coup sous l'image tant qu'elle couvre tout l'écran (`bd-covering`), et au retour aux jeux il attend 0,8 s
     qu'elle soit revenue par-dessus lui (`bd-image`). Fond « Pénombre » : `--pages-calm: 0` (`html.bg-shade`) ;
   - ce qui doit **s'effacer sur un bord** le fait avec un **masque** (`mask-image`) posé sur lui : la grande image du
-    Magasin (`.shp-hero` : à gauche, en bas, un peu en haut), le bas des rangées (`.shp-rows`), le haut de la fiche
-    d'un jeu (`.shp-sheet`), le bas du Carnet (`.cn-page`). Un masque ne pose aucune couleur ;
+    Magasin (`.shp-big .shp-card-image`, `.shp-fading` : à gauche, en bas, un peu en haut), le haut et le bas des lignes
+    et de la fiche d'un jeu (`shopPage.css`, `.shps-scroll`), le bas du Carnet (`.cn-page`). Un masque ne pose aucune
+    couleur ;
   - **le texte se lit** grâce à une ombre portée douce sous les lettres (`--page-text-shadow`, sur `.hub-page` dans
     `pages.css`, transmise à tout ce qui est dans la page) ;
-  - fiche d'un jeu ouverte dans le Magasin : la grande image baisse elle-même (opacité 0,3, `.has-sheet .shp-hero`).
+  - fiche d'un jeu ouverte dans le Magasin : les lignes s'effacent, et l'image de la fiche s'efface quand on descend.
 - **Les boutons** : dans `App.tsx`, les gâchettes sont regardées **avant** les étages et le bandeau (actions
   `pagePrev` et `pageNext`). Sur une autre page que les jeux, tous les autres boutons vont d'abord à la page, par son
   `actionRef` (une fonction qui répond `true` si elle a pris le bouton). Ce qu'elle ne prend pas revient à `App.tsx` :
@@ -131,9 +130,9 @@ Refaite le 20/12/2026 « façon réseau social » :
   Steam du jeu (`library_hero`, sans titre dessus), envoyée par le processus principal (`NewsGame.hero`). Quand on ne
   la connaît pas : la bannière du magasin, **floutée** (elle est petite ; agrandie telle quelle, elle serait toute
   pixellisée).
-- **Dans les rangées du Magasin, rien n'est choisi par le focus du navigateur** : la carte choisie est un simple
-  numéro (rangée, carte) tenu par `ShopPage.tsx`. Dans le Carnet, c'est la navigation « à l'écran » des fenêtres
-  ([focusNav.ts](../../src/renderer/src/input/focusNav.ts)).
+- **Dans les lignes du Magasin, rien n'est choisi par le focus du navigateur** : la carte choisie est un simple numéro,
+  tenu par [shopStage.ts](../../src/renderer/src/pages/shopStage.ts). Dans le Carnet, c'est la navigation « à l'écran »
+  des fenêtres ([focusNav.ts](../../src/renderer/src/input/focusNav.ts)).
 
 ## Pièges et choses à savoir
 
@@ -162,8 +161,8 @@ Refaite le 20/12/2026 « façon réseau social » :
   fond de la palette, jamais teintée (sinon le « flou bleuté » revient) et jamais posé dans une page (il glisserait).
 - **Un clic sur un onglet de page ne lui donne pas le focus** (`tabIndex={-1}` et `preventDefault` sur l'appui de la
   souris) : sinon les flèches du clavier restaient « dans l'onglet » au lieu d'aller dans la page.
-- **La grande image du Magasin ne change jamais d'un coup** : la nouvelle est d'abord chargée, cachée, puis posée en
-  fondu par-dessus l'ancienne. Et elle attend qu'on s'arrête de défiler (`SETTLE_MS`), sinon tout clignote.
+- **La grande image du Magasin ne change jamais d'un coup** : la nouvelle est d'abord chargée, cachée, puis elle arrive
+  par-dessus l'ancienne, retirée une fois couverte. On ne voit jamais deux images mêlées.
 - **La souris ne choisit une carte que si elle BOUGE** (`movementX`), comme dans les étages : une souris immobile
   volait le choix de la manette dès que la rangée glissait sous elle.
 - **Carnet : un écran ouvert se referme une fois la page rangée** (`LEAVE_MS`, un peu plus long que le glissement).
@@ -192,3 +191,5 @@ Refaite le 20/12/2026 « façon réseau social » :
   [décision 0043](../decisions/0043-magasin-et-carnet-en-pages.md).
 - Pourquoi le fond animé net plutôt qu'un voile par page :
   [décision 0046](../decisions/0046-pages-sur-le-fond-anime-sans-voile.md).
+- Pourquoi des lignes à attraper et « Tout voir » dans le Magasin :
+  [décision 0057](../decisions/0057-magasin-lignes-et-tout-voir.md).
