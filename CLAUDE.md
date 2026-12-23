@@ -445,9 +445,9 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   Carnet et Magasin sont posés sur le fond animé, NET (`docs/decisions/0046-…`) : jamais de voile, de grande surface
   sombre ou teintée, ni d'ombre en dégradé sur toute la largeur dans une page (elle glisse avec la page : bande
   verticale qui traverse l'écran, « flou bizarre » ; fond uni et fixe refusé par Isaac). Un fondu sur un bord = un
-  MASQUE (`mask-image`) ; texte lisible par `--page-text-shadow` (`.hub-page`) et par les ondes adoucies : un calque
-  FIXE hors des pages (`.hub-pages-calm`, couleur du fond de la palette, jamais teintée, `--pages-calm`), qui arrive
-  en fondu, jamais posé dans une page ; à 0 pour le fond « Pénombre ».
+  MASQUE (`mask-image`) ; texte lisible par `--page-text-shadow` (`.hub-page`) et par le fond, qui y prend
+  les couleurs de « Nuit » (`night`, `LavaBackground.tsx`, `docs/decisions/0064-…`), jamais par un calque ; avec une image
+  du jeu, il ne reprend les siennes qu'une fois l'image revenue par-dessus lui (sinon éclat de couleur).
 - **Avant-lancement** (`LaunchStage.tsx`, `docs/fonctionnalites/avant-lancement.md`, `docs/decisions/0033-…`) : dans
   l'accueil principal, A / Entrée sur le carrousel l'ouvre, un 2e A lance (pas avant 450 ms ; Entrée répétée ignorée).
   Pendant une partie, le hub revient sur lui À CHAQUE appui court (`openStageInGame`, « Reprendre le jeu »,

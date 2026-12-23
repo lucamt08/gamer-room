@@ -211,6 +211,7 @@ export default withMermaid(
             { text: '0060 · Couleur des boutons et du fond', link: '/decisions/0060-couleur-des-boutons-et-du-fond' },
             { text: '0061 · Un voile pour le plein écran', link: '/decisions/0061-voile-du-plein-ecran' },
             { text: '0062 · Le français sert de clé', link: '/decisions/0062-le-francais-sert-de-cle' },
+            { text: '0064 · Fond « Nuit » derrière les pages', link: '/decisions/0064-fond-nuit-derriere-les-pages' },
             { text: 'Modèle de fiche', link: '/decisions/modele' }
           ]
         },

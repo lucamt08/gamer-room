@@ -45,6 +45,9 @@ function toGl(hex: string): Rgb {
   return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255]
 }
 
+/** Vitesse habituelle à laquelle les couleurs glissent (par seconde) : ~2 s pour changer tout à fait. */
+const COLOR_PACE = 1.2
+
 type Uniforms = Record<(typeof UNIFORMS)[number], WebGLUniformLocation | null>
 
 const approach = (from: number, to: number, k: number): number => from + (to - from) * k
@@ -87,6 +90,8 @@ export class LavaRenderer {
    * changements de tous les jours (couleurs du jeu choisi), sinon le retour au hub traînait plusieurs secondes.
    */
   private calming = false
+  /** Vitesse à laquelle les couleurs glissent en ce moment (voir setPalette) ; COLOR_PACE une fois arrivées. */
+  private pace = COLOR_PACE
   // Valeurs visées, et valeurs actuelles qui glissent vers elles
   private target = { colors: [] as Rgb[], bg: [0, 0, 0] as Rgb, glow: [0, 0, 0] as Rgb, energy: 0 }
   private now = { colors: [] as Rgb[], bg: [0, 0, 0] as Rgb, glow: [0, 0, 0] as Rgb, energy: 0 }
@@ -157,11 +162,16 @@ export class LavaRenderer {
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0)
   }
 
-  /** Couleurs de la palette (fond, 4 gouttes, lueur de la lampe). La première fois, elles sont posées directement. */
-  setPalette(background: string, lava: string[], lampGlow: string): void {
+  /**
+   * Couleurs de la palette (fond, 4 gouttes, lueur de la lampe). La première fois, elles sont posées directement.
+   * `pace` : y aller plus vite que d'habitude (changement de page du hub). Si le fond est alors en pause, caché sous
+   * l'image du jeu, elles sont posées directement aussi : il réapparaît déjà avec les bonnes.
+   */
+  setPalette(background: string, lava: string[], lampGlow: string, pace?: number): void {
     this.base = { bg: toGl(background), glow: toGl(lampGlow), colors: lava.map(toGl) }
     this.applyTargets()
-    if (this.now.colors.length === 0) {
+    if (pace) this.pace = pace
+    if (this.now.colors.length === 0 || (pace && !this.active)) {
       this.now.bg = [...this.target.bg]
       this.now.glow = [...this.target.glow]
       this.now.colors = this.target.colors.map((c) => [...c] as Rgb)
@@ -348,11 +358,15 @@ export class LavaRenderer {
     const { now, target } = this
     // Les couleurs glissent plus vite pendant un lancement (la lave « s'embrase » en une ou deux secondes), et au
     // retour d'un lancement (elle se calme en ~1,5 s)
-    const k = 1 - Math.exp(-dt * (this.launchColor ? 3.2 : this.calming ? 2.3 : 1.2))
+    const k = 1 - Math.exp(-dt * (this.launchColor ? 3.2 : this.calming ? 2.3 : this.pace))
     now.colors = now.colors.map((c, i) => c.map((v, j) => approach(v, target.colors[i][j], k)) as Rgb)
     now.bg = now.bg.map((v, j) => approach(v, target.bg[j], k)) as Rgb
     now.glow = now.glow.map((v, j) => approach(v, target.glow[j], k)) as Rgb
     now.energy = approach(now.energy, target.energy, 1 - Math.exp(-dt * (this.calming ? 3.2 : 2.5)))
+    // Arrivées : les couleurs reprennent leur lenteur habituelle
+    if (this.pace !== COLOR_PACE && now.colors.every((c, i) => c.every((v, j) => Math.abs(v - target.colors[i][j]) < 0.004))) {
+      this.pace = COLOR_PACE
+    }
     // Revenue au calme : les changements reprennent leur lenteur habituelle
     if (this.calming && now.energy < 0.01 && now.colors.every((c, i) => c.every((v, j) => Math.abs(v - target.colors[i][j]) < 0.004))) {
       this.calming = false

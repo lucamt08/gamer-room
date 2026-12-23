@@ -1,7 +1,8 @@
 # 0046. Le Carnet et le Magasin sont posés sur le fond animé, net, sans voile
 
 - **Date :** 20/12/2026
-- **Statut :** Acceptée
+- **Statut :** Acceptée ; la règle 4 (ondes adoucies par un calque) est remplacée par la
+  [décision 0064](./0064-fond-nuit-derriere-les-pages.md)
 - **Qui :** Isaac
 
 ## Contexte
