@@ -5,7 +5,7 @@
 //  - la recherche du magasin (store.steampowered.com/api/storesearch) pour trouver un jeu par son nom ;
 //  - IStoreBrowseService/GetItems pour les détails : prix en centimes DANS LA MONNAIE DU PAYS du joueur, réduction,
 //    fin de la promo, images, avis des joueurs.
-// Les jeux pour adultes et les DLC sont écartés (toNewsGame).
+// Les DLC, et les jeux sexuels, trolls ou politiques, sont écartés (toNewsGame, règles : gameFilter.ts).
 
 import type { NewsGame, ShopGame, ShopGamePage, ShopOffer } from '@shared/types'
 import { locale, t } from '@shared/i18n'
@@ -95,12 +95,12 @@ function steamOffer(item: StoreItem, card: NewsGame | null): Omit<ShopOffer, 'id
 
 /** Le nom anglais d'un jeu sur Steam : celui que les autres magasins connaissent (null : pas de réponse). */
 export async function steamEnglishName(appId: number): Promise<string | null> {
-  return (await storeItems([appId], false, 'english'))[0]?.name ?? null
+  return (await storeItems([appId], 'english'))[0]?.name ?? null
 }
 
 /** Nom, image, avis et prix Steam d'un jeu (null : pas de réponse de Steam, ou jeu à ne pas montrer). */
 export async function steamPageInfo(appId: number): Promise<SteamPageInfo | null> {
-  const [item] = await storeItems([appId], true)
+  const [item] = await storeItems([appId])
   if (!item?.appid || !item.name) return null
   const card = toNewsGame(item)
   const summary = item.reviews?.summary_filtered

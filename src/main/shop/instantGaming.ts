@@ -14,6 +14,7 @@ import { getText } from '../httpJson'
 import type { LanguageId } from '@shared/i18n'
 import { appLanguage, playerCountry } from '../appLanguage'
 import { convertPrice, formatPrice, playerCurrency } from './shopMoney'
+import { isUnwantedName } from './gameFilter'
 
 /** On cherche toujours sur la partie française du site (mêmes clés, mêmes prix en euros partout). */
 const SITE = 'https://www.instant-gaming.com'
@@ -155,6 +156,7 @@ export async function instantGamingDeals(): Promise<ShopGame[]> {
   const seen = new Set<string>()
   for (const hit of hits) {
     if (!usable(hit) || (hit.discount ?? 0) < MIN_DISCOUNT || hit.preorder === 1) continue
+    if (isUnwantedName(hit.name ?? '')) continue // (le site ne donne aucune étiquette : seul le nom peut servir)
     const key = gameKey(hit.name ?? '')
     if (seen.has(key)) continue
     const prices = await priceOf(hit)

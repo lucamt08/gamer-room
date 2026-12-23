@@ -27,6 +27,13 @@ export function onHubClosed(listener: () => void): void {
   closedListeners.push(listener)
 }
 
+const visibleListeners: ((visible: boolean) => void)[] = []
+
+/** Prévient quand le hub apparaît à l'écran, et quand il se cache (partie en cours) ou se ferme. */
+export function onHubVisible(listener: (visible: boolean) => void): void {
+  visibleListeners.push(listener)
+}
+
 /** Envoie un message à l'interface (ignoré si le hub est fermé). */
 export function sendToHub(channel: string, payload: unknown): void {
   getHub()?.webContents.send(channel, payload)
@@ -86,8 +93,11 @@ export function createHub(fullscreen = false): BrowserWindow {
   // (Juste après, pas pendant : changer la taille d'une fenêtre pendant qu'elle change de taille = cascade)
   window.on('resize', () => setImmediate(keepHubFullSize))
 
+  window.on('show', () => visibleListeners.forEach((listener) => listener(true)))
+  window.on('hide', () => visibleListeners.forEach((listener) => listener(false)))
   window.on('closed', () => {
     if (hub === window) hub = null
+    visibleListeners.forEach((listener) => listener(false))
     closedListeners.forEach((listener) => listener())
   })
   watchRenderer(window, 'hub')
@@ -138,7 +148,10 @@ export function isHubFullscreen(window: BrowserWindow): boolean {
   return fullscreenState.has(window)
 }
 
-/** Met le hub en plein écran (sans bords, à la taille de son écran) ou le remet en fenêtre normale. */
+/**
+ * Met le hub en plein écran (sans bords, à la taille de son écran) ou le remet en fenêtre normale, D'UN COUP.
+ * Sous les yeux du joueur, passer par hubZoom.ts (switchHubFullscreen) : même chose, avec le mouvement.
+ */
 export function setHubFullscreen(window: BrowserWindow, on: boolean): void {
   if (window.isDestroyed() || on === isHubFullscreen(window)) return
   const hwnd = wm.hwndFromBuffer(window.getNativeWindowHandle())

@@ -41,6 +41,7 @@ flowchart LR
   [artServer.ts](../../src/shared/artServer.ts)). Les adresses sont les mêmes (`/api/v2/…`) : seul le début change.
 - `canFetchArt()` remplace partout la question « le joueur a-t-il une clé ? » : jaquettes, rattrapage au démarrage
   ([coverCatchUp.ts](../../src/main/coverCatchUp.ts)), images de l'accueil, images animées, jaquettes carrées de Pop.
+  Elle répond toujours non pour les faux jeux du [robot testeur](../robot-testeur.md).
 - Serveur débordé (réponse **429**) : l'appli attend 20 s et réessaie, deux fois au plus. Serveur en panne (**5xx**) :
   `isFatalArtError` arrête le rattrapage (inutile d'essayer les 100 jeux suivants).
 - Après un import, l'interface cherche **4 jaquettes à la fois** (`COVER_SEARCHES_AT_ONCE`,

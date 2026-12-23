@@ -35,6 +35,7 @@ src/main/          Processus principal (Node). Un fichier = une responsabilité.
   windowManager.ts   TOUT le code Win32 (processus, fenêtres, borderless). N'importe pas Electron.
   gameLauncher.ts    Lancement d'un jeu, recherche de sa fenêtre (30 s), suivi du processus, fin de partie
   curtain.ts         Rideau des transitions hub ↔ jeu (paintAck.ts : « c'est dessiné »)
+  hubZoom.ts         Passage du hub fenêtre ↔ plein écran (F11) : voile animé (dessin : renderer/src/hubZoom/)
   launcherEmbed.ts   Panneau qui montre la fenêtre d'un autre programme (panelGamepad.ts : la manette dedans ;
                      panelMask.ts : le masque arrondi posé dessus)
   gamepads.ts        Manettes lues par le main : Xbox, PlayStation en HID (padRelay.ts : les PS envoyées à
@@ -49,7 +50,7 @@ src/main/          Processus principal (Node). Un fichier = une responsabilité.
   steam*.ts          Steam : bibliothèque, temps de jeu, succès, installations, fiches
   news/              Menu « Nouveautés » : promos Steam, jeux gratuits Epic, sorties, actus (+ lecteur d'articles)
   shop/              Menu « Magasin » : jeux à acheter, fiche d'un jeu et ses prix (Steam, GOG, DLCompare, Instant
-                     Gaming, CheapShark)
+                     Gaming, CheapShark) ; gameFilter.ts : les jeux qu'on ne propose pas (Magasin et Nouveautés)
   pcGames/           « + Jeux de ce PC » : un fichier par launcher (Epic, Battle.net, Riot, GOG) + détection générale
   social/            « Partie vocale » : identité, amis (code à 6 chiffres : inviteCode.ts), messages par Nostr, parties à
                      plusieurs (party.ts), fenêtre cachée de la voix (WebRTC), notification en jeu (partyToast.ts)
@@ -115,6 +116,8 @@ exposition dans `preload/index.ts` → utilisation via `window.api.xxx()`.
 - Le hub couvre TOUT l'écran, tout le temps. Son plein écran est « fait maison » (`setHubFullscreen` / `isHubFullscreen`,
   `hub.ts`) : JAMAIS `setFullScreen` d'Electron (Chromium le raccourcit d'1 pixel quand un autre programme prend la
   main, barre des tâches en masquage automatique → flash noir sur tout l'écran, `docs/decisions/0017-…`).
+  Changer de mode à la demande du joueur : TOUJOURS `switchHubFullscreen` / `toggleHubFullscreen` (`hubZoom.ts`,
+  `docs/decisions/0061-…`), qui cachent le changement de taille sous un voile.
 - **Fenêtres des autres programmes** (launcher, page Steam, question qui bloque un lancement…) : TOUJOURS dans le
   panneau de `launcherEmbed.ts`, jamais ouvertes « à l'ancienne » par-dessus Gamer Room. **Jamais de `SetParent`**
   sur la fenêtre d'un autre programme (Steam fermait Gamer Room). Détails : `docs/fonctionnalites/panneau-des-fenetres.md`.
@@ -355,6 +358,14 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   Changer `index.js` : `node server/jaquettes/verifier.mjs`, puis `npx wrangler deploy` (compte Cloudflare d'Isaac, depuis
   l'onglet Terminal) : rien ne change pour les joueurs avant. Après un import, 4 jaquettes à la fois
   (`COVER_SEARCHES_AT_ONCE`), pas plus : limite du serveur, 300 demandes par minute et par adresse.
+- **Infos des jeux Steam** (`steamAppInfo.ts`, `detection-des-jeux-du-pc.md`) : deux rangements à lire, le dossier
+  `appcache\appinfo\` (256 fichiers, depuis décembre 2026) et l'ancien `appinfo.vdf` ; garder les deux. Un fichier
+  illisible ne vide jamais la liste (on garde ce qu'on savait). Ces fichiers : lecture seule.
+- **Trouver le bon jeu** (`autoCover`, `gameNames.ts`, `docs/fonctionnalites/jaquettes.md`) : un nom DEVINÉ (dossier, .exe)
+  n'est accepté que s'il est identique au jeu trouvé (`isIdenticalGame`), jamais « ressemblant » (« Desktop » → « Desktop
+  Dungeons ») ; jamais un dossier du joueur ni son nom de session ; nom d'un magasin ou écrit par le joueur : jamais
+  remplacé par un autre jeu. Faux jeux du robot : aucune jaquette (`GAMER_ROOM_NO_ART`), une vraie jaquette verte
+  trompait l'espion.
 - **Fiches de jeux** : recherche Steam (`storesearch`) seulement avec un pays (`cc`), nom identique seulement
   (`gameKey`). Wikidata : noms souvent en langue `mul`, numéro Steam (P1733) pas fiable. Garder l'adresse du projet
   dans le User-Agent (`httpJson.ts`) : Wikipédia limite très fort sans.
@@ -364,8 +375,15 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   `objectType`, `extraId`), clé PC, édition normale, valable dans le pays ; jamais de vente de compte ni de cadeau
   Steam. Un site = une ligne (`oneLinePerShop`). Navigation spatiale : toujours les places au repos (`restingRect`) :
   une carte soulevée (`translateY`) envoyait « bas » à gauche.
+  Jeux sexuels, trolls ou politiques (`gameFilter.ts`, `docs/decisions/0056-…`) : toute NOUVELLE liste de jeux passe par
+  lui (`toListedGame` pour une liste, `toNewsGame` pour une recherche, `isUnwantedName` sans mots-clés). Jamais se fier
+  à la seule étiquette « pour adultes » de Steam (cochée par le créateur du jeu) ; un jeu gênant de plus = `HIDDEN_NAMES`.
 - **Bande-annonce** (`TrailerBackground.tsx`, `panneau-de-details.md`) : `video.volume` TOUJOURS borné entre 0 et 1
   (sinon erreur → toute l'interface effacée, écran noir). L'heure de `requestAnimationFrame` peut précéder `performance.now()`.
+- **Changement de taille du hub** (`hub-et-barre-des-taches.md`, `etagere-3d.md`) : JAMAIS redessiner toutes les cartes
+  d'un coup (240 jaquettes = hub bloqué 3,7 s) : `refreshFronts`, une par image, celles qu'on voit d'abord. Photo du
+  hub seulement quand `isDrawn()` (sinon cartes absentes). Les deux photos se calent sur la carte (`marks.ts`), jamais
+  sur le milieu de l'écran.
 - **Étagère** (`docs/decisions/0001-…`) : ne JAMAIS refaire les boîtes en 3D CSS (`preserve-3d`, `box-reflect`…) :
   WebGL (`shelf3d/`). `cover://` (`covers.ts`) envoie `Access-Control-Allow-Origin` (textures). `force_high_performance_gpu`
   (`index.ts`) choisit la carte graphique la plus puissante. Ressort du carrousel : raideur plafonnée

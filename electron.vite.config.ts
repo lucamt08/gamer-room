@@ -21,6 +21,15 @@ export default defineConfig({
     resolve: {
       alias: { '@shared': resolve('src/shared') }
     },
-    plugins: [react()]
+    plugins: [react()],
+    build: {
+      rollupOptions: {
+        input: {
+          index: resolve('src/renderer/index.html'),
+          // Petite page à part : le passage du hub en plein écran (main/hubZoom.ts)
+          zoom: resolve('src/renderer/zoom.html')
+        }
+      }
+    }
   }
 })

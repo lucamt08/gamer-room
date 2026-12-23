@@ -23,7 +23,7 @@ import { gameKey } from '@shared/duplicates'
 import { getJson, getText } from '../httpJson'
 import { appLanguage, playerCountry } from '../appLanguage'
 import { findSteamAppIdByName } from '../steamStore'
-import { storeItems, toNewsGame } from '../news/steamNews'
+import { storeItems, toListedGame } from '../news/steamNews'
 import { convertPrice, formatPrice, playerCurrency } from './shopMoney'
 import { steamFullPrice } from './steamShop'
 
@@ -294,7 +294,7 @@ export async function dlCompareKeyDeals(): Promise<ShopGame[]> {
   const games: ShopGame[] = []
   for (const { game, best, appId } of sure) {
     const item = items.get(appId)
-    const card = item ? toNewsGame(item) : null
+    const card = item ? toListedGame(item) : null
     const full = item ? steamFullPrice(item) : null
     if (!card || !full || best.price === null) continue
     const saving = Math.round((1 - best.price / full) * 100)

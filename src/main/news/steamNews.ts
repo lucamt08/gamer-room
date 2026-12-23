@@ -8,18 +8,17 @@
 //     monnaie du pays (« 17,99€ »), réduction, fin de la promo, date de sortie, et les noms des images.
 //
 // Le pays vient de Windows (app.getLocaleCountryCode) : prix et promos sont ceux du joueur, où qu'il soit.
-// Les jeux « pour adultes » (contenu sexuel, numéros 3 et 4 de Steam) et les DLC sont écartés.
+// Les DLC, et les jeux sexuels, trolls ou politiques, sont écartés (règles : shop/gameFilter.ts).
 // Le magasin (main/shop/steamShop.ts) se sert aussi de ces listes et de GetItems (storeItems, toNewsGame).
 
 import type { NewsGame } from '@shared/types'
 import { locale, t } from '@shared/i18n'
 import { playerCountry, steamLanguage } from '../appLanguage'
 import { getJson } from '../httpJson'
+import { isDoubtful, isUnwanted } from '../shop/gameFilter'
 
 /** Combien de jeux par liste */
 const LIST_SIZE = 24
-/** Classements de contenu Steam qu'on ne montre pas (3 : contenu sexuel réservé aux adultes, 4 : nudité fréquente) */
-const ADULT_DESCRIPTORS = [3, 4]
 /** Adresse de base des images du magasin (les noms de fichiers viennent de GetItems) */
 const ASSETS = 'https://shared.akamai.steamstatic.com/store_item_assets/'
 
@@ -45,6 +44,8 @@ export interface StoreItem {
   visible?: boolean
   store_url_path?: string
   content_descriptorids?: number[]
+  /** Mots-clés du jeu, du plus fort au plus faible (numéros) : servent au tri (shop/gameFilter.ts) */
+  tags?: { tagid?: number }[]
   assets?: { asset_url_format?: string; header?: string; main_capsule?: string; library_hero?: string }
   release?: {
     steam_release_date?: number
@@ -54,7 +55,7 @@ export interface StoreItem {
   }
   /** Jeu gratuit (free-to-play) */
   is_free?: boolean
-  /** Avis des joueurs (demandés avec include_reviews) */
+  /** Avis des joueurs : pour la fiche du magasin, et pour savoir si un jeu est connu (shop/gameFilter.ts) */
   reviews?: { summary_filtered?: { review_count?: number; percent_positive?: number; review_score_label?: string } }
   best_purchase_option?: {
     /** Prix en centimes, dans la monnaie du pays (texte : « 3899 ») */
@@ -68,15 +69,15 @@ export interface StoreItem {
 }
 
 /**
- * Détails de plusieurs jeux d'un coup. `reviews` : avec les avis des joueurs (fiche du magasin). `spoken` : la langue
- * demandée (celle du joueur, sauf pour retrouver le nom anglais d'un jeu).
+ * Détails de plusieurs jeux d'un coup (avis des joueurs et mots-clés compris : ils servent au tri). `spoken` : la
+ * langue demandée (celle du joueur, sauf pour retrouver le nom anglais d'un jeu).
  */
-export async function storeItems(appIds: number[], reviews = false, spoken = steamLanguage()): Promise<StoreItem[]> {
+export async function storeItems(appIds: number[], spoken = steamLanguage()): Promise<StoreItem[]> {
   if (appIds.length === 0) return []
   const input = {
     ids: appIds.map((appid) => ({ appid })),
     context: { language: spoken, country_code: playerCountry() },
-    data_request: { include_assets: true, include_release: true, ...(reviews ? { include_reviews: true } : {}) }
+    data_request: { include_assets: true, include_release: true, include_reviews: true, include_tag_count: 20 }
   }
   const url = `https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=${encodeURIComponent(JSON.stringify(input))}`
   const data = (await getJson(url)) as { response?: { store_items?: StoreItem[] } } | null
@@ -107,10 +108,10 @@ function releaseText(release: StoreItem['release']): string | null {
   }
 }
 
-/** Un jeu du magasin → une carte du menu Nouveautés (null s'il ne faut pas le montrer). */
+/** Un jeu du magasin → une carte du menu Nouveautés (null s'il ne faut pas le montrer, même dans la recherche). */
 export function toNewsGame(item: StoreItem): NewsGame | null {
   if (!item.appid || !item.name || item.visible === false || item.type !== 0) return null
-  if (item.content_descriptorids?.some((id) => ADULT_DESCRIPTORS.includes(id))) return null
+  if (isUnwanted(item)) return null
   const file = item.assets?.header ?? item.assets?.main_capsule
   const image = file && item.assets?.asset_url_format ? ASSETS + item.assets.asset_url_format.replace('${FILENAME}', file) : null
   // (la très grande image, sans titre dessus : le fond de la page Magasin, pages/ShopPage.tsx)
@@ -137,6 +138,11 @@ export function toNewsGame(item: StoreItem): NewsGame | null {
   }
 }
 
+/** Comme toNewsGame, pour une LISTE de jeux proposés : les jeux « douteux » sont écartés aussi (gameFilter.ts). */
+export function toListedGame(item: StoreItem): NewsGame | null {
+  return isDoubtful(item) ? null : toNewsGame(item)
+}
+
 /** Une liste de jeux Steam, dans l'ordre de la recherche du magasin (`params` : voir searchAppIds). */
 export async function steamList(params: string, keep: (game: NewsGame) => boolean): Promise<NewsGame[]> {
   const ids = await searchAppIds(params)
@@ -145,7 +151,7 @@ export async function steamList(params: string, keep: (game: NewsGame) => boolea
   const games: NewsGame[] = []
   for (const id of ids) {
     const item = byId.get(id)
-    const game = item ? toNewsGame(item) : null
+    const game = item ? toListedGame(item) : null
     if (game && keep(game)) games.push(game)
   }
   return games.slice(0, LIST_SIZE)

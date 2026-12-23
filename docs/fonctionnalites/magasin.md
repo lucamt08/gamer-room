@@ -3,7 +3,8 @@
 **Mots-clés :** magasin, acheter, boutique, prix, meilleur prix, promos, soldes, réductions, clés, clé Steam, sites de
 clés, Instant Gaming, G2A, Kinguin, Eneba, K4G, Gameseal, Difmark, HRK, places de marché, revendeurs, DLCompare,
 CheapShark, comparateur de prix, GOG, Epic, Ubisoft, Steam, frais de paiement, code promo, fiche d'un jeu, où
-l'acheter, monnaie, euros, dollars, ≈, stick droit, défiler
+l'acheter, monnaie, euros, dollars, ≈, stick droit, défiler, tri, filtre, jeux pour adultes, jeux trolls, jeux
+politiques, cacher un jeu
 
 **Fichiers :**
 [shop.ts](../../src/main/shop/shop.ts) ·
@@ -13,6 +14,7 @@ l'acheter, monnaie, euros, dollars, ≈, stick droit, défiler
 [instantGaming.ts](../../src/main/shop/instantGaming.ts) ·
 [dlCompare.ts](../../src/main/shop/dlCompare.ts) ·
 [shopMoney.ts](../../src/main/shop/shopMoney.ts) ·
+[gameFilter.ts](../../src/main/shop/gameFilter.ts) (les jeux qu'on ne propose pas) ·
 [ShopPage.tsx](../../src/renderer/src/pages/ShopPage.tsx) (la page en plein écran, DA principale) ·
 [ShopPanel.tsx](../../src/renderer/src/components/ShopPanel.tsx) (la fenêtre, autres DA) ·
 [useShop.ts](../../src/renderer/src/components/useShop.ts) ·
@@ -97,6 +99,11 @@ qu'on paie, avec son compte : **Gamer Room n'achète rien et ne voit aucun paiem
 - **Les clés de DLCompare** : on ne garde que ce qu'un joueur peut vraiment utiliser, une **clé pour PC** (Steam,
   Epic…) de l'**édition normale** du jeu, qui marche dans son pays (« Global », « Europe » pour l'Europe). Le prix
   montré compte les **frais** du moyen de paiement le moins cher : c'est ce qu'on paie vraiment. Un site = une ligne.
+- **Les jeux qu'on ne propose pas** ([gameFilter.ts](../../src/main/shop/gameFilter.ts)) : jeux sexuels, jeux trolls ou
+  politiques sur de vraies personnes, jeux faits pour choquer. Un jeu **interdit** n'est jamais montré, même dans la
+  recherche ; un jeu **douteux** (peu connu) n'est pas proposé dans une liste, mais on le trouve en tapant son nom. Le
+  tri lit l'étiquette « pour adultes » de Steam, les mots-clés du jeu (Steam, GOG) et son nom
+  ([décision 0056](../decisions/0056-tri-des-jeux-proposes.md)).
 - **La monnaie** est celle du pays de Windows ([shopMoney.ts](../../src/main/shop/shopMoney.ts), taux de la Banque
   centrale européenne). Un prix en dollars n'est pas simplement converti : on garde la **réduction** du magasin et on
   l'applique au prix plein du jeu chez le joueur (un jeu à 59,99 $ coûte 59,99 € en France, pas 56 €).
@@ -116,6 +123,15 @@ qu'on paie, avec son compte : **Gamer Room n'achète rien et ne voit aucun paiem
   (`oldPriceLabel` : certains jeux offerts arrivent avec « 0 »). Les grands nombres (« 121 135 avis ») : l'espace fine
   que met `toLocaleString` n'est pas dessinée par la police de l'appli (on lisait « 121135 »), elle est remplacée par
   une espace ordinaire qui ne se coupe pas.
+- **L'étiquette « pour adultes » de Steam ne suffit pas** : c'est le créateur du jeu qui la coche. « Love Love
+  Netanyahu » n'en avait aucune et était 5e dans « À venir » ; ses mots-clés, eux, disaient « Hentai » et « Sexual
+  Content ». Mais ces mots-clés sont aussi sur Cyberpunk 2077 ou GTA V : leur **place** compte (le plus fort d'abord),
+  et un jeu connu (5 000 avis) n'est jamais « douteux ». Tout à la fin de la liste, ce sont souvent des blagues de
+  joueurs (« Hentai » sur NBA 2K27).
+- **Un jeu gênant passe encore ?** Ajouter son nom dans `HIDDEN_NAMES`
+  ([gameFilter.ts](../../src/main/shop/gameFilter.ts)). Surtout utile pour Instant Gaming, qui ne donne aucune étiquette.
+- **Steam bloque les demandes trop nombreuses** (erreur 429 après une trentaine de pages de recherche d'affilée) : ne
+  pas aspirer ses listes pour faire un essai.
 - **Un jeu n'est reconnu qu'à son nom identique** (`gameKey`) : mieux vaut pas de prix qu'un autre jeu. DLCompare
   écrit les numéros en chiffres romains (« Baldur's Gate III ») : `nameKey` les change en chiffres.
 - **Steam traduit le nom de certains jeux** (presque tous en chinois), les autres magasins non : dans une autre
@@ -144,4 +160,5 @@ qu'on paie, avec son compte : **Gamer Room n'achète rien et ne voit aucun paiem
 
 - [Nouveautés](./nouveautes.md) (mêmes listes Steam) · [Panneau des fenêtres](./panneau-des-fenetres.md) ·
   [Étages du hub](./etages-du-hub.md) ·
-  [Décision 0042 : les prix par des comparateurs](../decisions/0042-magasin-prix-par-des-comparateurs.md)
+  [Décision 0042 : les prix par des comparateurs](../decisions/0042-magasin-prix-par-des-comparateurs.md) ·
+  [Décision 0056 : les jeux qu'on ne propose pas](../decisions/0056-tri-des-jeux-proposes.md)

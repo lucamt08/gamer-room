@@ -10,6 +10,7 @@ import type { NewsGame } from '@shared/types'
 import { t } from '@shared/i18n'
 import { epicLanguage, playerCountry } from '../appLanguage'
 import { getJson } from '../httpJson'
+import { isUnwantedName } from '../shop/gameFilter'
 
 interface EpicOffer {
   startDate?: string
@@ -59,7 +60,7 @@ export async function epicFreeGames(): Promise<NewsGame[]> {
   for (const element of data?.data?.Catalog?.searchStore?.elements ?? []) {
     const now = freeOffer(element.promotions?.promotionalOffers)
     const offer = now ?? freeOffer(element.promotions?.upcomingPromotionalOffers)
-    if (!offer || !element.title) continue
+    if (!offer || !element.title || isUnwantedName(element.title)) continue
     const slug = pageSlug(element)
     const image =
       element.keyImages?.find((k) => k.type === 'OfferImageWide')?.url ??

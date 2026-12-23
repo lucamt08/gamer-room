@@ -6,6 +6,7 @@ import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import { IPC } from '@shared/ipc'
 import type { LanguageId, LanguagePack } from '@shared/i18n'
 import type { PanelKeyboardState } from '@shared/keyboardLayout'
+import type { HubMark, HubSizeRequest, ZoomMessage } from '@shared/hubZoom'
 import type { CarnetEntryInput, CarnetState } from '@shared/carnet'
 import type { SavesAllResult, SavesInfo } from '@shared/saves'
 import type { ClipCommand, ClipEvent, ClipSaved, ClipStatus } from '@shared/clips'
@@ -204,8 +205,13 @@ const api = {
   saveSettings: (patch: Partial<Settings>): Promise<Settings> => ipcRenderer.invoke(IPC.saveSettings, patch),
 
   // --- Fenêtre ---
-  toggleFullscreen: (): Promise<boolean> => ipcRenderer.invoke(IPC.toggleFullscreen),
+  toggleFullscreen: (): Promise<void> => ipcRenderer.invoke(IPC.toggleFullscreen),
   setFullscreen: (value: boolean): Promise<void> => ipcRenderer.invoke(IPC.setFullscreen, value),
+  /** Le voile du passage en plein écran : ce qu'il doit dessiner (voir main/hubZoom.ts). */
+  onHubZoom: (cb: (message: ZoomMessage) => void) => listen(IPC.hubZoom, cb),
+  /** Le hub vient de changer de taille : répondre par `hubRedrawn` une fois redessiné. */
+  onHubSizeRequest: (cb: (request: HubSizeRequest) => void) => listen(IPC.hubSize, cb),
+  hubRedrawn: (id: number, marks: HubMark[]): Promise<void> => ipcRenderer.invoke(IPC.hubRedrawn, id, marks),
 
   // --- Mise à jour ---
   onUpdateStatus: (cb: (status: UpdateStatus) => void) => listen(IPC.updateStatus, cb),

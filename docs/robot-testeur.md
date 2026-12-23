@@ -68,6 +68,10 @@ bibliothèque ne contient que les faux jeux, celle du joueur n'est jamais touch�
 profil : les copies de [sauvegarde](./fonctionnalites/sauvegardes.md) faites pendant un test ne vont jamais dans les
 vrais Documents du joueur.
 
+Les faux jeux n'ont **jamais de jaquette** : `lancer-appli.cmd` demande à l'appli de n'en chercher aucune
+(`GAMER_ROOM_NO_ART`, lu par [testProfile.ts](../src/main/testProfile.ts)), donc de ne pas les renommer non plus. Avec
+`vrais`, c'est la bibliothèque du joueur : rien ne change, ses jaquettes sont cherchées comme d'habitude.
+
 ## S'en servir
 
 ```
@@ -357,6 +361,13 @@ provoque ?), puis corriger : le scénario reste, et le bug ne reviendra pas sans
 
 ## Pièges connus
 
+- **De vraies jaquettes sur de faux jeux** (22/12/2026) : fausse alerte « Bureau visible » pendant `jeu-qui-plante`.
+  Depuis le [serveur des jaquettes](./fonctionnalites/serveur-des-jaquettes.md), l'appli en cherche même sans clé, donc
+  aussi dans le profil du robot. Avec le nom du dossier (« Plante »), elle avait trouvé « Plantera », un vrai jeu à la
+  jaquette **verte** : l'écran de chargement devenait vert, et l'espion croyait voir le fond témoin. Depuis, elle n'en
+  cherche plus pour les faux jeux. `preparer` remet leurs noms et efface les images déjà trouvées (appli fermée, voir
+  plus bas). Une alerte verte avec `v` à 0 et seulement `vv` dans ce que l'espion a noté = regarder la photo avant de
+  chercher un bug : quelque chose de vert est peut-être affiché **par Gamer Room**.
 - **Le masque du panneau est exclu des photos de l'écran** : les photos du robot montraient la bibliothèque d'Epic, que
   le joueur ne voit pas. `POST /masque/photo` le fait apparaître le temps d'une photo (`/masque/fini` ensuite).
 - **Un programme « administrateur » devant le hub** (Flawless Widescreen, ouvert avec Persona 5 et laissé ouvert exprès)

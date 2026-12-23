@@ -4,7 +4,7 @@
 // qui lui donnent un comportement difficile : fenêtre qui arrive tard, launcher, question, plantage…
 // Pour ajouter un cas : une ligne dans FAKE_GAMES, puis un scénario dans scenarios.mjs.
 
-import { copyFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { ROBOT_DIR, compileTools } from './compiler.mjs'
 
@@ -218,8 +218,15 @@ function libraryEntry(game) {
 }
 
 /**
+ * Les images que Gamer Room garde dans son profil. Avant le 22/12/2026, il en trouvait pour les faux jeux (« Jeu qui
+ * plante » devenait « Plantera », avec sa jaquette verte) : un profil de cette époque les a encore. L'appli n'en
+ * cherche plus (GAMER_ROOM_NO_ART, lancer-appli.cmd).
+ */
+const FOUND_ART = ['covers', 'square-covers.json', 'art-cache.json', 'anim-hero-cache.json']
+
+/**
  * Prépare tout : compile les outils, copie FauxJeu.exe sous chaque nom, écrit la bibliothèque et les réglages
- * du profil de test. Renvoie les chemins utiles.
+ * du profil de test. Les faux jeux y retrouvent leur nom, sans jaquette. Renvoie les chemins utiles.
  */
 export function prepare() {
   const tools = compileTools()
@@ -230,6 +237,7 @@ export function prepare() {
     }
   }
   mkdirSync(PROFILE_DIR, { recursive: true })
+  for (const name of FOUND_ART) rmSync(join(PROFILE_DIR, name), { recursive: true, force: true, maxRetries: 3 })
   writeFileSync(join(PROFILE_DIR, 'library.json'), JSON.stringify({ games: FAKE_GAMES.map(libraryEntry) }, null, 2))
   // Réglages : hub en plein écran dès le départ (comme sur une console). Le reste garde les valeurs par défaut.
   const settings = join(PROFILE_DIR, 'settings.json')

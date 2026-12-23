@@ -41,7 +41,8 @@ au milieu de la fenêtre : haut / bas font défiler la page, **B** revient à la
 - **Les infos** viennent d'adresses publiques, sans clé ni compte : la recherche du magasin Steam, la liste des
   jeux offerts d'Epic, et les flux RSS de trois sites de jeux vidéo par langue (en français : Jeuxvideo.com,
   Gamekult et Gameblog). Le pays vient de Windows, pas de la [langue](./langues.md) choisie : prix et promos restent
-  ceux du joueur. Les jeux pour adultes et les DLC sont écartés.
+  ceux du joueur. Les DLC sont écartés, et les jeux sexuels, trolls ou politiques aussi : le même tri que le
+  [Magasin](./magasin.md) ([décision 0056](../decisions/0056-tri-des-jeux-proposes.md)).
 - **Un seul paquet** : [news.ts](../../src/main/news/news.ts) rassemble tout et le garde **15 minutes** en
   mémoire (rouvrir est instantané). Une partie qui échoue (site en panne, pas d'Internet) donne une liste vide : le
   reste s'affiche quand même. Si tout est vide, rien n'est gardé : on réessaie à l'ouverture suivante.
@@ -66,4 +67,4 @@ au milieu de la fenêtre : haut / bas font défiler la page, **B** revient à la
 ## Pour aller plus loin
 
 - [Panneau des fenêtres](./panneau-des-fenetres.md) · [Navigation](./navigation.md) ·
-  [Magasin](./magasin.md) (il se sert des mêmes listes Steam : `storeItems`, `toNewsGame`, `steamList`)
+  [Magasin](./magasin.md) (il se sert des mêmes listes Steam : `storeItems`, `toNewsGame`, `toListedGame`, `steamList`)

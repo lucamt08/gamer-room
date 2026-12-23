@@ -91,6 +91,7 @@ const SetWindowLongPtrW = user32.func(
   'intptr_t __stdcall SetWindowLongPtrW(void *hwnd, int index, intptr_t value)'
 )
 const GetWindowRect = user32.func('bool __stdcall GetWindowRect(void *hwnd, _Out_ RECT *rect)')
+const GetClientRect = user32.func('bool __stdcall GetClientRect(void *hwnd, _Out_ RECT *rect)')
 const GetWindowTextW = user32.func('int __stdcall GetWindowTextW(void *hwnd, _Out_ uint8_t *buf, int max)')
 const GetClassNameW = user32.func('int __stdcall GetClassNameW(void *hwnd, _Out_ uint8_t *buf, int max)')
 const MonitorFromWindow = user32.func('void * __stdcall MonitorFromWindow(void *hwnd, uint32 flags)')
@@ -455,6 +456,14 @@ export function getVisibleWindowRect(hwnd: Hwnd): Rect {
   const rect = { left: 0, top: 0, right: 0, bottom: 0 }
   if (DwmGetWindowRect(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS, rect, 16) !== 0 || rect.right <= rect.left) return getWindowRect(hwnd)
   return rect
+}
+
+/** L'INTÉRIEUR d'une fenêtre, sans sa barre de titre ni ses bordures (pixels réels de l'écran). */
+export function getClientScreenRect(hwnd: Hwnd): Rect {
+  const inside = { left: 0, top: 0, right: 0, bottom: 0 }
+  const corner = { x: 0, y: 0 }
+  if (!GetClientRect(hwnd, inside) || !ClientToScreen(hwnd, corner)) return getWindowRect(hwnd)
+  return { left: corner.x, top: corner.y, right: corner.x + inside.right, bottom: corner.y + inside.bottom }
 }
 
 // Réponses à WM_NCHITTEST (« qu'y a-t-il à ce point de ta fenêtre ? ») qui font partie de la barre de titre
@@ -1994,6 +2003,7 @@ export function listGameControllers(): GameControllerDevice[] {
 //  ⚠️ Windows refuse ces gestes vers un programme lancé en administrateur (Gamer Room ne l'est pas).
 
 const POINT = koffi.struct('POINT', { x: 'int32', y: 'int32' })
+const ClientToScreen = user32.func('bool __stdcall ClientToScreen(void *hwnd, _Inout_ POINT *point)') // (voir getClientScreenRect)
 const MOUSEINPUT = koffi.struct('MOUSEINPUT', {
   dx: 'int32',
   dy: 'int32',

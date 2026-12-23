@@ -58,6 +58,9 @@ export const IPC = {
   lavaState: 'lava:state', // fenêtre → main : la réponse (temps et énergie de la lave)
   lavaApply: 'lava:apply', // main → fenêtre : « prends cet état » (le hub et le rideau n'ont qu'une seule lave)
   painted: 'window:painted', // interface → main : l'état numéro X est dessiné à l'écran (voir main/paintAck.ts)
+  hubZoom: 'hub-zoom:message', // main → voile : le hub passe en plein écran ou en fenêtre (voir main/hubZoom.ts)
+  hubSize: 'hub-zoom:size', // main → hub : « préviens-moi quand tu es redessiné à cette taille »
+  hubRedrawn: 'hub-zoom:redrawn', // hub → main : « c'est fait », et où sont la carte et les infos du jeu
   padMode: 'input:pad-mode', // interface ↔ main : on joue à la manette (souris cachée partout, voir main/padMode.ts)
   getPadMode: 'input:get-pad-mode',
   sonyPads: 'input:sony-pads', // main → fenêtres : les manettes PlayStation lues par le main (voir main/padRelay.ts)

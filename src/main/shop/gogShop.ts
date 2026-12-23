@@ -13,6 +13,7 @@ import { gameKey } from '@shared/duplicates'
 import { getJson } from '../httpJson'
 import { gogLanguage, playerCountry } from '../appLanguage'
 import { convertPrice, formatPrice, playerCurrency } from './shopMoney'
+import { isUnwantedOnGog } from './gameFilter'
 
 /** Combien de jeux par liste */
 const LIST_SIZE = 24
@@ -35,6 +36,7 @@ interface GogProduct {
   releaseDate?: string // « 2023.08.03 »
   genres?: { name?: string }[]
   features?: { slug?: string; name?: string }[]
+  tags?: { slug?: string }[] // mots-clés (« nsfw » : jeu pour adultes)
   storeLink?: string
   price?: {
     final?: string
@@ -65,9 +67,10 @@ function discountOf(product: GogProduct): number {
   return Math.abs(parseInt(product.price?.discount ?? '', 10)) || 0
 }
 
-/** Un jeu GOG → une carte du magasin (null : pas de prix, ou pas encore en vente). */
+/** Un jeu GOG → une carte du magasin (null : pas de prix, pas encore en vente, ou jeu à ne pas montrer). */
 function toCard(product: GogProduct): ShopGame | null {
   if (!product.id || !product.title || !product.price?.final || product.productState === 'dreamlist') return null
+  if (isUnwantedOnGog(product.title, (product.tags ?? []).map((tag) => tag.slug ?? ''))) return null
   const discount = discountOf(product)
   return {
     id: `gog-${product.id}`,

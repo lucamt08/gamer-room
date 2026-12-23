@@ -38,8 +38,12 @@ export const lavaLink = {
 
   /** Nombre d'étagères à l'écran qui veulent la photo (0 : la lave ne la prend pas, ex. dans le rideau). */
   listeners: 0,
-  /** Carte du jeu choisi : centre et taille, en pixels de la fenêtre. null = pas d'étagère. */
-  card: null as { x: number; y: number; width: number; height: number } | null,
+  /**
+   * Carte du jeu choisi : centre et taille, en pixels de la fenêtre. null = pas d'étagère. `reach` : distance jusqu'à une
+   * carte plus loin dans la rangée (pour le passage en plein écran, hubZoom/hubResized.ts : les cartes voisines aussi
+   * tombent pile les unes sur les autres).
+   */
+  card: null as { x: number; y: number; width: number; height: number; reach: number } | null,
   /** Force de la lueur derrière cette carte (0 = aucune : mur de jaquettes, lancement ; 1 = normale). */
   halo: 0
 }
