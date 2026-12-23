@@ -37,6 +37,8 @@ import './theme/action-row.css'
 import './theme/action-words.css'
 // L'élément choisi DANS un panneau (tiroir, liste, onglets) : la même règle dans les quatre DA (après elles toutes)
 import './theme/in-panel.css'
+// Quelle couleur va où : une couleur par rôle de bouton (après tous les autres : il change la valeur de --accent)
+import './theme/roles.css'
 import { introStarted } from './intro/introBoot'
 import { startVoiceEngine } from './voice/voiceEngine'
 import { startClipRecorder } from './clips/clipRecorder'

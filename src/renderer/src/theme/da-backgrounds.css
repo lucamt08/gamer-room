@@ -3,21 +3,21 @@
    <html> par theme/look.ts : « da-<DA> » et « bg-<fond> ». Le fond lui-même est rangé dans la variable
    --da-background : le hub (.console-background, .cinema-background, .pop-background) ET le rideau
    (.curtain-da-background, voir da-curtain.css) dessinent la même chose, sans rien recopier.
-   Couleurs : toujours celles de la palette. Seul le blanc du fond « Blanc » de Pop est écrit tel quel (c'est le
+   Couleurs : celle des boutons (--wash ; du bleu avec « Normal »), jamais en dur. Seul le blanc du fond « Blanc » de Pop est écrit tel quel (c'est le
    but de ce fond), légèrement teinté par la palette. */
 
 /* --- Nouvelle DA --- */
-/* Dégradé : sombre, éclairé en bas à gauche et à droite par les deux couleurs de la palette */
+/* Dégradé : sombre, éclairé en bas à gauche et à droite par la couleur des boutons */
 html.da-console {
   --da-background:
-    radial-gradient(70% 85% at 0% 100%, rgba(var(--accent-rgb), 0.32), transparent 70%),
-    radial-gradient(60% 80% at 100% 65%, rgba(var(--accent-2-rgb), 0.3), transparent 70%),
+    radial-gradient(70% 85% at 0% 100%, rgba(var(--wash-rgb), 0.32), transparent 70%),
+    radial-gradient(60% 80% at 100% 65%, rgba(var(--wash-2-rgb), 0.3), transparent 70%),
     linear-gradient(180deg, rgba(0, 0, 0, 0.35), transparent 45%), var(--bg);
 }
 /* Sombre : presque noir, à peine teinté */
 html.da-console.bg-dark {
   --da-background:
-    radial-gradient(90% 80% at 50% 110%, rgba(var(--accent-rgb), 0.07), transparent 70%),
+    radial-gradient(90% 80% at 50% 110%, rgba(var(--wash-rgb), 0.07), transparent 70%),
     color-mix(in srgb, var(--bg) 45%, #000);
 }
 
@@ -25,16 +25,16 @@ html.da-console.bg-dark {
 /* (derrière l'affiche : sombre, traversé par un faisceau de lumière qui tombe d'en haut à gauche) */
 html.da-cinema {
   --da-background:
-    linear-gradient(118deg, rgba(var(--accent-rgb), 0.26) 0%, rgba(var(--accent-rgb), 0.08) 24%, transparent 48%),
-    radial-gradient(55% 70% at 0% 0%, rgba(var(--accent-rgb), 0.24), transparent 70%),
-    radial-gradient(70% 80% at 100% 100%, rgba(var(--accent-2-rgb), 0.18), transparent 70%), var(--bg);
+    linear-gradient(118deg, rgba(var(--wash-rgb), 0.26) 0%, rgba(var(--wash-rgb), 0.08) 24%, transparent 48%),
+    radial-gradient(55% 70% at 0% 0%, rgba(var(--wash-rgb), 0.24), transparent 70%),
+    radial-gradient(70% 80% at 100% 100%, rgba(var(--wash-2-rgb), 0.18), transparent 70%), var(--bg);
 }
 /* Salle obscure : pas d'image, c'est le faisceau qu'on regarde : plus net, sur un noir plus profond */
 html.da-cinema.bg-dark {
   --da-background:
-    linear-gradient(118deg, rgba(var(--accent-rgb), 0.38) 0%, rgba(var(--accent-rgb), 0.12) 26%, transparent 52%),
-    radial-gradient(45% 60% at 0% 0%, rgba(var(--accent-rgb), 0.34), transparent 70%),
-    radial-gradient(60% 70% at 100% 100%, rgba(var(--accent-2-rgb), 0.14), transparent 70%),
+    linear-gradient(118deg, rgba(var(--wash-rgb), 0.38) 0%, rgba(var(--wash-rgb), 0.12) 26%, transparent 52%),
+    radial-gradient(45% 60% at 0% 0%, rgba(var(--wash-rgb), 0.34), transparent 70%),
+    radial-gradient(60% 70% at 100% 100%, rgba(var(--wash-2-rgb), 0.14), transparent 70%),
     color-mix(in srgb, var(--bg) 55%, #000);
 }
 /* Affiche floue : la jaquette floutée est déjà au format de l'écran (blurredCover.ts) : étirée telle quelle */
@@ -48,21 +48,21 @@ html.da-cinema.bg-blurred .da-cinema .home-backdrop-image {
 html.da-pop {
   --da-background: color-mix(in srgb, rgb(var(--glass-rgb)) 58%, #000);
 }
-/* Couleur : la couleur de la palette, un peu foncée (les textes clairs restent lisibles dessus) */
+/* Couleur : celle des boutons, un peu foncée (les textes clairs restent lisibles dessus) */
 html.da-pop.bg-color {
-  --da-background: color-mix(in srgb, var(--accent) 64%, var(--bg));
+  --da-background: color-mix(in srgb, var(--wash) 64%, var(--bg));
 }
-/* Dégradé : d'une couleur de la palette à l'autre */
+/* Dégradé : de la couleur des boutons à la même, plus profonde */
 html.da-pop.bg-gradient {
   --da-background: linear-gradient(
     135deg,
-    color-mix(in srgb, var(--accent) 72%, var(--bg)),
-    color-mix(in srgb, var(--accent-2) 72%, var(--bg))
+    color-mix(in srgb, var(--wash) 72%, var(--bg)),
+    color-mix(in srgb, var(--wash-2) 72%, var(--bg))
   );
 }
 /* Blanc : fond clair. --da-ink = l'encre des textes posés dessus (la couleur sombre de la palette). */
 html.da-pop.bg-light {
-  --da-background: color-mix(in srgb, var(--accent) 5%, white);
+  --da-background: color-mix(in srgb, var(--wash) 5%, white);
   --da-ink: color-mix(in srgb, var(--bg) 92%, #000);
   /* (le clair du texte d'origine, gardé de côté : les jaquettes, sombres, le reprennent sur la page blanche) */
   --da-light-text: var(--text);

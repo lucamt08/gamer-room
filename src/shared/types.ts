@@ -387,8 +387,15 @@ export interface Settings {
   libraries: string[]
 
   // --- Apparence ---
-  /** Palette de couleurs (identifiant de shared/palettes.ts, ex. 'braise'). */
-  palette: string
+  /** Couleur des boutons : 'normal' (une couleur par rôle) ou une teinte de shared/palettes.ts (ex. 'braise' = Orange). */
+  buttonColor: string
+  /** Couleur du fond animé : 'jeu' (celles de la jaquette choisie) ou un fond de shared/palettes.ts (ex. 'nuit'). */
+  backgroundColor: string
+  /**
+   * L'ANCIEN réglage (une seule palette pour les boutons et le fond). Plus utilisé : main/settings.ts en a tiré la
+   * couleur des boutons. Il reste dans le fichier tel quel.
+   */
+  palette?: string
   /** Fond lampe à lave : animé normalement, ralenti, ou fixe (pour les PC moins puissants). */
   backgroundMotion: 'normal' | 'slow' | 'still'
   /**
@@ -408,11 +415,11 @@ export interface Settings {
   homeAmbience: boolean
   /**
    * Le fond de chaque DA de test, au choix (Paramètres → Apparence, sous « Style du hub » ; renderer theme/look.ts).
-   *  - « Nouvelle DA » : 'gradient' = dégradé aux couleurs de la palette ; 'dark' = presque noir, sans couleur.
+   *  - « Nouvelle DA » : 'gradient' = dégradé de la couleur des boutons ; 'dark' = presque noir, sans couleur.
    *  - « Cinéma » : 'poster' = la grande image du jeu, nette ; 'blurred' = la même, floutée (plus calme) ;
    *    'dark' = pas d'image, seulement le faisceau de lumière et les poussières.
-   *  - « Pop » : 'dark' = uni sombre ; 'light' = blanc (textes foncés) ; 'color' = uni, de la couleur de la palette ;
-   *    'gradient' = dégradé entre les deux couleurs de la palette.
+   *  - « Pop » : 'dark' = uni sombre ; 'light' = blanc (textes foncés) ; 'color' = uni, de la couleur des boutons ;
+   *    'gradient' = la même, en dégradé.
    */
   consoleBackground: 'gradient' | 'dark'
   /**

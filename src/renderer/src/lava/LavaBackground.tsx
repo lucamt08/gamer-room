@@ -2,18 +2,20 @@
 // en 3D ou un autre (la liste : backgroundStyles.ts ; le moteur commun : LavaRenderer.ts). Dans ce fichier et les
 // voisins, « lave » veut dire « le fond animé », quel qu'il soit.
 // Il réagit doucement à ce que fait le joueur :
-//  - le jeu choisi → les gouttes prennent une légère teinte de sa jaquette (ou TOUTES ses couleurs, `gameColors` :
-//    coverPalette.ts), et le liquide s'éclaire à ses couleurs derrière sa carte (la « lueur » de l'étagère, faite par
-//    la lave elle-même : voir lavaLink.ts) ;
+//  - le jeu choisi → le fond prend TOUTES les couleurs de sa jaquette (`gameColors` : coverPalette.ts), sauf si le
+//    joueur a choisi un fond fixe (Paramètres → Apparence → « Couleurs ») ; et le liquide s'éclaire à ses couleurs
+//    derrière sa carte (la « lueur » de l'étagère, faite par la lave elle-même : voir lavaLink.ts) ;
 //  - on lance un jeu → la lave prend les couleurs de sa jaquette, s'illumine, accélère et grossit jusqu'à tout
 //    envahir, pendant le fondu au noir.
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Game } from '@shared/types'
 import { LavaRenderer, type LavaMotion } from './LavaRenderer'
 import { coverColor } from './coverColor'
 import { coverPalette } from './coverPalette'
+import { lavaColors, type Rgb } from './lavaColors'
+import { useDemoColors } from './demoColors'
 import { registerLava } from './lavaSync'
-import { currentPalette, onPaletteChange } from '../theme/theme'
+import { usePalette } from '../theme/theme'
 import { useLook } from '../theme/look'
 import { backgroundStyle } from './backgroundStyles'
 
@@ -33,7 +35,10 @@ interface Props {
   disperse?: boolean
   /** Durée de la dispersion (ms) : plus courte pour « Reprendre le jeu » (voir shared/launchTimeline.ts). */
   disperseMs?: number
-  /** Le fond prend les couleurs de la jaquette du jeu choisi (hub de la DA principale), au lieu de celles de la palette. */
+  /**
+   * Le fond prend les couleurs de la jaquette du jeu choisi (hub de la DA principale), si le joueur a choisi
+   * « Couleurs du jeu ». Avec un fond fixe, il garde les siennes, quel que soit le jeu.
+   */
   gameColors?: boolean
 }
 
@@ -64,25 +69,37 @@ export default function LavaBackground({ active, motion, game, launching: launch
   const style = backgroundStyle(look.style === 'classic' ? look.background : '')
   const styleRef = useRef(style)
   styleRef.current = style
+  // Ses couleurs : celles du fond choisi, ou celles du jeu (les 4 couleurs de sa jaquette ; lavaColors.ts)
+  const palette = usePalette()
+  const demo = useDemoColors()
+  const [gameCover, setGameCover] = useState<Rgb[] | null>(null)
+  const followsGame = gameColors && palette.followsGame
+  const colors = useMemo(
+    () => lavaColors(palette, followsGame ? (demo ?? gameCover) : null, style),
+    [palette, followsGame, demo, gameCover, style]
+  )
+  const colorsRef = useRef(colors)
+  colorsRef.current = colors
 
-  // Création, palette et taille
+  // Création, couleurs et taille
   useEffect(() => {
     const renderer = new LavaRenderer(canvasRef.current!, styleRef.current)
     rendererRef.current = renderer
-    const palette = currentPalette()
-    renderer.setPalette(palette.background, palette.lava, palette.lampGlow)
-    const stopPalette = onPaletteChange((p) => renderer.setPalette(p.background, p.lava, p.lampGlow))
+    const { background, lava, lampGlow } = colorsRef.current
+    renderer.setPalette(background, lava, lampGlow)
     if (warm) renderer.warmup()
     const onResize = (): void => renderer.resize(window.innerWidth, window.innerHeight)
     onResize()
     window.addEventListener('resize', onResize)
     return () => {
-      stopPalette()
       window.removeEventListener('resize', onResize)
       renderer.dispose()
       rendererRef.current = null
     }
   }, [])
+
+  // (le moteur glisse doucement des anciennes couleurs aux nouvelles)
+  useEffect(() => rendererRef.current?.setPalette(colors.background, colors.lava, colors.lampGlow), [colors])
 
   useEffect(() => {
     let timer = 0
@@ -117,21 +134,18 @@ export default function LavaBackground({ active, motion, game, launching: launch
   useEffect(() => rendererRef.current?.setDisperse(disperse, disperseMs), [disperse, disperseMs])
   useEffect(() => rendererRef.current?.setEnergy(launching ? 1 : 0, instant), [launching, instant])
 
-  // Teinte du jeu choisi (attend un peu : en défilant vite, on ne recalcule pas chaque jaquette)
+  // Couleur de la lueur derrière la carte du jeu choisi (attend un peu : en défilant vite, on ne recalcule pas chaque
+  // jaquette). Elle suit le jeu même sur un fond fixe : c'est la lumière de sa jaquette, pas la couleur du fond.
   const coverFile = game?.coverFile
   useEffect(() => {
     if (!coverFile) {
-      rendererRef.current?.setTint(null)
       rendererRef.current?.setHaloColor(null)
       return
     }
     let cancelled = false
     const timer = window.setTimeout(() => {
       coverColor(coverFile).then((rgb) => {
-        if (cancelled) return
-        rendererRef.current?.setTint(rgb)
-        // La même couleur sert à la lueur derrière la carte du jeu (dans le hub, voir lavaLink.ts)
-        rendererRef.current?.setHaloColor(rgb)
+        if (!cancelled) rendererRef.current?.setHaloColor(rgb) // (voir lavaLink.ts)
       })
     }, 250)
     return () => {
@@ -142,21 +156,21 @@ export default function LavaBackground({ active, motion, game, launching: launch
 
   // Couleurs du jeu choisi (quand on s'arrête dessus) : le fond entier les prend, en glissant
   useEffect(() => {
-    if (!gameColors || !coverFile) {
-      rendererRef.current?.setGameColors(null)
+    if (!followsGame || !coverFile) {
+      setGameCover(null)
       return
     }
     let cancelled = false
     const timer = window.setTimeout(() => {
-      coverPalette(coverFile).then((colors) => {
-        if (!cancelled) rendererRef.current?.setGameColors(colors)
+      coverPalette(coverFile).then((read) => {
+        if (!cancelled) setGameCover(read)
       })
     }, GAME_COLORS_SETTLE_MS)
     return () => {
       cancelled = true
       clearTimeout(timer)
     }
-  }, [coverFile, gameColors])
+  }, [coverFile, followsGame])
 
   // Lancement : la lave prend les couleurs de la jaquette du jeu lancé, puis revient à la palette du thème
   useEffect(() => {

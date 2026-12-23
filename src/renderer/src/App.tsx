@@ -65,7 +65,7 @@ import { DEFAULT_CAROUSEL_PLACE, DEFAULT_CAROUSEL_STYLE, DEFAULT_HUB_BACKDROP, t
 import { applyLook, lookOf } from './theme/look'
 import LaunchBlack, { useLaunchSteps, type LaunchKind } from './components/LaunchBlack'
 import type { LavaMotion } from './lava/LavaRenderer'
-import { applyPalette } from './theme/theme'
+import { applyColors } from './theme/theme'
 
 /**
  * Transforme la date du dernier lancement en texte lisible :
@@ -366,7 +366,7 @@ export default function App() {
     setScroll(settings)
     setUiSoundVolume(settings.uiSound ? settings.uiSoundVolume / 10 : 0) // sons de l'interface (uiSounds.ts)
     setLibraryIds(settings.libraries)
-    applyPalette(settings.palette)
+    applyColors(settings)
     setLavaMotion(settings.backgroundMotion)
     setPlacement((old) =>
       old.style === settings.carouselStyle && old.place === settings.carouselPlace
@@ -1722,13 +1722,13 @@ export default function App() {
     >
       {/* Le fond : lampe à lave en 3D, derrière tout le reste (voir lava/) */}
       <LavaBackground
-        gameColors /* (le fond animé prend les couleurs du jeu choisi, quand on s'arrête dessus : LavaBackground.tsx) */
+        gameColors /* (« Couleurs du jeu » : le fond animé suit le jeu choisi, quand on s'arrête dessus : LavaBackground.tsx) */
         active={!backdropCovering && (hubVisible || lavaGrace || !!shownPanel) && (intro !== 'playing' || introReady) /* (allumée SOUS l'écran de
           lancement, dès que l'appli est prête : son démarrage, un peu lourd, se fait caché et pas pendant l'ouverture
           sur le hub. Et pendant le panneau des fenêtres : c'est la fenêtre de Steam… qui a la main, mais la lave se
           voit floutée derrière la vitrine) */}
         motion={lavaMotion}
-        game={firstRun ? undefined : selectedGame /* (premier démarrage : les couleurs de la palette, pas celles d'un jeu) */}
+        game={firstRun ? undefined : selectedGame /* (premier démarrage : pas les couleurs d'un jeu, il n'y en a pas de choisi) */}
         launching={igniting || !!running.covered /* (sous le rideau, le hub garde la lave du rideau, aux couleurs
           du jeu : elle se calme une fois le rideau levé, sous nos yeux, au lieu de changer de couleur d'un coup) */}
         disperse={launchSteps.disperse}

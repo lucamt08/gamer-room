@@ -18,6 +18,7 @@ fond animé aux couleurs du jeu, retrait, défilement sans clignotement, logo du
 [covers.ts](../../src/main/covers.ts) ·
 [coverPalette.ts](../../src/renderer/src/lava/coverPalette.ts) ·
 [LavaBackground.tsx](../../src/renderer/src/lava/LavaBackground.tsx) ·
+[lavaColors.ts](../../src/renderer/src/lava/lavaColors.ts) ·
 [LavaRenderer.ts](../../src/renderer/src/lava/LavaRenderer.ts) ·
 [cardLight.ts](../../src/renderer/src/shelf3d/cardLight.ts) ·
 [CarouselSettings.tsx](../../src/renderer/src/components/CarouselSettings.tsx) ·
@@ -28,7 +29,7 @@ fond animé aux couleurs du jeu, retrait, défilement sans clignotement, logo du
 
 Dans la DA principale, on choisit où est le carrousel (en grand au milieu, ou plus petit en bas ou en haut), s'il est
 en 3D ou à plat, et ce qu'il y a derrière lui : une image du jeu choisi (animée, sa bande-annonce, sa grande image,
-sa jaquette floutée) ou le fond animé, qui prend alors les couleurs du jeu.
+sa jaquette floutée) ou le fond animé, aux couleurs du jeu ou d'une couleur fixe.
 
 ## Ce que voit le joueur
 
@@ -37,7 +38,7 @@ Tout se règle dans **Paramètres → Apparence** (seulement avec le style « Ga
 | Ligne | Choix |
 | --- | --- |
 | **Carrousel** | **En 3D** (cartes tournées, en profondeur, comme au début) ou **À plat** (en ligne). Puis sa **place** : au milieu en grand (celle du début), en bas à gauche, en haut à gauche, en bas au milieu, en haut au milieu |
-| **Derrière le carrousel** | **Image animée** (les images animées faites par la communauté de SteamGridDB ; un extrait de vidéo est écarté, l'image fixe reste) · **Bande-annonce** (Steam, sans le son, 3 s après s'être arrêté sur le jeu) · **Image du jeu** (sa grande image, fixe) · **Jaquette floutée** (marche pour tous les jeux) · **Fond animé** (la lampe à lave, les ondes… choisis dans « Fond animé », aux couleurs du jeu choisi) |
+| **Derrière le carrousel** | **Image animée** (les images animées faites par la communauté de SteamGridDB ; un extrait de vidéo est écarté, l'image fixe reste) · **Bande-annonce** (Steam, sans le son, 3 s après s'être arrêté sur le jeu) · **Image du jeu** (sa grande image, fixe) · **Jaquette floutée** (marche pour tous les jeux) · **Fond animé** (la lampe à lave, les ondes… choisis dans « Fond animé », de la couleur choisie dans « Couleurs ») |
 
 - Hors du milieu, le carrousel est plus petit et laisse voir le fond. Les infos du jeu (son **logo** quand il en a
   un, son bouton « Jouer » et sa ligne d'infos) se placent à côté.
@@ -66,7 +67,8 @@ Tout se règle dans **Paramètres → Apparence** (seulement avec le style « Ga
 | [covers.ts](../../src/main/covers.ts) | `cover://sgdb/…` : relaie une image animée pour que la page puisse la regarder |
 | [backdropLight.ts](../../src/renderer/src/components/backdropLight.ts) | La petite photo de l'image en fond, pour éclairer les cartes |
 | [coverPalette.ts](../../src/renderer/src/lava/coverPalette.ts) | Les 4 couleurs principales d'une jaquette, pour le fond animé |
-| [LavaRenderer.ts](../../src/renderer/src/lava/LavaRenderer.ts) | Le fond animé prend ces couleurs (`setGameColors`) |
+| [lavaColors.ts](../../src/renderer/src/lava/lavaColors.ts) | En fait les couleurs du fond animé, jamais trop claires |
+| [LavaRenderer.ts](../../src/renderer/src/lava/LavaRenderer.ts) | Le fond animé glisse vers ces couleurs (`setPalette`) |
 | [CarouselSettings.tsx](../../src/renderer/src/components/CarouselSettings.tsx) | Les deux pages des Paramètres, avec leurs petits aperçus |
 
 ### Les places du carrousel
@@ -129,11 +131,15 @@ jaquette.
 
 ### Le fond animé aux couleurs du jeu
 
-Une palette donne 4 couleurs à la lave, de la plus froide à la plus chaude. `coverPalette.ts` réduit la jaquette du
-jeu choisi à 24 × 36 pixels et range ses pixels en 4 groupes de couleurs voisines (les pixels vifs comptent plus que
-les gris). `LavaRenderer.ts` garde la **luminosité** de chaque couleur de la palette, mais prend la **teinte** de la
-couleur du jeu : le fond reste aussi sombre et lisible, quel que soit le jeu. Les couleurs glissent en ~2 s, et ne
-sont calculées qu'une fois arrêté sur un jeu (450 ms). Sans jeu choisi, ce sont celles de la palette.
+C'est le choix « **Couleurs du jeu** » de Paramètres → Apparence → « Couleurs » (celui du départ). Avec un fond fixe
+(Braise, Océan…), rien de ce qui suit : le fond garde ses couleurs quel que soit le jeu.
+
+Le fond animé a 4 couleurs, de la plus sombre à la plus claire. `coverPalette.ts` réduit la jaquette du jeu choisi à
+24 × 36 pixels et range ses pixels en 4 groupes de couleurs voisines (les pixels vifs comptent plus que les gris).
+`lavaColors.ts` garde la **teinte** de chacune mais **plafonne sa clarté** : le fond reste assez sombre pour qu'on lise
+« Jouer », quel que soit le jeu. Les couleurs glissent doucement, et ne sont calculées qu'une fois arrêté sur un jeu
+(450 ms). Sans jeu choisi, ce sont celles du fond fixe le plus proche de la couleur des boutons (Braise avec
+« Normal »).
 
 ### Vraie image animée ou extrait de vidéo ?
 

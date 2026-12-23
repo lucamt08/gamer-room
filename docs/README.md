@@ -43,7 +43,7 @@ La **recherche** (en haut, ou `Ctrl + K`) trouve une page avec un mot incomplet,
   petit en bas, en haut), en 3D ou à plat, et derrière lui une image animée du jeu, sa bande-annonce, ou le fond
   animé à ses couleurs.
 - [Apparence : lampe à lave, verre et palettes](./fonctionnalites/apparence.md) : le fond en 3D, les fenêtres en
-  verre qui naissent de leur bouton, les palettes de couleurs.
+  verre qui naissent de leur bouton, la couleur des boutons et celle du fond.
 - [Bibliothèques](./fonctionnalites/bibliotheques.md) : les onglets (Joués récemment, Steam, Installés…).
 - [Mur de jaquettes](./fonctionnalites/mur-de-jaquettes.md) : la vue d'ensemble en grille, de A à Z.
 - [Navigation : clavier, souris, manette](./fonctionnalites/navigation.md) : touches, molette, élan.

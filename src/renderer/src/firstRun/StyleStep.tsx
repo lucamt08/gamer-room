@@ -1,10 +1,12 @@
-// Premier démarrage, étape « Style » : les couleurs (palettes, shared/palettes.ts) et le fond animé
+// Premier démarrage, étape « Style » : les couleurs (components/ColorChoice.tsx) et le dessin du fond animé
 // (lava/backgroundStyles.ts). Tout change en direct : le fond derrière cet écran EST celui du hub.
 // Les mêmes choix que Paramètres › Apparence (AppearanceSettings.tsx), un réglage à la fois (save(morceau)).
-import type { ReactElement } from 'react'
-import { PALETTES } from '@shared/palettes'
+import { useEffect, useState, type ReactElement } from 'react'
+import { GAME_BACKGROUND } from '@shared/palettes'
+import ColorChoice from '../components/ColorChoice'
+import { showDemoColors } from '../lava/demoColors'
+import type { Rgb } from '../lava/lavaColors'
 import { BACKGROUND_STYLES } from '../lava/backgroundStyles'
-import { applyPalette } from '../theme/theme'
 import type { StepProps } from './FirstRun'
 
 const CHECK = (
@@ -15,40 +17,26 @@ const CHECK = (
 
 export default function StyleStep({ next, settings, save }: StepProps): ReactElement {
   const background = BACKGROUND_STYLES.find((b) => b.id === settings.classicBackground) ?? BACKGROUND_STYLES[0]
+  // « Couleurs du jeu » : aucun jeu n'est choisi ici, alors le vrai fond prend les couleurs de la jaquette qui passe
+  // dans sa pastille. On voit tout de suite ce que ce choix veut dire.
+  const [cover, setCover] = useState<Rgb[] | null>(null)
+  const followsGame = settings.backgroundColor === GAME_BACKGROUND
+  useEffect(() => {
+    showDemoColors(followsGame ? cover : null)
+    return () => showDemoColors(null)
+  }, [followsGame, cover])
 
   return (
     <div className="fr-split">
       <div className="fr-left">
-        <div className="fr-form">
+        <div className="fr-form fr-form-style">
           <h1 className="fr-title">Ton style</h1>
-          <p className="fr-text">Tes couleurs et ton fond animé. Tout change en direct : c’est le vrai fond de Gamer Room.</p>
+          <p className="fr-text">Tes couleurs et ton fond animé. Tout change en direct.</p>
 
-          <span className="fr-label">Couleurs</span>
-          <div className="fr-swatches" role="radiogroup" aria-label="Couleurs">
-            {PALETTES.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                role="radio"
-                aria-checked={settings.palette === p.id}
-                className={`fr-swatch${settings.palette === p.id ? ' is-on' : ''}`}
-                onClick={() => {
-                  applyPalette(p.id)
-                  void save({ palette: p.id })
-                }}
-                {...(settings.palette === p.id ? { 'data-autofocus': '' } : {})}
-              >
-                <span
-                  className="fr-swatch-dot"
-                  style={{ background: `conic-gradient(from 200deg, ${p.lava[0]}, ${p.lava[1]}, ${p.lava[2]}, ${p.lava[3]}, ${p.lava[0]})` }}
-                />
-                <span className="fr-swatch-name">{p.name}</span>
-              </button>
-            ))}
-          </div>
+          <ColorChoice settings={settings} onChange={(patch) => void save(patch)} onCover={setCover} autoFocus />
 
-          <span className="fr-label">Fond animé</span>
-          <div className="fr-backgrounds" role="radiogroup" aria-label="Fond animé">
+          <p className="color-row-head fr-backgrounds-head">Dessin du fond</p>
+          <div className="fr-backgrounds" role="radiogroup" aria-label="Dessin du fond animé">
             {BACKGROUND_STYLES.map((b) => (
               <button
                 key={b.id}
@@ -63,7 +51,6 @@ export default function StyleStep({ next, settings, save }: StepProps): ReactEle
               </button>
             ))}
           </div>
-          <p className="fr-note">{background.hint}</p>
 
           <div className="fr-actions">
             <button type="button" className="fr-btn fr-btn-main" onClick={next}>
