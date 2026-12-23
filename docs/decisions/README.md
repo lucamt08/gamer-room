@@ -66,6 +66,7 @@ déjà faite.
 | [0053](./0053-la-souris-dans-le-hub.md) | La souris dans le hub : un tiroir s'ouvre quand elle se pose, une poignée et un coup vers le haut pour les étages, clic sur le jeu = Entrée | 22/12/2026 |
 | [0054](./0054-une-seule-fenetre-pour-installer.md) | « Installer » : le joueur ne voit qu'une seule fenêtre, la bonne (magasin fermé, boîte d'Epic) | 22/12/2026 |
 | [0055](./0055-boutons-sans-boite.md) | Des boutons sans boîte, et « Jouer » tout seul sous le jeu | 22/12/2026 |
+| [0056](./0056-tri-des-jeux-proposes.md) | Les jeux sexuels, trolls ou politiques ne sont pas proposés (Magasin et Nouveautés) : deux niveaux, interdit et douteux | 22/12/2026 |
 
 *Les fiches 0001 à 0008 ont été reconstituées le 29/11/2026 à partir du code, de ses commentaires et de l'historique
 Git. Les « alternatives écartées » sont celles qu'on peut déduire du code : relisez-les et corrigez-les si vous vous

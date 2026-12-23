@@ -14,7 +14,7 @@
 
 import type { NewsGame, ShopGame, ShopOffer } from '@shared/types'
 import { getJson, readCache, writeCache } from '../httpJson'
-import { storeItems, toNewsGame } from '../news/steamNews'
+import { storeItems, toListedGame } from '../news/steamNews'
 import { steamFullPrice } from './steamShop'
 import { convertPrice, formatPrice } from './shopMoney'
 
@@ -94,7 +94,7 @@ async function localPrices(
 /**
  * Les meilleurs prix du moment, tous magasins confondus : le classement « Deal Rating » de CheapShark (grosse
  * réduction ET jeu bien noté), un jeu une seule fois. Seulement des jeux qui sont aussi sur Steam : on y prend leur
- * image, et on écarte les DLC et les jeux pour adultes comme partout (toNewsGame). Une promo de Steam lui-même
+ * image, et on écarte les DLC et les jeux gênants comme partout (toListedGame). Une promo de Steam lui-même
  * reprend le prix exact de Steam.
  */
 export async function bestDeals(): Promise<ShopGame[]> {
@@ -113,13 +113,13 @@ export async function bestDeals(): Promise<ShopGame[]> {
   }
   const steam = new Map<number, { card: NewsGame; full: number | null }>()
   for (const item of await storeItems(picked.map((deal) => Number(deal.steamAppID)))) {
-    const card = toNewsGame(item)
+    const card = toListedGame(item)
     if (card?.steamAppId) steam.set(card.steamAppId, { card, full: steamFullPrice(item) })
   }
   const cards: ShopGame[] = []
   for (const deal of picked) {
     const found = steam.get(Number(deal.steamAppID))
-    if (!found) continue // DLC, jeu pour adultes, ou plus sur Steam
+    if (!found) continue // DLC, jeu écarté (gameFilter.ts), ou plus sur Steam
     const card = found.card
     const storeName = LAUNCHER_STORES[deal.storeID ?? '']?.name ?? stores.get(deal.storeID ?? '')?.name ?? 'Magasin'
     if (deal.storeID === '1' && card.discountPercent > 0) {
