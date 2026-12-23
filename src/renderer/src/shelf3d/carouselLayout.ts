@@ -67,11 +67,13 @@ const TOP_MARGIN = 0.15
 /**
  * Hauteur de la carte du jeu choisi (px) dans une place libre, selon le style et la place (part de la hauteur de
  * l'écran : les mêmes que dans carouselPlaces.css, qui pose les infos du jeu juste à côté).
+ * Le jeu choisi est bien plus grand que les autres : c'est d'abord sa taille qui le fait ressortir (surtout à plat ; en
+ * 3D, les autres sont déjà tournés et empilés derrière lui).
  */
 export function freeCardHeight(placement: Placement, screenHeight: number): number {
   const top = isTopPlace(placement.place)
-  if (placement.style === 'flat') return (top ? 0.24 : 0.31) * screenHeight
-  return (top ? 0.3 : 0.38) * screenHeight
+  if (placement.style === 'flat') return (top ? 0.278 : 0.36) * screenHeight
+  return (top ? 0.31 : 0.39) * screenHeight
 }
 
 /** Haut du carrousel dans une place du haut (px) : sous la barre du haut et les onglets, jamais collé à eux. */
@@ -104,7 +106,7 @@ export function freePose(placement: Placement, d: number, frame: FreeFrame): Car
 
   if (placement.style === 'flat') {
     // À plat, en ligne ; le jeu choisi un peu plus grand. En haut : les cartes alignées par le haut, en bas : par le bas
-    const side = 0.8
+    const side = 0.69
     const gap = 0.02 * H
     sc = lerp(1, side, t)
     const h = hb * sc
@@ -124,7 +126,7 @@ export function freePose(placement: Placement, d: number, frame: FreeFrame): Car
     }
   } else if (left) {
     // 3D, à gauche : une pile de cartes à droite du jeu choisi, à peine tournées, qui s'enfoncent l'une derrière l'autre
-    const side = 0.66
+    const side = 0.64
     const step = 0.18 * hb // (l'écart suit la taille des cartes)
     const cx0 = L + wb / 2
     const cy0 = top ? topY + hb / 2 : H - BOTTOM_MARGIN * H - hb / 2
@@ -143,7 +145,7 @@ export function freePose(placement: Placement, d: number, frame: FreeFrame): Car
     const first = wb * 0.78
     const step = wb * 0.3
     const x = a <= 1 ? first * t : first + (a - 1) * step
-    sc = lerp(1, 0.84, t)
+    sc = lerp(1, 0.815, t)
     cx = cx0 + s * x
     cy = cy0
     rot = -s * 52 * t * DEG
@@ -170,7 +172,7 @@ export function centerFlatPose(d: number, boxW: number, boxH: number, focusScale
   const a = Math.abs(d)
   const s = Math.sign(d)
   const t = clamp01(a)
-  const side = 0.66
+  const side = 0.64
   const gap = boxW * 0.07
   const wSel = boxW * focusScale
   const wSide = wSel * side

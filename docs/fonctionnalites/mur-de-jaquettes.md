@@ -42,13 +42,14 @@ face et plus petites, pour voir beaucoup de jeux d'un coup. Une colonne de lettr
 
 ### Les mêmes boîtes, deux dispositions ([ShelfScene.ts](../../src/renderer/src/shelf3d/ShelfScene.ts))
 
-Il n'y a **pas** de deuxième scène : ce sont exactement les mêmes boîtes 3D (des cartes en verre depuis la
+Il n'y a **pas** de deuxième scène : ce sont exactement les mêmes boîtes 3D (de simples cartes depuis la
 nouvelle DA, voir [L'étagère 3D](./etagere-3d.md)).
 
 - Un nombre `zoom` glisse de **0** (carrousel) à **1** (mur), avec une animation (`setGridMode`).
 - À chaque image, chaque boîte calcule sa place dans le carrousel **et** sa place dans la grille, puis prend un
   mélange des deux selon `zoom`. C'est ce qui donne l'effet de boîtes qui « s'envolent » vers la grille.
-- Dans le mur, les boîtes font **la moitié** de leur taille ; celle choisie est un peu agrandie et plus lumineuse.
+- Dans le mur, les boîtes font **la moitié** de leur taille ; celle choisie est un peu agrandie, sans voile, avec
+  la même lueur que dans le carrousel.
 - Seules les rangées visibles sont dessinées (performances).
 
 ### L'ordre des jeux

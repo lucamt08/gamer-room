@@ -2,12 +2,13 @@
 // Deux pages de la rubrique Apparence (AppearanceSettings.tsx) :
 //  - « Carrousel » : en 3D ou à plat, PUIS sa place (comme dans la maquette qui a servi à choisir,
 //    maquettes/carrousel-fond) ;
-//  - « Derrière le carrousel » : une image du jeu choisi, ou le fond animé aux couleurs du jeu.
+//  - « Derrière le carrousel » : une image du jeu choisi, ou le fond animé (ses couleurs : ColorChoice.tsx).
 // Les petits aperçus sont dessinés en CSS (carouselSettings.css), avec les couleurs de la palette.
 // Chaque choix s'applique et s'enregistre tout de suite (App.tsx, applySettings).
 import type { Settings } from '@shared/types'
 import { t } from '@shared/i18n'
 import type { CarouselPlace, CarouselStyle, HubBackdrop } from '@shared/carousel'
+import { GAME_BACKGROUND } from '@shared/palettes'
 import type { Choice, SettingsContext } from './settingsItems'
 import './carouselSettings.css'
 
@@ -44,7 +45,7 @@ const BACKDROPS: Choice<HubBackdrop>[] = [
   {
     id: 'motion',
     get label() { return t('Fond animé') },
-    get hint() { return t('Pas d’image : le fond animé (lampe à lave, ondes… réglé dans « Fond animé »), aux couleurs de la jaquette du jeu choisi.') }
+    get hint() { return t('Pas d’image : le fond animé (lampe à lave, ondes… réglé dans « Fond animé »), de la couleur choisie dans « Couleurs ».') }
   }
 ]
 
@@ -110,7 +111,7 @@ export function CarouselPage({ settings, update }: SettingsContext) {
   )
 }
 
-/** Page « Derrière le carrousel » : une image du jeu choisi, ou le fond animé à ses couleurs. */
+/** Page « Derrière le carrousel » : une image du jeu choisi, ou le fond animé. */
 export function BackdropPage({ settings, update }: SettingsContext) {
   const { hubBackdrop } = settings
   return (
@@ -135,7 +136,9 @@ export function BackdropPage({ settings, update }: SettingsContext) {
       <p className="hint">
         {BACKDROPS.find((b) => b.id === hubBackdrop)?.hint}{' '}
         {hubBackdrop === 'motion'
-          ? t('Quand tu fais défiler les jeux, il reste tel quel : seules ses couleurs glissent vers celles du nouveau jeu.')
+          ? settings.backgroundColor === GAME_BACKGROUND
+            ? t('Quand tu fais défiler les jeux, il reste tel quel : seules ses couleurs glissent vers celles du nouveau jeu.')
+            : t('Quand tu fais défiler les jeux, il reste tel quel.')
           : t('Quand tu fais défiler les jeux, l’image se met en retrait (elle s’assombrit), et le nouveau jeu n’arrive qu’une fois arrêté : pas de clignotement.')}
       </p>
     </>

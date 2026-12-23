@@ -1,7 +1,8 @@
 # 0026. L'étagère et la lave liées par une petite photo de la lave
 
 - **Date :** 11/12/2026
-- **Statut :** Acceptée
+- **Statut :** Remplacée en partie par [0059](./0059-lueur-de-la-jaquette-choisie.md) le 22/12/2026 (la lumière du fond sur les
+  cartes et la lueur faite par la lave ; l'horloge commune et les ombres teintées par la palette restent)
 - **Qui :** Isaac
 
 ## Contexte
@@ -57,7 +58,7 @@ plus tard, quand elle est prête.
 
 ## Liens
 
-- Fichiers concernés : `src/renderer/src/lava/lavaLink.ts`, `src/renderer/src/lava/LavaRenderer.ts` (`readLight`),
-  `src/renderer/src/lava/lavaShader.ts`, `src/renderer/src/shelf3d/cardLight.ts`,
-  `src/renderer/src/shelf3d/ShelfScene.ts`
+- Fichiers concernés : `src/renderer/src/lava/lavaLink.ts`, `src/renderer/src/lava/LavaRenderer.ts`,
+  `src/renderer/src/lava/lavaShader.ts`, `src/renderer/src/shelf3d/ShelfScene.ts` (et `shelf3d/cardLight.ts`, supprimé le
+  22/12/2026)
 - Pages de la doc : [L'étagère 3D](../fonctionnalites/etagere-3d.md), [Apparence](../fonctionnalites/apparence.md)

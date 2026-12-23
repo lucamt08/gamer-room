@@ -7,16 +7,16 @@
 //  - elle n'apparaît pas sur les photos de l'écran (setContentProtection) : sinon la croix (snapTargets.ts)
 //    verrait le cadre autour de l'élément et ne le reconnaîtrait plus ;
 //  - elle couvre toute la fenêtre du panneau, et le cadre GLISSE d'un élément à l'autre (transition CSS).
-// Son allure suit la DA et la palette choisies (réglages homeStyle et palette), comme tout le reste : la couleur de
-// la palette arrive dans la variable --a, la DA en classe sur <html>.
-//  - DA d'origine et « Nouvelle DA » : cadre lumineux de la couleur de la palette, avec un halo qui « respire » ;
+// Son allure suit la DA et les couleurs choisies (réglages homeStyle et buttonColor), comme tout le reste : la couleur
+// de ce qui est choisi (rôle « se repérer ») arrive dans la variable --a, la DA en classe sur <html>.
+//  - DA d'origine et « Nouvelle DA » : cadre lumineux de cette couleur, avec un halo qui « respire » ;
 //  - Cinéma : fin cadre clair et net, sans halo (comme le bouton choisi de cette DA) ;
 //  - Pop : gros cadre de couleur, tout rond, détaché de l'élément.
 
 import { BrowserWindow, screen } from 'electron'
 import * as wm from './windowManager'
 import { getSettings } from './settings'
-import { hexToRgb, paletteById } from '@shared/palettes'
+import { hexToRgb, paletteOf } from '@shared/palettes'
 
 /** Marge autour de la fenêtre du panneau (pixels « 100 % »), pour que le cadre d'un élément au bord se voie */
 const MARGIN = 16
@@ -134,9 +134,9 @@ export async function showHighlight(target: wm.Rect, windowRect: wm.Rect, dot = 
     const y = (target.top - gap - wanted.top) / scale
     const width = (target.right - target.left + 2 * gap) / scale
     const height = (target.bottom - target.top + 2 * gap) / scale
-    // (la couleur de la palette et la DA du moment, puis la place du cadre)
+    // (la couleur et la DA du moment, puis la place du cadre)
     const settings = getSettings()
-    const tint = hexToRgb(paletteById(settings.palette).accent).join(',')
+    const tint = hexToRgb(paletteOf(settings).accent).join(',')
     const da = settings.homeStyle === 'cinema' || settings.homeStyle === 'pop' ? settings.homeStyle : ''
     await w.webContents.executeJavaScript(`look('${tint}','${da}');place(${x},${y},${width},${height},true,${dot})`)
     const appearing = !w.isVisible()

@@ -15,6 +15,7 @@ import type { LanguageId } from '@shared/i18n'
 import { appLanguage, playerCountry } from '../appLanguage'
 import { convertPrice, formatPrice, playerCurrency } from './shopMoney'
 import { isUnwantedName } from './gameFilter'
+import type { ShopListPage } from './steamLists'
 
 /** On cherche toujours sur la partie française du site (mêmes clés, mêmes prix en euros partout). */
 const SITE = 'https://www.instant-gaming.com'
@@ -151,7 +152,12 @@ export async function instantGamingOffers(name: string): Promise<{ offer: Omit<S
 
 /** Les clés Steam les plus vendues du moment avec une belle réduction (rangée « Clés en promo »). */
 export async function instantGamingDeals(): Promise<ShopGame[]> {
-  const hits = await search('type%5B%5D=steam&sort_by=bestsellers_desc')
+  return (await instantGamingDealsPage(0)).games.slice(0, LIST_SIZE)
+}
+
+/** Une page de ces clés (shopMore.ts : la suite de la liste). */
+export async function instantGamingDealsPage(page: number): Promise<ShopListPage> {
+  const hits = await search(`type%5B%5D=steam&sort_by=bestsellers_desc${page ? `&page=${page + 1}` : ''}`)
   const cards: ShopGame[] = []
   const seen = new Set<string>()
   for (const hit of hits) {
@@ -176,7 +182,6 @@ export async function instantGamingDeals(): Promise<ShopGame[]> {
       store: STORE,
       approximate: playerCurrency() !== 'EUR'
     })
-    if (cards.length >= LIST_SIZE) break
   }
-  return cards
+  return { games: cards, last: hits.length === 0 }
 }

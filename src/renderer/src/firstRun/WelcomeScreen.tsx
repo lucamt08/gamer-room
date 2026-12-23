@@ -1,15 +1,18 @@
-// Premier démarrage, l'accueil : le nom, une phrase, et « [A] ou [Entrée] pour commencer » (FirstRun.tsx).
+// Premier démarrage, l'accueil : le nom, une phrase, et « [A] pour commencer » ou « Clique pour commencer »
+// (FirstRun.tsx).
 // Tout le milieu est un seul bouton : A, Entrée ou un clic commencent. Dessous, la langue : Gamer Room a pris celle de
 // Windows, le joueur peut en choisir une autre avant de lire quoi que ce soit.
 import { useEffect, useState, type ReactElement } from 'react'
 import { languageInfo, language, t } from '@shared/i18n'
-import { ControlKey } from '../components/ControlHints'
 import LanguageSettings from '../components/LanguageSettings'
+import PadGlyph from '../components/PadGlyph'
 import TileIcon from '../home/TileIcon'
+import { useInputMode } from '../input/inputMode'
 import type { StepProps } from './FirstRun'
 
 export default function WelcomeScreen({ next, backRef, focusFirst, settings, save }: StepProps): ReactElement {
   const [choosing, setChoosing] = useState(false)
+  const padUi = useInputMode() === 'pad'
 
   const show = (on: boolean): void => {
     setChoosing(on)
@@ -42,7 +45,13 @@ export default function WelcomeScreen({ next, backRef, focusFirst, settings, sav
         <span className="fr-welcome-line" aria-hidden="true" />
         <span className="fr-welcome-text">{t('Tous tes jeux, au même endroit. Comme sur une console.')}</span>
         <span className="fr-welcome-start">
-          <ControlKey pad="face-down" keyName={t('Entrée')} size={20} /> {t('pour commencer')}
+          {padUi ? (
+            <>
+              <PadGlyph name="face-down" size={20} /> {t('pour commencer')}
+            </>
+          ) : (
+            t('Clique pour commencer')
+          )}
         </span>
       </button>
       {/* (le nom de la langue, un globe et « Language » : clair pour tout le monde, même dans la mauvaise langue) */}

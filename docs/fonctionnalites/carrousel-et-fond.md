@@ -12,14 +12,13 @@ fond animé aux couleurs du jeu, retrait, défilement sans clignotement, logo du
 [carouselPlaces.css](../../src/renderer/src/components/carouselPlaces.css) ·
 [HubBackdrop.tsx](../../src/renderer/src/components/HubBackdrop.tsx) ·
 [hubBackdrop.css](../../src/renderer/src/components/hubBackdrop.css) ·
-[backdropLight.ts](../../src/renderer/src/components/backdropLight.ts) ·
 [animatedHero.ts](../../src/main/animatedHero.ts) ·
 [animationCheck.ts](../../src/renderer/src/components/animationCheck.ts) ·
 [covers.ts](../../src/main/covers.ts) ·
 [coverPalette.ts](../../src/renderer/src/lava/coverPalette.ts) ·
 [LavaBackground.tsx](../../src/renderer/src/lava/LavaBackground.tsx) ·
+[lavaColors.ts](../../src/renderer/src/lava/lavaColors.ts) ·
 [LavaRenderer.ts](../../src/renderer/src/lava/LavaRenderer.ts) ·
-[cardLight.ts](../../src/renderer/src/shelf3d/cardLight.ts) ·
 [CarouselSettings.tsx](../../src/renderer/src/components/CarouselSettings.tsx) ·
 [carouselSettings.css](../../src/renderer/src/components/carouselSettings.css) ·
 [App.tsx](../../src/renderer/src/App.tsx)
@@ -28,7 +27,7 @@ fond animé aux couleurs du jeu, retrait, défilement sans clignotement, logo du
 
 Dans la DA principale, on choisit où est le carrousel (en grand au milieu, ou plus petit en bas ou en haut), s'il est
 en 3D ou à plat, et ce qu'il y a derrière lui : une image du jeu choisi (animée, sa bande-annonce, sa grande image,
-sa jaquette floutée) ou le fond animé, qui prend alors les couleurs du jeu.
+sa jaquette floutée) ou le fond animé, aux couleurs du jeu ou d'une couleur fixe.
 
 ## Ce que voit le joueur
 
@@ -37,7 +36,7 @@ Tout se règle dans **Paramètres → Apparence** (seulement avec le style « Ga
 | Ligne | Choix |
 | --- | --- |
 | **Carrousel** | **En 3D** (cartes tournées, en profondeur, comme au début) ou **À plat** (en ligne). Puis sa **place** : au milieu en grand (celle du début), en bas à gauche, en haut à gauche, en bas au milieu, en haut au milieu |
-| **Derrière le carrousel** | **Image animée** (les images animées faites par la communauté de SteamGridDB ; un extrait de vidéo est écarté, l'image fixe reste) · **Bande-annonce** (Steam, sans le son, 3 s après s'être arrêté sur le jeu) · **Image du jeu** (sa grande image, fixe) · **Jaquette floutée** (marche pour tous les jeux) · **Fond animé** (la lampe à lave, les ondes… choisis dans « Fond animé », aux couleurs du jeu choisi) |
+| **Derrière le carrousel** | **Image animée** (les images animées faites par la communauté de SteamGridDB ; un extrait de vidéo est écarté, l'image fixe reste) · **Bande-annonce** (Steam, sans le son, 3 s après s'être arrêté sur le jeu) · **Image du jeu** (sa grande image, fixe) · **Jaquette floutée** (marche pour tous les jeux) · **Fond animé** (la lampe à lave, les ondes… choisis dans « Fond animé », de la couleur choisie dans « Couleurs ») |
 
 - Hors du milieu, le carrousel est plus petit et laisse voir le fond. Les infos du jeu (son **logo** quand il en a
   un, son bouton « Jouer » et sa ligne d'infos) se placent à côté.
@@ -45,7 +44,8 @@ Tout se règle dans **Paramètres → Apparence** (seulement avec le style « Ga
   celle du nouveau jeu n'arrive qu'une fois qu'on s'est arrêté dessus, en fondu. C'est vrai pour tous les choix avec
   une image, sans réglage. Le **fond animé**, lui, reste tel quel (pas de retrait) : seules ses couleurs glissent
   doucement vers celles du nouveau jeu.
-- Les cartes prennent la **lumière** du fond : celle de la lave, ou celle de l'image du jeu.
+- Le fond ne change pas les cartes : les jaquettes gardent leurs couleurs, et la lueur du jeu choisi vient de sa jaquette
+  (voir [L'étagère 3D](./etagere-3d.md#la-lueur-de-la-carte-choisie)). Elle est la même à toutes les places.
 - Au **lancement** d'un jeu, l'image s'efface et la lave prend la suite comme d'habitude (elle s'embrase puis finit
   au noir). Au retour au hub, l'image revient en fondu.
 
@@ -64,9 +64,9 @@ Tout se règle dans **Paramètres → Apparence** (seulement avec le style « Ga
 | [animatedHero.ts](../../src/main/animatedHero.ts) | Trouve les images animées d'un jeu sur SteamGridDB (les plus légères qui restent nettes d'abord), retient lesquelles sont des extraits de vidéo |
 | [animationCheck.ts](../../src/renderer/src/components/animationCheck.ts) | Regarde une image animée : vraie image animée, ou extrait de vidéo ? |
 | [covers.ts](../../src/main/covers.ts) | `cover://sgdb/…` : relaie une image animée pour que la page puisse la regarder |
-| [backdropLight.ts](../../src/renderer/src/components/backdropLight.ts) | La petite photo de l'image en fond, pour éclairer les cartes |
 | [coverPalette.ts](../../src/renderer/src/lava/coverPalette.ts) | Les 4 couleurs principales d'une jaquette, pour le fond animé |
-| [LavaRenderer.ts](../../src/renderer/src/lava/LavaRenderer.ts) | Le fond animé prend ces couleurs (`setGameColors`) |
+| [lavaColors.ts](../../src/renderer/src/lava/lavaColors.ts) | En fait les couleurs du fond animé, jamais trop claires |
+| [LavaRenderer.ts](../../src/renderer/src/lava/LavaRenderer.ts) | Le fond animé glisse vers ces couleurs (`setPalette`) |
 | [CarouselSettings.tsx](../../src/renderer/src/components/CarouselSettings.tsx) | Les deux pages des Paramètres, avec leurs petits aperçus |
 
 ### Les places du carrousel
@@ -79,7 +79,7 @@ jaquettes et l'avant-lancement marchent à toutes les places.
 
 La hauteur de la carte du jeu choisi est écrite à **deux endroits qui doivent rester égaux** : `freeCardHeight`
 (`carouselLayout.ts`, pour dessiner les cartes) et `--free-card-h` (`carouselPlaces.css`, pour poser les infos du jeu
-juste à côté). En 3D : 38 % de la hauteur de l'écran en bas, 30 % en haut ; à plat : 31 % et 24 %.
+juste à côté). En 3D : 39 % de la hauteur de l'écran en bas, 31 % en haut ; à plat : 36 % et 27,8 %.
 
 ### Les étages, à toutes les places
 
@@ -93,15 +93,14 @@ se replient. Aux autres places que celle du début, trois choses changent :
 - **Une carte qui recule ne part pas vers le milieu de l'écran.** En perspective, tout ce qui recule glisse vers le
   point de fuite (le milieu). Carrousel dans un coin : la carte partait vers le milieu pendant que le repli la tirait
   vers la carte choisie, d'où un trajet en zigzag. Elle est repoussée d'autant : à l'écran, elle ne bouge que par le
-  repli. La lueur derrière la carte choisie est recalée de la même façon (sinon, tache claire d'un seul côté).
+  repli. (La lueur, accrochée à la carte choisie, la suit toute seule.)
 - **Les infos du jeu attendent leur place** à la remontée (classe `floors-leaving`, posée 0,7 s sur `.app` par
   `App.tsx`) : carrousel en bas, il redescend en passant PAR elles ; carrousel en haut, elles sont là où les tuiles de
   l'étage finissent de s'effacer.
 
-Autre différence avec le carrousel du début : les cartes de côté sont **côte à côte, toutes lisibles**. Leur voile ne
-grandit donc presque pas avec la distance (`FAR_SHADE_POSED`), sinon les dernières étaient grises. Et la brume colorée
-sur les cartes de côté n'existe que **devant la lave** (`hazeShare`) : devant une image du jeu, elle prenait la
-couleur de l'image, et sur une image claire un voile blanc délavait les jaquettes.
+Autre différence avec le carrousel du début : les cartes de côté sont **côte à côte, toutes lisibles**. Leur voile
+sombre ne grandit donc presque pas avec la distance (`VEIL_IN_LINE` dans `ShelfScene.ts`), sinon les dernières
+étaient grises. Au milieu en 3D, elles s'empilent : il est un peu plus fort (`VEIL_STACKED`).
 
 ### L'image du jeu en fond
 
@@ -123,17 +122,19 @@ arrêté.
 - Un jeu **sans grande image** : sa jaquette floutée.
 
 Sous une image, la lave est **en pause** (elle ne se voit pas, inutile de la dessiner) : c'est elle qui reprend au
-lancement d'un jeu. Les cartes, qui prennent d'habitude la lumière de la lave (`cardLight.ts`), prennent alors celle
-de l'image (`backdropLight.ts`). Les images de SteamGridDB ne peuvent pas être lues par la page : on prend alors la
-jaquette.
+lancement d'un jeu.
 
 ### Le fond animé aux couleurs du jeu
 
-Une palette donne 4 couleurs à la lave, de la plus froide à la plus chaude. `coverPalette.ts` réduit la jaquette du
-jeu choisi à 24 × 36 pixels et range ses pixels en 4 groupes de couleurs voisines (les pixels vifs comptent plus que
-les gris). `LavaRenderer.ts` garde la **luminosité** de chaque couleur de la palette, mais prend la **teinte** de la
-couleur du jeu : le fond reste aussi sombre et lisible, quel que soit le jeu. Les couleurs glissent en ~2 s, et ne
-sont calculées qu'une fois arrêté sur un jeu (450 ms). Sans jeu choisi, ce sont celles de la palette.
+C'est le choix « **Couleurs du jeu** » de Paramètres → Apparence → « Couleurs » (celui du départ). Avec un fond fixe
+(Braise, Océan…), rien de ce qui suit : le fond garde ses couleurs quel que soit le jeu.
+
+Le fond animé a 4 couleurs, de la plus sombre à la plus claire. `coverPalette.ts` réduit la jaquette du jeu choisi à
+24 × 36 pixels et range ses pixels en 4 groupes de couleurs voisines (les pixels vifs comptent plus que les gris).
+`lavaColors.ts` garde la **teinte** de chacune mais **plafonne sa clarté** : le fond reste assez sombre pour qu'on lise
+« Jouer », quel que soit le jeu. Les couleurs glissent doucement, et ne sont calculées qu'une fois arrêté sur un jeu
+(450 ms). Sans jeu choisi, ce sont celles du fond fixe le plus proche de la couleur des boutons (Braise avec
+« Normal »).
 
 ### Vraie image animée ou extrait de vidéo ?
 

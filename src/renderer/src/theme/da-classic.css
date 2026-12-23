@@ -58,7 +58,7 @@ html.da-classic .logo span {
 html.da-classic .topbar .count {
   display: none;
 }
-/* Le bouton Menu : juste ☰, sans fond (boutons en texte seul), souligné comme un bouton principal. Son nom reste
+/* Le bouton Menu : juste ☰, sans fond ni trait (en haut, un seul trait : sous la bibliothèque choisie). Son nom reste
    lu par les lecteurs d'écran (« title »). */
 html.da-classic .topbar-menu {
   position: relative;
@@ -76,17 +76,6 @@ html.da-classic .topbar-menu {
   text-shadow:
     0 1px 3px rgba(0, 0, 0, 0.8),
     0 0 18px rgba(0, 0, 0, 0.6);
-}
-html.da-classic .topbar-menu::before {
-  content: '';
-  position: absolute;
-  left: 15px;
-  right: 15px;
-  bottom: 8px;
-  height: 2px;
-  border-radius: 2px;
-  background: var(--accent);
-  box-shadow: 0 0 10px rgba(var(--accent-rgb), 0.6);
 }
 html.da-classic .topbar-menu:hover {
   background: rgba(255, 255, 255, 0.07);
@@ -107,42 +96,6 @@ html.da-classic .topbar-clock {
   opacity: 0.85;
   text-shadow: 0 2px 14px rgba(0, 0, 0, 0.5);
   font-variant-numeric: tabular-nums;
-}
-
-/* Onglets des bibliothèques (au-dessus de l'étagère) : du texte seul, celui affiché souligné de la palette */
-html.da-classic .library-tabs {
-  gap: 4px 22px;
-  padding: 0 6px;
-  background: none;
-  border: 0;
-  box-shadow: none;
-  backdrop-filter: none;
-}
-html.da-classic .library-tab {
-  position: relative;
-  padding: 8px 2px 10px;
-  border-radius: 0;
-  text-shadow:
-    0 1px 3px rgba(0, 0, 0, 0.8),
-    0 0 14px rgba(0, 0, 0, 0.6);
-}
-html.da-classic .library-tab:hover {
-  background: none;
-}
-html.da-classic :is(.library-tab-active, .library-tab-active:hover) {
-  background: none;
-  color: #fff;
-}
-html.da-classic .library-tab-active::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 2.5px;
-  border-radius: 2px;
-  background: var(--accent);
-  box-shadow: 0 0 10px var(--accent);
 }
 
 /* ---------- Boutons : texte seul ---------- */
@@ -212,21 +165,11 @@ html.da-classic :is(.modal label.checkbox, .modal .palette-card, .modal .tab) {
     color 0.3s var(--ease-soft);
 }
 
-/* ---------- Aide des touches : discrète ---------- */
+/* ---------- Aide de la manette : discrète ---------- */
 html.da-classic .control-hints {
   gap: 6px 14px;
   font-size: 11px;
   opacity: 0.65;
-}
-html.da-classic .control-hints .key-cap {
-  min-width: 0;
-  height: auto;
-  padding: 0 1px;
-  border: 0;
-  background: none;
-  box-shadow: none;
-  font-weight: 700;
-  color: var(--text);
 }
 html.da-classic .control-hints .pad-glyph {
   height: 15px;

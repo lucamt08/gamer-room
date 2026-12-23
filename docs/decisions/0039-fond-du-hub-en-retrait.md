@@ -45,8 +45,8 @@ change de jeu. Une maquette (`maquettes/carrousel-fond`) a comparé plusieurs fa
 - ✅ Le lancement d'un jeu ne change pas : l'image s'efface et la lave fait son embrasement habituel.
 - ⚠️ L'image animée demande la clé SteamGridDB, et pèse de 3 à 70 Mo : on garde la plus légère qui reste nette
   (`animatedHero.ts`), et on montre l'image fixe en attendant.
-- ⚠️ Les images de SteamGridDB ne peuvent pas être lues par la page : pour éclairer les cartes, on prend alors la
-  jaquette (`backdropLight.ts`).
+- Les images de SteamGridDB ne peuvent pas être lues par la page. Ça ne gêne plus : depuis la
+  [décision 0059](./0059-lueur-de-la-jaquette-choisie.md), l'image du fond n'éclaire plus les cartes.
 
 ## Liens
 

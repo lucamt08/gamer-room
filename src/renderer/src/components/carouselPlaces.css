@@ -1,23 +1,23 @@
 /* Les places du carrousel (Paramètres → Apparence, shared/carousel.ts), classes posées sur .app par App.tsx :
    cp-<place> (cp-center = au milieu, en grand : la place du début, rien ne change ici), cp-free pour les autres,
    cs-3d / cs-flat pour le style. Les cartes elles-mêmes sont posées par shelf3d/carouselLayout.ts : les hauteurs
-   ci-dessous (38vh, 31vh…) sont les mêmes que là-bas (freeCardHeight), pour mettre les infos du jeu juste à côté.
+   ci-dessous (39vh, 36vh…) sont les mêmes que là-bas (freeCardHeight), pour mettre les infos du jeu juste à côté.
    Maquette qui a servi à choisir : maquettes/carrousel-fond. */
 
 .app {
   /* hauteur de la carte du jeu choisi dans une place libre (3D / à plat, en bas / en haut) */
-  --free-card-h: 38vh;
+  --free-card-h: 39vh;
 }
 .app.cs-flat {
-  --free-card-h: 31vh;
+  --free-card-h: 36vh;
 }
 .app.cp-top-left,
 .app.cp-top-center {
-  --free-card-h: 30vh;
+  --free-card-h: 31vh;
 }
 .app.cs-flat.cp-top-left,
 .app.cs-flat.cp-top-center {
-  --free-card-h: 24vh;
+  --free-card-h: 27.8vh;
 }
 
 /* ---------------------------------------------------------------------------------------------------------------
@@ -32,13 +32,9 @@
   inset: 0;
   height: auto;
 }
-/* (pas de fondu sur les bords du dessin : chaque carte s'efface elle-même au bout du carrousel, carouselLayout.ts ;
-   pas de halo CSS au milieu de l'écran : la lueur est faite par la lave, ou par l'étagère) */
+/* (pas de fondu sur les bords du dessin : chaque carte s'efface elle-même au bout du carrousel, carouselLayout.ts) */
 .app.cp-free .cf-canvas {
   --edge: 0%;
-}
-.app.cp-free .cf-light {
-  display: none;
 }
 
 /* ---------------------------------------------------------------------------------------------------------------

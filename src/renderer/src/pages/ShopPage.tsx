@@ -1,43 +1,53 @@
 // La page MAGASIN du hub (DA principale) : à droite des jeux (gâchette RT, hubPages.ts), en plein écran.
-// Trouver un jeu à acheter, et voir où il est le moins cher. Gamer Room n'achète rien : « Acheter ici » ouvre le
+// Trouver un jeu à acheter, et voir où il est le moins cher. Gamer Room n'achète rien : « Acheter chez… » ouvre le
 // magasin (Steam, ou le navigateur du joueur) dans le panneau des fenêtres (docs/fonctionnalites/magasin.md).
 //
 // Ce qu'on voit :
-//  - en haut à droite, la GRANDE IMAGE du jeu choisi, qui s'efface dans le fond animé (ShopHero.tsx) ;
-//  - à gauche, le jeu choisi en grand : son nom, sa réduction, son prix, où (ShopSpotlight.tsx) ;
-//  - en dessous, les CATÉGORIES (Meilleurs prix, Clés en promo, Promos, Populaires, À venir, Gratuits) et la recherche ;
-//  - puis les RANGÉES de cartes (ShopRows.tsx), une par famille de jeux, toutes à la suite : on descend de l'une à
-//    l'autre sans changer d'écran, la catégorie suit toute seule.
-// A (ou un clic) sur une carte ouvre la FICHE du jeu par-dessus (components/ShopGameView.tsx, la même que dans la
-// fenêtre des DA de test) : ses infos et tous les endroits où l'acheter, le moins cher d'abord.
+//  - le jeu REGARDÉ, en grand : son image dans tout le haut de l'écran (ShopHero.tsx), son nom et son prix
+//    (ShopSpotlight.tsx) ;
+//  - les CATÉGORIES (components/wordTabs) et la recherche ;
+//  - les LIGNES de cartes (ShopRows.tsx), une par famille de jeux, l'une sous l'autre. « Tout voir », à côté du nom d'une
+//    ligne, la DÉPLOIE sur toute la page ; « Replier » la referme. Déployée, elle se prolonge à mesure qu'on descend
+//    (useShopMore.ts).
+// A (ou un clic) sur une carte ouvre la FICHE du jeu par-dessus (ShopSheet.tsx) : où l'acheter, le moins cher d'abord.
+// Pendant que ça charge, la place de chaque chose est déjà dessinée (shopGhosts.ts), et une lumière la dévoile
+// (shopLight.ts).
 //
-// À la manette : croix / stick = parcourir ; LB / RB = catégorie précédente / suivante ; clic du stick gauche (L3) =
-// rechercher (clavier virtuel) ; A = la fiche ; B = effacer la recherche, puis retour aux jeux. Tout en haut, Haut
-// monte dans le bandeau (c'est App.tsx qui le fait : on répond false). Dans la fiche : shopSheetNav.ts.
-// Les données (accueil du magasin, recherche, fiche) : components/useShop.ts.
-import { useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
+// Tout ce qui bouge est dans shopStage.ts (et shopPointer.ts pour la souris). React ne tient que ce qui s'écrit : la
+// ligne où l'on est (l'onglet allumé), le jeu regardé, la recherche, la fiche.
+//
+// À la manette : croix / stick = parcourir ; LB / RB = catégorie précédente / suivante ; Y (E au clavier) = déployer,
+// replier ; clic du stick gauche (L3) = rechercher (clavier virtuel) ; A = la fiche ; B = replier, effacer la recherche,
+// puis retour aux jeux. Tout en haut, Haut monte dans le bandeau (c'est App.tsx qui le fait : on répond false). Dans la
+// fiche : shopSheetNav.ts. Les données (accueil du magasin, recherche, fiche) : components/useShop.ts.
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
 import type { Game, ShopGame } from '@shared/types'
-import { locale, t } from '@shared/i18n'
-import { useLanguage } from '../i18n/language'
+import { t } from '@shared/i18n'
 import ControlHints from '../components/ControlHints'
 import PadGlyph from '../components/PadGlyph'
-import ShopGameView from '../components/ShopGameView'
-import { timeAgo } from '../components/NewsCards'
-import { useShop } from '../components/useShop'
+import { useShop, type ShopOpen } from '../components/useShop'
 import { SCROLL_STEP, focusSheetStart, shopSheetNav, useStepScroll } from '../components/shopSheetNav'
+import WordTabs from '../components/wordTabs/WordTabs'
 import { handleModalNav } from '../input/focusNav'
 import { useInputMode } from '../input/inputMode'
 import { openVirtualKeyboard } from '../input/virtualKeyboard'
 import type { PageAction } from './hubPages'
-import ShopHero from './ShopHero'
+import { ShopBig, ShopCardsLayer, ShopNamesLayer, type ShopRow } from './ShopRows'
+import ShopSheet, { type SheetSource } from './ShopSheet'
 import ShopSpotlight from './ShopSpotlight'
-import ShopRows, { VISIBLE_CARDS, type RowPlace, type ShopRow } from './ShopRows'
-import '../components/shop.css'
+import { NO_GAME, OPENING_ROWS, SEARCHING_ROWS } from './shopGhosts'
+import { ShopPointer } from './shopPointer'
+import { ShopStage, type StageView } from './shopStage'
+import { useShopMore } from './useShopMore'
 import './pages.css'
 import './shopPage.css'
+import './shopSheet.css'
+import './shopLoading.css'
 
-/** Deux crans de molette plus proches que ça (ms) ne comptent que pour un (une rangée à la fois). */
-const WHEEL_GAP_MS = 240
+/** Les cartes changent (recherche, nouveaux prix) : elles s'effacent d'abord (ms ; shopPage.css, .is-swapping) */
+const SWAP_MS = 150
+/** Prix plus vieux que ça (ms) : redemandés tout seuls en revenant sur la page (le main les garde aussi 15 min) */
+const PRICES_STAY_MS = 15 * 60_000
 
 interface Props {
   /** La page est affichée (sinon elle est rangée à droite, et ne fait rien). */
@@ -54,15 +64,17 @@ interface Props {
   onTick: () => void
 }
 
-/**
- * Le sur-titre du jeu choisi : sa catégorie, puis sa rangée (« Clés en promo · Les clés les moins chères… »).
- * Quand le nom de la rangée dit déjà la catégorie (« Meilleurs prix » et « Meilleurs prix du moment »), il est
- * seul : on ne lit pas deux fois la même chose.
- */
-function eyebrowOf(row: ShopRow): string {
-  const plain = (text: string): string => text.trim().toLocaleLowerCase(locale())
-  return plain(row.label).includes(plain(row.tabLabel)) ? row.label : `${row.tabLabel} · ${row.label}`
+/** Ce qui est posé dans la page : des lignes, ou une grille (les résultats d'une recherche). */
+interface Content {
+  rows: ShopRow[]
+  flat: boolean
+  /** Rien que des places vides : on attend Internet. */
+  empty?: boolean
 }
+/** (toujours les mêmes objets : la page ne les repose pas à chaque dessin) */
+const OPENING: Content = { rows: OPENING_ROWS, flat: false, empty: true }
+const SEARCHING: Content = { rows: SEARCHING_ROWS, flat: true, empty: true }
+const NOTHING_FOUND: Content = { rows: [], flat: true }
 
 export default function ShopPage({ active, library, request, actionRef, onMessage, onTick }: Props) {
   // Rien n'est demandé à Internet avant la 1re visite de la page
@@ -74,7 +86,13 @@ export default function ShopPage({ active, library, request, actionRef, onMessag
   const { home, loading, load, query, setQuery, results, searchMode, open, owned } = shop
   const padUi = useInputMode() === 'pad'
 
-  // Les rangées : toutes les familles de tous les onglets, à la suite (une recherche : ses résultats, seuls)
+  // On revient sur la page et les prix ont vieilli : ils sont redemandés sans rien toucher
+  useEffect(() => {
+    if (active && home && !loading && Date.now() - home.fetchedAt > PRICES_STAY_MS) load(false)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active])
+
+  // Les lignes : toutes les familles de tous les onglets, à la suite (une recherche : ses résultats, seuls)
   const homeRows = useMemo<ShopRow[]>(
     () =>
       (home?.tabs ?? []).flatMap((tab) =>
@@ -86,23 +104,36 @@ export default function ShopPage({ active, library, request, actionRef, onMessag
             tabLabel: tab.label,
             label: section.label,
             hint: section.hint,
-            games: section.games
+            games: section.games,
+            list: section.more ? section.id : undefined
           }))
       ),
     [home]
   )
-  const text = query.trim()
-  const lang = useLanguage()
-  const rows = useMemo<ShopRow[]>(
-    () =>
-      searchMode
-        ? results?.length
-          ? [{ id: 'search', tab: 'search', tabLabel: t('Recherche'), label: t('Résultats pour « {text} »', { text }), games: results }]
-          : []
-        : homeRows,
-    [searchMode, results, homeRows, text, lang]
-  )
-  /** Les catégories (les onglets du magasin qui ont au moins une rangée), dans l'ordre. */
+  const opening = !home && (loading || !seen)
+  const wanted = useMemo<Content>(() => {
+    if (!searchMode) return opening ? OPENING : { rows: homeRows, flat: false }
+    if (!results) return SEARCHING
+    return results.length ? { rows: [{ id: 'search', tab: 'search', tabLabel: t('Rechercher'), label: t('Résultats'), games: results }], flat: true } : NOTHING_FOUND
+  }, [searchMode, results, homeRows, opening])
+  // Ce qui est à l'écran s'efface avant d'être remplacé. (Des places vides, non : les jeux y prennent place.)
+  const [content, setContent] = useState<Content>(wanted)
+  const changing = content !== wanted
+  const swapping = changing && !(content.empty && wanted.flat === content.flat && wanted.rows.length > 0)
+  useEffect(() => {
+    if (!changing) return
+    // (moins de résultats que de places vides : celles en trop s'effacent d'abord)
+    const found = wanted.rows[0]?.games.length ?? 0
+    const undo = !swapping && content === SEARCHING && found < content.rows[0].games.length ? stageRef.current?.fadeExtra(found, SWAP_MS) : undefined
+    const timer = setTimeout(() => setContent(wanted), undo || (swapping && content.rows.length) ? SWAP_MS : 0)
+    return () => {
+      clearTimeout(timer)
+      undo?.()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [changing, wanted])
+
+  /** Les catégories (les onglets du magasin qui ont au moins une ligne), et leur première ligne. */
   const tabs = useMemo(() => {
     const list: { id: string; label: string; first: number }[] = []
     homeRows.forEach((item, index) => {
@@ -111,73 +142,119 @@ export default function ShopPage({ active, library, request, actionRef, onMessag
     return list
   }, [homeRows])
 
-  // Le choix : la rangée (celle d'avant la recherche est retenue), et dans chaque rangée la carte et la 1re visible
-  const [row, setRow] = useState(0)
-  const [places, setPlaces] = useState<Record<string, RowPlace>>({})
-  const at = searchMode ? 0 : Math.min(row, Math.max(0, rows.length - 1))
-  const current: ShopRow | undefined = rows[at]
-  const place = (current && places[current.id]) || { col: 0, shift: 0 }
-  const col = current ? Math.min(place.col, current.games.length - 1) : 0
-  const game: ShopGame | null = current?.games[col] ?? null
-
-  /** Choisit la carte `colIndex` de la rangée `rowIndex` ; la rangée glisse juste assez pour la montrer. */
-  const choose = (rowIndex: number, colIndex: number, sound = true): void => {
-    const target = rows[rowIndex]
-    if (!target) return
-    const last = target.games.length - 1
-    const next = Math.max(0, Math.min(last, colIndex))
-    const old = places[target.id] ?? { col: 0, shift: 0 }
-    let shift = old.shift
-    if (next < shift) shift = next
-    if (next > shift + VISIBLE_CARDS - 1) shift = next - (VISIBLE_CARDS - 1)
-    shift = Math.max(0, Math.min(shift, last - (VISIBLE_CARDS - 1)))
-    const moved = rowIndex !== at || next !== col
-    if (old.col !== next || old.shift !== shift) setPlaces((all) => ({ ...all, [target.id]: { col: next, shift } }))
-    if (!searchMode && rowIndex !== row) setRow(rowIndex)
-    if (moved && sound) onTick()
-  }
-  /** Va à la rangée `rowIndex`, sur la carte qu'on y avait choisie. */
-  const goToRow = (rowIndex: number): void => {
-    const target = rows[rowIndex]
-    if (target) choose(rowIndex, places[target.id]?.col ?? 0)
-  }
-  /** Catégorie précédente / suivante (LB / RB) : sa première rangée. Pendant une recherche : on la quitte. */
-  const stepTab = (step: -1 | 1): void => {
-    if (searchMode) return setQuery('')
-    const index = tabs.findIndex((tab) => tab.id === current?.tab)
-    const next = tabs[index + step]
-    if (next) goToRow(next.first)
-  }
-  const lastWheel = useRef(0)
-  const wheelRow = (step: 1 | -1): void => {
-    const now = performance.now()
-    if (now - lastWheel.current < WHEEL_GAP_MS) return
-    lastWheel.current = now
-    goToRow(at + step)
-  }
-
-  // --- La fiche d'un jeu, par-dessus les rangées ---
+  // --- La scène : elle place les cartes, et dit où l'on en est ---
+  const [view, setView] = useState<StageView>({ row: 0, open: false, feature: null, look: 'cut' })
   const pageRef = useRef<HTMLElement>(null)
-  const sheetBoxRef = useRef<HTMLDivElement>(null)
-  const sheetRef = useRef<HTMLDivElement>(null)
+  const stageBoxRef = useRef<HTMLDivElement>(null)
+  const backRef = useRef<HTMLDivElement>(null)
+  const cardsRef = useRef<HTMLDivElement>(null)
+  const namesRef = useRef<HTMLDivElement>(null)
+  const spotRef = useRef<HTMLDivElement>(null)
+  const barRef = useRef<HTMLDivElement>(null)
+  const searchBoxRef = useRef<HTMLLabelElement>(null)
   const searchRef = useRef<HTMLInputElement>(null)
+  const stageRef = useRef<ShopStage | null>(null)
+  const pointerRef = useRef<ShopPointer | null>(null)
+  /** La carte d'où part la fiche ouverte (null : elle vient d'un autre endroit du hub) */
+  const source = useRef<SheetSource | null>(null)
+
+  // La suite des lignes déployées : demandée en approchant du bout (la ligne garde ses places vides en attendant)
+  const lookAgain = useCallback(() => stageRef.current?.wake(), [])
+  const { version, load: loadMore, extend } = useShopMore(lookAgain)
+  const [opened, setOpened] = useState<ReadonlySet<string>>(new Set())
+  const openRow = view.open ? content.rows[view.row]?.id : undefined
+  useEffect(() => {
+    if (openRow) setOpened((list) => (list.has(openRow) ? list : new Set(list).add(openRow)))
+  }, [openRow])
+  const rows = useMemo(
+    () => content.rows.map((row) => extend(row, opened.has(row.id))),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [content, opened, version, extend]
+  )
+  /** Ce que la scène a déjà reçu */
+  const placed = useRef<Content | null>(null)
+
+  useLayoutEffect(() => {
+    const stage = new ShopStage({
+      page: pageRef.current!,
+      stage: stageBoxRef.current!,
+      back: backRef.current!,
+      cards: cardsRef.current!,
+      names: namesRef.current!,
+      spotlight: spotRef.current!,
+      bar: barRef.current!,
+      search: searchBoxRef.current!
+    })
+    const pointer = new ShopPointer(stage)
+    stage.onView = setView
+    stageRef.current = stage
+    pointerRef.current = pointer
+    return () => {
+      pointer.dispose()
+      stage.dispose()
+      stageRef.current = pointerRef.current = placed.current = null
+    }
+  }, [])
+  // (les fonctions reçues changent à chaque dessin : la scène appelle toujours les dernières)
+  useLayoutEffect(() => {
+    const stage = stageRef.current!
+    stage.frozen = !!open
+    stage.onTick = onTick
+    stage.onNearEnd = (row) => loadMore(content.rows[row])
+    stage.onOpen = (card) => {
+      const hero = card.isBig ? card.image.querySelector<HTMLElement>('.shp-picture:last-child') : null
+      const url = hero?.dataset.url ?? card.picture?.src
+      source.current = { card: card.el, image: card.image, picture: url ? { url, small: hero ? !!hero.dataset.small : true } : null }
+      shop.openGame(card.game)
+    }
+  })
+  useLayoutEffect(() => {
+    const stage = stageRef.current!
+    if (placed.current === content) stage.addCards(rows)
+    else stage.setRows(rows, content.flat, content.empty)
+    placed.current = content
+  }, [content, rows])
+  useEffect(() => {
+    if (!active) pointerRef.current?.release()
+  }, [active])
+  const toggle = useCallback((row: number) => stageRef.current?.toggle(row), [])
+
+  const tabIndex = content.flat || content.empty || searchMode ? -1 : tabs.findIndex((tab) => tab.id === content.rows[view.row]?.tab)
+  /** Montre une catégorie : sa première ligne. Pendant une recherche : on la quitte. */
+  const showTab = (index: number): void => {
+    const tab = tabs[index]
+    if (!tab) return
+    // (un onglet ne prend pas le focus : sans ça, on continuerait d'écrire dans la recherche)
+    searchRef.current?.blur()
+    if (query) {
+      stageRef.current?.comeBackTo(tab.first, homeRows[tab.first].id)
+      setQuery('')
+    } else stageRef.current?.showRow(tab.first)
+  }
+
+  // --- La fiche d'un jeu, par-dessus les lignes ---
+  const sheetRef = useRef<HTMLDivElement>(null)
+  const sheetBoxRef = useRef<HTMLDivElement>(null)
   const scrollSheet = useStepScroll(() => sheetBoxRef.current)
-  /** Dernière offre choisie avant d'aller lire le texte de la fiche (Gauche y revient) */
   const lastOffer = useRef<HTMLElement | null>(null)
+  /** La fiche qu'on vient de fermer, le temps que son image retourne à sa place */
+  const [lastSheet, setLastSheet] = useState<ShopOpen | null>(null)
+  useEffect(() => {
+    if (open) setLastSheet(open)
+  }, [open])
+  const sheet = open ?? lastSheet
 
   // Carte choisie ailleurs dans le hub : sa fiche s'ouvre tout de suite
   useEffect(() => {
-    if (request) shop.openGame(request.game)
+    if (!request) return
+    source.current = null
+    shop.openGame(request.game)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [request?.id])
 
-  // Fiche ouverte : elle part d'en haut, et le focus va sur le meilleur prix dès que les prix arrivent (sauf si le
-  // joueur a déjà bougé). Sinon (rangées) : plus rien n'a le focus, la carte choisie est un simple numéro.
+  // Fiche ouverte : le focus va sur le meilleur prix dès que les prix arrivent (sauf si le joueur a déjà bougé). Sinon :
+  // plus rien n'a le focus, la carte choisie est tenue par la scène.
   const offersReady = !!open?.page
-  const openId = open?.card.id
-  useEffect(() => {
-    sheetBoxRef.current?.scrollTo({ top: 0 })
-  }, [openId])
   useEffect(() => {
     if (!active) return
     if (open) return focusSheetStart(sheetRef.current)
@@ -190,12 +267,16 @@ export default function ShopPage({ active, library, request, actionRef, onMessag
   useEffect(() => {
     if (!active) return
     actionRef.current = (action, key): boolean => {
-      // La fiche d'un jeu est ouverte : tout se passe dedans, B revient aux rangées
+      const stage = stageRef.current
+      if (!stage) return false
+      // La fiche d'un jeu est ouverte : tout se passe dedans, B revient aux lignes
       if (open) {
         if (action === 'nextLetter' || action === 'prevLetter') {
           scrollSheet(action === 'nextLetter' ? SCROLL_STEP : -SCROLL_STEP)
           return true
         }
+        // (les prix chargent encore, et le seul bouton est « Magasin » : un 2e appui trop rapide refermerait la fiche)
+        if (action === 'confirm' && !open.page && !open.failed) return true
         if (shopSheetNav(action, sheetRef.current, scrollSheet, lastOffer)) return true
         if (action === 'back') shop.closeGame()
         else handleModalNav(sheetBoxRef.current, action)
@@ -211,35 +292,35 @@ export default function ShopPage({ active, library, request, actionRef, onMessag
       switch (action) {
         case 'left':
         case 'right':
-          choose(at, col + (action === 'right' ? 1 : -1))
-          return true
-        case 'down':
-          goToRow(at + 1)
-          return true
         case 'up':
-          // (tout en haut : on répond false, App.tsx allume le bandeau)
-          if (at === 0) return false
-          goToRow(at - 1)
-          return true
+        case 'down':
+          // (tout en haut, Haut répond false : App.tsx allume le bandeau)
+          return stage.move(action) || action !== 'up'
         case 'confirm':
         case 'details':
-          if (game) shop.openGame(game)
-          else if (!home && !loading) load(true)
+          if (content.rows.length) stage.confirm()
+          else if (!searchMode && !loading) load(true) // (rien n'est arrivé : on réessaie)
+          return true
+        case 'edit':
+        case 'zoom':
+          stage.toggle()
           return true
         case 'prevLibrary':
         case 'nextLibrary':
-          stepTab(action === 'nextLibrary' ? 1 : -1)
+          if (query) setQuery('')
+          else showTab(tabIndex + (action === 'nextLibrary' ? 1 : -1))
           return true
         case 'search':
-          if (!input) return true
+          if (!input || opening) return true
           input.focus({ preventScroll: true })
           // (à la manette : le clavier virtuel)
           if (key === undefined) openVirtualKeyboard(input)
           return true
         case 'back':
-          // (une recherche en cours : B l'efface ; sinon false, App.tsx ramène aux jeux)
-          if (!query) return false
-          setQuery('')
+          // (une recherche : B l'efface ; une ligne déployée : il la replie ; sinon false, App.tsx ramène aux jeux)
+          if (query) setQuery('')
+          else if (stage.isOpen) stage.close()
+          else return false
           return true
         case 'nextLetter':
         case 'prevLetter':
@@ -253,149 +334,116 @@ export default function ShopPage({ active, library, request, actionRef, onMessag
     }
   })
 
-  const hints = open
-    ? [
-        { pad: 'face-down' as const, keys: [t('Entrée'), 'clic'], label: t('Acheter ici') },
-        { pad: 'stick-right' as const, keys: ['molette'], label: t('Faire défiler') },
-        { pad: 'face-right' as const, keys: [t('Échap')], label: t('Retour au magasin') }
-      ]
-    : [
-        { pad: 'dpad' as const, keys: ['↑↓←→'], label: t('Parcourir') },
-        game && { pad: 'face-down' as const, keys: [t('Entrée'), 'clic'], label: t('Voir les prix') },
-        tabs.length > 1 && { pad: 'lb-rb' as const, keys: [t('Tab')], label: t('Catégories') },
-        { pad: 'stick-left-click' as const, keys: [t('Ctrl+F')], label: t('Rechercher') },
-        { pad: 'face-right' as const, keys: [t('Échap')], label: query ? t('Effacer la recherche') : t('Retour aux jeux') }
-      ]
-
-  /** Le texte au milieu quand il n'y a pas de rangée à montrer. */
-  const emptyText = (): string | null => {
-    if (rows.length > 0) return null
-    if (searchMode) return results ? t('Aucun jeu à vendre trouvé pour « {text} ».', { text }) : t('Recherche de « {text} »…', { text })
-    if (loading || !seen) return t('Ouverture du magasin…')
-    return t('Rien à afficher pour le moment (pas d’Internet, ou les magasins ne répondent pas).')
-  }
-  const empty = emptyText()
+  /** Ce qui est écrit quand il n'y a pas de jeu à montrer. */
+  const nothing =
+    content.rows.length > 0 || changing
+      ? null
+      : searchMode
+        ? t('Aucun jeu à vendre trouvé pour « {text} ».', { text: query.trim() })
+        : t('Rien à afficher pour le moment (pas d’Internet, ou les magasins ne répondent pas).')
+  // Le Magasin s'ouvre : les catégories arrivent avec les jeux, dévoilées comme eux
+  const isOpening = content === OPENING
+  const [wasOpening, setWasOpening] = useState(false)
+  useEffect(() => {
+    if (isOpening) return setWasOpening(true)
+    const timer = setTimeout(() => setWasOpening(false), 1100)
+    return () => clearTimeout(timer)
+  }, [isOpening])
 
   return (
     <section
       ref={pageRef}
-      className={`hub-page hub-page-shop${active ? ' is-active' : ''}${open ? ' has-sheet' : ''}`}
+      className={`hub-page hub-page-shop${active ? ' is-active' : ''}${open ? ' has-sheet' : sheet ? ' is-returning' : ''}${swapping ? ' is-swapping' : ''}${content.flat ? ' is-flat' : ''}${isOpening ? ' is-opening' : wasOpening ? ' was-opening' : ''}${padUi ? ' is-pad' : ''}`}
       aria-label={t('Magasin')}
       aria-hidden={!active}
+      aria-busy={content.empty || undefined}
     >
-      <ShopHero game={open?.card ?? game} />
+      {/* (un clic ne donne pas le focus à une carte : Entrée doit continuer d'agir sur la page) */}
+      <div
+        className="shp-stage"
+        ref={stageBoxRef}
+        onMouseDown={(event) => {
+          event.preventDefault()
+          searchRef.current?.blur()
+        }}
+      >
+        <ShopBig ref={backRef} game={view.feature} look={view.look} owned={owned} />
+        <ShopCardsLayer ref={cardsRef} rows={rows} owned={owned} />
+        <ShopNamesLayer ref={namesRef} rows={content.flat ? [] : content.rows} onToggle={toggle} />
+      </div>
+      <ShopSpotlight ref={spotRef} game={view.feature} owned={owned} atOnce={view.look === 'cut'} onOpen={() => stageRef.current?.confirm()} />
 
-      {/* Les rangées (elles restent dessous quand la fiche s'ouvre : on retrouve sa carte en revenant) */}
-      <div className="shp-list">
-        {game && current && (
-          <ShopSpotlight
-            game={game}
-            eyebrow={eyebrowOf(current)}
-            owned={owned(game)}
-            onOpen={() => shop.openGame(game)}
+      <div className="shp-bar" ref={barRef}>
+        <WordTabs className={`shp-tabs${tabIndex < 0 ? ' is-off' : ''}`} label={t('Catégories du magasin')} active={tabIndex} onPick={showTab} tabs={tabs} />
+        <label className={`shp-search${query ? ' is-used' : ''}`} ref={searchBoxRef}>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" strokeWidth="1.8" />
+            <path d="M16 16l4.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+          </svg>
+          <input
+            ref={searchRef}
+            type="search"
+            tabIndex={-1}
+            placeholder={t('Rechercher')}
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            // (Entrée : on quitte le champ, les flèches reviennent aux résultats)
+            onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.blur()}
+            aria-label={t('Rechercher un jeu à acheter')}
+            data-vk-label={t('Rechercher un jeu à acheter')}
+            spellCheck={false}
           />
-        )}
-
-        <div className="shp-bar">
-          <nav className="shp-tabs" aria-label={t('Catégories du magasin')}>
-            {tabs.length > 1 && <span className="shp-tabs-key">{padUi ? <PadGlyph name="lb" size={18} /> : <kbd>{t('Maj+Tab')}</kbd>}</span>}
-            {tabs.map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                tabIndex={-1}
-                className={`shp-tab${!searchMode && current?.tab === tab.id ? ' shp-tab-active' : ''}`}
-                onClick={() => {
-                  if (searchMode) setQuery('')
-                  setRow(tab.first)
-                }}
-              >
-                {tab.label}
-              </button>
-            ))}
-            {searchMode && <span className="shp-tab shp-tab-active">{t('Recherche')}</span>}
-            {tabs.length > 1 && <span className="shp-tabs-key">{padUi ? <PadGlyph name="rb" size={18} /> : <kbd>{t('Tab')}</kbd>}</span>}
-          </nav>
-          {/* (de quand datent les prix ; un clic les retélécharge) */}
-          {home && !searchMode && (
-            <button
-              type="button"
-              tabIndex={-1}
-              className="shp-refresh"
-              onClick={() => load(true)}
-              disabled={loading}
-              title={t('Retélécharger les prix')}
-            >
-              {loading ? t('Chargement…') : t('Prix mis à jour {timeAgo}', { timeAgo: timeAgo(home.fetchedAt) })}
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path
-                  d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4h-4"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            </button>
-          )}
-          <label className="shp-search">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" strokeWidth="2" />
-              <path d="M16 16l4.5 4.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-            </svg>
-            <input
-              ref={searchRef}
-              type="search"
-              tabIndex={-1}
-              placeholder={t('Rechercher un jeu à acheter…')}
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              // (Entrée : on quitte le champ, les flèches reviennent aux résultats)
-              onKeyDown={(event) => event.key === 'Enter' && !event.nativeEvent.isComposing && event.currentTarget.blur()}
-              aria-label={t('Rechercher un jeu à acheter')}
-              data-vk-label={t('Rechercher un jeu à acheter')}
-              spellCheck={false}
-            />
-            <span className="shp-search-key">{padUi ? <PadGlyph name="stick-left-click" size={18} /> : <kbd>{t('Ctrl+F')}</kbd>}</span>
-          </label>
-        </div>
-
-        <ShopRows
-          rows={rows}
-          row={at}
-          places={places}
-          owned={owned}
-          onPick={(rowIndex, colIndex) => rowIndex === at && choose(rowIndex, colIndex, false)}
-          onOpen={(rowIndex, colIndex) => {
-            // (clic dans la rangée du dessous : on y descend ; dans la rangée choisie : la fiche)
-            if (rowIndex !== at) return choose(rowIndex, colIndex)
-            choose(rowIndex, colIndex, false)
-            const picked = rows[rowIndex]?.games[colIndex]
-            if (picked) shop.openGame(picked)
-          }}
-          onStep={wheelRow}
-        />
-        {empty && <p className="hub-page-wait shp-wait">{empty}</p>}
+          <span className="shp-key">
+            <PadGlyph name="stick-left-click" />
+          </span>
+        </label>
       </div>
 
-      {/* La fiche du jeu ouvert, par-dessus */}
-      {open && (
-        <div className="shp-sheet" ref={sheetBoxRef}>
-          <ShopGameView
-            ref={sheetRef}
-            key={open.card.id}
-            card={open.card}
-            page={open.page}
-            failed={open.failed}
-            owned={owned({ name: open.page?.name ?? open.card.name, steamAppId: open.page?.steamAppId ?? open.card.steamAppId })}
-            onBuy={shop.buy}
-            onBack={shop.closeGame}
-          />
+      {nothing && (
+        <div className="hub-page-wait shp-wait">
+          <p>{nothing}</p>
+          {!searchMode && (
+            <button type="button" tabIndex={-1} className="shp-open" onClick={() => load(true)}>
+              {t('Réessayer')}
+            </button>
+          )}
         </div>
       )}
 
-      {active && <ControlHints hints={hints} />}
+      {/* La fiche du jeu ouvert, par-dessus */}
+      {sheet && (
+        <ShopSheet
+          ref={sheetRef}
+          key={sheet.card.id}
+          open={sheet}
+          leaving={!open}
+          source={source.current}
+          owned={owned({ name: sheet.page?.name ?? sheet.card.name, steamAppId: sheet.page?.steamAppId ?? sheet.card.steamAppId })}
+          onBuy={shop.buy}
+          onBack={shop.closeGame}
+          onLeft={() => setLastSheet(null)}
+          scrollRef={sheetBoxRef}
+        />
+      )}
+
+      {/* (à la souris et au clavier, rien n'est écrit : on clique sur ce qu'on voit) */}
+      {active && padUi && (
+        <ControlHints
+          hints={
+            open
+              ? [
+                  { pad: 'face-down', label: t('Acheter ici') },
+                  { pad: 'stick-right', label: t('Faire défiler') },
+                  { pad: 'face-right', label: t('Retour au magasin') }
+                ]
+              : [
+                  { pad: 'dpad', label: t('Parcourir') },
+                  content.rows.length > 0 && !content.empty && { pad: 'face-down', label: t('Voir les prix') },
+                  { pad: 'face-right', label: query ? t('Effacer la recherche') : view.open ? t('Replier') : t('Retour aux jeux') }
+                ]
+          }
+        />
+      )}
     </section>
   )
 }

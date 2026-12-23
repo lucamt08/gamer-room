@@ -1,6 +1,7 @@
 // Le MAGASIN : trouver un jeu à acheter, voir sa fiche, et choisir où l'acheter (le launcher, ou un site de clés).
 // Ce fichier rassemble les morceaux pour l'interface (components/ShopPanel.tsx) :
-//  - getShopHome : les onglets (meilleurs prix du moment, clés en promo, promos, populaires, à venir, gratuits) ;
+//  - getShopHome : les onglets (meilleurs prix du moment, clés en promo, promos, populaires, à venir, gratuits, genres) ;
+//    la SUITE de leurs listes (« Tout voir ») est dans shopMore.ts ;
 //  - searchShop  : la recherche d'un jeu (Steam, puis GOG pour les jeux qui n'y sont pas) ;
 //  - getShopPage : la fiche d'un jeu (infos de Steam, sinon de GOG) et TOUTES ses offres, la moins chère d'abord ;
 //  - buyShopOffer : ouvre l'offre choisie, TOUJOURS dans le panneau des fenêtres (jamais par-dessus Gamer Room) :
@@ -27,6 +28,7 @@ import { bestDeals, cheapSharkDeals, localOffers } from './cheapShark'
 import { instantGamingDeals, instantGamingOffers } from './instantGaming'
 import { dlCompareKeyDeals, dlCompareOffers, shopKey } from './dlCompare'
 import { appLanguage, onLanguageChange } from '../appLanguage'
+import { forgetReserves, genreSections, listStart, prepareMore } from './shopMore'
 
 const HOME_KEEP_FOR = 15 * 60_000 // 15 min (comme le menu Nouveautés)
 const PAGE_KEEP_FOR = 60 * 60_000 // 1 h
@@ -53,19 +55,29 @@ onLanguageChange(() => {
   pendingHome = null
   searches.clear()
   pages.clear()
+  forgetReserves()
 })
 
 async function downloadHome(): Promise<ShopHome> {
-  const [news, best, keyDeals, keys, gog, top] = await Promise.all([
+  const [news, best, keyDeals, keys, gog, top, soon, genres] = await Promise.all([
     getNews().catch(() => null),
     safe(bestDeals()),
     safe(dlCompareKeyDeals()),
     safe(instantGamingDeals()),
     safe(gogDeals()),
-    safe(steamTopSellers())
+    safe(steamTopSellers()),
+    safe(listStart('soon')),
+    safe(genreSections())
+  ])
+  // (la recherche du site de Steam refuse parfois de répondre : la liste vient alors de la même source que sa suite)
+  const orStart = async (id: string, games: ShopGame[]): Promise<ShopGame[]> => (games.length ? games : safe(listStart(id)))
+  const [deals, sellers, recent] = await Promise.all([
+    orStart('steam-deals', (news?.steamDeals ?? []).map(steamCard)),
+    orStart('top', top),
+    orStart('new', (news?.newReleases ?? []).map(steamCard))
   ])
   const epicFree: ShopGame[] = (news?.epicFree ?? []).map((game) => ({ ...game, store: 'Epic Games' }))
-  const tab = (id: string, label: string, sections: ShopSection[]) => ({ id, label, sections })
+  const tab = (id: string, label: string, sections: ShopSection[]) => ({ id, label, sections: sections.map(prepareMore) })
   return {
     tabs: [
       tab('best', t('Meilleurs prix'), [
@@ -96,15 +108,16 @@ async function downloadHome(): Promise<ShopHome> {
         }
       ]),
       tab('deals', t('Promos'), [
-        { id: 'steam-deals', label: t('Promos Steam'), games: (news?.steamDeals ?? []).map(steamCard) },
+        { id: 'steam-deals', label: t('Promos Steam'), games: deals },
         { id: 'gog-deals', label: t('Promos GOG'), games: gog }
       ]),
       tab('popular', t('Populaires'), [
-        { id: 'top', label: t('Meilleures ventes sur Steam'), games: top },
-        { id: 'new', label: t('Sorties récentes populaires'), games: (news?.newReleases ?? []).map(steamCard) }
+        { id: 'top', label: t('Meilleures ventes sur Steam'), games: sellers },
+        { id: 'new', label: t('Sorties récentes populaires'), games: recent }
       ]),
-      tab('soon', t('À venir'), [{ id: 'soon', label: t('Les jeux les plus attendus'), games: (news?.comingSoon ?? []).map(steamCard) }]),
-      tab('free', t('Gratuits'), [{ id: 'free', label: t('Offerts sur Epic Games'), games: epicFree }])
+      tab('soon', t('À venir'), [{ id: 'soon', label: t('Les jeux les plus attendus'), games: soon.length ? soon : (news?.comingSoon ?? []).map(steamCard) }]),
+      tab('free', t('Gratuits'), [{ id: 'free', label: t('Offerts sur Epic Games'), games: epicFree }]),
+      tab('genres', t('Genres'), genres)
     ],
     fetchedAt: Date.now()
   }

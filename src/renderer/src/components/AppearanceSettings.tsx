@@ -4,16 +4,16 @@
 //  - DA principale : ses « versions au choix » (forme des fenêtres, allure du menu en jeu : theme/da-classic.css) ;
 //  - le FOND de la DA choisie (chaque DA a ses propres fonds ; pour la DA d'origine, son fond animé : lampe à lave,
 //    ondes… et son mouvement) ;
-//  - la palette de couleurs ;
+//  - les couleurs : celle des boutons, et celle du fond animé (ColorChoice.tsx) ;
 //  - interrupteur : ambiance sonore (DA Cinéma).
 // Tout s'applique tout de suite, pour le voir en vrai, et s'enregistre tout seul. Seul le style du hub attend la
 // fermeture des Paramètres : le hub se recharge alors pour passer à l'autre DA (SettingsPanel.tsx).
 import type { Settings } from '@shared/types'
 import { locale, t } from '@shared/i18n'
-import { PALETTES } from '@shared/palettes'
-import { applyPalette } from '../theme/theme'
+import { backgroundColorName, buttonColorName } from '@shared/palettes'
 import { BACKGROUND_STYLES } from '../lava/backgroundStyles'
 import { BackdropPage, CarouselPage, backdropLabel, carouselSummary } from './CarouselSettings'
+import ColorChoice from './ColorChoice'
 import { ChoiceList, type Choice, type SettingsContext, type SettingsItem } from './settingsItems'
 
 const MOTIONS: { id: Settings['backgroundMotion']; label: string; hint: string }[] = [
@@ -73,7 +73,7 @@ interface BackgroundChoice {
 
 /**
  * Les fonds de chaque DA de test : le réglage où le choix est rangé, et les choix. Leur petit aperçu est dessiné
- * en CSS (theme/da-windows.css, classes « look-preview-<DA>-<fond> ») avec les couleurs de la palette.
+ * en CSS (theme/da-windows.css, classes « look-preview-<DA>-<fond> ») avec les couleurs choisies.
  * Pour ajouter un fond : une ligne ici, sa valeur dans shared/types.ts, son aperçu et son style (classe « bg-<id> »
  * posée sur <html> par theme/look.ts).
  */
@@ -93,7 +93,7 @@ const BACKGROUNDS: Partial<
     key: 'consoleBackground',
     get title() { return t('Fond de la « Nouvelle DA »') },
     choices: [
-      { id: 'gradient', get label() { return t('Dégradé') }, get hint() { return t('Sombre, éclairé dans les coins par les deux couleurs de la palette.') } },
+      { id: 'gradient', get label() { return t('Dégradé') }, get hint() { return t('Sombre, éclairé dans les coins par la couleur des boutons.') } },
       { id: 'dark', get label() { return t('Sombre') }, get hint() { return t('Presque noir, sans couleur : seule la grande image du jeu ressort.') } }
     ]
   },
@@ -110,10 +110,10 @@ const BACKGROUNDS: Partial<
     key: 'popBackground',
     get title() { return t('Fond de « Pop »') },
     choices: [
-      { id: 'dark', get label() { return t('Sombre') }, get hint() { return t('Un fond uni et sombre, teinté par la palette.') } },
+      { id: 'dark', get label() { return t('Sombre') }, get hint() { return t('Un fond uni et sombre, à peine teinté.') } },
       { id: 'light', get label() { return t('Blanc') }, get hint() { return t('Un fond blanc, avec les textes en foncé.') } },
-      { id: 'color', get label() { return t('Couleur') }, get hint() { return t('Un fond uni de la couleur de la palette.') } },
-      { id: 'gradient', get label() { return t('Dégradé') }, get hint() { return t('Un dégradé entre les deux couleurs de la palette.') } }
+      { id: 'color', get label() { return t('Couleur') }, get hint() { return t('Un fond uni, de la couleur des boutons.') } },
+      { id: 'gradient', get label() { return t('Dégradé') }, get hint() { return t('La couleur des boutons, en dégradé.') } }
     ]
   }
 }
@@ -121,7 +121,7 @@ const BACKGROUNDS: Partial<
 /** Les lignes de la rubrique Apparence. */
 export function appearanceItems(ctx: SettingsContext): SettingsItem[] {
   const { settings, update } = ctx
-  const { palette, homeStyle } = settings
+  const { homeStyle } = settings
   const motion = settings.backgroundMotion
   const backgrounds = BACKGROUNDS[homeStyle]
   const background = backgrounds ? settings[backgrounds.key] : ''
@@ -203,7 +203,7 @@ export function appearanceItems(ctx: SettingsContext): SettingsItem[] {
           </div>
           <p className="hint">
             {choice?.hint}
-            {classic && ` ${t('Ses couleurs : celles du jeu choisi.')}`}
+            {classic && ` ${t('Ses couleurs se choisissent dans « Couleurs ».')}`}
             {classic &&
               settings.hubBackdrop !== 'motion' &&
               ` ${t('Avec une image du jeu derrière le carrousel, ce fond se voit surtout au lancement d’un jeu.')}`}
@@ -225,41 +225,14 @@ export function appearanceItems(ctx: SettingsContext): SettingsItem[] {
     })
   }
 
+  // Les couleurs : les boutons d'un côté, le fond animé de l'autre
+  const buttons = buttonColorName(settings.buttonColor)
   items.push({
     kind: 'page',
-    id: 'palette',
-    label: t('Palette'),
-    value: PALETTES.find((p) => p.id === palette)?.name,
-    render: () => (
-      <>
-        <div className="palette-list" role="radiogroup" aria-label={t('Palette')}>
-          {PALETTES.map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              role="radio"
-              aria-checked={palette === p.id}
-              className={`palette-card${palette === p.id ? ' palette-card-active' : ''}`}
-              onClick={() => {
-                applyPalette(p.id)
-                update({ palette: p.id })
-              }}
-            >
-              <span className="palette-swatches" style={{ background: p.background }}>
-                {p.lava.map((color) => (
-                  <span key={color} style={{ background: color }} />
-                ))}
-              </span>
-              {p.name}
-            </button>
-          ))}
-        </div>
-        <p className="hint">
-          {t('Les couleurs des boutons, des fenêtres et des lumières.')}
-          {classic && ` ${t('Le fond animé, lui, prend les couleurs du jeu choisi (celles de la palette quand il n’y a pas de jeu).')}`}
-        </p>
-      </>
-    )
+    id: 'colors',
+    label: t('Couleurs'),
+    value: classic ? `${buttons} · ${backgroundColorName(settings.backgroundColor)}` : buttons,
+    render: () => <ColorChoice settings={settings} onChange={update} />
   })
 
   if (homeStyle === 'cinema') {

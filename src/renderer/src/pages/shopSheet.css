@@ -1,0 +1,266 @@
+/* La fiche d'un jeu dans la page Magasin (ShopSheet.tsx) : une grande image fondue dans la page, en haut à droite ; à
+   gauche le nom, le meilleur prix et UN mot à presser, puis les autres magasins ; à droite le jeu. Rien n'est dans une
+   boîte. L'image vient de la carte et y retourne (shopFlight.ts) ; elle a le même masque que la grande case (.shp-fading,
+   shopPage.css). Mêmes couleurs, mêmes tailles de texte que la page. */
+.shp-sheet {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+}
+.shps-picture {
+  --shp-net: 0;
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: min(57vw, 104vh);
+  aspect-ratio: 2.1;
+  overflow: hidden;
+  pointer-events: none;
+  /* (on descend dans la fiche : elle s'efface, le texte passe à sa place) */
+  opacity: calc(1 - var(--shp-scrolled, 0));
+}
+.shps-scroll {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  /* (large en haut : en revenant sur « Acheter chez… », la fiche est de nouveau tout en haut) */
+  scroll-padding-block: 40vh 10vh;
+  /* (en défilant, elle s'efface sous la barre du haut, et tout en bas) */
+  mask-image: linear-gradient(to bottom, transparent 7vh, #000 11vh, #000 92vh, transparent 99.6vh);
+}
+.shps-scroll::-webkit-scrollbar {
+  display: none;
+}
+.shps {
+  display: grid;
+  grid-template-columns: min(41vw, 82vh) min(36vw, 74vh);
+  justify-content: space-between;
+  align-items: start;
+  padding: 12.4vh var(--shp-pad) 10vh;
+}
+.shps-right {
+  padding-top: 43.6vh;
+}
+
+/* Le texte arrive quand l'image est presque posée, un morceau après l'autre ; au retour il part d'abord, vite */
+:is(.shps-left, .shps-buy, .shps-offers, .shps-right) > * {
+  animation: shps-in 0.6s var(--ease-soft) backwards;
+}
+.shps-left > * {
+  animation-delay: 0.33s;
+}
+:is(.shps-left, .shps-buy) > :is(.shps-buy, .shps-offers) {
+  animation: none;
+}
+.shps-left > :nth-child(2) {
+  animation-delay: 0.37s;
+}
+.shps-left > :nth-child(3) {
+  animation-delay: 0.41s;
+}
+.shps-buy > * {
+  animation-delay: 0.45s;
+}
+/* (ce qui vient d'Internet : ShopSheet.tsx dit combien il reste à attendre ; s'il a fallu l'attendre, c'est la lumière du
+   chargement qui le dévoile, ShopVeil.tsx) */
+:is(.shps-offers, .shps-right) > * {
+  animation-delay: var(--shps-wait, 0s);
+}
+.shps-offers > :nth-child(n + 3) {
+  animation-delay: calc(var(--shps-wait, 0s) + 0.06s);
+}
+.shp-veil:is(.is-waiting, .is-by-light.is-there) > * {
+  animation: none;
+}
+@keyframes shps-in {
+  from {
+    opacity: 0;
+    translate: 0 1.4vh;
+  }
+}
+/* (au retour, l'image passe derrière le titre et les onglets, qui reviennent) */
+.shp-sheet.is-leaving {
+  z-index: 1;
+  pointer-events: none;
+}
+.shps-scroll {
+  transition: opacity 0.14s ease-out;
+}
+.is-leaving .shps-scroll {
+  opacity: 0;
+}
+
+/* « ‹ Magasin » : à la souris seulement (à la manette, la légende montre le bouton) */
+.shps-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  margin: 0 0 5.4vh -0.3em;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: clamp(13px, 1.7vh, 28px);
+  text-shadow: var(--action-shadow);
+  cursor: pointer;
+  transition: color 0.2s;
+}
+.shps-back:is(:hover, :focus-visible) {
+  color: var(--text);
+}
+.shps-back svg {
+  width: 1.2em;
+  height: 1.2em;
+}
+.is-pad .shps-back {
+  visibility: hidden;
+}
+.shps .shp-title {
+  font-size: clamp(26px, 5.2vh, 84px);
+}
+.shps-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2em 1.5em;
+  min-height: 1.5em;
+  margin: 1.3vh 0 0;
+  font-size: clamp(13px, 1.65vh, 27px);
+  color: var(--muted);
+}
+.shps-facts > .shp-bars {
+  width: 100%;
+}
+.shps-facts > span {
+  animation: shps-in 0.5s var(--ease-soft) var(--shps-wait, 0s) backwards;
+}
+
+/* --- L'achat --- */
+.shps-buy {
+  width: 100%;
+  margin-top: 4.4vh;
+}
+.shps-buy .shp-price {
+  margin-top: 0;
+  font-size: clamp(14px, 1.8vh, 30px);
+}
+.shps-buy .shp-price-now {
+  font-size: clamp(26px, 4.6vh, 74px);
+}
+.hub-page-shop .shps-best {
+  margin-top: 2.4vh;
+  font-size: clamp(17px, 2.45vh, 42px);
+}
+.shps-note {
+  margin: 1.3vh 0 0;
+  font-size: clamp(12px, 1.5vh, 25px);
+  color: var(--muted);
+}
+.shps-elsewhere {
+  margin: 3.6vh 0 0.4vh;
+  font-size: clamp(12px, 1.5vh, 25px);
+  font-weight: 400;
+  color: var(--muted);
+}
+/* Un autre magasin : une ligne. Choisie, elle s'éclaire sur place et prend le trait ; « Acheter chez… » lui laisse le
+   sien (il n'y en a jamais deux). */
+.shps-offer {
+  position: relative;
+  display: grid;
+  grid-template-columns: 11.5em minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 1em;
+  width: 100%;
+  margin: 0;
+  padding: 0.95vh 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: color-mix(in srgb, var(--text) 76%, transparent);
+  font: inherit;
+  font-size: clamp(13px, 1.75vh, 29px);
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+  transition: color 0.2s var(--ease-soft);
+}
+.shps-offer > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.shps-kind {
+  font-size: 0.86em;
+  color: var(--muted);
+}
+.shps-offer b {
+  font-weight: 450;
+  font-variant-numeric: tabular-nums;
+}
+.shps-offer::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: clamp(2px, 0.2vh, 4px);
+  border-radius: 99px;
+  background: var(--accent);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  transition: transform 0.42s var(--ease-soft);
+}
+.shps-offer:focus {
+  color: var(--text);
+}
+.shps-offer:focus::after {
+  transform: none;
+}
+html.da-classic .shps-buy:has(.shps-offer:focus) .shps-best::after {
+  transform: scaleX(0);
+}
+
+/* --- Le jeu --- */
+.shps-text {
+  margin: 0;
+  font-size: clamp(14px, 1.85vh, 31px);
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+.shps-shots {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1vh;
+  margin-top: 2.6vh;
+}
+.shps-shot {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--shp-radius);
+  background: rgba(var(--glass-rgb), 0.6);
+}
+.shps-shot img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.shps-small {
+  margin: 2.4vh 0 0;
+  font-size: clamp(12px, 1.45vh, 24px);
+  line-height: 1.5;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shp-sheet *,
+  .shp-sheet *::after {
+    animation-duration: 0.01s !important;
+    animation-delay: 0s !important;
+    transition-duration: 0.01s !important;
+  }
+}

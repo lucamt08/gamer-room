@@ -58,7 +58,7 @@ Cet accueil est la **nouvelle DA, en test** : on l'allume dans **Paramètres →
    Chaque appui sur un bouton passe au choix suivant : pas de liste déroulante à ouvrir à la manette.
 6. **En haut à droite**, une pastille de verre : rechercher, son, plein écran, et l'heure. À la manette, « haut »
    depuis la rangée de jeux y monte (un anneau clair entoure le bouton choisi).
-7. **Le fond** : un dégradé sombre éclairé dans les coins par les deux couleurs de la palette, ou un fond presque
+7. **Le fond** : un dégradé sombre éclairé dans les coins par la couleur des boutons (du bleu avec « Normal »), ou un fond presque
    noir (« Sombre »), au choix dans Paramètres → Apparence. Pas de lampe à lave dans cette DA : rien ne bouge autour
    de la grande image du jeu, ni sur l'écran de chargement (voir
    [Lancer un jeu, le quitter, revenir](./da-cinema-et-pop.md#lancer-un-jeu-le-quitter-revenir)).
@@ -83,7 +83,7 @@ Cet accueil est la **nouvelle DA, en test** : on l'allume dans **Paramètres →
 | Rangée | ↓, LB, RB | ↓, Tab | Descendre aux sections |
 | Rangée | ↑ | ↑ | Monter sur la pastille du haut (rechercher, son, plein écran) |
 | Pastille du haut | ← → puis A | ← → puis Entrée | Choisir un bouton et l'utiliser (↓ ou B : redescendre) |
-| Sections | LB / RB | Maj+Tab / Tab | Section précédente / suivante |
+| Sections | LB / RB (icônes montrées à la manette seulement) | Maj+Tab / Tab | Section précédente / suivante |
 | Sections | ← → puis A | ← → puis Entrée | Choisir et ouvrir une tuile |
 | Sections | ↑ ou B | ↑ ou Échap | Remonter à la rangée |
 | Partout | L3 | Ctrl+F | Rechercher un jeu |

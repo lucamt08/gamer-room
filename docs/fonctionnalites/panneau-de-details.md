@@ -110,7 +110,7 @@ y retourne. Comment :
 
 1. **Dans la même image**, la boîte est cachée sur l'étagère (`ShelfScene.setHandoffHidden`) et sa **photo**
    exacte apparaît à sa place (`snapshotSelected` : l'étagère se redessine avec cette boîte seule, la recopie, puis
-   se redessine normalement, sans que rien ne se voie). La photo garde la lueur, l'ombre et la lumière de la lave ;
+   se redessine normalement, sans que rien ne se voie). La photo garde la lueur et l'ombre de la carte ;
    [handoffMeasure.ts](../../src/renderer/src/shelf3d/handoffMeasure.ts) lui applique ce qui coupe ou estompe
    l'étagère à l'écran (sa découpe, le fondu de ses bords, le hub assombri ou rapetissé).
 2. **Sous la photo**, une copie de la jaquette de la fiche, déformée pour avoir **exactement la perspective de la
@@ -122,8 +122,8 @@ y retourne. Comment :
    que la copie, qui s'aplatit), l'ombre de la jaquette arrive en route. À l'arrivée, la vraie jaquette apparaît et
    la copie s'en va, dans la même image. La vraie jaquette n'a alors pas d'animation d'arrivée (classe `is-handed`).
 4. **Fermeture** : le même chemin à l'envers, depuis la jaquette de la copie de la fiche (`morph.ts`). La photo de
-   la boîte est reprise **à chaque image** (`setLiveSnapshot`) : la boîte flotte et sa lumière bouge. La lueur de
-   la lave se rallume derrière la boîte pendant que la jaquette approche. À l'arrivée, la boîte réapparaît dans la
+   la boîte est reprise **à chaque image** (`setLiveSnapshot`) : la boîte flotte, la photo la suit, avec
+   sa lueur. À l'arrivée, la boîte réapparaît dans la
    même image que la photo s'en va (son éclat attend son passage suivant, le reflet de la souris revient en fondu).
 
 Changement d'avis en plein vol (B juste après View) : le ressort repart de là où il en est, avec sa vitesse. Pas de

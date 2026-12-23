@@ -1,0 +1,241 @@
+/* ==========================================================================
+   QUELLE COULEUR VA OÙ. Un bouton n'a pas « sa » couleur : il a un RÔLE, et c'est le rôle qui a une couleur
+   (shared/palettes.ts). Avec « Normal », chaque rôle a la sienne ; avec une teinte, tous les rôles ont la même.
+
+   Tous les autres styles lisent --accent (et --accent-rgb, --accent-2) sans savoir de quel rôle il s'agit. Ici, on
+   change seulement la valeur de --accent, endroit par endroit : rien d'autre à modifier ailleurs.
+    - par défaut, partout : « nav », se repérer (onglets, rubriques, ce qui est choisi, cadre d'une carte) ;
+    - act    : jouer, installer, le bouton principal, « Prêt à jouer » ;
+    - on     : ce qui est allumé (interrupteurs, curseurs, coches) ;
+    - price  : prix, promos, « gratuit » ;
+    - note   : étoiles, trophées, « du nouveau » ;
+    - heart  : j'aime ;
+    - social : amis, partie vocale, invitations.
+   Un nouvel élément coloré : l'ajouter à la liste de son rôle (rien à faire s'il sert à se repérer).
+
+   Chargé en dernier (main.tsx). `.media-tinted` : le lecteur de musique prend les couleurs de la pochette, on ne les
+   lui reprend pas.
+   ========================================================================== */
+
+:root {
+  /* Posé SUR une couleur (promo, compteur, initiale…) : toujours foncé, jamais blanc. Toutes les couleurs des boutons
+     sont claires. */
+  --on-accent: #0c0b0e;
+  /* « En ligne » : le même vert que « Normal » */
+  --success: #84cf95;
+}
+
+/* ---------- DA « Pop » : un menu tout en couleur ----------
+   Le blanc de « Normal » y serait terne (et invisible sur le fond blanc) : ce qui est choisi prend la couleur du fond de
+   cette DA (--wash : du bleu avec « Normal », sinon la teinte). Sur le fond blanc, sa version plus profonde. */
+html.da-pop:not(.bg-color, .bg-gradient) body {
+  --accent: var(--wash);
+  --accent-rgb: var(--wash-rgb);
+  --accent-2: var(--wash-2);
+  --accent-2-rgb: var(--wash-2-rgb);
+}
+html.da-pop.bg-light .pop {
+  --accent: var(--wash-2);
+  --accent-rgb: var(--wash-2-rgb);
+  --accent-2: var(--wash);
+  --accent-2-rgb: var(--wash-rgb);
+}
+
+/* ---------- Jouer, installer, le bouton principal ---------- */
+.action-row,
+.play-btn,
+.btn-primary,
+.gd-watch,
+.launch-stage-ready,
+.game-facts > .is-live,
+.game-card-play-main,
+.game-card-play-more,
+.cinema-play,
+.cover-card-state,
+.cinema-thumb-state,
+.pop-tile-state,
+.shop-owned,
+.shop-owned-inline,
+.shp-owned,
+.shp-open,
+.fr-btn,
+.fr-card-icon.is-main,
+.fr-store-action,
+.ck-btn-main,
+.ck-btn-soft,
+.party-pill.primary,
+.party-pill.primary:focus,
+.update-banner,
+.loading-bar-fill,
+.da-loading-bar-fill {
+  --accent: var(--c-act);
+  --accent-rgb: var(--c-act-rgb);
+  --accent-2: var(--c-act-2);
+  --accent-2-rgb: var(--c-act-2-rgb);
+}
+
+/* L'animation d'ouverture (intro/) : ses deux petites manettes, une couleur chacune (sinon tout y serait gris avec
+   « Normal ») ; la lueur du titre, elle, reste blanche. */
+.intro-pad {
+  --accent: var(--c-act);
+  --accent-rgb: var(--c-act-rgb);
+  --accent-2: var(--c-price);
+  --accent-2-rgb: var(--c-price-rgb);
+}
+
+/* ---------- Allumé : interrupteurs, curseurs, coches ---------- */
+input:is([type='range'], [type='checkbox']):not(.media-tinted *),
+.slider-value,
+.settings-switch-track,
+.gd-switch-track,
+.fr-filter-switch,
+.choice-dot,
+.audio-choice-mark,
+.audio-volume-value,
+.band-check,
+.fr-success,
+.fr-scan.is-done,
+.fr-game-check,
+.fr-rail-step.is-done .fr-rail-dot,
+.ck-tick {
+  --accent: var(--c-on);
+  --accent-rgb: var(--c-on-rgb);
+  --accent-2: var(--c-on-2);
+  --accent-2-rgb: var(--c-on-2-rgb);
+}
+/* Le rond d'un interrupteur allumé : clair, sauf sur un interrupteur blanc (theme.ts) */
+.settings-switch.is-on .settings-switch-track span,
+.gd-switch.on .gd-switch-knob {
+  background: var(--on-knob);
+}
+
+/* ---------- Prix, promos ---------- */
+.news-badge,
+.shp-cut,
+.shop-best,
+.shop-best-label,
+.shop-offer-tag,
+.shop-offer-best:not(:hover, :focus-visible, :focus),
+.shop-offer-best .shop-offer-amount {
+  --accent: var(--c-price);
+  --accent-rgb: var(--c-price-rgb);
+  --accent-2: var(--c-price-2);
+  --accent-2-rgb: var(--c-price-2-rgb);
+}
+
+/* ---------- Notes, trophées, du nouveau ---------- */
+.ck-stars,
+.ck-pick,
+.ck-stamp,
+.ck-notif.is-new .ck-txt,
+.ck-story.is-new .ck-ring,
+.gd-trophy,
+.gd-progress,
+.gd-ach,
+.gd-reviews,
+.radio-fav-on,
+.page-tab-dot,
+.floor-badge {
+  --accent: var(--c-note);
+  --accent-rgb: var(--c-note-rgb);
+  --accent-2: var(--c-note-2);
+  --accent-2-rgb: var(--c-note-2-rgb);
+}
+
+/* ---------- J'aime ----------
+   (les cœurs du Carnet lisent --accent-2 : la même couleur, pas la plus profonde) */
+.ck-heart,
+.ck-heart-btn,
+.ck-burst,
+.ck-act.is-liked,
+.ck-act.is-static {
+  --accent: var(--c-heart);
+  --accent-rgb: var(--c-heart-rgb);
+  --accent-2: var(--c-heart);
+  --accent-2-rgb: var(--c-heart-rgb);
+}
+
+/* ---------- Amis, partie vocale, invitations ----------
+   (la ligne choisie, elle, reste « se repérer » : c'est l'endroit où l'on est, pas une personne) */
+.party-avatar,
+.party-icon,
+.party-badge,
+.party-invite,
+.party-digit,
+.party-code-card,
+.party-notice,
+.party-toast,
+.voice-badge,
+.game-overlay-icon.live,
+.band-dot,
+.band-badge,
+.ck-face,
+.ck-rail-count,
+.ck-reco-friend .ck-reco-face,
+.ck-public-card,
+.ck-public-badge,
+.fr-profile-avatar,
+.fr-profile-badge,
+.fr-ready-avatar,
+.account-avatar-icon {
+  --accent: var(--c-social);
+  --accent-rgb: var(--c-social-rgb);
+  --accent-2: var(--c-social-2);
+  --accent-2-rgb: var(--c-social-2-rgb);
+}
+
+/* Les petits compteurs (« 2 en ligne », « 3 nouveaux ») : une couleur unie, pas un dégradé */
+.band-dot,
+.band-badge {
+  --accent-2: var(--c-social);
+}
+.floor-badge {
+  --accent-2: var(--c-note);
+}
+
+/* ---------- Texte et dessins posés SUR une couleur ---------- */
+.band-badge,
+.floor-badge,
+.cover-card-state,
+.cinema-thumb-state,
+html:not(.bg-color, .bg-gradient) .pop-tile-state,
+.grid-letter-current,
+.gd-timeline-play,
+.party-row:focus:not(.danger) .party-icon,
+.party-toast-icon,
+.party-avatar,
+.music-art-empty,
+html:not(.da-classic) :is(.btn-primary, .party-pill.primary),
+html:not(.da-classic) .play-btn:is(:hover, :focus-visible) .play-btn-icon,
+html:not(.da-classic) .gd-watch-icon,
+html:not(.da-classic) .game-overlay-item.selected:not(.danger) .game-overlay-icon,
+html.da-classic.dav-ov-rail .game-overlay-panel:not(.with-party) .game-overlay-item.selected:not(.danger) .game-overlay-icon,
+html.da-classic .party-pill.primary,
+html.da-pop :is(.tab-active, .tab-active:hover, .settings-nav-item.is-current, .quick-menu-item.pad-focus, .music-play, .cm-row-pressed),
+html.da-pop .vkb-key-active,
+html.da-pop .party-toast-icon,
+html.da-pop:not(.bg-color, .bg-gradient) .pop-dock-btn,
+html.da-pop .ck-stage :is(.ck-chip.is-on, .ck-react-pick.is-on, .ck-react-chip.is-mine) {
+  color: var(--on-accent);
+}
+/* Le rond d'une personne : sa propre part de la couleur des amis, jamais le verre sombre */
+.ck-face:not(.is-art) {
+  background: color-mix(in srgb, var(--accent) var(--face-mix, 50%), var(--accent-2));
+  color: var(--on-accent);
+}
+
+/* ---------- Petits aperçus des fonds (Paramètres → Apparence) ----------
+   Ils montrent un FOND : ses couleurs à lui, pas celles des boutons. */
+.look-preview,
+.backdrop-preview {
+  --accent: var(--lava-3);
+  --accent-rgb: var(--lava-3-rgb);
+  --accent-2: var(--lava-2);
+  --accent-2-rgb: var(--lava-2-rgb);
+}
+:is([class*='look-preview-console'], [class*='look-preview-cinema'], [class*='look-preview-pop']) {
+  --accent: var(--wash);
+  --accent-rgb: var(--wash-rgb);
+  --accent-2: var(--wash-2);
+  --accent-2-rgb: var(--wash-2-rgb);
+}

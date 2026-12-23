@@ -3,7 +3,7 @@
 // Elles reprennent l'allure des cartes du menu Nouveautés (classes news-card…), pour que toutes les DA les habillent
 // pareil.
 import type { ShopGame, ShopOffer } from '@shared/types'
-import { formatPercent, t } from '@shared/i18n'
+import { formatPercent, language, t } from '@shared/i18n'
 import { shortDate } from './NewsCards'
 
 /**
@@ -89,6 +89,15 @@ export function ShopCard({ game, owned, onOpen }: CardProps) {
 export function offerKind(offer: ShopOffer): string {
   if (offer.kind === 'launcher') return offer.activatesOn ? t('Magasin {activatesOn}', { activatesOn: offer.activatesOn }) : t('Magasin officiel')
   return offer.activatesOn ? t('Clé {activatesOn}', { activatesOn: offer.activatesOn }) : t('Clé à activer')
+}
+
+/**
+ * « Clé Steam » → « clé Steam » : seule la première lettre passe en minuscule (le nom du launcher garde la sienne).
+ * Seulement là où la langue commence par « clé » ou « magasin », pas par un nom propre (« Steam Key ») ni en allemand
+ * (tous les noms y ont une majuscule).
+ */
+export function lowerFirst(text: string): string {
+  return ['fr', 'es', 'it', 'pt', 'pl', 'ru'].includes(language()) ? text.charAt(0).toLowerCase() + text.slice(1) : text
 }
 
 /** Sous le prix : le code promo à taper et « frais compris » (sites de clés suivis par DLCompare). */

@@ -3,7 +3,7 @@
 import { useEffect, useState, type ReactElement } from 'react'
 import type { AccountStatus, SocialState } from '@shared/types'
 import { t, tn } from '@shared/i18n'
-import { paletteById } from '@shared/palettes'
+import { backgroundColorName, buttonColorName } from '@shared/palettes'
 import { BACKGROUND_STYLES } from '../lava/backgroundStyles'
 import type { StepProps } from './FirstRun'
 
@@ -24,7 +24,7 @@ export default function ReadyScreen({ settings, save, finish }: StepProps & { fi
   const chips = [
     gameCount === null ? '' : gameCount === 0 ? t('Pas encore de jeu') : tn(gameCount, '{n} jeu', '{n} jeux'),
     account?.state === 'signed-in' ? t('Compte Gamer Room') : t('Sans compte (pour l’instant)'),
-    `${paletteById(settings.palette).name} · ${background}`,
+    `${buttonColorName(settings.buttonColor)} · ${background} · ${backgroundColorName(settings.backgroundColor)}`,
     friends === 0 ? t('Pas encore d’ami') : tn(friends, '{n} ami', '{n} amis')
   ]
   const on = settings.trackOutsideApp

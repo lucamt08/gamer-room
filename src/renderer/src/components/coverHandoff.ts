@@ -6,7 +6,7 @@
 //
 // Comment (comme les transitions d'Apple, où ce qu'on a choisi devient l'écran suivant) :
 //  - Ouverture : dans la MÊME image, la boîte de l'étagère est cachée (ShelfScene.setHandoffHidden) et sa PHOTO
-//    exacte prend sa place (lueur, ombre et lumière de la lave comprises : une photo du canvas, pas la jaquette
+//    exacte prend sa place (sa lueur et son ombre comprises : une photo du canvas, pas la jaquette
 //    toute nue). Juste dessous, une copie de la jaquette de la fiche, déformée pour avoir EXACTEMENT la perspective
 //    de la boîte (quadWarp.ts) : les deux images sont l'une sur l'autre au trait près. La photo s'efface en
 //    s'envolant (il ne reste que la copie), et la copie s'aplatit en arrivant à la place de la jaquette de la fiche ;
@@ -14,8 +14,8 @@
 //    tant que la fiche est ouverte : c'est elle, la jaquette de la fiche. (Avant ce calage, la boîte un peu tournée
 //    et la jaquette à plat se croisaient décalées : deux logos pendant le fondu.)
 //  - Fermeture : le même chemin à l'envers, depuis la jaquette de la copie de la fiche (morph.ts) jusqu'à la boîte.
-//    La photo est reprise à CHAQUE image (ShelfScene.setLiveSnapshot) : la boîte flotte et sa lumière bouge avec la
-//    lave, la photo suit tout ça. À l'arrivée, la boîte réapparaît dans la même image que la photo s'en va.
+//    La photo est reprise à CHAQUE image (ShelfScene.setLiveSnapshot) : la boîte flotte, et la
+//    photo la suit. À l'arrivée, la boîte réapparaît dans la même image que la photo s'en va.
 //  - Le mouvement : un ressort sans rebond, qui part de l'arrêt et se pose doucement. Changement d'avis en plein
 //    vol (B juste après l'ouverture) : le ressort repart de là où il en est, AVEC sa vitesse (pas d'à-coup).
 // Pas de passage (la fiche apparaît comme avant, en cascade) : autre jeu que celui du centre, mur de jaquettes,
@@ -32,8 +32,7 @@ export interface HandoffShelf {
   /** Photo de la carte du centre telle qu'elle est dessinée (`sheen` : avec son éclat du moment). */
   shoot(sheen: boolean): ScreenShot | null
   /**
-   * Photo à chaque image (null = arrêt). `returning` : la photo revient sur la boîte (sans éclat, et la lueur de la
-   * lave se rallume derrière la boîte pendant qu'elle approche).
+   * Photo à chaque image (null = arrêt). `returning` : la photo revient sur la boîte (sans éclat).
    */
   live(sink: ((shot: ScreenShot) => void) | null, returning: boolean): void
   setHidden(hidden: boolean): void

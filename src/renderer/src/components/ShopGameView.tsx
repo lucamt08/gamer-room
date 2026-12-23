@@ -12,9 +12,9 @@
 // En attendant les prix, la fiche montre déjà ce que la carte savait (nom, image) : rien ne saute à l'arrivée.
 import { forwardRef } from 'react'
 import type { GameSheet, ShopGame, ShopGamePage, ShopOffer } from '@shared/types'
-import { language, locale, t } from '@shared/i18n'
+import { locale, t } from '@shared/i18n'
 import ControlHints from './ControlHints'
-import { ShopOfferRow, offerKind, priceLabel } from './ShopCards'
+import { ShopOfferRow, lowerFirst, offerKind, priceLabel } from './ShopCards'
 
 interface Props {
   /** La carte qui a ouvert la fiche (affichée tout de suite). */
@@ -39,15 +39,6 @@ function facts(sheet: GameSheet | null): [string, string][] {
   if (sheet.controllerSupport) list.push([t('Manette'), sheet.controllerSupport === 'full' ? t('Compatible') : t('Compatibilité partielle')])
   if (sheet.metacritic) list.push(['Metacritic', `${sheet.metacritic} / 100`])
   return list
-}
-
-/**
- * « Clé Steam » → « clé Steam » : seule la première lettre passe en minuscule (le nom du launcher garde la sienne).
- * Seulement là où la langue commence par « clé » ou « magasin », pas par un nom propre (« Steam Key ») ni en allemand
- * (tous les noms y ont une majuscule).
- */
-function lowerFirst(text: string): string {
-  return ['fr', 'es', 'it', 'pt', 'pl', 'ru'].includes(language()) ? text.charAt(0).toLowerCase() + text.slice(1) : text
 }
 
 /**

@@ -52,7 +52,7 @@ et on se parle dans une **partie vocale** jusqu'à 6, façon console. Tout ça *
 
 - **Ma partie** (quand on est en partie) : les membres (« 3 / 6 »), un **halo vert** autour de celui qui parle,
   « Micro coupé », « Connexion… », « Injoignable ». Deux boutons : **Couper mon micro** et **Quitter**.
-  Le micro se coupe aussi d'une touche, sans chercher le bouton (voir la légende en bas du menu).
+  Le micro se coupe aussi d'une touche, sans chercher le bouton (à la manette : voir la légende en bas du menu).
 - **Un membre** (on valide sur son nom) : régler **son volume** pour soi, et « Demander en ami » si c'est l'ami d'un ami.
 - **Amis** : un rond de couleur avec l'initiale, « En ligne », « Joue à Hades » (avec la jaquette du jeu),
   « En partie vocale (2) », « Hors ligne ». On valide sur un ami pour : **Inviter en partie vocale**,
@@ -74,7 +74,8 @@ et on se parle dans une **partie vocale** jusqu'à 6, façon console. Tout ça *
   Rejoindre / Refuser à la souris). Un clic dessus ouvre la page.
 - **En jeu, ou hub caché** : une **notification** en haut à droite de l'écran, par-dessus le jeu (« Luca t'invite
   en partie vocale », « Tom a rejoint la partie vocale », « Luca a quitté la partie vocale »…). Elle ne prend
-  jamais la main au jeu. Pour répondre : appui long sur le bouton Xbox / PS.
+  jamais la main au jeu. Pour répondre : appui long sur le bouton Xbox / PS, ou un clic sur la notification. Elle dit
+  l'un ou l'autre selon l'appareil utilisé (« Clique ici pour répondre » à la souris).
 - La partie **continue** quand on ferme le menu, pendant qu'on joue, et même si le hub est fermé.
 
 ## Comment ça marche

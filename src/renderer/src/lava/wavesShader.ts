@@ -20,8 +20,7 @@ export const WAVES_FRAGMENT = /* glsl */ `${SHADER_HEAD}
 void main() {
   vec2 uv = (2.0 * gl_FragCoord.xy - R) / R.y;
   float px = 2.0 / R.y;
-  cardGlow(uv);
-  vec3 col = BG + LG * 0.012 + cardVeil();
+  vec3 col = BG + LG * 0.012;
 
   for (int i = 0; i < RIBBONS; i++) {
     float fi = float(i);
@@ -64,7 +63,7 @@ void main() {
     // Vu par la tranche, le ruban concentre sa lumière : un peu plus clair (mais jamais éblouissant)
     float pinch = 1.0 + 0.6 * (1.0 - face);
     float light = (thread * inside * (0.16 + 0.22 * sheen) * pinch + sheen * inside * 0.035 + glow) * mix(0.45, 1.0, near);
-    col += c * light * (1.0 + E * 1.2) * (1.0 + HALO * 0.6);
+    col += c * light * (1.0 + E * 1.2);
   }
   o = finish(col);
 }`

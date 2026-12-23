@@ -38,9 +38,8 @@ float fbm(vec2 p) {
 void main() {
   vec2 uv = (2.0 * gl_FragCoord.xy - R) / R.y;
   float px = 2.0 / R.y;
-  cardGlow(uv);
   float t = T * 0.03;
-  vec3 col = BG + LG * 0.008 + cardVeil();
+  vec3 col = BG + LG * 0.008;
 
   // ---- La nébuleuse (elle tourne très lentement sur elle-même ; dispersion : elle file vers les bords)
   float spin = t * 0.15;
@@ -56,7 +55,7 @@ void main() {
   float heat = clamp(1.8 * (cloud - 0.42) + 0.7 * (q.x - 0.4), 0.0, 1.0);
   vec3 gas = ramp(heat) * neb * neb * 0.32;
   vec3 halo = LG * smoothstep(0.3, 0.75, cloud) * (1.0 - neb) * 0.1;
-  col += (gas + halo) * (1.0 - 0.8 * lanes) * (1.0 + E * 1.8) * (1.0 + HALO * 0.6);
+  col += (gas + halo) * (1.0 - 0.8 * lanes) * (1.0 + E * 1.8);
   // Ses cœurs les plus denses brillent (lumière d'étoiles naissantes)
   col += mix(ramp(1.0), vec3(1.0), 0.3) * pow(neb, 6.0) * 0.16 * (1.0 - lanes) * (1.0 + E);
   // Un voile très léger partout : l'espace n'est jamais d'un noir « vide »
