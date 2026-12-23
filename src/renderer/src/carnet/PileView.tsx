@@ -6,6 +6,7 @@ import { Icon } from './carnetIcons'
 import Cover from './Cover'
 import Face from './Face'
 import { totalPlaytimeSeconds } from '@shared/playtime'
+import { t } from '@shared/i18n'
 import type { CarnetCard } from '@shared/carnet'
 import { hoursText } from './carnetView'
 
@@ -24,11 +25,11 @@ export default function PileView({ book }: { book: CarnetBook }) {
   return (
     <div className="ck-scroll">
       <div className="ck-page">
-        <h2 className="ck-page-title">À jouer</h2>
+        <h2 className="ck-page-title">{t('À jouer')}</h2>
 
         {playing.length > 0 && (
           <>
-            <h4 className="ck-section-title">En cours</h4>
+            <h4 className="ck-section-title">{t('En cours')}</h4>
             <div className="ck-row">
               {playing.map((card, index) => (
                 <div className="ck-tile" key={card.key}>
@@ -42,28 +43,28 @@ export default function PileView({ book }: { book: CarnetBook }) {
 
         <div className="ck-section-row">
           <h4 className="ck-section-title">
-            Ta pile <span className="ck-n">{pile.length}</span>
+            {t('Ta pile')} <span className="ck-n">{pile.length}</span>
           </h4>
           {pile.length > 0 && (
             <button type="button" className="ck-btn-soft" onClick={() => book.pioche()} data-first={playing.length === 0 || undefined}>
               <Icon name="dice" />
-              Pioche au hasard
+              {t('Pioche au hasard')}
             </button>
           )}
         </div>
         {pile.length === 0 ? (
-          <p className="ck-hint">Ta pile est vide : mets « À jouer » sur les jeux qui te tentent, depuis le fil de tes amis ou la fiche d'un jeu.</p>
+          <p className="ck-hint">{t("Ta pile est vide : mets « À jouer » sur les jeux qui te tentent, depuis le fil de tes amis ou la fiche d'un jeu.")}</p>
         ) : (
           <div className="ck-row is-wrap">
             {pile.map((card) => {
               const reco = (state.recosIn ?? []).find((r) => r.key === card.key)
               const fans = reco ? [reco.from] : fansOf(card.key)
               const text = reco
-                ? `Conseillé par ${reco.fromName}`
+                ? t('Conseillé par {fromName}', { fromName: reco.fromName })
                 : fans.length === 1
-                  ? `${book.personOf(fans[0]).name} a adoré`
+                  ? t('{name} a adoré', { name: book.personOf(fans[0]).name })
                   : fans.length > 1
-                    ? 'Tes amis ont adoré'
+                    ? t('Tes amis ont adoré')
                     : ''
               return (
                 <div className="ck-tile" key={card.key}>

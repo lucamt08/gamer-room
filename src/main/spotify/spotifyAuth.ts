@@ -17,6 +17,7 @@ import { createServer, type Server } from 'node:http'
 import { createHash, randomBytes } from 'node:crypto'
 import { net, safeStorage } from 'electron'
 import { SPOTIFY_REDIRECT_PATH, SPOTIFY_REDIRECT_PORT, SPOTIFY_REDIRECT_URI } from '@shared/spotify'
+import { language, t } from '@shared/i18n'
 import { readJson, writeJson } from '../jsonStore'
 
 const FILE = 'spotify-auth.json'
@@ -54,7 +55,7 @@ let access: { token: string; expiresAt: number; clientId: string } | null = null
 /** Jeton de renouvellement en clair, en mémoire (quand Windows ne sait pas chiffrer : rien n'est gardé sur le disque) */
 let refreshInMemory: { clientId: string; token: string } | null = null
 /** Connexion en cours (le petit serveur qui attend le retour du navigateur) */
-let pending: { server: Server; timer: NodeJS.Timeout; cancel: (why: string) => void } | null = null
+let pending: { server: Server; timer: NodeJS.Timeout; cancel: () => void } | null = null
 
 const base64url = (buffer: Buffer): string => buffer.toString('base64url')
 
@@ -145,7 +146,7 @@ export function dropAccessToken(): void {
 
 /** Petite page affichée dans le navigateur à la fin (le joueur la voit dans le panneau). */
 function page(title: string, text: string): string {
-  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>${title}</title></head>
+  return `<!doctype html><html lang="${language()}"><head><meta charset="utf-8"><title>${title}</title></head>
 <body style="font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:90vh;margin:0">
 <div style="text-align:center;max-width:520px"><h1 style="font-weight:600">${title}</h1><p>${text}</p></div></body></html>`
 }
@@ -169,7 +170,7 @@ function listen(server: Server): Promise<number> {
 
 /** Arrête une connexion en cours (nouvelle demande, ou Gamer Room qui se ferme). */
 export function cancelLogin(): void {
-  pending?.cancel('annulée')
+  pending?.cancel()
 }
 
 /**
@@ -194,26 +195,26 @@ export async function prepareLogin(clientId: string, done: (problem: string | nu
     const reply = (title: string, text: string): void => {
       response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(page(title, text))
     }
-    if (finished) return reply('Gamer Room', 'Tu peux fermer cet onglet.')
-    if (url.searchParams.get('state') !== state) return reply('Lien inattendu', 'Recommence depuis Gamer Room.')
+    if (finished) return reply('Gamer Room', t('Tu peux fermer cet onglet.'))
+    if (url.searchParams.get('state') !== state) return reply(t('Lien inattendu'), t('Recommence depuis Gamer Room.'))
     const code = url.searchParams.get('code')
     if (!code) {
-      reply('Pas connecté', 'La connexion a été refusée. Tu peux fermer cet onglet et réessayer depuis Gamer Room.')
-      return finish('Connexion refusée sur la page de Spotify.')
+      reply(t('Pas connecté'), t('La connexion a été refusée. Tu peux fermer cet onglet et réessayer depuis Gamer Room.'))
+      return finish(t('Connexion refusée sur la page de Spotify.'))
     }
     void requestTokens({ grant_type: 'authorization_code', code, redirect_uri: redirectUri, client_id: clientId, code_verifier: verifier })
       .then((answer) => {
         if (keepTokens(clientId, answer)) {
-          reply('C’est bon !', 'Gamer Room est connecté à ton compte Spotify. Tu peux fermer cet onglet.')
+          reply(t('C’est bon !'), t('Gamer Room est connecté à ton compte Spotify. Tu peux fermer cet onglet.'))
           finish(null)
         } else {
-          reply('Pas connecté', 'Spotify a refusé la connexion. Vérifie ton identifiant dans Gamer Room.')
-          finish(`Spotify a refusé la connexion (${answer.error ?? 'erreur inconnue'}).`)
+          reply(t('Pas connecté'), t('Spotify a refusé la connexion. Vérifie ton identifiant dans Gamer Room.'))
+          finish(t('Spotify a refusé la connexion ({error}).', { error: answer.error ?? t('erreur inconnue') }))
         }
       })
       .catch(() => {
-        reply('Pas connecté', 'Spotify ne répond pas. Réessaie dans un moment.')
-        finish('Spotify ne répond pas.')
+        reply(t('Pas connecté'), t('Spotify ne répond pas. Réessaie dans un moment.'))
+        finish(t('Spotify ne répond pas.'))
       })
   })
 
@@ -228,8 +229,8 @@ export async function prepareLogin(clientId: string, done: (problem: string | nu
     done(problem)
   }
 
-  const timer = setTimeout(() => finish('Temps dépassé : la page de connexion est restée ouverte trop longtemps.'), LOGIN_TIMEOUT_MS)
-  pending = { server, timer, cancel: (why) => finish(`Connexion ${why}.`) }
+  const timer = setTimeout(() => finish(t('Temps dépassé : la page de connexion est restée ouverte trop longtemps.')), LOGIN_TIMEOUT_MS)
+  pending = { server, timer, cancel: () => finish(t('Connexion annulée.')) }
   const port = await listen(server)
   redirectUri = `http://127.0.0.1:${port}${REDIRECT_PATH}`
   if (port !== REDIRECT_PORT) console.log(`[spotify] Port ${REDIRECT_PORT} pris : retour sur le port ${port}`)

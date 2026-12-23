@@ -29,7 +29,7 @@ Quatre onglets (**LB / RB** à la manette pour en changer) :
 | Promos Steam | Les meilleures ventes en réduction, avec le prix dans **sa monnaie** |
 | Gratuits Epic | Les jeux offerts cette semaine, et ceux de la semaine prochaine |
 | Sorties | Les jeux attendus sur Steam, puis les sorties récentes populaires |
-| Actus | Les derniers articles de sites de jeux vidéo en français |
+| Actus | Les derniers articles de sites de jeux vidéo **dans la langue du joueur** |
 
 La croix / le stick choisissent une carte, **A** l'ouvre, **B** ferme. Un jeu **Steam** s'ouvre sur sa page dans
 Steam, dans le [panneau des fenêtres](./panneau-des-fenetres.md) (on peut l'acheter avec son compte) ; si Steam n'est
@@ -39,8 +39,9 @@ au milieu de la fenêtre : haut / bas font défiler la page, **B** revient à la
 ## Comment ça marche
 
 - **Les infos** viennent d'adresses publiques, sans clé ni compte : la recherche du magasin Steam, la liste des
-  jeux offerts d'Epic, et les flux RSS de Jeuxvideo.com, Gamekult et Gameblog. Le pays vient de Windows : prix et
-  promos sont ceux du joueur. Les DLC sont écartés, et les jeux sexuels, trolls ou politiques aussi : le même tri que le
+  jeux offerts d'Epic, et les flux RSS de trois sites de jeux vidéo par langue (en français : Jeuxvideo.com,
+  Gamekult et Gameblog). Le pays vient de Windows, pas de la [langue](./langues.md) choisie : prix et promos restent
+  ceux du joueur. Les DLC sont écartés, et les jeux sexuels, trolls ou politiques aussi : le même tri que le
   [Magasin](./magasin.md) ([décision 0056](../decisions/0056-tri-des-jeux-proposes.md)).
 - **Un seul paquet** : [news.ts](../../src/main/news/news.ts) rassemble tout et le garde **15 minutes** en
   mémoire (rouvrir est instantané). Une partie qui échoue (site en panne, pas d'Internet) donne une liste vide : le
@@ -57,7 +58,9 @@ au milieu de la fenêtre : haut / bas font défiler la page, **B** revient à la
   bouton de la manette bouge, la main est redonnée au hub. Échap dans la page = retour à la liste.
 - Ces adresses ne sont pas des interfaces officielles : elles peuvent changer. L'ancienne adresse Epic sans
   « `.ak` » n'existe plus. Un site qui ne répond pas est simplement absent.
-- Pour **ajouter un site d'actus** : son nom et l'adresse de son flux RSS dans `FEEDS`
+- **Un site peut donner deux fois le même article** (Hobby Consolas) : une adresse = un seul article dans la liste.
+- **Langue changée pendant le téléchargement** : les infos arrivent dans l'ancienne, elles sont redemandées.
+- Pour **ajouter un site d'actus** : son nom et l'adresse de son flux RSS dans `FEEDS`, à la bonne langue
   ([gamingArticles.ts](../../src/main/news/gamingArticles.ts)).
 - Les fenêtres d'autres programmes (page Steam) vont toujours dans le panneau, jamais « à l'ancienne ».
 

@@ -10,6 +10,7 @@
 
 import type { Game } from './types'
 import { gameOrigin, groupDuplicates, originLabel } from './duplicates'
+import { t } from './i18n'
 
 export interface LibraryGroup {
   /** Identifiant stable, ex. 'not-installed', 'origin-steam'. */
@@ -38,20 +39,20 @@ export function buildLibraryGroups(games: Game[], now = Date.now()): LibraryGrou
   }
   const addedAt = (g: Game): number => new Date(g.addedAt).getTime() || 0
 
-  add('not-installed', 'Non installés', "Jeux d'un magasin (Steam, Epic…) qui ne sont pas installés sur le PC", games.filter((g) => g.installed === false))
+  add('not-installed', t('Non installés'), t("Jeux d'un magasin (Steam, Epic…) qui ne sont pas installés sur le PC"), games.filter((g) => g.installed === false))
 
   const today = startOfDay(now)
-  add('added-today', "Ajoutés aujourd'hui", "Jeux ajoutés à Gamer Room aujourd'hui", games.filter((g) => addedAt(g) >= today))
-  add('added-week', 'Ajoutés cette semaine', 'Jeux ajoutés à Gamer Room ces 7 derniers jours', games.filter((g) => addedAt(g) >= today - 6 * DAY))
+  add('added-today', t("Ajoutés aujourd'hui"), t("Jeux ajoutés à Gamer Room aujourd'hui"), games.filter((g) => addedAt(g) >= today))
+  add('added-week', t('Ajoutés cette semaine'), t('Jeux ajoutés à Gamer Room ces 7 derniers jours'), games.filter((g) => addedAt(g) >= today - 6 * DAY))
 
-  add('no-cover', 'Sans jaquette', "Jeux qui n'ont pas de jaquette (boîte de couleur unie)", games.filter((g) => !g.coverFile))
+  add('no-cover', t('Sans jaquette'), t("Jeux qui n'ont pas de jaquette (boîte de couleur unie)"), games.filter((g) => !g.coverFile))
 
   // Doublons : tous les exemplaires SAUF celui affiché sur l'étagère (le meilleur, voir duplicates.ts)
   const { otherCopies } = groupDuplicates(games)
   add(
     'duplicates',
-    'Doublons cachés',
-    "Exemplaires en double d'un même jeu (ex. sur Steam ET Epic). Celui affiché sur l'étagère n'est pas coché.",
+    t('Doublons cachés'),
+    t("Exemplaires en double d'un même jeu (ex. sur Steam ET Epic). Celui affiché sur l'étagère n'est pas coché."),
     [...otherCopies.values()].flat()
   )
 
@@ -63,8 +64,8 @@ export function buildLibraryGroups(games: Game[], now = Date.now()): LibraryGrou
   }
   const origins = [...byOrigin.entries()].sort((a, b) => b[1].length - a[1].length)
   for (const [origin, list] of origins) {
-    const label = origin === 'pc' ? 'Jeux locaux' : originLabel(list[0])
-    add(`origin-${origin}`, label, `Tous les jeux venant de : ${originLabel(list[0])}`, list)
+    const label = origin === 'pc' ? t('Jeux locaux') : originLabel(list[0])
+    add(`origin-${origin}`, label, t('Tous les jeux venant de : {store}', { store: originLabel(list[0]) }), list)
   }
 
   return groups

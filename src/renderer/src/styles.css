@@ -39,9 +39,11 @@
   --box-height: calc(var(--box-width) * 1.5); /* format jaquette 600x900 */
   --box-depth: calc(var(--box-width) * 0.14); /* épaisseur du boîtier */
   --focus-scale: 1.32; /* agrandissement de la boîte du centre */
+  /* La police des textes. (Les alphabets que ces polices n'ont pas : theme/fonts-by-language.css) */
+  --font-text: 'Outfit Variable', 'Segoe UI', system-ui, sans-serif;
   /* Place gardée autour d'une zone qui défile, pour le cadre de l'élément choisi (theme/in-panel.css) */
   --ring-room: max(16px, 1.5vh);
-  font-family: 'Outfit Variable', 'Segoe UI', system-ui, sans-serif;
+  font-family: var(--font-text);
   font-weight: 350;
   color: var(--text);
   background: var(--bg);

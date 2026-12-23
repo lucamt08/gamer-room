@@ -5,6 +5,7 @@
 // Le menu en jeu a les mêmes réglages (GameOverlay.tsx). Côté Windows : main/audioDevices.ts.
 import { forwardRef, useEffect, useRef, useState } from 'react'
 import type { AudioDevice, AudioVolume } from '@shared/types'
+import { formatPercent, t } from '@shared/i18n'
 import Modal from './Modal'
 import { ICON_MUTED, ICON_SOUND } from './soundIcons'
 import MusicVolumeSlider from './MusicVolumeSlider'
@@ -63,7 +64,7 @@ const AudioPicker = forwardRef<HTMLDivElement, Props>(function AudioPicker({ onC
   }
 
   return (
-    <Modal ref={ref} title="Son" onClose={onClose} className="audio-modal">
+    <Modal ref={ref} title={t('Son')} onClose={onClose} className="audio-modal">
       {/* Le volume en premier : la fenêtre s'ouvre dessus (Modal.tsx donne le focus au premier élément) */}
       {volume && (
         <div className={`audio-volume${volume.muted ? ' audio-muted' : ''}`}>
@@ -74,31 +75,31 @@ const AudioPicker = forwardRef<HTMLDivElement, Props>(function AudioPicker({ onC
             max={100}
             step={VOLUME_STEP}
             value={volume.level}
-            aria-label="Volume"
+            aria-label={t('Volume')}
             onChange={(e) => changeLevel(Number(e.target.value))}
             // A à la manette « clique » sur la jauge (input/focusNav.ts) : on coupe / remet le son.
             // Un vrai clic de souris (detail > 0) sert juste à la faire glisser.
             onClick={(e) => e.detail === 0 && toggleMute()}
           />
-          <span className="audio-volume-value">{volume.muted ? 'Coupé' : `${volume.level} %`}</span>
+          <span className="audio-volume-value">{volume.muted ? t('Coupé') : formatPercent(volume.level)}</span>
           <button
             className="btn btn-ghost audio-mute"
             onClick={toggleMute}
-            title={volume.muted ? 'Remettre le son' : 'Couper le son'}
-            aria-label={volume.muted ? 'Remettre le son' : 'Couper le son'}
+            title={volume.muted ? t('Remettre le son') : t('Couper le son')}
+            aria-label={volume.muted ? t('Remettre le son') : t('Couper le son')}
           >
             {volume.muted ? ICON_MUTED : ICON_SOUND}
           </button>
         </div>
       )}
 
-      <p className="form-section">Musique</p>
+      <p className="form-section">{t('Musique')}</p>
       <MusicVolumeSlider />
 
-      <p className="form-section">Sortie du son</p>
+      <p className="form-section">{t('Sortie du son')}</p>
       <div className="audio-choices">
-        {error && <p className="hint">Impossible de lire les sorties du son de Windows.</p>}
-        {devices?.length === 0 && <p className="hint">Aucune sortie du son branchée.</p>}
+        {error && <p className="hint">{t('Impossible de lire les sorties du son de Windows.')}</p>}
+        {devices?.length === 0 && <p className="hint">{t('Aucune sortie du son branchée.')}</p>}
         {devices?.map((device) => (
           <button
             key={device.id}
@@ -113,7 +114,7 @@ const AudioPicker = forwardRef<HTMLDivElement, Props>(function AudioPicker({ onC
         ))}
       </div>
       <p className="hint audio-help">
-        Manette : gauche / droite règlent le volume, A coupe ou remet le son.
+        {t('Manette : gauche / droite règlent le volume, A coupe ou remet le son.')}
       </p>
     </Modal>
   )

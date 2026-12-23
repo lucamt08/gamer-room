@@ -1,6 +1,7 @@
 // Les palettes de couleurs de Gamer Room (au choix dans Paramètres → Apparence).
 // TOUTES les couleurs de l'interface et de la lampe à lave viennent d'ici : pour créer une palette,
 // copier un bloc, changer son `id`, son nom et ses couleurs. Rien d'autre à toucher.
+import { t } from './i18n'
 
 export interface Palette {
   /** Identifiant enregistré dans settings.json (ne jamais le changer une fois publié). */
@@ -28,7 +29,7 @@ export interface Palette {
 export const PALETTES: Palette[] = [
   {
     id: 'braise',
-    name: 'Braise',
+    get name() { return t('Braise') },
     background: '#020103',
     lava: ['#b3123a', '#ff2a14', '#ff6a00', '#ffb000'],
     lampGlow: '#3d2bff',
@@ -38,7 +39,7 @@ export const PALETTES: Palette[] = [
   },
   {
     id: 'aurore',
-    name: 'Aurore',
+    get name() { return t('Aurore') },
     background: '#020108',
     lava: ['#2a2fd0', '#7a3dff', '#ff3fae', '#ffb0e6'],
     lampGlow: '#ff2d8a',
@@ -48,7 +49,7 @@ export const PALETTES: Palette[] = [
   },
   {
     id: 'ambre',
-    name: 'Ambre',
+    get name() { return t('Ambre') },
     background: '#030201',
     lava: ['#8a2a1a', '#d0501a', '#ff9a2e', '#ffd070'],
     lampGlow: '#7a2cff',
@@ -58,7 +59,7 @@ export const PALETTES: Palette[] = [
   },
   {
     id: 'ardoise',
-    name: 'Ardoise',
+    get name() { return t('Ardoise') },
     background: '#010305',
     lava: ['#1f3fa0', '#2f7fff', '#1fc0d0', '#a0f0f6'],
     lampGlow: '#00ffc8',

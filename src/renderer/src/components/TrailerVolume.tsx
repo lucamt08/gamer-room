@@ -4,6 +4,7 @@
 // Le volume est retenu dans les paramètres (settings.json, « trailerVolume ») : il sert pour toutes les fiches,
 // et au prochain démarrage de Gamer Room. Pareil pour l'interrupteur « Bande-annonce » de la fiche (« showTrailers »).
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { t } from '@shared/i18n'
 
 /** Volume quand les paramètres ne sont pas encore lus (le même que dans main/settings.ts). */
 const DEFAULT_VOLUME = 40
@@ -105,7 +106,7 @@ export default function TrailerVolume({ control, visible, padFocus }: Props) {
         className="gd-volume-mute"
         tabIndex={-1}
         onClick={toggleMute}
-        aria-label={volume > 0 ? 'Couper le son de la bande-annonce' : 'Remettre le son de la bande-annonce'}
+        aria-label={volume > 0 ? t('Couper le son de la bande-annonce') : t('Remettre le son de la bande-annonce')}
       >
         <SpeakerIcon volume={volume} />
       </button>
@@ -115,7 +116,7 @@ export default function TrailerVolume({ control, visible, padFocus }: Props) {
         max={100}
         step={1}
         value={volume}
-        aria-label="Volume de la bande-annonce"
+        aria-label={t('Volume de la bande-annonce')}
         // (pas de focus clavier : les flèches sont gérées par la fiche, comme la manette)
         tabIndex={-1}
         // (la partie remplie de la barre suit le volume, voir .gd-volume dans styles.css)

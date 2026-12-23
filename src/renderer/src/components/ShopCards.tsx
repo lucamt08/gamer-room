@@ -3,6 +3,7 @@
 // Elles reprennent l'allure des cartes du menu Nouveautés (classes news-card…), pour que toutes les DA les habillent
 // pareil.
 import type { ShopGame, ShopOffer } from '@shared/types'
+import { formatPercent, t } from '@shared/i18n'
 import { shortDate } from './NewsCards'
 
 /**
@@ -24,7 +25,7 @@ export function oldPriceLabel(text: string | null | undefined): string | null {
 /** « ≈ 14,99 € » pour un prix converti depuis une autre monnaie, sinon le prix tel quel. */
 export function priceLabel(text: string, approximate?: boolean): string {
   const price = tidyPrice(text)
-  return approximate && price !== 'Gratuit' ? `≈ ${price}` : price
+  return approximate && price !== t('Gratuit') ? `≈ ${price}` : price
 }
 
 /** La ligne sous le nom : prix (ou date de sortie, ou « Gratuit jusqu'au… »), puis où. */
@@ -32,14 +33,14 @@ export function PriceLine({ game }: { game: ShopGame }) {
   const now = Date.now()
   const oldPrice = oldPriceLabel(game.originalPrice)
   // Jeu offert (Epic) : gratuit maintenant ou bientôt
-  if (game.discountPercent === 100 && game.price === 'Gratuit') {
+  if (game.discountPercent === 100) {
     const soon = !!game.startsAt && game.startsAt > now
     return (
       <div className="news-card-line">
-        <span className={`news-badge${soon ? ' news-badge-soon' : ''}`}>{soon ? 'Bientôt' : 'Gratuit'}</span>
+        <span className={`news-badge${soon ? ' news-badge-soon' : ''}`}>{soon ? t('Bientôt') : t('Gratuit')}</span>
         {oldPrice && <s className="news-old-price">{oldPrice}</s>}
         <span className="news-when">
-          {soon && game.startsAt ? `dès le ${shortDate(game.startsAt)}` : game.endsAt ? `jusqu'au ${shortDate(game.endsAt)}` : ''}
+          {soon && game.startsAt ? t('dès le {shortDate}', { shortDate: shortDate(game.startsAt) }) : game.endsAt ? t("jusqu'au {shortDate}", { shortDate: shortDate(game.endsAt) }) : ''}
         </span>
       </div>
     )
@@ -48,13 +49,13 @@ export function PriceLine({ game }: { game: ShopGame }) {
   if (!game.price && (game.releaseText || (game.startsAt && game.startsAt > now))) {
     return (
       <div className="news-card-line">
-        <span className="news-when">{game.releaseText ?? `Sortie le ${shortDate(game.startsAt!)}`}</span>
+        <span className="news-when">{game.releaseText ?? t('Sortie le {shortDate}', { shortDate: shortDate(game.startsAt!) })}</span>
       </div>
     )
   }
   return (
     <div className="news-card-line">
-      {game.discountPercent > 0 && <span className="news-badge">-{game.discountPercent} %</span>}
+      {game.discountPercent > 0 && <span className="news-badge">{formatPercent(-game.discountPercent)}</span>}
       {oldPrice && <s className="news-old-price">{oldPrice}</s>}
       {game.price && <span className="news-price">{priceLabel(game.price, game.approximate)}</span>}
       {game.store && <span className="news-when shop-card-store">{game.store}</span>}
@@ -74,7 +75,7 @@ export function ShopCard({ game, owned, onOpen }: CardProps) {
     <button className="news-card shop-card" data-shop-id={game.id} onClick={() => onOpen(game)} title={game.name}>
       <div className="news-card-image">
         {game.image ? <img src={game.image} alt="" loading="lazy" draggable={false} /> : <span>{game.name}</span>}
-        {owned && <span className="shop-owned">Dans ta bibliothèque</span>}
+        {owned && <span className="shop-owned">{t('Dans ta bibliothèque')}</span>}
       </div>
       <div className="news-card-text">
         <span className="news-card-name">{game.name}</span>
@@ -86,13 +87,13 @@ export function ShopCard({ game, owned, onOpen }: CardProps) {
 
 /** Ce qu'on achète chez ce magasin : « Magasin Steam », « Clé Steam », « Clé à activer ». */
 export function offerKind(offer: ShopOffer): string {
-  if (offer.kind === 'launcher') return offer.activatesOn ? `Magasin ${offer.activatesOn}` : 'Magasin officiel'
-  return offer.activatesOn ? `Clé ${offer.activatesOn}` : 'Clé à activer'
+  if (offer.kind === 'launcher') return offer.activatesOn ? t('Magasin {activatesOn}', { activatesOn: offer.activatesOn }) : t('Magasin officiel')
+  return offer.activatesOn ? t('Clé {activatesOn}', { activatesOn: offer.activatesOn }) : t('Clé à activer')
 }
 
 /** Sous le prix : le code promo à taper et « frais compris » (sites de clés suivis par DLCompare). */
 function offerExtra(offer: ShopOffer): string {
-  return [offer.promoCode ? `code ${offer.promoCode}` : '', offer.feesIncluded ? 'frais compris' : ''].filter(Boolean).join(' · ')
+  return [offer.promoCode ? t('code {promo}', { promo: offer.promoCode }) : '', offer.feesIncluded ? t('frais compris') : ''].filter(Boolean).join(' · ')
 }
 
 interface OfferProps {
@@ -109,16 +110,16 @@ export function ShopOfferRow({ offer, best, onBuy }: OfferProps) {
       <span className="shop-offer-store">
         <span className="shop-offer-name">
           {offer.store}
-          {best && <span className="shop-offer-tag">Meilleur prix</span>}
+          {best && <span className="shop-offer-tag">{t('Meilleur prix')}</span>}
         </span>
         <span className="shop-offer-kind">
           {offerKind(offer)}
-          {offer.marketplace ? ' · place de marché' : ''}
-          {offer.endsAt ? ` · promo jusqu'au ${shortDate(offer.endsAt)}` : ''}
+          {offer.marketplace ? ` · ${t('place de marché')}` : ''}
+          {offer.endsAt ? ` · ${t("promo jusqu'au {date}", { date: shortDate(offer.endsAt) })}` : ''}
         </span>
       </span>
       <span className="shop-offer-price">
-        {offer.discountPercent > 0 && <span className="news-badge">-{offer.discountPercent} %</span>}
+        {offer.discountPercent > 0 && <span className="news-badge">{formatPercent(-offer.discountPercent)}</span>}
         {oldPrice && <s className="news-old-price">{oldPrice}</s>}
         <span className="shop-offer-total">
           <span className="shop-offer-amount">{priceLabel(offer.priceText, offer.approximate)}</span>
@@ -126,7 +127,7 @@ export function ShopOfferRow({ offer, best, onBuy }: OfferProps) {
         </span>
       </span>
       <span className="shop-offer-go" aria-hidden="true">
-        {offer.price === null ? 'Voir' : 'Acheter'}
+        {offer.price === null ? t('Voir') : t('Acheter')}
         <svg viewBox="0 0 24 24">
           <path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
         </svg>

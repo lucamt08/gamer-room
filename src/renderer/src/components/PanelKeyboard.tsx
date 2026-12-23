@@ -7,7 +7,8 @@
 // d'où l'absence de la ligne « ce que tu écris » du clavier du hub (VirtualKeyboard.tsx).
 // Les touches marchent aussi à la souris (clic).
 import { useEffect, useState } from 'react'
-import { keyboardRows, type PanelKeyboardState } from '@shared/keyboardLayout'
+import { keyboardRows, upperKey, type PanelKeyboardState } from '@shared/keyboardLayout'
+import { t } from '@shared/i18n'
 import PadGlyph from './PadGlyph'
 
 export default function PanelKeyboard() {
@@ -22,9 +23,9 @@ export default function PanelKeyboard() {
 
   const rows = keyboardRows(state.page, 'window')
   return (
-    <div className={`vkb vkb-window${state.leaving ? ' leaving' : ''}`} role="dialog" aria-label="Clavier virtuel">
+    <div className={`vkb vkb-window${state.leaving ? ' leaving' : ''}`} role="dialog" aria-label={t('Clavier virtuel')}>
       <p className="vkb-note">
-        Ce que tu écris va directement dans la fenêtre de {state.store} : Gamer Room ne le voit pas et ne le garde pas.
+        {t('Ce que tu écris va directement dans la fenêtre de {store} : Gamer Room ne le voit pas et ne le garde pas.', { store: state.store })}
       </p>
       <div className="vkb-keys">
         {rows.map((row, r) => (
@@ -44,7 +45,7 @@ export default function PanelKeyboard() {
                   {key.action === 'shift' && state.shift === 'locked'
                     ? '⇪'
                     : key.text && state.shift !== 'off'
-                      ? key.label.toUpperCase()
+                      ? upperKey(key.label)
                       : key.label}
                   {key.pad && (
                     <span className="vkb-pad">
@@ -62,10 +63,10 @@ export default function PanelKeyboard() {
           petit sur les touches. */}
       <p className="vkb-help vkb-window-help">
         <span>
-          <PadGlyph name="face-down" size={16} /> Taper la lettre
+          <PadGlyph name="face-down" size={16} /> {t('Taper la lettre')}
         </span>
         <span>
-          <PadGlyph name="face-right" size={16} /> Fermer le clavier
+          <PadGlyph name="face-right" size={16} /> {t('Fermer le clavier')}
         </span>
       </p>
     </div>

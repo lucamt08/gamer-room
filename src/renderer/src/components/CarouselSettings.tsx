@@ -6,44 +6,45 @@
 // Les petits aperçus sont dessinés en CSS (carouselSettings.css), avec les couleurs de la palette.
 // Chaque choix s'applique et s'enregistre tout de suite (App.tsx, applySettings).
 import type { Settings } from '@shared/types'
+import { t } from '@shared/i18n'
 import type { CarouselPlace, CarouselStyle, HubBackdrop } from '@shared/carousel'
 import type { Choice, SettingsContext } from './settingsItems'
 import './carouselSettings.css'
 
 const STYLES: Choice<CarouselStyle>[] = [
-  { id: '3d', label: 'En 3D', hint: 'Les jaquettes tournées, en profondeur, comme une étagère.' },
-  { id: 'flat', label: 'À plat', hint: 'Les jaquettes posées à plat, en ligne.' }
+  { id: '3d', get label() { return t('En 3D') }, get hint() { return t('Les jaquettes tournées, en profondeur, comme une étagère.') } },
+  { id: 'flat', get label() { return t('À plat') }, get hint() { return t('Les jaquettes posées à plat, en ligne.') } }
 ]
 
 const PLACES: Choice<CarouselPlace>[] = [
-  { id: 'bottom-left', label: 'En bas à gauche', hint: 'Le jeu choisi en premier, les suivants à sa droite. Ses infos au-dessus.' },
-  { id: 'top-left', label: 'En haut à gauche', hint: 'Sous la barre du haut, le jeu choisi en premier. Ses infos en bas à gauche.' },
-  { id: 'bottom-center', label: 'En bas, au milieu', hint: 'Le jeu choisi au milieu, les autres des deux côtés. Ses infos en haut à gauche.' },
-  { id: 'top-center', label: 'En haut, au milieu', hint: 'Sous la barre du haut, le jeu choisi au milieu. Ses infos en bas à gauche.' },
-  { id: 'center', label: 'Au milieu, en grand', hint: 'La place du début : le carrousel en grand, ses infos dessous.' }
+  { id: 'bottom-left', get label() { return t('En bas à gauche') }, get hint() { return t('Le jeu choisi en premier, les suivants à sa droite. Ses infos au-dessus.') } },
+  { id: 'top-left', get label() { return t('En haut à gauche') }, get hint() { return t('Sous la barre du haut, le jeu choisi en premier. Ses infos en bas à gauche.') } },
+  { id: 'bottom-center', get label() { return t('En bas, au milieu') }, get hint() { return t('Le jeu choisi au milieu, les autres des deux côtés. Ses infos en haut à gauche.') } },
+  { id: 'top-center', get label() { return t('En haut, au milieu') }, get hint() { return t('Sous la barre du haut, le jeu choisi au milieu. Ses infos en bas à gauche.') } },
+  { id: 'center', get label() { return t('Au milieu, en grand') }, get hint() { return t('La place du début : le carrousel en grand, ses infos dessous.') } }
 ]
 
 const BACKDROPS: Choice<HubBackdrop>[] = [
   {
     id: 'animated',
-    label: 'Image animée',
-    hint: 'Une vraie image animée du jeu, faite par la communauté SteamGridDB. La grande image d’abord, puis l’animation dès qu’elle est chargée. Sans image animée pour ce jeu (ou si ce n’est qu’un extrait de vidéo), la grande image reste.'
+    get label() { return t('Image animée') },
+    get hint() { return t('Une vraie image animée du jeu, faite par la communauté SteamGridDB. La grande image d’abord, puis l’animation dès qu’elle est chargée. Sans image animée pour ce jeu (ou si ce n’est qu’un extrait de vidéo), la grande image reste.') }
   },
   {
     id: 'trailer',
-    label: 'Bande-annonce',
-    hint: 'La grande image du jeu, puis après 3 s sa bande-annonce Steam, sans le son.'
+    get label() { return t('Bande-annonce') },
+    get hint() { return t('La grande image du jeu, puis après 3 s sa bande-annonce Steam, sans le son.') }
   },
-  { id: 'image', label: 'Image du jeu', hint: 'La grande image du jeu, fixe.' },
+  { id: 'image', get label() { return t('Image du jeu') }, get hint() { return t('La grande image du jeu, fixe.') } },
   {
     id: 'blurred',
-    label: 'Jaquette floutée',
-    hint: 'La jaquette du jeu, agrandie et floue : des couleurs, sans détails. Marche pour tous les jeux.'
+    get label() { return t('Jaquette floutée') },
+    get hint() { return t('La jaquette du jeu, agrandie et floue : des couleurs, sans détails. Marche pour tous les jeux.') }
   },
   {
     id: 'motion',
-    label: 'Fond animé',
-    hint: 'Pas d’image : le fond animé (lampe à lave, ondes… réglé dans « Fond animé »), aux couleurs de la jaquette du jeu choisi.'
+    get label() { return t('Fond animé') },
+    get hint() { return t('Pas d’image : le fond animé (lampe à lave, ondes… réglé dans « Fond animé »), aux couleurs de la jaquette du jeu choisi.') }
   }
 ]
 
@@ -64,8 +65,8 @@ export function CarouselPage({ settings, update }: SettingsContext) {
   const { carouselStyle, carouselPlace } = settings
   return (
     <>
-      <h3 className="form-section">En 3D ou à plat</h3>
-      <div className="tabs" role="radiogroup" aria-label="Carrousel en 3D ou à plat">
+      <h3 className="form-section">{t('En 3D ou à plat')}</h3>
+      <div className="tabs" role="radiogroup" aria-label={t('Carrousel en 3D ou à plat')}>
         {STYLES.map((s) => (
           <button
             key={s.id}
@@ -81,8 +82,8 @@ export function CarouselPage({ settings, update }: SettingsContext) {
       </div>
       <p className="hint">{STYLES.find((s) => s.id === carouselStyle)?.hint}</p>
 
-      <h3 className="form-section">Place</h3>
-      <div className="palette-list" role="radiogroup" aria-label="Place du carrousel">
+      <h3 className="form-section">{t('Place')}</h3>
+      <div className="palette-list" role="radiogroup" aria-label={t('Place du carrousel')}>
         {PLACES.map((p) => (
           <button
             key={p.id}
@@ -114,7 +115,7 @@ export function BackdropPage({ settings, update }: SettingsContext) {
   const { hubBackdrop } = settings
   return (
     <>
-      <div className="palette-list" role="radiogroup" aria-label="Derrière le carrousel">
+      <div className="palette-list" role="radiogroup" aria-label={t('Derrière le carrousel')}>
         {BACKDROPS.map((b) => (
           <button
             key={b.id}
@@ -134,8 +135,8 @@ export function BackdropPage({ settings, update }: SettingsContext) {
       <p className="hint">
         {BACKDROPS.find((b) => b.id === hubBackdrop)?.hint}{' '}
         {hubBackdrop === 'motion'
-          ? 'Quand tu fais défiler les jeux, il reste tel quel : seules ses couleurs glissent vers celles du nouveau jeu.'
-          : 'Quand tu fais défiler les jeux, l’image se met en retrait (elle s’assombrit), et le nouveau jeu n’arrive qu’une fois arrêté : pas de clignotement.'}
+          ? t('Quand tu fais défiler les jeux, il reste tel quel : seules ses couleurs glissent vers celles du nouveau jeu.')
+          : t('Quand tu fais défiler les jeux, l’image se met en retrait (elle s’assombrit), et le nouveau jeu n’arrive qu’une fois arrêté : pas de clignotement.')}
       </p>
     </>
   )

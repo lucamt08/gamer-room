@@ -52,8 +52,8 @@ export default function GameFooter({ name, logo, swapping, facts, playLabel, ins
         />
       </ActionRow>
       <div className="game-facts">
-        {facts.map((fact) => (
-          <span key={fact.text} className={fact.live ? 'is-live' : undefined} title={fact.title}>
+        {facts.map((fact, index) => (
+          <span key={index} className={fact.live ? 'is-live' : undefined} title={fact.title}>
             {fact.text}
           </span>
         ))}

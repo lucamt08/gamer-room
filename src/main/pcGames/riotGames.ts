@@ -24,6 +24,7 @@ import { spawn } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, join, normalize } from 'node:path'
 import type { DetectedGame } from '@shared/types'
+import { t } from '@shared/i18n'
 import { findMainExe } from './mainExe'
 import { findRegistryKeys, findRegistryKeysAsync, readRegistryTree, readRegistryTreeAsync, type RegistryTree } from './registry'
 
@@ -209,7 +210,7 @@ export function listRiotNotInstalled(installedIds: Set<string>): RiotGame[] {
  */
 export function openRiotInstall(riotId: string): void {
   const client = findRiotClient()
-  if (!client) throw new Error("Le Riot Client n'est pas installé sur ce PC.")
+  if (!client) throw new Error(t("Le Riot Client n'est pas installé sur ce PC."))
   const { exe, args } = riotCommand(client, riotId)
   const child = spawn(exe, args.split(' '), { cwd: dirname(exe), detached: true, stdio: 'ignore' })
   child.once('error', (error) => console.warn('[riot] Ouverture du Riot Client impossible', error.message))

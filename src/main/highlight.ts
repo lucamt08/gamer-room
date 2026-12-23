@@ -68,7 +68,7 @@ function getWindow(): BrowserWindow {
     focusable: false, // ne prend jamais la main
     skipTaskbar: true,
     hasShadow: false,
-    title: 'Gamer Room — sélection',
+    title: 'Gamer Room — sélection', // pas-a-traduire
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false }
   })
   win.setIgnoreMouseEvents(true) // les clics passent à travers, vers la fenêtre du dessous

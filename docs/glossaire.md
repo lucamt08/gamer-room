@@ -426,6 +426,11 @@ Une étiquette donnée à un élément de l'interface (`key="…"`) : React s'en
 doivent jamais avoir la même clé : React se trompe et peut garder un ancien élément à l'écran (voir
 [Le rideau](./fonctionnalites/rideau.md), « Deux écrans de chargement l'un sur l'autre »).
 
+### Clé de traduction
+Le texte français écrit dans le code (`t('Retour')`) : il sert à retrouver la traduction dans le fichier de chaque
+langue. À ne pas confondre avec la clé React. Voir [Les langues](./fonctionnalites/langues.md).
+*Code : [i18n/index.ts](../src/shared/i18n/index.ts)*
+
 ### TypeScript
 Du JavaScript avec des **types** : on précise ce que contient chaque variable (un texte, un nombre, un jeu…).
 L'ordinateur vérifie qu'on ne se trompe pas avant même de lancer l'appli (`npm run typecheck`).

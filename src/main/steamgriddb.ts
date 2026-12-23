@@ -9,6 +9,7 @@
 
 import { net } from 'electron'
 import type { AutoCoverResult, Game, SgdbGame, SgdbGrid, SgdbSearchResult } from '@shared/types'
+import { later, t } from '@shared/i18n'
 import { ART_SERVER_URL } from '@shared/artServer'
 import { getSettings } from './settings'
 import { downloadCover, coverPath } from './covers'
@@ -32,7 +33,10 @@ import { rmSync } from 'node:fs'
 const API = 'https://www.steamgriddb.com/api/v2'
 
 /** Début du message quand le serveur des jaquettes ne peut pas répondre (voir isFatalArtError). */
-const SERVER_TROUBLE = 'Le serveur des jaquettes ne répond pas'
+const SERVER_TROUBLE = later('Le serveur des jaquettes ne répond pas')
+
+/** Le message quand la clé du joueur est refusée. */
+const KEY_REFUSED = later('Clé API SteamGridDB refusée (401). Vérifie-la dans les Paramètres.')
 
 /** Trop de demandes d'un coup au serveur (réponse 429) : on attend ce temps avant de réessayer, 2 fois au plus. */
 const SERVER_RETRY_MS = 20_000
@@ -51,7 +55,7 @@ export function canFetchArt(): boolean {
  * Alors inutile d'essayer les jeux suivants (coverCatchUp.ts).
  */
 export function isFatalArtError(message: string): boolean {
-  return message.includes('(401)') || message.startsWith(SERVER_TROUBLE)
+  return message === t(KEY_REFUSED) || message.startsWith(t(SERVER_TROUBLE))
 }
 
 /** Demande au serveur des jaquettes. S'il dit « trop de demandes » (premier import d'une grosse bibliothèque), on attend. */
@@ -65,7 +69,7 @@ async function fetchFromServer(path: string): Promise<Response> {
 
 /** Appelle l'API (clé du joueur, sinon serveur des jaquettes) et renvoie le champ `data` de la réponse. */
 async function call<T>(path: string): Promise<T> {
-  if (!canFetchArt()) throw new Error('Aucune clé API SteamGridDB. Ajoute-la dans les Paramètres.')
+  if (!canFetchArt()) throw new Error(t('Aucune clé API SteamGridDB. Ajoute-la dans les Paramètres.'))
   const key = getSettings().steamGridDbApiKey.trim()
   const viaServer = !key
 
@@ -73,16 +77,16 @@ async function call<T>(path: string): Promise<T> {
     ? await fetchFromServer(path)
     : await net.fetch(`${API}${path}`, { headers: { Authorization: `Bearer ${key}` } })
   if (!viaServer && response.status === 401) {
-    throw new Error('Clé API SteamGridDB refusée (401). Vérifie-la dans les Paramètres.')
+    throw new Error(t(KEY_REFUSED))
   }
   // (le serveur répond 502 / 503 quand SA clé ou SteamGridDB a un problème, 429 s'il est débordé)
   if (viaServer && (response.status >= 500 || response.status === 429)) {
-    throw new Error(`${SERVER_TROUBLE} (HTTP ${response.status})`)
+    throw new Error(`${t(SERVER_TROUBLE)} (HTTP ${response.status})`)
   }
-  if (!response.ok) throw new Error(`Erreur SteamGridDB (HTTP ${response.status})`)
+  if (!response.ok) throw new Error(t('Erreur SteamGridDB (HTTP {status})', { status: response.status }))
 
   const body = (await response.json()) as { success: boolean; data: T; errors?: string[] }
-  if (!body.success) throw new Error(body.errors?.join(', ') || 'Erreur SteamGridDB')
+  if (!body.success) throw new Error(body.errors?.join(', ') || t('Erreur SteamGridDB'))
   return body.data
 }
 
@@ -162,7 +166,7 @@ export async function getAnimatedHeroes(sgdbGameId: number): Promise<SgdbAnimate
 /** Télécharge une jaquette, la met en cache et l'associe au jeu. */
 export async function setCover(gameId: string, gridUrl: string, sgdbGameId: number): Promise<Game> {
   const game = getGame(gameId)
-  if (!game) throw new Error('Jeu introuvable.')
+  if (!game) throw new Error(t('Jeu introuvable.'))
   const fileName = await downloadCover(gridUrl, gameId)
   // On supprime l'ancienne jaquette du cache
   if (game.coverFile) rmSync(coverPath(game.coverFile), { force: true })
@@ -242,7 +246,7 @@ async function findMatch(name: string): Promise<{ match: SgdbGame | null; result
  */
 export async function autoCover(gameId: string): Promise<AutoCoverResult> {
   const game = getGame(gameId)
-  if (!game) return { status: 'error', message: 'Jeu introuvable.' }
+  if (!game) return { status: 'error', message: t('Jeu introuvable.') }
 
   // L'éditeur servira plus tard (fiche d'infos du jeu). Pour un launcher, on préfère celui du vrai jeu.
   const info = readExeInfo(game.exePath)

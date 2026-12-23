@@ -7,6 +7,7 @@
 //  - la fenêtre cachée de la partie vocale (« #voice », voir main/social/voiceWindow.ts) : aucun affichage, juste le son ;
 //  - la notification de la partie vocale par-dessus le jeu (« #toast », voir main/social/partyToast.ts) ;
 //  - le clavier virtuel de la manette pour la fenêtre du panneau (« #panel-keyboard », voir main/panelKeyboard.ts).
+import { useLanguage } from './i18n/language' // (en premier : la langue et ses textes, avant tout affichage)
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
@@ -33,6 +34,7 @@ import './theme/da-curtain.css'
 import './theme/da-transitions.css'
 // La DA principale, telle que choisie dans la maquette (titres, boutons, fenêtres en volet… : en dernier)
 import './theme/da-classic.css'
+import './theme/fonts-by-language.css' // (après da-classic.css : il change sa police des titres)
 import './theme/action-row.css'
 import './theme/action-words.css'
 // L'élément choisi DANS un panneau (tiroir, liste, onglets) : la même règle dans les quatre DA (après elles toutes)
@@ -96,9 +98,21 @@ async function hubStyle(): Promise<'classic' | HubVariant> {
 void Promise.all([introStarted, hubStyle()]).then(([, style]) => {
   // Pour les styles propres à ces DA (home/home.css, cinema/cinema.css, pop/pop.css)
   if (style !== 'classic') document.documentElement.classList.add('hub-console')
-  const hub = style === 'classic' ? <App /> : <AppConsole variant={style} />
   if (isVoice || isClips) return
   createRoot(document.getElementById('root')!).render(
-    <StrictMode>{isOverlay ? <GameOverlay /> : isCurtain ? <CurtainApp /> : isPanelMask ? <PanelMask /> : isToast ? <PartyToast /> : isPanelKeyboard ? <PanelKeyboard /> : hub}</StrictMode>
+    <StrictMode>
+      <Root style={style} />
+    </StrictMode>
   )
 })
+
+/** Ce que montre cette fenêtre. Tout est redessiné quand la langue change (i18n/language.ts). */
+function Root({ style }: { style: 'classic' | HubVariant }) {
+  useLanguage()
+  if (isOverlay) return <GameOverlay />
+  if (isCurtain) return <CurtainApp />
+  if (isPanelMask) return <PanelMask />
+  if (isToast) return <PartyToast />
+  if (isPanelKeyboard) return <PanelKeyboard />
+  return style === 'classic' ? <App /> : <AppConsole variant={style} />
+}

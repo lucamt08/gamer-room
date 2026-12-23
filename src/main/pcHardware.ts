@@ -5,6 +5,7 @@
 import { app, powerMonitor, screen } from 'electron'
 import { cpus, totalmem } from 'node:os'
 import type { PcHardware } from '@shared/types'
+import { t } from '@shared/i18n'
 import { getHub } from './hub'
 
 /** Le pilote « Microsoft Basic Render » (pas une vraie carte graphique) : numéro de fabricant 0x1414. */
@@ -57,7 +58,7 @@ export async function getPcHardware(): Promise<PcHardware> {
   const display = hub && !hub.isDestroyed() ? screen.getDisplayMatching(hub.getBounds()) : screen.getPrimaryDisplay()
   return {
     screen: {
-      label: display.label || 'Écran',
+      label: display.label || t('Écran'),
       width: Math.round(display.size.width * display.scaleFactor),
       height: Math.round(display.size.height * display.scaleFactor),
       hz: Math.round(display.displayFrequency || 60)

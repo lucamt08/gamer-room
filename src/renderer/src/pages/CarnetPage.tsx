@@ -9,6 +9,7 @@
 // jeu ».
 import { useEffect, useRef, type MutableRefObject } from 'react'
 import type { Game } from '@shared/types'
+import { t } from '@shared/i18n'
 import ControlHints from '../components/ControlHints'
 import { focusElement } from '../input/focusNav'
 import { useCarnetBook } from '../carnet/useCarnetBook'
@@ -91,7 +92,7 @@ export default function CarnetPage({ active, games, request, actionRef, onGoToGa
     <section
       ref={rootRef}
       className={`hub-page hub-page-carnet${active ? ' is-active' : ''}${screen ? ' has-screen' : ''}`}
-      aria-label="Carnet"
+      aria-label={t('Carnet')}
       aria-hidden={!active}
     >
       <CarnetSheets book={book} onGoToGame={onGoToGame} />
@@ -99,12 +100,12 @@ export default function CarnetPage({ active, games, request, actionRef, onGoToGa
       {active && (
         <ControlHints
           hints={[
-            onStars ? { pad: 'dpad-h', keys: ['←', '→'], label: 'Note' } : { pad: 'dpad', keys: ['↑↓←→'], label: 'Parcourir' },
-            { pad: 'face-down', keys: ['Entrée', 'clic'], label: 'Choisir' },
-            !screen && modals.length === 0 && { pad: 'lb-rb', keys: ['Page↑', 'Page↓'], label: 'Menu' },
-            modals.length === 0 && { pad: 'stick-left-click', keys: ['Ctrl+F'], label: 'Noter un jeu' },
-            screen?.kind === 'clip' && book.clips.length > 1 && { pad: 'dpad-v', keys: ['↑↓'], label: 'Clip suivant' },
-            { pad: 'face-right', keys: ['Échap'], label: screen || modals.length > 0 || book.view !== 'feed' ? 'Retour' : 'Retour aux jeux' }
+            onStars ? { pad: 'dpad-h', keys: ['←', '→'], label: t('Note') } : { pad: 'dpad', keys: ['↑↓←→'], label: t('Parcourir') },
+            { pad: 'face-down', keys: [t('Entrée'), 'clic'], label: t('Choisir') },
+            !screen && modals.length === 0 && { pad: 'lb-rb', keys: [t('Page↑'), t('Page↓')], label: t('Menu') },
+            modals.length === 0 && { pad: 'stick-left-click', keys: [t('Ctrl+F')], label: t('Noter un jeu') },
+            screen?.kind === 'clip' && book.clips.length > 1 && { pad: 'dpad-v', keys: ['↑↓'], label: t('Clip suivant') },
+            { pad: 'face-right', keys: [t('Échap')], label: screen || modals.length > 0 || book.view !== 'feed' ? t('Retour') : t('Retour aux jeux') }
           ]}
         />
       )}

@@ -103,7 +103,7 @@ function toAppInfo(appId: number, root: Kv): SteamAppInfo | null {
 function parseAppInfo(file: string): Map<number, SteamAppInfo> {
   const buf = readFileSync(file)
   const magic = buf.readUInt32LE(0)
-  if (magic !== MAGIC_V28 && magic !== MAGIC_V29) throw new Error(`Format de appinfo.vdf inconnu (${magic.toString(16)})`)
+  if (magic !== MAGIC_V28 && magic !== MAGIC_V29) throw new Error(`Format de appinfo.vdf inconnu (${magic.toString(16)})`) // pas-a-traduire
 
   // v29 : table des textes à la fin du fichier
   let strings: string[] | null = null

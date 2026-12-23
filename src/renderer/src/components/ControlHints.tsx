@@ -7,6 +7,7 @@
 import { Fragment } from 'react'
 import { useInputMode } from '../input/inputMode'
 import PadGlyph, { type PadGlyphName } from './PadGlyph'
+import { later, t } from '@shared/i18n'
 
 /** Une ligne de la légende. */
 export interface ControlHint {
@@ -39,7 +40,8 @@ export default function ControlHints({ hints, placement = 'corner', className }:
     // (la clé change avec le mode : la légende réapparaît en fondu au lieu de changer d'un coup)
     <div key={mode} className={`control-hints control-hints-${placement}${className ? ` ${className}` : ''}`}>
       {shown.map((hint) => (
-        <span className="control-hint" key={hint.label}>
+        // (repère = la touche et le mot : dans une autre langue, deux légendes peuvent porter le même mot)
+        <span className="control-hint" key={`${mode === 'pad' ? hint.pad : hint.keys?.join()} ${hint.label}`}>
           {mode === 'pad' ? (
             <PadGlyph name={hint.pad!} />
           ) : (
@@ -65,13 +67,16 @@ export function ControlKey({ pad, keyName, size = 16 }: { pad: PadGlyphName; key
   return useInputMode() === 'pad' ? <PadGlyph name={pad} size={size} /> : <KeyCap name={keyName} />
 }
 
-/** Une touche du clavier, ou une icône de la souris (« clic », « clic droit », « molette »). */
+/** Les icônes de la souris : leur nom (pour un lecteur d'écran) est traduit à l'affichage. */
+const MOUSE_KEYS = [later('clic'), later('clic droit'), later('molette')]
+
+/** Une touche du clavier (son nom arrive déjà traduit), ou une icône de la souris (« clic », « clic droit », « molette »). */
 function KeyCap({ name }: { name: string }) {
-  if (name === 'clic' || name === 'clic droit' || name === 'molette') {
+  if (MOUSE_KEYS.includes(name)) {
     const left = name === 'clic'
     const right = name === 'clic droit'
     return (
-      <svg className="pad-glyph" width={14} height={20} viewBox="0 0 14 20" aria-label={name}>
+      <svg className="pad-glyph" width={14} height={20} viewBox="0 0 14 20" aria-label={t(name)}>
         <rect x={1} y={1} width={12} height={18} rx={6} fill="none" stroke="currentColor" strokeWidth={1.3} />
         <path d="M1 8h12M7 1v7" stroke="currentColor" strokeWidth={1.1} opacity={0.6} />
         {left && <path d="M7 1.6v6.4H1.6V7a5.4 5.4 0 0 1 5.4-5.4z" fill="currentColor" />}

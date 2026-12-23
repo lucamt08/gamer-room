@@ -12,6 +12,7 @@
 import type { Game } from './types'
 import { gameOrigin, groupDuplicates } from './duplicates'
 import { totalPlaytimeSeconds } from './playtime'
+import { t } from './i18n'
 
 /** Ce qu'affiche une bibliothèque : comme groupDuplicates (une boîte par jeu, et ses autres exemplaires cachés). */
 export interface LibraryContent {
@@ -77,42 +78,42 @@ function byGame(
 export const LIBRARIES: LibraryDef[] = [
   {
     id: 'all',
-    label: 'Tous les jeux',
-    description: 'Toute la bibliothèque, comme avant',
+    get label() { return t('Tous les jeux') },
+    get description() { return t('Toute la bibliothèque, comme avant') },
     build: (games) => groupDuplicates(games)
   },
   {
     id: 'recent',
     keepOrder: true,
-    label: 'Joués récemment',
-    description: 'Les 20 derniers jeux lancés, du plus récent au plus ancien',
+    get label() { return t('Joués récemment') },
+    get description() { return t('Les 20 derniers jeux lancés, du plus récent au plus ancien') },
     build: byGame((copies) => lastPlayed(copies) > 0, lastPlayed, 20)
   },
   {
     id: 'added',
     keepOrder: true,
-    label: 'Ajoutés récemment',
-    description: 'Jeux ajoutés à Gamer Room ces 30 derniers jours, du plus récent au plus ancien',
+    get label() { return t('Ajoutés récemment') },
+    get description() { return t('Jeux ajoutés à Gamer Room ces 30 derniers jours, du plus récent au plus ancien') },
     build: byGame((copies, now) => addedAt(copies) >= now - 30 * DAY, addedAt)
   },
   {
     id: 'most-played',
     keepOrder: true,
-    label: 'Les plus joués',
-    description: 'Jeux rangés par temps de jeu, du plus joué au moins joué',
+    get label() { return t('Les plus joués') },
+    get description() { return t('Jeux rangés par temps de jeu, du plus joué au moins joué') },
     build: byGame((copies) => playtime(copies) >= 60, playtime)
   },
   {
     id: 'never-played',
-    label: 'Jamais lancés',
-    description: 'Jeux jamais lancés et sans temps de jeu : ceux qui attendent leur tour',
+    get label() { return t('Jamais lancés') },
+    get description() { return t('Jeux jamais lancés et sans temps de jeu : ceux qui attendent leur tour') },
     build: byGame((copies) => lastPlayed(copies) === 0 && playtime(copies) < 60)
   },
   {
     id: 'forgotten',
     keepOrder: true,
-    label: 'Oubliés',
-    description: 'Jeux déjà joués, mais pas lancés depuis plus de 6 mois',
+    get label() { return t('Oubliés') },
+    get description() { return t('Jeux déjà joués, mais pas lancés depuis plus de 6 mois') },
     build: byGame((copies, now) => {
       const last = lastPlayed(copies)
       return last > 0 && last < now - 182 * DAY
@@ -120,42 +121,42 @@ export const LIBRARIES: LibraryDef[] = [
   },
   {
     id: 'installed',
-    label: 'Installés',
-    description: 'Jeux installés sur ce PC, prêts à jouer',
+    get label() { return t('Installés') },
+    get description() { return t('Jeux installés sur ce PC, prêts à jouer') },
     build: byCopy((g) => g.installed !== false)
   },
   {
     id: 'not-installed',
-    label: 'Non installés',
-    description: "Jeux de tes magasins (Steam, Epic…) qui ne sont pas installés sur ce PC",
+    get label() { return t('Non installés') },
+    get description() { return t('Jeux de tes magasins (Steam, Epic…) qui ne sont pas installés sur ce PC') },
     build: byCopy((g) => g.installed === false)
   },
   {
     id: 'small',
-    label: 'Petits jeux',
-    description: 'Jeux de moins de 10 Go (taille connue seulement)',
+    get label() { return t('Petits jeux') },
+    get description() { return t('Jeux de moins de 10 Go (taille connue seulement)') },
     build: byCopy((g) => !!g.sizeBytes && g.sizeBytes < 10 * GB)
   },
   {
     id: 'big',
-    label: 'Gros jeux',
-    description: 'Jeux de plus de 100 Go (taille connue seulement)',
+    get label() { return t('Gros jeux') },
+    get description() { return t('Jeux de plus de 100 Go (taille connue seulement)') },
     build: byCopy((g) => !!g.sizeBytes && g.sizeBytes > 100 * GB)
   },
-  { id: 'origin-steam', label: 'Steam', description: 'Jeux de Steam', build: byCopy((g) => gameOrigin(g) === 'steam') },
-  { id: 'origin-epic', label: 'Epic Games', description: "Jeux d'Epic Games", build: byCopy((g) => gameOrigin(g) === 'epic') },
+  { id: 'origin-steam', label: 'Steam', get description() { return t('Jeux de Steam') }, build: byCopy((g) => gameOrigin(g) === 'steam') },
+  { id: 'origin-epic', label: 'Epic Games', get description() { return t("Jeux d'Epic Games") }, build: byCopy((g) => gameOrigin(g) === 'epic') },
   {
     id: 'origin-battlenet',
     label: 'Battle.net',
-    description: 'Jeux de Battle.net',
+    get description() { return t('Jeux de Battle.net') },
     build: byCopy((g) => gameOrigin(g) === 'battlenet')
   },
-  { id: 'origin-riot', label: 'Riot Games', description: 'Jeux de Riot Games', build: byCopy((g) => gameOrigin(g) === 'riot') },
-  { id: 'origin-gog', label: 'GOG', description: 'Jeux de GOG', build: byCopy((g) => gameOrigin(g) === 'gog') },
+  { id: 'origin-riot', label: 'Riot Games', get description() { return t('Jeux de Riot Games') }, build: byCopy((g) => gameOrigin(g) === 'riot') },
+  { id: 'origin-gog', label: 'GOG', get description() { return t('Jeux de GOG') }, build: byCopy((g) => gameOrigin(g) === 'gog') },
   {
     id: 'origin-pc',
-    label: 'Sans launcher',
-    description: 'Jeux ajoutés à la main ou trouvés sur le PC, lancés sans launcher',
+    get label() { return t('Sans launcher') },
+    get description() { return t('Jeux ajoutés à la main ou trouvés sur le PC, lancés sans launcher') },
     build: byCopy((g) => gameOrigin(g) === 'pc')
   }
 ]

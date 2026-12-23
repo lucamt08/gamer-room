@@ -1,5 +1,6 @@
 // Petites règles de lancement partagées entre le main et l'interface.
 import type { Game } from './types'
+import { t } from './i18n'
 
 /** Dossier d'un chemin Windows : "D:\jeux\Cyberpunk 2077\REDprelauncher.exe" → "D:\jeux\Cyberpunk 2077". */
 function folderOf(path: string): string {
@@ -38,7 +39,7 @@ export function storeName(game: Game): string {
   if (game.source === 'battlenet') return 'Battle.net'
   if (game.source === 'riot') return 'Riot Client'
   if (game.source === 'gog') return 'GOG'
-  return 'Le magasin'
+  return t('Le magasin')
 }
 
 /**

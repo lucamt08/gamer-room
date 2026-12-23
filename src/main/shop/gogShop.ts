@@ -8,14 +8,18 @@
 // Un jeu n'est reconnu sur GOG qu'à son nom IDENTIQUE (gameKey) : mieux vaut pas de prix GOG qu'un autre jeu.
 
 import type { GameSheet, ShopGame, ShopOffer } from '@shared/types'
+import { locale, t } from '@shared/i18n'
 import { gameKey } from '@shared/duplicates'
 import { getJson } from '../httpJson'
-import { playerCountry } from '../appLanguage'
+import { gogLanguage, playerCountry } from '../appLanguage'
 import { convertPrice, formatPrice, playerCurrency } from './shopMoney'
 import { isUnwantedOnGog } from './gameFilter'
 
 /** Combien de jeux par liste */
 const LIST_SIZE = 24
+
+/** Les pages des jeux (sans langue dans l'adresse : GOG prend celle du navigateur du joueur). */
+const GOG_PAGES = 'https://www.gog.com/game'
 
 /** Un jeu du catalogue GOG (seulement ce qu'on lit). */
 interface GogProduct {
@@ -48,7 +52,7 @@ async function catalog(params: string, limit = LIST_SIZE): Promise<GogProduct[]>
   const country = playerCountry()
   const url =
     `https://catalog.gog.com/v1/catalog?limit=${limit}&${params}&productType=in:game,pack` +
-    `&countryCode=${country}&locale=fr-FR&currencyCode=${playerCurrency()}`
+    `&countryCode=${country}&locale=${gogLanguage()}&currencyCode=${playerCurrency()}`
   const data = (await getJson(url)) as { products?: GogProduct[] } | null
   return data?.products ?? []
 }
@@ -72,10 +76,10 @@ function toCard(product: GogProduct): ShopGame | null {
     id: `gog-${product.id}`,
     name: product.title,
     image: tileImage(product.coverHorizontal),
-    url: product.storeLink ?? `https://www.gog.com/fr/game/${product.slug ?? ''}`,
+    url: product.storeLink ?? `${GOG_PAGES}/${product.slug ?? ''}`,
     gogId: product.id,
     discountPercent: discount,
-    price: Number(product.price.finalMoney?.amount) === 0 ? 'Gratuit' : product.price.final,
+    price: Number(product.price.finalMoney?.amount) === 0 ? t('Gratuit') : product.price.final,
     originalPrice: discount > 0 ? (product.price.base ?? null) : null,
     endsAt: null,
     startsAt: null,
@@ -128,13 +132,13 @@ export async function gogOffer(
       kind: 'launcher',
       activatesOn: 'GOG',
       price,
-      priceText: exact ? (amount === 0 ? 'Gratuit' : (product.price?.final ?? formatPrice(price))) : formatPrice(price),
+      priceText: exact ? (amount === 0 ? t('Gratuit') : (product.price?.final ?? formatPrice(price))) : formatPrice(price),
       originalPriceText: discount > 0 && base ? (exact ? (product.price?.base ?? null) : formatPrice((price * base) / amount)) : null,
       discountPercent: discount,
       approximate: !exact,
       endsAt: null
     },
-    url: product.storeLink ?? `https://www.gog.com/fr/game/${product.slug ?? ''}`
+    url: product.storeLink ?? `${GOG_PAGES}/${product.slug ?? ''}`
   }
 }
 
@@ -162,7 +166,7 @@ function plainDescription(html: string): string {
 export async function gogSheet(gogId: string, name: string): Promise<GameSheet | null> {
   if (!/^\d+$/.test(gogId)) return null
   const [details, product] = await Promise.all([
-    getJson(`https://api.gog.com/products/${gogId}?expand=description,screenshots&locale=fr-FR`) as Promise<{
+    getJson(`https://api.gog.com/products/${gogId}?expand=description,screenshots&locale=${gogLanguage()}`) as Promise<{
       description?: { lead?: string; full?: string }
       screenshots?: { formatter_template_url?: string }[]
     } | null>,
@@ -179,7 +183,7 @@ export async function gogSheet(gogId: string, name: string): Promise<GameSheet |
     publishers: product?.publishers ?? [],
     releaseDate:
       release?.length === 3
-        ? new Date(Number(release[0]), Number(release[1]) - 1, Number(release[2])).toLocaleDateString('fr-FR', {
+        ? new Date(Number(release[0]), Number(release[1]) - 1, Number(release[2])).toLocaleDateString(locale(), {
             day: 'numeric',
             month: 'short',
             year: 'numeric'

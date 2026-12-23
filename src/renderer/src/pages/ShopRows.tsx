@@ -8,6 +8,7 @@
 // le choix de la manette dès que la rangée glissait sous elle.
 import type { CSSProperties } from 'react'
 import type { ShopGame } from '@shared/types'
+import { t, tn } from '@shared/i18n'
 import { PriceLine } from '../components/ShopCards'
 
 /** Nombre de cartes entières visibles dans une rangée (la suivante dépasse un peu : shopPage.css, --shp-card-w). */
@@ -65,7 +66,7 @@ export default function ShopRows({ rows, row, places, owned, onPick, onOpen, onS
             <h3 className="shp-row-title">
               <span className="shp-row-name">{item.label}</span>
               <span className="shp-row-count">
-                {item.games.length} {item.games.length > 1 ? 'jeux' : 'jeu'}
+                {tn(item.games.length, '{n} jeu', '{n} jeux')}
               </span>
               {/* (sa première phrase seulement : la suite, plus longue, se lit en laissant la souris dessus) */}
               {item.hint && (
@@ -89,7 +90,7 @@ export default function ShopRows({ rows, row, places, owned, onPick, onOpen, onS
                 >
                   <span className="shp-card-image">
                     {game.image ? <img src={game.image} alt="" loading="lazy" draggable={false} /> : <span>{game.name}</span>}
-                    {owned(game) && <span className="shop-owned">Dans ta bibliothèque</span>}
+                    {owned(game) && <span className="shop-owned">{t('Dans ta bibliothèque')}</span>}
                   </span>
                   <span className="shp-card-text">
                     <span className="shp-card-name">{game.name}</span>

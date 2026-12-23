@@ -22,6 +22,7 @@ import { useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent,
 import FloorIcon from './FloorIcon'
 import type { Floor, FloorTile } from './floorList'
 import './floors.css'
+import { t } from '@shared/i18n'
 
 interface Props {
   floors: Floor[]
@@ -84,7 +85,7 @@ export default function HubFloors(props: Props) {
       <div className={`hub-floors-veil${open ? ' is-open' : ''}`} aria-hidden="true" />
       <div className={`hub-floors${open ? ' is-open' : ''}`} onWheel={onWheel} style={{ '--drawer-room': room } as CSSProperties}>
         {/* Le haut de l'écran (le carrousel remonté en petit) : un clic y ramène */}
-        {open && <button className="hub-floors-back" aria-label="Revenir aux jeux" onClick={() => onFloor(0)} />}
+        {open && <button className="hub-floors-back" aria-label={t('Revenir aux jeux')} onClick={() => onFloor(0)} />}
 
         {floors.map((row, index) =>
           index === 0 ? null : (
@@ -101,7 +102,7 @@ export default function HubFloors(props: Props) {
         )}
 
         {/* Le rail des étages, sur la droite */}
-        <nav className="floor-rail" aria-label="Étages du hub">
+        <nav className="floor-rail" aria-label={t('Étages du hub')}>
           {floors.map((row, index) => (
             <button
               key={row.id}
@@ -123,13 +124,13 @@ export default function HubFloors(props: Props) {
           type="button"
           tabIndex={-1}
           className={`hub-floors-peek${peek && !open ? ' is-shown' : ''}`}
-          aria-label="Descendre dans le menu"
+          aria-label={t('Descendre dans le menu')}
           onClick={() => onFloor(1)}
           onWheel={(e) => {
             if (!open && wheelStep(e) > 0) onFloor(1)
           }}
         >
-          <span className="hub-floors-peek-label">Menu</span>
+          <span className="hub-floors-peek-label">{t('Menu')}</span>
           <svg className="hub-floors-peek-chevron" viewBox="0 0 24 12" aria-hidden="true">
             <path d="M3 2.5 12 9.5 21 2.5" />
           </svg>

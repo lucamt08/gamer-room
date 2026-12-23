@@ -68,6 +68,7 @@ déjà faite.
 | [0055](./0055-boutons-sans-boite.md) | Des boutons sans boîte, et « Jouer » tout seul sous le jeu | 22/12/2026 |
 | [0056](./0056-tri-des-jeux-proposes.md) | Les jeux sexuels, trolls ou politiques ne sont pas proposés (Magasin et Nouveautés) : deux niveaux, interdit et douteux | 22/12/2026 |
 | [0061](./0061-voile-du-plein-ecran.md) | Un voile pour passer le hub en plein écran en douceur (F11) | 22/12/2026 |
+| [0062](./0062-le-francais-sert-de-cle.md) | Douze langues, et le français du code sert de clé | 22/12/2026 |
 
 *Les fiches 0001 à 0008 ont été reconstituées le 29/11/2026 à partir du code, de ses commentaires et de l'historique
 Git. Les « alternatives écartées » sont celles qu'on peut déduire du code : relisez-les et corrigez-les si vous vous

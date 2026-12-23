@@ -33,6 +33,7 @@ import { readRegistryTreeAsync } from './pcGames/registry'
 import { isPanelOpen, openAppPanel, openBrowserPagePanel } from './launcherEmbed'
 import { bringHubToFront, getHub } from './hub'
 import { CdpPipe } from './cdpPipe'
+import { t } from '@shared/i18n'
 
 export type WebPlayerId = 'spotify' | 'applemusic'
 
@@ -171,7 +172,7 @@ function keepOffTaskbar(): void {
 /** « Ouvrir Spotify » / « Ouvrir Apple Music » (sur le web), dans le panneau du hub. Déjà ouvert : remontré tel quel. */
 export async function openWebPlayer(id: WebPlayerId): Promise<void> {
   const player = WEB_PLAYERS[id]
-  const title = `${player.name} · sur le web`
+  const title = t('{name} · sur le web', { name: player.name })
   const browser = await appWindowBrowser()
   if (!browser) {
     // (aucun navigateur de la famille Chrome, même pas Edge : un onglet du navigateur du joueur, emprunté comme

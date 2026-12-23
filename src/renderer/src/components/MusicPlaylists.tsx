@@ -5,6 +5,7 @@
 //    ou un bouton vers Paramètres → Comptes.
 import type { ReactElement } from 'react'
 import type { MusicPlaylist } from '@shared/types'
+import { t, tn } from '@shared/i18n'
 import { Equalizer, MusicMini, PlaylistArt, WebPlayerButtons, type Controls, type Track } from './MusicNow'
 import type { MusicView } from './useSpotify'
 import { PlayIcon } from './musicIcons'
@@ -23,10 +24,9 @@ export default function MusicPlaylists({ music, track, controls, onPlay, onOpenA
     return (
       <div className="music-lists">
         <div className="music-empty">
-          <b>Tes playlists sont sur leur site</b>
+          <b>{t('Tes playlists sont sur leur site')}</b>
           <p className="hint">
-            Ouvre Apple Music ici et connecte-toi : tes playlists s'affichent dans cette liste. Spotify : ses playlists
-            sont dans sa fenêtre.
+            {t("Ouvre Apple Music ici et connecte-toi : tes playlists s'affichent dans cette liste. Spotify : ses playlists sont dans sa fenêtre.")}
           </p>
         </div>
         <WebPlayerButtons onOpenWeb={onOpenWeb} />
@@ -39,12 +39,12 @@ export default function MusicPlaylists({ music, track, controls, onPlay, onOpenA
     return (
       <div className="music-lists">
         <div className="music-empty">
-          <b>Tes playlists arriveront ici</b>
+          <b>{t('Tes playlists arriveront ici')}</b>
           <p className="hint">
-            Connecte ton compte Spotify dans Paramètres › Comptes : tu lanceras une playlist sans quitter le hub.
+            {t('Connecte ton compte Spotify dans Paramètres › Comptes : tu lanceras une playlist sans quitter le hub.')}
           </p>
           <button className="btn btn-primary" onClick={onOpenAccounts}>
-            Connecter Spotify
+            {t('Connecter Spotify')}
           </button>
         </div>
         <MusicMini track={track} controls={controls} />
@@ -55,20 +55,20 @@ export default function MusicPlaylists({ music, track, controls, onPlay, onOpenA
   return (
     <div className="music-lists">
       <div className="music-cap">
-        <span>Tes playlists</span>
+        <span>{t('Tes playlists')}</span>
         <small>{lists.length || ''}</small>
       </div>
       <div className="music-rows">
-        {music.playlists === null && <p className="hint">Lecture de tes playlists…</p>}
+        {music.playlists === null && <p className="hint">{t('Lecture de tes playlists…')}</p>}
         {typeof music.playlists === 'string' && <p className="error">{music.playlists}</p>}
         {lists.map((p) => (
-          <button key={p.uri} className="btn music-row" onClick={() => onPlay(p)} title={`Jouer « ${p.name} »`}>
+          <button key={p.uri} className="btn music-row" onClick={() => onPlay(p)} title={t('Jouer « {name} »', { name: p.name })}>
             <span className="music-row-cover">
               <PlaylistArt playlist={p} />
             </span>
             <span className="music-row-text">
               <b>{p.name}</b>
-              {p.count !== null && <small>{p.count > 1 ? `${p.count} titres` : `${p.count} titre`}</small>}
+              {p.count !== null && <small>{tn(p.count, '{n} titre', '{n} titres')}</small>}
             </span>
             {track?.contextUri === p.uri && track.playing && <Equalizer className="music-row-eq" />}
             <span className="music-row-play" aria-hidden="true">

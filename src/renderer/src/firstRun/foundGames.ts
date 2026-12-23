@@ -3,6 +3,7 @@
 // prend quelques secondes) : la page « Tes magasins » lance la recherche, la page « Jeux » la reprend. Ouvrir un
 // magasin (pour s'y connecter) l'oublie : ses jeux ont pu changer.
 import type { GameSource } from '@shared/types'
+import { compareNames, t } from '@shared/i18n'
 
 export type FoundSource = 'steam' | GameSource
 
@@ -27,7 +28,7 @@ export const SOURCE_LABEL: Record<FoundSource, string> = {
   battlenet: 'Battle.net',
   gog: 'GOG',
   riot: 'Riot Games',
-  pc: 'Ce PC'
+  get pc() { return t('Ce PC') }
 }
 
 export const STEAM_PREFIX = 'steam:'
@@ -62,7 +63,7 @@ async function searchAll(): Promise<FoundGame[]> {
     }))
   ]
   // Les plus joués d'abord, puis par nom
-  return found.sort((a, b) => b.minutes - a.minutes || a.name.localeCompare(b.name, 'fr'))
+  return found.sort((a, b) => b.minutes - a.minutes || compareNames(a.name, b.name))
 }
 
 /** Les jeux trouvés (la recherche ne se fait qu'une fois, sauf après forgetFoundGames). */

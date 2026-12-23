@@ -12,6 +12,7 @@
 //  - au départ d'une transition (opacity, filter…) sur un élément qui contient un verre visible ;
 //  - en passant régulièrement sur tous les verres à l'écran (quand l'interface n'a rien d'autre à faire).
 // Un long fondu (opacity) sur le verre LUI-MÊME est signalé aussi : il laisse voir le fond net à travers lui.
+// (pas-a-traduire: tout le fichier, ses messages vont dans la console des développeurs)
 
 /** Propriétés d'un parent qui empêchent le verre de voir derrière lui. */
 const BREAKING = ['opacity', 'filter', 'clip-path', 'mask', 'mix-blend-mode']

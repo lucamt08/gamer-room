@@ -10,6 +10,7 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, normalize } from 'node:path'
 import type { SteamGameEntry } from '@shared/types'
+import { compareNames } from '@shared/i18n'
 import { libraryAppIds, readAppInfo } from './steamAppInfo'
 import { readSteamPlaytimes } from './steamPlaytime'
 import * as wm from './windowManager'
@@ -203,5 +204,5 @@ export function listSteamGames(knownAppIds: Set<number>): SteamGameEntry[] {
       alreadyAdded: knownAppIds.has(appId)
     })
   }
-  return [...games.values()].sort((a, b) => a.name.localeCompare(b.name, 'fr'))
+  return [...games.values()].sort((a, b) => compareNames(a.name, b.name))
 }

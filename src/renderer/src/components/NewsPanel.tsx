@@ -14,6 +14,8 @@
 // (ou revient à la liste depuis le lecteur : voir `actionRef`, appelé par App.tsx).
 import { forwardRef, useCallback, useEffect, useRef, useState, type MutableRefObject, type ReactNode } from 'react'
 import type { NewsArticle, NewsFeed, NewsGame } from '@shared/types'
+import { t } from '@shared/i18n'
+import { useLanguage } from '../i18n/language'
 import type { NavAction } from '../input/actions'
 import Modal from './Modal'
 import NewsReader from './NewsReader'
@@ -24,10 +26,10 @@ export type NewsTab = 'deals' | 'free' | 'releases' | 'articles'
 type Tab = NewsTab
 
 const TABS: { id: Tab; label: string }[] = [
-  { id: 'deals', label: 'Promos Steam' },
-  { id: 'free', label: 'Gratuits Epic' },
-  { id: 'releases', label: 'Sorties' },
-  { id: 'articles', label: 'Actus' }
+  { id: 'deals', get label() { return t('Promos Steam') } },
+  { id: 'free', get label() { return t('Gratuits Epic') } },
+  { id: 'releases', get label() { return t('Sorties') } },
+  { id: 'articles', get label() { return t('Actus') } }
 ]
 
 /** Défilement du lecteur à chaque pas de la manette / des flèches (pixels) */
@@ -64,7 +66,9 @@ const NewsPanel = forwardRef<HTMLDivElement, Props>(function NewsPanel({ onClose
       .catch(() => setFeed(null))
       .finally(() => setLoading(false))
   }, [])
-  useEffect(() => load(false), [load])
+  // (et à chaque changement de langue : prix, dates et articles arrivent dans la nouvelle)
+  const lang = useLanguage()
+  useEffect(() => load(false), [load, lang])
 
   const closeReader = useCallback((): void => setReading(null), [])
 
@@ -107,7 +111,7 @@ const NewsPanel = forwardRef<HTMLDivElement, Props>(function NewsPanel({ onClose
   }, [])
 
   const empty = (text: string) => <p className="hint news-empty">{text}</p>
-  const noInternet = 'Rien à afficher pour le moment (pas d’Internet, ou le site ne répond pas). Réessaie avec « Actualiser ».'
+  const noInternet = t('Rien à afficher pour le moment (pas d’Internet, ou le site ne répond pas). Réessaie avec « Actualiser ».')
 
   const games = (list: NewsGame[], kind: 'deal' | 'free' | 'upcoming' | 'new') => (
     <div className="news-grid">
@@ -118,7 +122,7 @@ const NewsPanel = forwardRef<HTMLDivElement, Props>(function NewsPanel({ onClose
   )
 
   const content = (): ReactNode => {
-    if (!feed) return loading ? <p className="hint news-empty">Chargement des nouveautés…</p> : empty(noInternet)
+    if (!feed) return loading ? <p className="hint news-empty">{t('Chargement des nouveautés…')}</p> : empty(noInternet)
     switch (tab) {
       case 'deals':
         return feed.steamDeals.length ? games(feed.steamDeals, 'deal') : empty(noInternet)
@@ -127,9 +131,9 @@ const NewsPanel = forwardRef<HTMLDivElement, Props>(function NewsPanel({ onClose
       case 'releases':
         return (
           <>
-            <h3 className="form-section">Bientôt disponibles</h3>
+            <h3 className="form-section">{t('Bientôt disponibles')}</h3>
             {feed.comingSoon.length ? games(feed.comingSoon, 'upcoming') : empty(noInternet)}
-            <h3 className="form-section">Sorties récentes populaires</h3>
+            <h3 className="form-section">{t('Sorties récentes populaires')}</h3>
             {feed.newReleases.length ? games(feed.newReleases, 'new') : empty(noInternet)}
           </>
         )
@@ -147,7 +151,7 @@ const NewsPanel = forwardRef<HTMLDivElement, Props>(function NewsPanel({ onClose
   }
 
   return (
-    <Modal title="Nouveautés" onClose={onClose} ref={ref} className={`news-modal${reading ? ' news-modal-reading' : ''}`}>
+    <Modal title={t('Nouveautés')} onClose={onClose} ref={ref} className={`news-modal${reading ? ' news-modal-reading' : ''}`}>
       {reading ? (
         <NewsReader url={reading.url} title={reading.title} onClose={closeReader} />
       ) : (
@@ -167,11 +171,11 @@ const NewsPanel = forwardRef<HTMLDivElement, Props>(function NewsPanel({ onClose
                 </button>
               ))}
             </div>
-            <button className="btn btn-ghost news-refresh" onClick={() => load(true)} disabled={loading} title="Retélécharger les nouveautés">
-              {loading ? 'Chargement…' : '↻ Actualiser'}
+            <button className="btn btn-ghost news-refresh" onClick={() => load(true)} disabled={loading} title={t('Retélécharger les nouveautés')}>
+              {loading ? t('Chargement…') : t('↻ Actualiser')}
             </button>
           </div>
-          {feed && <p className="hint news-updated">Mis à jour {timeAgo(feed.fetchedAt)}</p>}
+          {feed && <p className="hint news-updated">{t('Mis à jour {timeAgo}', { timeAgo: timeAgo(feed.fetchedAt) })}</p>}
           {content()}
         </div>
       )}

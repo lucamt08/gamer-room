@@ -4,6 +4,7 @@
 // côté s'ouvre alors directement sur la partie vocale), ou cliquer sur la carte.
 import { useEffect, useState } from 'react'
 import type { PartyToastContent } from '@shared/types'
+import { t } from '@shared/i18n'
 import ControlHints from './ControlHints'
 import { ICON_PARTY } from '../party/partyIcons'
 import { playInviteChime } from '../party/chime'
@@ -33,7 +34,7 @@ export default function PartyToast() {
         {content.kind === 'invite' && (
           <ControlHints
             placement="inline"
-            hints={[{ pad: 'guide', keys: ['clic'], label: 'Maintenir : répondre', keyLabel: 'Répondre' }]}
+            hints={[{ pad: 'guide', keys: ['clic'], label: t('Maintenir : répondre'), keyLabel: t('Répondre') }]}
           />
         )}
       </span>

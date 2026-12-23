@@ -41,6 +41,6 @@ export async function effacerMoi(c) {
     c.db.prepare('DELETE FROM limites WHERE cle = ?1').bind(`echecs:${compte.email}`),
     c.db.prepare('DELETE FROM comptes WHERE id = ?1').bind(compte.id)
   ])
-  prevenir(c, compte.email, compteEfface())
+  prevenir(c, compte.email, compteEfface(c.langue))
   return reponse({ ok: true })
 }

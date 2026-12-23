@@ -8,6 +8,7 @@
 import { forwardRef, useEffect, useLayoutEffect, useRef, useState, type WheelEvent } from 'react'
 import LaunchFlyAway, { type FlyingCard } from './LaunchFlyAway'
 import type { Game } from '@shared/types'
+import { t } from '@shared/i18n'
 import type { ScrollSettings } from '@shared/scroll'
 import { useWheelScroll, WHEEL_LEVELS } from '../input/useWheelScroll'
 import { useDragScroll } from '../input/useDragScroll'
@@ -28,6 +29,8 @@ import { registerShelfDrawn } from '../hubZoom/hubResized'
 import { registerCardProvider, registerCardRectProvider } from '../lava/lavaSync'
 import { currentPalette, onPaletteChange } from '../theme/theme'
 import { hexToRgb, type Palette } from '@shared/palettes'
+import { useLanguage } from '../i18n/language'
+import { rich } from '../i18n/rich'
 
 /** Place (px) laissée au canvas AU-DESSUS de l'étagère pour la lueur et l'ombre de la carte du centre (en fondu). */
 const TOP_ROOM = 100
@@ -296,6 +299,12 @@ const Shelf = forwardRef<HTMLDivElement, Props>(function Shelf(
     scene.current?.prepare(allGames)
   }, [allGames, empty])
 
+  // Autre langue : les badges écrits sur les boîtes (« NOUVEAU »…) sont redessinés
+  const lang = useLanguage()
+  useEffect(() => {
+    scene.current?.redrawSoon()
+  }, [lang])
+
   // Mode sélection : cases à cocher dessinées sur les jaquettes (voir ShelfScene.setChecked)
   useEffect(() => {
     scene.current?.setChecked(checkedIds ?? null)
@@ -410,10 +419,13 @@ const Shelf = forwardRef<HTMLDivElement, Props>(function Shelf(
   if (empty) {
     return (
       <div className="shelf-empty">
-        <p className="shelf-empty-title">Ta bibliothèque est vide</p>
+        <p className="shelf-empty-title">{t('Ta bibliothèque est vide')}</p>
         <p>
-          Clique sur <strong>+ Ajouter</strong> ou glisse un <code>.exe</code> / raccourci <code>.lnk</code> dans
-          la fenêtre.
+          {rich('Clique sur <b>+ Ajouter</b> ou glisse un {exe} / raccourci {lnk} dans la fenêtre.', {
+            b: (children) => <strong>{children}</strong>,
+            exe: <code>.exe</code>,
+            lnk: <code>.lnk</code>
+          })}
         </p>
       </div>
     )

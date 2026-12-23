@@ -17,6 +17,8 @@
 // Les données (accueil du magasin, recherche, fiche) : components/useShop.ts.
 import { useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
 import type { Game, ShopGame } from '@shared/types'
+import { locale, t } from '@shared/i18n'
+import { useLanguage } from '../i18n/language'
 import ControlHints from '../components/ControlHints'
 import PadGlyph from '../components/PadGlyph'
 import ShopGameView from '../components/ShopGameView'
@@ -58,7 +60,7 @@ interface Props {
  * seul : on ne lit pas deux fois la même chose.
  */
 function eyebrowOf(row: ShopRow): string {
-  const plain = (text: string): string => text.trim().toLocaleLowerCase('fr')
+  const plain = (text: string): string => text.trim().toLocaleLowerCase(locale())
   return plain(row.label).includes(plain(row.tabLabel)) ? row.label : `${row.tabLabel} · ${row.label}`
 }
 
@@ -90,14 +92,15 @@ export default function ShopPage({ active, library, request, actionRef, onMessag
     [home]
   )
   const text = query.trim()
+  const lang = useLanguage()
   const rows = useMemo<ShopRow[]>(
     () =>
       searchMode
         ? results?.length
-          ? [{ id: 'search', tab: 'search', tabLabel: 'Recherche', label: `Résultats pour « ${text} »`, games: results }]
+          ? [{ id: 'search', tab: 'search', tabLabel: t('Recherche'), label: t('Résultats pour « {text} »', { text }), games: results }]
           : []
         : homeRows,
-    [searchMode, results, homeRows, text]
+    [searchMode, results, homeRows, text, lang]
   )
   /** Les catégories (les onglets du magasin qui ont au moins une rangée), dans l'ordre. */
   const tabs = useMemo(() => {
@@ -252,24 +255,24 @@ export default function ShopPage({ active, library, request, actionRef, onMessag
 
   const hints = open
     ? [
-        { pad: 'face-down' as const, keys: ['Entrée', 'clic'], label: 'Acheter ici' },
-        { pad: 'stick-right' as const, keys: ['molette'], label: 'Faire défiler' },
-        { pad: 'face-right' as const, keys: ['Échap'], label: 'Retour au magasin' }
+        { pad: 'face-down' as const, keys: [t('Entrée'), 'clic'], label: t('Acheter ici') },
+        { pad: 'stick-right' as const, keys: ['molette'], label: t('Faire défiler') },
+        { pad: 'face-right' as const, keys: [t('Échap')], label: t('Retour au magasin') }
       ]
     : [
-        { pad: 'dpad' as const, keys: ['↑↓←→'], label: 'Parcourir' },
-        game && { pad: 'face-down' as const, keys: ['Entrée', 'clic'], label: 'Voir les prix' },
-        tabs.length > 1 && { pad: 'lb-rb' as const, keys: ['Tab'], label: 'Catégories' },
-        { pad: 'stick-left-click' as const, keys: ['Ctrl+F'], label: 'Rechercher' },
-        { pad: 'face-right' as const, keys: ['Échap'], label: query ? 'Effacer la recherche' : 'Retour aux jeux' }
+        { pad: 'dpad' as const, keys: ['↑↓←→'], label: t('Parcourir') },
+        game && { pad: 'face-down' as const, keys: [t('Entrée'), 'clic'], label: t('Voir les prix') },
+        tabs.length > 1 && { pad: 'lb-rb' as const, keys: [t('Tab')], label: t('Catégories') },
+        { pad: 'stick-left-click' as const, keys: [t('Ctrl+F')], label: t('Rechercher') },
+        { pad: 'face-right' as const, keys: [t('Échap')], label: query ? t('Effacer la recherche') : t('Retour aux jeux') }
       ]
 
   /** Le texte au milieu quand il n'y a pas de rangée à montrer. */
   const emptyText = (): string | null => {
     if (rows.length > 0) return null
-    if (searchMode) return results ? `Aucun jeu à vendre trouvé pour « ${text} ».` : `Recherche de « ${text} »…`
-    if (loading || !seen) return 'Ouverture du magasin…'
-    return 'Rien à afficher pour le moment (pas d’Internet, ou les magasins ne répondent pas).'
+    if (searchMode) return results ? t('Aucun jeu à vendre trouvé pour « {text} ».', { text }) : t('Recherche de « {text} »…', { text })
+    if (loading || !seen) return t('Ouverture du magasin…')
+    return t('Rien à afficher pour le moment (pas d’Internet, ou les magasins ne répondent pas).')
   }
   const empty = emptyText()
 
@@ -277,7 +280,7 @@ export default function ShopPage({ active, library, request, actionRef, onMessag
     <section
       ref={pageRef}
       className={`hub-page hub-page-shop${active ? ' is-active' : ''}${open ? ' has-sheet' : ''}`}
-      aria-label="Magasin"
+      aria-label={t('Magasin')}
       aria-hidden={!active}
     >
       <ShopHero game={open?.card ?? game} />
@@ -294,8 +297,8 @@ export default function ShopPage({ active, library, request, actionRef, onMessag
         )}
 
         <div className="shp-bar">
-          <nav className="shp-tabs" aria-label="Catégories du magasin">
-            {tabs.length > 1 && <span className="shp-tabs-key">{padUi ? <PadGlyph name="lb" size={18} /> : <kbd>Maj+Tab</kbd>}</span>}
+          <nav className="shp-tabs" aria-label={t('Catégories du magasin')}>
+            {tabs.length > 1 && <span className="shp-tabs-key">{padUi ? <PadGlyph name="lb" size={18} /> : <kbd>{t('Maj+Tab')}</kbd>}</span>}
             {tabs.map((tab) => (
               <button
                 key={tab.id}
@@ -310,8 +313,8 @@ export default function ShopPage({ active, library, request, actionRef, onMessag
                 {tab.label}
               </button>
             ))}
-            {searchMode && <span className="shp-tab shp-tab-active">Recherche</span>}
-            {tabs.length > 1 && <span className="shp-tabs-key">{padUi ? <PadGlyph name="rb" size={18} /> : <kbd>Tab</kbd>}</span>}
+            {searchMode && <span className="shp-tab shp-tab-active">{t('Recherche')}</span>}
+            {tabs.length > 1 && <span className="shp-tabs-key">{padUi ? <PadGlyph name="rb" size={18} /> : <kbd>{t('Tab')}</kbd>}</span>}
           </nav>
           {/* (de quand datent les prix ; un clic les retélécharge) */}
           {home && !searchMode && (
@@ -321,9 +324,9 @@ export default function ShopPage({ active, library, request, actionRef, onMessag
               className="shp-refresh"
               onClick={() => load(true)}
               disabled={loading}
-              title="Retélécharger les prix"
+              title={t('Retélécharger les prix')}
             >
-              {loading ? 'Chargement…' : `Prix mis à jour ${timeAgo(home.fetchedAt)}`}
+              {loading ? t('Chargement…') : t('Prix mis à jour {timeAgo}', { timeAgo: timeAgo(home.fetchedAt) })}
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path
                   d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4h-4"
@@ -345,16 +348,16 @@ export default function ShopPage({ active, library, request, actionRef, onMessag
               ref={searchRef}
               type="search"
               tabIndex={-1}
-              placeholder="Rechercher un jeu à acheter…"
+              placeholder={t('Rechercher un jeu à acheter…')}
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               // (Entrée : on quitte le champ, les flèches reviennent aux résultats)
-              onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.blur()}
-              aria-label="Rechercher un jeu à acheter"
-              data-vk-label="Rechercher un jeu à acheter"
+              onKeyDown={(event) => event.key === 'Enter' && !event.nativeEvent.isComposing && event.currentTarget.blur()}
+              aria-label={t('Rechercher un jeu à acheter')}
+              data-vk-label={t('Rechercher un jeu à acheter')}
               spellCheck={false}
             />
-            <span className="shp-search-key">{padUi ? <PadGlyph name="stick-left-click" size={18} /> : <kbd>Ctrl+F</kbd>}</span>
+            <span className="shp-search-key">{padUi ? <PadGlyph name="stick-left-click" size={18} /> : <kbd>{t('Ctrl+F')}</kbd>}</span>
           </label>
         </div>
 

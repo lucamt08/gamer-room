@@ -3,6 +3,7 @@
 
 import { app, BrowserWindow, dialog, ipcMain, shell, type IpcMainInvokeEvent } from 'electron'
 import type { AccountAction, AnimatedHeroCandidate, LauncherId, GameArt, GameExtras, GameInfo, GamePatch, NewsFeed, PanelSlot, RadioStation, Settings } from '@shared/types'
+import { t } from '@shared/i18n'
 import type { CarnetEntryInput } from '@shared/carnet'
 import { getNews } from './news/news'
 import { buyShopOffer, getShopHome, getShopPage, searchShop } from './shop/shop'
@@ -61,6 +62,7 @@ import { findSteamExe, listSteamGames } from './steamLibrary'
 import { registerKillShortcut } from './shortcuts'
 import { checkForUpdates, downloadUpdate, installUpdate } from './updater'
 import { applyBackgroundMode } from './background'
+import { applyLanguage } from './appLanguage'
 import { applyControllerPriority } from './controllerPriority'
 import * as fws from './flawless'
 import { fillMissingCovers } from './coverCatchUp'
@@ -77,7 +79,7 @@ import * as clips from './clips/clips'
 /** La fenêtre qui a fait la demande (le hub). */
 function windowOf(event: IpcMainInvokeEvent): BrowserWindow {
   const window = BrowserWindow.fromWebContents(event.sender)
-  if (!window) throw new Error('Fenêtre introuvable.')
+  if (!window) throw new Error(t('Fenêtre introuvable.'))
   return window
 }
 
@@ -87,9 +89,9 @@ export function registerIpcHandlers(): void {
 
   ipcMain.handle(IPC.pickExecutable, async (event) => {
     const result = await dialog.showOpenDialog(windowOf(event), {
-      title: 'Choisir un jeu ou un programme',
+      title: t('Choisir un jeu ou un programme'),
       properties: ['openFile'],
-      filters: [{ name: 'Programmes et raccourcis', extensions: ['exe', 'lnk'] }]
+      filters: [{ name: t('Programmes et raccourcis'), extensions: ['exe', 'lnk'] }]
     })
     return result.canceled ? null : result.filePaths[0]
   })
@@ -119,7 +121,7 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(IPC.removeGame, (_event, id: string) => library.removeGame(id))
   ipcMain.handle(IPC.removeGames, (_event, ids: unknown) => {
     // On ne garde que des identifiants texte (l'interface n'envoie jamais de chemin)
-    if (!Array.isArray(ids)) throw new Error('Liste de jeux invalide.')
+    if (!Array.isArray(ids)) throw new Error(t('Liste de jeux invalide.'))
     return library.removeGames(ids.filter((id): id is string => typeof id === 'string'))
   })
 
@@ -134,7 +136,7 @@ export function registerIpcHandlers(): void {
   })
   ipcMain.handle(IPC.steamAddGames, (_event, appIds: number[]) => {
     const steamExe = findSteamExe()
-    if (!steamExe) throw new Error("Steam n'est pas installé sur ce PC.")
+    if (!steamExe) throw new Error(t("Steam n'est pas installé sur ce PC."))
     // On relit la liste nous-mêmes : l'interface n'envoie que des numéros, jamais des chemins
     const wanted = new Set(appIds.filter((id) => Number.isInteger(id)))
     const entries = listSteamGames(new Set()).filter((g) => wanted.has(g.appId))
@@ -153,7 +155,7 @@ export function registerIpcHandlers(): void {
   // Ajouter un dossier où chercher des jeux (ex. E:\MesJeux), puis relancer la recherche
   ipcMain.handle(IPC.pcAddFolder, async (event) => {
     const result = await dialog.showOpenDialog(windowOf(event), {
-      title: 'Dossier où sont rangés tes jeux',
+      title: t('Dossier où sont rangés tes jeux'),
       properties: ['openDirectory']
     })
     if (!result.canceled) {
@@ -167,8 +169,8 @@ export function registerIpcHandlers(): void {
   // --- Lancement ---
   ipcMain.handle(IPC.launchGame, async (_event, id: string) => {
     const game = library.getGame(id)
-    if (!game) throw new Error('Jeu introuvable.')
-    if (game.installed === false) throw new Error("Ce jeu n'est pas installé : clique sur « Installer ».")
+    if (!game) throw new Error(t('Jeu introuvable.'))
+    if (game.installed === false) throw new Error(t("Ce jeu n'est pas installé : clique sur « Installer »."))
     await launchGame(game)
     library.updateGame(id, { lastPlayedAt: new Date().toISOString() })
   })
@@ -206,7 +208,7 @@ export function registerIpcHandlers(): void {
   // Bouton « Installation… 42 % » : la page des téléchargements de Steam (seul magasin dont on suit
   // l'avancement), dans le panneau comme toute fenêtre d'un autre programme
   ipcMain.handle(IPC.openDownloads, () =>
-    openStorePagePanel('Steam · Téléchargements', () => shell.openExternal('steam://open/downloads'))
+    openStorePagePanel(t('Steam · Téléchargements'), () => shell.openExternal('steam://open/downloads'))
   )
   ipcMain.handle(IPC.launcherPanelSlot, (_event, slot: PanelSlot) => {
     const ok = [slot?.x, slot?.y, slot?.width, slot?.height].every((n) => typeof n === 'number' && Number.isFinite(n))
@@ -258,23 +260,25 @@ export function registerIpcHandlers(): void {
 
   // --- Paramètres ---
   ipcMain.handle(IPC.getSettings, () => getSettings())
-  ipcMain.handle(IPC.saveSettings, (_event, patch: Partial<Settings>) => {
+  ipcMain.handle(IPC.saveSettings, async (_event, patch: Partial<Settings>) => {
     if (patch.killShortcut !== undefined && patch.killShortcut !== getSettings().killShortcut) {
       if (!registerKillShortcut(patch.killShortcut)) {
         registerKillShortcut(getSettings().killShortcut) // on remet l'ancien
-        throw new Error(`Raccourci "${patch.killShortcut}" invalide ou déjà utilisé par une autre appli.`)
+        throw new Error(t('Raccourci "{killShortcut}" invalide ou déjà utilisé par une autre appli.', { killShortcut: patch.killShortcut }))
       }
     }
     // Messagerie du bouton « Mes mails » : seulement une vraie adresse de site (ou rien)
     if (patch.mailUrl !== undefined) {
       patch.mailUrl = patch.mailUrl.trim()
       if (patch.mailUrl && !isMailUrl(patch.mailUrl)) {
-        throw new Error('L\'adresse de ta messagerie doit être une adresse de site qui commence par https://')
+        throw new Error(t("L'adresse de ta messagerie doit être une adresse de site qui commence par https://"))
       }
     }
     const keyChanged =
       patch.steamGridDbApiKey !== undefined && patch.steamGridDbApiKey.trim() !== getSettings().steamGridDbApiKey.trim()
     const saved = saveSettings(patch)
+    // Langue changée : toutes les fenêtres reçoivent les nouveaux textes AVANT la réponse (appLanguage.ts)
+    if (patch.language !== undefined) await applyLanguage()
     // Nouvelle clé SteamGridDB : on cherche tout de suite les jaquettes des jeux ajoutés sans clé (ticket #52)
     if (keyChanged) fillMissingCovers((game) => sendToHub(IPC.gameUpdated, game))
     // Option « compter en dehors de l'appli » changée : démarrage avec Windows + icône près de l'horloge
@@ -303,7 +307,7 @@ export function registerIpcHandlers(): void {
   // --- Flawless Widescreen ---
   ipcMain.handle(IPC.fwsGameInfo, (_event, gameId: string) => {
     const game = library.getGame(gameId)
-    if (!game) throw new Error('Jeu introuvable.')
+    if (!game) throw new Error(t('Jeu introuvable.'))
     return fws.getGameInfo(game)
   })
   ipcMain.handle(IPC.fwsStatus, () => fws.getStatus())
@@ -315,12 +319,12 @@ export function registerIpcHandlers(): void {
   // Choisir le dossier de Flawless Widescreen à la main (s'il n'a pas été trouvé tout seul)
   ipcMain.handle(IPC.fwsPickFolder, async (event) => {
     const result = await dialog.showOpenDialog(windowOf(event), {
-      title: 'Où est installé Flawless Widescreen ?',
+      title: t('Où est installé Flawless Widescreen ?'),
       properties: ['openDirectory']
     })
     if (result.canceled) return fws.getStatus()
     const folder = fws.isValidFwsChoice(result.filePaths[0])
-    if (!folder) throw new Error('FlawlessWidescreen.exe est introuvable dans ce dossier.')
+    if (!folder) throw new Error(t('FlawlessWidescreen.exe est introuvable dans ce dossier.'))
     saveSettings({ fwsPath: folder })
     fws.forgetFwsFolder()
     return fws.getStatus()
@@ -353,7 +357,7 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(IPC.shopSearch, (_event, query: unknown) => (typeof query === 'string' ? searchShop(query) : []))
   ipcMain.handle(IPC.shopPage, (_event, request: unknown) => {
     const r = request as { name?: unknown; steamAppId?: unknown; gogId?: unknown; image?: unknown } | null
-    if (!r || typeof r.name !== 'string' || !r.name.trim()) throw new Error('Jeu inconnu')
+    if (!r || typeof r.name !== 'string' || !r.name.trim()) throw new Error(t('Jeu inconnu'))
     return getShopPage({
       name: r.name.slice(0, 200),
       steamAppId: typeof r.steamAppId === 'number' && Number.isInteger(r.steamAppId) && r.steamAppId > 0 ? r.steamAppId : undefined,
@@ -429,17 +433,17 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(IPC.appleWebPlaylists, () => getAppleWebPlaylists())
   ipcMain.handle(IPC.appleWebControl, (_event, control: string) => {
     if (control === 'playPause' || control === 'next' || control === 'previous' || control === 'shuffle') return controlAppleWeb(control)
-    return { ok: false, message: 'Bouton inconnu.' }
+    return { ok: false, message: t('Bouton inconnu.') }
   })
   ipcMain.handle(IPC.appleWebPlay, (_event, uri: unknown) =>
-    typeof uri === 'string' ? playAppleWeb(uri) : { ok: false, message: 'Playlist inconnue.' }
+    typeof uri === 'string' ? playAppleWeb(uri) : { ok: false, message: t('Playlist inconnue.') }
   )
   ipcMain.handle(IPC.appleWebSearch, (_event, term: unknown) =>
-    typeof term === 'string' ? searchAppleWeb(term) : { error: 'Recherche vide.' }
+    typeof term === 'string' ? searchAppleWeb(term) : { error: t('Recherche vide.') }
   )
   ipcMain.handle(IPC.appleWebPlayItem, (_event, kind: unknown, id: unknown, next: unknown) => {
     if ((kind !== 'song' && kind !== 'album' && kind !== 'playlist') || typeof id !== 'string') {
-      return { ok: false, message: 'Musique inconnue.' }
+      return { ok: false, message: t('Musique inconnue.') }
     }
     const rest = Array.isArray(next) ? next.filter((n): n is string => typeof n === 'string') : []
     return playAppleWebItem(kind, id, rest)
@@ -468,12 +472,12 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(IPC.spotifyWatch, (_event, on: boolean) => watchSpotifyPlayback(on === true))
   ipcMain.handle(IPC.spotifyControl, (_event, control: string, value?: number) => {
     if (control !== 'playPause' && control !== 'next' && control !== 'previous' && control !== 'shuffle' && control !== 'volume') {
-      return { ok: false, message: 'Bouton inconnu.' }
+      return { ok: false, message: t('Bouton inconnu.') }
     }
     return controlSpotify(control, typeof value === 'number' ? value : undefined)
   })
   ipcMain.handle(IPC.spotifyPlay, (_event, uri: string) =>
-    typeof uri === 'string' ? playSpotify(uri) : { ok: false, message: 'Playlist inconnue.' }
+    typeof uri === 'string' ? playSpotify(uri) : { ok: false, message: t('Playlist inconnue.') }
   )
 
   // --- Amis et partie vocale (social/friends.ts) : demandés par le hub et par le menu sur le côté ---
@@ -493,7 +497,7 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(IPC.socialCreateCode, () => social.createCode())
   ipcMain.handle(IPC.socialCancelCode, () => social.cancelCode())
   ipcMain.handle(IPC.socialRedeemCode, (_event, code: unknown) =>
-    typeof code === 'string' ? social.redeemCode(code.slice(0, 40)) : { ok: false, error: 'Le code fait 6 chiffres.' }
+    typeof code === 'string' ? social.redeemCode(code.slice(0, 40)) : { ok: false, error: t('Le code fait 6 chiffres.') }
   )
   ipcMain.handle(IPC.socialCopy, (_event, kind: unknown) => social.copyMyCode(kind === 'permanent' ? 'permanent' : 'invite'))
   ipcMain.handle(IPC.socialAddFromClipboard, () => social.addFriendFromClipboard())
@@ -564,7 +568,7 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(IPC.carnetMute, (_event, id: unknown, muted: unknown) =>
     typeof id === 'string' ? carnet.muteCarnetPerson(id, muted !== false) : carnet.getCarnetState()
   )
-  ipcMain.handle(IPC.carnetAddFriend, (_event, id: unknown) => (typeof id === 'string' ? social.addFriendById(id) : "Ce n'est pas quelqu'un de Gamer Room."))
+  ipcMain.handle(IPC.carnetAddFriend, (_event, id: unknown) => (typeof id === 'string' ? social.addFriendById(id) : t("Ce n'est pas quelqu'un de Gamer Room.")))
 
   // --- Clips : les 30 dernières secondes d'une partie (clips/clips.ts) ---
   ipcMain.handle(IPC.clipStatus, () => clips.clipStatus())

@@ -8,6 +8,7 @@
 // Pas de bouton « Enregistrer » : la fiche s'enregistre quand on la quitte (useCarnetBook.ts, flushDraft).
 import { useEffect, useState } from 'react'
 import { moodLabel, statusLabel, steamHero } from '@shared/carnet'
+import { listText, t, tn } from '@shared/i18n'
 import type { CarnetBook } from './useCarnetBook'
 import type { CarnetGameRef } from './carnetView'
 import { Icon } from './carnetIcons'
@@ -18,7 +19,7 @@ import { ActionRow, LikeButton, ReactSummary, myReaction } from './Reactions'
 import { ReviewText } from './ProfileView'
 import { carnetSounds } from './carnetSounds'
 import { heartFx } from './fx'
-import { andList, hoursText, oneDecimal, plural, when } from './carnetView'
+import { hoursText, oneDecimal, when } from './carnetView'
 
 /** Au plus tant de visages des autres joueurs (leurs avis, eux, sont tous là). */
 const OTHER_FACES_MAX = 14
@@ -59,18 +60,18 @@ export default function GameView({ book, game }: { book: CarnetBook; game: Carne
             <div>
               <h1 className="ck-game-name">{game.name}</h1>
               <div className="ck-meta">
-                {game.playtimeMinutes ? `${hoursText(game.playtimeMinutes)} de jeu` : game.gameId ? 'Dans ta bibliothèque, jamais lancé' : 'Pas dans ta bibliothèque'}
+                {game.playtimeMinutes ? t('{hoursText} de jeu', { hoursText: hoursText(game.playtimeMinutes) }) : game.gameId ? t('Dans ta bibliothèque, jamais lancé') : t('Pas dans ta bibliothèque')}
               </div>
               <div className="ck-my-take">
                 <div>
-                  <div className="ck-label">Ta note</div>
+                  <div className="ck-label">{t('Ta note')}</div>
                   <StarPicker value={draft.rating} size={40} first onChange={(rating) => book.edit(game, { rating })} />
                 </div>
                 <button
                   type="button"
                   className={`ck-heart-btn${draft.liked ? ' is-on' : ''}`}
                   aria-pressed={draft.liked}
-                  aria-label="Coup de cœur"
+                  aria-label={t('Coup de cœur')}
                   onClick={(event) => {
                     book.edit(game, { liked: !draft.liked })
                     if (draft.liked) carnetSounds.unlike()
@@ -83,15 +84,15 @@ export default function GameView({ book, game }: { book: CarnetBook; game: Carne
                   <Icon name={draft.liked ? 'heartOn' : 'heart'} />
                 </button>
                 <button type="button" className="ck-pill" onClick={() => book.openModal({ kind: 'status', game })}>
-                  {draft.status ? statusLabel(draft.status) : 'Où tu en es'}
+                  {draft.status ? statusLabel(draft.status) : t('Où tu en es')}
                   <Icon name="down" />
                 </button>
                 <button
                   type="button"
                   className={`ck-icon-btn${isFavorite ? ' is-on' : ''}`}
                   aria-pressed={isFavorite}
-                  title={isFavorite ? 'Dans tes jeux de chevet' : 'Mettre dans tes jeux de chevet'}
-                  aria-label={isFavorite ? 'Retirer de tes jeux de chevet' : 'Mettre dans tes jeux de chevet'}
+                  title={isFavorite ? t('Dans tes jeux de chevet') : t('Mettre dans tes jeux de chevet')}
+                  aria-label={isFavorite ? t('Retirer de tes jeux de chevet') : t('Mettre dans tes jeux de chevet')}
                   onClick={() => void book.toggleFavorite(game)}
                 >
                   <Icon name="pin" />
@@ -99,7 +100,7 @@ export default function GameView({ book, game }: { book: CarnetBook; game: Carne
                 {book.okFriends.length > 0 && (
                   <button type="button" className="ck-pill" onClick={() => book.openModal({ kind: 'reco', game })}>
                     <Icon name="send" />
-                    {sentTo.length ? `Conseillé à ${andList(sentTo)}` : 'Conseiller à un ami'}
+                    {sentTo.length ? t('Conseillé à {amis}', { amis: listText(sentTo) }) : t('Conseiller à un ami')}
                   </button>
                 )}
               </div>
@@ -112,26 +113,26 @@ export default function GameView({ book, game }: { book: CarnetBook; game: Carne
               <div className="ck-foot">
                 <span className="ck-moods">{draft.moods.map(moodLabel).join(' · ')}</span>
                 <button type="button" className="ck-link" onClick={() => book.openModal({ kind: 'compose', game })}>
-                  Modifier
+                  {t('Modifier')}
                 </button>
               </div>
             </div>
           ) : (
             <button type="button" className="ck-btn-soft ck-write" onClick={() => book.openModal({ kind: 'compose', game })}>
               <Icon name="pen" />
-              Écrire un avis
+              {t('Écrire un avis')}
             </button>
           )}
 
           {theirs.length > 0 && (
             <section className="ck-friends-take">
               <h4 className="ck-section-title">
-                Tes amis
-                {average !== null && <span className="ck-avg">{oneDecimal(average)} de moyenne</span>}
+                {t('Tes amis')}
+                {average !== null && <span className="ck-avg">{t('{moyenne} de moyenne', { moyenne: oneDecimal(average) })}</span>}
               </h4>
               <div className="ck-faces-row">
                 {theirs.map(({ friend, entry }) => (
-                  <button key={friend.id} type="button" className="ck-face-rate" onClick={() => book.openFriend(friend.id)} aria-label={`Le carnet de ${friend.name}`}>
+                  <button key={friend.id} type="button" className="ck-face-rate" onClick={() => book.openFriend(friend.id)} aria-label={t('Le carnet de {name}', { name: friend.name })}>
                     <Face person={book.personOf(friend.id)} />
                     <Stars rating={entry.rating} size={14} />
                   </button>
@@ -163,14 +164,14 @@ export default function GameView({ book, game }: { book: CarnetBook; game: Carne
           {(others.length > 0 || (othersLoad === 'loading' && theirs.length === 0)) && (
             <section className="ck-friends-take ck-others-take">
               <h4 className="ck-section-title">
-                Les autres joueurs
+                {t('Les autres joueurs')}
                 {othersAverage !== null && (
                   <span className="ck-avg">
-                    {oneDecimal(othersAverage)} de moyenne · {plural(othersRated.length, 'note')}
+                    {t('{moyenne} de moyenne', { moyenne: oneDecimal(othersAverage) })} · {tn(othersRated.length, '{n} note', '{n} notes')}
                   </span>
                 )}
               </h4>
-              {others.length === 0 && <p className="ck-hint">Lecture des avis publics…</p>}
+              {others.length === 0 && <p className="ck-hint">{t('Lecture des avis publics…')}</p>}
               <div className="ck-faces-row">
                 {others.slice(0, OTHER_FACES_MAX).map((review) => (
                   <button
@@ -178,7 +179,7 @@ export default function GameView({ book, game }: { book: CarnetBook; game: Carne
                     type="button"
                     className="ck-face-rate"
                     onClick={() => book.openFriend(review.owner)}
-                    aria-label={`Le carnet de ${book.personOf(review.owner).name}`}
+                    aria-label={t('Le carnet de {name}', { name: book.personOf(review.owner).name })}
                   >
                     <Face person={book.personOf(review.owner)} />
                     <Stars rating={review.card.rating} size={14} />

@@ -5,6 +5,7 @@
 
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { Game, InstallProgress } from '@shared/types'
+import { formatPercent, t } from '@shared/i18n'
 import { coverUrl } from '../home/useShowcase'
 
 interface Props {
@@ -46,10 +47,10 @@ export default function CinemaStrip({ games, focus, anchor, playingId, installPr
           const installPercent = installProgress[game.id]
           const state =
             game.id === playingId
-              ? 'En cours'
+              ? t('En cours')
               : game.installed === false
                 ? installPercent !== undefined
-                  ? `${installPercent} %`
+                  ? formatPercent(installPercent)
                   : '⬇'
                 : null
           return (

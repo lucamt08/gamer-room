@@ -38,6 +38,7 @@ import {
   type Texture
 } from 'three'
 import type { Game } from '@shared/types'
+import { language } from '@shared/i18n'
 import { cubicBezier, EASE_IN_OUT, EASE_OUT, Tween } from './tween'
 import { LAUNCH_COVER_WIDTH, LAUNCH_OFFSET, STAGE_LIFT, STAGE_OFFSET, STAGE_SCALE } from '../launchLayout'
 import { centerFlatPose, freePose, isFreePlace, TODAY_PLACEMENT, type CardPose, type Placement } from './carouselLayout'
@@ -63,6 +64,8 @@ const FOCUS_SCALE = 1.32
 const MAX_VISIBLE_DISTANCE = 16
 /** Au repos, une image toutes les 33 ms (30 images/s) : assez pour le flottement et l'éclat, lents. */
 const IDLE_FRAME_MS = 1000 / 30
+/** Boîtes à redessiner petit à petit (nouvelle langue) : au plus ce temps par image (ms). */
+const REDRAW_BUDGET_MS = 4
 /** Inclinaison maximale (en degrés) quand la souris est au bord de la boîte du centre. */
 const MAX_TILT_LEFT_RIGHT = 24
 const MAX_TILT_UP_DOWN = 14
@@ -583,6 +586,7 @@ export class ShelfScene {
   private isBusy(now: number): boolean {
     return (
       now < this.wakeUntil ||
+      this.stale.length > 0 ||
       this.dragging ||
       this.zoom.moving() ||
       this.launch.moving() ||
@@ -595,6 +599,7 @@ export class ShelfScene {
 
   private loop = (now: number): void => {
     const busy = this.isBusy(now)
+    if (this.stale.length > 0) this.redrawStale()
     if (this.hurry.length > 0 && !this.compiling) this.hurryUp()
     // (pas d'image tant que les programmes de la carte graphique se préparent : voir setGames)
     if (!this.compiling && (busy || now - this.lastRender >= IDLE_FRAME_MS)) {
@@ -1673,6 +1678,11 @@ export class ShelfScene {
    */
   setChecked(checked: Set<string> | null): void {
     this.checked = checked
+    this.redrawChanged()
+  }
+
+  /** Redessine les boîtes dont l'apparence a changé (case cochée). */
+  redrawChanged(): void {
     for (const item of this.items) {
       const signature = this.signatureOf(item.game)
       if (signature === item.signature) continue
@@ -1687,11 +1697,38 @@ export class ShelfScene {
     return this.checked ? this.checked.has(game.id) : undefined
   }
 
+  /** Boîtes à redessiner petit à petit (nouvelle langue), les plus proches du centre d'abord. */
+  private stale: Item[] = []
+
+  /**
+   * La langue a changé (« NON INSTALLÉ », « NOUVEAU » sont écrits sur les boîtes) : on les redessine quelques-unes par
+   * image. Toutes d'un coup (plus de 200 boîtes), l'écran restait figé une seconde.
+   */
+  redrawSoon(): void {
+    const near = (item: Item): number => Math.abs(this.items.indexOf(item) - this.position)
+    this.stale = this.items.filter((item) => this.signatureOf(item.game) !== item.signature).sort((a, b) => near(a) - near(b))
+    this.wake()
+  }
+
+  /** Avance dans cette liste, sans dépasser quelques millisecondes par image. */
+  private redrawStale(): void {
+    const start = performance.now()
+    while (this.stale.length > 0 && performance.now() - start < REDRAW_BUDGET_MS) {
+      const item = this.stale.shift()!
+      const signature = this.signatureOf(item.game)
+      // (retirée de l'étagère, ou déjà redessinée entre-temps)
+      if (signature === item.signature || !this.items.includes(item)) continue
+      item.signature = signature
+      this.redrawFront(item)
+    }
+  }
+
   /** Ce qui change l'apparence d'une boîte : si ça change, on la redessine. */
   private signatureOf(game: Game): string {
     const check = this.checkOf(game)
     return [
       game.name,
+      language(), // (« NOUVEAU », « NON INSTALLÉ » sont écrits dessus)
       game.coverFile ?? '',
       game.installed === false ? 'off' : 'on',
       isNewGame(game.addedAt) ? 'new' : '',

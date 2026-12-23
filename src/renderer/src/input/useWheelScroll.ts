@@ -9,6 +9,7 @@
 // - Avec l'ACCÉLÉRATION activée (paramètre), si on enchaîne les crans très vite, chaque cran
 //   avance de plus en plus de jeux. Dès qu'on ralentit, on revient à la normale.
 import { useRef, type WheelEvent } from 'react'
+import { t } from '@shared/i18n'
 
 /** Valeur d'un cran de molette sous Windows (deltaY vaut 100 par cran dans Electron). */
 const WHEEL_NOTCH = 100
@@ -18,11 +19,11 @@ const WHEEL_NOTCH = 100
  * (0.5 = 2 jeux par cran).
  */
 export const WHEEL_LEVELS = [
-  { name: 'Très lent (1 jeu / 3 crans)', notchesPerGame: 3 },
-  { name: 'Lent (1 jeu / 2 crans)', notchesPerGame: 2 },
-  { name: 'Moyen (1 jeu / cran)', notchesPerGame: 1 },
-  { name: 'Rapide (2 jeux / cran)', notchesPerGame: 1 / 2 },
-  { name: 'Très rapide (3 jeux / cran)', notchesPerGame: 1 / 3 }
+  { get name() { return t('Très lent (1 jeu / 3 crans)') }, notchesPerGame: 3 },
+  { get name() { return t('Lent (1 jeu / 2 crans)') }, notchesPerGame: 2 },
+  { get name() { return t('Moyen (1 jeu / cran)') }, notchesPerGame: 1 },
+  { get name() { return t('Rapide (2 jeux / cran)') }, notchesPerGame: 1 / 2 },
+  { get name() { return t('Très rapide (3 jeux / cran)') }, notchesPerGame: 1 / 3 }
 ]
 
 /** Si deux crans arrivent à moins de ce délai (ms), on considère qu'on tourne "vite" (accélération). */

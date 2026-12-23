@@ -11,6 +11,7 @@
 import { app } from 'electron'
 import electronUpdater from 'electron-updater'
 import type { UpdateStatus } from '@shared/types'
+import { t } from '@shared/i18n'
 
 // electron-updater est un module CommonJS : on récupère autoUpdater ainsi
 const { autoUpdater } = electronUpdater
@@ -29,9 +30,9 @@ function reportError(error: Error): void {
   console.error('[updater]', error)
   if (!manualCheck) return
   const short = /404/.test(error.message)
-    ? 'aucune version publiée trouvée sur GitHub.'
+    ? t('aucune version publiée trouvée sur GitHub.')
     : /ENOTFOUND|ETIMEDOUT|ECONNREFUSED|net::/.test(error.message)
-      ? 'pas de connexion Internet.'
+      ? t('pas de connexion Internet.')
       : error.message.split('\n')[0].slice(0, 160)
   send({ state: 'error', message: short })
 }
@@ -59,7 +60,7 @@ export function initUpdater(onStatus: (status: UpdateStatus) => void): void {
 export function checkForUpdates(manual = true): void {
   manualCheck = manual
   if (!app.isPackaged) {
-    send({ state: 'error', message: 'pas de mise à jour en mode développement (npm run dev).' })
+    send({ state: 'error', message: t('pas de mise à jour en mode développement (npm run dev).') })
     return
   }
   // Les erreurs sont aussi signalées par l'événement 'error' ci-dessus

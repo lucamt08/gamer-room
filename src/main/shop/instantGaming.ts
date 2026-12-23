@@ -11,11 +11,15 @@
 import type { ShopGame, ShopOffer } from '@shared/types'
 import { gameKey } from '@shared/duplicates'
 import { getText } from '../httpJson'
-import { playerCountry } from '../appLanguage'
+import type { LanguageId } from '@shared/i18n'
+import { appLanguage, playerCountry } from '../appLanguage'
 import { convertPrice, formatPrice, playerCurrency } from './shopMoney'
 import { isUnwantedName } from './gameFilter'
 
-const SITE = 'https://www.instant-gaming.com/fr'
+/** On cherche toujours sur la partie française du site (mêmes clés, mêmes prix en euros partout). */
+const SITE = 'https://www.instant-gaming.com'
+/** La partie du site qui parle la langue du joueur, pour la page ouverte par « Acheter ici » (sinon l'anglaise). */
+const SITE_LANGUAGES: Partial<Record<LanguageId, string>> = { fr: 'fr', es: 'es', de: 'de', it: 'it', pt: 'br', nl: 'nl', pl: 'pl' }
 const STORE = 'Instant Gaming'
 /** Combien de clés dans la rangée « Clés en promo » */
 const LIST_SIZE = 24
@@ -85,7 +89,7 @@ function readResults(html: string): Hit[] {
 
 /** Une recherche sur le site (`params` : « q=elden ring », un tri…). */
 async function search(params: string): Promise<Hit[]> {
-  const html = await getText(`${SITE}/rechercher/?${params}`)
+  const html = await getText(`${SITE}/fr/rechercher/?${params}`)
   return html ? readResults(html) : []
 }
 
@@ -98,8 +102,9 @@ function usable(hit: Hit): boolean {
   return countries.length === 0 || countries.includes('WORLDWIDE') || countries.includes(playerCountry().toUpperCase())
 }
 
+/** La page d'une clé. (Le site remet lui-même « acheter » dans la langue demandée.) */
 function pageUrl(hit: Hit): string {
-  return `${SITE}/${hit.prod_id}-acheter-${hit.seo_name ?? ''}/`
+  return `${SITE}/${SITE_LANGUAGES[appLanguage()] ?? 'en'}/${hit.prod_id}-acheter-${hit.seo_name ?? ''}/`
 }
 
 /** Le prix d'une clé dans la monnaie du joueur (le site est en euros). */

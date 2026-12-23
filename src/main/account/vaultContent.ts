@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto'
 import { getPublicKey } from 'nostr-tools/pure'
 import { cleanName, exportIdentity, replaceIdentityFile } from '../social/identity'
 import { listFriends, replaceFriends, type StoredFriend } from '../social/friendsStore'
+import { t } from '@shared/i18n'
 
 export interface VaultContent {
   v: 1
@@ -45,7 +46,7 @@ export function parseContent(value: unknown): VaultContent | null {
   if (!raw || raw.v !== 1 || typeof raw.secretKey !== 'string' || !/^[0-9a-f]{64}$/.test(raw.secretKey)) return null
   const friends = (Array.isArray(raw.friends) ? raw.friends : [])
     .filter((f) => f && /^[0-9a-f]{64}$/.test(f.id) && typeof f.name === 'string')
-    .map((f) => ({ id: f.id, name: cleanName(f.name) || 'Ami', status: f.status === 'ok' ? ('ok' as const) : ('pending' as const) }))
+    .map((f) => ({ id: f.id, name: cleanName(f.name) || t('Ami'), status: f.status === 'ok' ? ('ok' as const) : ('pending' as const) }))
   return { v: 1, secretKey: raw.secretKey, name: typeof raw.name === 'string' ? cleanName(raw.name) : '', friends }
 }
 

@@ -2,6 +2,7 @@
 // Un clic sur une lettre (ou RT / stick droit à la manette, ou la lettre tapée au clavier, voir App.tsx)
 // va au premier jeu qui commence par elle. Les lettres sans aucun jeu sont grisées.
 import { gameKey } from '@shared/duplicates'
+import { t } from '@shared/i18n'
 
 /** Toutes les lettres de la colonne, dans l'ordre. '#' = jeux qui commencent par un chiffre ou un symbole. */
 export const LETTERS = ['#', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ']
@@ -22,7 +23,7 @@ interface Props {
 
 export default function GridLetters({ available, current, onPick }: Props) {
   return (
-    <nav className="grid-letters" aria-label="Aller à la lettre">
+    <nav className="grid-letters" aria-label={t('Aller à la lettre')}>
       {LETTERS.map((letter) => (
         <button
           key={letter}

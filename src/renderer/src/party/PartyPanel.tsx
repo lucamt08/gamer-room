@@ -12,6 +12,7 @@
 
 import { useEffect, useRef, useState, type MutableRefObject, type ReactElement } from 'react'
 import type { Friend, Game, PartyMember, SocialState } from '@shared/types'
+import { formatPercent, t, tn } from '@shared/i18n'
 import type { NavAction } from '../input/actions'
 import { focusElement, handleModalNav } from '../input/focusNav'
 import ControlHints from '../components/ControlHints'
@@ -73,23 +74,23 @@ function Avatar({ id, name, speaking, dim }: { id: string; name: string; speakin
 }
 
 function friendText(friend: Friend, inMyParty: boolean): string {
-  if (friend.status === 'pending') return 'En attente de sa réponse'
-  if (!friend.online) return 'Hors ligne'
-  if (inMyParty) return 'Dans ta partie'
-  if (friend.party) return `En partie vocale (${friend.party.count})${friend.playing ? ` · ${friend.playing}` : ''}`
-  return friend.playing ? `Joue à ${friend.playing}` : 'En ligne'
+  if (friend.status === 'pending') return t('En attente de sa réponse')
+  if (!friend.online) return t('Hors ligne')
+  if (inMyParty) return t('Dans ta partie')
+  if (friend.party) return `${t('En partie vocale')} (${friend.party.count})${friend.playing ? ` · ${friend.playing}` : ''}`
+  return friend.playing ? t('Joue à {playing}', { playing: friend.playing }) : t('En ligne')
 }
 
 function memberText(member: PartyMember): string {
-  if (member.state === 'connecting') return 'Connexion…'
-  if (member.state === 'unreachable') return 'Injoignable (réseau)'
-  return member.muted ? 'Micro coupé' : 'Dans la partie'
+  if (member.state === 'connecting') return t('Connexion…')
+  if (member.state === 'unreachable') return t('Injoignable (réseau)')
+  return member.muted ? t('Micro coupé') : t('Dans la partie')
 }
 
 /** Temps restant lisible : « 9 min 05 ». */
 function formatLeft(ms: number): string {
   const seconds = Math.max(0, Math.ceil(ms / 1000))
-  return `${Math.floor(seconds / 60)} min ${String(seconds % 60).padStart(2, '0')}`
+  return t('{minutes} min {secondes}', { minutes: Math.floor(seconds / 60), secondes: String(seconds % 60).padStart(2, '0') })
 }
 
 export default function PartyPanel({ state, games, actionRef, onExit }: Props) {
@@ -179,7 +180,7 @@ export default function PartyPanel({ state, games, actionRef, onExit }: Props) {
     setDigits('')
     if (result.ok) {
       setView({ kind: 'home' })
-      setMessage({ text: `${result.name} est maintenant ton ami !` })
+      setMessage({ text: t('{name} est maintenant ton ami !', { name: result.name }) })
     } else {
       setMessage({ text: result.error, error: true })
     }
@@ -227,7 +228,7 @@ export default function PartyPanel({ state, games, actionRef, onExit }: Props) {
   if (!state) {
     return (
       <div className="party" ref={root}>
-        <p className="party-hint">Chargement…</p>
+        <p className="party-hint">{t('Chargement…')}</p>
       </div>
     )
   }
@@ -238,7 +239,7 @@ export default function PartyPanel({ state, games, actionRef, onExit }: Props) {
   const invitedIds = new Set(party?.invited.map((i) => i.id))
   const header = (title: string): ReactElement => (
     <div className="party-header">
-      <button className="party-back" onClick={goBack} aria-label="Retour" tabIndex={-1}>
+      <button className="party-back" onClick={goBack} aria-label={t('Retour')} tabIndex={-1}>
         {ICON_BACK}
       </button>
       <h3>{title}</h3>
@@ -250,10 +251,10 @@ export default function PartyPanel({ state, games, actionRef, onExit }: Props) {
       placement="inline"
       className="game-overlay-help"
       hints={[
-        { pad: 'face-down', keys: ['Entrée', 'clic'], label: 'Valider' },
+        { pad: 'face-down', keys: [t('Entrée'), 'clic'], label: t('Valider') },
         ...extra,
-        party && { pad: 'face-left', keys: ['C'], label: party.muted ? 'Remettre mon micro' : 'Couper mon micro' },
-        { pad: 'face-right', keys: ['Échap'], label: 'Retour' }
+        party && { pad: 'face-left', keys: ['C'], label: party.muted ? t('Remettre mon micro') : t('Couper mon micro') },
+        { pad: 'face-right', keys: [t('Échap')], label: t('Retour') }
       ]}
     />
   )
@@ -281,14 +282,13 @@ export default function PartyPanel({ state, games, actionRef, onExit }: Props) {
         </div>
         {member?.state === 'unreachable' && (
           <p className="party-hint">
-            Vos deux PC n'arrivent pas à se joindre directement (un des deux réseaux bloque). Les autres membres
-            l'entendent ; Gamer Room réessaie toute seule.
+            {t("Vos deux PC n'arrivent pas à se joindre directement (un des deux réseaux bloque). Les autres membres l'entendent ; Gamer Room réessaie toute seule.")}
           </p>
         )}
         <div className="party-list">
           {member && (
             <label className="party-volume">
-              <span>Son volume</span>
+              <span>{t('Son volume')}</span>
               <input
                 type="range"
                 min={0}
@@ -296,19 +296,20 @@ export default function PartyPanel({ state, games, actionRef, onExit }: Props) {
                 step={5}
                 value={member.volume}
                 data-autofocus
-                aria-label={`Volume de ${personName}`}
+                aria-label={t('Volume de {personName}', { personName })}
                 onChange={(e) => void window.api.setVoiceVolume(id, Number(e.target.value))}
               />
-              <span className="party-volume-value">{member.volume} %</span>
+              <span className="party-volume-value">{formatPercent(member.volume)}</span>
             </label>
           )}
           {canJoin && (
             <button className="party-row" data-autofocus onClick={() => (void window.api.joinVoiceParty(id), open({ kind: 'home' }))}>
               <span className="party-icon">{ICON_JOIN}</span>
               <span className="party-text">
-                <span className="party-name">Rejoindre sa partie</span>
+                <span className="party-name">{t('Rejoindre sa partie')}</span>
                 <span className="party-status">
-                  {friend!.party!.count} personnes{party ? ' · tu quitteras la tienne' : ''}
+                  {tn(friend!.party!.count, '{n} personne', '{n} personnes')}
+                  {party ? ` · ${t('tu quitteras la tienne')}` : ''}
                 </span>
               </span>
             </button>
@@ -317,26 +318,26 @@ export default function PartyPanel({ state, games, actionRef, onExit }: Props) {
             <button className="party-row" data-autofocus={!canJoin || undefined} onClick={() => (void window.api.inviteToVoice(id), open({ kind: 'home' }))}>
               <span className="party-icon">{ICON_PARTY}</span>
               <span className="party-text">
-                <span className="party-name">{party ? 'Inviter dans ma partie' : 'Inviter en partie vocale'}</span>
+                <span className="party-name">{party ? t('Inviter dans ma partie') : t('Inviter en partie vocale')}</span>
               </span>
             </button>
           )}
-          {invited && <p className="party-hint">Invitation envoyée : en attente de sa réponse.</p>}
+          {invited && <p className="party-hint">{t('Invitation envoyée : en attente de sa réponse.')}</p>}
           {friend?.status === 'ok' && !friend.online && (
-            <p className="party-hint">Pour l'inviter, il doit avoir Gamer Room ouverte.</p>
+            <p className="party-hint">{t("Pour l'inviter, il doit avoir Gamer Room ouverte.")}</p>
           )}
           {friend?.status === 'pending' && (
-            <p className="party-hint">Il doit accepter ta demande d'ami (dans son menu « Partie vocale »).</p>
+            <p className="party-hint">{t("Il doit accepter ta demande d'ami (dans son menu « Partie vocale »).")}</p>
           )}
           {member && member.friend === 'none' && (
             <button className="party-row" onClick={() => void window.api.addPartyMember(id)}>
               <span className="party-icon">{ICON_ADD_FRIEND}</span>
               <span className="party-text">
-                <span className="party-name">Demander en ami</span>
+                <span className="party-name">{t('Demander en ami')}</span>
               </span>
             </button>
           )}
-          {member && member.friend === 'pending' && !friend && <p className="party-hint">Demande d'ami envoyée.</p>}
+          {member && member.friend === 'pending' && !friend && <p className="party-hint">{t("Demande d'ami envoyée.")}</p>}
           {friend && (
             <button
               className="party-row danger"
@@ -349,12 +350,12 @@ export default function PartyPanel({ state, games, actionRef, onExit }: Props) {
             >
               <span className="party-icon">{ICON_TRASH}</span>
               <span className="party-text">
-                <span className="party-name">{confirmRemove ? 'Appuie encore pour confirmer' : 'Retirer de mes amis'}</span>
+                <span className="party-name">{confirmRemove ? t('Appuie encore pour confirmer') : t('Retirer de mes amis')}</span>
               </span>
             </button>
           )}
         </div>
-        {hints([!!member && { pad: 'dpad-h', keys: ['← →'], label: 'Volume' }])}
+        {hints([!!member && { pad: 'dpad-h', keys: ['← →'], label: t('Volume') }])}
       </div>
     )
   }
@@ -363,23 +364,21 @@ export default function PartyPanel({ state, games, actionRef, onExit }: Props) {
   if (view.kind === 'add') {
     return (
       <div className="party" ref={root}>
-        {header('Ajouter un ami')}
+        {header(t('Ajouter un ami'))}
         {inviteCode ? (
           <div className="party-code-card">
-            <span className="party-status">Ton code d'invitation</span>
+            <span className="party-status">{t("Ton code d'invitation")}</span>
             <span className="party-code">
               {inviteCode.code.slice(0, 3)} {inviteCode.code.slice(3)}
             </span>
-            <span className="party-status">Valable encore {formatLeft(inviteCode.expiresAt - now)}</span>
+            <span className="party-status">{t('Valable encore {left}', { left: formatLeft(inviteCode.expiresAt - now) })}</span>
             <p className="party-hint">
-              Dis-le à ton ami. Chez lui : Partie vocale → Ajouter un ami → J'ai un code. Vous devenez amis tout de
-              suite.
+              {t("Dis-le à ton ami. Chez lui : Partie vocale → Ajouter un ami → J'ai un code. Vous devenez amis tout de suite.")}
             </p>
           </div>
         ) : (
           <p className="party-hint">
-            Crée un code à 6 chiffres et dis-le à ton ami (ou tape le sien). Il faut avoir Gamer Room ouverte tous les
-            deux en même temps.
+            {t('Crée un code à 6 chiffres et dis-le à ton ami (ou tape le sien). Il faut avoir Gamer Room ouverte tous les deux en même temps.')}
           </p>
         )}
         {notice}
@@ -390,18 +389,18 @@ export default function PartyPanel({ state, games, actionRef, onExit }: Props) {
                 className="party-row"
                 data-autofocus
                 onClick={() =>
-                  void window.api.copyMyCode('invite').then((ok) => setMessage(ok ? { text: 'Code copié.' } : null))
+                  void window.api.copyMyCode('invite').then((ok) => setMessage(ok ? { text: t('Code copié.') } : null))
                 }
               >
                 <span className="party-icon">{ICON_COPY}</span>
                 <span className="party-text">
-                  <span className="party-name">Copier le code</span>
+                  <span className="party-name">{t('Copier le code')}</span>
                 </span>
               </button>
               <button className="party-row" onClick={() => void window.api.cancelInviteCode()}>
                 <span className="party-icon">{ICON_CLOSE}</span>
                 <span className="party-text">
-                  <span className="party-name">Annuler ce code</span>
+                  <span className="party-name">{t('Annuler ce code')}</span>
                 </span>
               </button>
             </>
@@ -412,30 +411,30 @@ export default function PartyPanel({ state, games, actionRef, onExit }: Props) {
               disabled={!state.connected}
               onClick={() =>
                 void window.api.createInviteCode().then((created) => {
-                  if (!created) setMessage({ text: 'Impossible de créer un code pour le moment.', error: true })
+                  if (!created) setMessage({ text: t('Impossible de créer un code pour le moment.'), error: true })
                 })
               }
             >
               <span className="party-icon">{ICON_CODE}</span>
               <span className="party-text">
-                <span className="party-name">Créer un code d'invitation</span>
-                <span className="party-status">6 chiffres, valable 10 minutes</span>
+                <span className="party-name">{t("Créer un code d'invitation")}</span>
+                <span className="party-status">{t('6 chiffres, valable 10 minutes')}</span>
               </span>
             </button>
           )}
           <button className="party-row" disabled={!state.connected} onClick={() => (setDigits(''), open({ kind: 'enter' }))}>
             <span className="party-icon">{ICON_KEYPAD}</span>
             <span className="party-text">
-              <span className="party-name">J'ai un code</span>
-              <span className="party-status">Taper le code d'un ami</span>
+              <span className="party-name">{t("J'ai un code")}</span>
+              <span className="party-status">{t("Taper le code d'un ami")}</span>
             </span>
             <span className="party-chevron">{ICON_CHEVRON}</span>
           </button>
           <button className="party-row" onClick={() => open({ kind: 'permanent' })}>
             <span className="party-icon">{ICON_INFINITE}</span>
             <span className="party-text">
-              <span className="party-name">Code permanent</span>
-              <span className="party-status">Pour un ami qui n'est pas connecté maintenant</span>
+              <span className="party-name">{t('Code permanent')}</span>
+              <span className="party-status">{t("Pour un ami qui n'est pas connecté maintenant")}</span>
             </span>
             <span className="party-chevron">{ICON_CHEVRON}</span>
           </button>
@@ -449,15 +448,15 @@ export default function PartyPanel({ state, games, actionRef, onExit }: Props) {
   if (view.kind === 'enter') {
     return (
       <div className="party" ref={root}>
-        {header("J'ai un code")}
-        <div className={`party-digits${checking ? ' checking' : ''}`} aria-label="Code tapé">
+        {header(t("J'ai un code"))}
+        <div className={`party-digits${checking ? ' checking' : ''}`} aria-label={t('Code tapé')}>
           {[0, 1, 2, 3, 4, 5].map((i) => (
             <span key={i} className={`party-digit${i === digits.length && !checking ? ' current' : ''}${i === 2 ? ' gap' : ''}`}>
               {digits[i] ?? ''}
             </span>
           ))}
         </div>
-        {checking ? <p className="party-hint">Recherche de ton ami…</p> : notice}
+        {checking ? <p className="party-hint">{t('Recherche de ton ami…')}</p> : notice}
         <div className="party-keypad">
           {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((digit) => (
             <button key={digit} className="party-key" data-autofocus={digit === '5' || undefined} disabled={checking} onClick={() => typeDigit(digit)}>
@@ -468,11 +467,11 @@ export default function PartyPanel({ state, games, actionRef, onExit }: Props) {
           <button className="party-key" disabled={checking} onClick={() => typeDigit('0')}>
             0
           </button>
-          <button className="party-key" disabled={checking || digits.length === 0} onClick={eraseDigit} aria-label="Effacer">
+          <button className="party-key" disabled={checking || digits.length === 0} onClick={eraseDigit} aria-label={t('Effacer')}>
             {ICON_ERASE}
           </button>
         </div>
-        {hints([{ keys: ['0-9'], label: 'Taper' }])}
+        {hints([{ keys: ['0-9'], label: t('Taper') }])}
       </div>
     )
   }
@@ -481,10 +480,9 @@ export default function PartyPanel({ state, games, actionRef, onExit }: Props) {
   if (view.kind === 'permanent') {
     return (
       <div className="party" ref={root}>
-        {header('Code permanent')}
+        {header(t('Code permanent'))}
         <p className="party-hint">
-          Ton code permanent est long, mais il marche même si ton ami n'est pas connecté en même temps que toi : copie-le
-          et envoie-le-lui (Discord, SMS…). Il te verra dans ses demandes d'ami.
+          {t("Ton code permanent est long, mais il marche même si ton ami n'est pas connecté en même temps que toi : copie-le et envoie-le-lui (Discord, SMS…). Il te verra dans ses demandes d'ami.")}
         </p>
         {notice}
         <div className="party-list">
@@ -494,12 +492,12 @@ export default function PartyPanel({ state, games, actionRef, onExit }: Props) {
             onClick={() =>
               void window.api
                 .copyMyCode('permanent')
-                .then(() => setMessage({ text: 'Code permanent copié : colle-le à ton ami.' }))
+                .then(() => setMessage({ text: t('Code permanent copié : colle-le à ton ami.') }))
             }
           >
             <span className="party-icon">{ICON_COPY}</span>
             <span className="party-text">
-              <span className="party-name">Copier mon code permanent</span>
+              <span className="party-name">{t('Copier mon code permanent')}</span>
             </span>
           </button>
           <button
@@ -508,14 +506,14 @@ export default function PartyPanel({ state, games, actionRef, onExit }: Props) {
               void window.api
                 .addFriendFromClipboard()
                 .then((error) =>
-                  setMessage(error ? { text: error, error: true } : { text: 'Demande envoyée ! Ton ami la verra dans son menu « Partie vocale ».' })
+                  setMessage(error ? { text: error, error: true } : { text: t('Demande envoyée ! Ton ami la verra dans son menu « Partie vocale ».') })
                 )
             }
           >
             <span className="party-icon">{ICON_PASTE}</span>
             <span className="party-text">
-              <span className="party-name">Coller le code d'un ami</span>
-              <span className="party-status">Copie d'abord le code qu'il t'a envoyé</span>
+              <span className="party-name">{t("Coller le code d'un ami")}</span>
+              <span className="party-status">{t("Copie d'abord le code qu'il t'a envoyé")}</span>
             </span>
           </button>
         </div>
@@ -532,12 +530,12 @@ export default function PartyPanel({ state, games, actionRef, onExit }: Props) {
     }
     return (
       <div className="party" ref={root}>
-        {header('Mon profil')}
+        {header(t('Mon profil'))}
         <div className="party-person">
           <Avatar id="" name={name || state.myName} />
           <div className="party-text">
             <span className="party-name">{name || state.myName}</span>
-            <span className="party-status">C'est le nom que voient tes amis</span>
+            <span className="party-status">{t("C'est le nom que voient tes amis")}</span>
           </div>
         </div>
         <form
@@ -552,9 +550,9 @@ export default function PartyPanel({ state, games, actionRef, onExit }: Props) {
             value={name}
             maxLength={24}
             data-autofocus
-            data-vk-label="Mon pseudo"
-            aria-label="Mon pseudo"
-            placeholder="Mon pseudo"
+            data-vk-label={t('Mon pseudo')}
+            aria-label={t('Mon pseudo')}
+            placeholder={t('Mon pseudo')}
             spellCheck={false}
             autoComplete="off"
             onChange={(e) => setName(e.target.value)}
@@ -562,7 +560,7 @@ export default function PartyPanel({ state, games, actionRef, onExit }: Props) {
           <button className="party-row" type="submit" disabled={!name.trim()}>
             <span className="party-icon">{ICON_CHECK}</span>
             <span className="party-text">
-              <span className="party-name">Enregistrer</span>
+              <span className="party-name">{t('Enregistrer')}</span>
             </span>
           </button>
         </form>
@@ -575,10 +573,10 @@ export default function PartyPanel({ state, games, actionRef, onExit }: Props) {
   const others = state.friends.filter((f) => !memberIds.has(f.id))
   return (
     <div className="party" ref={root}>
-      {header('Partie vocale')}
+      {header(t('Partie vocale'))}
       {!state.connected && (
         <p className="party-message error">
-          Pas encore connecté au réseau des amis. Vérifie qu'Internet marche (ça peut prendre quelques secondes).
+          {t("Pas encore connecté au réseau des amis. Vérifie qu'Internet marche (ça peut prendre quelques secondes).")}
         </p>
       )}
       {notice}
@@ -588,19 +586,20 @@ export default function PartyPanel({ state, games, actionRef, onExit }: Props) {
           <div className="party-person">
             <Avatar id={invite.fromId} name={invite.fromName} />
             <div className="party-text">
-              <span className="party-name">{invite.fromName} t'invite</span>
+              <span className="party-name">{t("{fromName} t'invite", { fromName: invite.fromName })}</span>
               <span className="party-status">
-                Partie vocale{invite.count > 1 ? ` · ${invite.count} personnes` : ''}
-                {party && party.members.length > 0 ? ' · tu quitteras la tienne' : ''}
+                {t('Partie vocale')}
+                {invite.count > 1 ? ` · ${tn(invite.count, '{n} personne', '{n} personnes')}` : ''}
+                {party && party.members.length > 0 ? ` · ${t('tu quitteras la tienne')}` : ''}
               </span>
             </div>
           </div>
           <div className="party-buttons">
             <button className="party-pill primary" data-autofocus onClick={() => void window.api.answerVoiceInvite(true)}>
-              Rejoindre
+              {t('Rejoindre')}
             </button>
             <button className="party-pill" onClick={() => void window.api.answerVoiceInvite(false)}>
-              Refuser
+              {t('Refuser')}
             </button>
           </div>
         </div>
@@ -609,18 +608,18 @@ export default function PartyPanel({ state, games, actionRef, onExit }: Props) {
       {party && (
         <section className="party-section">
           <p className="party-title">
-            Ma partie <span>{partyCount} / {MAX_PARTY}</span>
+            {t('Ma partie')} <span>{partyCount} / {MAX_PARTY}</span>
           </p>
           <div className="party-list">
             <div className="party-row static">
               <Avatar id="" name={state.myName} speaking={party.meSpeaking} />
               <span className="party-text">
                 <span className="party-name">{state.myName}</span>
-                <span className="party-status">{party.muted ? 'Micro coupé' : 'Toi'}</span>
+                <span className="party-status">{party.muted ? t('Micro coupé') : t('Toi')}</span>
               </span>
               {party.muted && <span className="party-badge muted">{ICON_MIC_OFF}</span>}
             </div>
-            {party.joining && <p className="party-hint">Entrée dans la partie…</p>}
+            {party.joining && <p className="party-hint">{t('Entrée dans la partie…')}</p>}
             {party.members.map((m) => (
               <button key={m.id} className="party-row" data-key={`m-${m.id}`} onClick={() => open({ kind: 'person', id: m.id }, `m-${m.id}`)}>
                 <Avatar id={m.id} name={m.name} speaking={m.speaking} dim={m.state !== 'connected'} />
@@ -637,7 +636,7 @@ export default function PartyPanel({ state, games, actionRef, onExit }: Props) {
                 <Avatar id={i.id} name={i.name} dim />
                 <span className="party-text">
                   <span className="party-name">{i.name}</span>
-                  <span className="party-status">Invitation envoyée…</span>
+                  <span className="party-status">{t('Invitation envoyée…')}</span>
                 </span>
               </div>
             ))}
@@ -645,11 +644,11 @@ export default function PartyPanel({ state, games, actionRef, onExit }: Props) {
           <div className="party-buttons">
             <button className={`party-pill${party.muted ? ' on' : ''}`} data-autofocus={!invite || undefined} onClick={toggleMute}>
               <span className="party-pill-icon">{party.muted ? ICON_MIC_OFF : ICON_MIC}</span>
-              {party.muted ? 'Remettre mon micro' : 'Couper mon micro'}
+              {party.muted ? t('Remettre mon micro') : t('Couper mon micro')}
             </button>
             <button className="party-pill danger" onClick={() => void window.api.hangUpVoice()}>
               <span className="party-pill-icon">{ICON_LEAVE}</span>
-              Quitter
+              {t('Quitter')}
             </button>
           </div>
         </section>
@@ -657,22 +656,22 @@ export default function PartyPanel({ state, games, actionRef, onExit }: Props) {
 
       {state.requests.length > 0 && (
         <section className="party-section">
-          <p className="party-title">Demandes d'ami</p>
+          <p className="party-title">{t("Demandes d'ami")}</p>
           {state.requests.map((request) => (
             <div key={request.id} className="party-invite">
               <div className="party-person">
                 <Avatar id={request.id} name={request.name} />
                 <div className="party-text">
                   <span className="party-name">{request.name}</span>
-                  <span className="party-status">veut devenir ton ami</span>
+                  <span className="party-status">{t('veut devenir ton ami')}</span>
                 </div>
               </div>
               <div className="party-buttons">
                 <button className="party-pill primary" onClick={() => void window.api.answerFriendRequest(request.id, true)}>
-                  Accepter
+                  {t('Accepter')}
                 </button>
                 <button className="party-pill" onClick={() => void window.api.answerFriendRequest(request.id, false)}>
-                  Refuser
+                  {t('Refuser')}
                 </button>
               </div>
             </div>
@@ -682,11 +681,11 @@ export default function PartyPanel({ state, games, actionRef, onExit }: Props) {
 
       <section className="party-section">
         <p className="party-title">
-          Amis <span>{state.friends.filter((f) => f.online).length} en ligne</span>
+          {t('Amis')} <span>{tn(state.friends.filter((f) => f.online).length, '{n} en ligne', '{n} en ligne¦plusieurs')}</span>
         </p>
         <div className="party-list">
-          {state.friends.length === 0 && <p className="party-hint">Pas encore d'amis : ajoute-en un avec un code à 6 chiffres.</p>}
-          {others.length === 0 && state.friends.length > 0 && <p className="party-hint">Tous tes amis sont dans ta partie.</p>}
+          {state.friends.length === 0 && <p className="party-hint">{t("Pas encore d'amis : ajoute-en un avec un code à 6 chiffres.")}</p>}
+          {others.length === 0 && state.friends.length > 0 && <p className="party-hint">{t('Tous tes amis sont dans ta partie.')}</p>}
           {others.map((f, index) => {
             const cover = friendCover(f, games)
             return (
@@ -700,7 +699,7 @@ export default function PartyPanel({ state, games, actionRef, onExit }: Props) {
                 <Avatar id={f.id} name={f.name} dim={!f.online} />
                 <span className="party-text">
                   <span className="party-name">{f.name}</span>
-                  <span className="party-status">{invitedIds.has(f.id) ? 'Invitation envoyée…' : friendText(f, false)}</span>
+                  <span className="party-status">{invitedIds.has(f.id) ? t('Invitation envoyée…') : friendText(f, false)}</span>
                 </span>
                 {f.online && f.party && <span className="party-badge">{ICON_PARTY}</span>}
                 {cover && <img className="party-cover" src={cover} alt="" />}
@@ -715,15 +714,15 @@ export default function PartyPanel({ state, games, actionRef, onExit }: Props) {
         <button className="party-row" data-key="add" data-autofocus={(!party && !invite && others.length === 0) || undefined} onClick={() => open({ kind: 'add' }, 'add')}>
           <span className="party-icon">{ICON_ADD_FRIEND}</span>
           <span className="party-text">
-            <span className="party-name">Ajouter un ami</span>
-            <span className="party-status">Avec un code à 6 chiffres</span>
+            <span className="party-name">{t('Ajouter un ami')}</span>
+            <span className="party-status">{t('Avec un code à 6 chiffres')}</span>
           </span>
           <span className="party-chevron">{ICON_CHEVRON}</span>
         </button>
         <button className="party-row" data-key="profile" onClick={() => (setName(state.myName), open({ kind: 'profile' }, 'profile'))}>
           <span className="party-icon">{ICON_PROFILE}</span>
           <span className="party-text">
-            <span className="party-name">Mon profil</span>
+            <span className="party-name">{t('Mon profil')}</span>
             <span className="party-status">{state.myName}</span>
           </span>
           <span className="party-chevron">{ICON_CHEVRON}</span>

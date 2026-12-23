@@ -1,0 +1,58 @@
+/* Le choix de la langue (LanguageSettings.tsx) : les mêmes lignes que les autres choix des Paramètres (settingsPanel.css,
+   donc l'allure de chaque DA est déjà là), rangées sur deux colonnes. */
+
+.language-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.language-list {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+/* « Automatique » : sur toute la largeur, au-dessus des langues */
+.language-item:first-child {
+  grid-column: 1 / -1;
+  margin-bottom: 6px;
+}
+.language-item {
+  min-height: 62px;
+}
+
+/* « Revenir au français » : la sortie de secours, plus visible que le reste */
+.settings-row.language-back {
+  border-color: rgba(var(--accent-rgb), 0.55);
+  background: rgba(var(--accent-rgb), 0.12);
+}
+
+/* La rubrique, dans la colonne de gauche : un globe, le mot, et « Language » dessous (à côté, il dépassait) */
+.language-label {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: 10px;
+  line-height: 1.25;
+}
+.language-label .tile-icon {
+  grid-row: 1 / span 2;
+}
+.language-label-english {
+  grid-column: 2;
+}
+.language-label .tile-icon {
+  flex: none;
+  color: var(--accent);
+}
+.language-label-english {
+  color: var(--muted);
+  font-size: 12px;
+}
+/* (rubrique choisie en DA « Pop » : fond de la couleur de la palette, le globe et le mot prennent celle du texte) */
+html.da-pop .settings-nav-item.is-current :is(.language-label .tile-icon, .language-label-english) {
+  color: inherit;
+}
+/* Elle reste tout en bas, à part des autres : toujours au même endroit, quelle que soit la langue */
+.settings-nav-item[data-tab='language'] {
+  margin-top: auto;
+}

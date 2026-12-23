@@ -8,6 +8,7 @@
 // bouton pour s'y connecter (sa page, une seule fois).
 import { forwardRef, type ReactElement } from 'react'
 import type { AppleWebStatus, MusicSearchItem, MusicSearchResult } from '@shared/types'
+import { t } from '@shared/i18n'
 import { Equalizer, MusicMini, type Controls, type Track } from './MusicNow'
 import { ClearIcon, PlayIcon, SearchIcon } from './musicIcons'
 import { MIN_SEARCH_LENGTH, type MusicSearchState } from './useMusicSearch'
@@ -32,23 +33,23 @@ export const MusicSearchField = forwardRef<HTMLInputElement, FieldProps>(functio
       <input
         ref={ref}
         type="search"
-        placeholder="Rechercher un titre, un artiste…"
+        placeholder={t('Rechercher un titre, un artiste…')}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === 'Enter') {
+          if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
             e.preventDefault()
             onSubmit()
           }
         }}
         data-vk-next
-        data-vk-label="Rechercher une musique"
-        aria-label="Rechercher une musique"
+        data-vk-label={t('Rechercher une musique')}
+        aria-label={t('Rechercher une musique')}
         autoComplete="off"
         spellCheck={false}
       />
       {value && (
-        <button type="button" className="btn btn-ghost music-search-clear" onClick={onClear} aria-label="Effacer la recherche" title="Effacer la recherche">
+        <button type="button" className="btn btn-ghost music-search-clear" onClick={onClear} aria-label={t('Effacer la recherche')} title={t('Effacer la recherche')}>
           <ClearIcon />
         </button>
       )}
@@ -58,16 +59,16 @@ export const MusicSearchField = forwardRef<HTMLInputElement, FieldProps>(functio
 
 /** Les groupes de résultats, dans l'ordre, et combien on en montre */
 const GROUPS: { key: keyof MusicSearchResult; label: string; shown: number }[] = [
-  { key: 'songs', label: 'Titres', shown: 6 },
-  { key: 'albums', label: 'Albums', shown: 4 },
-  { key: 'playlists', label: 'Playlists', shown: 4 }
+  { key: 'songs', get label() { return t('Titres') }, shown: 6 },
+  { key: 'albums', get label() { return t('Albums') }, shown: 4 },
+  { key: 'playlists', get label() { return t('Playlists') }, shown: 4 }
 ]
 
 /** La petite ligne sous le nom : « Artiste · 3:18 », « Album · Artiste », « Playlist · Apple Music » */
 function detail(item: MusicSearchItem): string {
   if (item.kind === 'song') return item.durationMs ? `${item.subtitle} · ${formatTime(item.durationMs)}` : item.subtitle
-  if (item.kind === 'album') return `Album · ${item.subtitle}`
-  return `Playlist · ${item.subtitle}`
+  if (item.kind === 'album') return t('Album · {subtitle}', { subtitle: item.subtitle })
+  return t('Playlist · {subtitle}', { subtitle: item.subtitle })
 }
 
 /** Ce résultat est-il ce qui joue en ce moment ? */
@@ -110,13 +111,13 @@ export function MusicSearchResults({
   // La ligne du haut (toujours là, même hauteur : la liste ne saute pas quand elle change)
   const waiting = appleStarting && appleState !== 'connected'
   let status: string
-  if (waiting) status = 'Apple Music démarre en arrière-plan…'
-  else if (appleState !== 'connected') status = 'Recherche avec Apple Music'
-  else if (text.length < MIN_SEARCH_LENGTH) status = 'Continue d’écrire…'
-  else if (search.loading) status = `Recherche de « ${text} »…`
+  if (waiting) status = t('Apple Music démarre en arrière-plan…')
+  else if (appleState !== 'connected') status = t('Recherche avec Apple Music')
+  else if (text.length < MIN_SEARCH_LENGTH) status = t('Continue d’écrire…')
+  else if (search.loading) status = t('Recherche de « {text} »…', { text })
   else if (search.error) status = search.error
-  else if (result && total === 0) status = `Rien trouvé pour « ${search.resultFor} »`
-  else status = `Résultats pour « ${search.resultFor || text} »`
+  else if (result && total === 0) status = t('Rien trouvé pour « {resultFor} »', { resultFor: search.resultFor })
+  else status = t('Résultats pour « {texte} »', { texte: search.resultFor || text })
 
   return (
     <div className="music-search">
@@ -129,14 +130,14 @@ export function MusicSearchResults({
         <div className="music-rows music-search-results" />
       ) : appleState !== 'connected' ? (
         <div className="music-empty music-search-empty">
-          <b>{appleState === 'signed-out' ? 'Connecte-toi à Apple Music' : 'Démarre Apple Music pour chercher'}</b>
+          <b>{appleState === 'signed-out' ? t('Connecte-toi à Apple Music') : t('Démarre Apple Music pour chercher')}</b>
           <p className="hint">
             {appleState === 'signed-out'
-              ? 'Une seule fois : ensuite, tu cherches et tu lances ta musique ici.'
-              : 'Il tourne en arrière-plan : tu cherches et tu lances ta musique ici, sans quitter le hub.'}
+              ? t('Une seule fois : ensuite, tu cherches et tu lances ta musique ici.')
+              : t('Il tourne en arrière-plan : tu cherches et tu lances ta musique ici, sans quitter le hub.')}
           </p>
           <button className="btn btn-primary" onClick={onStartApple}>
-            {appleState === 'signed-out' ? 'Me connecter' : 'Démarrer Apple Music'}
+            {appleState === 'signed-out' ? t('Me connecter') : t('Démarrer Apple Music')}
           </button>
         </div>
       ) : (
@@ -154,7 +155,7 @@ export function MusicSearchResults({
                       key={`${item.kind}-${item.id}`}
                       className={`btn music-row music-result music-result-${item.kind}`}
                       onClick={() => onPlay(item, result.songs)}
-                      title={`Jouer « ${item.title} »`}
+                      title={t('Jouer « {title} »', { title: item.title })}
                     >
                       <span className="music-row-cover">
                         {item.image ? (

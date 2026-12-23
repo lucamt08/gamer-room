@@ -37,6 +37,7 @@ import {
   type Reaction,
   type RecoThanks
 } from '@shared/carnet'
+import { t, tn } from '@shared/i18n'
 import * as mine from './carnetStore'
 
 const FILE = 'carnet-amis.json'
@@ -358,7 +359,11 @@ function announceNews(before: StoredFriendCarnet, after: StoredFriendCarnet): vo
   const knownRecos = new Set((before.recos ?? []).map((reco) => reco.id))
   const newRecos = (after.recos ?? []).filter((reco) => !knownRecos.has(reco.id))
   if (newRecos.length > 0) {
-    notices.push(newRecos.length === 1 ? `${who} te conseille ${newRecos[0].name}.` : `${who} te conseille ${newRecos.length} jeux.`)
+    notices.push(
+      newRecos.length === 1
+        ? t('{who} te conseille {game}.', { who, game: newRecos[0].name })
+        : tn(newRecos.length, '{who} te conseille {n} jeu.', '{who} te conseille {n} jeux.', { who })
+    )
   }
 
   // 2. Il a suivi un de nos conseils (commencé, ou mis dans sa pile, depuis notre dernière copie)
@@ -367,9 +372,9 @@ function announceNews(before: StoredFriendCarnet, after: StoredFriendCarnet): vo
     if (!entry || entry.updatedAt <= before.version || entry.updatedAt < reco.at) continue
     const was = before.entries.find((e) => e.key === reco.key)
     if (entry.status && entry.status !== 'wishlist' && (!was?.status || was.status === 'wishlist')) {
-      notices.push(`${who} a commencé ${entry.name}, sur ton conseil.`)
+      notices.push(t('{who} a commencé {game}, sur ton conseil.', { who, game: entry.name }))
     } else if (entry.status === 'wishlist' && !was) {
-      notices.push(`${who} a mis ${entry.name} dans sa pile, sur ton conseil.`)
+      notices.push(t('{who} a mis {game} dans sa pile, sur ton conseil.', { who, game: entry.name }))
     }
   }
 
@@ -377,15 +382,24 @@ function announceNews(before: StoredFriendCarnet, after: StoredFriendCarnet): vo
   const newCheers = after.cheers.filter((c) => c.owner === me && c.at > before.version)
   if (newCheers.length > 0) {
     const { clip, game } = ours(newCheers[0].key)
-    notices.push(newCheers.length === 1 && game ? `${who} aime ton ${clip ? 'clip' : 'avis'} sur ${game}.` : `${who} a aimé ${newCheers.length} choses de ton carnet.`)
+    notices.push(
+      newCheers.length === 1 && game
+        ? clip
+          ? t('{who} aime ton clip sur {game}.', { who, game })
+          : t('{who} aime ton avis sur {game}.', { who, game })
+        : tn(newCheers.length, '{who} a aimé {n} chose de ton carnet.', '{who} a aimé {n} choses de ton carnet.', { who })
+    )
   }
   const newReactions = (after.reactions ?? []).filter((r) => r.owner === me && r.at > before.version)
   if (newReactions.length > 0) {
     const { clip, game } = ours(newReactions[0].key)
+    const reaction = reactionLabel(newReactions[0].r)
     notices.push(
       newReactions.length === 1 && game
-        ? `${who} a réagi « ${reactionLabel(newReactions[0].r)} » à ton ${clip ? 'clip' : 'avis'} sur ${game}.`
-        : `${who} a réagi à ${newReactions.length} choses de ton carnet.`
+        ? clip
+          ? t('{who} a réagi « {reaction} » à ton clip sur {game}.', { who, reaction, game })
+          : t('{who} a réagi « {reaction} » à ton avis sur {game}.', { who, reaction, game })
+        : tn(newReactions.length, '{who} a réagi à {n} chose de ton carnet.', '{who} a réagi à {n} choses de ton carnet.', { who })
     )
   }
 
@@ -394,21 +408,33 @@ function announceNews(before: StoredFriendCarnet, after: StoredFriendCarnet): vo
   const newThanks = (after.thanks ?? []).filter((item) => !knownThanks.has(item.id))
   if (newThanks.length > 0) {
     const reco = mine.listRecos().find((r) => r.id === newThanks[0].id)
-    notices.push(reco ? `${who} te dit merci pour ton conseil : ${reco.name}.` : `${who} te dit merci pour tes conseils.`)
+    notices.push(
+      reco
+        ? t('{who} te dit merci pour ton conseil : {game}.', { who, game: reco.name })
+        : t('{who} te dit merci pour tes conseils.', { who })
+    )
   }
 
   // 5. Ses nouveaux clips, ses nouvelles notes
   const known = new Set((before.posts ?? []).map((post) => post.id))
   const newPosts = (after.posts ?? []).filter((post) => !known.has(post.id))
   if (newPosts.length > 0) {
-    notices.push(newPosts.length === 1 ? `${who} a publié un clip de ${newPosts[0].name}.` : `${who} a publié ${newPosts.length} clips.`)
+    notices.push(
+      newPosts.length === 1
+        ? t('{who} a publié un clip de {game}.', { who, game: newPosts[0].name })
+        : tn(newPosts.length, '{who} a publié {n} clip.', '{who} a publié {n} clips.', { who })
+    )
   }
   const fresh = after.entries.filter((e) => e.updatedAt > before.version && (e.rating || e.review))
   if (fresh.length === 1) {
     const entry = fresh[0]
-    notices.push(entry.rating ? `${who} a noté ${entry.name} ${starsText(entry.rating)}.` : `${who} a donné son avis sur ${entry.name}.`)
+    notices.push(
+      entry.rating
+        ? t('{who} a noté {game} {stars}.', { who, game: entry.name, stars: starsText(entry.rating) })
+        : t('{who} a donné son avis sur {game}.', { who, game: entry.name })
+    )
   } else if (fresh.length > 1) {
-    notices.push(`${who} a ${fresh.length} nouveautés dans son carnet.`)
+    notices.push(tn(fresh.length, '{who} a {n} nouveauté dans son carnet.', '{who} a {n} nouveautés dans son carnet.', { who }))
   }
 
   for (const text of notices.slice(0, NOTICES_MAX)) deps.notice(text)

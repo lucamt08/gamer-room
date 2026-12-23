@@ -5,6 +5,8 @@
 // boutons de façade, 12 = la croix vers le haut…). Seul son NOM change d'une marque à l'autre : « Croix » sur
 // une manette PS5, « A » sur une Xbox, « B » sur une manette Switch.
 
+import { t } from '@shared/i18n'
+
 /** Les familles qui ont leur dessin. Une manette d'une autre marque « façon Xbox » utilise `xbox`. */
 export type ControllerFamily = 'dualsense' | 'ds4' | 'xbox' | 'switch-pro'
 
@@ -13,51 +15,51 @@ export const BUTTON_COUNT = 18
 
 /** Nom affiché de chaque famille (titre du menu, texte lu par les lecteurs d'écran). */
 export const FAMILY_LABEL: Record<ControllerFamily, string> = {
-  dualsense: 'Manette PS5 (DualSense)',
-  ds4: 'Manette PS4 (DualShock 4)',
-  xbox: 'Manette Xbox',
-  'switch-pro': 'Manette Pro Switch'
+  get dualsense() { return t('Manette PS5 (DualSense)') },
+  get ds4() { return t('Manette PS4 (DualShock 4)') },
+  get xbox() { return t('Manette Xbox') },
+  get 'switch-pro'() { return t('Manette Pro Switch') }
 }
 
 // Les noms qui ne dépendent pas de la marque : clics des sticks et croix directionnelle.
 const COMMON: Record<number, string> = {
-  10: 'L3 (clic du stick gauche)',
-  11: 'R3 (clic du stick droit)',
-  12: 'Croix directionnelle : haut',
-  13: 'Croix directionnelle : bas',
-  14: 'Croix directionnelle : gauche',
-  15: 'Croix directionnelle : droite'
+  get 10() { return t('L3 (clic du stick gauche)') },
+  get 11() { return t('R3 (clic du stick droit)') },
+  get 12() { return t('Croix directionnelle : haut') },
+  get 13() { return t('Croix directionnelle : bas') },
+  get 14() { return t('Croix directionnelle : gauche') },
+  get 15() { return t('Croix directionnelle : droite') }
 }
 
 // Les noms propres à chaque famille (boutons 0 à 9, 16 et 17).
 const NAMES: Record<ControllerFamily, Record<number, string>> = {
   dualsense: {
-    0: 'Croix',
-    1: 'Rond',
-    2: 'Carré',
-    3: 'Triangle',
+    get 0() { return t('Croix') },
+    get 1() { return t('Rond') },
+    get 2() { return t('Carré') },
+    get 3() { return t('Triangle') },
     4: 'L1',
     5: 'R1',
     6: 'L2',
     7: 'R2',
     8: 'Create',
-    9: 'Options',
-    16: 'Bouton PS',
-    17: 'Pavé tactile (clic)'
+    9: 'Options', // pas-a-traduire
+    get 16() { return t('Bouton PS') },
+    get 17() { return t('Pavé tactile (clic)') }
   },
   ds4: {
-    0: 'Croix',
-    1: 'Rond',
-    2: 'Carré',
-    3: 'Triangle',
+    get 0() { return t('Croix') },
+    get 1() { return t('Rond') },
+    get 2() { return t('Carré') },
+    get 3() { return t('Triangle') },
     4: 'L1',
     5: 'R1',
     6: 'L2',
     7: 'R2',
     8: 'Share',
-    9: 'Options',
-    16: 'Bouton PS',
-    17: 'Pavé tactile (clic)'
+    9: 'Options', // pas-a-traduire
+    get 16() { return t('Bouton PS') },
+    get 17() { return t('Pavé tactile (clic)') }
   },
   xbox: {
     0: 'A',
@@ -68,10 +70,10 @@ const NAMES: Record<ControllerFamily, Record<number, string>> = {
     5: 'RB',
     6: 'LT',
     7: 'RT',
-    8: 'Affichage',
-    9: 'Menu',
-    16: 'Bouton Xbox',
-    17: 'Partage'
+    get 8() { return t('Affichage') },
+    get 9() { return t('Menu') },
+    get 16() { return t('Bouton Xbox') },
+    get 17() { return t('Partage') }
   },
   'switch-pro': {
     0: 'B',
@@ -85,14 +87,14 @@ const NAMES: Record<ControllerFamily, Record<number, string>> = {
     8: '−',
     9: '+',
     16: 'Home',
-    17: 'Capture'
+    get 17() { return t('Capture') }
   }
 }
 
 // Les clics des sticks s'écrivent autrement chez Xbox et Switch (pas de « L3 » imprimé sur ces manettes).
 const STICK_NAMES: Partial<Record<ControllerFamily, Record<number, string>>> = {
-  xbox: { 10: 'Clic du stick gauche', 11: 'Clic du stick droit' },
-  'switch-pro': { 10: 'Clic du stick gauche', 11: 'Clic du stick droit' }
+  xbox: { get 10() { return t('Clic du stick gauche') }, get 11() { return t('Clic du stick droit') } },
+  'switch-pro': { get 10() { return t('Clic du stick gauche') }, get 11() { return t('Clic du stick droit') } }
 }
 
 /** Nom en français du bouton numéro `index` (0 à 17) de cette famille. Chaîne vide si le numéro n'existe pas. */

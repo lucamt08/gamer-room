@@ -16,6 +16,7 @@
 import { app } from 'electron'
 import { randomBytes } from 'node:crypto'
 import type { AccountAction, AccountReply } from '@shared/types'
+import { later, t } from '@shared/i18n'
 import { cleanName, getIdentity, setMyName } from '../social/identity'
 import { replaceFriends } from '../social/friendsStore'
 import { friendsReplaced } from '../social/friends'
@@ -67,8 +68,8 @@ function checkPseudo(pseudo: string): string | null {
 }
 
 function checkPassword(password: string): string | null {
-  if ([...password].length < MIN_PASSWORD) return `Le mot de passe doit faire au moins ${MIN_PASSWORD} caractères.`
-  if (password.length > 200) return 'Ce mot de passe est trop long.'
+  if ([...password].length < MIN_PASSWORD) return t('Le mot de passe doit faire au moins {min} caractères.', { min: MIN_PASSWORD })
+  if (password.length > 200) return t('Ce mot de passe est trop long.')
   return null
 }
 
@@ -124,10 +125,10 @@ function openContent(vault: Vault, vaultKey: Buffer): VaultContent | null {
   return content && publicKeyOf(content) === vault.pub ? content : null
 }
 
-const BROKEN_VAULT = 'Le coffre de ton compte est illisible. Utilise « Mot de passe oublié » pour le refaire.'
+const BROKEN_VAULT = later('Le coffre de ton compte est illisible. Utilise « Mot de passe oublié » pour le refaire.')
 
 async function step(action: AccountAction): Promise<AccountReply> {
-  if (restarting) return fail('Gamer Room redémarre…')
+  if (restarting) return fail(t('Gamer Room redémarre…'))
   const session = getSession()
 
   switch (action.kind) {
@@ -139,11 +140,11 @@ async function step(action: AccountAction): Promise<AccountReply> {
     }
 
     case 'signup': {
-      if (session) return fail('Ce PC est déjà connecté à un compte.')
+      if (session) return fail(t('Ce PC est déjà connecté à un compte.'))
       const email = normalizeEmail(action.email)
-      if (!looksLikeEmail(email)) return fail("Cette adresse e-mail n'a pas l'air complète.")
+      if (!looksLikeEmail(email)) return fail(t("Cette adresse e-mail n'a pas l'air complète."))
       const pseudo = checkPseudo(action.pseudo)
-      if (!pseudo) return fail('Ton pseudo doit faire au moins 2 caractères.')
+      if (!pseudo) return fail(t('Ton pseudo doit faire au moins 2 caractères.'))
       const weak = checkPassword(action.password)
       if (weak) return fail(weak)
       const keys = await deriveKeys(email, action.password)
@@ -166,11 +167,11 @@ async function step(action: AccountAction): Promise<AccountReply> {
         await askAccountServer('POST', '/oubli', { email: pending.email })
         return { ok: true, next: 'code', email: pending.email }
       }
-      return fail('Recommence depuis le début.')
+      return fail(t('Recommence depuis le début.'))
     }
 
     case 'signup-code': {
-      if (pending?.kind !== 'signup') return fail('Recommence la création du compte.')
+      if (pending?.kind !== 'signup') return fail(t('Recommence la création du compte.'))
       const signup = pending
       const answer = await askAccountServer<{ jeton: string; compte: Profile }>('POST', '/inscription/code', {
         email: signup.email,
@@ -192,10 +193,10 @@ async function step(action: AccountAction): Promise<AccountReply> {
     }
 
     case 'login': {
-      if (session) return fail('Ce PC est déjà connecté à un compte.')
+      if (session) return fail(t('Ce PC est déjà connecté à un compte.'))
       const email = normalizeEmail(action.email)
-      if (!looksLikeEmail(email)) return fail("Cette adresse e-mail n'a pas l'air complète.")
-      if (!action.password) return fail('Écris ton mot de passe.')
+      if (!looksLikeEmail(email)) return fail(t("Cette adresse e-mail n'a pas l'air complète."))
+      if (!action.password) return fail(t('Écris ton mot de passe.'))
       const keys = await deriveKeys(email, action.password)
       const answer = await askAccountServer<{ jeton: string; compte: Profile; coffre: string }>('POST', '/connexion', {
         email,
@@ -206,13 +207,13 @@ async function step(action: AccountAction): Promise<AccountReply> {
       const content = vault && vaultKey && openContent(vault, vaultKey)
       if (!vault || !vaultKey || !content) {
         void askAccountServer('POST', '/deconnexion', undefined, answer.jeton).catch(() => undefined)
-        return fail(BROKEN_VAULT)
+        return fail(t(BROKEN_VAULT))
       }
       return finishSignIn(email, answer.jeton, answer.compte, answer.coffre, vaultKey, content)
     }
 
     case 'replace': {
-      if (pending?.kind !== 'replace') return fail('Recommence la connexion.')
+      if (pending?.kind !== 'replace') return fail(t('Recommence la connexion.'))
       const { email, token, pseudo, vault, vaultKey, content } = pending
       pending = null
       if (!action.accept) {
@@ -223,16 +224,16 @@ async function step(action: AccountAction): Promise<AccountReply> {
     }
 
     case 'forgot': {
-      if (session) return fail('Ce PC est déjà connecté à un compte.')
+      if (session) return fail(t('Ce PC est déjà connecté à un compte.'))
       const email = normalizeEmail(action.email)
-      if (!looksLikeEmail(email)) return fail("Cette adresse e-mail n'a pas l'air complète.")
+      if (!looksLikeEmail(email)) return fail(t("Cette adresse e-mail n'a pas l'air complète."))
       await askAccountServer('POST', '/oubli', { email })
       pending = { kind: 'forgot', email }
       return { ok: true, next: 'code', email }
     }
 
     case 'forgot-code': {
-      if (pending?.kind !== 'forgot') return fail('Recommence depuis « Mot de passe oublié ».')
+      if (pending?.kind !== 'forgot') return fail(t('Recommence depuis « Mot de passe oublié ».'))
       const email = pending.email
       const answer = await askAccountServer<{ reprise: string; coffre: string }>('POST', '/oubli/code', {
         email,
@@ -246,7 +247,7 @@ async function step(action: AccountAction): Promise<AccountReply> {
     }
 
     case 'forgot-finish': {
-      if (pending?.kind !== 'forgot-new') return fail('Recommence depuis « Mot de passe oublié ».')
+      if (pending?.kind !== 'forgot-new') return fail(t('Recommence depuis « Mot de passe oublié ».'))
       const { email, reprise, vault } = pending
       const weak = checkPassword(action.password)
       if (weak) return fail(weak)
@@ -257,7 +258,7 @@ async function step(action: AccountAction): Promise<AccountReply> {
         const vaultKey = vault.pub ? openVaultKey(vault, rescueKey(email, action.rescueCode), 'secours') : null
         const content = vaultKey && openContent(vault, vaultKey)
         if (!vaultKey || !content) {
-          return { ok: false, code: 'secours', message: "Ce code de secours n'ouvre pas le coffre. Vérifie-le, ou continue sans lui." }
+          return { ok: false, code: 'secours', message: t("Ce code de secours n'ouvre pas le coffre. Vérifie-le, ou continue sans lui.") }
         }
         const next = JSON.stringify({ ...vault, mdp: seal(keys.passwordKey, vaultKey) } satisfies Vault)
         const answer = await askAccountServer<{ jeton: string; compte: Profile; coffre: string }>('POST', '/oubli/nouveau', {
@@ -287,11 +288,11 @@ async function step(action: AccountAction): Promise<AccountReply> {
     }
 
     case 'change-password': {
-      if (!session) return fail("Ce PC n'est pas connecté à un compte.")
+      if (!session) return fail(t("Ce PC n'est pas connecté à un compte."))
       const weak = checkPassword(action.newPassword)
       if (weak) return fail(weak)
       const vault = parseVault(session.vault)
-      if (!vault) return fail(BROKEN_VAULT)
+      if (!vault) return fail(t(BROKEN_VAULT))
       const oldKeys = await deriveKeys(session.email, action.oldPassword)
       const newKeys = await deriveKeys(session.email, action.newPassword)
       const content = currentContent()
@@ -306,9 +307,9 @@ async function step(action: AccountAction): Promise<AccountReply> {
     }
 
     case 'new-rescue-code': {
-      if (!session) return fail("Ce PC n'est pas connecté à un compte.")
+      if (!session) return fail(t("Ce PC n'est pas connecté à un compte."))
       const vault = parseVault(session.vault)
-      if (!vault) return fail(BROKEN_VAULT)
+      if (!vault) return fail(t(BROKEN_VAULT))
       const rescueCode = newRescueCode()
       const content = currentContent()
       const next = JSON.stringify({
@@ -328,7 +329,7 @@ async function step(action: AccountAction): Promise<AccountReply> {
     }
 
     case 'delete': {
-      if (!session) return fail("Ce PC n'est pas connecté à un compte.")
+      if (!session) return fail(t("Ce PC n'est pas connecté à un compte."))
       const keys = await deriveKeys(session.email, action.password)
       await askAccountServer('DELETE', '/moi', { preuve: keys.proof }, session.token)
       clearSession()
@@ -349,7 +350,7 @@ export async function runAccountAction(action: AccountAction): Promise<AccountRe
       return { ok: false, code: error.code, message: error.message, triesLeft: error.triesLeft }
     }
     console.warn(`[compte] Demande « ${action.kind} » ratée :`, error instanceof Error ? error.message : 'erreur')
-    return fail("Ça n'a pas marché. Réessaie dans un moment.")
+    return fail(t("Ça n'a pas marché. Réessaie dans un moment."))
   } finally {
     announceAccountStatus()
   }

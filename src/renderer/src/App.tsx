@@ -1,6 +1,7 @@
 // Composant principal : l'étagère + les fenêtres modales + la navigation.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Game, InstallProgress, MediaApp, NewsArticle, NewsGame, RunningState, SgdbGame, Settings, ShopGame } from '@shared/types'
+import { compareNames, t, tn } from '@shared/i18n'
 import { formatPlaytime, formatSize, playtimeFromSteam, totalPlaytimeSeconds } from '@shared/playtime'
 import { DEFAULT_SCROLL_SETTINGS, type ScrollSettings } from '@shared/scroll'
 import { storeName } from '@shared/launch'
@@ -62,6 +63,7 @@ import './components/carouselPlaces.css'
 import { isFreePlace, type Placement } from './shelf3d/carouselLayout'
 import { loadArt } from './home/useShowcase'
 import { DEFAULT_CAROUSEL_PLACE, DEFAULT_CAROUSEL_STYLE, DEFAULT_HUB_BACKDROP, type HubBackdrop as HubBackdropMode } from '@shared/carousel'
+import { useLanguage } from './i18n/language'
 import { applyLook, lookOf } from './theme/look'
 import LaunchBlack, { useLaunchSteps, type LaunchKind } from './components/LaunchBlack'
 import type { LavaMotion } from './lava/LavaRenderer'
@@ -73,18 +75,21 @@ import { applyPalette } from './theme/theme'
  * On compte en jours "calendaires" (minuit à minuit), pas en tranches de 24 h.
  */
 function formatLastPlayed(lastPlayedAt: string | null): string {
-  if (!lastPlayedAt) return 'Jamais joué'
+  if (!lastPlayedAt) return t('Jamais joué')
   const startOfDay = (date: Date): number => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime()
   const days = Math.round((startOfDay(new Date()) - startOfDay(new Date(lastPlayedAt))) / 86_400_000)
-  if (days <= 0) return "Joué aujourd'hui"
-  if (days === 1) return 'Joué hier'
-  return `Joué il y a ${days} jours`
+  if (days <= 0) return t("Joué aujourd'hui")
+  if (days === 1) return t('Joué hier')
+  return tn(days, 'Joué il y a {n} jour', 'Joué il y a {n} jours')
 }
 
 /** Pendant un téléchargement : « 33,6 Go sur 78,2 Go ». Sinon (ou taille pas connue) : null. */
 function downloadedSize(game: Game, installPercent: number | undefined): string | null {
   if (installPercent === undefined || game.installed !== false || !game.sizeBytes) return null
-  return `${formatSize((game.sizeBytes * installPercent) / 100) || '0 Go'} sur ${formatSize(game.sizeBytes)}`
+  return t('{fait} sur {total}¦téléchargement', {
+    fait: formatSize((game.sizeBytes * installPercent) / 100) || t('0 Go'),
+    total: formatSize(game.sizeBytes)
+  })
 }
 
 /**
@@ -95,14 +100,14 @@ function downloadedSize(game: Game, installPercent: number | undefined): string 
 function gameStats(game: Game, installPercent: number | undefined): string[] {
   const parts: string[] = []
   const playtime = formatPlaytime(totalPlaytimeSeconds(game))
-  if (playtime) parts.push(`${playtime} de jeu`)
+  if (playtime) parts.push(t('{playtime} de jeu', { playtime }))
   // Temps de départ saisi à la main mais jamais lancé : pas de "Jamais joué" à côté
   if (game.lastPlayedAt || !playtime) parts.push(formatLastPlayed(game.lastPlayedAt))
   const size = formatSize(game.sizeBytes)
   if (game.installed === false) {
     const downloaded = downloadedSize(game, installPercent)
     if (downloaded) parts.push(downloaded)
-    else if (installPercent === undefined) parts.push('Pas installé', ...(size ? [`≈ ${size}`] : []))
+    else if (installPercent === undefined) parts.push(t('Pas installé'), ...(size ? [`≈ ${size}`] : []))
   } else if (size) {
     parts.push(size)
   }
@@ -114,13 +119,15 @@ function gameStats(game: Game, installPercent: number | undefined): string[] {
  * y en a un (`isPlaying` : c'est celui-ci).
  */
 function footerFacts(game: Game, copies: Game[], playingName: string | null, isPlaying: boolean, installPercent: number | undefined): FooterFact[] {
-  const facts: FooterFact[] = [{ text: gameOrigin(game) === 'pc' ? 'Jeu local' : originLabel(game) }]
-  if (isPlaying) facts.push({ text: 'Partie en cours', live: true })
-  else if (playingName) return [...facts, { text: `${playingName} est en cours`, live: true }]
-  const title = playtimeFromSteam(game) ? 'Temps de jeu importé de Steam' : 'Temps de jeu compté par Gamer Room'
-  for (const text of gameStats(game, installPercent)) facts.push({ text, title: text.endsWith('de jeu') ? title : undefined })
+  const facts: FooterFact[] = [{ text: gameOrigin(game) === 'pc' ? t('Jeu local') : originLabel(game) }]
+  if (isPlaying) facts.push({ text: t('Partie en cours'), live: true })
+  else if (playingName) return [...facts, { text: t('{playingName} est en cours', { playingName }), live: true }]
+  const title = playtimeFromSteam(game) ? t('Temps de jeu importé de Steam') : t('Temps de jeu compté par Gamer Room')
+  const played = t('{playtime} de jeu', { playtime: formatPlaytime(totalPlaytimeSeconds(game)) })
+  for (const text of gameStats(game, installPercent)) facts.push({ text, title: text === played ? title : undefined })
   if (copies.length > 0) {
-    facts.push({ text: `Aussi : ${copies.map((copy) => originLabel(copy) + (copy.installed === false ? ' (pas installé)' : '')).join(', ')}` })
+    const places = copies.map((copy) => (copy.installed === false ? t('{magasin} (pas installé)', { magasin: originLabel(copy) }) : originLabel(copy)))
+    facts.push({ text: t('Aussi : {magasins}', { magasins: places.join(', ') }) })
   }
   return facts
 }
@@ -130,8 +137,8 @@ function footerFacts(game: Game, copies: Game[], playingName: string | null, isP
  * Steam (un clic ouvre alors la page des téléchargements de Steam).
  */
 function playButtonLabel(game: Game, installPercent: number | undefined): string {
-  if (game.installed !== false) return 'Jouer'
-  return installPercent !== undefined ? `Installation ${installPercent} %` : 'Installer'
+  if (game.installed !== false) return t('Jouer')
+  return installPercent !== undefined ? t('Installation {installPercent} %', { installPercent }) : t('Installer')
 }
 
 /**
@@ -148,11 +155,11 @@ const STAGE_LAUNCH_TIMEOUT_MS = 4000
 function launchFacts(game: Game, installPercent: number | undefined): GameFact[] {
   const facts: GameFact[] = []
   const playtime = formatPlaytime(totalPlaytimeSeconds(game))
-  facts.push({ label: 'Temps de jeu', value: playtime || 'Jamais joué' })
-  if (game.lastPlayedAt) facts.push({ label: 'Dernière partie', value: formatLastPlayed(game.lastPlayedAt) })
+  facts.push({ label: t('Temps de jeu'), value: playtime || t('Jamais joué') })
+  if (game.lastPlayedAt) facts.push({ label: t('Dernière partie'), value: formatLastPlayed(game.lastPlayedAt) })
   const size = formatSize(game.sizeBytes)
   // (« À installer » et le pourcentage sont déjà écrits au-dessus du nom et sur le bouton)
-  if (size) facts.push({ label: 'Taille', value: downloadedSize(game, installPercent) ?? size })
+  if (size) facts.push({ label: t('Taille'), value: downloadedSize(game, installPercent) ?? size })
   return facts
 }
 
@@ -384,6 +391,9 @@ export default function App() {
     }
   }
 
+  /** Change quand le joueur change de langue : ce qui prépare des textes à l'avance les refait. */
+  const lang = useLanguage()
+
   /** Remplace un jeu dans la liste (après modification). */
   const replaceGame = (game: Game): void => setGames((list) => list.map((g) => (g.id === game.id ? game : g)))
 
@@ -461,9 +471,8 @@ export default function App() {
   const gridOrder = useMemo(() => {
     const order = shelfGames.map((_, index) => index)
     if (library.def.keepOrder) return order
-    const collator = new Intl.Collator('fr', { sensitivity: 'base', numeric: true })
-    return order.sort((a, b) => collator.compare(shelfGames[a].name, shelfGames[b].name))
-  }, [shelfGames, library.def.keepOrder])
+    return order.sort((a, b) => compareNames(shelfGames[a].name, shelfGames[b].name))
+  }, [shelfGames, library.def.keepOrder, lang])
   /** La case de chaque jeu (l'inverse de gridOrder). */
   const gridSlotOf = useMemo(() => {
     const slots: number[] = []
@@ -622,7 +631,7 @@ export default function App() {
         const game = await window.api.addGame(path)
         setGames((list) => [...list, game])
         setSelectId(game.id) // on sélectionne le nouveau jeu
-        showToast(`${game.name} ajouté`)
+        showToast(t('{name} ajouté', { name: game.name }))
         await findCover(game)
       } catch (e) {
         showToast(cleanError(e), true)
@@ -645,7 +654,7 @@ export default function App() {
         if (askIfUnsure) setModal({ kind: 'cover', gameId: game.id, results: result.results })
         break
       case 'no-key':
-        showToast('Astuce : ajoute ta clé SteamGridDB dans les Paramètres pour avoir les jaquettes.')
+        showToast(t('Astuce : ajoute ta clé SteamGridDB dans les Paramètres pour avoir les jaquettes.'))
         break
       case 'error':
         showToast(result.message, true)
@@ -665,7 +674,7 @@ export default function App() {
     setModal(null)
     if (added.length === 0) return
     setGames((list) => [...list, ...added])
-    showToast(`${added.length} jeu${added.length > 1 ? 'x' : ''} ajouté${added.length > 1 ? 's' : ''}`)
+    showToast(tn(added.length, '{n} jeu ajouté', '{n} jeux ajoutés'))
     // (plusieurs à la fois : une par une, une grosse bibliothèque attendait ses jaquettes de longues minutes)
     await forEachFewAtATime(added, COVER_SEARCHES_AT_ONCE, (game) => findCover(game, added.length === 1))
   }
@@ -681,7 +690,7 @@ export default function App() {
     closeBand(false)
     setDetailsOpen(false)
     setGridMode(false)
-    if (!goToGame(game.id)) showToast(`« ${game.name} » n'est dans aucune des bibliothèques affichées.`)
+    if (!goToGame(game.id)) showToast(t("« {name} » n'est dans aucune des bibliothèques affichées.", { name: game.name }))
   }
 
   // --- Suppression en masse : mode sélection sur l'étagère ---
@@ -1272,8 +1281,8 @@ export default function App() {
   /** Ouvre une appli de musique / vocal (comme dans la fenêtre Musique et vocal). */
   const openMediaApp = (app: MediaApp): void => {
     void window.api.openMediaApp(app.id).then((result) => {
-      if (!result) showToast(`Impossible d'ouvrir ${app.name}.`)
-      else if (result === 'store') showToast(`${app.name} n'est pas installé : voici sa page du Microsoft Store.`)
+      if (!result) showToast(t("Impossible d'ouvrir {name}.", { name: app.name }))
+      else if (result === 'store') showToast(t("{name} n'est pas installé : voici sa page du Microsoft Store.", { name: app.name }))
     })
   }
   // (les tuiles des étages et les cases du bandeau font les mêmes choses : une seule liste d'actions)
@@ -1281,7 +1290,7 @@ export default function App() {
   floorActions.current = {
     // Bandeau → Son : fait sortir le son par cet appareil (et le dit)
     setAudioOutput: (device) =>
-      window.api.setAudioOutput(device.id).then(() => showToast(`Le son sort maintenant par : ${device.name}`)),
+      window.api.setAudioOutput(device.id).then(() => showToast(t('Le son sort maintenant par : {name}', { name: device.name }))),
     // Une bibliothèque : elle s'affiche dans le carrousel, et on y remonte
     openLibraryPage: (index) => {
       showLibrary(index)
@@ -1341,6 +1350,7 @@ export default function App() {
   const librarySummaries = useMemo(
     () =>
       libraries.map(({ def, content }) => ({
+        id: def.id,
         label: def.label,
         count: content.visible.length,
         // (ses 3 premières jaquettes : l'étage des bibliothèques les montre en éventail)
@@ -1349,7 +1359,7 @@ export default function App() {
           .slice(0, 3)
           .map((game) => `cover://img/${encodeURIComponent(game.coverFile!)}`)
       })),
-    [libraries]
+    [libraries, lang]
   )
   // (ce qu'on pense du jeu choisi, d'après le carnet : sous la tuile « Mon avis » de son étage)
   const carnet = useCarnet()
@@ -1362,11 +1372,11 @@ export default function App() {
             cover: selectedGame.coverFile ? `cover://img/${encodeURIComponent(selectedGame.coverFile)}` : null,
             review: selectedEntry
               ? [starsText(selectedEntry.rating), selectedEntry.liked ? '♥' : '', statusLabel(selectedEntry.status)].filter(Boolean).join(' · ') ||
-                'Dans ton carnet'
+                t('Dans ton carnet')
               : undefined
           }
         : null,
-    [selectedGame, selectedEntry]
+    [selectedGame, selectedEntry, lang]
   )
   const playingName = playingNow ? (games.find((g) => g.id === running.gameId)?.name ?? null) : null
   // Le contenu des étages et du bandeau : les sections de l'accueil (home/sections.ts), rangées par floorList.ts et
@@ -1544,14 +1554,14 @@ export default function App() {
    * Chaque ligne a sa version manette (`pad`) et clavier / souris (`keys`) ; la légende ne montre que l'une des deux.
    */
   const hubHints = (): ControlHint[] => {
-    const close: ControlHint = { pad: 'face-right', keys: ['Échap'], label: 'Retour' }
-    const menu: ControlHint = { pad: 'menu', label: 'Menu' }
+    const close: ControlHint = { pad: 'face-right', keys: [t('Échap')], label: t('Retour') }
+    const menu: ControlHint = { pad: 'menu', label: t('Menu') }
     // Avant-lancement : choisir un bouton, le valider, la grande fiche, retour
     if (stageLive && !detailsOpen) {
       return [
-        { pad: 'dpad-h', keys: ['←→'], label: 'Choisir' },
-        { pad: 'face-down', keys: ['Entrée'], label: 'Valider' },
-        { pad: 'view', keys: ['I'], label: 'Infos' },
+        { pad: 'dpad-h', keys: ['←→'], label: t('Choisir') },
+        { pad: 'face-down', keys: [t('Entrée')], label: t('Valider') },
+        { pad: 'view', keys: ['I'], label: t('Infos') },
         close
       ]
     }
@@ -1561,17 +1571,17 @@ export default function App() {
       // Dans un tiroir : choisir dedans, l'ouvrir, en ressortir, ou passer à l'étage suivant
       if (tile?.items && floorDrawer >= 0) {
         return [
-          { pad: 'dpad-h', keys: ['←→'], label: 'Choisir' },
-          { pad: 'face-down', keys: ['Entrée', 'clic'], label: 'Ouvrir' },
-          { pad: 'face-right', keys: ['Échap', '↑'], label: 'Remonter' },
-          { pad: 'dpad-down', keys: ['↓'], label: 'Étage suivant' }
+          { pad: 'dpad-h', keys: ['←→'], label: t('Choisir') },
+          { pad: 'face-down', keys: [t('Entrée'), 'clic'], label: t('Ouvrir') },
+          { pad: 'face-right', keys: [t('Échap'), '↑'], label: t('Remonter') },
+          { pad: 'dpad-down', keys: ['↓'], label: t('Étage suivant') }
         ]
       }
       return [
-        { pad: 'dpad-h', keys: ['←→'], label: 'Choisir' },
-        { pad: 'dpad-v', keys: ['↑↓', 'molette'], label: 'Étages' },
-        { pad: 'face-down', keys: ['Entrée', 'clic'], label: tile?.items ? 'Ouvrir le tiroir' : 'Ouvrir' },
-        { pad: 'face-right', keys: ['Échap'], label: 'Retour aux jeux' }
+        { pad: 'dpad-h', keys: ['←→'], label: t('Choisir') },
+        { pad: 'dpad-v', keys: ['↑↓', 'molette'], label: t('Étages') },
+        { pad: 'face-down', keys: [t('Entrée'), 'clic'], label: tile?.items ? t('Ouvrir le tiroir') : t('Ouvrir') },
+        { pad: 'face-right', keys: [t('Échap')], label: t('Retour aux jeux') }
       ]
     }
     if (bandFocus !== null && bandAwake) {
@@ -1579,63 +1589,63 @@ export default function App() {
       // Dans le tiroir d'une case : haut / bas dedans (tout en bas : retour aux jeux), A, B pour en ressortir
       if (entry?.items && bandItem >= 0) {
         return [
-          { pad: 'dpad-v', keys: ['↑↓'], label: 'Choisir' },
-          { pad: 'face-down', keys: ['Entrée'], label: 'Valider' },
-          { pad: 'dpad-h', keys: ['←→'], label: 'Case voisine' },
-          { pad: 'face-right', keys: ['Échap'], label: 'Remonter' }
+          { pad: 'dpad-v', keys: ['↑↓'], label: t('Choisir') },
+          { pad: 'face-down', keys: [t('Entrée')], label: t('Valider') },
+          { pad: 'dpad-h', keys: ['←→'], label: t('Case voisine') },
+          { pad: 'face-right', keys: [t('Échap')], label: t('Remonter') }
         ]
       }
       return [
-        { pad: 'dpad-h', keys: ['←→'], label: 'Choisir' },
+        { pad: 'dpad-h', keys: ['←→'], label: t('Choisir') },
         entry?.items?.length
-          ? { pad: 'dpad-down', keys: ['↓'], label: 'Entrer' }
-          : { pad: 'face-down', keys: ['Entrée'], label: 'Ouvrir' },
+          ? { pad: 'dpad-down', keys: ['↓'], label: t('Entrer') }
+          : { pad: 'face-down', keys: [t('Entrée')], label: t('Ouvrir') },
         // (le bandeau s'éteint : on retrouve la page d'où l'on venait)
-        { pad: 'face-right', keys: ['Échap'], label: page === 'shop' ? 'Retour au magasin' : page === 'carnet' ? 'Retour au carnet' : 'Retour aux jeux' }
+        { pad: 'face-right', keys: [t('Échap')], label: page === 'shop' ? t('Retour au magasin') : page === 'carnet' ? t('Retour au carnet') : t('Retour aux jeux') }
       ]
     }
     if (shelfChecked) {
       return [
-        { pad: 'face-down', keys: ['clic', 'Entrée'], label: 'Cocher' },
-        { pad: 'face-up', keys: ['E'], label: 'Supprimer' },
-        { ...close, label: 'Terminer' }
+        { pad: 'face-down', keys: ['clic', t('Entrée')], label: t('Cocher') },
+        { pad: 'face-up', keys: ['E'], label: t('Supprimer') },
+        { ...close, label: t('Terminer') }
       ]
     }
     if (detailsOpen) {
       return [
-        { pad: 'dpad', keys: ['↑↓←→'], label: 'Parcourir' },
-        { pad: 'face-down', keys: ['Entrée'], label: 'Valider' },
-        { ...close, label: 'Fermer' },
+        { pad: 'dpad', keys: ['↑↓←→'], label: t('Parcourir') },
+        { pad: 'face-down', keys: [t('Entrée')], label: t('Valider') },
+        { ...close, label: t('Fermer') },
         menu
       ]
     }
     if (gridMode) {
       return [
-        { pad: 'dpad', keys: ['↑↓←→'], label: 'Choisir' },
-        showLetters && { pad: 'stick-right', keys: ['A…Z'], label: 'Lettre' },
-        { pad: 'face-down', keys: ['Entrée', 'clic'], label: 'Ouvrir' },
-        { pad: 'face-right', keys: ['Z'], label: 'Carrousel' },
+        { pad: 'dpad', keys: ['↑↓←→'], label: t('Choisir') },
+        showLetters && { pad: 'stick-right', keys: ['A…Z'], label: t('Lettre') },
+        { pad: 'face-down', keys: [t('Entrée'), 'clic'], label: t('Ouvrir') },
+        { pad: 'face-right', keys: ['Z'], label: t('Carrousel') },
         menu
       ].filter((hint): hint is ControlHint => !!hint)
     }
-    if (!selectedGame) return [menu, { pad: 'lb-rb', label: 'Bibliothèques' }]
+    if (!selectedGame) return [menu, { pad: 'lb-rb', label: t('Bibliothèques') }]
     if (playingNow) {
       return [
-        { pad: 'face-down', keys: ['Entrée'], label: isPlaying(selectedGame) ? 'Reprendre' : 'Jouer' },
-        { pad: 'face-right', keys: ['Échap'], label: 'Retour au jeu' },
+        { pad: 'face-down', keys: [t('Entrée')], label: isPlaying(selectedGame) ? t('Reprendre') : t('Jouer') },
+        { pad: 'face-right', keys: [t('Échap')], label: t('Retour au jeu') },
         menu
       ]
     }
     return [
-      { pad: 'face-down', keys: ['Entrée'], label: playButtonLabel(selectedGame, undefined) },
-      { pad: 'view', keys: ['I'], label: 'Infos' },
-      { pad: 'face-up', keys: ['E'], label: 'Modifier' },
-      { pad: 'face-left', keys: ['C'], label: 'Jaquette' },
+      { pad: 'face-down', keys: [t('Entrée')], label: playButtonLabel(selectedGame, undefined) },
+      { pad: 'view', keys: ['I'], label: t('Infos') },
+      { pad: 'face-up', keys: ['E'], label: t('Modifier') },
+      { pad: 'face-left', keys: ['C'], label: t('Jaquette') },
       // (les pages voisines, Carnet et Magasin : leurs gâchettes sont dans la barre du haut, PageTabs.tsx)
-      { keys: ['Z'], label: "Vue d'ensemble" },
+      { keys: ['Z'], label: t("Vue d'ensemble") },
       // (les deux branches de la croix : en haut le bandeau, en bas les étages)
-      { pad: 'dpad-up', keys: ['↑'], label: 'Amis et réglages' },
-      { pad: 'dpad-down', label: 'Menu' }
+      { pad: 'dpad-up', keys: ['↑'], label: t('Amis et réglages') },
+      { pad: 'dpad-down', label: t('Menu') }
     ]
   }
 
@@ -1798,8 +1808,8 @@ export default function App() {
       {/* Les bibliothèques (Paramètres → Bibliothèques) : LB / RB à la manette, Tab / Maj+Tab, ou un clic.
           De chaque côté, le contrôle qui y mène (manette : le bouton du dessus allumé ; clavier : la touche) */}
       {libraries.length > 1 && (
-        <nav className="library-tabs" aria-label="Bibliothèques">
-          <span className="library-tabs-key">{padUi ? <PadGlyph name="lb" size={18} /> : <kbd>Maj+Tab</kbd>}</span>
+        <nav className="library-tabs" aria-label={t('Bibliothèques')}>
+          <span className="library-tabs-key">{padUi ? <PadGlyph name="lb" size={18} /> : <kbd>{t('Maj+Tab')}</kbd>}</span>
           {libraries.map(({ def, content }, index) => (
             <button
               key={def.id}
@@ -1813,7 +1823,7 @@ export default function App() {
               <span className="library-tab-count">{content.visible.length}</span>
             </button>
           ))}
-          <span className="library-tabs-key">{padUi ? <PadGlyph name="rb" size={18} /> : <kbd>Tab</kbd>}</span>
+          <span className="library-tabs-key">{padUi ? <PadGlyph name="rb" size={18} /> : <kbd>{t('Tab')}</kbd>}</span>
         </nav>
       )}
 
@@ -1861,21 +1871,21 @@ export default function App() {
       {shelfChecked && (
         <footer className="details select-bar">
           <div>
-            <div className="details-title">Mode sélection</div>
-            <div className="hint">Choisis les jeux à supprimer</div>
+            <div className="details-title">{t('Mode sélection')}</div>
+            <div className="hint">{t('Choisis les jeux à supprimer')}</div>
           </div>
           <div className="details-actions">
             <span className="hint">
-              {shelfChecked.size} sélectionné{shelfChecked.size > 1 ? 's' : ''}
+              {tn(shelfChecked.size, '{n} sélectionné', '{n} sélectionnés')}
             </span>
             <button className="btn" onClick={() => setShelfChecked(new Set())} disabled={shelfChecked.size === 0}>
-              Tout désélectionner
+              {t('Tout désélectionner')}
             </button>
             <button className="btn btn-danger" onClick={reviewShelfSelection} disabled={shelfChecked.size === 0}>
-              Supprimer…
+              {t('Supprimer…')}
             </button>
             <button className="btn" onClick={() => setShelfChecked(null)}>
-              Terminer
+              {t('Terminer')}
             </button>
           </div>
         </footer>
@@ -1893,7 +1903,7 @@ export default function App() {
             isPlaying(infoGame ?? selectedGame),
             installProgress[(infoGame ?? selectedGame).id]
           )}
-          playLabel={isPlaying(selectedGame) ? 'Reprendre le jeu' : playButtonLabel(selectedGame, installProgress[selectedGame.id])}
+          playLabel={isPlaying(selectedGame) ? t('Reprendre le jeu') : playButtonLabel(selectedGame, installProgress[selectedGame.id])}
           install={selectedGame.installed === false && !isPlaying(selectedGame)}
           progress={isPlaying(selectedGame) || selectedGame.installed !== false ? undefined : installProgress[selectedGame.id]}
           disabled={running.running && !isPlaying(selectedGame)}
@@ -1973,9 +1983,9 @@ export default function App() {
       {stage !== 'off' && selectedGame && (
         <LaunchStage
           game={selectedGame}
-          origin={gameOrigin(selectedGame) === 'pc' ? 'Jeu local' : originLabel(selectedGame)}
+          origin={gameOrigin(selectedGame) === 'pc' ? t('Jeu local') : originLabel(selectedGame)}
           facts={launchFacts(selectedGame, installProgress[selectedGame.id])}
-          playLabel={isPlaying(selectedGame) ? 'Reprendre le jeu' : playButtonLabel(selectedGame, installProgress[selectedGame.id])}
+          playLabel={isPlaying(selectedGame) ? t('Reprendre le jeu') : playButtonLabel(selectedGame, installProgress[selectedGame.id])}
           progress={installProgress[selectedGame.id]}
           playing={isPlaying(selectedGame)}
           focus={stageFocus}
@@ -2019,7 +2029,7 @@ export default function App() {
 
       {shownPanel && <LauncherPanel state={shownPanel.state} closing={shownPanel.closing} />}
 
-      {dragging && <div className="drop-overlay">Dépose ton .exe ou raccourci ici</div>}
+      {dragging && <div className="drop-overlay">{t('Dépose ton .exe ou raccourci ici')}</div>}
 
       {toast && <div className={`toast${toast.error ? ' toast-error' : ''}`}>{toast.text}</div>}
 
@@ -2071,7 +2081,7 @@ export default function App() {
         <AudioPicker
           ref={modalRef}
           onClose={() => setModal(null)}
-          onChanged={(device) => showToast(`Le son sort maintenant par : ${device.name}`)}
+          onChanged={(device) => showToast(t('Le son sort maintenant par : {name}', { name: device.name }))}
         />
       )}
       {modal?.kind === 'pc' && <PcImport ref={modalRef} onClose={() => setModal(null)} onAdded={onImported} />}
@@ -2113,7 +2123,7 @@ export default function App() {
             setGames((list) => list.filter((g) => !removed.has(g.id)))
             setModal(null)
             setShelfChecked(null)
-            showToast(`${ids.length} jeu${ids.length > 1 ? 'x' : ''} retiré${ids.length > 1 ? 's' : ''} de Gamer Room`)
+            showToast(tn(ids.length, '{n} jeu retiré de Gamer Room', '{n} jeux retirés de Gamer Room'))
           }}
           onPickOnShelf={() => {
             setModal(null)

@@ -22,6 +22,7 @@
 
 import * as wm from './windowManager'
 import { showWindowOnLoadingScreen } from './launcherEmbed'
+import { t } from '@shared/i18n'
 
 /** Boîtes de dialogue qu'on a fait passer devant pendant ce lancement. */
 const shown = new Set<wm.Hwnd>()
@@ -73,7 +74,7 @@ export function showNewDialogs(
     // chargement (voir launcherEmbed.ts). Elle y reste « toujours au-dessus » jusqu'à ce qu'on y réponde.
     const onTop = showWindowOnLoadingScreen(dialog.hwnd, {
       question: true,
-      store: dialog.title || 'Le jeu',
+      store: dialog.title || t('Le jeu'),
       belongs: (pid) => belongsToLaunch(pid)
     })
     if (onTop) wm.bringToFront(dialog.hwnd)

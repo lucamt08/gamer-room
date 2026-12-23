@@ -1,14 +1,16 @@
 // Les étapes du premier démarrage, dans l'ordre (la barre en haut de l'écran les montre). Maquette choisie par Isaac :
 // maquettes/premier-demarrage. Avant elles, l'accueil (« Gamer Room… pour commencer ») ; après, « C'est prêt ».
+import { t } from '@shared/i18n'
+
 // Ajouter une étape : son identifiant ici, puis son écran dans FirstRun.tsx.
 
 export const FIRST_RUN_STEPS = [
-  { id: 'account', label: 'Compte' },
-  { id: 'pc', label: 'Ton PC' },
-  { id: 'stores', label: 'Magasins' },
-  { id: 'games', label: 'Jeux' },
-  { id: 'style', label: 'Style' },
-  { id: 'friends', label: 'Amis' }
+  { id: 'account', get label() { return t('Compte') } },
+  { id: 'pc', get label() { return t('Ton PC') } },
+  { id: 'stores', get label() { return t('Magasins') } },
+  { id: 'games', get label() { return t('Jeux') } },
+  { id: 'style', get label() { return t('Style') } },
+  { id: 'friends', get label() { return t('Amis') } }
 ] as const
 
 export type FirstRunStepId = (typeof FIRST_RUN_STEPS)[number]['id']

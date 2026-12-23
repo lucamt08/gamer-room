@@ -19,6 +19,7 @@ import { randomUUID } from 'node:crypto'
 import * as nip19 from 'nostr-tools/nip19'
 import { clipboard } from 'electron'
 import { IPC } from '@shared/ipc'
+import { compareNames, t } from '@shared/i18n'
 import type { Friend, InviteCode, RedeemResult, SocialState } from '@shared/types'
 import { getHub, sendToHub } from '../hub'
 import { getPlayingGame } from '../gameLauncher'
@@ -81,7 +82,7 @@ export function getSocialState(): SocialState {
     party: f.status === 'ok' && isOnline(f.id) ? (live.get(f.id)?.party ?? null) : null
   }))
   // En ligne d'abord, puis par ordre alphabétique
-  friends.sort((a, b) => Number(b.online) - Number(a.online) || a.name.localeCompare(b.name, 'fr'))
+  friends.sort((a, b) => Number(b.online) - Number(a.online) || compareNames(a.name, b.name))
   return {
     myName: me.name,
     myCode: me.code,
@@ -159,7 +160,7 @@ function onMessage(from: string, message: LinkMessage): void {
     case 'pair-ok': {
       // La réponse au code à 6 chiffres qu'on vient de taper : l'ami nous donne sa vraie identité
       if (!redeeming || message.nonce !== redeeming.nonce || from === getIdentity().publicKey) return
-      const friendName = name || friend?.name || 'Ami'
+      const friendName = name || friend?.name || t('Ami')
       store.putFriend({ id: from, name: friendName, status: 'ok' })
       seen(from, null)
       send(from, presenceMessage(true))
@@ -178,7 +179,7 @@ function onMessage(from: string, message: LinkMessage): void {
         broadcast()
       } else if (name && store.putRequest(from, name)) {
         console.log(`[amis] Demande d'ami reçue de ${name}`)
-        notice(`${name} veut devenir ton ami.`)
+        notice(t('{name} veut devenir ton ami.', { name }))
         broadcast()
       }
       return
@@ -188,7 +189,7 @@ function onMessage(from: string, message: LinkMessage): void {
       if (!friend) return
       store.putFriend({ ...friend, name: name || friend.name, status: 'ok' })
       seen(from, null)
-      if (friend.status === 'pending') notice(`${name || friend.name} a accepté ta demande d'ami.`)
+      if (friend.status === 'pending') notice(t("{name} a accepté ta demande d'ami.", { name: name || friend.name }))
       send(from, presenceMessage())
       broadcast()
       return
@@ -254,17 +255,17 @@ function seen(
 /** Ajoute un ami avec son code. Renvoie un message d'erreur, ou null si c'est bon. */
 export function addFriend(code: string): string | null {
   const id = parseFriendCode(code)
-  if (!id) return "Ce n'est pas un code permanent. Il commence par « npub1 » : demande à ton ami de le recopier en entier."
-  if (id === getIdentity().publicKey) return "C'est ton propre code !"
+  if (!id) return t("Ce n'est pas un code permanent. Il commence par « npub1 » : demande à ton ami de le recopier en entier.")
+  if (id === getIdentity().publicKey) return t("C'est ton propre code !")
   const existing = store.getFriend(id)
-  if (existing?.status === 'ok') return `${existing.name} est déjà ton ami.`
+  if (existing?.status === 'ok') return t('{name} est déjà ton ami.', { name: existing.name })
   // Il nous avait déjà envoyé une demande : ajouter son code revient à l'accepter
   const request = store.listRequests().find((r) => r.id === id)
   if (request) {
     answerRequest(id, true)
     return null
   }
-  store.putFriend({ id, name: existing?.name ?? 'Ami en attente', status: 'pending' })
+  store.putFriend({ id, name: existing?.name ?? t('Ami en attente'), status: 'pending' })
   send(id, { t: 'hello', name: getIdentity().name })
   broadcast()
   return null
@@ -272,14 +273,14 @@ export function addFriend(code: string): string | null {
 
 /** Demande en ami quelqu'un vu dans le carnet public (sa clé publique) : il reçoit une demande d'ami normale. */
 export function addFriendById(id: string): string | null {
-  if (!/^[0-9a-f]{64}$/.test(id)) return "Ce n'est pas quelqu'un de Gamer Room."
+  if (!/^[0-9a-f]{64}$/.test(id)) return t("Ce n'est pas quelqu'un de Gamer Room.")
   return addFriend(nip19.npubEncode(id))
 }
 
 /** Ajoute l'ami dont le code permanent est dans le presse-papiers. Renvoie un message d'erreur, ou null. */
 export async function addFriendFromClipboard(): Promise<string | null> {
   const text = String(await clipboard.readText()).trim()
-  if (!text) return "Le presse-papiers est vide : copie d'abord le code permanent que ton ami t'a envoyé."
+  if (!text) return t("Le presse-papiers est vide : copie d'abord le code permanent que ton ami t'a envoyé.")
   return addFriend(text.slice(0, 400))
 }
 
@@ -309,14 +310,14 @@ export async function createCode(): Promise<InviteCode | null> {
     (from, message) => {
       if (from === getIdentity().publicKey) return
       const existing = store.getFriend(from)
-      const name = (typeof message.name === 'string' ? cleanName(message.name) : '') || existing?.name || 'Ami'
+      const name = (typeof message.name === 'string' ? cleanName(message.name) : '') || existing?.name || t('Ami')
       const nonce = typeof message.nonce === 'string' ? message.nonce.slice(0, 64) : ''
       store.putFriend({ id: from, name, status: 'ok' })
       seen(from, null)
       send(from, { t: 'pair-ok', name: getIdentity().name, nonce })
       if (existing?.status !== 'ok') {
         console.log(`[amis] ${name} ajouté avec le code d'invitation`)
-        notice(`${name} est maintenant ton ami.`)
+        notice(t('{name} est maintenant ton ami.', { name }))
       }
       broadcast()
     },
@@ -334,10 +335,10 @@ export function cancelCode(): void {
 /** Tape le code à 6 chiffres d'un ami : on lui écrit, il répond avec sa vraie identité (voir « pair-ok »). */
 export async function redeemCode(text: string): Promise<RedeemResult> {
   const code = text.replace(/\D/g, '')
-  if (code.length !== 6) return { ok: false, error: 'Le code fait 6 chiffres.' }
-  if (getInviteCode()?.code === code) return { ok: false, error: "C'est ton propre code : c'est à ton ami de le taper." }
-  if (!isLinkConnected()) return { ok: false, error: "Pas de connexion au réseau des amis. Vérifie qu'Internet marche." }
-  if (redeeming) redeeming.done({ ok: false, error: 'Annulé.' })
+  if (code.length !== 6) return { ok: false, error: t('Le code fait 6 chiffres.') }
+  if (getInviteCode()?.code === code) return { ok: false, error: t("C'est ton propre code : c'est à ton ami de le taper.") }
+  if (!isLinkConnected()) return { ok: false, error: t("Pas de connexion au réseau des amis. Vérifie qu'Internet marche.") }
+  if (redeeming) redeeming.done({ ok: false, error: t('Annulé.') })
   const addresses = await inviteCodeAddresses(code)
   const nonce = randomUUID()
   const ask = (): void => {
@@ -349,7 +350,7 @@ export async function redeemCode(text: string): Promise<RedeemResult> {
       () =>
         current.done({
           ok: false,
-          error: 'Ce code ne répond pas. Vérifie les 6 chiffres, et que ton ami a toujours son code affiché (il dure 10 minutes).'
+          error: t('Ce code ne répond pas. Vérifie les 6 chiffres, et que ton ami a toujours son code affiché (il dure 10 minutes).')
         }),
       REDEEM_MAX_MS
     )

@@ -3,6 +3,7 @@
 // Au clavier : flèches gauche/droite. À la manette : gauche/droite (voir input/focusNav.ts).
 
 import type { CSSProperties } from 'react'
+import { t } from '@shared/i18n'
 
 interface Props {
   label: string
@@ -29,8 +30,8 @@ export default function SettingSlider({
   valueText,
   hint,
   disabled,
-  minLabel = 'Lent',
-  maxLabel = 'Rapide'
+  minLabel = t('Lent'),
+  maxLabel = t('Rapide')
 }: Props) {
   return (
     // (--fill : la part remplie du rail, pour les curseurs « en relief » de la DA principale, theme/da-classic.css)

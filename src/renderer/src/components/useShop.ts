@@ -7,7 +7,9 @@
 //  - « déjà dans ta bibliothèque », et « Acheter » (l'interface n'envoie qu'un numéro d'offre, jamais une adresse).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Game, ShopGame, ShopGamePage, ShopHome, ShopOffer } from '@shared/types'
+import { t } from '@shared/i18n'
 import { gameKey } from '@shared/duplicates'
+import { useLanguage } from '../i18n/language'
 
 /** Attente après la dernière lettre tapée avant de chercher (ms) */
 const SEARCH_DELAY = 450
@@ -57,9 +59,10 @@ export function useShop(library: Game[], onMessage: (text: string) => void, enab
       .catch(() => setHome(null))
       .finally(() => setLoading(false))
   }, [])
+  const lang = useLanguage()
   useEffect(() => {
     if (enabled) load(false)
-  }, [load, enabled])
+  }, [load, enabled, lang])
 
   // Recherche : un peu après la dernière lettre (pas à chaque lettre)
   useEffect(() => {
@@ -82,16 +85,29 @@ export function useShop(library: Game[], onMessage: (text: string) => void, enab
       stale = true
       clearTimeout(timer)
     }
-  }, [query])
+  }, [query, lang])
 
-  const openGame = useCallback((card: ShopGame): void => {
+  /** Demande la fiche complète d'une carte ; `shown` : ce qu'on montre en attendant. */
+  const askPage = useCallback((card: ShopGame, shown: ShopGamePage | null): void => {
     const request = ++pageRequest.current
-    setOpen({ card, page: null, failed: false })
+    setOpen({ card, page: shown, failed: false })
     window.api
       .shopPage({ name: card.name, steamAppId: card.steamAppId, gogId: card.gogId, image: card.image })
       .then((page) => request === pageRequest.current && setOpen({ card, page, failed: false }))
-      .catch(() => request === pageRequest.current && setOpen({ card, page: null, failed: true }))
+      .catch(() => request === pageRequest.current && setOpen({ card, page: shown, failed: !shown }))
   }, [])
+  const openGame = useCallback((card: ShopGame): void => askPage(card, null), [askPage])
+
+  // Langue changée pendant qu'une fiche est ouverte : sa description et ses genres sont redemandés dans la nouvelle
+  // (l'ancienne fiche reste à l'écran en attendant)
+  const shown = useRef(open)
+  shown.current = open
+  const pageLang = useRef(lang)
+  useEffect(() => {
+    if (pageLang.current === lang) return
+    pageLang.current = lang
+    if (shown.current) askPage(shown.current.card, shown.current.page)
+  }, [lang, askPage])
 
   const closeGame = useCallback((): void => {
     pageRequest.current++
@@ -102,7 +118,7 @@ export function useShop(library: Game[], onMessage: (text: string) => void, enab
   const buy = useCallback(
     (offer: ShopOffer): void => {
       void window.api.shopBuy(offer.id).then((ok) => {
-        if (!ok) onMessage('Cette offre est trop ancienne : rouvre la fiche du jeu pour voir les prix à jour.')
+        if (!ok) onMessage(t('Cette offre est trop ancienne : rouvre la fiche du jeu pour voir les prix à jour.'))
       })
     },
     [onMessage]

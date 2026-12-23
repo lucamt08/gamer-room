@@ -108,7 +108,7 @@ async function zoom(hub: BrowserWindow, on: boolean): Promise<void> {
   const start = Date.now()
   const photo = wm.captureScreenRect(monitor)
   const photographed = Date.now()
-  if (!photo) throw new Error("photo de l'écran impossible")
+  if (!photo) throw new Error("photo de l'écran impossible") // pas-a-traduire (journal)
   const covered = newPaintRequest(1_000)
   send(window, { step: 'cover', id: covered.id, toFullscreen: on, photo, window: on ? windowShape(hwnd, monitor) : null })
   // (en même temps : où sont la carte et les infos du jeu, avant de changer de taille)
@@ -126,7 +126,7 @@ async function zoom(hub: BrowserWindow, on: boolean): Promise<void> {
   const marks = await redrawn(hub, REDRAW_MAX_MS)
   const ready = Date.now()
   const arrival = await wm.captureWindowInBackground(hwnd)
-  if (!arrival) throw new Error('photo du hub impossible')
+  if (!arrival) throw new Error('photo du hub impossible') // pas-a-traduire (journal)
   send(window, { step: 'arrival', photo: arrival, at: boxIn(wm.getWindowScreenRect(hwnd), monitor), marks })
   if (!app.isPackaged) {
     console.log(
@@ -194,7 +194,7 @@ function getVeil(): BrowserWindow {
     focusable: false, // ne prend jamais la main
     skipTaskbar: true,
     hasShadow: false,
-    title: 'Gamer Room — plein écran',
+    title: 'Gamer Room — plein écran', // pas-a-traduire
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,

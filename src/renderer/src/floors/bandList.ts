@@ -12,6 +12,8 @@
 
 import { useEffect, useMemo, useState, type MutableRefObject } from 'react'
 import type { AudioDevice, AudioVolume, Friend } from '@shared/types'
+import { formatPercent, t, tn } from '@shared/i18n'
+import { useLanguage } from '../i18n/language'
 import type { TileIconName } from '../home/TileIcon'
 import { freshFriendEntries, type Section } from '../home/sections'
 import { useCarnet } from '../carnet/useCarnet'
@@ -76,33 +78,34 @@ export function useHubBand(
     }
   }, [open, reads])
 
+  const lang = useLanguage()
   return useMemo(() => {
     const fresh = freshFriendEntries(carnet)
     const online = friends.filter((friend) => friend.status === 'ok' && friend.online)
     const friendTiles: FloorTile[] = [
       {
         id: 'party',
-        label: 'Partie vocale',
-        sub: invited ? 'Une invitation t’attend' : 'Jouer avec tes amis',
+        label: t('Partie vocale'),
+        sub: invited ? t('Une invitation t’attend') : t('Jouer avec tes amis'),
         icon: 'headset',
-        badge: invited ? 'Invitation' : undefined,
+        badge: invited ? t('Invitation') : undefined,
         run: () => actions.current.openParty()
       },
       ...online.slice(0, FRIENDS_SHOWN).map((friend) => ({
         id: `friend-${friend.id}`,
         label: friend.name,
-        sub: friend.playing ? `Joue à ${friend.playing}` : friend.party ? 'En partie vocale' : 'En ligne',
+        sub: friend.playing ? t('Joue à {playing}', { playing: friend.playing }) : friend.party ? t('En partie vocale') : t('En ligne'),
         icon: 'users' as const,
         run: () => actions.current.openParty()
       })),
       ...(online.length > FRIENDS_SHOWN
-        ? [{ id: 'more', label: `${online.length - FRIENDS_SHOWN} autres en ligne`, icon: 'users' as const, run: () => actions.current.openParty() }]
+        ? [{ id: 'more', label: tn(online.length - FRIENDS_SHOWN, '{n} autre en ligne', '{n} autres en ligne'), icon: 'users' as const, run: () => actions.current.openParty() }]
         : []),
       // Le fil du carnet de jeux : ce que nos amis ont noté (carnet/)
       {
         id: 'carnet',
-        label: 'Leurs avis',
-        sub: fresh ? `${fresh} nouveauté${fresh > 1 ? 's' : ''} dans le carnet` : 'Le carnet de tes amis',
+        label: t('Leurs avis'),
+        sub: fresh ? tn(fresh, '{n} nouveauté dans le carnet', '{n} nouveautés dans le carnet') : t('Le carnet de tes amis'),
         icon: 'book' as const,
         run: () => actions.current.openCarnet('friends')
       }
@@ -112,8 +115,8 @@ export function useHubBand(
     if (outputs && outputs.length > 0) {
       soundTiles.push({
         id: 'volume',
-        label: 'Volume',
-        sub: volume ? (volume.muted ? 'Coupé' : `${Math.round(volume.level)} %`) : undefined,
+        label: t('Volume'),
+        sub: volume ? (volume.muted ? t('Coupé') : formatPercent(volume.level)) : undefined,
         icon: 'speaker',
         run: () => actions.current.openSound()
       })
@@ -121,7 +124,7 @@ export function useHubBand(
         soundTiles.push({
           id: `out-${device.id}`,
           label: device.name,
-          sub: device.isDefault ? 'Le son sort ici' : undefined,
+          sub: device.isDefault ? t('Le son sort ici') : undefined,
           icon: 'headset',
           checked: device.isDefault,
           run: () => void actions.current.setAudioOutput(device).finally(() => setReads((n) => n + 1))
@@ -133,24 +136,24 @@ export function useHubBand(
     const settingsTiles = (settings?.tiles ?? []).filter((tile) => !SETTINGS_ELSEWHERE.has(tile.id))
 
     return [
-      { id: 'search', label: 'Rechercher', icon: 'search', run: () => actions.current.openSearch() },
+      { id: 'search', label: t('Rechercher'), icon: 'search', run: () => actions.current.openSearch() },
       {
         id: 'friends',
-        label: 'Amis',
+        label: t('Amis'),
         icon: 'users',
-        badge: invited ? 'Invitation' : online.length > 0 ? `${online.length} en ligne` : undefined,
+        badge: invited ? t('Invitation') : online.length > 0 ? tn(online.length, '{n} en ligne', '{n} en ligne¦plusieurs') : undefined,
         items: friendTiles
       },
       {
         id: 'sound',
-        label: 'Son',
+        label: t('Son'),
         icon: 'speaker',
         items: soundTiles,
-        emptyText: outputs ? 'Aucune sortie du son trouvée' : 'Lecture du son de Windows…'
+        emptyText: outputs ? t('Aucune sortie du son trouvée') : t('Lecture du son de Windows…')
       },
-      { id: 'settings', label: 'Paramètres', icon: 'gear', items: settingsTiles },
-      { id: 'fullscreen', label: 'Plein écran', icon: 'fullscreen', run: () => actions.current.toggleFullscreen() }
+      { id: 'settings', label: t('Paramètres'), icon: 'gear', items: settingsTiles },
+      { id: 'fullscreen', label: t('Plein écran'), icon: 'fullscreen', run: () => actions.current.toggleFullscreen() }
     ]
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sections, friends, invited, outputs, volume, carnet])
+  }, [sections, friends, invited, outputs, volume, carnet, lang])
 }

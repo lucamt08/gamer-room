@@ -11,6 +11,7 @@
 // Quand le menu en jeu s'ouvre, le main dit « freeze » : les deux enregistreurs se mettent en pause. Le clip finit
 // donc juste avant le menu. À ce moment-là on prend aussi l'image du clip (la dernière image du jeu).
 import type { ClipCommand, ClipEvent } from '@shared/clips'
+import { t } from '@shared/i18n'
 import { CLIP_SECONDS } from '@shared/clips'
 
 /** Un enregistreur repart de zéro quand il a filmé ça (ms). */
@@ -154,7 +155,7 @@ async function start(sourceId: string): Promise<void> {
     // (l'écran n'est plus capturable : écran débranché, session verrouillée…)
     opened.getVideoTracks()[0]?.addEventListener('ended', () => {
       stop()
-      send({ kind: 'error', message: 'la capture de l’écran s’est arrêtée' })
+      send({ kind: 'error', message: t('la capture de l’écran s’est arrêtée') })
     })
     ticker = window.setInterval(tick, 1000)
     tick()

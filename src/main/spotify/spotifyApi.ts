@@ -10,6 +10,7 @@
 
 import { net } from 'electron'
 import { spotifyClientId } from '@shared/spotify'
+import { t } from '@shared/i18n'
 import { dropAccessToken, getAccessToken } from './spotifyAuth'
 
 const API = 'https://api.spotify.com/v1'
@@ -36,11 +37,11 @@ let quietUntil = 0
  * ou « rien ne joue »). Lance une SpotifyError sinon.
  */
 export async function spotifyRequest<T>(method: 'GET' | 'PUT' | 'POST', path: string, body?: unknown): Promise<T | null> {
-  if (Date.now() < quietUntil) throw new SpotifyError('Spotify demande de patienter un peu.', 'rate')
+  if (Date.now() < quietUntil) throw new SpotifyError(t('Spotify demande de patienter un peu.'), 'rate')
   const clientId = spotifyClientId()
   for (let attempt = 0; attempt < 2; attempt++) {
     const token = await getAccessToken(clientId)
-    if (!token) throw new SpotifyError("Gamer Room n'est pas connecté à Spotify.", 'auth')
+    if (!token) throw new SpotifyError(t("Gamer Room n'est pas connecté à Spotify."), 'auth')
     let response: Response
     try {
       response = await net.fetch(`${API}${path}`, {
@@ -50,7 +51,7 @@ export async function spotifyRequest<T>(method: 'GET' | 'PUT' | 'POST', path: st
         signal: AbortSignal.timeout(10_000)
       })
     } catch {
-      throw new SpotifyError('Spotify ne répond pas.', 'other')
+      throw new SpotifyError(t('Spotify ne répond pas.'), 'other')
     }
     if (response.status === 401 && attempt === 0) {
       dropAccessToken()
@@ -69,25 +70,25 @@ export async function spotifyRequest<T>(method: 'GET' | 'PUT' | 'POST', path: st
       const wait = Number(response.headers.get('Retry-After')) || 5
       quietUntil = Date.now() + wait * 1000
       console.log(`[spotify] Trop de demandes : pause de ${wait} s`)
-      throw new SpotifyError('Spotify demande de patienter un peu.', 'rate')
+      throw new SpotifyError(t('Spotify demande de patienter un peu.'), 'rate')
     }
     const reason = (data as { error?: { reason?: string; message?: string } } | null)?.error
-    if (response.status === 401) throw new SpotifyError("Gamer Room n'est plus connecté à Spotify.", 'auth')
+    if (response.status === 401) throw new SpotifyError(t("Gamer Room n'est plus connecté à Spotify."), 'auth')
     if (response.status === 403 && reason?.reason === 'PREMIUM_REQUIRED') {
-      throw new SpotifyError('Piloter la musique demande Spotify Premium.', 'premium')
+      throw new SpotifyError(t('Piloter la musique demande Spotify Premium.'), 'premium')
     }
     // (réponse en texte, pas en JSON : « User not registered in the Developer Dashboard »)
     if (response.status === 403 && /not registered|developer dashboard/i.test(text)) {
       throw new SpotifyError(
-        "Ce compte Spotify n'est pas encore sur la liste de l'appli Gamer Room (5 joueurs au plus) : demande au responsable de Gamer Room de l'y ajouter.",
+        t("Ce compte Spotify n'est pas encore sur la liste de l'appli Gamer Room (5 joueurs au plus) : demande au responsable de Gamer Room de l'y ajouter."),
         'unlisted'
       )
     }
     if (response.status === 404 && reason?.reason === 'NO_ACTIVE_DEVICE') {
-      throw new SpotifyError("Aucun appareil Spotify n'est ouvert.", 'device')
+      throw new SpotifyError(t("Aucun appareil Spotify n'est ouvert."), 'device')
     }
     console.log(`[spotify] ${method} ${path.split('?')[0]} : erreur ${response.status}${reason?.reason ? ` (${reason.reason})` : ''}`)
-    throw new SpotifyError(`Spotify a répondu une erreur (${response.status}).`, 'other')
+    throw new SpotifyError(t('Spotify a répondu une erreur ({status}).', { status: response.status }), 'other')
   }
-  throw new SpotifyError("Gamer Room n'est plus connecté à Spotify.", 'auth')
+  throw new SpotifyError(t("Gamer Room n'est plus connecté à Spotify."), 'auth')
 }

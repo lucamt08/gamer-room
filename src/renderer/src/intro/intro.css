@@ -18,7 +18,7 @@
 
   background: var(--bg);
   overflow: hidden;
-  font-family: 'Outfit Variable', 'Segoe UI', system-ui, sans-serif;
+  font-family: var(--font-text, 'Outfit Variable', 'Segoe UI', system-ui, sans-serif);
   --ease-soft: cubic-bezier(0.22, 1, 0.36, 1); /* (même courbe que dans styles.css, pas encore chargé) */
 }
 .intro-stage {

@@ -11,8 +11,11 @@
 
 import { useEffect, useRef, useState, type MutableRefObject } from 'react'
 import type { Game, GameArt, GameExtras, GameSheet, SteamAchievement } from '@shared/types'
+import { t, tn } from '@shared/i18n'
 import { originLabel } from '@shared/duplicates'
 import { formatSize, totalPlaytimeSeconds } from '@shared/playtime'
+import { useLanguage } from '../i18n/language'
+import { rich } from '../i18n/rich'
 import type { NavAction } from '../input/actions'
 import TileIcon, { type TileIconName } from './TileIcon'
 import { coverUrl, loadArt } from './useShowcase'
@@ -36,25 +39,25 @@ const BAR: Focus[] = ['play', 'options', 'edit', 'cover', 'full']
 
 /** Les choix du menu « Options de lancement » (le ⌄ à côté de Jouer). */
 const OPTIONS: { id: 'edit' | 'cover' | 'full'; label: string; icon: TileIconName }[] = [
-  { id: 'edit', label: 'Modifier le jeu et ses options de lancement', icon: 'gear' },
-  { id: 'cover', label: 'Changer la jaquette', icon: 'image' },
-  { id: 'full', label: 'Fiche complète (succès, actualités…)', icon: 'info' }
+  { id: 'edit', get label() { return t('Modifier le jeu et ses options de lancement') }, icon: 'gear' },
+  { id: 'cover', get label() { return t('Changer la jaquette') }, icon: 'image' },
+  { id: 'full', get label() { return t('Fiche complète (succès, actualités…)') }, icon: 'info' }
 ]
 
 /** « 61,3 heures » (une décimale, comme la vidéo d'exemple). */
 export function hoursText(seconds: number): string {
   const hours = Math.round((seconds / 3600) * 10) / 10
-  return `${hours.toLocaleString('fr-FR')} heure${hours >= 2 ? 's' : ''}`
+  return tn(hours, '{n} heure', '{n} heures')
 }
 
 /** « Aujourd'hui », « Hier », « Il y a 12 jours », « Jamais ». */
 export function lastPlayedText(lastPlayedAt: string | null): string {
-  if (!lastPlayedAt) return 'Jamais'
+  if (!lastPlayedAt) return t('Jamais')
   const startOfDay = (date: Date): number => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime()
   const days = Math.round((startOfDay(new Date()) - startOfDay(new Date(lastPlayedAt))) / 86_400_000)
-  if (days <= 0) return "Aujourd'hui"
-  if (days === 1) return 'Hier'
-  return `Il y a ${days} jours`
+  if (days <= 0) return t("Aujourd'hui")
+  if (days === 1) return t('Hier')
+  return tn(days, 'Il y a {n} jour', 'Il y a {n} jours')
 }
 
 export default function GameCard({ game, playLabel, navRef, onClose, onPlay, onEdit, onCover, onFull }: Props) {
@@ -66,7 +69,9 @@ export default function GameCard({ game, playLabel, navRef, onClose, onPlay, onE
   // Menu des options de lancement ouvert, et le choix en surbrillance dedans
   const [menu, setMenu] = useState<number | null>(null)
 
-  // Les infos du jeu (images, fiche, chiffres de Steam), redemandées si on change de jeu
+  const lang = useLanguage()
+
+  // Les infos du jeu (images, fiche, chiffres de Steam), redemandées si on change de jeu ou de langue
   useEffect(() => {
     let cancelled = false
     setArt(null)
@@ -91,7 +96,7 @@ export default function GameCard({ game, playLabel, navRef, onClose, onPlay, onE
     return () => {
       cancelled = true
     }
-  }, [game.id])
+  }, [game.id, lang])
 
   const run = (what: Focus | 'edit' | 'cover' | 'full'): void => {
     setMenu(null)
@@ -179,7 +184,7 @@ export default function GameCard({ game, playLabel, navRef, onClose, onPlay, onE
               <TileIcon name="store" size={16} />
               {originLabel(game)}
             </span>
-            <button type="button" className={`game-card-round${focusClass('close')}`} onClick={onClose} title="Fermer">
+            <button type="button" className={`game-card-round${focusClass('close')}`} onClick={onClose} title={t('Fermer')}>
               <TileIcon name="stop" size={14} />
             </button>
           </div>
@@ -195,7 +200,7 @@ export default function GameCard({ game, playLabel, navRef, onClose, onPlay, onE
             {extras?.playersNow != null && (
               <span className="game-card-tag">
                 <TileIcon name="users" size={13} />
-                {extras.playersNow.toLocaleString('fr-FR')} joueurs en ce moment
+                {tn(extras.playersNow, '{n} joueur en ce moment', '{n} joueurs en ce moment')}
               </span>
             )}
           </div>
@@ -204,7 +209,7 @@ export default function GameCard({ game, playLabel, navRef, onClose, onPlay, onE
             <p className="game-card-release">
               {sheet.releaseDate && (
                 <span>
-                  Sortie : <b>{sheet.releaseDate}</b>
+                  {rich('Sortie : {date}', { date: <b>{sheet.releaseDate}</b> })}
                 </span>
               )}
               {people.map((name, i) => (
@@ -224,7 +229,7 @@ export default function GameCard({ game, playLabel, navRef, onClose, onPlay, onE
               type="button"
               className={`game-card-play-more${focusClass('options')}`}
               onClick={() => setMenu(menu === null ? 0 : null)}
-              title="Options de lancement"
+              title={t('Options de lancement')}
             >
               <TileIcon name="chevron-down" size={16} />
             </button>
@@ -247,25 +252,25 @@ export default function GameCard({ game, playLabel, navRef, onClose, onPlay, onE
             )}
           </div>
 
-          <Stat label="Temps de jeu total" value={hoursText(totalPlaytimeSeconds(game))} />
-          <Stat label="Succès" value={achievements ? `${unlocked}/${achievements.length}` : '—'} />
+          <Stat label={t('Temps de jeu total')} value={hoursText(totalPlaytimeSeconds(game))} />
+          <Stat label={t('Succès')} value={achievements ? `${unlocked}/${achievements.length}` : '—'} />
           <span className="game-card-divider" />
-          <Stat label="Dernière partie" value={lastPlayedText(game.lastPlayedAt)} />
-          <Stat label={game.installed === false ? 'Taille estimée' : 'Taille'} value={size || '—'} />
+          <Stat label={t('Dernière partie')} value={lastPlayedText(game.lastPlayedAt)} />
+          <Stat label={game.installed === false ? t('Taille estimée') : t('Taille')} value={size || '—'} />
           {reviews ? (
-            <Stat label="Avis Steam" value={`${reviews.percentPositive} % positifs`} />
+            <Stat label={t('Avis Steam')} value={t('{percentPositive} % positifs', { percentPositive: reviews.percentPositive })} />
           ) : (
             <Stat label="Metacritic" value={sheet?.metacritic ? `${sheet.metacritic}/100` : '—'} />
           )}
 
           <div className="game-card-tools">
-            <button type="button" className={`game-card-round${focusClass('edit')}`} onClick={onEdit} title="Modifier">
+            <button type="button" className={`game-card-round${focusClass('edit')}`} onClick={onEdit} title={t('Modifier')}>
               <TileIcon name="gear" size={15} />
             </button>
-            <button type="button" className={`game-card-round${focusClass('cover')}`} onClick={onCover} title="Jaquette">
+            <button type="button" className={`game-card-round${focusClass('cover')}`} onClick={onCover} title={t('Jaquette')}>
               <TileIcon name="image" size={15} />
             </button>
-            <button type="button" className={`game-card-round${focusClass('full')}`} onClick={onFull} title="Fiche complète">
+            <button type="button" className={`game-card-round${focusClass('full')}`} onClick={onFull} title={t('Fiche complète')}>
               <TileIcon name="info" size={15} />
             </button>
           </div>

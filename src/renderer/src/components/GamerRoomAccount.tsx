@@ -7,6 +7,8 @@
 // appui ne fait rien. Champ e-mail en type="text" : le clavier virtuel ne s'ouvre pas sur type="email".)
 import { useEffect, useRef, useState, type FormEvent, type ReactElement } from 'react'
 import type { AccountAction, AccountReply, AccountStatus } from '@shared/types'
+import { t, tn } from '@shared/i18n'
+import { rich } from '../i18n/rich'
 import { focusOptions } from '../input/focusNav'
 
 type View =
@@ -36,7 +38,7 @@ interface Fields {
 
 const EMPTY: Fields = { email: '', pseudo: '', password: '', password2: '', oldPassword: '', code: '', rescueCode: '' }
 
-const friendsText = (n: number): string => (n === 0 ? 'aucun ami' : n === 1 ? '1 ami' : `${n} amis`)
+const friendsText = (n: number): string => (n === 0 ? t('aucun ami') : tn(n, '{n} ami', '{n} amis'))
 
 export default function GamerRoomAccount(): ReactElement | null {
   const [status, setStatus] = useState<AccountStatus | null>(null)
@@ -120,7 +122,7 @@ export default function GamerRoomAccount(): ReactElement | null {
 
   const samePasswords = (): boolean => {
     if (fields.password === fields.password2) return true
-    setError('Les deux mots de passe ne sont pas pareils.')
+    setError(t('Les deux mots de passe ne sont pas pareils.'))
     return false
   }
 
@@ -129,22 +131,22 @@ export default function GamerRoomAccount(): ReactElement | null {
       {busy ? '…' : label}
     </button>
   )
-  const back = (onClick = backToStart, label = 'Retour'): ReactElement => (
+  const back = (onClick = backToStart, label = t('Retour')): ReactElement => (
     <button type="button" className="btn" onClick={onClick}>
       {label}
     </button>
   )
   const emailField = (
     <label>
-      Adresse e-mail
+      {t('Adresse e-mail')}
       <input
         type="text"
         inputMode="email"
         autoComplete="email"
         value={fields.email}
         onChange={set('email')}
-        placeholder="toi@exemple.fr"
-        data-vk-label="Ton adresse e-mail"
+        placeholder={t('nom@exemple.fr')}
+        data-vk-label={t('Ton adresse e-mail')}
         data-vk-next
       />
     </label>
@@ -174,17 +176,17 @@ export default function GamerRoomAccount(): ReactElement | null {
               }))}>
           {emailField}
           <label>
-            Pseudo (ce que tes amis voient)
-            <input type="text" value={fields.pseudo} onChange={set('pseudo')} maxLength={24} data-vk-label="Ton pseudo" data-vk-next />
+            {t('Pseudo (ce que tes amis voient)')}
+            <input type="text" value={fields.pseudo} onChange={set('pseudo')} maxLength={24} data-vk-label={t('Ton pseudo')} data-vk-next />
           </label>
-          {passwordField('password', 'Mot de passe (8 caractères au moins)')}
-          {passwordField('password2', 'Le même, encore une fois', true)}
+          {passwordField('password', t('Mot de passe (8 caractères au moins)'))}
+          {passwordField('password2', t('Le même, encore une fois'), true)}
           <span className="hint">
-            Ton mot de passe ne quitte jamais ce PC : Gamer Room en tire une preuve, et la clé qui ferme ton coffre.
+            {t('Ton mot de passe ne quitte jamais ce PC : Gamer Room en tire une preuve, et la clé qui ferme ton coffre.')}
           </span>
           {error && <p className="error">{error}</p>}
           <div className="account-actions">
-            {primary('Créer mon compte')}
+            {primary(t('Créer mon compte'))}
             {back()}
           </div>
         </form>
@@ -195,12 +197,12 @@ export default function GamerRoomAccount(): ReactElement | null {
       body = (
         <form className="account-form" onSubmit={(e) => submit(e, () => void send({ kind: 'login', email: fields.email, password: fields.password }, follow))}>
           {emailField}
-          {passwordField('password', 'Mot de passe', true)}
+          {passwordField('password', t('Mot de passe'), true)}
           {error && <p className="error">{error}</p>}
           <div className="account-actions">
-            {primary('Me connecter')}
+            {primary(t('Me connecter'))}
             <button type="button" className="btn" onClick={() => go('forgot')}>
-              Mot de passe oublié
+              {t('Mot de passe oublié')}
             </button>
             {back()}
           </div>
@@ -214,11 +216,11 @@ export default function GamerRoomAccount(): ReactElement | null {
                 setCodeFor('forgot')
                 follow(r)
               }))}>
-          <span className="hint">Un code à 6 chiffres va partir à ton adresse e-mail.</span>
+          <span className="hint">{t('Un code à 6 chiffres va partir à ton adresse e-mail.')}</span>
           {emailField}
           {error && <p className="error">{error}</p>}
           <div className="account-actions">
-            {primary('Envoyer le code')}
+            {primary(t('Envoyer le code'))}
             {back()}
           </div>
         </form>
@@ -232,12 +234,13 @@ export default function GamerRoomAccount(): ReactElement | null {
           onSubmit={(e) => submit(e, () => void send({ kind: codeFor === 'signup' ? 'signup-code' : 'forgot-code', code: fields.code }, follow))}
         >
           <span className="hint">
-            Un code à 6 chiffres est parti à <strong>{reply?.email}</strong> (regarde aussi dans les indésirables). Il
-            marche 10 minutes.
-            {codeFor === 'signup' && ' Si cette adresse a déjà un compte, le mail te le dit : connecte-toi plutôt.'}
+            {rich('Un code à 6 chiffres est parti à {email} (regarde aussi dans les indésirables). Il marche 10 minutes.', {
+              email: <strong>{reply?.email}</strong>
+            })}
+            {codeFor === 'signup' && ` ${t('Si cette adresse a déjà un compte, le mail te le dit : connecte-toi plutôt.')}`}
           </span>
           <label>
-            Code reçu par mail
+            {t('Code reçu par mail')}
             <input
               type="text"
               inputMode="numeric"
@@ -246,15 +249,15 @@ export default function GamerRoomAccount(): ReactElement | null {
               value={fields.code}
               onChange={set('code')}
               placeholder="123456"
-              data-vk-label="Le code à 6 chiffres"
+              data-vk-label={t('Le code à 6 chiffres')}
               data-vk-submit
             />
           </label>
           {error && <p className="error">{error}</p>}
           <div className="account-actions">
-            {primary('Valider')}
+            {primary(t('Valider'))}
             <button type="button" className="btn" onClick={() => void send({ kind: 'resend-code' }, () => setError(''))}>
-              Renvoyer un code
+              {t('Renvoyer un code')}
             </button>
             {back()}
           </div>
@@ -270,28 +273,28 @@ export default function GamerRoomAccount(): ReactElement | null {
             submit(e, () => samePasswords() && void send({ kind: 'forgot-finish', password: fields.password, rescueCode: fields.rescueCode }, follow))
           }
         >
-          {passwordField('password', 'Nouveau mot de passe (8 caractères au moins)')}
-          {passwordField('password2', 'Le même, encore une fois')}
+          {passwordField('password', t('Nouveau mot de passe (8 caractères au moins)'))}
+          {passwordField('password2', t('Le même, encore une fois'))}
           <label>
-            Code de secours (facultatif)
+            {t('Code de secours (facultatif)')}
             <input
               type="text"
               autoComplete="off"
               value={fields.rescueCode}
               onChange={set('rescueCode')}
               placeholder="XXXX-XXXX-XXXX-XXXX-XXXX"
-              data-vk-label="Ton code de secours"
+              data-vk-label={t('Ton code de secours')}
               data-vk-submit
             />
           </label>
           <span className="hint">
             {reply?.sameIdentity
-              ? "Ce PC a déjà ton identité pour les amis : même sans code de secours, rien n'est perdu (un nouveau code te sera donné)."
-              : "Sans ton code de secours, les amis gardés dans ton compte sont perdus : ton compte prendra l'identité et les amis de CE PC (un nouveau code te sera donné)."}
+              ? t("Ce PC a déjà ton identité pour les amis : même sans code de secours, rien n'est perdu (un nouveau code te sera donné).")
+              : t("Sans ton code de secours, les amis gardés dans ton compte sont perdus : ton compte prendra l'identité et les amis de CE PC (un nouveau code te sera donné).")}
           </span>
           {error && <p className="error">{error}</p>}
           <div className="account-actions">
-            {primary('Changer le mot de passe')}
+            {primary(t('Changer le mot de passe'))}
             {back()}
           </div>
         </form>
@@ -302,17 +305,18 @@ export default function GamerRoomAccount(): ReactElement | null {
       body = (
         <div className="account-form">
           <span className="hint">
-            Ton compte a une autre identité pour les amis que ce PC. Ce PC a {friendsText(reply?.localFriends ?? 0)}, ton
-            compte en a {friendsText(reply?.accountFriends ?? 0)}. Prendre celle du compte remplace celle de ce PC (une
-            copie est gardée), puis Gamer Room redémarre.
+            {t('Ton compte a une autre identité pour les amis que ce PC. Sur ce PC : {ici}. Dans ton compte : {compte}. Prendre celle du compte remplace celle de ce PC (une copie est gardée), puis Gamer Room redémarre.', {
+              ici: friendsText(reply?.localFriends ?? 0),
+              compte: friendsText(reply?.accountFriends ?? 0)
+            })}
           </span>
           {error && <p className="error">{error}</p>}
           <div className="account-actions">
             <button type="button" className="btn btn-primary" onClick={() => void send({ kind: 'replace', accept: true }, follow)}>
-              {busy ? '…' : "Prendre l'identité du compte"}
+              {busy ? '…' : t("Prendre l'identité du compte")}
             </button>
             <button type="button" className="btn" onClick={() => void send({ kind: 'replace', accept: false }, follow)}>
-              Ne pas me connecter
+              {t('Ne pas me connecter')}
             </button>
           </div>
         </div>
@@ -323,8 +327,9 @@ export default function GamerRoomAccount(): ReactElement | null {
       body = (
         <div className="account-form">
           <span className="hint">
-            Ton <strong>code de secours</strong> : la 2e clé de ton coffre. Si tu oublies ton mot de passe, il te rend tes
-            amis. Note-le sur papier ou dans ton gestionnaire de mots de passe : il ne sera plus jamais affiché.
+            {rich('Ton <b>code de secours</b> : la 2e clé de ton coffre. Si tu oublies ton mot de passe, il te rend tes amis. Note-le sur papier ou dans ton gestionnaire de mots de passe : il ne sera plus jamais affiché.', {
+              b: (children) => <strong>{children}</strong>
+            })}
           </span>
           <code className="account-rescue">{reply?.rescueCode}</code>
           <div className="account-actions">
@@ -332,7 +337,7 @@ export default function GamerRoomAccount(): ReactElement | null {
                 setReply(null)
                 go('menu')
               }}>
-              Je l'ai noté
+              {t("Je l'ai noté")}
             </button>
           </div>
         </div>
@@ -340,7 +345,7 @@ export default function GamerRoomAccount(): ReactElement | null {
       break
 
     case 'restart':
-      body = <span className="hint">Ton identité pour les amis arrive sur ce PC : Gamer Room redémarre…</span>
+      body = <span className="hint">{t('Ton identité pour les amis arrive sur ce PC : Gamer Room redémarre…')}</span>
       break
 
     case 'change-password':
@@ -351,13 +356,13 @@ export default function GamerRoomAccount(): ReactElement | null {
             submit(e, () => samePasswords() && void send({ kind: 'change-password', oldPassword: fields.oldPassword, newPassword: fields.password }, follow))
           }
         >
-          {passwordField('oldPassword', 'Mot de passe actuel')}
-          {passwordField('password', 'Nouveau mot de passe (8 caractères au moins)')}
-          {passwordField('password2', 'Le même, encore une fois', true)}
-          <span className="hint">Tes autres PC seront déconnectés : reconnecte-les avec le nouveau mot de passe.</span>
+          {passwordField('oldPassword', t('Mot de passe actuel'))}
+          {passwordField('password', t('Nouveau mot de passe (8 caractères au moins)'))}
+          {passwordField('password2', t('Le même, encore une fois'), true)}
+          <span className="hint">{t('Tes autres PC seront déconnectés : reconnecte-les avec le nouveau mot de passe.')}</span>
           {error && <p className="error">{error}</p>}
           <div className="account-actions">
-            {primary('Changer le mot de passe')}
+            {primary(t('Changer le mot de passe'))}
             {back()}
           </div>
         </form>
@@ -367,11 +372,11 @@ export default function GamerRoomAccount(): ReactElement | null {
     case 'confirm-rescue':
       body = (
         <div className="account-form">
-          <span className="hint">Un nouveau code de secours remplace l'ancien : l'ancien ne marchera plus.</span>
+          <span className="hint">{t("Un nouveau code de secours remplace l'ancien : l'ancien ne marchera plus.")}</span>
           {error && <p className="error">{error}</p>}
           <div className="account-actions">
             <button type="button" className="btn btn-primary" onClick={() => void send({ kind: 'new-rescue-code' }, follow)}>
-              {busy ? '…' : 'Me donner un nouveau code'}
+              {busy ? '…' : t('Me donner un nouveau code')}
             </button>
             {back()}
           </div>
@@ -383,13 +388,13 @@ export default function GamerRoomAccount(): ReactElement | null {
       body = (
         <form className="account-form" onSubmit={(e) => submit(e, () => void send({ kind: 'delete', password: fields.password }, follow))}>
           <span className="hint">
-            Ton compte et son coffre sont effacés du serveur, pour de bon. Sur ce PC, ton identité et tes amis restent.
+            {t('Ton compte et son coffre sont effacés du serveur, pour de bon. Sur ce PC, ton identité et tes amis restent.')}
           </span>
-          {passwordField('password', 'Ton mot de passe, pour confirmer', true)}
+          {passwordField('password', t('Ton mot de passe, pour confirmer'), true)}
           {error && <p className="error">{error}</p>}
           <div className="account-actions">
             <button type="submit" className="btn btn-danger">
-              {busy ? '…' : 'Effacer mon compte'}
+              {busy ? '…' : t('Effacer mon compte')}
             </button>
             {back()}
           </div>
@@ -402,16 +407,16 @@ export default function GamerRoomAccount(): ReactElement | null {
         status.state === 'signed-in' ? (
           <div className="account-actions">
             <button type="button" className="btn" onClick={() => go('change-password')}>
-              Changer de mot de passe
+              {t('Changer de mot de passe')}
             </button>
             <button type="button" className="btn" onClick={() => go('confirm-rescue')}>
-              Nouveau code de secours
+              {t('Nouveau code de secours')}
             </button>
             <button type="button" className="btn" onClick={() => void send({ kind: 'logout' }, follow)}>
-              Me déconnecter
+              {t('Me déconnecter')}
             </button>
             <button type="button" className="btn btn-danger" onClick={() => go('delete')}>
-              Effacer mon compte
+              {t('Effacer mon compte')}
             </button>
           </div>
         ) : (
@@ -424,13 +429,13 @@ export default function GamerRoomAccount(): ReactElement | null {
                 go('signup')
               }}
             >
-              Créer mon compte
+              {t('Créer mon compte')}
             </button>
             <button type="button" className="btn" onClick={() => {
                 setFields(EMPTY)
                 go('login')
               }}>
-              Me connecter
+              {t('Me connecter')}
             </button>
           </div>
         )
@@ -439,18 +444,18 @@ export default function GamerRoomAccount(): ReactElement | null {
   const signedIn = status.state === 'signed-in'
   return (
     <>
-      <h3 className="form-section">Compte Gamer Room</h3>
+      <h3 className="form-section">{t('Compte Gamer Room')}</h3>
       <div className="account-card account-gamer-room" ref={cardRef}>
         <div className="account-head">
           <span className="account-avatar account-avatar-icon" aria-hidden="true">
             ◆
           </span>
           <div className="account-text">
-            <span className="account-name">{signedIn ? `Connecté : ${status.pseudo}` : 'Pas de compte sur ce PC'}</span>
+            <span className="account-name">{signedIn ? t('Connecté : {pseudo}', { pseudo: status.pseudo }) : t('Pas de compte sur ce PC')}</span>
             <span className="hint">
               {signedIn
-                ? `${status.email} · ${friendsText(status.friends)} gardé${status.friends > 1 ? 's' : ''} dans ton coffre${status.upToDate ? '' : ' (envoi en cours…)'}`
-                : "Facultatif. Un compte garde ton identité pour les amis et ta liste d'amis dans un coffre fermé sur ce PC : tu les retrouves sur un autre PC, ou après avoir réinstallé Gamer Room."}
+                ? `${status.email} · ${tn(status.friends, '{n} ami gardé dans ton coffre', '{n} amis gardés dans ton coffre')}${status.upToDate ? '' : ` ${t('(envoi en cours…)')}`}`
+                : t("Facultatif. Un compte garde ton identité pour les amis et ta liste d'amis dans un coffre fermé sur ce PC : tu les retrouves sur un autre PC, ou après avoir réinstallé Gamer Room.")}
             </span>
           </div>
         </div>

@@ -60,6 +60,7 @@ La **recherche** (en haut, ou `Ctrl + K`) trouve une page avec un mot incomplet,
 - [Panneau de détails](./fonctionnalites/panneau-de-details.md) : fiche du jeu, succès Steam.
 - [Gérer la bibliothèque](./fonctionnalites/gerer-la-bibliotheque.md) : Modifier, supprimer, doublons.
 - [Paramètres](./fonctionnalites/parametres.md)
+- [Les langues](./fonctionnalites/langues.md) : 12 langues, et comment traduire un nouveau texte.
 - [Le hub et la barre des tâches](./fonctionnalites/hub-et-barre-des-taches.md)
 
 ### Jouer

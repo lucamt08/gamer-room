@@ -10,6 +10,7 @@
 // au moins MIN_SCORE, du plus ressemblant au moins ressemblant.
 
 import { gameKey } from './duplicates'
+import { compareNames } from './i18n'
 
 /** Note minimale pour qu'un jeu apparaisse dans les résultats. */
 const MIN_SCORE = 0.5
@@ -85,6 +86,9 @@ function prefixTypos(typed: string, word: string): number {
   return best
 }
 
+/** Du japonais ou du chinois : deux caractères y font déjà un mot (pas d'espaces entre les mots). */
+const isIdeographic = (text: string): boolean => /^[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}ー]{2,}$/u.test(text)
+
 /** Ressemblance (0 à 1) entre un mot tapé et un mot écrit d'une seule façon. */
 function textScore(typed: string, text: string): number {
   if (typed === text) return 1
@@ -102,7 +106,7 @@ function textScore(typed: string, text: string): number {
     if (typosStart <= allowedTypos(typed.length)) score = Math.max(score, 0.8 * (1 - typosStart / typed.length))
   }
   // Morceau au milieu du mot (« craft » dans « minecraft »)
-  if (typed.length >= 3 && text.includes(typed)) score = Math.max(score, 0.55)
+  if ((typed.length >= 3 || isIdeographic(typed)) && text.includes(typed)) score = Math.max(score, 0.55)
   return score
 }
 
@@ -159,7 +163,7 @@ export function matchScore(query: string, name: string): number {
   if (typed.length >= 2) {
     if (full === typed) score = Math.max(score, 1)
     else if (full.startsWith(typed)) score = Math.max(score, 0.9)
-    else if (typed.length >= 3 && full.includes(typed)) score = Math.max(score, 0.7)
+    else if ((typed.length >= 3 || isIdeographic(typed)) && full.includes(typed)) score = Math.max(score, 0.7)
     else if (typed.length >= 4) {
       const typos = Math.min(typoCount(typed, full), prefixTypos(typed, full))
       if (typos <= allowedTypos(typed.length)) score = Math.max(score, 0.8 * (1 - typos / typed.length))
@@ -181,7 +185,7 @@ export function fuzzySearch<T>(items: T[], nameOf: (item: T) => string, query: s
   return items
     .map((item) => ({ item, name: nameOf(item), score: matchScore(query, nameOf(item)) }))
     .filter((r) => r.score >= MIN_SCORE)
-    .sort((a, b) => b.score - a.score || a.name.length - b.name.length || a.name.localeCompare(b.name, 'fr'))
+    .sort((a, b) => b.score - a.score || a.name.length - b.name.length || compareNames(a.name, b.name))
     .slice(0, limit)
     .map((r) => r.item)
 }

@@ -3,6 +3,11 @@
 // main/ipc.ts et preload/index.ts utilisent les mêmes constantes.
 
 export const IPC = {
+  // Langue (main/appLanguage.ts)
+  getLanguage: 'language:get', // la langue et ses textes, demandés par chaque fenêtre avant de s'afficher
+  languageChanged: 'language:changed', // main → toutes les fenêtres : nouvelle langue et ses textes
+  getSystemLanguage: 'language:system', // la langue de Windows (« Automatique » dans les Paramètres)
+
   // Bibliothèque
   getGames: 'library:get',
   pickExecutable: 'library:pick',

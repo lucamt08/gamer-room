@@ -9,9 +9,12 @@
 // Les jeux sont seulement retirés de Gamer Room : ils ne sont PAS désinstallés du PC.
 import { forwardRef, useMemo, useRef, useState, type MouseEvent } from 'react'
 import type { Game } from '@shared/types'
+import { compareNames, t, tn } from '@shared/i18n'
 import { formatPlaytime, totalPlaytimeSeconds } from '@shared/playtime'
 import { gameKey, groupDuplicates, originLabel } from '@shared/duplicates'
 import { buildLibraryGroups } from '@shared/libraryGroups'
+import { useLanguage } from '../i18n/language'
+import { rich } from '../i18n/rich'
 import Modal from './Modal'
 import { cleanError } from '../utils'
 
@@ -32,9 +35,9 @@ function details(game: Game, hiddenCopy: boolean): string {
   const playtime = formatPlaytime(totalPlaytimeSeconds(game))
   return [
     originLabel(game),
-    game.installed === false && 'non installé',
-    playtime ? `${playtime} de jeu` : 'jamais joué',
-    hiddenCopy && 'doublon caché'
+    game.installed === false && t('non installé'),
+    playtime ? t('{playtime} de jeu', { playtime }) : t('jamais joué'),
+    hiddenCopy && t('doublon caché')
   ]
     .filter(Boolean)
     .join(' · ')
@@ -52,12 +55,13 @@ const LibraryManager = forwardRef<HTMLDivElement, Props>(function LibraryManager
   /** Dernière case cliquée (pour Maj + clic). */
   const lastClicked = useRef<number | null>(null)
 
-  const groups = useMemo(() => buildLibraryGroups(games), [games])
+  const lang = useLanguage()
+  const groups = useMemo(() => buildLibraryGroups(games), [games, lang])
   // Exemplaires cachés de l'étagère (doublons), pour les signaler dans la liste
   const hiddenCopies = useMemo(() => new Set([...groupDuplicates(games).otherCopies.values()].flat().map((g) => g.id)), [games])
 
   // Liste triée par nom, filtrée par la recherche (sans tenir compte des majuscules ni des accents)
-  const sorted = useMemo(() => [...games].sort((a, b) => a.name.localeCompare(b.name, 'fr')), [games])
+  const sorted = useMemo(() => [...games].sort((a, b) => compareNames(a.name, b.name)), [games])
   const query = gameKey(search)
   const shown = query ? sorted.filter((g) => gameKey(g.name).includes(query)) : sorted
 
@@ -102,12 +106,11 @@ const LibraryManager = forwardRef<HTMLDivElement, Props>(function LibraryManager
   }
 
   const count = checked.size
-  const plural = count > 1 ? 'x' : ''
 
   return (
-    <Modal title="Gérer la bibliothèque" onClose={onClose} ref={ref}>
+    <Modal title={t('Gérer la bibliothèque')} onClose={onClose} ref={ref}>
       {/* Regroupements : un clic coche tout le groupe, un 2e clic le décoche */}
-      <h3 className="form-section">Cocher un groupe</h3>
+      <h3 className="form-section">{t('Cocher un groupe')}</h3>
       <div className="lib-groups">
         {groups.map((group) => {
           const full = isGroupFull(group.gameIds)
@@ -132,7 +135,7 @@ const LibraryManager = forwardRef<HTMLDivElement, Props>(function LibraryManager
         <input
           className="lib-search"
           type="search"
-          placeholder="Rechercher un jeu…"
+          placeholder={t('Rechercher un jeu…')}
           value={search}
           onChange={(e) => {
             setSearch(e.target.value)
@@ -140,10 +143,10 @@ const LibraryManager = forwardRef<HTMLDivElement, Props>(function LibraryManager
           }}
         />
         <button className="btn btn-ghost" onClick={() => setMany(shown.map((g) => g.id), true)}>
-          Tout cocher{query ? ' (résultats)' : ''}
+          {query ? t('Tout cocher (résultats)') : t('Tout cocher')}
         </button>
         <button className="btn btn-ghost" onClick={() => setChecked(new Set())} disabled={count === 0}>
-          Tout décocher
+          {t('Tout décocher')}
         </button>
       </div>
 
@@ -171,18 +174,19 @@ const LibraryManager = forwardRef<HTMLDivElement, Props>(function LibraryManager
             </label>
           </li>
         ))}
-        {shown.length === 0 && <li className="hint lib-empty">Aucun jeu ne correspond à « {search} ».</li>}
+        {shown.length === 0 && <li className="hint lib-empty">{t('Aucun jeu ne correspond à « {search} ».', { search })}</li>}
       </ul>
-      <p className="hint">Astuce : Maj + clic sur une case coche toute la plage d'un coup.</p>
+      <p className="hint">{t("Astuce : Maj + clic sur une case coche toute la plage d'un coup.")}</p>
 
       {confirming && (
         <div className="lib-confirm">
           <strong>
-            Retirer {count} jeu{plural} de Gamer Room ?
+            {tn(count, 'Retirer {n} jeu de Gamer Room ?', 'Retirer {n} jeux de Gamer Room ?')}
           </strong>
           <p className="hint">
-            Les jeux ne sont <strong>pas désinstallés</strong> du PC. Leur temps de jeu compté par Gamer Room, leur
-            jaquette et leurs réglages seront perdus. Tu pourras les réajouter avec « + Jeux Steam » ou « + Jeux du PC ».
+            {rich('Les jeux ne sont <b>pas désinstallés</b> du PC. Leur temps de jeu compté par Gamer Room, leur jaquette et leurs réglages seront perdus. Tu pourras les réajouter avec « + Jeux de ce PC ».', {
+              b: (children) => <strong>{children}</strong>
+            })}
           </p>
         </div>
       )}
@@ -190,30 +194,30 @@ const LibraryManager = forwardRef<HTMLDivElement, Props>(function LibraryManager
       {error && <p className="error">{error}</p>}
       <div className="form-actions">
         {onPickOnShelf && (
-          <button className="btn btn-ghost" onClick={onPickOnShelf} title="Cocher les jeux directement sur l'étagère">
-            Choisir sur l'étagère
+          <button className="btn btn-ghost" onClick={onPickOnShelf} title={t("Cocher les jeux directement sur l'étagère")}>
+            {t("Choisir sur l'étagère")}
           </button>
         )}
         <span className="spacer" />
         <span className="hint">
-          {count} coché{count > 1 ? 's' : ''}
+          {tn(count, '{n} coché', '{n} cochés')}
         </span>
         {confirming ? (
           <>
             <button className="btn" onClick={() => setConfirming(false)} disabled={busy}>
-              Non
+              {t('Non')}
             </button>
             <button className="btn btn-danger" onClick={remove} disabled={busy}>
-              {busy ? 'Suppression…' : `Oui, retirer ${count} jeu${plural}`}
+              {busy ? t('Suppression…') : tn(count, 'Oui, retirer {n} jeu', 'Oui, retirer {n} jeux')}
             </button>
           </>
         ) : (
           <>
             <button className="btn" onClick={onClose}>
-              Fermer
+              {t('Fermer')}
             </button>
             <button className="btn btn-danger" onClick={() => setConfirming(true)} disabled={count === 0}>
-              Supprimer ({count})
+              {t('Supprimer ({count})', { count })}
             </button>
           </>
         )}

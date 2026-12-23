@@ -241,6 +241,6 @@ export function prepare() {
   writeFileSync(join(PROFILE_DIR, 'library.json'), JSON.stringify({ games: FAKE_GAMES.map(libraryEntry) }, null, 2))
   // Réglages : hub en plein écran dès le départ (comme sur une console). Le reste garde les valeurs par défaut.
   const settings = join(PROFILE_DIR, 'settings.json')
-  if (!existsSync(settings)) writeFileSync(settings, JSON.stringify({ startFullscreen: true }, null, 2))
+  if (!existsSync(settings)) writeFileSync(settings, JSON.stringify({ startFullscreen: true, language: 'fr' }, null, 2))
   return tools
 }

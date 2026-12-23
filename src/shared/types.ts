@@ -1,6 +1,7 @@
 // Types partagés entre le processus principal (main) et l'interface (renderer).
 // Si tu ajoutes un champ à un jeu ou aux paramètres, c'est ici qu'il faut le déclarer.
 
+import type { LanguageChoice } from './i18n/languages'
 import type { ClassicBackground } from './backgrounds'
 import type { CarouselPlace, CarouselStyle, HubBackdrop } from './carousel'
 
@@ -305,6 +306,8 @@ export type GamePatch = Partial<Pick<Game, 'name' | 'args' | 'forceFullscreen' |
 
 /** Paramètres de l'application (stockés localement, jamais dans le dépôt Git). */
 export interface Settings {
+  /** La langue de Gamer Room : 'auto' (celle de Windows, au départ) ou une langue de shared/i18n/languages.ts. */
+  language: LanguageChoice
   /** Clé API SteamGridDB personnelle (vide = pas de jaquettes automatiques). */
   steamGridDbApiKey: string
   /**

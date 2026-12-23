@@ -3,6 +3,7 @@
 // virtuel). Pour le noter : le calque devient « Ton avis » sur ce jeu. De chevet : il y entre.
 import { useMemo, useState } from 'react'
 import type { Game } from '@shared/types'
+import { compareNames, t } from '@shared/i18n'
 import { carnetKey } from '@shared/carnet'
 import { gameKey } from '@shared/duplicates'
 import type { CarnetBook } from './useCarnetBook'
@@ -34,7 +35,7 @@ export default function PickerSheet({ book, purpose }: { book: CarnetBook; purpo
       .sort(
         (a, b) =>
           (b.lastPlayedAt ? Date.parse(b.lastPlayedAt) : 0) - (a.lastPlayedAt ? Date.parse(a.lastPlayedAt) : 0) ||
-          a.name.localeCompare(b.name, 'fr')
+          compareNames(a.name, b.name)
       )
       .slice(0, SHOWN_MAX)
   }, [book.games, query, purpose, state.favorites])
@@ -46,10 +47,10 @@ export default function PickerSheet({ book, purpose }: { book: CarnetBook; purpo
   }
 
   return (
-    <div className="ck-sheet ck-picker" role="dialog" aria-label={purpose === 'rate' ? 'Noter un jeu' : 'Choisir un jeu de chevet'}>
+    <div className="ck-sheet ck-picker" role="dialog" aria-label={purpose === 'rate' ? t('Noter un jeu') : t('Choisir un jeu de chevet')}>
       <div className="ck-sheet-head">
-        <h2>{purpose === 'rate' ? 'Noter un jeu' : 'Un jeu de chevet'}</h2>
-        <button type="button" className="ck-icon-btn ck-close" aria-label="Fermer" onClick={() => book.closeModal()}>
+        <h2>{purpose === 'rate' ? t('Noter un jeu') : t('Un jeu de chevet')}</h2>
+        <button type="button" className="ck-icon-btn ck-close" aria-label={t('Fermer')} onClick={() => book.closeModal()}>
           <Icon name="close" />
         </button>
       </div>
@@ -58,9 +59,9 @@ export default function PickerSheet({ book, purpose }: { book: CarnetBook; purpo
         <input
           type="search"
           value={query}
-          placeholder="Chercher dans tes jeux"
-          aria-label="Chercher un jeu"
-          data-vk-label="Chercher un jeu"
+          placeholder={t('Chercher dans tes jeux')}
+          aria-label={t('Chercher un jeu')}
+          data-vk-label={t('Chercher un jeu')}
           data-vk-next
           data-first
           spellCheck={false}
@@ -68,7 +69,7 @@ export default function PickerSheet({ book, purpose }: { book: CarnetBook; purpo
         />
       </label>
       {list.length === 0 ? (
-        <p className="ck-hint">Aucun jeu ne correspond.</p>
+        <p className="ck-hint">{t('Aucun jeu ne correspond.')}</p>
       ) : (
         <div className="ck-grid ck-picker-grid">
           {list.map((game) => {
