@@ -4,19 +4,17 @@
 //    theme/da-classic.css pour la DA principale).
 //  - La DA principale a aussi deux « versions au choix » (Paramètres → Apparence) : la forme des fenêtres et
 //    l'allure du menu en jeu. Elles sont posées pareil, en classes « dav-… » (« dav-win-side », « dav-ov-rail »…).
-//  - Elle est retenue dans le localStorage, comme la palette (theme.ts) : au démarrage elle est appliquée tout de
+//  - Elle est retenue dans le localStorage, comme les couleurs (theme.ts) : au démarrage elle est appliquée tout de
 //    suite, sans attendre settings.json.
 //  - Le RIDEAU (CurtainApp.tsx) est une autre fenêtre de la même appli, qui ne se recharge jamais : il est prévenu
 //    par l'évènement « storage » du navigateur (envoyé aux AUTRES fenêtres quand le localStorage change). C'est
-//    comme ça qu'il sait quelle DA et quelle palette afficher pendant un lancement.
+//    comme ça qu'il sait quelle DA afficher pendant un lancement (theme.ts fait pareil pour les couleurs).
 
 import { useEffect, useState } from 'react'
 import type { Settings } from '@shared/types'
 import { DEFAULT_CLASSIC_BACKGROUND } from '@shared/backgrounds'
-import { applyPalette } from './theme'
 
 const STORAGE_KEY = 'look'
-const PALETTE_KEY = 'palette' // (la clé de theme.ts)
 
 export interface Look {
   /** La DA choisie. */
@@ -151,10 +149,9 @@ export function useLook(): Look {
   return look
 }
 
-// Une autre fenêtre de l'appli a changé l'allure ou la palette (le hub, quand on enregistre les Paramètres)
+// Une autre fenêtre de l'appli a changé l'allure (le hub, dans les Paramètres ; pour les couleurs : theme.ts)
 window.addEventListener('storage', (event) => {
   if (event.key === STORAGE_KEY) setCurrent(readStored())
-  if (event.key === PALETTE_KEY && event.newValue) applyPalette(event.newValue)
 })
 
 // Dès le chargement de la page : la dernière allure connue

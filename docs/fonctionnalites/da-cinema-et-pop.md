@@ -91,9 +91,9 @@ vrai, et il est enregistré tout seul (voir [Paramètres](./parametres.md#enregi
 
 | DA | Fonds |
 | --- | --- |
-| Nouvelle DA | **Dégradé** (les deux couleurs de la palette dans les coins) · **Sombre** (presque noir) |
+| Nouvelle DA | **Dégradé** (la couleur des boutons dans les coins ; du bleu avec « Normal ») · **Sombre** (presque noir) |
 | Cinéma | **Affiche** (la grande image du jeu, nette) · **Affiche floue** (la jaquette floutée : des couleurs, sans détails) · **Salle obscure** (pas d'image : le noir, un faisceau de lumière et les poussières) |
-| Pop | **Sombre** · **Blanc** (textes en foncé) · **Couleur** (la couleur de la palette) · **Dégradé** (d'une couleur de la palette à l'autre) |
+| Pop | **Sombre** · **Blanc** (textes en foncé) · **Couleur** (celle des boutons ; du bleu avec « Normal ») · **Dégradé** (la même, de claire à profonde) |
 
 Sur les fonds « Couleur » et « Dégradé » de Pop, ce qui était coloré (noms, cadre, ronds de la barre) passe au
 clair : sur un fond de la même couleur, on ne le verrait plus.
@@ -172,7 +172,9 @@ Tous les boutons de l'accueil sont donc atteignables à la manette : aucun n'est
   allure à elle est dans `da-classic.css` (voir [Apparence](./apparence.md#la-da-de-la-maquette)) : un changement
   d'un fichier commun (`styles.css`, `Modal.tsx`, `morph.ts`…) se vérifie aussi dans la DA principale.
 - **Les fonds** (`da-backgrounds.css`) : chaque fond est rangé dans une variable, `--da-background`, que le hub ET
-  le rideau dessinent : ils montrent forcément la même chose.
+  le rideau dessinent : ils montrent forcément la même chose. Leur couleur est `--wash`, pas `--accent` : avec « Normal »,
+  `--accent` est blanc et donnerait un fond gris ; `--wash` est alors le bleu des amis (voir
+  [Les couleurs](./apparence.md#les-couleurs)). Dans Pop, ce qui est choisi prend aussi `--wash`.
 - **Le fond blanc de Pop** ne change que deux variables, `--text` et `--muted`, sur ce qui est posé sur le fond
   (l'accueil, la page des jeux, la légende des contrôles) : elles deviennent l'« encre », la couleur sombre de la
   palette. Les fenêtres, elles, ne sont pas touchées : elles restent sombres avec leurs textes clairs.
@@ -192,8 +194,8 @@ Tous les boutons de l'accueil sont donc atteignables à la manette : aucun n'est
   notification sont d'**autres fenêtres** de l'appli : `look.ts` leur pose les mêmes classes (`da-…`), et elles
   sont prévenues d'un changement par l'évènement `storage`, comme le rideau.
 - **Le cadre de la manette** dans une fenêtre d'un autre programme est dessiné par le processus principal
-  (`main/highlight.ts`), qui ne voit pas ces classes : il lit les réglages `homeStyle` et `palette`
-  (`shared/palettes.ts`) à chaque fois qu'il se montre.
+  (`main/highlight.ts`), qui ne voit pas ces classes : il lit les réglages `homeStyle` et `buttonColor`
+  (`paletteOf`, `shared/palettes.ts`) à chaque fois qu'il se montre.
 - **Le cadre de la vitrine** : sa couleur (`--panel-bezel`) et son arrondi (`--panel-well-radius`) sont deux
   variables, lues par le cadre du hub ET par le masque posé sur la fenêtre : les deux restent identiques.
 - **La manette** : sur l'accueil, le cadre a quatre « étages » (`HomeZone`, `homeProps.ts`) : les boutons du haut
@@ -217,7 +219,7 @@ Tous les boutons de l'accueil sont donc atteignables à la manette : aucun n'est
   ce noir, en miroir l'un de l'autre. Voir la décision [0025](../decisions/0025-rideau-et-fond-par-da.md).
 - **Le fond blanc de Pop garde des fenêtres sombres** : tout Gamer Room est dessiné pour du sombre (plus de 130
   blancs écrits en dur dans `styles.css`). Un vrai thème clair serait un chantier à part.
-- **Le fond se voit tout de suite dans les Paramètres**, comme la palette : on choisit en regardant le vrai hub, pas
+- **Le fond se voit tout de suite dans les Paramètres**, comme les couleurs : on choisit en regardant le vrai hub, pas
   une vignette. Changer de DA, par contre, recharge le hub : seulement quand on ferme les Paramètres.
 
 ## Pièges et limites

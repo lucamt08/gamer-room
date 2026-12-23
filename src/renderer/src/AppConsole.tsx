@@ -47,7 +47,7 @@ import { cleanError, countColumns, COVER_SEARCHES_AT_ONCE, forEachFewAtATime } f
 import { playTick } from './sound'
 import ConsoleBackground from './home/ConsoleBackground'
 import LaunchBlack, { useLaunchSteps, type LaunchKind } from './components/LaunchBlack'
-import { applyPalette } from './theme/theme'
+import { applyColors } from './theme/theme'
 import { applyLook, lookOf, useLook } from './theme/look'
 import Home from './home/Home'
 import HomeBackdrop from './home/HomeBackdrop'
@@ -277,7 +277,7 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
     setScroll(settings)
     setLook({ backgroundMotion: settings.backgroundMotion, homeAmbience: settings.homeAmbience })
     setLibraryIds(settings.libraries)
-    applyPalette(settings.palette)
+    applyColors(settings)
     // (le fond de la DA : appliqué ici ET retenu pour le rideau, voir theme/look.ts)
     if (settings.homeStyle === variant) applyLook(lookOf(settings))
   }

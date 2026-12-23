@@ -1,0 +1,242 @@
+/* Le choix des couleurs (ColorChoice.tsx) : deux rangées de ronds, un anneau qui glisse, et un échantillon de chaque chose
+   colorée. Le même dessin dans les Paramètres et au premier démarrage (là, plus grand : --dot-max). */
+
+.color-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 30px;
+}
+.color-row {
+  /* (la taille des ronds dépend de la largeur de la page : 10 ronds et leurs écarts tiennent toujours sur une ligne) */
+  container-type: inline-size;
+}
+.color-row-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0;
+  font-size: 1.07em;
+}
+.color-row-head output {
+  color: var(--muted);
+}
+.color-row .hint {
+  min-height: 1.45em;
+  margin: 0;
+  line-height: 1.45;
+}
+/* (page étroite : deux lignes gardées, la page ne bouge pas quand la phrase change) */
+@container (max-width: 540px) {
+  .color-row .hint {
+    min-height: 2.9em;
+  }
+}
+
+/* ---------- Les ronds ---------- */
+.color-dots {
+  --dot: min(var(--dot-max, 38px), calc(100cqw / 15));
+  --ring: calc(var(--dot) * 0.17);
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: calc(var(--dot) * 0.38);
+  width: max-content;
+  margin: calc(var(--dot) * 0.42) 0 calc(var(--dot) * 0.42) var(--ring);
+}
+.color-dot {
+  position: relative;
+  flex: none;
+  width: var(--dot);
+  height: var(--dot);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--fill);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 20%, transparent);
+  cursor: pointer;
+  transition: scale 0.35s var(--ease-soft);
+}
+.color-dot:hover {
+  scale: 1.08;
+}
+.color-dot:active {
+  scale: 0.94;
+}
+/* Choisi à la manette ou au clavier, pas encore pris : il grossit, avec un fin cercle. (Pas le gros trait des fenêtres.) */
+.color-dot:focus-visible,
+.pad-mode .modal .color-dot:focus {
+  outline: none;
+  scale: 1.12;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--text) 85%, transparent);
+}
+/* (déjà pris : c'est son anneau qui s'épaissit) */
+.color-dot[aria-checked='true'] {
+  scale: 1;
+}
+.color-dot[aria-checked='true']:focus-visible,
+.pad-mode .modal .color-dot[aria-checked='true']:focus {
+  scale: 1;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 20%, transparent);
+}
+
+/* UN seul anneau : il glisse jusqu'au choix, et en prend la forme */
+.color-ring {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: calc(var(--w, 0px) + 2 * var(--ring));
+  height: calc(var(--h, 0px) + 2 * var(--ring));
+  translate: calc(var(--x, 0px) - var(--ring)) calc(var(--y, 0px) - var(--ring));
+  /* (un rond reste un rond ; la bande de jaquettes garde ses coins, un peu plus grands) */
+  border-radius: min(calc(var(--r, 50%) + var(--ring)), calc((var(--h, 0px) + 2 * var(--ring)) / 2));
+  box-shadow: inset 0 0 0 2px var(--text);
+  pointer-events: none;
+  transition:
+    translate 0.5s var(--ease-soft),
+    width 0.5s var(--ease-soft),
+    height 0.5s var(--ease-soft),
+    border-radius 0.5s var(--ease-soft),
+    box-shadow 0.25s var(--ease-soft);
+}
+.color-dots:has([aria-checked='true']:focus-visible) .color-ring,
+.pad-mode .modal .color-dots:has([aria-checked='true']:focus) .color-ring {
+  box-shadow: inset 0 0 0 3.5px var(--text);
+}
+
+/* ---------- « Couleurs du jeu » : une bande de jaquettes, chacune sur sa couleur (GameColorsSwatch.tsx) ---------- */
+.color-dot-shape {
+  width: calc(var(--dot) * 3);
+  height: calc(var(--dot) * 1.5);
+  /* (un peu à l'écart des couleurs fixes) */
+  margin-right: calc(var(--dot) * 0.3);
+  border-radius: calc(var(--dot) * 0.34);
+  background: rgba(var(--glass-rgb), 0.8);
+}
+.game-colors {
+  --frame: calc(var(--dot) * 1.16);
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+}
+.game-colors-strip {
+  position: absolute;
+  inset: 0 auto 0 50%;
+  display: flex;
+  translate: calc(var(--frame) * (-0.5 - var(--at)));
+  opacity: 0;
+  /* (départ et arrivée en douceur : rien ne démarre à pleine vitesse) */
+  transition:
+    translate var(--slide) cubic-bezier(0.5, 0, 0.15, 1),
+    opacity 0.4s ease;
+}
+.game-colors.is-ready .game-colors-strip {
+  opacity: 1;
+}
+.game-colors-frame {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--frame);
+}
+.game-colors-frame > * {
+  width: calc(var(--dot) * 0.8);
+  height: calc(var(--dot) * 1.2);
+  border-radius: calc(var(--dot) * 0.1);
+  object-fit: cover;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+.game-colors-frame > svg {
+  overflow: hidden;
+}
+
+/* ---------- L'échantillon ---------- */
+.color-sample {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  max-width: calc(var(--dot-max, 38px) * 14);
+}
+.color-sample > * {
+  position: relative;
+  flex: none;
+  transition: color 0.3s var(--ease-soft), background 0.3s var(--ease-soft);
+}
+.color-sample-play {
+  display: flex;
+  align-items: center;
+  gap: 0.25em;
+  padding-bottom: 0.4em;
+  font-family: var(--font-title);
+  font-size: 1.27em;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+}
+.color-sample-play svg {
+  width: 1em;
+  height: 1em;
+  margin-left: -0.3em;
+}
+.color-sample-play::after,
+.color-sample-tab::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  border-radius: 3px;
+  background: var(--c-act);
+  transition: background 0.3s var(--ease-soft);
+}
+.color-sample-tab {
+  padding: 0.2em 0 0.55em;
+}
+.color-sample-tab::after {
+  height: 2.5px;
+  background: var(--accent); /* (« se repérer », la couleur par défaut : theme/roles.css) */
+}
+.color-sample-price {
+  padding: 0.15em 0.5em;
+  border-radius: 0.4em;
+  background: var(--c-price);
+  color: var(--on-accent);
+  font-weight: 700;
+}
+.color-sample-stars {
+  color: var(--c-note);
+  font-size: 1.15em;
+  letter-spacing: 0.08em;
+}
+.color-sample-friend {
+  display: grid;
+  place-items: center;
+  width: 2.1em;
+  height: 2.1em;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--c-social) 60%, var(--c-social-2));
+  color: var(--on-accent);
+  font-weight: 650;
+}
+.color-sample-switch {
+  width: 46px;
+  height: 26px;
+  border-radius: 13px;
+  background: var(--c-on);
+}
+.color-sample-switch i {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--on-knob);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .color-ring,
+  .game-colors-strip {
+    transition: none;
+  }
+}

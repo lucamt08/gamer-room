@@ -27,7 +27,7 @@ import { hideBacking, keepBackingUnder, placeBacking } from './curtainBacking'
 import { newPaintRequest } from './paintAck'
 import { watchRenderer } from './rendererWatch'
 import { getSettings } from './settings'
-import { paletteById } from '@shared/palettes'
+import { paletteOf } from '@shared/palettes'
 
 /** Durée d'un fondu (ms). */
 const FADE_MS = 220
@@ -67,7 +67,7 @@ function getCurtain(): BrowserWindow {
     maximizable: false,
     skipTaskbar: true,
     hasShadow: false,
-    backgroundColor: paletteById(getSettings().palette).background, // (même avant d'être dessiné, jamais blanc)
+    backgroundColor: paletteOf(getSettings()).background, // (même avant d'être dessiné, jamais blanc)
     title: 'Gamer Room',
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),

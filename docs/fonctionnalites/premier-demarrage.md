@@ -16,6 +16,8 @@ c'est prêt, revoir l'accueil, firstRunDone, firstRunStep, profil neuf, premier-
 [foundGames.ts](../../src/renderer/src/firstRun/foundGames.ts) ·
 [GamesStep.tsx](../../src/renderer/src/firstRun/GamesStep.tsx) ·
 [StyleStep.tsx](../../src/renderer/src/firstRun/StyleStep.tsx) ·
+[ColorChoice.tsx](../../src/renderer/src/components/ColorChoice.tsx) ·
+[demoColors.ts](../../src/renderer/src/lava/demoColors.ts) ·
 [FriendsStep.tsx](../../src/renderer/src/firstRun/FriendsStep.tsx) ·
 [ReadyScreen.tsx](../../src/renderer/src/firstRun/ReadyScreen.tsx) ·
 [firstRun.css](../../src/renderer/src/firstRun/firstRun.css) ·
@@ -45,7 +47,7 @@ légendes en bas disent quoi appuyer : Choisir, Valider, Retour (B ou Échap rec
 | **Ton PC** | L'écran (nom, taille, Hz), la carte graphique (et le mouvement du fond : normal, lent, fixe), le processeur et la mémoire, la manette (et « le bouton Xbox / PS / Home ouvre Gamer Room »), la sortie du son |
 | **Magasins** | Les launchers trouvés (Steam, Epic, Battle.net, Riot), avec combien de jeux on y a vus. Un clic ouvre le launcher dans le [panneau](./panneau-des-fenetres.md) pour s'y connecter. En dessous : Spotify et Apple Music |
 | **Jeux** | Tous les jeux trouvés, en jaquettes à cocher (ceux dont on est sûr sont cochés), un filtre par magasin, et les jeux pas installés si on veut. « Ajouter les N jeux » les met dans Gamer Room |
-| **Style** | Les couleurs et le fond animé, qui changent en direct derrière l'écran |
+| **Style** | La couleur des boutons, celle du fond animé, et le dessin du fond (lampe à lave, ondes…). Tout change en direct derrière l'écran |
 | **Amis** | Son code à 6 chiffres à donner, et le champ pour écrire celui d'un ami (les mêmes codes que [Partie vocale](./amis-et-partie-vocale.md)) |
 | **C'est prêt** | Le résumé (jeux, compte, style, amis), le temps de jeu compté hors de Gamer Room, puis « Entrer dans Gamer Room » |
 
@@ -72,6 +74,17 @@ Pour le revoir : **Paramètres › Général › « Revoir l'accueil de Gamer Ro
   étape peut d'abord reculer d'un cran chez elle (`backRef`, ex. l'étape Compte).
 - Chaque écran donne le focus à son élément marqué `data-autofocus` (sinon au premier bouton). Il réessaie à chaque
   image pendant une seconde : l'étape Compte, par exemple, attend la réponse du main avant d'afficher ses boutons.
+
+### L'étape Style ([StyleStep.tsx](../../src/renderer/src/firstRun/StyleStep.tsx))
+
+- Les couleurs sont **la même page que dans les Paramètres** ([ColorChoice.tsx](../../src/renderer/src/components/ColorChoice.tsx),
+  voir [Apparence](./apparence.md#les-couleurs)) : ce qu'on apprend ici sert là-bas. Le choix du départ est « Normal » et
+  « Couleurs du jeu ».
+- **« Couleurs du jeu » se voit sans jeu choisi** : le hub est caché, il n'y a donc pas de jeu dont prendre les couleurs. Le
+  vrai fond prend alors celles de la jaquette qui passe dans la pastille
+  ([demoColors.ts](../../src/renderer/src/lava/demoColors.ts)). Avec un fond fixe, il ne bouge pas.
+- Tout tient dans l'écran sans défiler en 1920 × 1080 : d'où une seule phrase en haut, et pas de description sous chaque
+  dessin de fond.
 
 ### Ce qu'il lit du PC
 
@@ -100,7 +113,7 @@ il garde le profil d'essai (utile après le redémarrage qui suit une connexion)
 ## Pièges et choses à savoir
 
 - **Pas de verre flouté** (`backdrop-filter`) dans ces écrans : ils arrivent en fondu, et un verre ne floute plus
-  pendant un fondu ([Apparence](./apparence.md)). Couleurs : seulement celles de la palette.
+  pendant un fondu ([Apparence](./apparence.md)). Couleurs : seulement celles choisies par le joueur (`var(--accent)`…).
 - **La page Magasins n'affiche rien tant que les launchers ne sont pas trouvés** : sinon le focus allait sur Spotify,
   puis les cartes des launchers arrivaient au-dessus.
 - **Le titre de l'étape Jeux compte les jeux MONTRÉS** (et l'interrupteur, ceux qui ne sont pas installés) : au premier
