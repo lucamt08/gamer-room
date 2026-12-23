@@ -348,6 +348,11 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   Changer `index.js` : `node server/jaquettes/verifier.mjs`, puis `npx wrangler deploy` (compte Cloudflare d'Isaac, depuis
   l'onglet Terminal) : rien ne change pour les joueurs avant. Après un import, 4 jaquettes à la fois
   (`COVER_SEARCHES_AT_ONCE`), pas plus : limite du serveur, 300 demandes par minute et par adresse.
+- **Trouver le bon jeu** (`autoCover`, `gameNames.ts`, `docs/fonctionnalites/jaquettes.md`) : un nom DEVINÉ (dossier, .exe)
+  n'est accepté que s'il est identique au jeu trouvé (`isIdenticalGame`), jamais « ressemblant » (« Desktop » → « Desktop
+  Dungeons ») ; jamais un dossier du joueur ni son nom de session ; nom d'un magasin ou écrit par le joueur : jamais
+  remplacé par un autre jeu. Faux jeux du robot : aucune jaquette (`GAMER_ROOM_NO_ART`), une vraie jaquette verte
+  trompait l'espion.
 - **Fiches de jeux** : recherche Steam (`storesearch`) seulement avec un pays (`cc`), nom identique seulement
   (`gameKey`). Wikidata : noms souvent en langue `mul`, numéro Steam (P1733) pas fiable. Garder l'adresse du projet
   dans le User-Agent (`httpJson.ts`) : Wikipédia limite très fort sans.
