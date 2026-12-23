@@ -16,20 +16,18 @@ uniform vec2 R;      // taille du dessin (pixels)
 uniform float T;     // temps du fond (secondes, accéléré ou ralenti)
 uniform float E;     // énergie au lancement d'un jeu (0 → 1)
 uniform float D;     // dispersion à la fin de l'animation de lancement (0 → 1) : tout part vers les bords, noir absolu
-uniform float TA;    // force de la teinte du jeu choisi (0 = aucune)
 uniform vec3 C0, C1, C2, C3; // couleurs de la palette, de la plus sombre à la plus claire
-uniform vec3 BG, TINT;
+uniform vec3 BG;
 uniform vec3 LG;     // lueur d'ambiance de la palette
 out vec4 o;
 
 // Nombre au hasard (toujours le même pour la même entrée)
 float h(float n) { return fract(sin(n) * 43758.5453); }
 
-// Couleur de la palette pour une « chaleur » de 0 (C0, sombre) à 1 (C3, claire), teinte du jeu choisi comprise
+// Couleur de la palette pour une « chaleur » de 0 (C0, sombre) à 1 (C3, claire)
 vec3 ramp(float heat) {
   float x = clamp(heat, 0.0, 1.0) * 3.0;
-  vec3 c = x < 1.0 ? mix(C0, C1, x) : x < 2.0 ? mix(C1, C2, x - 1.0) : mix(C2, C3, x - 2.0);
-  return mix(c, TINT, TA);
+  return x < 1.0 ? mix(C0, C1, x) : x < 2.0 ? mix(C1, C2, x - 1.0) : mix(C2, C3, x - 2.0);
 }
 
 // À appeler en dernier : coins assombris, lumières fortes adoucies, extinction pendant la dispersion, grain

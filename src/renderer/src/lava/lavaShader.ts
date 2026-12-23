@@ -35,9 +35,8 @@ uniform vec2 R;      // taille du dessin (pixels)
 uniform float T;     // temps de la lave (secondes, accéléré ou ralenti)
 uniform float E;     // énergie au lancement d'un jeu (0 → 1)
 uniform float D;     // dispersion à la fin de l'animation de lancement (0 → 1) : la lave part vers les bords, tout devient noir
-uniform float TA;    // force de la teinte du jeu choisi (0 = aucune)
 uniform vec3 C0, C1, C2, C3; // couleurs de la cire, de la plus froide (loin de l'ampoule) à la plus chaude
-uniform vec3 BG, TINT;
+uniform vec3 BG;
 uniform vec3 LG;     // lueur du verre de la lampe (ex. bleu-violet sur une lampe orange)
 out vec4 o;
 
@@ -122,8 +121,7 @@ float heatAt(vec3 p) {
 // Couleur de la cire selon sa chaleur : C0 (froide) → C1 → C2 → C3 (la plus chaude)
 vec3 waxColor(float heat) {
   float x = clamp(heat, 0.0, 1.0) * 3.0;
-  vec3 c = x < 1.0 ? mix(C0, C1, x) : x < 2.0 ? mix(C1, C2, x - 1.0) : mix(C2, C3, x - 2.0);
-  return mix(c, TINT, TA);
+  return x < 1.0 ? mix(C0, C1, x) : x < 2.0 ? mix(C1, C2, x - 1.0) : mix(C2, C3, x - 2.0);
 }
 
 // ---------- La paroi de verre de la lampe (on est À L'INTÉRIEUR) ----------
