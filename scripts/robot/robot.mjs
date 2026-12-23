@@ -41,7 +41,7 @@ import { Page, listPages } from './cdp.mjs'
 import { analyse, readSpy } from './analyse.mjs'
 import { SCENARIOS } from './scenarios.mjs'
 import { runMenus } from './menus.mjs'
-import { runDemo } from './demo.mjs'
+import { runDemo, verifyScript } from './demo.mjs'
 import { realScenarios } from './vrais-jeux.mjs'
 import { installScenarios } from './installer.mjs'
 import { describePlan, parseTourOptions, planTour, remainingScenarios, setAside, tourScenarios, whyAside } from './tournee.mjs'
@@ -928,6 +928,7 @@ async function main() {
       process.exit(2)
     }
   }
+  if (command === 'demo' && filters[0] === 'verifier') process.exit(verifyScript(filters[1]) ? 0 : 1) // (rien n'est touché)
   if (command !== 'preparer' && !accord) {
     // Le robot prend tout l'écran et dure longtemps : Claude doit d'abord demander l'accord du joueur dans le chat
     // (règle de CLAUDE.md), puis relancer avec --accord.

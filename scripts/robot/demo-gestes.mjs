@@ -10,6 +10,7 @@
 //   { "attendreImages": true }                                que les images visibles soient chargées
 //   { "bouton": "court" }                                     le bouton Xbox / PS (« court » ou « long »)
 //   { "pause": 1500 }                                         ne rien faire
+//   { "jeu": "attendre" }                                     qu'un vrai jeu soit à l'écran (demo-jeu.mjs)
 // Souris et clavier : SEULEMENT dans un plan marqué "clavierSouris": true, quand c'est eux qu'on veut montrer :
 //   { "touche": "ArrowRight", "fois": 3, "pause": 900 }      appuie (aussi « Ctrl+f »)
 //   { "clic": "Jaquette" }                                    va dessus doucement, puis clique
@@ -20,6 +21,7 @@
 // Précisions possibles partout : "max" (attente la plus longue, en ms), "dans" (chercher dans cet élément CSS),
 // "fenetre" (une autre page de l'appli : « overlay » = menu en jeu), "pause" (attente après le geste).
 import { listPages, Page } from './cdp.mjs'
+import { GAME_GESTURES } from './demo-jeu.mjs'
 import { CONTROLS, PAD_GESTURES, PADS } from './demo-manette.mjs'
 import { pageHelper } from './demo-page.mjs'
 
@@ -165,6 +167,7 @@ export class Player {
 /** Tous les gestes connus. En ajouter un = ajouter une ligne ici (et dans la liste en haut du fichier). */
 const GESTURES = {
   ...PAD_GESTURES,
+  ...GAME_GESTURES,
   pause: (player, step) => player.rest(step.pause),
   touche: async (player, step) => {
     const page = await player.page(step.fenetre)
