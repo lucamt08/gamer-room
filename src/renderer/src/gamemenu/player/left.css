@@ -1,0 +1,215 @@
+/* ==========================================================================
+   Le LECTEUR du menu en jeu, dans « Le volet » : pas de verre à lui, et ce qu'on choisit devient clair, comme dans tout ce menu
+   ========================================================================== */
+.is-left {
+  transition: --gm-text 0.09s;
+}
+/* (la carte « Musique » choisie était claire : ses mots repartent de leur couleur foncée, et s'éclaircissent en route) */
+.is-left.is-ink {
+  --gm-text: var(--plate-ink);
+  transition: none;
+}
+.is-left.is-flat :is(.mp-title, .mp-artist) {
+  text-shadow: none;
+}
+.is-left.is-flat .mp-key > .gm-svg {
+  filter: none;
+}
+.is-left > .mp-panel {
+  pointer-events: none;
+}
+.is-left .mp-title {
+  letter-spacing: -0.04em;
+}
+.is-left .mp-dark {
+  background:
+    linear-gradient(rgb(var(--mp-shade) / 0.8), rgb(var(--mp-shade) / 0.66) 12%, rgb(var(--mp-shade) / 0.2) 27%, transparent 40%),
+    linear-gradient(
+      transparent 46%,
+      rgb(var(--mp-shade) / 0.16) 58%,
+      rgb(var(--mp-shade) / 0.52) 74%,
+      rgb(var(--mp-shade) / 0.82) 90%,
+      rgb(var(--mp-shade) / 0.88)
+    );
+}
+/* Une commande, un mot, une ligne choisis : une plaque claire, le texte foncé */
+.is-left .mp-key {
+  transition: none;
+}
+.is-left .mp-key::before {
+  content: '';
+  position: absolute;
+  inset: 0.1cqh;
+  border-radius: 50%;
+  background: var(--plate);
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.is-left .mp-key.is-play::before {
+  inset: -0.5cqh;
+}
+.is-left > .mp-song > .mp-key:not(.is-on, .is-lit) {
+  color: color-mix(in srgb, var(--gm-text) 88%, transparent);
+}
+.gm:not(.with-mouse) .is-left .mp-key.is-on::before,
+.gm.with-mouse .is-left .mp-key:hover::before {
+  opacity: 1;
+}
+.gm:not(.with-mouse) .is-left > .mp-song > .mp-key.is-on,
+.gm.with-mouse .is-left > .mp-song > .mp-key:hover {
+  color: var(--plate-ink);
+}
+.gm:not(.with-mouse) .is-left > .mp-song > .mp-key.is-on.is-lit,
+.gm.with-mouse .is-left > .mp-song > .mp-key.is-lit:hover {
+  color: color-mix(in srgb, var(--c) 58%, var(--gm-deep));
+}
+.gm:not(.with-mouse) .is-left .mp-key.is-on > .gm-svg,
+.gm.with-mouse .is-left .mp-key:hover > .gm-svg {
+  filter: none;
+}
+.gm:not(.with-mouse) .is-left .mp-volume.is-on {
+  --gm-text: var(--plate-ink);
+  --c: var(--mp-on-plate);
+  background: var(--plate);
+  border-radius: 0.6cqh;
+  box-shadow: 0 0 0 0.9cqh var(--plate);
+}
+.is-left .mp-word {
+  color: color-mix(in srgb, var(--gm-text) 90%, transparent);
+  transition: none;
+}
+.gm:not(.with-mouse) .is-left .mp-word.is-on,
+.gm.with-mouse .is-left .mp-word:hover {
+  color: var(--plate-ink);
+  background: var(--plate);
+  border-radius: 0.5cqh;
+  box-shadow: 0 0 0 0.7cqh var(--plate);
+  text-shadow: none;
+}
+/* (« Retour » n'est qu'une petite flèche : l'icône « Musique », juste à côté, referme aussi) */
+.is-left .mp-back {
+  padding: 0.3cqh;
+  font-size: 0;
+}
+.is-left .mp-back > .gm-svg {
+  width: 2.3cqh;
+  height: 2.3cqh;
+}
+/* Les rangées de pochettes s'effacent aux deux bords : jamais coupées net contre les icônes */
+.is-left .mp-home {
+  mask-image:
+    linear-gradient(transparent var(--cut, 0), #000 calc(var(--cut, 0cqh) + 2.4cqh), #000 calc(100% - 4.4cqh), transparent),
+    linear-gradient(90deg, transparent, #000 0.5cqh, #000 calc(100% - 2.6cqh), transparent);
+  mask-composite: intersect;
+}
+/* Une pochette choisie : cerclée de clair, avec un jour entre les deux. Les autres ne s'assombrissent pas */
+.gm .is-left .mp-card::after {
+  background: transparent;
+}
+.is-left .mp-card > :is(img, .mp-blank) {
+  box-shadow: 0 0.4cqh 1.4cqh rgba(0, 0, 0, 0.3);
+  transition: box-shadow 0.12s;
+}
+.gm:not(.with-mouse) .is-left .mp-card.is-on > :is(img, .mp-blank),
+.gm.with-mouse .is-left .mp-card:hover > :is(img, .mp-blank) {
+  box-shadow:
+    0 0 0 0.32cqh var(--gm-deep),
+    0 0 0 0.8cqh var(--plate);
+}
+.is-left .mp-card > span {
+  top: calc(100% + 1.1cqh);
+  opacity: 0.74;
+}
+.gm:not(.with-mouse) .is-left .mp-card.is-on > span,
+.gm.with-mouse .is-left .mp-card:hover > span,
+.is-left .mp-card.is-now > span {
+  opacity: 1;
+}
+.is-left .mp-track {
+  color: var(--gm-text);
+  text-shadow: none;
+  transition: --gm-text 0.08s;
+}
+.is-left .mp-track::before {
+  inset: 0.15cqh 0;
+  border-radius: 1.4cqh;
+  background: var(--plate);
+  transition: opacity 0.12s;
+}
+.is-left .mp-track.is-on {
+  --gm-text: var(--plate-ink);
+  --c-on: var(--mp-on-plate);
+  transition: --gm-text 0.05s;
+}
+.is-left .mp-track > :is(img, .mp-blank) {
+  box-shadow: none;
+}
+/* (le haut replié : la plaque passe sous le titre) */
+.is-left .mp-hit::before {
+  border-radius: 1.4cqh;
+  background: var(--plate);
+  transition: opacity 0.12s;
+}
+.is-left.on-head > .mp-song > :is(.mp-title, .mp-artist) {
+  color: var(--plate-ink);
+  text-shadow: none;
+}
+.is-left .mp-head {
+  height: 21.7cqh;
+}
+.is-left .mp-head-cover {
+  top: 5.9cqh;
+  left: 0;
+  width: 13cqh;
+  height: 13cqh;
+}
+.is-left .mp-head-words {
+  top: 5.7cqh;
+  left: 15cqh;
+  right: 2cqh;
+  height: 13.4cqh;
+}
+.is-left .mp-head-words > h2 {
+  letter-spacing: -0.04em;
+}
+.is-left .mp-head-words > p {
+  font-size: 1.6cqh;
+  line-height: 1.32;
+}
+.is-left .mp-head-words > .mp-facts {
+  margin-top: 0.5cqh;
+}
+/* (ses boutons, comme dans toutes les pages du volet) */
+.is-left .mp-acts {
+  gap: 1cqh;
+}
+.is-left .mp-acts > button {
+  gap: 0.7cqh;
+  height: 4.8cqh;
+  padding: 0 1.8cqh;
+  border-radius: 1.3cqh;
+  background: color-mix(in srgb, var(--text) 11%, transparent);
+  color: var(--gm-text);
+  font: 500 1.95cqh / 1 var(--font-text);
+  letter-spacing: 0;
+  text-shadow: none;
+  transition: none;
+}
+.is-left .mp-acts > button > .gm-svg {
+  width: 2cqh;
+  height: 2cqh;
+  margin-left: -0.4cqh;
+}
+.gm:not(.with-mouse) .is-left .mp-acts > button.is-on,
+.gm.with-mouse .is-left .mp-acts > button:hover {
+  background: var(--plate);
+  color: var(--plate-ink);
+}
+.is-left .mp-queue > .mp-track {
+  left: 1.4cqh;
+  right: 3cqh;
+  padding: 0 1.2cqh 0 0.9cqh;
+}
+.is-left .mp-found > .mp-track {
+  padding: 0 1.2cqh 0 0.9cqh;
+}

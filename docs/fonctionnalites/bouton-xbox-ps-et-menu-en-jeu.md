@@ -1,7 +1,7 @@
 # Bouton Xbox / PS et menu en jeu
 
 **Mots-clés :** bouton Guide, bouton PS, bouton maison, home, appui court, appui long, menu en jeu, overlay,
-Reprendre le jeu, Quitter le jeu, Remettre en plein écran, pause, jeu figé, Xbox Game Bar, overlay Steam,
+Reprendre le jeu, Quitter le jeu, Remettre en plein écran, retour au hub, pause, jeu figé, Xbox Game Bar, overlay Steam,
 Steam Input, DualSense, XInput, HID, priorité de la manette, clip des 30 dernières secondes, avant-lancement en
 partie, Partie en cours, Retour à Gamer Room figé
 
@@ -10,6 +10,8 @@ partie, Partie en cours, Retour à Gamer Room figé
 [gamepads.ts](../../src/main/gamepads.ts) ·
 [gameOverlay.ts](../../src/main/gameOverlay.ts) ·
 [GameOverlay.tsx](../../src/renderer/src/components/GameOverlay.tsx) ·
+[GameMenu.tsx](../../src/renderer/src/gamemenu/GameMenu.tsx) (DA principale) ·
+[OverlayPanel.tsx](../../src/renderer/src/components/OverlayPanel.tsx) (DA de test) ·
 [controllerPriority.ts](../../src/main/controllerPriority.ts) ·
 [gameLauncher.ts](../../src/main/gameLauncher.ts) ·
 [windowManager.ts](../../src/main/windowManager.ts) ·
@@ -25,8 +27,8 @@ Le bouton « maison » de la manette (logo Xbox ou PS) est surveillé en permane
 
 | Situation | Appui court | Appui long (0,6 s) |
 | --- | --- | --- |
-| Gamer Room fermée (icône près de l'horloge) ou derrière | Le hub s'ouvre en plein écran | Le **menu du son** (voir plus bas), sans jeu |
-| En jeu | Le hub apparaît sur l'**avant-lancement du jeu en cours**, avec **« Reprendre le jeu »** déjà choisi | Le **menu en jeu** sur le côté droit |
+| Gamer Room fermée (icône près de l'horloge) ou derrière | Le hub s'ouvre en plein écran | Le **menu du hub** (voir plus bas), sans jeu |
+| En jeu | Le hub apparaît sur l'**avant-lancement du jeu en cours**, avec **« Reprendre le jeu »** déjà choisi | Le **menu en jeu** sur le côté |
 
 **Appui court en jeu** (DA principale) : on retombe **à chaque fois** sur l'[avant-lancement](./avant-lancement.md)
 du jeu en cours (sa boîte à gauche, « Partie en cours », et les boutons **Reprendre le jeu**, Infos, Retour). Un
@@ -34,31 +36,21 @@ appui sur A reprend la partie. « Retour » le referme pour se promener dans le 
 le carrousel le rouvre, et Retour sur le carrousel ramène directement au jeu
 ([décision 0045](../decisions/0045-avant-lancement-pendant-la-partie.md)).
 
-Le menu en jeu : **Reprendre le jeu**, **Clip des 30 dernières secondes** (voir [Les clips](./clips.md)),
-**Remettre en plein écran**, **Volume** (une jauge : gauche / droite) et
-**Sortie du son** (casque, enceintes… voir [Son](./sortie-du-son.md)), **Quitter le jeu**. Le jeu est assombri à gauche
-et **figé** pendant que le menu est ouvert. Le menu suit l'[apparence](./apparence.md) du hub : un panneau de
-**verre** flottant (il floute l'image du jeu derrière lui), des icônes dans des bulles, et le choix sélectionné mis en
-avant aux couleurs de la palette.
+**Appui long en jeu** : le menu s'ouvre à côté du jeu, assombri et **figé** pendant ce temps-là. Ce qu'il y a dedans
+dépend de la DA :
 
-Dans la **DA principale**, le menu a l'allure choisie dans la maquette, en deux versions au choix (Paramètres →
-Apparence → Versions au choix → « Menu en jeu ») ; les deux sont à **gauche**, sans panneau, sur un dégradé sombre :
+- **DA principale** : « Le volet » ou « Un seul trait », au choix (Paramètres → Apparence → « Menu en jeu »), à gauche.
+  Musique, amis, son, succès, clip… : le joueur choisit ce qu'il y met. Tout est dans
+  [Le menu en jeu](./menu-en-jeu.md).
+- **DA de test** : un panneau de **verre** à droite (il floute l'image du jeu derrière lui), avec Reprendre le jeu, Clip
+  des 30 dernières secondes ([Les clips](./clips.md)), Remettre en plein écran, Partie vocale, Volume, Sortie du son
+  ([Son](./sortie-du-son.md)) et Quitter le jeu.
 
-- **Grosses lettres** (au départ) : le nom du jeu en petites capitales, puis les choix en **grands mots** pâles ;
-  celui choisi s'allume, avance un peu, et une barre de la couleur de la palette le désigne. Le nom de la sortie du
-  son est écrit en petit à côté de « Sortie du son » ; la liste des sorties garde une coche devant celle utilisée.
-- **Rail d'icônes** : une colonne de **ronds** avec une icône ; seul le rond choisi déplie son nom dans une bulle
-  (et sa jauge, pour « Volume »). La jaquette et le nom du jeu sont en bas à gauche. La liste des sorties du son et
-  « Es-tu sûr ? » reviennent en liste normale, sur une plaque de verre (des icônes seules seraient à deviner).
+Si une invitation à une partie vocale attend, l'appui long ouvre directement la page
+[Partie vocale](./amis-et-partie-vocale.md).
 
-La page **Partie vocale** garde son panneau de verre, à gauche (trop de choses pour de grands mots).
-
-La ligne **Partie vocale** ouvre, dans ce même panneau, la page des amis et de la partie vocale (inviter,
-rejoindre, couper son micro, ajouter un ami…) : voir [Amis et partie vocale](./amis-et-partie-vocale.md). Si une
-invitation attend, l'appui long ouvre directement cette page.
-
-**Dans le hub**, le même panneau s'ouvre par-dessus le hub avec **Partie vocale**, **Volume**, **Sortie du son** et
-**Fermer le menu** (il n'y a ni jeu à reprendre ni à quitter, et rien n'est figé). C'est aussi vrai quand le hub a
+**Dans le hub**, le même menu s'ouvre par-dessus le hub, sans rien de ce qui parle d'un jeu : la partie vocale, le son
+(et, dans la DA principale, la musique, les amis et les téléchargements), **Fermer le menu**. Rien n'est figé. C'est aussi vrai quand le hub a
 été ouvert PENDANT un jeu (appui court) : tant que le hub est à l'écran, c'est le menu du hub, et il ne touche pas
 au jeu ([décision 0023](../decisions/0023-parties-vocales-en-maillage.md)).
 Pendant l'écran de chargement d'un jeu, l'appui long ne fait rien ; si un jeu se lance ou se ferme, le menu se ferme.
@@ -104,35 +96,39 @@ calmait lentement : ça traînait ~4 s.
 ### Le menu en jeu ([gameOverlay.ts](../../src/main/gameOverlay.ts))
 
 - C'est une **2e fenêtre** Electron, transparente, sans bordure, « toujours au-dessus », qui couvre l'écran du jeu.
-- Elle charge la même interface que le hub, avec `#overlay` à la fin de l'adresse ([GameOverlay.tsx](../../src/renderer/src/components/GameOverlay.tsx)).
+- Elle charge la même interface que le hub, avec `#overlay` à la fin de l'adresse.
+  [GameOverlay.tsx](../../src/renderer/src/components/GameOverlay.tsx) y montre le menu de la DA : `gamemenu/` pour la DA
+  principale ([Le menu en jeu](./menu-en-jeu.md)), `OverlayPanel.tsx` pour les DA de test.
 - Créée une seule fois puis gardée cachée : la réafficher est instantané.
 - **Les clips s'arrêtent de filmer** dès que le menu s'ouvre (`freezeClips`), et reprennent quand il se referme : un
   clip finit juste avant le menu, jamais sur lui. Voir [Les clips](./clips.md).
 - Le fond est une **capture de l'écran** prise juste avant ; le jeu est figé (`setGamePaused`), **jamais pour les jeux
-  Riot**. Le verre du panneau floute cette capture (`backdrop-filter`), comme celui du hub floute la lave.
+  Riot**. Le verre du panneau des DA de test floute cette capture (`backdrop-filter`), comme celui du hub floute la
+  lave ; « Le volet » en reçoit une version déjà floue (moins de travail pour la carte graphique).
 - **Apparition sans saut** : la fenêtre est d'abord affichée **invisible** (opacité 0), le nouveau menu se dessine
   (avec la capture déjà décodée), et elle ne devient visible qu'à ce moment-là (`paintAck.ts`, comme le rideau).
-  L'animation d'arrivée du panneau rejoue à chaque ouverture : il **glisse** depuis la droite, sans changer de taille.
+  L'animation d'arrivée rejoue à chaque ouverture : le menu **glisse** depuis son bord, sans changer de taille.
 - **Le menu ne prend la main au jeu qu'une fois visible** (`showInactive`, puis `bringToFront` après l'opacité 1) :
   ce que le jeu fait en perdant la main (se réduire, devenir noir) est alors caché derrière sa photo.
-- **Fermeture en deux temps** (`hideOverlay`, quand on revient au jeu ou au hub) : le panneau repart vers la droite
-  et l'ombre s'efface (`EXIT_MS`) ; puis le jeu repart et reprend la main **sous** le menu, et la photo s'efface en
-  fondu sur le vrai jeu (`UNFREEZE_MS`). Si le jeu s'était réduit, la photo attend que Windows l'ait rouvert
-  (`RESTORE_HOLD_MS`). Le main donne le rythme à l'interface (`IPC.overlayClosing` : `'panel'` puis `'photo'`).
-  Les autres fermetures (Alt+Tab, « Quitter », jeu fermé) restent immédiates : autre chose prend l'écran.
-- **Il suit la DA choisie** (Cinéma : sobre, choix clair ; Pop : plein, cadre de couleur ; sinon le verre d'origine) :
-  sa fenêtre reçoit les mêmes classes que le hub (`theme/look.ts`), et
-  [da-surfaces.css](../../src/renderer/src/theme/da-surfaces.css) l'habille. Voir [Les DA Cinéma et Pop](./da-cinema-et-pop.md).
-  Dans la DA principale, ses deux versions sont dans [da-classic.css](../../src/renderer/src/theme/da-classic.css)
-  (classes `dav-ov-words` / `dav-ov-rail`, voir [Apparence](./apparence.md#la-da-de-la-maquette)). Le panneau y
-  prend **tout l'écran** sans fond (seuls ses éléments attrapent la souris : un clic ailleurs tombe sur le fond, qui
-  referme le menu) : sinon l'horloge, posée en haut à droite de l'écran, sauterait pendant le glissement (un élément
-  qui bouge par `transform` devient le repère de ce qui est placé dedans). Les durées du glissement (depuis la gauche)
-  sont les mêmes qu'avant : le main attend `EXIT_MS`.
+- **Fermeture en deux temps** (`hideOverlay`, quand on revient au jeu ou au hub) : le menu repart vers son bord et
+  l'ombre s'efface ; puis le jeu repart et reprend la main **sous** le menu, et la photo s'efface en fondu sur le vrai
+  jeu (`UNFREEZE_MS`). Si le jeu s'était réduit, la photo attend que Windows l'ait rouvert (`RESTORE_HOLD_MS`). Le main
+  donne le rythme à l'interface (`IPC.overlayClosing` : `'panel'`, puis `'photo'`, puis `'hidden'` quand il n'y a plus
+  rien à l'écran : la page arrête alors d'écouter la musique et le reste).
+- **La durée de la sortie dépend du menu** (`exitMs`) : `EXIT_MS` pour les DA de test, `MENU_EXIT_MS` en jeu et
+  `MENU_HUB_EXIT_MS` par-dessus le hub pour la DA principale. L'interface a ses propres durées, un peu plus courtes
+  (`motion.ts`) : changer l'une = changer l'autre.
+- **« Quitter » et « Gamer Room »** (revenir au hub) : dans la DA principale, le menu sort d'abord, puis le rideau couvre
+  l'écran (`leaveMenuThen`). Coupé d'un coup, un menu qui prend la moitié de l'écran disparaîtrait d'une image à l'autre.
+  Les autres fermetures (Alt+Tab, jeu fermé) restent immédiates : autre chose prend l'écran.
+- **« Gamer Room »** fait comme un appui court (`openHubDuringGame`) : le hub revient sous le rideau, le jeu attend.
+- **Il suit la DA choisie** : sa fenêtre reçoit les mêmes classes que le hub (`theme/look.ts`). Le panneau des DA de test
+  (Cinéma : sobre, choix clair ; Pop : plein, cadre de couleur ; sinon le verre d'origine) est habillé par
+  [da-surfaces.css](../../src/renderer/src/theme/da-surfaces.css), voir [Les DA Cinéma et Pop](./da-cinema-et-pop.md).
 
 ### « Quitter le jeu » (`quitGameFromMenu`)
 
-1. Le rideau « Retour à Gamer Room… » couvre d'abord l'écran ;
+1. Le menu sort (DA principale), et le rideau « Retour à Gamer Room… » couvre l'écran ;
 2. **puis** on demande au jeu de se fermer, comme un clic sur sa croix (`WM_CLOSE`) ;
 3. la fin de partie ramène le hub sous le rideau, qui se lève.
 
@@ -223,4 +219,5 @@ après un plantage.
 
 ## Pour aller plus loin
 
+- [Le menu en jeu : « Le volet » et « Un seul trait »](./menu-en-jeu.md) : ce qu'on y met, « Personnaliser ».
 - [Navigation](./navigation.md) · [Plein écran sans bordure](./plein-ecran-sans-bordure.md)

@@ -76,7 +76,7 @@ Le même code React affiche plusieurs fenêtres différentes :
 | **Hub** | L'étagère de jeux, plein écran | [hub.ts](../src/main/hub.ts), [App.tsx](../src/renderer/src/App.tsx) |
 | **Rideau** | Écran qui couvre tout pendant les passages hub ↔ jeu | [curtain.ts](../src/main/curtain.ts), [CurtainApp.tsx](../src/renderer/src/components/CurtainApp.tsx) |
 | **Voile du plein écran** | Fenêtre transparente (page à part, sans React) : le hub qui grandit ou rétrécit (F11) | [hubZoom.ts](../src/main/hubZoom.ts), [zoom.ts](../src/renderer/src/hubZoom/zoom.ts) |
-| **Menu en jeu** | Le menu sur le côté (appui long sur le bouton Xbox / PS) | [gameOverlay.ts](../src/main/gameOverlay.ts) |
+| **Menu en jeu** | Le menu sur le côté (appui long sur le bouton Xbox / PS) | [gameOverlay.ts](../src/main/gameOverlay.ts), [GameOverlay.tsx](../src/renderer/src/components/GameOverlay.tsx) |
 
 ## Où est quoi dans le code
 
@@ -97,6 +97,7 @@ Le même code React affiche plusieurs fenêtres différentes :
 | `src/renderer/src/components/` | Les morceaux d'interface. `Modal.tsx` = le cadre commun de toutes les fenêtres |
 | `src/renderer/src/input/` | Clavier, manette, molette, glisser |
 | `src/renderer/src/shelf3d/` | L'étagère 3D (WebGL) |
+| `src/renderer/src/gamemenu/` | Le [menu en jeu](./fonctionnalites/menu-en-jeu.md) de la DA principale : « Le volet », « Un seul trait », « Personnaliser », et le [lecteur de musique](./fonctionnalites/lecteur-en-jeu.md) (`player/`) |
 | `src/renderer/src/firstRun/` | Le [premier démarrage](./fonctionnalites/premier-demarrage.md) : les écrans juste après l'installation |
 | `src/renderer/src/styles.css` | Tout le style de l'interface (couleurs, tailles, animations) |
 | `src/renderer/src/utils.ts` | Petites fonctions de l'interface (ex. raccourcir un message d'erreur, faire plusieurs tâches à la fois) |

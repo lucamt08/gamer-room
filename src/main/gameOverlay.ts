@@ -1,10 +1,11 @@
-// Menu en jeu : un panneau sur le côté droit de l'écran, par-dessus le jeu.
+// Menu en jeu : un menu sur le côté de l'écran, par-dessus le jeu. Dans la DA principale, « Le volet » ou « Un seul
+// trait » (au choix, voir shared/gameMenu.ts) ; dans les DA de test, leur panneau.
 // Il s'ouvre avec un appui long sur le bouton Guide / PS (voir guideButton.ts).
 // Le même menu s'ouvre par-dessus le hub (appui long hors jeu, ou tuile « Partie vocale » du hub) : il n'a
 // alors que la partie vocale et le son, et rend la main au hub en se fermant.
 //
 // C'est une 2e fenêtre Electron, transparente, sans bordure et « toujours au-dessus », qui couvre
-// l'écran du jeu : à gauche le jeu reste visible (assombri), à droite le menu. Elle charge la même
+// l'écran du jeu : le jeu reste visible (assombri) à côté du menu. Elle charge la même
 // interface que le hub, avec « #overlay » à la fin de l'adresse (voir renderer/src/main.tsx).
 //
 // ⚠️ Ça marche avec le plein écran fenêtré sans bordure (ce que Gamer Room force).
@@ -15,13 +16,15 @@
 import { app, BrowserWindow, desktopCapturer, ipcMain, nativeImage, screen, type Display } from 'electron'
 import { join } from 'node:path'
 import { IPC } from '@shared/ipc'
-import type { OverlayAction, OverlayInfo, OverlayView } from '@shared/types'
+import type { OverlayAction, OverlayClosingStep, OverlayInfo, OverlayView } from '@shared/types'
 import * as wm from './windowManager'
 import { bringHubToFront, getHub } from './hub'
 import { watchRenderer } from './rendererWatch'
 import { newPaintRequest } from './paintAck'
-import { getPlayingGame, isGameRunning, quitGameFromMenu, setGamePaused } from './gameLauncher'
+import { getPlayingGame, isGameRunning, openHubDuringGame, quitGameFromMenu, setGamePaused } from './gameLauncher'
 import { clipStatus, freezeClips, resumeClips } from './clips/clips'
+import { getSettings } from './settings'
+import { setMenuSender } from './toWindows'
 
 let overlay: BrowserWindow | null = null
 /** La fenêtre a fini de charger l'interface ? (avant, on ne peut pas lui envoyer de message) */
@@ -38,8 +41,15 @@ const BLUR_GRACE = 1500
  * le menu s'ouvrait et repartait aussitôt.
  */
 const CHOICE_GRACE = 350
-/** Fermeture, étape 1 : le panneau sort par la droite et l'ombre s'efface (ms, comme dans styles.css). */
+/** Fermeture, étape 1 : le panneau des DA de test sort par la droite et l'ombre s'efface (ms, comme dans styles.css). */
 const EXIT_MS = 220
+/**
+ * Pareil pour les menus de la DA principale : leur sortie dure un peu moins (EXIT_SECONDS et HUB_EXIT_SECONDS,
+ * renderer gamemenu/motion.ts), il n'en reste donc plus rien à l'écran à ce moment-là. Changer une durée ici = la
+ * changer là-bas. Par-dessus le hub, rien ne presse (pas de jeu qui attend) : elle est plus longue, donc plus douce.
+ */
+const MENU_EXIT_MS = 260
+const MENU_HUB_EXIT_MS = 420
 /** Fermeture, étape 2 : la photo du jeu s'efface, le vrai jeu (reparti) apparaît dessous (ms, comme dans styles.css). */
 const UNFREEZE_MS = 180
 /**
@@ -263,7 +273,8 @@ export async function showOverlay(view?: OverlayView): Promise<void> {
     background: background ?? undefined,
     paintId: painted.id,
     view,
-    clips: playing ? clipStatus() : undefined
+    clips: playing ? clipStatus() : undefined,
+    menu: { kind: getSettings().gameMenu, layout: getSettings().gameMenuLayout }
   }
 
   // Elle apparaît SANS prendre la main (showInactive) : le jeu la garde tant que le menu n'est pas dessiné.
@@ -320,6 +331,7 @@ function closeNow(refocusGame: boolean): void {
   closing = false
   if (!overlay || overlay.isDestroyed() || !overlay.isVisible()) return
   overlay.hide()
+  sendClosing('hidden') // (plus rien à l'écran : la page arrête ce qu'elle écoutait, la musique surtout)
   resumeClips() // (le menu est parti : les clips refilment le jeu)
   if (givenBack) setGamePaused(false) // (au cas où l'animation a été coupée avant : un jeu ne reste jamais figé)
   else giveBackToGame(refocusGame)
@@ -328,11 +340,43 @@ function closeNow(refocusGame: boolean): void {
   if (!inGameMode && getHub()?.isVisible()) bringHubToFront()
 }
 
+/** Dit à la page du menu où en est la fermeture. */
+function sendClosing(step: OverlayClosingStep): void {
+  sendToOverlay(IPC.overlayClosing, step)
+}
+
+/** La durée de la sortie du menu affiché (ms). */
+function exitMs(): number {
+  if (getSettings().homeStyle !== 'classic') return EXIT_MS
+  return inGameMode ? MENU_EXIT_MS : MENU_HUB_EXIT_MS
+}
+
+/**
+ * « Quitter », « Retour au hub » : le menu sort d'abord, puis `next` prend l'écran avec le rideau. Coupé d'un coup, un
+ * menu qui couvre la moitié de l'écran disparaîtrait d'une image à l'autre. (DA de test : leur panneau se ferme
+ * tout de suite, comme avant.)
+ */
+function leaveMenuThen(next: () => void): void {
+  if (!isOverlayOpen() || closing || getSettings().homeStyle !== 'classic') {
+    hideOverlay(false)
+    return next()
+  }
+  closing = true
+  sendClosing('panel')
+  closeTimers = [
+    setTimeout(() => {
+      closing = false // (le jeu n'a pas repris la main : closeNow s'en occupe)
+      closeNow(false)
+      next()
+    }, MENU_EXIT_MS)
+  ]
+}
+
 /**
  * Ferme le menu. `refocusGame` : redonner le focus au jeu (sinon on laisse Windows faire).
  *
  * Retour au jeu ou au hub (`refocusGame`) : en douceur, au lieu de couper d'un coup.
- *  1. Le panneau sort par la droite et l'ombre s'efface (EXIT_MS). Le jeu est toujours figé, sa photo en fond.
+ *  1. Le menu sort par son côté et l'ombre s'efface (exitMs). Le jeu est toujours figé, sa photo en fond.
  *  2. Le jeu repart et reprend la main SOUS le menu, puis la photo s'efface (UNFREEZE_MS, après RESTORE_HOLD_MS
  *     si le jeu s'était réduit) : s'il a bougé ou s'est réduit pendant le menu, il se remet en place caché derrière
  *     sa photo, et on passe de l'image figée au jeu vivant par un fondu, sans saut.
@@ -343,18 +387,17 @@ export function hideOverlay(refocusGame = true): void {
   if (!refocusGame) return closeNow(false)
   if (closing) return // déjà en train de sortir
   closing = true
-  const window = overlay!
-  window.webContents.send(IPC.overlayClosing, 'panel')
+  sendClosing('panel')
   closeTimers = [
     setTimeout(() => {
       if (!inGameMode) return closeNow(true) // menu du hub : pas de jeu à relancer ni de photo à effacer
       // Le jeu repart sous sa photo ; s'il doit se rouvrir, on attend la fin de l'animation de Windows
       const hold = giveBackToGame(true) ? RESTORE_HOLD_MS : 0
       closeTimers.push(
-        setTimeout(() => !window.isDestroyed() && window.webContents.send(IPC.overlayClosing, 'photo'), hold),
+        setTimeout(() => sendClosing('photo'), hold),
         setTimeout(() => closeNow(true), hold + UNFREEZE_MS)
       )
-    }, EXIT_MS)
+    }, exitMs())
   ]
 }
 
@@ -365,6 +408,7 @@ export function toggleOverlay(view?: OverlayView): void {
 
 /** Branche les choix du menu. Seule la fenêtre du menu a le droit de les envoyer. */
 export function registerOverlayIpc(): void {
+  setMenuSender(sendToOverlay)
   // « Partie vocale » du hub (tuile des étages, carte en haut à droite) : le menu s'ouvre directement dessus
   ipcMain.handle(IPC.overlayOpenParty, () => showOverlay('party'))
   ipcMain.handle(IPC.overlayAction, (event, action: OverlayAction) => {
@@ -389,8 +433,11 @@ export function registerOverlayIpc(): void {
         // L'écran « Retour à Gamer Room… » apparaît, puis le jeu est fermé derrière comme avec sa croix
         // (voir quitGameFromMenu dans gameLauncher.ts : jamais le bureau, et le jeu revient devant s'il
         // demande « Voulez-vous vraiment quitter ? »)
-        hideOverlay(false)
-        quitGameFromMenu()
+        leaveMenuThen(quitGameFromMenu)
+        break
+      case 'hub':
+        // Comme un appui court : le hub revient sous le rideau, le jeu attend derrière (« Reprendre le jeu »)
+        leaveMenuThen(openHubDuringGame)
         break
     }
   })

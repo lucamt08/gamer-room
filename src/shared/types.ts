@@ -454,10 +454,12 @@ export interface Settings {
    */
   classicWindowForm: 'side' | 'full'
   /**
-   * DA principale : l'allure du menu en jeu (appui long sur le bouton Xbox / PS), au choix. 'words' = pas de panneau,
-   * de grands mots sur un dégradé sombre ; 'rail' = une colonne d'icônes rondes à gauche, celle choisie déplie son nom.
+   * DA principale : le menu en jeu (appui long sur le bouton Xbox / PS), au choix. 'volet' = un panneau à gauche, de
+   * vrais boutons ; 'trait' = des mots et un seul trait, plus minimaliste. Voir shared/gameMenu.ts.
    */
-  classicOverlayLayout: 'words' | 'rail'
+  gameMenu: import('./gameMenu').GameMenuKind
+  /** Ce que le joueur a mis dans chacun des deux, dans l'ordre (« Personnaliser » du menu en jeu). */
+  gameMenuLayout: import('./gameMenu').GameMenuLayout
   cinemaBackground: 'poster' | 'blurred' | 'dark'
   popBackground: 'dark' | 'light' | 'color' | 'gradient'
 
@@ -488,6 +490,8 @@ export interface OverlayInfo {
   view?: OverlayView
   /** Où en est l'enregistrement des clips (seulement en jeu, voir shared/clips.ts). */
   clips?: import('./clips').ClipStatus
+  /** DA principale : le menu choisi, et ce que le joueur a mis dedans (shared/gameMenu.ts). */
+  menu: { kind: import('./gameMenu').GameMenuKind; layout: import('./gameMenu').GameMenuLayout }
 }
 
 /** Les pages du menu qu'on peut ouvrir directement : 'party' = la partie vocale (amis, invitations). */
@@ -511,8 +515,11 @@ export interface AudioVolume {
   muted: boolean
 }
 
-/** Les choix du menu en jeu. */
-export type OverlayAction = 'resume' | 'fullscreen' | 'quit'
+/** Les choix du menu en jeu ('hub' : revenir au hub, le jeu attend derrière, comme un appui court). */
+export type OverlayAction = 'resume' | 'fullscreen' | 'hub' | 'quit'
+
+/** La fermeture du menu en jeu, étape par étape : il sort, la photo du jeu s'efface, sa fenêtre est cachée. */
+export type OverlayClosingStep = 'panel' | 'photo' | 'hidden'
 
 /** Un résultat de recherche SteamGridDB (un jeu). */
 export interface SgdbGame {
@@ -1038,7 +1045,39 @@ export interface MusicPlaylist {
   image: string | null
   /** Nombre de titres, si Spotify le donne */
   count: number | null
+  /** Une phrase de l'appli sur cette playlist (« Les titres du moment »…), si elle en donne une */
+  about?: string | null
 }
+
+/** Un morceau dans une liste du lecteur (menu en jeu) : tous ceux d'une playlist, ou ceux d'« Ensuite ». */
+export interface MusicTrack {
+  /** Son numéro chez Apple Music */
+  id: string
+  title: string
+  artist: string
+  /** Petite pochette (adresse https), ou null */
+  image: string | null
+  durationMs: number
+}
+
+/**
+ * Les familles de playlists du lecteur (main/appleMusicLists.ts) : ce qu'Apple prépare pour le joueur, les siennes, les
+ * plus écoutées, les classements, par ambiance, et celles d'Apple pour jouer.
+ */
+export type MusicShelfId = 'forYou' | 'mine' | 'now' | 'tops' | 'moods' | 'games'
+export interface MusicShelf {
+  id: MusicShelfId
+  playlists: MusicPlaylist[]
+}
+
+/** Une centaine de morceaux d'une playlist. `next` : où commence la suite (null : on a tout). */
+export interface MusicTracksPage {
+  tracks: MusicTrack[]
+  next: number | null
+}
+
+/** Répéter : non, toute la liste, ou ce morceau. */
+export type MusicRepeat = 'off' | 'all' | 'one'
 
 /** Ce qui joue en ce moment : Spotify (lu par son API) ou Apple Music sur le web (lu dans la page). */
 export interface MusicPlayback {
@@ -1059,6 +1098,11 @@ export interface MusicPlayback {
   contextUri: string | null
   /** Le numéro du titre qui joue (Apple Music) : reconnaître LE bon résultat de recherche, même si deux ont le même nom */
   itemId?: string | null
+  /** Les morceaux d'après, dans l'ordre où ils vont passer (Apple Music) */
+  next?: MusicTrack[]
+  repeat?: MusicRepeat
+  /** Le joueur l'a aimé (null : Apple ne le dit pas, le cœur n'est pas montré ; undefined : pas encore su) */
+  liked?: boolean | null
   /**
    * Couleurs tirées de la pochette (« r, g, b ») : `accent` vive, `glass` sombre. La DA principale en teinte le
    * lecteur (maquette : « Couleur de la pochette »). null : pas de pochette.
@@ -1093,7 +1137,7 @@ export interface MusicSearchResult {
 }
 
 /** Les boutons du lecteur (Spotify : main/spotify/spotifyPlayer.ts ; Apple Music sur le web : main/appleMusicWeb.ts). */
-export type MusicControl = 'playPause' | 'next' | 'previous' | 'shuffle' | 'volume'
+export type MusicControl = 'playPause' | 'next' | 'previous' | 'shuffle' | 'repeat' | 'volume'
 
 /** Une radio en ligne (annuaire Radio Browser, main/radio.ts). */
 export interface RadioStation {

@@ -1477,7 +1477,7 @@ html.overlay-window body {
   display: flex;
 }
 
-/* Dernière image du jeu (voir GameOverlay.tsx), étirée sur tout l'écran : le jeu a l'air figé */
+/* Dernière image du jeu (voir OverlayPanel.tsx), étirée sur tout l'écran : le jeu a l'air figé */
 .game-overlay-shot {
   position: absolute;
   inset: 0;
@@ -1719,10 +1719,6 @@ html.overlay-window body {
 .game-overlay-volume input[type='range'] {
   min-width: 0;
 }
-/* (le mot « Volume » : seulement dans les versions « Grosses lettres » et « Rail d'icônes », da-classic.css) */
-.game-overlay-volume-label {
-  display: none;
-}
 .game-overlay-volume.muted input[type='range'] {
   opacity: 0.4;
 }
@@ -1781,7 +1777,7 @@ html.overlay-window body {
   padding: 12px 18px;
 }
 
-/* Un clip vient d'être enregistré : son image, puis quoi en faire (GameOverlay.tsx) */
+/* Un clip vient d'être enregistré : son image, puis quoi en faire (OverlayPanel.tsx) */
 .game-overlay-clip-image {
   display: block;
   width: 100%;

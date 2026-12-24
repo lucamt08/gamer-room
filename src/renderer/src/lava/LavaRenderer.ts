@@ -212,13 +212,16 @@ export class LavaRenderer {
     this.launchColor = rgb ? (rgb.map((v) => v / 255) as Rgb) : null
     this.applyTargets()
     // instant : pas de glissement (le rideau apparaît déjà « embrasé », dans la suite du hub)
-    if (instant && this.now.colors.length > 0) {
-      this.now.colors = this.target.colors.map((c) => [...c] as Rgb)
-      this.now.bg = [...this.target.bg] as Rgb
-      this.now.glow = [...this.target.glow] as Rgb
-      this.dirty = true
-    }
+    if (instant && this.now.colors.length > 0) this.settle()
     this.wake()
+  }
+
+  /** Prend tout de suite les couleurs visées, sans glisser. */
+  settle(): void {
+    this.now.colors = this.target.colors.map((c) => [...c] as Rgb)
+    this.now.bg = [...this.target.bg] as Rgb
+    this.now.glow = [...this.target.glow] as Rgb
+    this.dirty = true
   }
 
   /** Les couleurs visées : celles du thème, ou celles de la jaquette pendant un lancement. */

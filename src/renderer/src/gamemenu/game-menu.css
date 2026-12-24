@@ -1,0 +1,576 @@
+/* ==========================================================================
+   Le MENU EN JEU de la DA principale : ce que « Le volet » (volet/volet.css) et « Un seul trait » (trait/trait.css) ont en
+   commun. La fenêtre est transparente, par-dessus le jeu ; tout est mesuré en « cqh » (1cqh = 1 % de la HAUTEUR de
+   l'écran) : le menu a la même allure en 1080p, en 4K et sur un écran très large.
+
+   Couleurs : celles des rôles (theme/roles.css) par `data-role`, jamais en dur. Le texte est une couleur ANIMABLE
+   (`--gm-text`, déclarée ci-dessous) : sur un bouton qu'on choisit, il glisse du clair au foncé en même temps que sa plaque.
+   Pas de `backdrop-filter` ici : le « verre » du volet est une petite photo floue du jeu, calculée une fois (softPhoto.ts).
+   ========================================================================== */
+@property --gm-text {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #f1ece6;
+}
+
+.gm {
+  --gm-text: var(--text);
+  /* Ce qu'on choisit devient CLAIR (plaque claire, texte foncé) : partout pareil dans le volet */
+  --plate: var(--text);
+  --plate-ink: color-mix(in srgb, rgb(var(--glass-rgb)) 45%, rgb(var(--gm-dark)));
+  /* Le noir du menu (sous le texte), celui des voiles posés sur le jeu, et ce qui assombrit une couleur trop claire sur la
+     plaque claire (le doré, assombri au noir, virerait au kaki : lui va vers l'ambre) */
+  --gm-dark: 12 13 17;
+  --gm-night: 4 5 8;
+  --gm-deep: #14161b;
+  --gm-amber: #7c3a00;
+  --glide: cubic-bezier(0.22, 1, 0.36, 1);
+  --gm-shadow: 0 0.05em 0.12em rgba(0, 0, 0, 0.55), 0 0 0.8em rgba(0, 0, 0, 0.5);
+  position: fixed;
+  inset: 0;
+  overflow: clip;
+  container-type: size;
+  color: var(--gm-text);
+  user-select: none;
+  cursor: default;
+}
+.gm:not(.is-open) {
+  pointer-events: none;
+}
+.gm > :is(.gm-panel, .gm-line-menu, .gm-notice, .gm-custom-panel) {
+  font-size: 2.1cqh;
+}
+/* La couleur du rôle de chaque chose (`--rc`), et celle qu'on dessine avec (`--c`) */
+.gm [data-role='nav'] { --rc: var(--text); }
+.gm [data-role='act'] { --rc: var(--c-act); }
+.gm [data-role='on'] { --rc: var(--c-on); }
+.gm [data-role='note'] { --rc: var(--c-note); }
+.gm [data-role='social'] { --rc: var(--c-social); }
+.gm [data-role='heart'] { --rc: var(--c-heart); }
+.gm [data-role='danger'] { --rc: var(--danger); }
+.gm [data-role] { --c: var(--rc); }
+
+/* (« :where » ne pèse rien : la moindre classe d'un bouton passe devant, celles de la partie vocale comprises) */
+:where(.gm) button {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  outline: none;
+}
+.gm img {
+  display: block;
+  -webkit-user-drag: none;
+}
+.gm :is(h2, h3, p) {
+  margin: 0;
+}
+
+/* ---------- Le jeu derrière ---------- */
+.gm-shot,
+.gm-veil {
+  position: absolute;
+  inset: 0;
+}
+/* Sa dernière image, étirée sur tout l'écran : le jeu a l'air figé */
+.gm-shot {
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+}
+/* (fermeture, 2e temps : elle s'efface sur le vrai jeu, reparti dessous. Durée : UNFREEZE_MS, main/gameOverlay.ts) */
+.gm.is-unfreezing .gm-shot {
+  opacity: 0;
+  transition: opacity 0.18s linear;
+}
+.gm-veil {
+  opacity: 0;
+  transition: opacity 0.3s ease-in;
+  pointer-events: none;
+}
+.gm-veil.is-on {
+  opacity: 1;
+  transition: opacity 0.5s ease-out;
+  pointer-events: auto;
+}
+
+/* ---------- Un contenu qui en remplace un autre : l'ancien part d'abord (parts.tsx, Swap) ---------- */
+.gm-swap.is-in {
+  animation: gm-swap-in 0.34s ease-out backwards;
+}
+.gm-swap.is-out {
+  opacity: 0;
+  transition: opacity 0.1s ease-in;
+  pointer-events: none;
+}
+@keyframes gm-swap-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ---------- Ce qui défile s'efface au bord, du côté où il en reste (rien à défiler : pas d'animation, donc pas de fondu) ---------- */
+@property --edge-up {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+@property --edge-down {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+@keyframes gm-edges {
+  0% {
+    --edge-up: 0;
+    --edge-down: 1;
+  }
+  12% {
+    --edge-up: 1;
+  }
+  88% {
+    --edge-down: 1;
+  }
+  100% {
+    --edge-up: 1;
+    --edge-down: 0;
+  }
+}
+.gm-edges,
+.gm .party {
+  mask-image: linear-gradient(transparent, #000 calc(var(--edge-up) * 4.6cqh), #000 calc(100% - var(--edge-down) * 5.6cqh), transparent);
+  animation: gm-edges linear both;
+  animation-timeline: scroll(self);
+}
+
+/* ---------- Les petites pièces (parts.tsx) ---------- */
+.gm-svg {
+  display: block;
+  flex: none;
+  width: 1.2em;
+  height: 1.2em;
+}
+.gm-face {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  container-type: size;
+  color: var(--on-accent);
+  transition:
+    box-shadow 0.15s,
+    filter 0.3s,
+    opacity 0.3s;
+}
+.gm-face > b {
+  font-family: var(--font-title);
+  font-size: 44cqh;
+  font-weight: 550;
+  line-height: 1;
+}
+.gm-face.is-off {
+  filter: saturate(0.25);
+  opacity: 0.55;
+}
+.gm-face.is-speaking {
+  box-shadow:
+    0 0 0 0.09em var(--success),
+    0 0 0.5em color-mix(in srgb, var(--success) 70%, transparent);
+}
+.gm-ring {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.gm-ring-back {
+  stroke: color-mix(in srgb, var(--gm-text) 20%, transparent);
+}
+.gm-ring-fill {
+  stroke: var(--c);
+  transition:
+    stroke-dasharray 0.3s var(--glide),
+    opacity 0.1s;
+}
+/* Un trait qui se remplit : la musique qui avance, un téléchargement */
+.gm-line {
+  position: relative;
+  display: block;
+  flex: 1;
+  height: max(3px, 0.2em);
+  border-radius: 9em;
+  background: color-mix(in srgb, var(--gm-text) 22%, transparent);
+  overflow: hidden;
+}
+.gm-line > i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: inherit;
+  background: var(--c);
+}
+/* La jauge qu'on règle : le même trait, avec un rond qui n'apparaît que quand on la tient */
+.gm.gm.gm input.gm-range {
+  appearance: none;
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  height: 2.4em;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  outline: none;
+  background: none;
+  cursor: pointer;
+}
+.gm.gm.gm input.gm-range::-webkit-slider-runnable-track {
+  height: max(3px, 0.2em);
+  border-radius: 9em;
+  background: linear-gradient(
+    90deg,
+    var(--c) calc(var(--at) * 100%),
+    color-mix(in srgb, var(--gm-text) 22%, transparent) calc(var(--at) * 100%)
+  );
+}
+.gm.gm.gm input.gm-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 0.92em;
+  height: 0.92em;
+  margin-top: calc((max(3px, 0.2em) - 0.92em) / 2);
+  border: 0;
+  border-radius: 50%;
+  background: var(--gm-text);
+  box-shadow: none;
+  transform: scale(0);
+  transition: transform 0.24s var(--glide);
+}
+.gm.gm.gm input.gm-range:is(:hover, :focus, :active)::-webkit-slider-thumb,
+.gm.gm.gm .is-on input.gm-range::-webkit-slider-thumb {
+  transform: none;
+}
+.gm.gm.gm input.gm-range:disabled {
+  opacity: 0.4;
+}
+/* Un bouton rond avec une icône */
+.gm-tool {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.1em;
+  height: 2.1em;
+  border-radius: 50%;
+  color: color-mix(in srgb, var(--gm-text) 78%, transparent);
+  transition:
+    color 0.16s,
+    background-color 0.16s;
+}
+.gm-tool > .gm-svg {
+  width: 1.34em;
+  height: 1.34em;
+}
+.gm-tool.is-main {
+  width: 2.7em;
+  height: 2.7em;
+}
+.gm-tool.is-main > .gm-svg {
+  width: 2em;
+  height: 2em;
+}
+.gm-tool.is-lit {
+  color: var(--c);
+}
+.gm-tool:hover {
+  color: var(--gm-text);
+}
+.gm-transport {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.2em;
+}
+/* Cinq étoiles, remplies au prorata */
+.gm-stars {
+  display: flex;
+  gap: 0.12em;
+}
+.gm-star {
+  position: relative;
+  flex: none;
+  width: 1.2em;
+  height: 1.2em;
+  color: color-mix(in srgb, var(--gm-text) 24%, transparent);
+}
+.gm-star > .gm-svg,
+.gm-star > span > .gm-svg {
+  width: 1.2em;
+  height: 1.2em;
+}
+.gm-star > span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  overflow: hidden;
+  color: var(--c);
+  transition: width 0.2s;
+}
+/* Trois barres qui dansent : ce qui joue, dans une liste */
+.gm-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 12%;
+  width: 1em;
+  height: 0.86em;
+}
+.gm-bars > i {
+  flex: 1;
+  height: 100%;
+  border-radius: 1em;
+  background: currentColor;
+  transform-origin: 50% 100%;
+  animation: gm-bars 1.1s ease-in-out infinite alternate;
+}
+.gm-bars > i:nth-child(2) {
+  animation-duration: 0.74s;
+  animation-delay: -0.4s;
+}
+.gm-bars > i:nth-child(3) {
+  animation-duration: 0.92s;
+  animation-delay: -0.7s;
+}
+.gm-bars.is-still > i {
+  animation-play-state: paused;
+}
+@keyframes gm-bars {
+  0% {
+    transform: scaleY(0.24);
+  }
+  35% {
+    transform: scaleY(0.82);
+  }
+  60% {
+    transform: scaleY(0.42);
+  }
+  100% {
+    transform: scaleY(1);
+  }
+}
+/* Une image qui en remplace une autre : la nouvelle arrive par-dessus, jamais de trou */
+.gm-picture {
+  position: relative;
+  display: block;
+  overflow: hidden;
+}
+.gm-picture > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.gm-picture > .is-new {
+  animation: gm-swap-in 0.45s ease-out backwards;
+}
+.gm-cover {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+}
+.gm-cover-empty {
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--c) 22%, rgb(var(--glass-rgb)));
+  color: var(--c);
+}
+.gm-cover-empty > .gm-svg {
+  width: 44%;
+  height: 44%;
+}
+
+/* ---------- Les icônes vivantes (LiveIcon.tsx) : 1em = leur taille ---------- */
+.gm-al {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 1em;
+  height: 1em;
+}
+.gm-al > * {
+  grid-area: 1 / 1;
+}
+.gm-al > .gm-svg {
+  width: 0.56em;
+  height: 0.56em;
+}
+.gm-al > .gm-ring {
+  position: absolute;
+  inset: 4%;
+  width: 92%;
+  height: 92%;
+}
+.gm-al > :is(.gm-ring, .gm-al-clip) ~ .gm-svg {
+  width: 0.44em;
+  height: 0.44em;
+}
+.gm-al-img {
+  width: 1em;
+  height: 1em;
+  border-radius: 0.16em;
+}
+.gm-al-pile {
+  width: 0.74em;
+  height: 0.74em;
+  border-radius: 0.12em;
+  overflow: hidden;
+  box-shadow: 0 0 0 0.03em rgba(0, 0, 0, 0.35);
+  transform: translate(calc((var(--k) - 1) * 0.13em), calc((1 - var(--k)) * 0.13em));
+}
+.gm-al-faces {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  width: 1em;
+}
+.gm-al-faces .gm-face {
+  flex: none;
+  width: 0.62em;
+}
+.gm-al-faces .gm-face:only-child {
+  width: 0.8em;
+}
+.gm-al-faces .gm-face + .gm-face {
+  margin: 0.3em 0 0 -0.24em;
+}
+.gm-al-dot {
+  position: absolute;
+  right: -0.02em;
+  bottom: -0.02em;
+  display: grid;
+  place-items: center;
+  width: 0.36em;
+  height: 0.36em;
+  border-radius: 50%;
+  background: var(--danger);
+  color: var(--on-accent);
+  transform: scale(0);
+  transition: transform 0.24s var(--glide);
+}
+.gm-al-dot.is-on {
+  transform: none;
+}
+.gm-al-dot > .gm-svg {
+  width: 0.24em;
+  height: 0.24em;
+}
+.gm-al-number,
+.gm-al-count {
+  font: 500 0.32em var(--font-title);
+  letter-spacing: -0.04em;
+}
+.gm-al-count {
+  position: absolute;
+  top: 0.1em;
+  right: 0.1em;
+  font-size: 0.24em;
+  color: var(--c);
+}
+.gm-al-stars {
+  position: relative;
+  width: 0.8em;
+  height: 0.8em;
+  color: color-mix(in srgb, var(--gm-text) 26%, transparent);
+}
+.gm-al-stars .gm-svg {
+  width: 0.8em;
+  height: 0.8em;
+}
+.gm-al-stars > span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  overflow: hidden;
+  color: var(--c);
+  transition: width 0.2s;
+}
+.gm-al-clip {
+  position: absolute;
+  inset: 4%;
+}
+/* (l'anneau du clip : il se remplit le temps que le fichier s'écrive, puis se ferme) */
+.gm-al-clip.is-busy .gm-ring-fill {
+  transition: stroke-dasharray 2.4s cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+
+/* ---------- Le petit mot, en bas au milieu ---------- */
+.gm-notice {
+  position: absolute;
+  left: 50%;
+  bottom: 6.4cqh;
+  max-width: 70cqw;
+  opacity: 0;
+  transform: translate(-50%, 0.6em);
+  text-align: center;
+  text-shadow:
+    0 0.05em 0.2em rgba(0, 0, 0, 0.9),
+    0 0 1.4em rgba(0, 0, 0, 0.9);
+  transition:
+    opacity 0.2s,
+    transform 0.2s;
+  pointer-events: none;
+}
+.gm.is-open .gm-notice.is-on {
+  opacity: 1;
+  transform: translate(-50%, 0);
+  transition:
+    opacity 0.3s,
+    transform 0.5s var(--glide);
+}
+
+/* ---------- Les boutons de la manette, en bas à droite ---------- */
+/* (deux fois « .gm » : passe devant leur petite taille du hub, theme/da-classic.css) */
+.gm.gm .control-hints-corner {
+  right: 4cqh;
+  bottom: 3.2cqh;
+  gap: 1cqh 3cqh;
+  /* (--mp-end : où finit le lecteur de musique ouvert, player/Player.tsx. Elles passent à la ligne plutôt que sur lui) */
+  max-width: min(100cqh, calc(100cqw - var(--mp-end, 0cqh) - 8cqh));
+  font-size: 1.75cqh;
+  letter-spacing: 0;
+  opacity: 0;
+  animation: none;
+  transition: opacity 0.2s;
+}
+.gm.gm.is-open:not(.is-custom) .control-hints-corner {
+  opacity: 0.8;
+  transition: opacity 0.4s 0.3s;
+}
+.gm.gm .control-hints-corner .pad-glyph {
+  height: 2.5cqh;
+}
+.gm.gm .control-hint {
+  gap: 0.6cqh;
+}
+/* (le jeu reste visible dessous : un coin d'ombre pour qu'on puisse les lire) */
+.gm .control-hints-corner::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  right: -4cqh;
+  bottom: -3.2cqh;
+  width: calc(100% + 34cqh);
+  height: 22cqh;
+  background: radial-gradient(
+    100% 100% at 100% 100%,
+    rgb(var(--gm-night) / 0.9),
+    rgb(var(--gm-night) / 0.84) 34%,
+    rgb(var(--gm-night) / 0.5) 58%,
+    rgb(var(--gm-night) / 0.16) 80%,
+    transparent
+  );
+  pointer-events: none;
+}

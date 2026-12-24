@@ -98,7 +98,7 @@ export const IPC = {
 
   // Menu en jeu (appui long sur le bouton Guide / PS)
   overlayOpened: 'overlay:opened', // main → menu (le menu vient de s'ouvrir, avec les infos du jeu)
-  overlayClosing: 'overlay:closing', // main → menu (il se ferme : 'panel' = le panneau sort, puis 'photo' = la photo du jeu s'efface)
+  overlayClosing: 'overlay:closing', // main → menu (il se ferme : 'panel' = le panneau sort, 'photo' = la photo du jeu s'efface, 'hidden' = plus rien à l'écran)
   overlayAction: 'overlay:action',
   overlayOpenParty: 'overlay:open-party', // hub → main : ouvrir ce menu directement sur la partie vocale
 
@@ -139,6 +139,13 @@ export const IPC = {
   appleWebPlay: 'apple-web:play',
   appleWebSearch: 'apple-web:search', // recherche de musique du Lecteur (titres, albums, playlists)
   appleWebPlayItem: 'apple-web:play-item', // lance un résultat de la recherche
+  // Le lecteur du menu en jeu (main/appleMusicLists.ts)
+  appleWebShelves: 'apple-web:shelves', // les familles de playlists : les siennes, et celles qu'Apple propose
+  appleWebTracks: 'apple-web:tracks', // tous les morceaux d'une playlist, par centaines
+  appleWebPlayFrom: 'apple-web:play-from', // jouer une playlist à partir d'un morceau
+  appleWebHop: 'apple-web:hop', // aller droit à un morceau d'« Ensuite »
+  appleWebSeek: 'apple-web:seek',
+  appleWebLike: 'apple-web:like',
   mediaWatch: 'media:watch',
   mediaNowPlaying: 'media:now-playing', // main → interface
   // Spotify connecté par son API (main/spotify/)
@@ -228,6 +235,7 @@ export const IPC = {
 
   // Sauvegardes : les copies des sauvegardes de chaque jeu (main/saves/)
   savesAll: 'saves:all', // « Copier tous les jeux maintenant » (Paramètres › Sauvegardes)
+  savesOne: 'saves:one', // une copie des sauvegardes d'un seul jeu (menu en jeu)
   savesInfo: 'saves:info', // le dossier des copies, les jeux copiés, la liste de Ludusavi (Paramètres › Sauvegardes)
 
   getVersion: 'app:version'

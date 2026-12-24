@@ -38,6 +38,9 @@ export interface SavesAllResult {
   failed: number
 }
 
+/** Ce qu'a donné la copie d'un seul jeu (menu en jeu) : faite, rien de changé depuis la dernière, rien à copier, ratée. */
+export type SaveOneResult = 'made' | 'unchanged' | 'nothing' | 'failed'
+
 /** Un jeu qui a des copies (Paramètres › Sauvegardes › « Où sont rangées les copies »). */
 export interface SavesCopiedGame {
   /** Nom du jeu, tel qu'il était à sa dernière copie (même s'il n'est plus dans la bibliothèque). */

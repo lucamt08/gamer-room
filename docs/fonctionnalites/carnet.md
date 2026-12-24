@@ -270,8 +270,8 @@ Choix fait le 20/12/2026 : [décision 0047](../decisions/0047-carnet-public-sur-
 
 ## Pour aller plus loin
 
-- Idées : des **listes** à soi (« Mes jeux de pluie »), « Noter ce jeu » dans le menu en jeu à la fin d'une partie,
-  répondre à un avis, une année en résumé (« Ton année 2026 »).
+- Noter le jeu **sans quitter la partie** : « Ta note », dans [Le menu en jeu](./menu-en-jeu.md).
+- Idées : des **listes** à soi (« Mes jeux de pluie »), proposer de noter le jeu à la fin d'une partie, répondre à un avis, une année en résumé (« Ton année 2026 »).
 - Le choix du partage par les amis : [décision 0041](../decisions/0041-carnet-partage-par-les-amis.md) ; celui du
   carnet public : [décision 0047](../decisions/0047-carnet-public-sur-nostr.md).
 - Les clips, et pourquoi la vidéo ne part pas chez les amis : [Les clips](./clips.md),

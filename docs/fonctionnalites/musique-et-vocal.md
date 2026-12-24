@@ -15,9 +15,9 @@ Spotify Connect, PKCE, Lecteur audio, rechercher une musique, recherche, catalog
 [musicVolume.ts](../../src/main/musicVolume.ts) ·
 [webPlayers.ts](../../src/main/webPlayers.ts) ·
 [cdpPipe.ts](../../src/main/cdpPipe.ts) ·
-[appleMusicWeb.ts](../../src/main/appleMusicWeb.ts) ·
+[appleMusicWeb.ts](../../src/main/appleMusicWeb.ts) · [appleMusicLists.ts](../../src/main/appleMusicLists.ts) · [appleMusicPage.ts](../../src/main/appleMusicPage.ts) (le lecteur en jeu) ·
 [coverTint.ts](../../src/main/coverTint.ts) ·
-[spotify/](../../src/main/spotify/spotifyAccount.ts) ·
+[spotify/](../../src/main/spotify/spotifyAccount.ts) · [spotifyPlayer.ts](../../src/main/spotify/spotifyPlayer.ts) ·
 [spotify.ts](../../src/shared/spotify.ts) ·
 [audioDevices.ts](../../src/main/audioDevices.ts) ·
 [launcherEmbed.ts](../../src/main/launcherEmbed.ts) ·
@@ -30,6 +30,7 @@ Spotify Connect, PKCE, Lecteur audio, rechercher une musique, recherche, catalog
 [musicIcons.tsx](../../src/renderer/src/components/musicIcons.tsx) ·
 [useAppleWeb.ts](../../src/renderer/src/components/useAppleWeb.ts) ·
 [useSpotify.ts](../../src/renderer/src/components/useSpotify.ts) ·
+[useMusic.ts](../../src/renderer/src/gamemenu/data/useMusic.ts) (dans le menu en jeu) · [toWindows.ts](../../src/main/toWindows.ts) ·
 [AccountsSettings.tsx](../../src/renderer/src/components/AccountsSettings.tsx) ·
 [RadioBrowser.tsx](../../src/renderer/src/components/RadioBrowser.tsx) ·
 [YtMusicView.tsx](../../src/renderer/src/components/YtMusicView.tsx) ·
@@ -62,7 +63,8 @@ Gamer Room (et téléchargées depuis le Microsoft Store si elles manquent).
     floutée, derrière), titre, artiste, playlist, barre d'avancement avec un point, puis des boutons dessinés
     **aléatoire / précédent / lecture-pause / suivant**, le curseur Musique, puis les premières playlists (une
     pochette = la lancer). Pas de compte connecté : les boutons « Spotify » et « Apple Music » (sur le web) à la
-    place. À l'ouverture, la manette est déjà sur « Lecture / Pause » ;
+    place. À l'ouverture, la manette est déjà sur « Lecture / Pause ». Avec Apple Music, **précédent** revient d'abord au
+    début du morceau (après 4 s d'écoute), comme partout : l'appuyer deux fois va au morceau d'avant ;
   - **Playlists** : toutes les playlists, une ligne = la lancer, avec un petit lecteur en bas ;
   - **Sources** : radios, YouTube Music, Spotify et Apple Music sur le web, les applis du PC, Discord, et
     « Comptes connectés › » (Paramètres → Comptes).
@@ -91,6 +93,10 @@ Gamer Room (et téléchargées depuis le Microsoft Store si elles manquent).
   - Une boîte de dialogue de l'appli (ex. « Connectez-vous » d'Apple Music) s'affiche au milieu de sa fenêtre,
     par-dessus, sans changer le panneau.
 - B dans Radios ou YouTube Music revient à l'accueil de la fenêtre ; encore B la ferme.
+- **En jeu**, sans quitter la partie : **« Musique »** du [menu en jeu](./menu-en-jeu.md) (appui long sur le bouton Xbox /
+  PS) s'ouvre en un [lecteur](./lecteur-en-jeu.md), petit ou en plein écran : ce qui joue, ses playlists et celles
+  qu'Apple Music propose, tous leurs morceaux, la recherche. Il faut avoir connecté Apple Music ici, dans le hub, avant de
+  jouer ; sinon il montre seulement ce qui joue.
 - **Curseur Musique** (♫), dans cette fenêtre et dans la fenêtre **Son** : le volume de la musique, à part du
   volume général. La musique reste **au niveau du curseur**, dans le hub comme en jeu. Elle ne se baisse toute seule,
   en douceur, que quand la bande-annonce d'un jeu fait du son.
@@ -109,7 +115,9 @@ Gamer Room (et téléchargées depuis le Microsoft Store si elles manquent).
    Nouveautés), qui n'est **jamais détruite** en fermant : seulement retirée du hub, elle continue de jouer.
 7. **Une seule musique à la fois** : une radio met YouTube Music en pause ; YouTube Music arrête la radio.
 8. **Ce qui joue** (`nowPlaying.ts`) : l'info de Windows (la petite fenêtre au-dessus du volume), lue par un
-   PowerShell chaque seconde, **seulement pendant que la fenêtre est ouverte**.
+   PowerShell chaque seconde, **seulement pendant qu'on la regarde** : dans le hub ou dans le menu en jeu. Les deux sont
+   des fenêtres différentes et peuvent la demander en même temps : `sharedWatch` (`toWindows.ts`) lit tant qu'une des
+   deux en a besoin, et répond aux deux.
 9. **Volume de la musique** (`musicVolume.ts`) : cible = curseur Musique × baisse (100 % partout, 12 % pendant une
    bande-annonce qui fait du son, signalée par la fiche du jeu). Le volume glisse vers sa cible : 0,7 s pour descendre, 1,8 s pour remonter. Il est donné
    à la radio et à YouTube Music (volume de leur lecteur), et aux applis de musique par le **Mélangeur de volume**
@@ -140,6 +148,8 @@ Gamer Room (et téléchargées depuis le Microsoft Store si elles manquent).
       (lettres, chiffres, point, tiret) avant d'entrer dans la page.
     - **Ce qui joue** a son numéro (`itemId`) : les barres animées vont sur le BON titre, même quand plusieurs
       résultats ont le même nom (trois « Energy » s'allumaient ensemble).
+    - **Pour le lecteur en jeu** (`appleMusicLists.ts`, `appleMusicPage.ts`) : les playlists par famille, tous les morceaux,
+      jouer à partir d'un morceau, avancer dedans, le cœur. Voir [Le lecteur de musique en jeu](./lecteur-en-jeu.md).
     - **Démarrage en arrière-plan** (`startAppleWeb`, `startWebPlayerHidden`, `webPlayers.ts`) : le hub passe
       « toujours au-dessus », le navigateur démarre derrière lui, puis `keepBehindHub` le renvoie derrière s'il
       prend la main (toutes les 0,1 s, 20 s au plus, ou 6 s après sa fenêtre vue). Gamer Room attend ensuite de
@@ -217,6 +227,6 @@ Gamer Room (et téléchargées depuis le Microsoft Store si elles manquent).
   [décision 0037](../decisions/0037-musique-sur-le-web-dans-un-navigateur-a-part.md).
 - Apple Music en arrière-plan et la recherche par MusicKit :
   [décision 0040](../decisions/0040-apple-music-en-arriere-plan-et-recherche.md).
-- À faire : les playlists de Spotify sur le web, la musique dans le menu en jeu (appui long sur le bouton Xbox /
-  PS), le défilement de YouTube Music à la manette, les radios HLS (avec hls.js, déjà utilisé pour les
+- La musique pendant une partie : [Le lecteur de musique en jeu](./lecteur-en-jeu.md).
+- À faire : les playlists de Spotify sur le web, le défilement de YouTube Music à la manette, les radios HLS (avec hls.js, déjà utilisé pour les
   bandes-annonces).

@@ -14,6 +14,7 @@ import { fixLauncherNamesAtStartup } from './launchLearning'
 import { fillMissingCovers } from './coverCatchUp'
 import type { Game } from '@shared/types'
 import { createHub, onHubClosed, sendToHub, showHub } from './hub'
+import { sendToHubAndMenu } from './toWindows'
 import { openHubFullscreen, startHubZoom } from './hubZoom'
 import { createCurtain, sendToCurtain } from './curtain'
 import { applyBackgroundMode, isBackgroundMode, refreshTray, startedHidden } from './background'
@@ -123,7 +124,7 @@ app.whenReady().then(async () => {
   startSteamInstallWatcher(
     (game) => sendToHub(IPC.gameUpdated, game),
     (progress) => {
-      sendToHub(IPC.steamInstallProgress, progress)
+      sendToHubAndMenu(IPC.steamInstallProgress, progress)
       sendToCurtain(IPC.steamInstallProgress, progress) // (% de la mise à jour sur l'écran de chargement)
       noteInstallProgress(progress) // (téléchargement lancé : le panneau du launcher se ferme, voir launcherEmbed.ts)
     }
