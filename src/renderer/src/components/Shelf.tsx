@@ -22,6 +22,7 @@ import {
 } from '../input/useMomentum'
 import { FOCUS_SCALE, ShelfScene } from '../shelf3d/ShelfScene'
 import { isFreePlace, TODAY_PLACEMENT, type Placement } from '../shelf3d/carouselLayout'
+import { foldToPile } from '../shelf3d/pile'
 import { registerStageRect } from '../shelf3d/stageRect'
 import { handoffShelf } from '../shelf3d/handoffMeasure'
 import { registerHandoffShelf } from './coverHandoff'
@@ -74,7 +75,8 @@ interface Props {
   onGridColumns: (columns: number) => void
   /** Change à la sortie de l'écran de lancement (LaunchIntro.tsx) : les cartes rejouent leur apparition. */
   entrance?: number
-  /** On est descendu dans les étages du hub (floors/) : le carrousel est remonté en petit (ShelfScene.setDimmed). */
+  /** On est descendu dans le menu sous le carrousel (floors/) : il est replié en une petite pile de jaquettes, en haut à
+   *  gauche (ShelfScene.setDimmed, shelf3d/pile.ts). */
   dimmed?: boolean
   /** Avant-lancement (A sur le carrousel) : la carte du jeu se décale à gauche, les autres s'écartent (ShelfScene.setStaged). */
   staged?: boolean
@@ -142,6 +144,12 @@ const Shelf = forwardRef<HTMLDivElement, Props>(function Shelf(
   const placementRef = useRef(placement)
   placementRef.current = placement
   const resizeRef = useRef<() => void>(() => {})
+  /** Dit à la zone de l'étagère où et de combien se replier (pile.ts), d'après la place du carrousel. */
+  const placePile = (): void => {
+    const shelf = stage.current?.closest<HTMLElement>('.shelf-scroll')
+    const card = scene.current?.restCard()
+    if (shelf && canvas.current && card) foldToPile(shelf, canvas.current, card)
+  }
 
   // Création de la scène 3D, et mise à la bonne taille quand la fenêtre change
   useEffect(() => {
@@ -178,6 +186,7 @@ const Shelf = forwardRef<HTMLDivElement, Props>(function Shelf(
         shelf.setSize(stage.current!.clientWidth, height, stageHeight, boxWidth, TOP_ROOM)
       }
       columnsChanged.current(shelf.gridColumns)
+      placePile()
     }
     resizeRef.current = resize
     resize()
@@ -242,8 +251,10 @@ const Shelf = forwardRef<HTMLDivElement, Props>(function Shelf(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [launching, empty])
 
-  // Étages du hub : les cartes se replient derrière celle du jeu choisi (ShelfScene.setDimmed)
-  useEffect(() => {
+  // Menu sous le carrousel : les cartes se rangent en pile derrière celle du jeu choisi (ShelfScene.setDimmed). (Avant le
+  // dessin de l'écran : la zone de l'étagère part à cette même image, floors.css.)
+  useLayoutEffect(() => {
+    if (dimmed) placePile()
     scene.current?.setDimmed(dimmed)
   }, [dimmed, empty])
 

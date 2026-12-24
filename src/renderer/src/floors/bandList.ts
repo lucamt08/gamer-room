@@ -1,6 +1,6 @@
 // Le BANDEAU du hub (DA principale) : en haut à droite de l'écran, « toi et l'appli ». Le hub est une croix :
 //  - au milieu, le carrousel des jeux (gauche / droite) ;
-//  - en bas, les ÉTAGES (floorList.ts) : ce qu'il y a à voir et à jouer ;
+//  - en bas, le MENU (HubFloors.tsx) : ce qu'il y a à voir et à jouer ;
 //  - en haut, ce BANDEAU : Rechercher, Amis, Son, Paramètres, Plein écran.
 // Un coup de stick vers le haut depuis le carrousel et le bandeau s'allume : gauche / droite passent d'une case à
 // l'autre, et la case choisie DÉROULE SON TIROIR dessous tout de suite, sans rien valider (ses amis en ligne, ses
@@ -17,7 +17,7 @@ import { useLanguage } from '../i18n/language'
 import type { TileIconName } from '../home/TileIcon'
 import { freshFriendEntries, type Section } from '../home/sections'
 import { useCarnet } from '../carnet/useCarnet'
-import type { FloorActions, FloorTile } from './floorList'
+import type { FloorActions, FloorTile } from './floorTypes'
 
 /** Une case du bandeau. */
 export interface BandEntry {
@@ -31,12 +31,6 @@ export interface BandEntry {
   /** Texte du tiroir quand il est vide (liste des sorties du son en cours de lecture…). */
   emptyText?: string
   run?: () => void
-}
-
-/** Ce que le bandeau sait faire en plus des tuiles des étages. */
-export interface BandActions extends FloorActions {
-  /** Fait sortir le son par cet appareil (casque, enceintes…). */
-  setAudioOutput: (device: AudioDevice) => Promise<void>
 }
 
 /** Nombre d'amis en ligne montrés dans le tiroir « Amis » (les autres : dans la partie vocale). */
@@ -54,7 +48,7 @@ export function useHubBand(
   sections: Section[],
   friends: Friend[],
   invited: boolean,
-  actions: MutableRefObject<BandActions>
+  actions: MutableRefObject<FloorActions>
 ): BandEntry[] {
   const [outputs, setOutputs] = useState<AudioDevice[] | null>(null)
   const [volume, setVolume] = useState<AudioVolume | null>(null)

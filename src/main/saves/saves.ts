@@ -7,7 +7,7 @@
 // arrière et les joueurs, qui remettaient d'autres fichiers à la place, ont été retirés : trop risqué pour les parties.)
 
 import type { Game } from '@shared/types'
-import { SAVE_MAX_BYTES, type SavesAllResult, type SavesInfo } from '@shared/saves'
+import { SAVE_MAX_BYTES, type GameSaves, type SaveOneResult, type SavesAllResult, type SavesInfo } from '@shared/saves'
 import { totalPlaytimeSeconds } from '@shared/playtime'
 import { getGame, getGames } from '../library'
 import { getSettings } from '../settings'
@@ -104,7 +104,32 @@ export async function makeAllPoints(): Promise<SavesAllResult> {
   return result
 }
 
+/** « Copier la sauvegarde » du menu en jeu : ce jeu-là, tout de suite (seulement si quelque chose a changé). */
+export function makeOnePoint(gameId: string): Promise<SaveOneResult> {
+  return queued(gameId, async () => {
+    const game = getGame(gameId)
+    if (!game) return 'nothing'
+    try {
+      return await copyIfChanged(game, 'manual')
+    } catch (error) {
+      console.error(`[sauvegardes] Copie de "${game.name}" impossible`, error)
+      return 'failed'
+    }
+  })
+}
+
 // ─────────────────────────── Lire ───────────────────────────
+
+/** Le menu sous le carrousel : les copies d'un jeu (les plus récentes d'abord), et si on sait en faire une (ses sauvegardes
+ *  sont trouvées). « Faire une copie maintenant », c'est makeOnePoint. */
+export async function gameSaves(gameId: string): Promise<GameSaves> {
+  const game = getGame(gameId)
+  if (!game) return { points: [], canCopy: false }
+  const points = (await readPoints(game).catch(() => [])).map((point) => point.info)
+  points.sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+  const files = await filesOf(game).catch(() => [])
+  return { points, canCopy: files.length > 0 && !tooBig(files) }
+}
 
 /** Ce que montre Paramètres › Sauvegardes. */
 export async function savesInfo(): Promise<SavesInfo> {

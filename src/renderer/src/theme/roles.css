@@ -67,7 +67,8 @@ html.da-pop.bg-light .pop {
 .party-pill.primary:focus,
 .update-banner,
 .loading-bar-fill,
-.da-loading-bar-fill {
+.da-loading-bar-fill,
+.floor-role-act {
   --accent: var(--c-act);
   --accent-rgb: var(--c-act-rgb);
   --accent-2: var(--c-act-2);
@@ -116,7 +117,8 @@ input:is([type='range'], [type='checkbox']):not(.media-tinted *),
 .shop-best-label,
 .shop-offer-tag,
 .shop-offer-best:not(:hover, :focus-visible, :focus),
-.shop-offer-best .shop-offer-amount {
+.shop-offer-best .shop-offer-amount,
+.floor-role-price {
   --accent: var(--c-price);
   --accent-rgb: var(--c-price-rgb);
   --accent-2: var(--c-price-2);
@@ -135,7 +137,7 @@ input:is([type='range'], [type='checkbox']):not(.media-tinted *),
 .gd-reviews,
 .radio-fav-on,
 .page-tab-dot,
-.floor-badge {
+.floor-role-note {
   --accent: var(--c-note);
   --accent-rgb: var(--c-note-rgb);
   --accent-2: var(--c-note-2);
@@ -177,7 +179,8 @@ input:is([type='range'], [type='checkbox']):not(.media-tinted *),
 .fr-profile-avatar,
 .fr-profile-badge,
 .fr-ready-avatar,
-.account-avatar-icon {
+.account-avatar-icon,
+.floor-role-social {
   --accent: var(--c-social);
   --accent-rgb: var(--c-social-rgb);
   --accent-2: var(--c-social-2);
@@ -189,13 +192,9 @@ input:is([type='range'], [type='checkbox']):not(.media-tinted *),
 .band-badge {
   --accent-2: var(--c-social);
 }
-.floor-badge {
-  --accent-2: var(--c-note);
-}
 
 /* ---------- Texte et dessins posés SUR une couleur ---------- */
 .band-badge,
-.floor-badge,
 .cover-card-state,
 .cinema-thumb-state,
 html:not(.bg-color, .bg-gradient) .pop-tile-state,
