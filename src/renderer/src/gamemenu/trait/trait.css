@@ -1,0 +1,534 @@
+/* ==========================================================================
+   « UN SEUL TRAIT » : le menu en jeu le plus épuré (Trait.tsx). Pas de panneau, pas de boîte : des mots, et un trait de
+   lumière qui sert à tout. Rien ne grossit jamais ; ce qu'on choisit s'éclaire.
+   Ce qui bouge (les mots, la longueur du trait, les choses posées dessus) est écrit à chaque image par le code : pas ici.
+   Mesures : 1cqh = 1 % de la hauteur de l'écran. Le trait est à 54cqh du haut (LINE_Y, Trait.tsx).
+   ========================================================================== */
+.gm-veil-trait {
+  background: linear-gradient(90deg, rgb(var(--gm-night) / 0.88), rgb(var(--gm-night) / 0.72) 40%, rgb(var(--gm-night) / 0.62));
+}
+/* Le jeu, tout flou, dans une large bande au milieu : les mots restent lisibles sur n'importe quelle image */
+.tr-soft {
+  position: absolute;
+  inset: 0;
+  background: var(--gm-photo, none) center / cover;
+  mask-image: linear-gradient(transparent, #000 24%, #000 80%, transparent);
+  opacity: 0;
+  transition: opacity 0.2s;
+  pointer-events: none;
+}
+.gm.is-open > .tr-soft {
+  opacity: 0.5;
+  transition: opacity 0.5s;
+}
+.gm-line-menu {
+  position: absolute;
+  inset: 0;
+  text-shadow: var(--gm-shadow);
+  /* (un clic à côté des mots ferme le menu : il traverse jusqu'au voile) */
+  pointer-events: none;
+}
+.gm.is-open .gm-line-menu :is(button, .tr-page, .tr-ground, .tr-hit.is-able, .tr-notches i, .tr-stars .gm-star) {
+  pointer-events: auto;
+}
+.tr-clock {
+  position: absolute;
+  top: 6cqh;
+  right: 10cqh;
+  font: 400 2.6cqh var(--font-title);
+  letter-spacing: -0.02em;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.gm.is-open .tr-clock {
+  opacity: 0.9;
+  transition: opacity 0.5s 0.2s;
+}
+
+/* ---------- Les mots ---------- */
+.tr-word {
+  position: absolute;
+  top: 0;
+  left: 10cqh;
+  font: 300 5cqh / 7cqh var(--font-title);
+  letter-spacing: -0.035em;
+  white-space: nowrap;
+  text-shadow: 0 0.3cqh 2.4cqh rgba(0, 0, 0, 0.6);
+  will-change: transform;
+}
+.tr-word:hover:not(.is-on) {
+  opacity: 0.74 !important;
+}
+
+/* ---------- Le trait ---------- */
+.tr-lit,
+.tr-faint {
+  position: absolute;
+  top: 54cqh;
+  left: 10cqh;
+  border-radius: 9cqh;
+}
+.tr-lit {
+  height: 0.5cqh;
+  margin-top: -0.25cqh;
+  background: var(--c);
+  box-shadow: 0 0 1.5cqh color-mix(in srgb, var(--c) 62%, transparent);
+  transition:
+    background-color 0.3s,
+    box-shadow 0.3s;
+}
+.tr-faint {
+  height: 0.22cqh;
+  margin-top: -0.11cqh;
+  background: color-mix(in srgb, var(--text) 26%, transparent);
+  transform-origin: 0 50%;
+}
+.tr-wave {
+  position: absolute;
+  top: 34cqh;
+  left: var(--left);
+  width: calc(var(--length));
+  height: 26cqh;
+  overflow: visible;
+}
+.tr-wave path {
+  fill: none;
+  stroke: var(--c);
+  stroke-width: 0.5cqh;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 0.8cqh color-mix(in srgb, var(--c) 60%, transparent));
+}
+/* (à la souris, on attrape le trait un peu au-dessus et en dessous) */
+.tr-hit {
+  position: absolute;
+  z-index: 2;
+  top: 51.8cqh;
+  left: var(--left);
+  width: var(--length);
+  height: 4.4cqh;
+  touch-action: none;
+}
+.tr-hit.is-able {
+  cursor: pointer;
+}
+
+/* ---------- Ce que montre la chose choisie : sur le trait, et dessous ---------- */
+.tr-right {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--left);
+  width: var(--length);
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.gm.is-open .tr-right {
+  opacity: 1;
+  transition: opacity 0.34s 0.2s;
+}
+.tr-right > .gm-swap,
+.tr-line {
+  position: absolute;
+  inset: 0;
+}
+.tr-ground {
+  position: absolute;
+  inset: 24cqh 0 22cqh -3cqh;
+}
+.tr-right > .gm-swap.is-in {
+  animation-delay: 0.06s;
+}
+.tr-over,
+.tr-under {
+  position: absolute;
+  left: 0;
+  right: 0;
+}
+.tr-over {
+  bottom: 46cqh;
+  height: 0;
+}
+.tr-under {
+  top: 55.6cqh;
+}
+/* Ça sort du trait : vers le haut pour ce qui est posé dessus, vers le bas pour ce qui est écrit dessous */
+.tr-right > .gm-swap.is-in .tr-over {
+  animation: tr-over-in 0.6s 0.06s var(--glide) backwards;
+}
+.tr-right > .gm-swap.is-in .tr-under {
+  animation: tr-under-in 0.6s 0.06s var(--glide) backwards;
+}
+@keyframes tr-over-in {
+  from {
+    transform: translateY(1.6cqh);
+  }
+}
+@keyframes tr-under-in {
+  from {
+    transform: translateY(-1cqh);
+  }
+}
+
+/* Une légende sous le trait */
+.tr-cap {
+  position: absolute;
+  top: 1.2cqh;
+  left: 0;
+  display: grid;
+  gap: 0.35cqh;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.tr-cap.is-on {
+  opacity: 1;
+  transition: opacity 0.3s 0.08s;
+}
+.tr-cap > b {
+  font: 400 2.6cqh / 1.3 var(--font-title);
+  letter-spacing: -0.03em;
+}
+.tr-cap > span {
+  font-size: 2.05cqh;
+  opacity: 0.72;
+}
+/* Un grand nom, une phrase */
+.tr-big,
+.tr-say {
+  position: absolute;
+  left: 0;
+  bottom: 2.4cqh;
+  width: 100%;
+  text-wrap: balance;
+}
+.tr-big {
+  font: 500 7.4cqh / 1.06 var(--font-title);
+  letter-spacing: -0.045em;
+}
+.tr-say {
+  max-width: 28em;
+  font-size: 2.7cqh;
+  line-height: 1.45;
+  opacity: 0.9;
+}
+
+/* ---------- La musique, le clip : une image posée sur le trait, son nom à côté ---------- */
+.tr-cover {
+  position: absolute;
+  left: 0;
+  bottom: 0.5cqh;
+  width: 31cqh;
+  height: 31cqh;
+}
+.tr-cover > .gm-cover {
+  height: 100%;
+  border-radius: 0.9cqh;
+  box-shadow: 0 1cqh 4cqh rgba(0, 0, 0, 0.5);
+}
+.tr-film {
+  position: absolute;
+  left: 0;
+  bottom: 0.5cqh;
+  width: 44cqh;
+  aspect-ratio: 16 / 9;
+  border-radius: 0.9cqh;
+  overflow: hidden;
+  box-shadow: 0 1cqh 4cqh rgba(0, 0, 0, 0.5);
+  transition: opacity 0.3s;
+}
+.tr-film > .gm-picture {
+  height: 100%;
+}
+.tr-film.is-off {
+  opacity: 0.4;
+}
+.tr-title {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 2.6cqh;
+}
+.tr-title.is-beside {
+  left: 35cqh;
+}
+.tr-title.is-film {
+  left: 48cqh;
+}
+.tr-title > h2 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  /* (les lettres qui descendent ne sont pas coupées par la dernière ligne) */
+  padding-bottom: 0.12em;
+  font: 500 5.2cqh / 1.12 var(--font-title);
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+}
+.tr-title.is-film > h2 {
+  font-size: 4.2cqh;
+}
+.tr-title > p {
+  max-width: 24em;
+  margin-top: 0.8cqh;
+  font-size: 2.35cqh;
+  line-height: 1.4;
+  opacity: 0.82;
+  text-wrap: pretty;
+}
+/* Ce qu'il y a à chaque bout du trait */
+.tr-ends {
+  display: flex;
+  justify-content: space-between;
+  min-height: 1.5em;
+  font-size: 1.8cqh;
+  opacity: 0.72;
+  font-variant-numeric: tabular-nums;
+}
+.tr-tools {
+  display: flex;
+  margin: 1.2cqh 0 0 -1.4cqh;
+  font-size: 2.5cqh;
+}
+.tr-tools.is-alone {
+  margin-top: 0;
+}
+
+/* ---------- Des choses posées sur le trait ---------- */
+/* Une longue rangée se fond avant d'arriver aux mots, et au bord de l'écran. (`overflow: clip` : ce qui est passé derrière
+   les mots ne se clique plus.) */
+.tr-over.tr-window {
+  left: -5cqh;
+  right: -10cqh;
+  bottom: 40cqh;
+  height: 40cqh;
+  overflow: clip;
+  mask-image: linear-gradient(90deg, transparent, #000 5cqh, #000 calc(100% - 10cqh), transparent);
+}
+.tr-shelf {
+  position: absolute;
+  left: 5cqh;
+  bottom: 6cqh;
+}
+.tr-thing {
+  position: absolute;
+  bottom: 0.5cqh;
+  opacity: 0.5;
+  transition: opacity 0.2s;
+}
+.tr-thing.is-on {
+  opacity: 1;
+}
+.tr-thing.is-cover > .gm-cover {
+  border-radius: 0.7cqh;
+  box-shadow: 0 1cqh 3cqh rgba(0, 0, 0, 0.45);
+}
+.tr-thing.is-face {
+  padding-bottom: 1.6cqh;
+}
+.tr-round {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--text) 12%, transparent);
+  transition:
+    background-color 0.2s,
+    color 0.2s;
+}
+.tr-round > .gm-svg {
+  width: 40%;
+  height: 40%;
+}
+.tr-thing.is-lit > .tr-round {
+  background: var(--c);
+  color: var(--on-accent);
+}
+.tr-thing.is-icon {
+  display: grid;
+  place-items: center;
+  height: 14cqh;
+}
+.tr-thing.is-icon > .gm-svg {
+  width: 9.4cqh;
+  height: 9.4cqh;
+  stroke-width: 1.1;
+  filter: drop-shadow(0 0.4cqh 1cqh rgba(0, 0, 0, 0.6));
+}
+.tr-thing.is-icon.is-lit {
+  color: var(--c);
+  opacity: 0.8;
+}
+.tr-thing.is-icon.is-lit.is-on {
+  opacity: 1;
+}
+
+/* ---------- Une valeur au bout du trait ---------- */
+.tr-rider {
+  position: absolute;
+  left: 0;
+  bottom: 1.4cqh;
+  font: 300 13cqh / 1 var(--font-title);
+  letter-spacing: -0.06em;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.tr-rider > small {
+  font-size: 0.34em;
+  letter-spacing: 0;
+  opacity: 0.7;
+}
+.tr-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 4.4cqh;
+  padding-top: 0.6cqh;
+}
+.tr-choice {
+  padding: 0.5cqh 0;
+  font-size: 2.6cqh;
+  white-space: nowrap;
+  color: color-mix(in srgb, var(--text) 52%, transparent);
+  transition: color 0.2s;
+}
+.tr-choice:hover {
+  color: color-mix(in srgb, var(--text) 82%, transparent);
+}
+.tr-choice.is-lit {
+  color: var(--text);
+}
+/* Ce qui s'installe */
+.tr-jacket {
+  position: absolute;
+  left: 0;
+  bottom: 0.5cqh;
+  width: 17cqh;
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  border-radius: 0.7cqh;
+  box-shadow: 0 1cqh 3cqh rgba(0, 0, 0, 0.45);
+}
+
+/* ---------- Les succès : un cran chacun ---------- */
+.tr-goal {
+  position: absolute;
+  left: 0;
+  bottom: 9cqh;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding-bottom: 0.12em;
+  font: 500 4.6cqh / 1.1 var(--font-title);
+  letter-spacing: -0.04em;
+}
+.tr-notches {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: flex-end;
+  height: 9cqh;
+}
+.tr-notches > i {
+  position: relative;
+  flex: 1;
+  height: 100%;
+}
+.tr-notches > i::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 0.2cqh;
+  width: max(2px, 0.3cqh);
+  height: 1.6cqh;
+  margin-left: -0.15cqh;
+  border-radius: 1cqh;
+  background: color-mix(in srgb, var(--text) 32%, transparent);
+  transition:
+    height 0.4s var(--glide),
+    background-color 0.2s;
+}
+.tr-notches > .is-have::before {
+  height: 4cqh;
+  background: var(--c);
+}
+.tr-notches > .is-near {
+  cursor: pointer;
+}
+.tr-notches > .is-near::before {
+  height: 2.6cqh;
+  background: color-mix(in srgb, var(--text) 62%, transparent);
+}
+.tr-notches > .is-near:hover::before {
+  height: 4cqh;
+}
+.tr-notches > .is-on::before {
+  height: 7cqh;
+  background: var(--text);
+}
+
+/* ---------- La note : cinq grandes étoiles (78cqh en tout, STARS dans lines.tsx) ---------- */
+.tr-stars {
+  position: absolute;
+  left: 0;
+  bottom: 1.4cqh;
+}
+.tr-stars > .gm-stars {
+  gap: 2cqh;
+}
+.tr-stars .gm-star {
+  width: 13.6cqh;
+  height: 13.6cqh;
+  cursor: pointer;
+}
+.tr-stars .gm-star .gm-svg {
+  width: 13.6cqh;
+  height: 13.6cqh;
+}
+
+/* ---------- La page de la partie vocale (party.css) ---------- */
+.tr-page {
+  position: absolute;
+  top: 13cqh;
+  left: 0;
+  width: min(62cqh, 100%);
+  height: 76cqh;
+  text-shadow: none;
+}
+
+/* « Personnaliser », à la souris et au clavier */
+.tr-custom {
+  position: absolute;
+  right: 10cqh;
+  bottom: 5cqh;
+  display: flex;
+  align-items: center;
+  gap: 1.1cqh;
+  font-size: 2.1cqh;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.tr-custom > .gm-svg {
+  width: 2.4cqh;
+  height: 2.4cqh;
+}
+.gm.is-open:not(.is-custom) .tr-custom {
+  opacity: 0.66;
+  transition: opacity 0.5s 0.2s;
+}
+.gm.is-open:not(.is-custom) .tr-custom:hover {
+  opacity: 1;
+  transition: opacity 0.16s;
+}
+
+/* On vient de changer de menu, dans « Personnaliser » : celui-ci est tout neuf dans la page, il arrive en fondu lui aussi.
+   (À la fin du fichier : sinon les règles du dessus passeraient devant.) */
+@starting-style {
+  .gm.is-open :is(.tr-soft, .tr-clock, .tr-right) {
+    opacity: 0;
+  }
+}

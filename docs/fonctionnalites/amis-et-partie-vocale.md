@@ -22,7 +22,8 @@ relais, WebRTC, STUN, clé publique, clé secrète, npub, chiffrement, NIP-44, p
 [useSocialState.ts](../../src/renderer/src/social/useSocialState.ts) ·
 [PartyToast.tsx](../../src/renderer/src/components/PartyToast.tsx) ·
 [VoiceBadge.tsx](../../src/renderer/src/components/VoiceBadge.tsx) ·
-[GameOverlay.tsx](../../src/renderer/src/components/GameOverlay.tsx) ·
+[OverlayPanel.tsx](../../src/renderer/src/components/OverlayPanel.tsx) (le menu en jeu des DA de test) ·
+[party.css](../../src/renderer/src/gamemenu/party.css) (la page dans le menu de la DA principale) ·
 [gameOverlay.ts](../../src/main/gameOverlay.ts) ·
 [floorList.ts](../../src/renderer/src/floors/floorList.ts) ·
 [TopBar.tsx](../../src/renderer/src/components/TopBar.tsx) ·
@@ -47,6 +48,10 @@ et on se parle dans une **partie vocale** jusqu'à 6, façon console. Tout ça *
   « Partie vocale » puis les amis en ligne (4 au plus, puis « N autres en ligne »), et un point de couleur s'allume sur
   la case quand un ami est en ligne ou qu'on est invité. Chaque ligne ouvre ce même menu, directement sur la page.
 - Si une invitation attend, l'appui long ouvre **directement** la page, pour répondre tout de suite.
+- Dans la DA principale, le joueur range son [menu en jeu](./menu-en-jeu.md) comme il veut : il peut aussi y mettre
+  **Amis** à part. Pendant une partie vocale, « Partie vocale » est toujours là, même retirée : X y coupe le micro sans
+  rien ouvrir. Avec **« Un seul trait »**, l'essentiel est posé sur le trait (son micro, ceux de la partie, les amis en
+  ligne à inviter ou à rejoindre), qui ondule sous ceux qui parlent ; le reste ouvre la page décrite ici.
 
 ### La page « Partie vocale »
 
@@ -124,7 +129,8 @@ et on se parle dans une **partie vocale** jusqu'à 6, façon console. Tout ça *
    ouvert, sinon le hub s'il est à l'écran, sinon la **notification** (`partyToast.ts`, page `#toast`) : une petite
    fenêtre transparente, « toujours au-dessus », qui **ne peut pas recevoir le clavier** (le jeu garde la main),
    créée quand il y a quelque chose à dire et détruite après.
-8. **Le menu sur le côté** (`gameOverlay.ts`, `GameOverlay.tsx`) accueille la page (`PartyPanel.tsx`). Ouvert
+8. **Le menu sur le côté** (`gameOverlay.ts` ; `gamemenu/` dans la DA principale, `OverlayPanel.tsx` dans les DA de
+   test) accueille la page (`PartyPanel.tsx`), la même partout : seule son allure change (`party.css`). Ouvert
    alors que le hub est à l'écran, c'est le « menu du hub » : il ne fige aucun jeu et rend la main au hub.
 
 ## Pièges et choses à savoir

@@ -2,8 +2,9 @@
 //  - Elle est posée en classes sur <html> : « da-pop », « bg-light »… Tous les styles d'une DA sont écrits sous sa
 //    classe (cinema/cinema.css, pop/pop.css, theme/da-windows.css, theme/da-surfaces.css, theme/da-curtain.css,
 //    theme/da-classic.css pour la DA principale).
-//  - La DA principale a aussi deux « versions au choix » (Paramètres → Apparence) : la forme des fenêtres et
-//    l'allure du menu en jeu. Elles sont posées pareil, en classes « dav-… » (« dav-win-side », « dav-ov-rail »…).
+//  - La DA principale a aussi une « version au choix » (Paramètres → Apparence) : la forme des fenêtres. Elle est posée
+//    pareil, en classe « dav-… » (« dav-win-side »…). (Le menu en jeu a aussi deux versions, mais ce sont deux menus
+//    différents, pas deux habillages : gamemenu/GameMenu.tsx.)
 //  - Elle est retenue dans le localStorage, comme les couleurs (theme.ts) : au démarrage elle est appliquée tout de
 //    suite, sans attendre settings.json.
 //  - Le RIDEAU (CurtainApp.tsx) est une autre fenêtre de la même appli, qui ne se recharge jamais : il est prévenu
@@ -23,11 +24,9 @@ export interface Look {
   background: string
   /** DA principale : la forme des fenêtres ('side' = volet à droite, 'full' = plein écran). Absent pour les autres. */
   windowForm?: Settings['classicWindowForm']
-  /** DA principale : le menu en jeu ('words' = grands mots, 'rail' = rail d'icônes). Absent pour les autres. */
-  overlayLayout?: Settings['classicOverlayLayout']
 }
 
-const DEFAULT_LOOK: Look = { style: 'classic', background: DEFAULT_CLASSIC_BACKGROUND, windowForm: 'side', overlayLayout: 'words' }
+const DEFAULT_LOOK: Look = { style: 'classic', background: DEFAULT_CLASSIC_BACKGROUND, windowForm: 'side' }
 
 /** L'allure que donnent ces réglages. */
 export function lookOf(
@@ -36,7 +35,6 @@ export function lookOf(
     | 'homeStyle'
     | 'classicBackground'
     | 'classicWindowForm'
-    | 'classicOverlayLayout'
     | 'consoleBackground'
     | 'cinemaBackground'
     | 'popBackground'
@@ -53,8 +51,7 @@ export function lookOf(
       return {
         style: 'classic',
         background: settings.classicBackground,
-        windowForm: settings.classicWindowForm ?? 'side',
-        overlayLayout: settings.classicOverlayLayout ?? 'words'
+        windowForm: settings.classicWindowForm ?? 'side'
       }
   }
 }
@@ -64,10 +61,7 @@ function readStored(): Look {
     const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null') as Partial<Look> | null
     if (stored && typeof stored.style === 'string') {
       const look: Look = { style: stored.style, background: String(stored.background ?? '') }
-      if (stored.style === 'classic') {
-        look.windowForm = stored.windowForm === 'full' ? 'full' : 'side'
-        look.overlayLayout = stored.overlayLayout === 'rail' ? 'rail' : 'words'
-      }
+      if (stored.style === 'classic') look.windowForm = stored.windowForm === 'full' ? 'full' : 'side'
       return look
     }
   } catch {
@@ -96,18 +90,10 @@ function writeClasses(look: Look): void {
   root.classList.add(`da-${look.style}`)
   if (look.background) root.classList.add(`bg-${look.background}`)
   if (look.windowForm) root.classList.add(`dav-win-${look.windowForm}`)
-  if (look.overlayLayout) root.classList.add(`dav-ov-${look.overlayLayout}`)
 }
 
 function setCurrent(look: Look): void {
-  if (
-    look.style === current.style &&
-    look.background === current.background &&
-    look.windowForm === current.windowForm &&
-    look.overlayLayout === current.overlayLayout
-  ) {
-    return
-  }
+  if (look.style === current.style && look.background === current.background && look.windowForm === current.windowForm) return
   current = look
   writeClasses(look)
   listeners.forEach((listener) => listener(look))

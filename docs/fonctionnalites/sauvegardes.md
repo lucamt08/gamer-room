@@ -19,6 +19,7 @@ les Paramètres) ·
 [SavesHelp.tsx](../../src/renderer/src/components/saves/SavesHelp.tsx) (« Comment ça marche ? ») ·
 [savesSettings.css](../../src/renderer/src/components/saves/savesSettings.css) ·
 [SettingsPanel.tsx](../../src/renderer/src/components/SettingsPanel.tsx) · [settings.ts](../../src/main/settings.ts) ·
+[useGameThings.ts](../../src/renderer/src/gamemenu/data/useGameThings.ts) (« Copier maintenant » du menu en jeu) ·
 [testProfile.ts](../../src/main/testProfile.ts) (les copies d'une copie de test restent dans son profil)
 
 ## En une phrase
@@ -29,7 +30,7 @@ LIRE les fichiers du jeu : il n'y écrit, n'y remplace et n'y efface jamais rien
 
 ## Ce que voit le joueur
 
-Tout est dans **Paramètres › Sauvegardes** :
+Tous les réglages sont dans **Paramètres › Sauvegardes** :
 
 - **Copie automatique** (oui / non, `savesAuto`) : une copie à la fin de chaque partie, seulement si les sauvegardes
   ont changé.
@@ -41,6 +42,10 @@ Tout est dans **Paramètres › Sauvegardes** :
   la dernière, la place prise). La ligne elle-même le résume : « 11 jeux · dernière le 21 décembre ».
 - **Où chaque jeu range ses sauvegardes** : la liste de Ludusavi (combien de jeux de la bibliothèque y sont).
 - **Comment ça marche ?** : deux pages, « Une copie de tes sauvegardes, au cas où » et « Ta partie ne risque rien ».
+
+Et **en jeu**, le [menu en jeu](./menu-en-jeu.md) peut avoir **« Sauvegarde »** : copier tout de suite les parties de ce
+jeu, avant un combat risqué par exemple. Elle n'y est pas au départ (« Personnaliser » → « À ajouter »). Elle répond
+« Copie faite », « Déjà copiée » (rien n'a changé depuis la dernière) ou « Rien à copier ».
 
 Rien dans l'avant-lancement ni dans le bandeau : il n'y a plus de « points » à choisir, ni de joueurs.
 
@@ -82,7 +87,8 @@ La copie se fait d'abord dans un dossier `.en-cours-…`, chaque fichier copié 
 le dossier est renommé à sa place : une copie à moitié faite n'existe jamais. Une copie n'est faite que si les
 sauvegardes ont **changé** depuis la dernière (pas de doublons). Toute seule : 5 s après la fin de chaque partie
 (`onGameClosed`, `playtimeTracker.ts`), le temps que le jeu finisse d'écrire ; une seule copie à la fois par jeu
-(`queued`).
+(`queued`). Depuis le menu en jeu (`makeOnePoint`), c'est la même copie : le jeu est figé, il n'écrit donc rien pendant
+ce temps (sauf un jeu Riot, jamais figé).
 
 Les plus vieilles s'effacent (10 gardées au départ), seulement dans le dossier des copies.
 

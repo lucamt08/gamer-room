@@ -243,7 +243,9 @@ pendant que l'une devient l'autre. Voir [Panneau de détails](./fonctionnalites/
 La façon dont une animation avance dans le temps. Un « ressort » part vite, dépasse un tout petit peu sa cible, puis
 revient s'y poser, comme un objet au bout d'un ressort : le mouvement paraît vivant. En CSS, la fonction `linear()`
 reprend les points d'un vrai ressort calculé à l'avance. Voir [Les étages du hub](./fonctionnalites/etages-du-hub.md).
-*Code : [floors.css](../src/renderer/src/floors/floors.css)*
+Dans le [menu en jeu](./fonctionnalites/menu-en-jeu.md), le ressort est calculé à chaque image : on peut changer d'avis en
+plein mouvement, il repart de là où il est, sans à-coup.
+*Code : [floors.css](../src/renderer/src/floors/floors.css), [motion.ts](../src/renderer/src/gamemenu/motion.ts)*
 
 ### Gyroscope
 Un capteur dans la manette (DualSense, DualShock 4, manettes Switch) qui mesure à quelle **vitesse** elle tourne,
@@ -329,9 +331,11 @@ Une image de la fenêtre d'un autre programme, prise par Windows même quand ell
 pendant qu'il s'ouvre et se ferme, pour que la vraie fenêtre arrive et parte sans trou.
 *Code : `captureWindow` dans [windowManager.ts](../src/main/windowManager.ts)*
 
-### Menu en jeu
-Le menu qui s'ouvre sur le côté, par-dessus le jeu, avec un appui long sur le bouton Xbox / PS.
-*Code : [gameOverlay.ts](../src/main/gameOverlay.ts)*
+### Menu en jeu (Le volet, Un seul trait)
+Le menu qui s'ouvre sur le côté, par-dessus le jeu, avec un appui long sur le bouton Xbox / PS. Dans la DA principale,
+il y en a deux au choix : **Le volet** (un panneau à gauche, de vrais boutons) et **Un seul trait** (des mots et un trait
+lumineux). « Personnaliser » y range ce qu'on veut. Voir [Le menu en jeu](./fonctionnalites/menu-en-jeu.md).
+*Code : [gameOverlay.ts](../src/main/gameOverlay.ts), [GameMenu.tsx](../src/renderer/src/gamemenu/GameMenu.tsx)*
 
 ### Plein écran sans bordure (borderless)
 La fonction clé de Gamer Room : la fenêtre du jeu est étirée sur tout l'écran, sans barre de titre ni bord.

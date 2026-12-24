@@ -1,0 +1,903 @@
+/* ==========================================================================
+   « LE VOLET » : le menu en jeu façon console, un panneau à gauche avec de vrais boutons (Volet.tsx). Ce qu'on choisit
+   devient CLAIR (plaque claire, texte foncé), partout pareil : une ligne, un mot, une icône, une pochette. Rien ne
+   grossit jamais.
+   Où se trouve chaque bouton (transform, largeur, hauteur) est écrit à chaque image par Volet.tsx : pas ici.
+   Mesures : 1cqh = 1 % de la hauteur de l'écran. Les mêmes nombres sont dans placement.ts.
+   ========================================================================== */
+.gm-veil-volet {
+  background: linear-gradient(90deg, rgb(var(--gm-night) / 0.66) 60cqh, rgb(var(--gm-night) / 0.3) 104cqh);
+}
+.gm-volet > .gm-panel {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 64cqh;
+  overflow: clip;
+  font-size: 2.15cqh;
+  box-shadow: 0 0 7cqh rgba(0, 0, 0, 0.5);
+  will-change: transform;
+}
+/* Le fond : le jeu, tout flou. Il ne glisse pas avec le volet (Volet.tsx le retient) : comme à travers du verre */
+.gm-soft {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 100cqw;
+  background: var(--gm-photo, none) center / cover;
+  filter: saturate(1.25);
+}
+.gm-shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(rgb(var(--gm-dark) / 0.74), rgb(var(--gm-dark) / 0.84) 40%);
+  box-shadow: inset -0.1cqh 0 0 rgba(255, 255, 255, 0.1);
+}
+/* (par-dessus le hub, pas de photo : un fond plein, de la couleur du verre de la palette) */
+.gm.is-over-hub .gm-shade {
+  background: linear-gradient(color-mix(in srgb, rgb(var(--glass-rgb)) 80%, rgb(var(--gm-dark))), color-mix(in srgb, rgb(var(--glass-rgb)) 45%, rgb(var(--gm-dark))));
+}
+/* La jaquette du jeu donne sa couleur au haut du volet */
+.gm-tint {
+  position: absolute;
+  top: -26cqh;
+  left: -10cqh;
+  right: -10cqh;
+  height: 74cqh;
+  overflow: hidden;
+  opacity: 0.42;
+  mask-image: linear-gradient(#000 40%, transparent 96%);
+}
+.gm-tint > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: blur(7cqh) saturate(1.6) brightness(0.62);
+}
+
+/* ---------- Le jeu, en haut ---------- */
+.gm-game {
+  position: absolute;
+  top: 3.6cqh;
+  left: 3cqh;
+  right: 3cqh;
+  height: 15.6cqh;
+}
+.gm-jacket {
+  width: 10.4cqh;
+  height: 15.6cqh;
+  border-radius: 1cqh;
+  object-fit: cover;
+  box-shadow: 0 0.8cqh 2.4cqh rgba(0, 0, 0, 0.45);
+}
+.gm-jacket-empty {
+  display: grid;
+  place-items: center;
+  background: linear-gradient(150deg, var(--lava-3), var(--lava-2));
+  color: var(--on-accent);
+  font: 500 5.4cqh var(--font-title);
+}
+.gm-title {
+  position: absolute;
+  top: -0.3cqh;
+  left: 12.8cqh;
+  right: 0;
+}
+.gm.is-over-hub .gm-title {
+  left: 0;
+}
+.gm-title > h2 {
+  overflow: hidden;
+  padding-right: 8cqh;
+  font: 500 3.05cqh / 1.25 var(--font-title);
+  letter-spacing: -0.045em;
+}
+.gm-title > h2.is-long {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 2.6cqh;
+  line-height: 1.35;
+}
+.gm-title > p {
+  margin-top: 0.5cqh;
+  font-size: 1.95cqh;
+  opacity: 0.74;
+}
+.gm-clock {
+  position: absolute;
+  top: 0;
+  right: 0;
+  font-size: 2.05cqh;
+  line-height: 1.75;
+  opacity: 0.8;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Un bouton ---------- */
+.gm-i {
+  position: absolute;
+  top: 0;
+  left: 0;
+  color: var(--gm-text);
+  cursor: pointer;
+  outline: none;
+  transition: --gm-text 0.08s;
+}
+.gm-bg {
+  position: absolute;
+  inset: 0;
+  border-radius: 1.5cqh;
+  background: color-mix(in srgb, var(--text) 8.5%, transparent);
+  opacity: var(--names, 1);
+  transition: background-color 0.16s;
+}
+.gm-i-resume > .gm-bg {
+  background: color-mix(in srgb, var(--text) 17%, transparent);
+}
+.gm-ic {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1em;
+  height: 1em;
+}
+/* Choisi. (La couleur du rôle, trop claire sur la plaque claire, s'y assombrit.) */
+.gm-i.is-on,
+.gm-custom.is-on {
+  --gm-text: var(--plate-ink);
+  --c: color-mix(in srgb, var(--rc, var(--c-act)) 58%, var(--gm-deep));
+  transition: --gm-text 0.05s;
+}
+/* (le doré, assombri, virait au kaki : il va vers l'ambre) */
+.gm-i.is-on[data-role='note'] {
+  --c: color-mix(in srgb, var(--rc) 46%, var(--gm-amber));
+}
+.gm-i.is-on > .gm-bg,
+.gm-custom.is-on::before {
+  background: var(--plate);
+  transition: background-color 0.05s;
+}
+/* (celui qu'on déplace dans « Personnaliser » passe au-dessus des autres) */
+.gm-i.is-drag {
+  z-index: 3;
+  filter: drop-shadow(0 0.8cqh 1.6cqh rgba(0, 0, 0, 0.5));
+}
+/* Ce qui est écrit : ça s'efface d'un bloc quand une page s'ouvre (la plaque qui se replie le coupe, jamais l'inverse) */
+.gm-names {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 1.5cqh;
+  opacity: var(--names, 1);
+}
+.gm-names > .gm-swap {
+  position: absolute;
+  inset: 0;
+}
+.gm-in {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: calc(var(--w) * 1cqh);
+  height: 100%;
+}
+.gm-panel.is-paged .gm-mid .gm-names {
+  pointer-events: none;
+}
+.gm-i.is-hero > .gm-bg {
+  opacity: 1;
+}
+/* Une ligne : le nom, où ça en est, un chevron si ça s'ouvre */
+.gm-r {
+  position: absolute;
+  top: 0;
+  left: 7cqh;
+  right: 1.6cqh;
+  height: 6.6cqh;
+  display: flex;
+  align-items: center;
+  gap: 1.4cqh;
+  white-space: nowrap;
+}
+.gm-r > b,
+.gm-in.is-half > b {
+  font-weight: 500;
+}
+.gm-i-resume .gm-r > b {
+  font-weight: 550;
+}
+.gm-st {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: right;
+  font-size: 1.92cqh;
+  color: color-mix(in srgb, var(--gm-text) 68%, transparent);
+}
+.gm-v {
+  flex: none;
+  min-width: 5cqh;
+  text-align: right;
+  font-size: 1.92cqh;
+  color: color-mix(in srgb, var(--gm-text) 68%, transparent);
+  font-variant-numeric: tabular-nums;
+}
+.gm-r .gm-go {
+  width: 1.9cqh;
+  height: 1.9cqh;
+  margin: 0 -0.3cqh 0 -0.4cqh;
+  opacity: 0.5;
+}
+.gm-r .gm-range {
+  margin-left: 1cqh;
+}
+.gm-r .gm-star,
+.gm-r .gm-star .gm-svg {
+  width: 2.6cqh;
+  height: 2.6cqh;
+}
+.gm-r .gm-stars {
+  gap: 0.3cqh;
+}
+/* Une demi-ligne, une petite tuile : l'icône et le nom */
+.gm-in.is-half > b {
+  position: absolute;
+  top: 0;
+  left: 7cqh;
+  right: 1cqh;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 6.6cqh;
+}
+.gm-in.is-tile > span {
+  position: absolute;
+  left: 0.3cqh;
+  right: 0.3cqh;
+  bottom: 1cqh;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: center;
+  font-size: 1.75cqh;
+  line-height: 1.4;
+}
+.gm-in.is-tile.is-long > span {
+  font-size: 1.62cqh;
+  letter-spacing: -0.02em;
+}
+
+/* ---------- Les grandes cartes ---------- */
+/* La musique : sa pochette est son icône, en grand à gauche */
+.gm-i-music .gm-al-img {
+  border-radius: 0.075em;
+}
+.gm-panel.is-paged .gm-i-music .gm-al-img {
+  border-radius: 0.16em;
+}
+.gm-in.is-music {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  padding: 1.5cqh 2cqh 1cqh 17cqh;
+}
+.gm-mt {
+  display: grid;
+  min-width: 0;
+}
+.gm-mt > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gm-mt > b {
+  font: 500 2.3cqh / 1.35 var(--font-title);
+  letter-spacing: -0.04em;
+}
+.gm-mt > small {
+  font-size: 1.92cqh;
+  color: color-mix(in srgb, var(--gm-text) 70%, transparent);
+}
+.gm-in.is-music .gm-line {
+  align-self: center;
+}
+.gm-in.is-music .gm-transport {
+  gap: 2.4cqh;
+}
+.gm-in.is-music .gm-tool {
+  width: 4.2cqh;
+  height: 4.2cqh;
+}
+.gm-in.is-music .gm-tool > .gm-svg {
+  width: 2.5cqh;
+  height: 2.5cqh;
+}
+.gm-in.is-music .gm-tool.is-main {
+  width: 5cqh;
+  height: 5cqh;
+}
+.gm-in.is-music .gm-tool.is-main > .gm-svg {
+  width: 3.4cqh;
+  height: 3.4cqh;
+}
+/* Les autres : une première ligne, puis ce qu'elles montrent */
+.gm-in.is-more > :not(.gm-r) {
+  position: absolute;
+  top: 6.6cqh;
+  left: 1.6cqh;
+  right: 1.6cqh;
+}
+.gm-in.is-more > .gm-strip {
+  right: 0;
+  padding: 0.5cqh;
+  margin: -0.5cqh 0 0 -0.5cqh;
+  overflow: hidden;
+  border-radius: 0 0 1.5cqh;
+}
+.gm-strip > span {
+  display: flex;
+  gap: 1.2cqh;
+  width: max-content;
+  transform: translateX(calc(var(--k, 0) * -10.6cqh));
+  transition: transform 0.42s var(--glide);
+}
+.gm-strip button {
+  flex: none;
+  width: 9.4cqh;
+  border-radius: 0.8cqh;
+  overflow: hidden;
+}
+.gm-i.is-on .gm-strip .is-cur {
+  box-shadow: 0 0 0 0.42cqh var(--plate-ink);
+}
+.gm-faces {
+  display: flex;
+  gap: 1.6cqh;
+}
+.gm-faces > span {
+  display: grid;
+  justify-items: center;
+  gap: 0.7cqh;
+  width: 9.6cqh;
+}
+.gm-faces .gm-face {
+  width: 6.8cqh;
+}
+.gm-faces small {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 1.7cqh;
+  color: color-mix(in srgb, var(--gm-text) 74%, transparent);
+}
+.gm-faces > .is-off {
+  opacity: 0.6;
+}
+/* (à quoi il joue : la petite jaquette posée sur son visage) */
+.gm-fa {
+  position: relative;
+  display: block;
+  width: 6.8cqh;
+}
+.gm-fg {
+  position: absolute;
+  right: -1.1cqh;
+  bottom: -0.3cqh;
+  width: 2.7cqh;
+  height: 4.05cqh;
+  border-radius: 0.5cqh;
+  object-fit: cover;
+  box-shadow: 0 0 0 0.32cqh var(--under, color-mix(in srgb, var(--text) 10%, rgb(var(--gm-dark))));
+  transition: box-shadow 0.16s;
+}
+.gm-i.is-on {
+  --under: var(--plate);
+}
+.gm-i .gm-tool.is-round {
+  width: 4.6cqh;
+  height: 4.6cqh;
+  background: color-mix(in srgb, var(--gm-text) 14%, transparent);
+}
+.gm-i .gm-tool.is-round.is-lit {
+  background: var(--c);
+  color: var(--on-accent);
+}
+.gm-i.is-on .gm-tool.is-round.is-lit {
+  color: var(--plate);
+}
+.gm-outs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.8cqh;
+}
+.gm-outs button {
+  display: grid;
+  justify-items: center;
+  gap: 0.5cqh;
+  min-width: 0;
+  padding: 1.1cqh 0.4cqh 0.8cqh;
+  border-radius: 1.1cqh;
+  opacity: 0.72;
+}
+.gm-outs .gm-svg {
+  width: 2.7cqh;
+  height: 2.7cqh;
+}
+.gm-outs small {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 1.7cqh;
+  color: var(--gm-text);
+}
+.gm-outs button:hover {
+  opacity: 1;
+}
+.gm-outs button.is-lit {
+  opacity: 1;
+  color: var(--c);
+  background: color-mix(in srgb, var(--gm-text) 13%, transparent);
+}
+.gm-in.is-more > .gm-goal {
+  top: 6.3cqh;
+  left: 7cqh;
+  display: grid;
+  gap: 0.2cqh;
+}
+.gm-goal > b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+.gm-goal > small {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: 1.8cqh;
+  line-height: 1.35;
+  color: color-mix(in srgb, var(--gm-text) 70%, transparent);
+  text-wrap: pretty;
+}
+.gm-in.is-more > .gm-stars {
+  left: 7cqh;
+  right: auto;
+  gap: 0.7cqh;
+}
+.gm-in.is-more > .gm-stars .gm-star,
+.gm-in.is-more > .gm-stars .gm-svg {
+  width: 5.6cqh;
+  height: 5.6cqh;
+}
+.gm-in.is-more > .gm-dl {
+  top: 7.2cqh;
+  left: 7cqh;
+  display: flex;
+}
+
+/* ---------- Le milieu qui défile, la colonne d'icônes ---------- */
+.gm-mid,
+.gm-page {
+  position: absolute;
+  top: 21.6cqh;
+  height: var(--area);
+  overflow: clip;
+}
+.gm-mid {
+  left: 0;
+  right: 0;
+}
+.gm-page {
+  left: 11cqh;
+  right: 1.6cqh;
+}
+.gm-panel.is-paged .gm-mid .gm-ic {
+  opacity: 0.72;
+  transition: opacity 0.16s;
+}
+.gm-panel.is-paged .gm-mid .gm-i:hover .gm-ic,
+.gm-panel.is-paged .gm-i.is-here .gm-ic {
+  opacity: 1;
+}
+.gm-i.is-here > .gm-bg {
+  background: color-mix(in srgb, var(--text) 20%, transparent);
+}
+
+/* ---------- En bas : ranger son menu ---------- */
+.gm-custom {
+  position: absolute;
+  top: 90.4cqh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.1cqh;
+  width: 20cqh;
+  height: 6.6cqh;
+  color: var(--gm-text);
+  transition: --gm-text 0.08s;
+}
+.gm-custom::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 1.5cqh;
+  background: color-mix(in srgb, var(--text) 8.5%, transparent);
+  transition: background-color 0.16s;
+}
+.gm-custom > * {
+  position: relative;
+}
+.gm-custom > b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 1.95cqh;
+  font-weight: 500;
+}
+.gm-custom > .gm-svg {
+  width: 2.5cqh;
+  height: 2.5cqh;
+}
+
+/* ---------- Une page (Pages.tsx) : choisi = l'élément qui a le focus ---------- */
+.gm-sheet {
+  position: relative;
+}
+.gm-pg {
+  padding: 0 1.4cqh 3cqh;
+}
+.gm-h {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: max-content;
+  max-width: 100%;
+  min-height: 6.6cqh;
+  font: 500 3cqh / 1.2 var(--font-title);
+  letter-spacing: -0.045em;
+  cursor: pointer;
+}
+/* (la flèche « retour » : à la souris seulement, la manette a son bouton) */
+.gm-back {
+  display: grid;
+  place-items: center;
+  width: 0;
+  height: 4cqh;
+  overflow: hidden;
+  opacity: 0;
+  transition:
+    width 0.2s var(--glide),
+    margin 0.2s var(--glide),
+    opacity 0.16s;
+}
+.gm-back > .gm-svg {
+  width: 2.6cqh;
+  height: 2.6cqh;
+}
+.gm.with-mouse .gm-back {
+  width: 3.6cqh;
+  margin-left: -0.7cqh;
+  opacity: 0.66;
+}
+.gm.with-mouse .gm-h:hover .gm-back {
+  opacity: 1;
+}
+.gm-pn {
+  display: grid;
+  align-content: start;
+  gap: 1.8cqh;
+}
+.gm-h3 {
+  margin-top: 0.8cqh !important;
+  font-size: 2.15cqh;
+  font-weight: 500;
+  line-height: 1.3;
+}
+.gm-say {
+  line-height: 1.45;
+  opacity: 0.8;
+  text-wrap: pretty;
+}
+.gm-sub {
+  padding: 0 0.4cqh;
+  font-size: 1.95cqh;
+  opacity: 0.74;
+}
+.gm-list {
+  display: grid;
+  gap: 0.8cqh;
+}
+/* Une ligne */
+.gm .gm-row,
+.gm-slide {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 1.5cqh;
+  width: 100%;
+  min-height: 6.6cqh;
+  padding: 0.7cqh 1.4cqh;
+  border-radius: 1.5cqh;
+  outline: none;
+  color: var(--gm-text);
+  background: color-mix(in srgb, var(--text) 8.5%, transparent);
+  transition:
+    --gm-text 0.08s,
+    background-color 0.16s;
+}
+.gm .gm-row:focus,
+.gm-slide:has(:focus) {
+  --gm-text: var(--plate-ink);
+  --c: color-mix(in srgb, var(--rc) 58%, var(--gm-deep));
+  background: var(--plate);
+  transition:
+    --gm-text 0.05s,
+    background-color 0.05s;
+}
+.gm [data-role='note'] .gm-row:focus {
+  --c: color-mix(in srgb, var(--rc) 46%, var(--gm-amber));
+}
+.gm-row-pic {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 5.2cqh;
+}
+.gm-row-pic > img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 0.8cqh;
+}
+.gm-row-pic > .gm-svg {
+  width: 3cqh;
+  height: 3cqh;
+}
+.gm-row.is-lit > .gm-row-pic > .gm-svg,
+.gm-row.is-lit > .gm-row-end > .gm-svg {
+  color: var(--c);
+}
+.gm-row-text {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+}
+.gm-row-text > b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+.gm-row-text > small {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: 1.8cqh;
+  line-height: 1.35;
+  opacity: 0.7;
+}
+.gm-row-end {
+  flex: none;
+  font-size: 1.95cqh;
+  opacity: 0.8;
+  font-variant-numeric: tabular-nums;
+}
+.gm-row-end > .gm-svg {
+  width: 2.4cqh;
+  height: 2.4cqh;
+}
+.gm .gm-row-tall {
+  padding: 1cqh 1.6cqh 1cqh 1cqh;
+}
+.gm-row-tall .gm-row-text {
+  gap: 1cqh;
+}
+.gm-row-pic.is-cover {
+  width: 6.6cqh;
+}
+.gm-row-pic.is-cover > img {
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+}
+/* Une jauge avec son nom */
+.gm-slide > span {
+  flex: none;
+  width: 14cqh;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gm-slide > b {
+  flex: none;
+  min-width: 5cqh;
+  text-align: right;
+  font-size: 1.95cqh;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+/* Un mot à presser */
+.gm-words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1cqh;
+}
+.gm-word {
+  min-height: 6.2cqh;
+  padding: 0 2.6cqh;
+  border-radius: 1.5cqh;
+  color: var(--gm-text);
+  background: color-mix(in srgb, var(--text) 11%, transparent);
+  transition:
+    --gm-text 0.08s,
+    background-color 0.16s;
+}
+.gm-word:focus {
+  --gm-text: var(--plate-ink);
+  background: var(--plate);
+  transition:
+    --gm-text 0.05s,
+    background-color 0.05s;
+}
+.gm-word.is-danger:focus {
+  background: var(--danger);
+}
+.gm-page .gm-tool:focus {
+  color: var(--plate-ink);
+  background: var(--plate);
+}
+/* Des pochettes : celle qu'on choisit est cerclée de clair, avec un jour entre les deux */
+.gm-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1.8cqh 2cqh;
+  padding: 0.8cqh 0.8cqh 0;
+}
+.gm-tile {
+  display: grid;
+  gap: 0.8cqh;
+  align-content: start;
+  min-width: 0;
+}
+.gm-tile > .gm-cover {
+  border-radius: 0.8cqh;
+  transition: box-shadow 0.12s;
+}
+.gm-tile:focus > .gm-cover {
+  box-shadow:
+    0 0 0 0.32cqh rgb(var(--gm-dark)),
+    0 0 0 0.8cqh var(--plate);
+}
+.gm-tile > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 1.8cqh;
+  opacity: 0.76;
+}
+.gm-tile:focus > span:last-child {
+  opacity: 1;
+}
+.gm-tile.is-lit > span:last-child {
+  color: var(--c);
+  opacity: 1;
+}
+/* La musique : sa grande pochette, le titre dessus */
+.gm-now {
+  position: relative;
+  overflow: hidden;
+  border-radius: 1.4cqh;
+}
+.gm-now > .gm-cover {
+  aspect-ratio: 49 / 28;
+}
+.gm-now > .gm-cover-empty > .gm-svg {
+  width: 8cqh;
+  height: 8cqh;
+  margin-bottom: 5cqh;
+}
+.gm-now-text {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 7cqh 2cqh 1.2cqh;
+  background: linear-gradient(transparent, rgba(6, 7, 10, 0.82));
+  text-shadow: 0 0.1cqh 0.8cqh rgba(0, 0, 0, 0.6);
+}
+.gm-now-text > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gm-now-text > h3 {
+  font: 500 3.1cqh / 1.25 var(--font-title);
+  letter-spacing: -0.04em;
+}
+.gm-now-text > p {
+  opacity: 0.8;
+}
+.gm-seek {
+  display: flex;
+  align-items: center;
+  gap: 1.6cqh;
+  padding: 0 0.4cqh;
+  font-size: 1.75cqh;
+  font-variant-numeric: tabular-nums;
+}
+.gm-seek > span:not(.gm-line) {
+  min-width: 4.6cqh;
+  opacity: 0.7;
+}
+.gm-seek > span:last-child {
+  text-align: right;
+}
+/* Les succès : combien, en grand */
+.gm-tro {
+  display: flex;
+  align-items: center;
+  gap: 1.8cqh;
+}
+.gm-tro-ring {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 9cqh;
+  height: 9cqh;
+}
+.gm-tro-ring > .gm-ring {
+  position: absolute;
+  inset: 0;
+}
+.gm-tro-ring > b {
+  font: 500 3.2cqh var(--font-title);
+  letter-spacing: -0.04em;
+}
+/* La note : les étoiles, et par-dessus une jauge invisible qui les règle */
+.gm-rate {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: 1.4cqh 1.2cqh;
+  border-radius: 1.5cqh;
+  background: color-mix(in srgb, var(--text) 8.5%, transparent);
+  transition:
+    --gm-text 0.08s,
+    background-color 0.16s;
+}
+.gm-rate:has(:focus) {
+  --gm-text: var(--plate-ink);
+  --c: color-mix(in srgb, var(--rc) 46%, var(--gm-amber));
+  background: var(--plate);
+}
+.gm-rate .gm-star,
+.gm-rate .gm-star .gm-svg {
+  width: 6.6cqh;
+  height: 6.6cqh;
+}
+.gm-rate .gm-stars {
+  gap: 0.6cqh;
+}
+.gm .gm-rate > input {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 36.6cqh;
+  height: 100%;
+  margin: 0 0 0 -18.3cqh;
+  opacity: 0;
+  cursor: pointer;
+}
+/* « Partie vocale » et « Amis » : la page de la partie vocale (party/PartyPanel.tsx), qui défile toute seule */
+.gm-pg-party {
+  height: 67cqh;
+  padding-bottom: 0;
+}
+/* Le clip : son image */
+.gm-poster {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 1.4cqh;
+}
