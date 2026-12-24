@@ -1685,7 +1685,7 @@
   "Nouvelle copie": "New copy",
   "Ta partie est copiée, jamais modifiée": "Your save is copied, never changed",
   "Rangée dans tes Documents": "Kept in your Documents",
-  "Copier": "Copy",
+  "Copier": "Back up",
   "La dernière : {quand}": "Latest: {quand}",
   "Après {duree} de jeu": "After {duree} of play",
   "{n} fichier || {n} fichiers": {
@@ -1819,7 +1819,7 @@
   "Branchée en USB": "Connected by USB",
   "Reliée en Bluetooth": "Connected by Bluetooth",
   "Branchée": "Connected",
-  "Régler": "Set up",
+  "Régler": "Adjust",
   "Le son sort ici, coupé": "Sound plays here, muted",
   "Le son sort ici, {percent}": "Sound plays here, {percent}",
   "Autre sortie du son": "Another sound output",
