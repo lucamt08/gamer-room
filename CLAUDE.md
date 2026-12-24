@@ -44,7 +44,8 @@ src/main/          Processus principal (Node). Un fichier = une responsabilité.
                      l'interface ; padMotion.ts : leur gyroscope)
   audioDevices.ts    Son de Windows (COM via koffi) : volume, sorties (hub + menu en jeu)
   webPlayers.ts      Spotify / Apple Music sur le web : navigateur à part de Gamer Room (cdpPipe.ts : sa télécommande ;
-                     appleMusicWeb.ts : MusicKit dans la page ; spotify/ : l'API Spotify, inactive pour l'instant)
+                     appleMusicWeb.ts : MusicKit dans la page ; appleMusicLists.ts, appleMusicPage.ts : playlists et
+                     morceaux du lecteur en jeu ; spotify/ : l'API Spotify, inactive pour l'instant)
   cancelGuard.ts     Après « Annuler » : ferme le jeu si un magasin le démarre quand même (60 s)
   knownLaunchers.ts  Les .exe des launchers et des anti-triche (jamais « le jeu »)
   testProfile.ts, testBridge.ts  Robot testeur : profil à part et prise de test (seulement par lancer-appli.cmd)
@@ -355,6 +356,13 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   avant `MENU_EXIT_MS` / `MENU_HUB_EXIT_MS` (`gameOverlay.ts`) : changer les deux ensemble, sinon un bout du menu reste au
   bord. Pas de `backdrop-filter` dans le volet : la photo du jeu est floutée une fois, d'avance (`softPhoto.ts`). Une
   nouvelle que ce menu doit connaître : `sendToHubAndMenu` (`toWindows.ts`), jamais `sendToHub` seul.
+- **Lecteur de musique en jeu** (`gamemenu/player/`, `docs/fonctionnalites/lecteur-en-jeu.md`, `docs/decisions/0069-…`) :
+  UN lecteur pour les deux menus, PETIT d'abord ; le plein écran (`full/`) n'est qu'une option, et on y est au même endroit
+  (`where.ts`). Une chose reste la même chose : jamais deux pochettes ni deux titres, rien n'arrive avant que sa place soit
+  libre. `setStyle` et React n'écrivent jamais la même propriété. JAMAIS démarrer Apple Music depuis un jeu (le hub
+  passerait devant). Ce qu'on demande à sa page = un texte de `appleMusicPage.ts`, numéros vérifiés (`APPLE_ID`), jamais
+  d'attente sans fin ; une famille refusée n'est pas montrée. Texte d'une ligne trop long : `overflow-x: clip`, jamais
+  `overflow: hidden` (accents des « É » rognés).
 - **Manettes** : avec Steam Input, Gamer Room ne voit souvent que la manette Xbox virtuelle de Steam. Dans l'interface,
   une manette peut apparaître deux fois : `useGamepad.ts` n'écoute que les manettes « standard » s'il y en a.
   L'interface lit les manettes par `readGamepads()` (`relayedPads.ts`), JAMAIS `navigator.getGamepads()` directement :

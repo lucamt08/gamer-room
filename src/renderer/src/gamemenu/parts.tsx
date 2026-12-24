@@ -216,17 +216,6 @@ export function Picture({ src, className = '' }: { src: string; className?: stri
   )
 }
 
-/** La pochette de ce qui joue (une note de musique quand le service ne donne pas d'image). */
-export function TrackCover(): ReactElement {
-  const { music } = useMenuData()
-  if (music.track?.image) return <Picture src={music.track.image} className="gm-cover" />
-  return (
-    <span className="gm-cover gm-cover-empty">
-      <Icon name="music" />
-    </span>
-  )
-}
-
 /** La pochette d'une playlist (« Titres likés » : un cœur). */
 export function PlaylistCover({ playlist }: { playlist: MusicPlaylist }): ReactElement {
   if (playlist.image) return <img className="gm-cover" src={playlist.image} alt="" draggable={false} />

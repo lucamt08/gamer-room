@@ -275,6 +275,23 @@
 .gm-panel.is-paged .gm-i-music .gm-al-img {
   border-radius: 0.16em;
 }
+/* (ouverte, elle prête sa pochette et ses mots au lecteur, ../player/ : ici, il ne reste qu'une petite note dans la colonne
+   d'icônes. Sa plaque ne redevient claire qu'une fois tout rentré) */
+.gm-i-music[data-lent='all'] > .gm-names,
+.gm-i-music[data-lent] .gm-al {
+  visibility: hidden;
+}
+.gm-i-music[data-lent='all']:not(.is-here) > .gm-bg {
+  background: color-mix(in srgb, var(--text) 14%, transparent);
+}
+.gm-ic > .gm-note {
+  position: absolute;
+  inset: 0;
+  width: 0.56em;
+  height: 0.56em;
+  margin: auto;
+  opacity: 0;
+}
 .gm-in.is-music {
   display: grid;
   grid-template-rows: auto 1fr auto;
@@ -783,54 +800,6 @@
 .gm-tile.is-lit > span:last-child {
   color: var(--c);
   opacity: 1;
-}
-/* La musique : sa grande pochette, le titre dessus */
-.gm-now {
-  position: relative;
-  overflow: hidden;
-  border-radius: 1.4cqh;
-}
-.gm-now > .gm-cover {
-  aspect-ratio: 49 / 28;
-}
-.gm-now > .gm-cover-empty > .gm-svg {
-  width: 8cqh;
-  height: 8cqh;
-  margin-bottom: 5cqh;
-}
-.gm-now-text {
-  position: absolute;
-  inset: auto 0 0;
-  padding: 7cqh 2cqh 1.2cqh;
-  background: linear-gradient(transparent, rgba(6, 7, 10, 0.82));
-  text-shadow: 0 0.1cqh 0.8cqh rgba(0, 0, 0, 0.6);
-}
-.gm-now-text > * {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.gm-now-text > h3 {
-  font: 500 3.1cqh / 1.25 var(--font-title);
-  letter-spacing: -0.04em;
-}
-.gm-now-text > p {
-  opacity: 0.8;
-}
-.gm-seek {
-  display: flex;
-  align-items: center;
-  gap: 1.6cqh;
-  padding: 0 0.4cqh;
-  font-size: 1.75cqh;
-  font-variant-numeric: tabular-nums;
-}
-.gm-seek > span:not(.gm-line) {
-  min-width: 4.6cqh;
-  opacity: 0.7;
-}
-.gm-seek > span:last-child {
-  text-align: right;
 }
 /* Les succès : combien, en grand */
 .gm-tro {

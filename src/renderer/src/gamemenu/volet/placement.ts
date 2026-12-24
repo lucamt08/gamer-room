@@ -15,7 +15,7 @@ export const GAP = 0.8
 /** La colonne d'icônes, quand une page est ouverte : d'une icône à la suivante. */
 export const PITCH = ROW + GAP
 /** Le milieu : il commence sous le jeu et finit au-dessus de « Quitter » (par-dessus le hub, sans rangée du bas : tout en bas). */
-const TOP = 21.6
+export const TOP = 21.6
 const BOTTOM = 11.4
 /** Hauteur des grandes cartes. */
 const TALL: Partial<Record<MenuItemId, number>> = {

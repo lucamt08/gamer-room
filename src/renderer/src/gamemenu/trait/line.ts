@@ -1,6 +1,7 @@
 // « Un seul trait » : ce que la chose choisie dit au trait. Chaque contenu (lines.tsx) se range ici avec useLine ;
 // Trait.tsx le relit à chaque image (jusqu'où allumer le trait) et à chaque touche (que faire de gauche, de « Valider »…).
 import { createContext, useContext, useEffect, useLayoutEffect, type MutableRefObject } from 'react'
+import type { PlayerHandle } from '../player/Player'
 
 export interface Line {
   /** Jusqu'où le trait est allumé, en cqh depuis le début du contenu ; 'word' : juste sous le mot. */
@@ -28,8 +29,10 @@ export interface Legend {
   confirm: string
   turn: string
   pair: string
+  /** X / Carré. */
+  quick: string
 }
-export const NO_LEGEND: Legend = { confirm: '', turn: '', pair: '' }
+export const NO_LEGEND: Legend = { confirm: '', turn: '', pair: '', quick: '' }
 
 export interface LineTools {
   /** Le numéro de ce contenu : le mot choisi. */
@@ -42,6 +45,8 @@ export interface LineTools {
   end: () => number
   /** 1 cqh, en pixels. */
   unit: () => number
+  /** Le lecteur de musique, posé sur sa ligne. */
+  player: MutableRefObject<PlayerHandle | null>
   /** Ouvre la page complète de la partie vocale (`person` : directement sur quelqu'un). */
   openParty: (person?: string) => void
 }
@@ -66,6 +71,6 @@ export function useLine(line: Line, legend: Partial<Legend> = {}): void {
     },
     [id, lines]
   )
-  const { confirm = '', turn = '', pair = '' } = legend
-  useEffect(() => tell({ confirm, turn, pair }), [tell, confirm, turn, pair])
+  const { confirm = '', turn = '', pair = '', quick = '' } = legend
+  useEffect(() => tell({ confirm, turn, pair, quick }), [tell, confirm, turn, pair, quick])
 }

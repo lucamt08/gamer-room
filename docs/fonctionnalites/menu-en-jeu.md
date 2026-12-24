@@ -2,7 +2,7 @@
 
 **Mots-clés :** menu en jeu, appui long, bouton Xbox, bouton PS, overlay, Le volet, Un seul trait, volet à gauche,
 minimaliste, épuré, trait lumineux, Personnaliser, ranger le menu, ajouter, retirer, déplacer, taille, raccourci,
-tuile, musique en jeu, lecteur, playlists, pause, volume, sortie du son, succès, noter un jeu, copier la sauvegarde,
+tuile, musique en jeu, playlists, pause, volume, sortie du son, succès, noter un jeu, copier la sauvegarde,
 téléchargements, retour au hub, quitter, rester appuyé, ressort, gameMenu, gameMenuLayout
 
 **Fichiers :**
@@ -21,6 +21,7 @@ téléchargements, retour au hub, quitter, rester appuyé, ressort, gameMenu, ga
 [volet.css](../../src/renderer/src/gamemenu/volet/volet.css) · [LiveIcon.tsx](../../src/renderer/src/gamemenu/LiveIcon.tsx) (les icônes vivantes) ·
 **Un seul trait** : [Trait.tsx](../../src/renderer/src/gamemenu/trait/Trait.tsx) · [lines.tsx](../../src/renderer/src/gamemenu/trait/lines.tsx) · [line.ts](../../src/renderer/src/gamemenu/trait/line.ts) ·
 [Shelf.tsx](../../src/renderer/src/gamemenu/trait/Shelf.tsx) · [trait.css](../../src/renderer/src/gamemenu/trait/trait.css) · [holdToQuit.ts](../../src/renderer/src/gamemenu/holdToQuit.ts) ·
+**la musique** (`player/`) : [Le lecteur de musique en jeu](./lecteur-en-jeu.md) ·
 **Personnaliser** : [Customize.tsx](../../src/renderer/src/gamemenu/customize/Customize.tsx) · [arrange.ts](../../src/renderer/src/gamemenu/customize/arrange.ts) ·
 [useDragging.ts](../../src/renderer/src/gamemenu/customize/useDragging.ts) · [useGlide.ts](../../src/renderer/src/gamemenu/customize/useGlide.ts) · [customize.css](../../src/renderer/src/gamemenu/customize/customize.css)
 
@@ -41,7 +42,7 @@ met dedans, un peu comme on range le Dock d'un Mac.
 | --- | --- | --- |
 | L'idée | Le menu d'une console : un panneau à gauche, et tout ce qu'on veut dedans | Des mots, un trait lumineux, rien d'autre |
 | Ce qu'on voit | La jaquette du jeu, « Reprendre », puis un bouton par chose. Son icône est **vivante** : la pochette de ce qui joue, les visages de ceux qui parlent, un anneau pour le volume | Une colonne de grands mots à gauche ; un trait part de sous le mot choisi |
-| Ouvrir une chose | Sa page prend la place des noms ; les icônes restent en colonne au bord | Rien ne s'ouvre : le trait **devient** ce qu'il faut |
+| Ouvrir une chose | Sa page prend la place des noms ; les icônes restent en colonne au bord | Rien ne s'ouvre : le trait **devient** ce qu'il faut (sauf « Musique », qui s'ouvre en lecteur) |
 | Quitter le jeu | Une page demande : « Rester » (choisi d'avance) ou « Quitter le jeu » | On **reste appuyé** : le trait se remplit, et redescend si on lâche |
 
 **Changer de menu** : Paramètres → Apparence → **« Menu en jeu »**, ou dans « Personnaliser », directement en jeu.
@@ -54,7 +55,7 @@ pochettes des playlists ou les amis, il ondule sous ceux qui parlent, il a un cr
 | Chose | Ce qu'elle fait |
 | --- | --- |
 | **Reprendre** | Retour au jeu. Toujours en haut |
-| **Musique** | Ce qui joue, pause, morceau suivant ou d'avant, son volume à part ([Musique et vocal](./musique-et-vocal.md)) |
+| **Musique** | Ce qui joue, pause, morceau suivant ou d'avant. Elle s'ouvre en un [lecteur](./lecteur-en-jeu.md) : ses playlists, celles qu'Apple Music propose, tous leurs morceaux, la recherche ; plein écran en option |
 | **Playlists** | En lancer une sans quitter le jeu (celles d'Apple Music, une fois connecté dans le Lecteur du hub) |
 | **Partie vocale** · **Amis** | Qui parle, son micro, inviter, rejoindre ([Amis et partie vocale](./amis-et-partie-vocale.md)) |
 | **Volume** · **Sortie du son** | Le son du PC, la musique à part, casque ou enceintes ([Son](./sortie-du-son.md)) |
@@ -175,12 +176,12 @@ posée immobile derrière le volet qui glisse. L'effet est le même.
 - **La toute première ouverture** après l'installation peut perdre un quart de seconde (la carte graphique prépare ses
   dessins). Les suivantes non, même après avoir redémarré Gamer Room.
 - **Certaines choses n'y sont pas, exprès** : seulement ce que Gamer Room sait vraiment faire. La maquette montrait aussi
-  une photo de l'écran, un pense-bête, un minuteur, la batterie de la manette et les morceaux à venir.
+  une photo de l'écran, un pense-bête, un minuteur et la batterie de la manette.
 
 ## Pour aller plus loin
 
 - Le bouton, la photo du jeu et la fermeture : [Bouton Xbox / PS et menu en jeu](./bouton-xbox-ps-et-menu-en-jeu.md).
 - Pourquoi deux menus, et ce qui a été écarté :
   [décision 0067](../decisions/0067-deux-menus-en-jeu-au-choix.md).
-- Idées : une photo de l'écran, un minuteur ou un pense-bête, la batterie de la manette, avancer dans un morceau, choisir
-  un succès à garder en vue.
+- La musique, en grand ou en petit : [Le lecteur de musique en jeu](./lecteur-en-jeu.md).
+- Idées : une photo de l'écran, un minuteur ou un pense-bête, la batterie de la manette, choisir un succès à garder en vue.

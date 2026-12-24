@@ -81,6 +81,8 @@ La **recherche** (en haut, ou `Ctrl + K`) trouve une page avec un mot incomplet,
   mécanique du menu (jeu figé, photo, fermeture).
 - [Le menu en jeu](./fonctionnalites/menu-en-jeu.md) : « Le volet » ou « Un seul trait », ce qu'on y met,
   « Personnaliser ».
+- [Le lecteur de musique en jeu](./fonctionnalites/lecteur-en-jeu.md) : ses playlists, celles qu'Apple Music propose, et tous
+  leurs morceaux, sans quitter la partie.
 - [Son : volume et sortie](./fonctionnalites/sortie-du-son.md) : volume, casque, enceintes… depuis le hub ou en jeu.
 - [Flawless Widescreen](./fonctionnalites/flawless-widescreen.md) : correctifs ultrawide activés tout seuls.
 

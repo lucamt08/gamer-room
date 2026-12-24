@@ -107,13 +107,23 @@ const SHAPES = {
       <circle cx="9.5" cy="17" r="2.4" />
     </>
   ),
-  shuffle: <path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />
+  shuffle: <path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />,
+  repeat: <path d="M17 2.5 20.5 6 17 9.5M3.5 11V9.5A3.5 3.5 0 0 1 7 6h13.5M7 21.5 3.5 18 7 14.5M20.5 13v1.5A3.5 3.5 0 0 1 17 18H3.5" />,
+  repeatOne: <path d="M17 2.5 20.5 6 17 9.5M3.5 11V9.5A3.5 3.5 0 0 1 7 6h13.5M7 21.5 3.5 18 7 14.5M20.5 13v1.5A3.5 3.5 0 0 1 17 18H3.5M11 11l1.4-1v4.4" />,
+  search: (
+    <>
+      <circle cx="10.5" cy="10.5" r="6.5" />
+      <path d="m20 20-4.6-4.6" />
+    </>
+  ),
+  less: <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />,
+  heartFull: <path d="M12 20.3c-1.3-.8-7.6-5-8.8-9.4-.9-3.4 1.2-6.4 4.3-6.4 2.1 0 3.5 1.3 4.6 3.1 1-1.9 2.5-3.3 4.8-3.3 3.1.1 5 3 4.1 6.4-1.1 4.3-7.6 8.6-9 9.6z" />
 } satisfies Record<string, ReactElement>
 
 export type IconName = keyof typeof SHAPES
 
 /** Dessinés pleins (les autres : un trait). */
-const FULL = new Set<IconName>(['play', 'pause', 'previous', 'next', 'star'])
+const FULL = new Set<IconName>(['play', 'pause', 'previous', 'next', 'star', 'heartFull'])
 
 export function Icon({ name, className }: { name: IconName; className?: string }): ReactElement {
   const full = FULL.has(name)

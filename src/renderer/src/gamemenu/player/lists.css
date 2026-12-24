@@ -1,0 +1,433 @@
+/* ==========================================================================
+   Le LECTEUR du menu en jeu : les playlists rangées par famille (Shelves.tsx), les morceaux d'une playlist ouverte (ListHead.tsx,
+   TrackList.tsx), « Ensuite » (UpNext.tsx) et la recherche (Search.tsx). Le plein écran se sert des mêmes lignes (full/).
+   ========================================================================== */
+/* ---------- Les playlists, une rangée par famille ---------- */
+.mp-home {
+  width: 100%;
+  height: 100%;
+  isolation: isolate;
+  touch-action: none;
+  mask-image: linear-gradient(transparent var(--cut, 0), #000 calc(var(--cut, 0cqh) + 2.4cqh), #000 calc(100% - 5cqh), transparent);
+}
+.mp-home > section {
+  position: static;
+}
+.mp-home h3,
+.mp-row {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+.mp-name {
+  font-size: 2.15cqh;
+  font-weight: 500;
+  line-height: 1.3;
+  white-space: nowrap;
+  opacity: 0.66;
+  transition: opacity 0.25s;
+}
+.mp-name.is-here,
+.with-mouse .mp-name {
+  opacity: 1;
+}
+.mp-row {
+  width: 100%;
+  height: 0;
+}
+.mp-card > :is(img, .mp-blank) {
+  width: 100%;
+  height: 100%;
+  border-radius: 1cqh;
+  object-fit: cover;
+  box-shadow: 0 0.6cqh 1.8cqh rgba(0, 0, 0, 0.35);
+}
+/* Celle qu'on choisit est la seule bien allumée : ni cadre, ni trait à elle */
+.mp-card::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 1cqh;
+  background: rgb(var(--mp-shade) / 0.2);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  transition: background-color 0.18s;
+}
+.has-choice .mp-card::after {
+  background: rgb(var(--mp-shade) / 0.5);
+}
+.gm .mp-card.is-on::after {
+  background: transparent;
+}
+.mp-card > span {
+  position: absolute;
+  top: calc(100% + 0.7cqh);
+  left: 0;
+  width: 100%;
+  overflow-x: clip;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 1.6cqh;
+  line-height: 1.25;
+  opacity: 0.66;
+  transition: opacity 0.18s;
+}
+.mp-card:is(.is-on, .is-now) > span {
+  opacity: 1;
+}
+.mp-card.is-now > span {
+  color: var(--c-on);
+}
+/* (sa pochette est partie voler vers le haut de sa liste : il ne reste que son nom) */
+.mp-card[data-away] > :is(img, .mp-blank),
+.mp-card[data-away]::after {
+  visibility: hidden;
+}
+
+/* ---------- Une playlist ouverte ---------- */
+.mp-tracks {
+  overflow: hidden;
+  touch-action: none;
+  mask-image: linear-gradient(transparent, #000 var(--above, 0), #000 calc(100% - 5cqh), transparent);
+}
+.mp-tracks-in {
+  position: absolute;
+  inset: 0;
+}
+.mp-head {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 25.6cqh;
+}
+.mp-head > :is(.mp-back, .mp-corner) {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+.mp-head > .mp-back {
+  top: 1.5cqh;
+  left: 0.7cqh;
+}
+.mp-head-cover,
+.mp-fly {
+  border-radius: 1.1cqh;
+  box-shadow: 0 1cqh 2.8cqh rgba(0, 0, 0, 0.45);
+}
+.mp-head-cover {
+  position: absolute;
+  top: 6.3cqh;
+  left: 1.4cqh;
+  width: 16.5cqh;
+  height: 16.5cqh;
+}
+.mp-head-cover > * {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
+.mp-low > .mp-fly {
+  object-fit: cover;
+  pointer-events: none;
+}
+.mp-head-words {
+  position: absolute;
+  top: 6.1cqh;
+  left: 20.4cqh;
+  right: 1.6cqh;
+  height: 17cqh;
+  display: flex;
+  flex-direction: column;
+}
+.mp-head-words > h2 {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  /* (de la place pour les accents et les jambages ; en bas, pas plus : on verrait le haut d'une troisième ligne) */
+  margin-block: -0.18em -0.07em;
+  padding-block: 0.18em 0.07em;
+  font: 500 3.1cqh / 1.14 var(--font-title);
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+.mp-head-words > h2.is-long {
+  font-size: 2.6cqh;
+}
+.mp-head-words > * {
+  flex: none;
+}
+.mp-head-words > p {
+  font-size: 1.68cqh;
+  line-height: 1.36;
+  color: color-mix(in srgb, var(--gm-text) 78%, transparent);
+}
+.mp-head-words > .mp-facts {
+  overflow-x: clip;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-top: 0.7cqh;
+}
+/* (combien de lignes : ce qui reste, Player.tsx) */
+.mp-head-words > .mp-about {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  text-wrap: pretty;
+}
+.mp-acts {
+  display: flex;
+  align-items: center;
+  gap: 2.6cqh;
+  margin-top: auto;
+}
+.mp-acts > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+  font-size: 1.95cqh;
+  line-height: 1.3;
+  white-space: nowrap;
+  color: color-mix(in srgb, var(--gm-text) 78%, transparent);
+  transition: color 0.2s;
+}
+.mp-acts > .is-main {
+  font: 500 2.3cqh / 1.3 var(--font-title);
+  letter-spacing: -0.035em;
+}
+.mp-acts > button > .gm-svg {
+  width: 1em;
+  height: 1em;
+}
+.mp-acts:has(.is-on) > button {
+  color: color-mix(in srgb, var(--gm-text) 48%, transparent);
+}
+.mp-acts > button.is-on,
+.with-mouse .mp-acts > button:hover {
+  color: var(--gm-text);
+}
+.is-glass .mp-acts > button.is-on > .gm-svg {
+  color: var(--c-on);
+}
+
+/* ---------- Une ligne : un morceau (aussi dans « Ensuite » et dans la recherche) ---------- */
+.mp-track {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 2cqh;
+  height: 5.9cqh;
+  display: flex;
+  align-items: center;
+  gap: 1.4cqh;
+  padding-right: 1.3cqh;
+  cursor: pointer;
+}
+.mp-track::before {
+  content: '';
+  position: absolute;
+  inset: 0.25cqh 0;
+  border-radius: 1.2cqh;
+  background: linear-gradient(90deg, rgba(var(--accent-rgb), 0.3), rgba(var(--accent-rgb), 0.16) 55%, rgba(var(--accent-rgb), 0.05));
+  opacity: 0;
+  transition: opacity 0.16s;
+}
+.mp-track.is-on::before {
+  opacity: 1;
+  transition-duration: 0.05s;
+}
+.mp-track > * {
+  position: relative;
+}
+.mp-track > :is(img, .mp-blank) {
+  flex: none;
+  width: 4.2cqh;
+  height: 4.2cqh;
+  border-radius: 0.6cqh;
+  object-fit: cover;
+  box-shadow: 0 0.3cqh 1cqh rgba(0, 0, 0, 0.4);
+}
+.mp-number {
+  flex: none;
+  display: grid;
+  place-items: center end;
+  width: 3.6cqh;
+  font-size: 1.75cqh;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.5;
+}
+.is-now > .mp-number {
+  color: var(--c-on);
+  opacity: 1;
+}
+.mp-words {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 0.16cqh;
+}
+/* (trop long : « … ». Coupé sur le côté seulement : une boîte fermée rognerait les accents, « É », et les jambages, « g ») */
+.mp-words > * {
+  overflow-x: clip;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 1.2;
+}
+.mp-words > b {
+  font-size: 1.95cqh;
+  font-weight: 500;
+}
+.mp-words > small {
+  font-size: 1.58cqh;
+  opacity: 0.66;
+}
+.is-now > .mp-words > b {
+  color: var(--c-on);
+}
+.mp-long {
+  font-size: 1.58cqh;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.55;
+}
+.mp-track.is-on :is(small, .mp-long) {
+  opacity: 0.85;
+}
+/* (les morceaux arrivent l'un après l'autre, une seule fois) */
+.mp-tracks.is-entering .mp-track {
+  animation: mp-row-in 0.5s var(--glide) backwards;
+  animation-delay: calc(var(--late, 0) * 45ms);
+}
+@keyframes mp-row-in {
+  from {
+    opacity: 0;
+    translate: 3.4cqh 0;
+  }
+}
+/* « Un instant… » : seulement si on attend vraiment (une playlist arrive souvent en un clin d'œil) */
+:is(.mp-foot, .mp-say) {
+  animation: mp-wait 0.3s 0.5s backwards;
+}
+@keyframes mp-wait {
+  from {
+    color: transparent;
+  }
+}
+.mp-foot {
+  position: absolute;
+  left: 5cqh;
+  right: 2cqh;
+  font-size: 1.68cqh;
+  opacity: 0.66;
+}
+.mp-thumb {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: 9cqh;
+  background: var(--accent);
+  cursor: grab;
+}
+/* (on l'attrape sans devoir viser) */
+.mp-thumb::after {
+  content: '';
+  position: absolute;
+  inset: 0 -0.9cqh;
+}
+
+/* ---------- « Ensuite » ---------- */
+.mp-next {
+  width: 100%;
+  height: 100%;
+}
+.mp-queue {
+  width: 100%;
+  height: 23.6cqh;
+  overflow: hidden;
+  pointer-events: auto;
+}
+.mp-queue > .mp-track {
+  left: 1.6cqh;
+  right: 1.6cqh;
+  padding: 0 1.4cqh;
+}
+
+/* ---------- La recherche ---------- */
+.mp-field {
+  position: relative;
+  height: 8.6cqh;
+}
+.mp-field > .gm-svg {
+  position: absolute;
+  top: 0.7cqh;
+  left: -0.3cqh;
+  width: 2.9cqh;
+  height: 2.9cqh;
+  opacity: 0.7;
+}
+/* (« .gm.gm.gm » : passe devant les champs du hub) */
+.gm.gm.gm .mp-field > input,
+.mp-ghost {
+  font: 500 3cqh / 1.3 var(--font-title);
+  letter-spacing: -0.035em;
+}
+.gm.gm.gm .mp-field > input {
+  appearance: none;
+  position: absolute;
+  top: 0;
+  left: 4.2cqh;
+  right: 0;
+  width: auto;
+  height: 4.6cqh;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  background: none;
+  box-shadow: none;
+  color: var(--gm-text);
+  caret-color: var(--c-on);
+  text-overflow: ellipsis;
+  text-shadow: inherit;
+  user-select: text;
+}
+.gm.gm.gm.with-mouse .mp-field > input {
+  right: 9cqh;
+}
+.gm .mp-field > input::placeholder {
+  color: color-mix(in srgb, var(--gm-text) 46%, transparent);
+}
+.mp-ghost {
+  position: absolute;
+  visibility: hidden;
+  white-space: pre;
+}
+.mp-shut {
+  position: absolute;
+  top: 0.9cqh;
+  right: 0;
+}
+.gm:not(.with-mouse) .mp-shut {
+  display: none;
+}
+.mp-found > .mp-track {
+  position: relative;
+  right: auto;
+  padding: 0 1.3cqh;
+}
+.mp-found-cards {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1.8cqh;
+  margin-top: 2.4cqh;
+}
+.mp-found-cards > .mp-card {
+  position: relative;
+}
+.mp-found-cards > .mp-card > :is(img, .mp-blank) {
+  height: auto;
+  aspect-ratio: 1;
+}

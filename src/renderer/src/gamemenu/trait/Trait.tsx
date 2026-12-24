@@ -3,6 +3,7 @@
 //
 //  - lines.tsx : son métier pour chaque chose ;   - Shelf.tsx : des choses posées dessus ;
 //  - line.ts : ce que le contenu lui dit.
+//  - ../player/ : la ligne « Musique », et le lecteur qui en sort (LE trait devient alors la barre du morceau).
 // Ce fichier : les mots, le trait lui-même, les touches, et la page de la partie vocale (party/PartyPanel.tsx).
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type ReactElement, type WheelEvent } from 'react'
 import type { MenuItemId } from '@shared/gameMenu'
@@ -18,6 +19,8 @@ import { closeHint, itemName, ITEM_ROLES, quickAction, quickLabel } from '../men
 import { clamp, Door, ease, EXIT_SECONDS, HUB_EXIT_SECONDS, mix, setStyle, Spring, useFrame } from '../motion'
 import { useMenuData } from '../data/menuData'
 import { Swap } from '../parts'
+import type { Bar } from '../player/geometry'
+import { Player, type PlayerHandle } from '../player/Player'
 import { clockText, useNow } from '../time'
 import { LineContext, NO_LEGEND, type Legend, type Line, type LineTools } from './line'
 import { LineContent } from './lines'
@@ -33,14 +36,19 @@ const SHORTEST = 40
 /** Un cran de molette. */
 const NOTCH = 60
 
+/** On arrive sur « Musique » : ce que montrait le mot d'avant s'en va d'abord (s). */
+const MUSIC_WAIT = 0.16
+
 export default function Trait(props: MenuViewProps): ReactElement {
-  const { items, open, selected, onSelect, customizing, moving, onCustomize, firstPage, actionRef, room } = props
+  const { items, open, selected, onSelect, customizing, moving, onCustomize, firstPage, byMouse, actionRef, room } = props
   const data = useMenuData()
   const now = useNow()
   const pad = useInputMode() === 'pad'
   /** La page de la partie vocale, ouverte à la place du trait (sur quelqu'un, ou sur la liste). */
   const [party, setParty] = useState<{ person?: string } | null>(firstPage ? {} : null)
   const [legend, setLegend] = useState<Legend>(NO_LEGEND)
+  /** Le lecteur de musique est sorti de sa ligne. */
+  const [listening, setListening] = useState(false)
 
   // ----- Les éléments, leurs tailles, leurs ressorts -----
   const root = useRef<HTMLDivElement>(null)
@@ -48,6 +56,8 @@ export default function Trait(props: MenuViewProps): ReactElement {
   const faint = useRef<HTMLElement>(null)
   const wave = useRef<SVGSVGElement>(null)
   const hit = useRef<HTMLDivElement>(null)
+  const content = useRef<HTMLDivElement>(null)
+  const player = useRef<PlayerHandle | null>(null)
   const clock = useRef<HTMLSpanElement>(null)
   const words = useRef(new Map<MenuItemId, HTMLButtonElement>())
   const lines = useRef(new Map<string, Line>())
@@ -68,6 +78,8 @@ export default function Trait(props: MenuViewProps): ReactElement {
     /** « Quitter » : combien du trait est rempli (0 → 1). */
     held: 0,
     waving: 0,
+    /** Depuis quand « Musique » est choisie (s). */
+    music: 0,
     fresh: true
   }))
 
@@ -104,6 +116,7 @@ export default function Trait(props: MenuViewProps): ReactElement {
       length,
       end: () => s.end.value - s.left.value,
       unit: () => size.current.unit,
+      player,
       openParty: (person) => setParty({ person })
     }),
     [length, s]
@@ -151,11 +164,13 @@ export default function Trait(props: MenuViewProps): ReactElement {
   }
   useEffect(() => {
     if (customizing && party) closeParty()
+    if (customizing) setListening(false)
   }, [customizing])
 
   actionRef.current = (action: NavAction, key?: string): boolean | void => {
     // (la page arrive à peine : B la referme quand même)
     if (party) return partyAction.current ? partyAction.current(action, key) : action === 'back' ? closeParty() : undefined
+    if (listening) return player.current?.act(action, key)
     const now = line()
     if (!now && ['left', 'right', 'prevLibrary', 'nextLibrary', 'confirm'].includes(action)) {
       waiting.current.push({ action, key })
@@ -190,6 +205,7 @@ export default function Trait(props: MenuViewProps): ReactElement {
   const turned = useRef(0)
   const onWheel = (event: WheelEvent): void => {
     if (party || customizing) return
+    if (listening) return player.current?.wheel(event)
     turned.current += event.deltaY
     if (Math.abs(turned.current) < NOTCH) return
     step(turned.current > 0 ? 1 : -1)
@@ -221,6 +237,20 @@ export default function Trait(props: MenuViewProps): ReactElement {
     setStyle(root.current, '--left', `${(left + MARGIN).toFixed(2)}cqh`)
     setStyle(root.current, '--length', `${long.toFixed(2)}cqh`)
 
+    // Le lecteur : fermé, il est la ligne « Musique » ; ouvert, il prend le trait (jamais deux barres). Il n'en sort qu'une fois
+    // le mot arrivé au niveau du trait
+    const music = selected === 'music' && !party
+    s.music = music ? s.music + dt : 0
+    const settled = music && Math.abs(s.scroll.value - items.indexOf('music')) < 0.4
+    const own: Bar = { left: -left, lit: s.end.value - left, end: long, y: LINE_Y }
+    const playing = player.current?.frame(dt, { menu: o, line: { left: left + MARGIN, length: long, bar: own, rest: s.rest.value, on: music && s.music >= MUSIC_WAIT, settled } })
+    const out = playing?.out ?? 0
+    // (en plein écran, il a pris le trait, puis il cache tout le menu : quand on ferme, c'est sa page qui s'efface)
+    setStyle(root.current, 'visibility', playing?.covers ? 'hidden' : 'visible')
+    const bar = playing?.bar ?? own
+    // (ce que montre un autre mot attend que la musique soit rentrée dans le trait : jamais deux choses à la même place)
+    setStyle(content.current, 'opacity', (1 - ease(0, 0.12, playing?.there ?? 0)).toFixed(3))
+
     // Les mots. Ils s'écartent du trait à l'ouverture et s'en rapprochent à la fermeture ; celui qui traverse le trait
     // s'éteint juste le temps de passer dessous (jamais un mot barré) ; ceux qui approchent du bord s'effacent
     const scroll = s.scroll.to(Math.max(0, items.indexOf(selected))).step(dt)
@@ -232,7 +262,7 @@ export default function Trait(props: MenuViewProps): ReactElement {
       const y = LINE_Y - 8.3 + (far * STEP + 4.3 * past * past * (3 - 2 * past)) * mix(0.72, 1, o)
       const under = 1 - 0.94 * Math.max(0, 1 - ((far - 0.44) / 0.42) ** 2) ** 1.5
       const near = clamp(1 - Math.abs(far))
-      const opacity = seen * under * mix(0.4, 1, near) * mix(1, mix(0.4, 1, near), page) * ease(-3, 7, y) * ease(97, 85, y)
+      const opacity = seen * under * mix(mix(0.4, 0.32, out), 1, near) * mix(1, mix(0.4, 1, near), page) * ease(-3, 7, y) * ease(97, 85, y)
       setStyle(word, 'transform', `translate3d(0,${y.toFixed(2)}cqh,0)`)
       setStyle(word, 'opacity', opacity.toFixed(3))
     })
@@ -250,13 +280,17 @@ export default function Trait(props: MenuViewProps): ReactElement {
     // Le trait : il part de sous le mot, et va jusqu'où le contenu le demande
     const word = size.current.words.get(selected) ?? 20
     const wanted = here?.lit() ?? 'word'
+    // (on tire la barre du morceau : il suit la souris de près)
+    s.end.speed = music && player.current?.pulled() ? 44 : 11
     if (s.held > 0) s.end.jump(mix(s.end.value, mix(word, left + long, s.held), 0.5))
     else s.end.to(wanted === 'word' ? word : left + clamp(wanted, 0, long)).step(dt)
-    const rest = s.rest.to(here?.faint ? 1 : 0).step(dt)
+    s.rest.to(here?.faint ? 1 : 0).step(dt)
     const end = s.end.value * o
+    const at = `translate3d(${(left + bar.left).toFixed(3)}cqh, ${(bar.y - LINE_Y).toFixed(3)}cqh, 0)`
     // (la partie pâle passe SOUS la partie allumée, du même départ : un seul trait, jamais deux bouts séparés)
-    setStyle(faint.current, 'width', `${(left + long).toFixed(2)}cqh`)
-    setStyle(faint.current, 'transform', `scaleX(${(rest * o).toFixed(4)})`)
+    setStyle(faint.current, 'width', `${(bar.end - bar.left).toFixed(2)}cqh`)
+    setStyle(faint.current, 'transform', `${at} scaleX(${((playing?.rest ?? s.rest.value) * o).toFixed(4)})`)
+    setStyle(faint.current, 'visibility', playing?.gone ? 'hidden' : 'inherit')
     here?.frame?.(dt, time)
 
     // La partie vocale : le trait ondule là où quelqu'un parle. (C'est la suite du même trait : il se replie d'abord par là)
@@ -269,8 +303,10 @@ export default function Trait(props: MenuViewProps): ReactElement {
       for (let x = 0; x <= to; x += 0.5) path += `${path ? 'L' : 'M'}${(x * unit).toFixed(1)} ${((20 + here.wave(x, time)) * unit).toFixed(1)}`
       wave.current?.firstElementChild?.setAttribute('d', path || 'M0 0')
     }
-    setStyle(lit.current, 'width', `${(here?.wave ? Math.min(end, left) : end).toFixed(2)}cqh`)
-    setStyle(lit.current, 'opacity', clamp(end / 3).toFixed(3))
+    const bright = Math.max(0, bar.lit - bar.left) * o
+    setStyle(lit.current, 'transform', at)
+    setStyle(lit.current, 'width', `${(here?.wave ? Math.min(bright, left) : bright).toFixed(2)}cqh`)
+    setStyle(lit.current, 'opacity', playing?.gone ? '0' : clamp(bright / 3).toFixed(3))
     hit.current?.classList.toggle('is-able', !!(here?.seek || here?.hold))
   }
   useFrame(draw)
@@ -279,16 +315,18 @@ export default function Trait(props: MenuViewProps): ReactElement {
 
   // ----- Les boutons de la manette, en bas à droite de l'écran -----
   const mic = quickLabel('voice', data)
-  const hints: (ControlHint | false)[] = party
+  const hints: (ControlHint | false)[] = listening
+    ? [] // (le lecteur a les siennes)
+    : party
     ? [{ pad: 'face-down', label: t('Valider') }, !!mic && { pad: 'face-left', label: mic }, { pad: 'face-right', label: t('Retour') }]
     : [
         !!legend.confirm && { pad: 'face-down', label: legend.confirm },
         !!legend.turn && { pad: 'dpad-h', label: legend.turn },
         !!legend.pair && { pad: 'lb-rb', label: legend.pair },
+        !!legend.quick && { pad: 'face-left', label: legend.quick },
         !!onCustomize && { pad: 'face-up', label: t('Personnaliser') },
         selected !== 'resume' && closeHint(data)
       ]
-  const content = party ? 'party' : selected
 
   return (
     <>
@@ -310,11 +348,12 @@ export default function Trait(props: MenuViewProps): ReactElement {
             className={`tr-word${id === selected ? ' is-on' : ''}${id === moving ? ' is-drag' : ''}`}
             onPointerDown={(event) => event.button === 0 && !customizing && id === selected && line()?.hold && press('mouse')}
             onClick={() => {
+              setListening(false)
               if (id !== selected) {
                 if (party) closeParty()
                 return onSelect(id)
               }
-              if (customizing) return
+              if (customizing || listening) return
               if (party) return closeParty()
               if (!line()?.hold) press('mouse')
             }}
@@ -330,18 +369,26 @@ export default function Trait(props: MenuViewProps): ReactElement {
         <div className="tr-right">
           {/* (un clic raté entre deux choses ne ferme pas le menu : il s'arrête ici) */}
           <div className="tr-ground" />
-          <Swap id={content} out={150}>
-            {party ? (
-              <div className="tr-page">
-                <PartyPanel state={data.social} games={data.games} actionRef={partyAction} onExit={closeParty} person={party.person} />
-              </div>
-            ) : (
-              <LineContext.Provider value={{ ...tools, id: selected }}>
-                <LineContent id={selected} />
-              </LineContext.Provider>
-            )}
-          </Swap>
+          <div ref={content} className="tr-content">
+            <Swap id={party ? 'party' : selected} out={150}>
+              {party ? (
+                <div className="tr-page">
+                  <PartyPanel state={data.social} games={data.games} actionRef={partyAction} onExit={closeParty} person={party.person} />
+                </div>
+              ) : (
+                <LineContext.Provider value={{ ...tools, id: selected }}>
+                  <LineContent id={selected} />
+                </LineContext.Provider>
+              )}
+            </Swap>
+          </div>
         </div>
+        {items.includes('music') && (
+          <div className="tr-player">
+            {/* (le menu se referme : le lecteur se replie dans le trait, tel qu'il est) */}
+            <Player handle={player} open={listening} glass byMouse={byMouse} onOpen={() => setListening(true)} onClose={() => setListening(false)} />
+          </div>
+        )}
         <div ref={hit} className="tr-hit" onPointerDown={onLineDown} onPointerMove={(event) => event.buttons === 1 && pull(event)} />
         {/* (à la manette : son bouton est dans la légende) */}
         {onCustomize && !pad && (

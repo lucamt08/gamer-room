@@ -7,12 +7,10 @@ import type { SteamAchievement } from '@shared/types'
 import type { MenuItemId } from '@shared/gameMenu'
 import { formatPercent, t } from '@shared/i18n'
 import PartyPanel from '../../party/PartyPanel'
-import { formatTime } from '../../components/useSpotify'
 import { Icon } from '../icons'
 import type { MenuAction } from '../GameMenu'
 import { ITEM_ROLES, itemName, noteText } from '../menuItems'
-import { useFrame } from '../motion'
-import { Line, PlaylistCover, Range, Ring, Stars, TrackCover, TrackLine, Transport } from '../parts'
+import { Line, PlaylistCover, Range, Ring, Stars } from '../parts'
 import { useMenuData } from '../data/menuData'
 import { outputIcon, outputName } from '../data/useSound'
 
@@ -25,13 +23,15 @@ interface Props {
   partyAction: MutableRefObject<MenuAction | null>
 }
 
-export function PageBody({ id, onBack, onShown, partyAction }: Props): ReactElement {
+export function PageBody({ id, onBack, onShown, partyAction }: Props): ReactElement | null {
   const { social, games } = useMenuData()
   const content = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     onShown(content.current)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+  // La musique : c'est le lecteur (player/), posé par-dessus par Volet.tsx
+  if (id === 'music') return null
   // La partie vocale et les amis : la même page que partout ailleurs (party/PartyPanel.tsx), avec son propre titre
   if (id === 'voice' || id === 'friends') {
     return (
@@ -57,8 +57,6 @@ export function PageBody({ id, onBack, onShown, partyAction }: Props): ReactElem
 
 function Content({ id }: { id: MenuItemId }): ReactElement | null {
   switch (id) {
-    case 'music':
-      return <MusicPage />
     case 'playlists':
       return <Playlists />
     case 'volume':
@@ -140,46 +138,6 @@ function Word({ children, first, danger, onPress }: { children: ReactNode; first
 }
 
 // ---------- Les pages ----------
-
-function MusicPage(): ReactElement {
-  const { music, sound } = useMenuData()
-  const elapsed = useRef<HTMLSpanElement>(null)
-  const track = music.track
-  // (le temps écoulé s'écrit tout seul, comme la barre avance : sans redessiner la page)
-  useFrame(() => {
-    const ms = music.elapsed()
-    const text = ms === null ? '' : formatTime(ms)
-    if (elapsed.current && elapsed.current.textContent !== text) elapsed.current.textContent = text
-  })
-  return (
-    <>
-      <div className="gm-now">
-        <TrackCover />
-        <div className="gm-now-text">
-          <h3>{track?.title || t('Rien ne joue')}</h3>
-          <p>{track ? track.artist : music.connected ? t('Choisis une playlist') : t('Lance ta musique : elle arrive ici')}</p>
-        </div>
-      </div>
-      {music.elapsed() !== null && track && (
-        <div className="gm-seek">
-          <span ref={elapsed} />
-          <TrackLine />
-          <span>{formatTime(track.durationMs)}</span>
-        </div>
-      )}
-      <Transport shuffle />
-      <Slide label={t('Volume')} name={t('Volume de la musique')} value={sound.music} onChange={sound.setMusic} />
-      {music.playlists.length > 0 ? (
-        <>
-          <h3 className="gm-h3">{t('Tes playlists')}</h3>
-          <Playlists />
-        </>
-      ) : (
-        !music.connected && <p className="gm-say">{t('Relie Spotify ou Apple Music dans le Lecteur du hub. Tes playlists seront ici.')}</p>
-      )}
-    </>
-  )
-}
 
 function Playlists(): ReactElement {
   const { music } = useMenuData()

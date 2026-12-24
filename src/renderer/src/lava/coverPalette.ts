@@ -11,11 +11,14 @@ type Rgb = [number, number, number]
 const cache = new Map<string, Promise<Rgb[] | null>>()
 
 /** Les 4 couleurs de la jaquette (0 à 255), de la plus sombre à la plus claire ; null si elle ne se lit pas. */
-export function coverPalette(coverFile: string): Promise<Rgb[] | null> {
-  let promise = cache.get(coverFile)
+export const coverPalette = (coverFile: string): Promise<Rgb[] | null> => picturePalette(`cover://img/${encodeURIComponent(coverFile)}`)
+
+/** Pareil pour n'importe quelle image : une pochette d'album (le lecteur de musique en plein écran, gamemenu/player/full/). */
+export function picturePalette(url: string): Promise<Rgb[] | null> {
+  let promise = cache.get(url)
   if (!promise) {
-    promise = read(`cover://img/${encodeURIComponent(coverFile)}`)
-    cache.set(coverFile, promise)
+    promise = read(url)
+    cache.set(url, promise)
   }
   return promise
 }

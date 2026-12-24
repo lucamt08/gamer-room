@@ -3,7 +3,8 @@
 // « Reprendre » est toujours en haut, « Quitter » toujours en bas ; le milieu défile s'il y a trop de choses.
 //
 //  - placement.ts : où va chaque bouton ;     - Card.tsx : ce qu'il montre ;
-//  - Pages.tsx : sa page ;                    - behaviour.ts : ce que fait « Valider ».
+//  - Pages.tsx : sa page ;                    - behaviour.ts : ce que fait « Valider » ;
+//  - ../player/ : le lecteur, la page de « Musique ». Il sort de son bouton, et y rentre.
 // Ce fichier : choisir, les touches, et les mouvements (« Chaque image »).
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type ReactElement, type WheelEvent } from 'react'
 import { formOf, isFixed, type MenuForm, type MenuItemId } from '@shared/gameMenu'
@@ -18,11 +19,12 @@ import { closeHint, confirmLabel, ITEM_ROLES, quickAction, quickLabel, turnItem,
 import { LiveIcon } from '../LiveIcon'
 import { useMenuData } from '../data/menuData'
 import { Swap } from '../parts'
+import { Player, type PlayerHandle } from '../player/Player'
 import { adjusts, hasPage, opens } from './behaviour'
 import { CardBody } from './Card'
 import GameHeader from './GameHeader'
 import { PageBody } from './Pages'
-import { arrange, crossing, GAP, PAD, PANEL, PITCH, ROW, spanOf, TOOL, WIDTH, type Cell, type Placement } from './placement'
+import { arrange, crossing, GAP, PAD, PANEL, PITCH, ROW, spanOf, TOOL, TOP, WIDTH, type Cell, type Placement } from './placement'
 
 /** Ce qui bouge dans un bouton : sa place (x, y), sa taille (w, h), son icône (ix, iy, is). */
 const MOVES = ['x', 'y', 'w', 'h', 'ix', 'iy', 'is'] as const
@@ -69,6 +71,7 @@ export default function Volet(props: MenuViewProps): ReactElement {
   const bodies = useRef(new Map<MenuItemId, Body>())
   const before = useRef<Placement | null>(null)
   const partyAction = useRef<MenuAction | null>(null)
+  const player = useRef<PlayerHandle | null>(null)
   const [s] = useState(() => ({
     /** Le volet entier (0 : dehors, 1 : là), et le passage de la liste à une page (0 → 1). */
     open: new Door(10.5, data.game ? EXIT_SECONDS : HUB_EXIT_SECONDS),
@@ -245,6 +248,7 @@ export default function Volet(props: MenuViewProps): ReactElement {
 
   actionRef.current = (action: NavAction, key?: string): boolean | void => {
     if (page) {
+      if (page === 'music') return player.current?.act(action, key)
       if (action === 'prevLibrary' || action === 'nextLibrary') return hop(action === 'nextLibrary' ? 1 : -1)
       // « Partie vocale » a sa propre navigation (party/PartyPanel.tsx) : B y recule d'une page, puis revient ici
       if ((page === 'voice' || page === 'friends') && partyAction.current) return partyAction.current(action, key)
@@ -301,7 +305,8 @@ export default function Volet(props: MenuViewProps): ReactElement {
     if (page) {
       if (middle.current?.contains(event.target as Node)) {
         s.icons.to(clamp(s.icons.target + step * PITCH, 0, Math.max(0, placement.flow.length * PITCH - GAP - area)))
-      } else s.page.to(clamp(s.page.target + step * 8, 0, beyond()))
+      } else if (page === 'music') player.current?.wheel(event)
+      else s.page.to(clamp(s.page.target + step * 8, 0, beyond()))
       return
     }
     const max = placement.total - area
@@ -342,6 +347,8 @@ export default function Volet(props: MenuViewProps): ReactElement {
     setStyle(panel.current, 'visibility', o > 0.001 ? 'visible' : 'hidden')
     setStyle(soft.current, 'transform', `translate3d(${(-x).toFixed(3)}cqh,0,0)`)
     // Une page s'ouvre : les noms s'en vont d'abord, les icônes se rangent, puis elle arrive dans la place libre. Et l'inverse
+    // (la musique prend un peu plus son temps : sa pochette traverse)
+    s.rail.speed = hero === 'music' ? 13 : 19
     const r = s.rail.to(page ? 1 : 0).step(dt)
     const shown = ease(0.72, 0.985, r)
     setStyle(box.current, 'opacity', shown.toFixed(3))
@@ -358,7 +365,8 @@ export default function Volet(props: MenuViewProps): ReactElement {
       if (body.wait > 0 && (body.wait -= dt) <= 0) for (const move of MOVES) springs[move].jump(springs[move].target)
       for (const move of MOVES) springs[move].step(body.wait > 0 ? 0 : dt)
       const fixed = isFixed(id)
-      const k = fixed ? 0 : r
+      // (les petites tuiles viennent de loin : le lecteur de musique ne se remplit qu'une fois qu'elles sont passées)
+      const k = fixed ? 0 : hero === 'music' && place.kind === 'tile' ? ease(0, 0.8, r) : r
       const y = fixed ? springs.y.value : mix(springs.y.value - list, placement.flow.indexOf(id) * PITCH - icons, k)
       const left = mix(springs.x.value, 0, k) + (fixed ? 0 : PAD) - (1 - late(placement.lines.findIndex((line) => line.includes(id)))) * 5
       setStyle(node, 'transform', `translate3d(${left.toFixed(2)}cqh, ${y.toFixed(2)}cqh, 0)`)
@@ -372,6 +380,8 @@ export default function Volet(props: MenuViewProps): ReactElement {
       setStyle(icon, 'transform', `translate3d(${mix(springs.ix.value, 1, k).toFixed(2)}cqh, ${mix(springs.iy.value, 1, k).toFixed(2)}cqh, 0)`)
       setStyle(icon, 'font-size', `${mix(springs.is.value, 4.6, k).toFixed(2)}cqh`)
     }
+    // (en plein écran, le lecteur cache tout le volet : quand le menu se ferme, c'est sa page qui s'efface, pas le volet derrière)
+    if (lend(dt, list, icons, r, o)) setStyle(panel.current, 'visibility', 'hidden')
     setStyle(tool.current, 'transform', `translate3d(${(-(1 - late(placement.lines.length - 1)) * 5).toFixed(2)}cqh,0,0)`)
     fade(middle.current, mix(list, icons, r), mix(placement.total, placement.flow.length * PITCH - GAP, r), area)
     if (page || shown > 0) {
@@ -381,6 +391,35 @@ export default function Volet(props: MenuViewProps): ReactElement {
       setStyle(sheet.current, 'transform', `translate3d(0,${(-at).toFixed(2)}cqh,0)`)
       fade(box.current, at, max + area, area)
     }
+  }
+  /** Le lecteur sort du bouton « Musique » : il lui prend sa pochette et ses mots, et les lui rend en rentrant. `o` : de combien le
+   * volet est sorti. Répond : le lecteur, en plein écran, cache tout. */
+  const lend = (dt: number, list: number, icons: number, r: number, o: number): boolean => {
+    const springs = bodies.current.get('music')?.springs
+    const place = placement.places.get('music')
+    const node = nodes.current.get('music')
+    if (!springs || !place || !node || !player.current) return false
+    const x = PAD + springs.x.value - (1 - late(placement.lines.findIndex((line) => line.includes('music')))) * 5
+    const y = TOP + springs.y.value - list
+    const button = {
+      x,
+      y,
+      icon: {
+        x: mix(x + springs.ix.value, PAD + 1, r),
+        y: mix(y, TOP + placement.flow.indexOf('music') * PITCH - icons, r) + mix(springs.iy.value, 1, r),
+        size: mix(springs.is.value, 4.6, r),
+        round: mix(springs.is.value * 0.075, 4.6 * 0.16, r)
+      },
+      rail: r,
+      big: place.kind === 'big'
+    }
+    const { out, lent, covers } = player.current.frame(dt, { menu: o, button })
+    // (un attribut, pas une classe : React réécrit la classe du bouton, et la pochette reparaîtrait le temps d'une image)
+    const given = lent ? (button.big ? 'all' : 'cover') : null
+    if (given === null) node.removeAttribute('data-lent')
+    else if (node.dataset.lent !== given) node.dataset.lent = given
+    setStyle(node.querySelector<HTMLElement>('.gm-note'), 'opacity', ease(0.72, 1, out).toFixed(3))
+    return covers
   }
   useFrame(draw)
   // (la toute première image, avant même que la fenêtre soit visible)
@@ -403,6 +442,7 @@ export default function Volet(props: MenuViewProps): ReactElement {
       <i className="gm-bg" />
       <span className="gm-ic">
         <LiveIcon id={id} />
+        {id === 'music' && <Icon name="music" className="gm-note" />}
       </span>
       <div className="gm-names">
         <Swap id={placement.places.get(id)?.kind ?? 'row'} out={90}>
@@ -415,7 +455,8 @@ export default function Volet(props: MenuViewProps): ReactElement {
   // ----- Les boutons de la manette, en bas à droite de l'écran -----
   const custom: ControlHint | false = !!onCustomize && { pad: 'face-up', label: t('Personnaliser') }
   let hints: (ControlHint | false)[]
-  if (page === 'voice' || page === 'friends') {
+  if (page === 'music') hints = [] // (le lecteur dit les siens)
+  else if (page === 'voice' || page === 'friends') {
     hints = [
       { pad: 'face-down', label: t('Valider') },
       !!quickLabel('voice', data) && { pad: 'face-left', label: quickLabel('voice', data) },
@@ -468,6 +509,19 @@ export default function Volet(props: MenuViewProps): ReactElement {
             )}
           </div>
         </div>
+        {items.includes('music') && (
+          <Player
+            handle={player}
+            open={page === 'music'}
+            glass={false}
+            height={area}
+            mine={page === 'music' || (!page && hero === 'music')}
+            byMouse={byMouse}
+            onOpen={() => expand('music')}
+            onClose={fold}
+            onHop={hop}
+          />
+        )}
         {items.includes('quit') && button('quit')}
         {onCustomize && (
           <button

@@ -1045,7 +1045,39 @@ export interface MusicPlaylist {
   image: string | null
   /** Nombre de titres, si Spotify le donne */
   count: number | null
+  /** Une phrase de l'appli sur cette playlist (« Les titres du moment »…), si elle en donne une */
+  about?: string | null
 }
+
+/** Un morceau dans une liste du lecteur (menu en jeu) : tous ceux d'une playlist, ou ceux d'« Ensuite ». */
+export interface MusicTrack {
+  /** Son numéro chez Apple Music */
+  id: string
+  title: string
+  artist: string
+  /** Petite pochette (adresse https), ou null */
+  image: string | null
+  durationMs: number
+}
+
+/**
+ * Les familles de playlists du lecteur (main/appleMusicLists.ts) : ce qu'Apple prépare pour le joueur, les siennes, les
+ * plus écoutées, les classements, par ambiance, et celles d'Apple pour jouer.
+ */
+export type MusicShelfId = 'forYou' | 'mine' | 'now' | 'tops' | 'moods' | 'games'
+export interface MusicShelf {
+  id: MusicShelfId
+  playlists: MusicPlaylist[]
+}
+
+/** Une centaine de morceaux d'une playlist. `next` : où commence la suite (null : on a tout). */
+export interface MusicTracksPage {
+  tracks: MusicTrack[]
+  next: number | null
+}
+
+/** Répéter : non, toute la liste, ou ce morceau. */
+export type MusicRepeat = 'off' | 'all' | 'one'
 
 /** Ce qui joue en ce moment : Spotify (lu par son API) ou Apple Music sur le web (lu dans la page). */
 export interface MusicPlayback {
@@ -1066,6 +1098,11 @@ export interface MusicPlayback {
   contextUri: string | null
   /** Le numéro du titre qui joue (Apple Music) : reconnaître LE bon résultat de recherche, même si deux ont le même nom */
   itemId?: string | null
+  /** Les morceaux d'après, dans l'ordre où ils vont passer (Apple Music) */
+  next?: MusicTrack[]
+  repeat?: MusicRepeat
+  /** Le joueur l'a aimé (null : Apple ne le dit pas, le cœur n'est pas montré ; undefined : pas encore su) */
+  liked?: boolean | null
   /**
    * Couleurs tirées de la pochette (« r, g, b ») : `accent` vive, `glass` sombre. La DA principale en teinte le
    * lecteur (maquette : « Couleur de la pochette »). null : pas de pochette.
@@ -1100,7 +1137,7 @@ export interface MusicSearchResult {
 }
 
 /** Les boutons du lecteur (Spotify : main/spotify/spotifyPlayer.ts ; Apple Music sur le web : main/appleMusicWeb.ts). */
-export type MusicControl = 'playPause' | 'next' | 'previous' | 'shuffle' | 'volume'
+export type MusicControl = 'playPause' | 'next' | 'previous' | 'shuffle' | 'repeat' | 'volume'
 
 /** Une radio en ligne (annuaire Radio Browser, main/radio.ts). */
 export interface RadioStation {

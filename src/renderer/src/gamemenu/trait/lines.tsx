@@ -5,11 +5,10 @@ import { useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } 
 import type { MenuItemId } from '@shared/gameMenu'
 import { formatPercent, locale, t, tn } from '@shared/i18n'
 import { formatPlaytime, totalPlaytimeSeconds } from '@shared/playtime'
-import { formatTime } from '../../components/useSpotify'
 import { Icon } from '../icons'
 import { confirmLabel, itemState, noteText, quickAction, turnItem } from '../menuItems'
-import { clamp, setStyle, Spring, useFrame } from '../motion'
-import { Face, Picture, PlaylistCover, Stars, Swap, TrackCover, Transport } from '../parts'
+import { clamp, setStyle, Spring } from '../motion'
+import { Face, Picture, PlaylistCover, Stars, Swap } from '../parts'
 import { useMenuData } from '../data/menuData'
 import { outputIcon, outputName, VOLUME_STEP } from '../data/useSound'
 import { formatDuration, useNow } from '../time'
@@ -152,64 +151,23 @@ function ResumeLine(): ReactElement {
   )
 }
 
-/** La pochette est posée sur le trait, et le trait avance avec le morceau. */
+/** La pochette est posée sur le trait, et le trait avance avec le morceau. Tout est dessiné par le lecteur (../player/), qui est
+ * posé là une fois pour toutes : c'est de cette ligne qu'il sort. Ici, seulement ce qu'elle dit au trait. */
 function MusicLine(): ReactElement {
-  const data = useMenuData()
-  const { music } = data
-  const { track } = music
-  const { length } = useLineTools()
-  const elapsed = useRef<HTMLSpanElement>(null)
-  const timed = music.elapsed() !== null
+  const { music } = useMenuData()
+  const { length, player } = useLineTools()
+  const timed = music.progress() !== null
   useLine(
     {
-      lit: () => {
-        const progress = music.progress()
-        return progress === null ? 'word' : progress * length()
-      },
+      lit: () => (timed ? (player.current?.part() ?? 0) * length() : 'word'),
       faint: timed,
       left: () => music.press('previous'),
       right: () => music.press('next'),
-      confirm: () => music.press('playPause')
+      confirm: () => player.current?.open()
     },
-    { confirm: confirmLabel('music', data), turn: t('Morceau') }
+    { confirm: t('Ouvrir'), turn: t('Morceau'), quick: music.track?.playing ? t('Pause') : t('Lecture') }
   )
-  useFrame(() => {
-    const ms = music.elapsed()
-    const text = ms === null ? '' : formatTime(ms)
-    if (elapsed.current && elapsed.current.textContent !== text) elapsed.current.textContent = text
-  })
-  const title = track?.title || t('Rien ne joue')
-  const artist = track ? track.artist : music.connected ? t('Choisis une playlist') : t('Lance ta musique : elle arrive ici')
-  return (
-    <Content
-      over={
-        <>
-          {track?.image && (
-            <div className="tr-cover">
-              <TrackCover />
-            </div>
-          )}
-          <Swap id={`${title} ${artist}`} out={130} className={`tr-title${track?.image ? ' is-beside' : ''}`}>
-            <h2>{title}</h2>
-            <p>{artist}</p>
-          </Swap>
-        </>
-      }
-      under={
-        <>
-          {timed && track && (
-            <div className="tr-ends">
-              <span ref={elapsed} />
-              <span>{formatTime(track.durationMs)}</span>
-            </div>
-          )}
-          <div className={`tr-tools${timed ? '' : ' is-alone'}`}>
-            <Transport tabIndex={-1} shuffle />
-          </div>
-        </>
-      }
-    />
-  )
+  return <Content />
 }
 
 function PlaylistsLine(): ReactElement {

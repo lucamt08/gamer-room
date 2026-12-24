@@ -139,6 +139,13 @@ export const IPC = {
   appleWebPlay: 'apple-web:play',
   appleWebSearch: 'apple-web:search', // recherche de musique du Lecteur (titres, albums, playlists)
   appleWebPlayItem: 'apple-web:play-item', // lance un résultat de la recherche
+  // Le lecteur du menu en jeu (main/appleMusicLists.ts)
+  appleWebShelves: 'apple-web:shelves', // les familles de playlists : les siennes, et celles qu'Apple propose
+  appleWebTracks: 'apple-web:tracks', // tous les morceaux d'une playlist, par centaines
+  appleWebPlayFrom: 'apple-web:play-from', // jouer une playlist à partir d'un morceau
+  appleWebHop: 'apple-web:hop', // aller droit à un morceau d'« Ensuite »
+  appleWebSeek: 'apple-web:seek',
+  appleWebLike: 'apple-web:like',
   mediaWatch: 'media:watch',
   mediaNowPlaying: 'media:now-playing', // main → interface
   // Spotify connecté par son API (main/spotify/)

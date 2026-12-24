@@ -6,10 +6,13 @@
 // Rien ne sort du PC, rien n'est gardé : pas de mot de passe, pas de jeton. Le joueur se connecte lui-même sur la
 // page d'Apple. Ce n'est pas une façon « officielle » (Apple fait payer les développeurs pour la leur) : si Apple
 // change son site, ces infos peuvent manquer ; la fenêtre, elle, marche toujours.
+//
+// Le lecteur du menu en jeu en demande plus (familles de playlists, tous les morceaux…) : appleMusicLists.ts.
 
 import { IPC } from '@shared/ipc'
 import { t } from '@shared/i18n'
-import type { AppleWebStart, AppleWebStatus, MusicControl, MusicSearchKind, MusicSearchResult, MusicPlayback, MusicPlayResult, MusicPlaylist } from '@shared/types'
+import type { AppleWebStart, AppleWebStatus, MusicControl, MusicSearchKind, MusicSearchResult, MusicPlayback, MusicPlayResult, MusicPlaylist, MusicTrack } from '@shared/types'
+import { APPLE_ID as ID, artwork as ARTWORK, likedText, NEXT_COUNT } from './appleMusicPage'
 import { sendToHubAndMenu } from './toWindows'
 import { tintOf } from './coverTint'
 import { isWebPlayerRunning, onWebPlayerChange, openWebPlayer, startWebPlayerHidden, webPlayerPipe } from './webPlayers'
@@ -26,12 +29,8 @@ let statusTimer: NodeJS.Timeout | null = null
 let pollTimer: NodeJS.Timeout | null = null
 let watchers = 0
 
-/** Une pochette d'Apple : adresse modèle avec {w}, {h} (taille voulue) */
-const ARTWORK = (size: number): string =>
-  `(a) => (a && a.url ? a.url.replace('{w}', '${size}').replace('{h}', '${size}').replace('{f}', 'jpg') : null)`
-
 /** Exécute du JavaScript dans la page d'Apple Music (null : navigateur fermé, page pas encore là) */
-async function inPage<T>(expression: string, timeoutMs?: number): Promise<T | null> {
+export async function inPage<T>(expression: string, timeoutMs?: number): Promise<T | null> {
   const pipe = webPlayerPipe('applemusic')
   if (!pipe) return null
   return pipe.evaluate<T>(SITE, expression, timeoutMs)
@@ -45,9 +44,17 @@ export function getAppleWebStatus(): AppleWebStatus {
   return status
 }
 
+/** Prévenus quand le joueur se connecte, se déconnecte, ou ferme Apple Music (appleMusicLists.ts) */
+const statusListeners = new Set<(state: AppleWebStatus['state']) => void>()
+export function onAppleWebStatus(listener: (state: AppleWebStatus['state']) => void): void {
+  statusListeners.add(listener)
+}
+
 function setStatus(next: AppleWebStatus): void {
   if (next.state === status.state) return
   status = next
+  liked.clear()
+  for (const listener of statusListeners) listener(next.state)
   console.log(`[apple-web] ${next.state === 'connected' ? 'Connecté' : next.state === 'signed-out' ? 'Pas connecté' : 'Fermé'}`)
   sendToHubAndMenu(IPC.appleWebStatus, next)
 }
@@ -117,6 +124,26 @@ interface PageItem {
   position: number
   duration: number
   container: string | null
+  repeat: MusicPlayback['repeat']
+  next: MusicTrack[]
+}
+
+/** Les cœurs déjà demandés à Apple, une fois par morceau (numéro → aimé ; null : Apple ne le dit pas ; undefined : pas encore su). */
+const liked = new Map<string, boolean | null | undefined>()
+
+/** Le cœur du morceau qui joue. Pas encore su : on le demande, il arrive au tour d'après (undefined d'ici là). */
+function likedOf(id: string | null): boolean | null | undefined {
+  if (!id || !ID.test(id)) return null
+  if (!liked.has(id)) {
+    liked.set(id, undefined)
+    void inPage<boolean | null>(likedText(id), 6_000)
+      .then((answer) => liked.set(id, answer))
+      .catch(() => liked.set(id, null))
+  }
+  return liked.get(id)
+}
+export function setAppleWebLiked(id: string, on: boolean): void {
+  liked.set(id, on)
 }
 
 async function readPlayback(): Promise<MusicPlayback | null> {
@@ -126,6 +153,9 @@ async function readPlayback(): Promise<MusicPlayback | null> {
     const i = m.nowPlayingItem
     if (!i) return null
     const art = ${ARTWORK(300)}
+    const small = ${ARTWORK(120)}
+    const queue = m.queue && m.queue.items ? m.queue.items : []
+    const at = m.queue ? m.queue.position : -1
     return {
       id: i.id ? String(i.id) : null,
       title: i.title || (i.attributes && i.attributes.name) || '',
@@ -135,7 +165,15 @@ async function readPlayback(): Promise<MusicPlayback | null> {
       shuffle: m.shuffleMode === 1,
       position: Number(m.currentPlaybackTime) || 0,
       duration: Number(m.currentPlaybackDuration) || (i.playbackDuration ? i.playbackDuration / 1000 : 0),
-      container: (i.container && i.container.id) || null
+      container: (i.container && i.container.id) || null,
+      repeat: ['off', 'one', 'all'][m.repeatMode] || 'off',
+      next: at < 0 ? [] : queue.slice(at + 1, at + 1 + ${NEXT_COUNT}).map((n) => ({
+        id: String(n.id),
+        title: n.title || '',
+        artist: n.artistName || '',
+        image: small(n.artwork || (n.attributes && n.attributes.artwork)),
+        durationMs: Number(n.playbackDuration) || 0
+      }))
     }
   })()`)
   if (!item || !item.title) return null
@@ -151,6 +189,9 @@ async function readPlayback(): Promise<MusicPlayback | null> {
     device: t('Apple Music sur le web'),
     contextUri: item.container,
     itemId: item.id,
+    next: item.next,
+    repeat: item.repeat,
+    liked: likedOf(item.id),
     tint: await tintOf(item.image ? item.image.replace(/\/\d+x\d+/, '/64x64') : null)
   }
 }
@@ -183,8 +224,10 @@ export function watchAppleWebPlayback(on: boolean): void {
   }
 }
 
-function refreshSoon(): void {
-  if (pollTimer) setTimeout(() => void poll(), 300)
+/** Après un bouton : la page met d'un dixième de seconde à une seconde à changer de morceau. On regarde plusieurs fois. */
+const SOON_MS = [120, 350, 700, 1_300]
+export function refreshAppleWebSoon(): void {
+  if (pollTimer) for (const delay of SOON_MS) setTimeout(() => void poll(), delay)
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -239,7 +282,7 @@ export async function playAppleWeb(uri: string): Promise<MusicPlayResult> {
       })()`,
       15_000
     )
-    refreshSoon()
+    refreshAppleWebSoon()
     return done ? { ok: true } : { ok: false, message: t('Cette playlist est vide.') }
   } catch (error) {
     console.warn('[apple-web] Playlist pas lancée :', (error as Error).message)
@@ -253,8 +296,6 @@ export async function playAppleWeb(uri: string): Promise<MusicPlayResult> {
 
 /** Résultats de chaque sorte (titres, albums, playlists) */
 const SEARCH_LIMIT = 8
-/** Un numéro d'Apple Music : lettres, chiffres, points, tirets (rien d'autre n'entre dans la page) */
-const ID = /^[\w.-]{1,64}$/
 
 /**
  * Cherche dans le CATALOGUE d'Apple Music (toute la musique, pas seulement la bibliothèque du joueur) : titres, albums,
@@ -323,7 +364,7 @@ export async function playAppleWebItem(kind: MusicSearchKind, id: string, next: 
       })()`,
       12_000
     )
-    refreshSoon()
+    refreshAppleWebSoon()
     return done ? { ok: true } : { ok: false, message: t("Apple Music n'a pas lancé cette musique.") }
   } catch (error) {
     console.warn('[apple-web] Musique pas lancée :', (error as Error).message)
@@ -336,14 +377,17 @@ export async function controlAppleWeb(control: MusicControl): Promise<MusicPlayR
   const actions: Partial<Record<MusicControl, string>> = {
     playPause: 'm.isPlaying ? m.pause() : m.play()',
     next: 'm.skipToNextItem()',
-    previous: 'm.skipToPreviousItem()',
-    shuffle: 'm.shuffleMode = m.shuffleMode === 1 ? 0 : 1'
+    // (comme partout : « précédent » revient d'abord au début du morceau)
+    previous: 'm.currentPlaybackTime > 4 ? m.seekToTime(0) : m.skipToPreviousItem()',
+    shuffle: 'm.shuffleMode = m.shuffleMode === 1 ? 0 : 1',
+    // (non → toute la liste → ce morceau → non ; pour MusicKit : 0, 2, 1)
+    repeat: 'm.repeatMode = [2, 0, 1][m.repeatMode] || 0'
   }
   const action = actions[control]
   if (!action) return { ok: false, message: t('Bouton inconnu.') }
   try {
     await inPage(`(async () => { const m = MusicKit.getInstance(); const r = (${action}); if (r && r.then) await r; return true })()`)
-    refreshSoon()
+    refreshAppleWebSoon()
     return { ok: true }
   } catch {
     return { ok: false, message: t('Apple Music ne répond pas. Ouvre sa fenêtre pour vérifier.') }

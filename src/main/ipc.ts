@@ -27,6 +27,7 @@ import { getAccountStatus } from './account/accountStatus'
 import { refreshAccountSoon } from './account/accountSync'
 import { hideYtMusic, openYtMusic, setYtMusicSlot } from './ytMusic'
 import { getMusicVolume, setMusicVolume, setTrailerAudible } from './musicVolume'
+import { getAppleWebShelves, getAppleWebTracks, hopAppleWeb, likeAppleWeb, playAppleWebFrom, seekAppleWeb } from './appleMusicLists'
 import { watchNowPlaying } from './nowPlaying'
 import { sharedWatch } from './toWindows'
 import { openWebPlayer } from './webPlayers'
@@ -438,8 +439,9 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(IPC.appleWebWatch, (_event, on: boolean) => watchAppleWebPlayback(on === true))
   ipcMain.handle(IPC.appleWebPlaylists, () => getAppleWebPlaylists())
   ipcMain.handle(IPC.appleWebControl, (_event, control: string) => {
-    if (control === 'playPause' || control === 'next' || control === 'previous' || control === 'shuffle') return controlAppleWeb(control)
-    return { ok: false, message: t('Bouton inconnu.') }
+    const known = ['playPause', 'next', 'previous', 'shuffle', 'repeat'] as const
+    const button = known.find((one) => one === control)
+    return button ? controlAppleWeb(button) : { ok: false, message: t('Bouton inconnu.') }
   })
   ipcMain.handle(IPC.appleWebPlay, (_event, uri: unknown) =>
     typeof uri === 'string' ? playAppleWeb(uri) : { ok: false, message: t('Playlist inconnue.') }
@@ -454,6 +456,17 @@ export function registerIpcHandlers(): void {
     const rest = Array.isArray(next) ? next.filter((n): n is string => typeof n === 'string') : []
     return playAppleWebItem(kind, id, rest)
   })
+  // Le lecteur du menu en jeu (appleMusicLists.ts)
+  /** Un rang dans une liste : un nombre entier, jamais négatif (0 sinon). */
+  const rank = (value: unknown): number => (typeof value === 'number' && Number.isInteger(value) && value > 0 ? Math.min(value, 100_000) : 0)
+  ipcMain.handle(IPC.appleWebShelves, () => getAppleWebShelves())
+  ipcMain.handle(IPC.appleWebTracks, (_event, uri: unknown, offset: unknown) => getAppleWebTracks(String(uri), rank(offset)))
+  ipcMain.handle(IPC.appleWebPlayFrom, (_event, uri: unknown, from: unknown, mix: unknown) =>
+    playAppleWebFrom(String(uri), rank(from), typeof mix === 'boolean' ? mix : null)
+  )
+  ipcMain.handle(IPC.appleWebHop, (_event, steps: unknown) => hopAppleWeb(Math.max(1, rank(steps))))
+  ipcMain.handle(IPC.appleWebSeek, (_event, ms: unknown) => seekAppleWeb(typeof ms === 'number' && Number.isFinite(ms) ? Math.max(0, ms) : 0))
+  ipcMain.handle(IPC.appleWebLike, (_event, id: unknown, on: unknown) => likeAppleWeb(String(id), on === true))
   ipcMain.handle(IPC.mediaKey, (_event, key: string) => {
     if (key === 'playPause' || key === 'next' || key === 'previous') sendMediaKey(key)
   })

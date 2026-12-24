@@ -97,7 +97,7 @@ Le même code React affiche plusieurs fenêtres différentes :
 | `src/renderer/src/components/` | Les morceaux d'interface. `Modal.tsx` = le cadre commun de toutes les fenêtres |
 | `src/renderer/src/input/` | Clavier, manette, molette, glisser |
 | `src/renderer/src/shelf3d/` | L'étagère 3D (WebGL) |
-| `src/renderer/src/gamemenu/` | Le [menu en jeu](./fonctionnalites/menu-en-jeu.md) de la DA principale : « Le volet », « Un seul trait », « Personnaliser » |
+| `src/renderer/src/gamemenu/` | Le [menu en jeu](./fonctionnalites/menu-en-jeu.md) de la DA principale : « Le volet », « Un seul trait », « Personnaliser », et le [lecteur de musique](./fonctionnalites/lecteur-en-jeu.md) (`player/`) |
 | `src/renderer/src/firstRun/` | Le [premier démarrage](./fonctionnalites/premier-demarrage.md) : les écrans juste après l'installation |
 | `src/renderer/src/styles.css` | Tout le style de l'interface (couleurs, tailles, animations) |
 | `src/renderer/src/utils.ts` | Petites fonctions de l'interface (ex. raccourcir un message d'erreur, faire plusieurs tâches à la fois) |

@@ -61,9 +61,11 @@
 }
 
 /* ---------- Le trait ---------- */
+/* (où il est, et sa longueur : Trait.tsx. Le lecteur de musique le prend : il passe devant son verre) */
 .tr-lit,
 .tr-faint {
   position: absolute;
+  z-index: 1;
   top: 54cqh;
   left: 10cqh;
   border-radius: 9cqh;
@@ -127,7 +129,16 @@
   opacity: 1;
   transition: opacity 0.34s 0.2s;
 }
-.tr-right > .gm-swap,
+/* La ligne « Musique » et son lecteur (../player/) : à la même place, mais il s'ouvre et se referme à sa façon */
+.tr-player {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--left);
+  width: var(--length);
+}
+.tr-content,
+.tr-content > .gm-swap,
 .tr-line {
   position: absolute;
   inset: 0;
@@ -136,7 +147,7 @@
   position: absolute;
   inset: 24cqh 0 22cqh -3cqh;
 }
-.tr-right > .gm-swap.is-in {
+.tr-content > .gm-swap.is-in {
   animation-delay: 0.06s;
 }
 .tr-over,
@@ -153,10 +164,10 @@
   top: 55.6cqh;
 }
 /* Ça sort du trait : vers le haut pour ce qui est posé dessus, vers le bas pour ce qui est écrit dessous */
-.tr-right > .gm-swap.is-in .tr-over {
+.tr-content > .gm-swap.is-in .tr-over {
   animation: tr-over-in 0.6s 0.06s var(--glide) backwards;
 }
-.tr-right > .gm-swap.is-in .tr-under {
+.tr-content > .gm-swap.is-in .tr-under {
   animation: tr-under-in 0.6s 0.06s var(--glide) backwards;
 }
 @keyframes tr-over-in {
@@ -213,19 +224,7 @@
   opacity: 0.9;
 }
 
-/* ---------- La musique, le clip : une image posée sur le trait, son nom à côté ---------- */
-.tr-cover {
-  position: absolute;
-  left: 0;
-  bottom: 0.5cqh;
-  width: 31cqh;
-  height: 31cqh;
-}
-.tr-cover > .gm-cover {
-  height: 100%;
-  border-radius: 0.9cqh;
-  box-shadow: 0 1cqh 4cqh rgba(0, 0, 0, 0.5);
-}
+/* ---------- Le clip : une image posée sur le trait, son nom à côté ---------- */
 .tr-film {
   position: absolute;
   left: 0;
@@ -248,9 +247,6 @@
   left: 0;
   right: 0;
   bottom: 2.6cqh;
-}
-.tr-title.is-beside {
-  left: 35cqh;
 }
 .tr-title.is-film {
   left: 48cqh;
@@ -286,15 +282,6 @@
   opacity: 0.72;
   font-variant-numeric: tabular-nums;
 }
-.tr-tools {
-  display: flex;
-  margin: 1.2cqh 0 0 -1.4cqh;
-  font-size: 2.5cqh;
-}
-.tr-tools.is-alone {
-  margin-top: 0;
-}
-
 /* ---------- Des choses posées sur le trait ---------- */
 /* Une longue rangée se fond avant d'arriver aux mots, et au bord de l'écran. (`overflow: clip` : ce qui est passé derrière
    les mots ne se clique plus.) */

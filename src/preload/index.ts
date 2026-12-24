@@ -19,6 +19,8 @@ import type {
   MusicSearchKind,
   MusicSearchResult,
   MusicPlaylist,
+  MusicShelf,
+  MusicTracksPage,
   SpotifyStatus,
   AccountAction,
   AccountReply,
@@ -288,7 +290,7 @@ const api = {
   watchAppleWeb: (on: boolean): Promise<void> => ipcRenderer.invoke(IPC.appleWebWatch, on),
   onAppleWebPlayback: (cb: (state: MusicPlayback | null) => void) => listen(IPC.appleWebPlayback, cb),
   appleWebPlaylists: (): Promise<MusicPlaylist[] | { error: string }> => ipcRenderer.invoke(IPC.appleWebPlaylists),
-  appleWebControl: (control: 'playPause' | 'next' | 'previous' | 'shuffle'): Promise<MusicPlayResult> =>
+  appleWebControl: (control: Exclude<MusicControl, 'volume'>): Promise<MusicPlayResult> =>
     ipcRenderer.invoke(IPC.appleWebControl, control),
   appleWebPlay: (uri: string): Promise<MusicPlayResult> => ipcRenderer.invoke(IPC.appleWebPlay, uri),
   /** Recherche de musique du Lecteur (catalogue d'Apple Music) */
@@ -296,6 +298,19 @@ const api = {
   /** Lance un résultat de la recherche (un titre : puis les suivants trouvés, `next`) */
   appleWebPlayItem: (kind: MusicSearchKind, id: string, next?: string[]): Promise<MusicPlayResult> =>
     ipcRenderer.invoke(IPC.appleWebPlayItem, kind, id, next ?? []),
+  /** Le lecteur du menu en jeu (main/appleMusicLists.ts) : les familles de playlists, vides si rien n'est connecté */
+  appleWebShelves: (): Promise<MusicShelf[]> => ipcRenderer.invoke(IPC.appleWebShelves),
+  /** Une centaine de morceaux d'une playlist ou d'un album, à partir de `offset` */
+  appleWebTracks: (uri: string, offset: number): Promise<MusicTracksPage | { error: string }> =>
+    ipcRenderer.invoke(IPC.appleWebTracks, uri, offset),
+  /** Joue une playlist à partir d'un morceau. `mix` : mélangée, dans l'ordre, ou (null) comme c'était réglé */
+  appleWebPlayFrom: (uri: string, from: number, mix: boolean | null): Promise<MusicPlayResult> =>
+    ipcRenderer.invoke(IPC.appleWebPlayFrom, uri, from, mix),
+  /** Va droit à un morceau d'« Ensuite » (1 : le suivant) */
+  appleWebHop: (steps: number): Promise<MusicPlayResult> => ipcRenderer.invoke(IPC.appleWebHop, steps),
+  /** Avance dans le morceau (ms depuis son début) */
+  appleWebSeek: (ms: number): Promise<MusicPlayResult> => ipcRenderer.invoke(IPC.appleWebSeek, ms),
+  appleWebLike: (id: string, on: boolean): Promise<MusicPlayResult> => ipcRenderer.invoke(IPC.appleWebLike, id, on),
   /** Radios en ligne : les plus écoutées d'un pays ('top', code pays), d'un genre ('tag') ou par nom. */
   searchRadios: (kind: 'top' | 'tag' | 'name', text: string): Promise<RadioStation[]> =>
     ipcRenderer.invoke(IPC.radioSearch, kind, text),

@@ -58,7 +58,13 @@ peut s'en servir. *Code : [webPlayers.ts](../src/main/webPlayers.ts), [cdpPipe.t
 
 ### MusicKit
 L'outil d'Apple qui joue la musique sur le site music.apple.com. Gamer Room lui demande, DANS la page, ce qui joue
-et les playlists du joueur connecté, et appuie sur ses boutons. *Code : [appleMusicWeb.ts](../src/main/appleMusicWeb.ts)*
+et les playlists du joueur connecté, et appuie sur ses boutons. *Code : [appleMusicWeb.ts](../src/main/appleMusicWeb.ts),
+[appleMusicPage.ts](../src/main/appleMusicPage.ts) (le [lecteur en jeu](./fonctionnalites/lecteur-en-jeu.md))*
+
+### Liste virtuelle
+Une longue liste dont on ne dessine que ce qui se voit : pour une playlist de 2 000 morceaux, une quinzaine de lignes
+existent vraiment, et elles changent pendant qu'on défile. Sans ça, l'ouvrir prendrait longtemps et défiler ferait des
+à-coups. *Code : [TrackList.tsx](../src/renderer/src/gamemenu/player/TrackList.tsx)*
 
 ### PKCE (connexion officielle à Spotify)
 Une façon de se connecter à un service sans mot de passe ni secret dans l'appli : le joueur se connecte sur la page
