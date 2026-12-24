@@ -374,14 +374,15 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   remplacé par un autre jeu. Faux jeux du robot : aucune jaquette (`GAMER_ROOM_NO_ART`), une vraie jaquette verte
   trompait l'espion.
 - **Fiches de jeux** : recherche Steam (`storesearch`) seulement avec un pays (`cc`), nom identique seulement
-  (`gameKey`). Wikidata : noms souvent en langue `mul`, numéro Steam (P1733) pas fiable. Garder l'adresse du projet
+  (`gameKey`), ™ ® © retirés AVANT (`withoutMarks` : sinon « ™ » devient « tm »). Wikidata : noms souvent en langue `mul`, numéro Steam (P1733) pas fiable. Garder l'adresse du projet
   dans le User-Agent (`httpJson.ts`) : Wikipédia limite très fort sans.
 - **Magasin** (`main/shop/`, `docs/fonctionnalites/magasin.md`, `docs/decisions/0042-…`) : Gamer Room n'achète JAMAIS
   rien (« Acheter ici » = Steam ou le navigateur du joueur, dans le panneau) ; l'interface ne reçoit qu'un numéro
   d'offre, jamais une adresse. Clés de DLCompare : le jeu lui-même seulement (ses DLC sont dans la même liste :
   `objectType`, `extraId`), clé PC, édition normale, valable dans le pays ; jamais de vente de compte ni de cadeau
   Steam. Un site = une ligne (`oneLinePerShop`). Navigation spatiale : toujours les places au repos (`restingRect`) :
-  une carte soulevée (`translateY`) envoyait « bas » à gauche.
+  une carte soulevée (`translateY`) envoyait « bas » à gauche. Carte sans numéro Steam (Instant Gaming, GOG) : sa grande
+  image est cherchée à l'avance par son nom (`steamPictures.ts`) ; ce numéro ne sert QU'À l'image.
   Jeux sexuels, trolls ou politiques (`gameFilter.ts`, `docs/decisions/0056-…`) : toute NOUVELLE liste de jeux passe par
   lui (`toListedGame` pour une liste, `toNewsGame` pour une recherche, `isUnwantedName` sans mots-clés). Jamais se fier
   à la seule étiquette « pour adultes » de Steam (cochée par le créateur du jeu) ; un jeu gênant de plus = `HIDDEN_NAMES`.

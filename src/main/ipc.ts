@@ -8,6 +8,7 @@ import type { CarnetEntryInput } from '@shared/carnet'
 import { getNews } from './news/news'
 import { buyShopOffer, getShopHome, getShopPage, searchShop } from './shop/shop'
 import { shopMore } from './shop/shopMore'
+import { steamPictures } from './shop/steamPictures'
 import { closeNewsReader, newsReaderBack, openNewsReader, scrollNewsReader, setNewsReaderSlot } from './news/newsReader'
 import { closeLauncherPanel, dismissLauncherPanel, openAppPanel, openInstallPanel, openStorePagePanel, setLauncherPanelSlot } from './launcherEmbed'
 import {
@@ -358,6 +359,10 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(IPC.shopMore, (_event, section: unknown, from: unknown) => {
     if (typeof section !== 'string' || typeof from !== 'number' || !Number.isInteger(from) || from < 0) throw new Error('Liste inconnue')
     return shopMore(section, from)
+  })
+  ipcMain.handle(IPC.shopPictures, (_event, names: unknown) => {
+    if (!Array.isArray(names)) return {}
+    return steamPictures(names.filter((name): name is string => typeof name === 'string' && name.length <= 200).slice(0, 20))
   })
   ipcMain.handle(IPC.shopSearch, (_event, query: unknown) => (typeof query === 'string' ? searchShop(query) : []))
   ipcMain.handle(IPC.shopPage, (_event, request: unknown) => {

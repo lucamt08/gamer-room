@@ -255,6 +255,8 @@ const api = {
   shopHome: (refresh = false): Promise<ShopHome> => ipcRenderer.invoke(IPC.shopHome, refresh),
   /** La suite d'une rangée (son `id`), après les `from` premiers jeux déjà reçus. */
   shopMore: (section: string, from: number): Promise<ShopMore> => ipcRenderer.invoke(IPC.shopMore, section, from),
+  /** La grande image (Steam) de jeux d'un autre magasin, par leur nom ; null : il n'y en a pas. Absent : à redemander. */
+  shopPictures: (names: string[]): Promise<Record<string, string | null>> => ipcRenderer.invoke(IPC.shopPictures, names),
   /** Cherche un jeu à acheter (Steam, puis GOG). */
   shopSearch: (query: string): Promise<ShopGame[]> => ipcRenderer.invoke(IPC.shopSearch, query),
   /** La fiche d'un jeu du magasin et où l'acheter, le moins cher d'abord. */
