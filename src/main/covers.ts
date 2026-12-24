@@ -6,9 +6,10 @@
 // n'a pas le droit de lire directement des fichiers du disque (file://).
 // Le protocole "cover://" ne donne accès QU'AU dossier des jaquettes.
 //
-// Une seule exception : "cover://sgdb/hero/<image>.webp" relaie une image animée de SteamGridDB, pour que
-// l'interface puisse la REGARDER (est-ce un extrait de vidéo ? components/animationCheck.ts) : le site de SteamGridDB
-// ne le permet pas directement (pas d'en-tête CORS). Seulement les images animées du site, rien d'autre.
+// Une seule exception : "cover://sgdb/…" relaie une image de SteamGridDB que l'interface doit pouvoir LIRE, et pas
+// seulement montrer : le site de SteamGridDB ne le permet pas directement (pas d'en-tête CORS). Deux sortes, rien d'autre :
+//  - hero/<image>.webp : une image animée, à REGARDER (est-ce un extrait de vidéo ? components/animationCheck.ts) ;
+//  - logo/<image>.png : le logo d'un jeu, dont on découpe les lettres (animation « Le titre », film/letters.ts).
 
 import { net, protocol } from 'electron'
 import { createReadStream } from 'node:fs'
@@ -44,7 +45,7 @@ export function registerCoverSchemeAsPrivileged(): void {
 export function handleCoverProtocol(): void {
   protocol.handle(COVER_SCHEME, async (request) => {
     const address = new URL(request.url)
-    if (address.host === 'sgdb') return relaySgdbHero(address.pathname, request.signal)
+    if (address.host === 'sgdb') return relaySgdb(address.pathname, request.signal)
     if (address.host === 'clip') return serveClip(address.pathname, request)
     const fileName = decodeURIComponent(address.pathname)
     const file = await net.fetch(pathToFileURL(coverPath(fileName)).toString())
@@ -95,9 +96,9 @@ async function serveClip(path: string, request: Request): Promise<Response> {
   })
 }
 
-/** Relaie une image animée de SteamGridDB (cover://sgdb/hero/<image>.webp), avec la permission de la lire. */
-async function relaySgdbHero(path: string, signal: AbortSignal): Promise<Response> {
-  if (!/^\/hero\/[0-9a-f]{32}\.(webp|png|gif)$/.test(path)) return new Response(null, { status: 404 })
+/** Relaie une image de SteamGridDB (cover://sgdb/hero/<image>.webp, cover://sgdb/logo/<image>.png), avec la permission de la lire. */
+async function relaySgdb(path: string, signal: AbortSignal): Promise<Response> {
+  if (!/^\/(hero|logo)\/[0-9a-f]{32}\.(webp|png|gif)$/.test(path)) return new Response(null, { status: 404 })
   const image = await net.fetch(`https://cdn2.steamgriddb.com${path}`, { signal })
   const headers = new Headers(image.headers)
   headers.set('Access-Control-Allow-Origin', '*')

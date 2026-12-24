@@ -15,6 +15,7 @@ import { SHADER_HEAD } from './shaderCommon'
 
 export const WAVES_FRAGMENT = /* glsl */ `${SHADER_HEAD}
 #define RIBBONS 5
+uniform vec4 G; // « Le trait » (film/) : rassemblement (0 → 1), hauteur du trait, sa demi-largeur, son milieu
 #define THREADS 14.0
 
 void main() {
@@ -36,11 +37,15 @@ void main() {
     y += 0.02 * sin(uv.x * 3.9 + T * 0.27 + fi);
     // Dispersion : chaque ruban file vers le bord (haut ou bas) le plus proche de lui
     y += sign(home) * D * D * 2.8;
+    // Rassemblement : chaque ruban, l'un après l'autre, s'aplatit sur la hauteur du trait
+    float g = smoothstep(0.0, 1.0, clamp(G.x * 1.3 - fi * 0.06, 0.0, 1.0));
+    y = mix(y, G.y, g);
 
     // Largeur : le ruban se tord (tout fin vu par la tranche), et s'élargit au lancement
     float twist = sin(uv.x * (0.75 + 0.5 * h2) + T * (0.06 + 0.05 * h3) + h3 * 12.0);
     float face = 0.08 + 0.92 * abs(twist);              // 1 = vu à plat, presque 0 = vu par la tranche
     float width = (0.09 + 0.08 * h3) * near * face * (1.0 + 2.5 * E * E);
+    width = mix(width, 0.0035, g * g);
     float a = (uv.y - y) / width;                       // -1 … 1 : d'un bord du ruban à l'autre
     if (abs(uv.y - y) > 0.9) continue;                  // (trop loin de ce ruban : rien à dessiner)
 
@@ -63,7 +68,13 @@ void main() {
     // Vu par la tranche, le ruban concentre sa lumière : un peu plus clair (mais jamais éblouissant)
     float pinch = 1.0 + 0.6 * (1.0 - face);
     float light = (thread * inside * (0.16 + 0.22 * sheen) * pinch + sheen * inside * 0.035 + glow) * mix(0.45, 1.0, near);
+    // …puis se resserre sur sa largeur, et s'éteint quand le trait a pris sa lumière
+    float reach = mix(2.0 * R.x / R.y, G.z, smoothstep(0.25, 0.95, G.x));
+    light *= 1.0 - smoothstep(reach * 0.25, reach * 1.1 + 0.03, abs(uv.x - G.w)) * smoothstep(0.02, 0.4, G.x);
+    light *= mix(1.0, 1.5, sin(3.14159 * clamp(G.x, 0.0, 1.0)));
     col += c * light * (1.0 + E * 1.2);
   }
+  col *= 1.0 - smoothstep(0.86, 1.0, G.x);
   o = finish(col);
+  if (G.x >= 0.999) o = vec4(0.0, 0.0, 0.0, 1.0);
 }`

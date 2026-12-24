@@ -17,6 +17,7 @@ import {
   HUB_BACKDROPS,
   isOneOf
 } from '@shared/carousel'
+import { DEFAULT_LAUNCH_ANIMATION, LAUNCH_ANIMATIONS } from '@shared/launchAnimations'
 import { isLanguage } from '@shared/i18n'
 import { readJson, writeJson } from './jsonStore'
 
@@ -50,6 +51,7 @@ export const DEFAULT_SETTINGS: Settings = {
   hubBackdrop: DEFAULT_HUB_BACKDROP, // DA principale : fond derrière le carrousel (le fond animé, au départ)
   classicWindowForm: 'side', // DA principale : fenêtres en volet à droite ('side') ou en plein écran ('full')
   classicOverlayLayout: 'words', // DA principale : menu en jeu en grands mots ('words') ou en rail d'icônes ('rail')
+  launchAnimation: DEFAULT_LAUNCH_ANIMATION, // DA principale : animation de lancement (shared/launchAnimations.ts)
   consoleBackground: 'gradient', // fond de la « Nouvelle DA » : 'gradient' ou 'dark'
   cinemaBackground: 'poster', // fond de la DA « Cinéma » : 'poster', 'blurred' ou 'dark'
   popBackground: 'dark', // fond de la DA « Pop » : 'dark', 'light' (blanc), 'color' ou 'gradient'
@@ -91,6 +93,7 @@ export function getSettings(): Settings {
     // (même chose pour les deux versions au choix de la DA principale)
     if (cache.classicWindowForm !== 'side' && cache.classicWindowForm !== 'full') cache.classicWindowForm = 'side'
     if (cache.classicOverlayLayout !== 'words' && cache.classicOverlayLayout !== 'rail') cache.classicOverlayLayout = 'words'
+    if (!isOneOf(LAUNCH_ANIMATIONS, cache.launchAnimation)) cache.launchAnimation = DEFAULT_LAUNCH_ANIMATION
     // (un nombre de copies gardées inconnu : celui du départ)
     if (!(SAVE_KEPT_CHOICES as readonly number[]).includes(cache.savesKept)) cache.savesKept = SAVE_POINTS_KEPT
   }

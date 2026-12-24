@@ -61,6 +61,11 @@ import LavaBackground from './lava/LavaBackground'
 import HubBackdrop from './components/HubBackdrop'
 import './components/carouselPlaces.css'
 import { isFreePlace, type Placement } from './shelf3d/carouselLayout'
+import FilmLayer from './film/FilmLayer'
+import StageWords from './film/hub/StageWords'
+import { useFilmStyle } from './film/choice'
+import { filmLaunch, filmLeave, filmPlaying, filmRefused, useHubFilm } from './film/hub/useHubFilm'
+import './film/hub/hub.css'
 import { loadArt } from './home/useShowcase'
 import {
   DEFAULT_CAROUSEL_PLACE,
@@ -284,7 +289,10 @@ export default function App() {
   const stageGameId = useRef<string | null>(null)
   /** Lancement parti de l'avant-lancement : la partie a bien commencé (on attend sa fin pour tout ranger). */
   const stageLaunchSeen = useRef(false)
-  const staged = stage === 'open' || stage === 'launch'
+  // L'animation de lancement choisie (Paramètres → Apparence). null : celle d'origine. Les autres (film/) déplacent les
+  // vrais éléments du hub : l'avant-lancement d'origine (LaunchStage.tsx, cartes qui s'écartent) ne sert alors plus.
+  const filmStyle = useFilmStyle()
+  const staged = (stage === 'open' || stage === 'launch') && !filmStyle
   const [floorsSeen, setFloorsSeen] = useState(false)
   // Les PAGES du hub, côte à côte : Carnet ← Jeux → Magasin (gâchettes LT / RT, pages/hubPages.ts). Celle qu'on regarde,
   // ce qu'une page doit ouvrir en arrivant (demandé ailleurs : tuile « Mon avis », carte d'un jeu à acheter ; `id`
@@ -581,6 +589,8 @@ export default function App() {
   }, [games, selectId])
 
   // --- Actions principales ---
+  /** Le joueur est devant le carrousel : le jeu choisi peut partir de là (animations de lancement, film/). */
+  const onShelf = page === 'games' && floor === 0 && !gridMode && !modal
   /** Ce jeu est-il celui en cours de partie ? (ou un autre exemplaire du même jeu, voir duplicates.ts) */
   const isPlaying = (game: Game | undefined): boolean =>
     !!game &&
@@ -598,6 +608,12 @@ export default function App() {
   const [resuming, setResuming] = useState(false)
   const resumeFromHub = (): void => {
     setResuming(true)
+    if (filmStyle) {
+      // (animation choisie : elle part tout de suite, film/)
+      const game = onShelf && isPlaying(selectedGame) ? selectedGame : undefined
+      if (game && stage === 'off') openStageInGame(game.id)
+      filmLeave(game ?? null)
+    }
     window.api.resumeGame()
   }
 
@@ -620,14 +636,22 @@ export default function App() {
           return
         }
         playLaunch()
+        if (filmStyle) {
+          // (animation choisie : elle part tout de suite. D'ailleurs que du carrousel, l'écran passe au noir : film/)
+          const direct = onShelf && selectedGame?.id === game.id
+          stageLaunchSeen.current = false
+          if (direct) setStage('launch')
+          filmLaunch(game, direct)
+        }
         await window.api.launchGame(game.id)
       } catch (e) {
         playDeny()
         showToast(cleanError(e), true)
+        if (filmStyle) setStage(filmRefused() ? 'open' : 'off') // (refusé : l'avant-lancement revient)
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [running, otherCopies, installProgress]
+    [running, otherCopies, installProgress, filmStyle, onShelf, selectedGame, stage]
   )
 
   /** Ajoute des jeux à partir de chemins de fichiers, puis cherche leurs jaquettes. */
@@ -727,7 +751,9 @@ export default function App() {
   // Fin de l'animation du hub, étape par étape (voir shared/launchTimeline.ts) : la jaquette s'envole (lancement) ou
   // les cartes repartent (« Reprendre »), la lave se disperse, puis un noir absolu. Le rideau prend la suite sur ce
   // noir. (Pas pour « Quitter » : phase 'closing'.)
-  const launchKind: LaunchKind = resuming
+  const launchKind: LaunchKind = filmStyle
+    ? null // (animation choisie dans les Paramètres : film/ s'occupe de tout)
+    : resuming
     ? 'resume'
     : loadingNow && running.phase !== 'closing'
       ? 'launch'
@@ -739,7 +765,11 @@ export default function App() {
     // 0. Un jeu se lance : l'écran de chargement est sur le rideau, c'est lui qui écoute les boutons
     //    (CurtainApp.tsx). Le hub ne fait rien : sinon le A qui lance le jeu déclenchait aussi « Afficher le
     //    launcher », et les launchers n'étaient plus cachés pendant ce lancement.
-    if (loadingNow) return
+    if (loadingNow) {
+      // (animation choisie : tant qu'elle joue dans le hub, le jeu n'a pas démarré, on peut encore changer d'avis)
+      if (filmStyle && action === 'back') window.api.killGame()
+      return
+    }
     // 0 bis. Panneau du launcher ouvert : seul « retour » (Échap / B) compte, il referme le panneau
     if (launcherPanel) {
       if (action === 'back') window.api.closeLauncherPanel()
@@ -1173,12 +1203,19 @@ export default function App() {
     }
     launch(game)
   }
+  /**
+   * Un clic dans l'avant-lancement. (Juste après l'ouverture, il ne compte pas, comme le 2e A : un double-clic sur le jeu
+   * l'ouvrait, et son 2e clic tombait sur « Jouer », « Retour » ou à côté.)
+   */
+  const chooseFromStage = (button: StageButton): void => {
+    if (performance.now() - stageOpenedAt.current >= STAGE_GRACE_MS) chooseStage(button)
+  }
   // Fermeture : retiré une fois que ses infos sont remontées
   useEffect(() => {
-    if (stage !== 'leaving') return
+    if (stage !== 'leaving' || filmStyle) return // (film/ : il dit lui-même quand tout est rentré, voir useHubFilm)
     const timer = window.setTimeout(() => setStage((now) => (now === 'leaving' ? 'off' : now)), STAGE_LEAVE_MS)
     return () => window.clearTimeout(timer)
-  }, [stage])
+  }, [stage, filmStyle])
   // Lancement parti de l'avant-lancement : tout reste en place pendant la partie (le hub est caché), et se range à la
   // fin, sous le rideau. S'il n'a pas lieu (lancement refusé…), l'avant-lancement se referme.
   // Hub rouvert EN PLEINE PARTIE (bouton Xbox / PS) : on retrouve l'avant-lancement du jeu, de nouveau utilisable,
@@ -1189,13 +1226,14 @@ export default function App() {
       stageLaunchSeen.current = true
       return
     }
+    if (filmStyle && filmPlaying()) return // (film/ : c'est l'animation qui dit quand tout est rentré)
     if (stageLaunchSeen.current) {
       setStage('off')
       return
     }
     const timer = window.setTimeout(() => setStage('leaving'), STAGE_LAUNCH_TIMEOUT_MS)
     return () => window.clearTimeout(timer)
-  }, [stage, running.running])
+  }, [stage, running.running, running.covered, filmStyle])
   // Plus de jeu choisi (ou un autre), une fenêtre ou un jeu qui s'ouvre (autrement que par l'avant-lancement) : il se
   // referme. (Une fenêtre ouverte depuis la grande fiche, ex. « Modifier », ne le referme pas : il attend dessous.)
   useEffect(() => {
@@ -1526,12 +1564,14 @@ export default function App() {
     const lifted = lastCovered.current === true && running.covered === false
     lastCovered.current = running.covered
     if (lifted) playReturn() // retour au hub après une partie : petit « ding » qui descend
-    if (loadingNow) setCardsOut(true)
+    // (animation choisie dans les Paramètres : c'est elle qui fait partir et revenir les cartes, film/)
+    if (filmStyle) setCardsOut(false)
+    else if (loadingNow) setCardsOut(true)
     else if (lifted) setCardsOut(false)
     else if (resuming) setCardsOut(true) // (« Reprendre » : le retour des cartes à l'envers, voir launchMirror)
     else if (running.covered || (playingNow && !hubVisible)) setCardsOut(true)
     else if (hubVisible && !running.running && running.covered === undefined) setCardsOut(false) // (sans partie)
-  }, [loadingNow, resuming, hubVisible, playingNow, running.covered, running.running])
+  }, [loadingNow, resuming, hubVisible, playingNow, running.covered, running.running, filmStyle])
   // Interface effacée tant que les cartes sont parties ; elle revient en fondu (classe « launch-return », styles.css)
   const cardsWereOut = useRef(false)
   useEffect(() => {
@@ -1716,9 +1756,51 @@ export default function App() {
 
   const modalGame = modal && 'gameId' in modal ? games.find((g) => g.id === modal.gameId) : undefined
 
+  // Animations de lancement (film/) : elles suivent l'avant-lancement, et tout ce qui est écrit à côté du jeu
+  const shownGame = infoGame ?? selectedGame
+  useHubFilm({
+    style: filmStyle,
+    stage,
+    game: selectedGame,
+    playing: isPlaying(selectedGame),
+    hidden: !!running.covered,
+    swapping: infoSwapping,
+    content: shownGame
+      ? [
+          shownGame.id,
+          shownGame.name,
+          infoLogo,
+          isPlaying(shownGame) ? 'playing' : playButtonLabel(shownGame, installProgress[shownGame.id]),
+          footerFacts(shownGame, otherCopies.get(shownGame.id) ?? [], playingName, isPlaying(shownGame), installProgress[shownGame.id]).map((fact) => fact.text).join(' '),
+          lang,
+          placement.place,
+          placement.style
+        ].join('|')
+      : '',
+    focus: stageFocus,
+    covered: detailsOpen,
+    backdrop,
+    onClosed: () => setStage((now) => (now === 'leaving' || now === 'open' ? 'off' : now)),
+    onNeed: (gameId, state) => {
+      setPage('games')
+      setFloor(0)
+      setModal(null)
+      setDetailsOpen(false)
+      setGridMode(false)
+      goToGame(gameId)
+      if (state === 'still') openStageInGame(gameId)
+    },
+    onStage: (now) => {
+      stageOpenedAt.current = performance.now()
+      stageGameId.current = selectedGame?.id ?? null
+      setStageFocus(0)
+      setStage(now)
+    }
+  })
+
   return (
     <div
-      className={`app hub-pages page-${page}${floor > 0 ? ' floors-open' : ''}${floorsLeaving ? ' floors-leaving' : ''}${bandFocus !== null && bandAwake ? ' band-open' : ''}${staged ? ' staging' : ''}${stage === 'leaving' ? ' stage-leaving' : ''} cp-${placement.place} cs-${placement.style}${freePlace ? ' cp-free' : ''}${gridMode ? ' grid-open' : ''}${backdrop !== 'motion' ? ' bd-image' : ''}${backdropCovering ? ' bd-covering' : ''}${firstRun ? ' first-run-open' : ''}` /* (place et style du carrousel : components/carouselPlaces.css ; une image du jeu en fond, et si elle couvre tout l'écran : pour les ondes derrière les pages, pages/pages.css) */}
+      className={`app hub-pages page-${page}${floor > 0 ? ' floors-open' : ''}${floorsLeaving ? ' floors-leaving' : ''}${bandFocus !== null && bandAwake ? ' band-open' : ''}${staged ? ' staging' : ''}${stage === 'leaving' && !filmStyle ? ' stage-leaving' : ''} cp-${placement.place} cs-${placement.style}${freePlace ? ' cp-free' : ''}${gridMode ? ' grid-open' : ''}${backdrop !== 'motion' ? ' bd-image' : ''}${backdropCovering ? ' bd-covering' : ''}${firstRun ? ' first-run-open' : ''}` /* (place et style du carrousel : components/carouselPlaces.css ; une image du jeu en fond, et si elle couvre tout l'écran : pour les ondes derrière les pages, pages/pages.css) */}
       // (étage où l'on est : plus on descend, plus le carrousel s'éloigne en haut, floors.css ; page affichée :
       // -1 Carnet, 0 Jeux, 1 Magasin, tout glisse sur le côté, pages/pages.css)
       style={{ '--floor': floor, '--page-at': pagePlace(page) } as React.CSSProperties}
@@ -1744,7 +1826,7 @@ export default function App() {
           voit floutée derrière la vitrine) */}
         motion={lavaMotion}
         game={firstRun ? undefined : selectedGame /* (premier démarrage : pas les couleurs d'un jeu, il n'y en a pas de choisi) */}
-        launching={igniting || !!running.covered /* (sous le rideau, le hub garde la lave du rideau, aux couleurs
+        launching={(igniting && !filmStyle) || !!running.covered /* (sous le rideau, le hub garde la lave du rideau, aux couleurs
           du jeu : elle se calme une fois le rideau levé, sous nos yeux, au lieu de changer de couleur d'un coup) */}
         disperse={launchSteps.disperse}
         disperseMs={launchKind === 'resume' ? RESUME_TIMELINE.DISPERSE_MS : LAUNCH_TIMELINE.DISPERSE_MS}
@@ -1761,6 +1843,20 @@ export default function App() {
         active={hubVisible}
         onCoveringChange={setBackdropCovering}
       />
+      {/* Animations de lancement : les mots de leur avant-lancement, puis ce qu'elles dessinent en plus du hub (film/). Dans cet
+          ordre : la pénombre qui est derrière ces mots passe SOUS tout ce qu'elles dessinent */}
+      {filmStyle && (
+        <StageWords
+          game={selectedGame}
+          progress={selectedGame && installProgress[selectedGame.id]}
+          playing={isPlaying(selectedGame)}
+          focus={stageFocus}
+          live={stageLive && !detailsOpen}
+          onFocus={setStageFocus}
+          onChoose={chooseFromStage}
+        />
+      )}
+      {filmStyle && <FilmLayer />}
       {launchSteps.black && (
         <LaunchBlack durationMs={launchKind === 'resume' ? RESUME_TIMELINE.BLACK_MS : LAUNCH_TIMELINE.BLACK_MS} />
       )}
@@ -1864,6 +1960,7 @@ export default function App() {
           entrance={entrance}
           dimmed={floor > 0}
           staged={staged}
+          wholeScreen={!!filmStyle}
           placement={placement}
         />
         {/* Mur de jaquettes : la colonne des lettres (pas pour les bibliothèques rangées par date, temps de jeu…) */}
@@ -1913,7 +2010,11 @@ export default function App() {
           progress={isPlaying(selectedGame) || selectedGame.installed !== false ? undefined : installProgress[selectedGame.id]}
           disabled={running.running && !isPlaying(selectedGame)}
           launching={running.running && running.phase !== 'playing' && running.gameId === selectedGame.id}
-          onPlay={() => launch(selectedGame)}
+          chosen={!!filmStyle && stageLive && stageFocus === 0}
+          onPlay={() => (filmStyle && stage !== 'off' ? chooseFromStage('play') : launch(selectedGame))}
+          onPlayHover={() => {
+            if (filmStyle && stageLive) setStageFocus(0)
+          }}
         />
       )}
 
@@ -1985,7 +2086,7 @@ export default function App() {
 
       {/* Avant-lancement : A sur le carrousel ; un 2e A lance le jeu (LaunchStage.tsx). Gardé pendant le lancement
           qui en part : il s'efface avec le reste du hub (html.launching) */}
-      {stage !== 'off' && selectedGame && (
+      {stage !== 'off' && selectedGame && !filmStyle && (
         <LaunchStage
           game={selectedGame}
           origin={gameOrigin(selectedGame) === 'pc' ? t('Jeu local') : originLabel(selectedGame)}
@@ -1998,11 +2099,7 @@ export default function App() {
           launching={stage === 'launch' && !stageLive}
           covered={detailsOpen}
           onFocus={setStageFocus}
-          onChoose={(button) => {
-            // (un clic juste après l'ouverture ne compte pas, comme le 2e A : un double-clic sur le jeu l'ouvrait, et
-            // son 2e clic tombait sur « Jouer », « Retour » ou à côté)
-            if (performance.now() - stageOpenedAt.current >= STAGE_GRACE_MS) chooseStage(button)
-          }}
+          onChoose={chooseFromStage}
         />
       )}
 

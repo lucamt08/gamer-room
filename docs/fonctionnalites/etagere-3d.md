@@ -114,6 +114,11 @@ Jusqu'au 22/12/2026, ils échangeaient aussi de la lumière ([décision 0026](..
   Windows) : pas de repli.
 - **Avant-lancement** ([L'avant-lancement](./avant-lancement.md)) : `setStaged` décale la boîte du centre à gauche
   (un peu plus haut, plus grande, tournée vers ses infos) et écarte les autres cartes, avec la même sorte de vague.
+- **Animations de lancement au choix** ([Les animations de lancement](./animations-de-lancement.md)) : `setFilmed` leur
+  donne les cartes. À chaque image, c'est [box.ts](../../src/renderer/src/film/box.ts) qui dit où va chacune
+  (`stageCard`) ; à la fin, l'étagère les reprend là où elles sont. Le canvas couvre alors **tout l'écran**, même
+  carrousel au milieu (`wholeScreen`, `Shelf.tsx`) : la boîte voyage loin de sa zone. `photo` rend la boîte seule, pour le
+  rideau, avec ses bords posés pile sur des pixels de l'écran : une photo décalée d'un demi-pixel serait un peu floue.
 - **La boîte devient la jaquette de la fiche** ([Panneau de détails](./panneau-de-details.md)) : `snapshotSelected`
   prend une photo de la boîte du centre telle qu'elle est dessinée (la scène redessinée avec elle seule, recopiée,
   puis redessinée normalement), `setHandoffHidden` la cache sans arrêter de calculer sa place (sa photo vole, puis

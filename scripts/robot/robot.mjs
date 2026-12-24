@@ -9,6 +9,9 @@
 //   node scripts/robot/robot.mjs tester            → tous les scénarios
 //   node scripts/robot/robot.mjs tester annuler    → seulement ceux dont le nom contient « annuler »
 //   node scripts/robot/robot.mjs liste             → la liste des scénarios
+//     --animation=line      toute la série avec cette animation de lancement (Paramètres → Apparence ; les noms sont dans
+//                           src/shared/launchAnimations.ts), puis celle d'avant est remise
+//     --avant-lancement     lancer chaque jeu comme un joueur : Entrée sur le carrousel, puis Entrée sur « Jouer »
 //
 // ⚠️ Toute commande qui touche à l'écran (tester, menus, vrais, installer) exige --accord : Claude demande d'abord
 //    l'accord du joueur dans le chat (voir CLAUDE.md), puis l'ajoute. Ex. : node scripts/robot/robot.mjs tester annuler --accord
@@ -34,7 +37,7 @@ import { execFile, execFileSync, spawn } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { ROBOT_DIR } from './compiler.mjs'
-import { JOURNAL, prepare } from './faux-jeux.mjs'
+import { FAKE_GAMES, JOURNAL, prepare } from './faux-jeux.mjs'
 import { Page, listPages } from './cdp.mjs'
 import { analyse, readSpy } from './analyse.mjs'
 import { SCENARIOS } from './scenarios.mjs'
@@ -49,6 +52,10 @@ import { closeGame, describeClosing, isAlive } from './fermeture.mjs'
 /** Port de débogage de l'interface et port de la prise de test (les mêmes que dans lancer-appli.cmd). */
 const CDP_PORT = Number(process.env.GAMER_ROOM_CDP_PORT) || 9355 // (tournée autonome : une autre à chaque relance)
 const BRIDGE_PORT = 9356
+
+/** Options de « tester » : voir l'en-tête. */
+const ANIMATION = process.argv.find((a) => a.startsWith('--animation='))?.slice(12)
+const LIKE_PLAYER = process.argv.includes('--avant-lancement')
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -132,6 +139,30 @@ function pressRealKey(virtualKey) {
     keyboard = spawn('powershell', ['-NoProfile', '-Command', script], { stdio: ['pipe', 'ignore', 'ignore'] })
   }
   keyboard.stdin.write(`${virtualKey}\n`)
+}
+
+/** La page du hub, pour une commande hors d'un scénario. */
+const openHubPage = async () => new Page((await listPages(CDP_PORT)).find((t) => !t.url.includes('#'))).open()
+
+/**
+ * Choisit l'animation de lancement (« --animation=… »), et rend celle d'avant. Le hub relit ses réglages comme à l'ouverture :
+ * sa page est rechargée.
+ */
+async function chooseAnimation(id) {
+  const source = readFileSync(join(ROBOT_DIR, '..', 'src', 'shared', 'launchAnimations.ts'), 'utf8')
+  const known = source.match(/LAUNCH_ANIMATIONS = \[(.*?)\]/)?.[1].match(/\w+/g) ?? []
+  if (!known.includes(id)) throw new Error(`Animation de lancement « ${id} » inconnue (${known.join(', ')})`)
+  const hub = await openHubPage()
+  const before = await hub.eval('window.api.getSettings().then((s) => s.launchAnimation)')
+  if (before !== id) {
+    await hub.eval(`window.api.saveSettings({ launchAnimation: '${id}' }).then(() => { window.__beforeReload = true; location.reload() })`)
+    const ready = `!window.__beforeReload && document.documentElement.classList.contains('dav-la-${id}') && !!document.querySelector('.details-title')`
+    for (let i = 0; i < 60 && !(await hub.eval(ready).catch(() => false)); i++) await sleep(250)
+    await sleep(2_000) // (les boîtes du carrousel, le fond, et le rideau refait pour cette animation)
+  }
+  hub.close()
+  console.log(`[robot] Animation de lancement : ${id}${before === id ? '' : ` (avant : ${before})`}`)
+  return before
 }
 
 /** Ferme Steam proprement (sa propre commande « -shutdown ») et attend qu'il soit vraiment fermé. */
@@ -495,12 +526,39 @@ class Robot {
     return execFileSync('powershell', ['-NoProfile', '-Command', script], { encoding: 'utf8' }).trim().split(',').map(Number)
   }
 
-  /** Lance un faux jeu, comme le bouton « Jouer » (sans attendre la suite). */
-  async launch(id) {
+  /**
+   * Lance un faux jeu, comme le bouton « Jouer » (sans attendre la suite). Avec « --avant-lancement » : comme un joueur, depuis
+   * le carrousel (`direct` : jamais).
+   */
+  async launch(id, { direct = false } = {}) {
     const hub = await this.page('hub')
-    this.step(`Lancer « ${id} »`)
+    const staged = LIKE_PLAYER && !direct && (await this.openStage(id))
+    this.step(`Lancer « ${id} »${staged ? ' par l’avant-lancement' : ''}`)
     this.launchedAt = Date.now()
-    await hub.eval(`void window.api.launchGame('robot-${id}').catch((e) => { window.__robotLaunchError = String(e) })`)
+    if (staged) await hub.key('Enter')
+    else await hub.eval(`void window.api.launchGame('robot-${id}').catch((e) => { window.__robotLaunchError = String(e) })`)
+  }
+
+  /** Choisit ce faux jeu dans le carrousel, aux flèches, et ouvre son avant-lancement (Entrée). false : pas trouvé (noté). */
+  async openStage(id) {
+    const hub = await this.page('hub')
+    const { name } = FAKE_GAMES.find((game) => game.id === id)
+    // D'abord revenir sur le carrousel (une fiche ou un avant-lancement laissé ouvert)
+    await hub.key('Escape')
+    await sleep(300)
+    if (await hub.eval(`!!document.querySelector('.launch-stage, .app.staging, html.film-on')`)) await sleep(1_300) // (le temps qu'il se range)
+    const onGame = async () => (await hub.eval(`document.querySelector('.details-title')?.textContent ?? ''`)) === name
+    for (let i = 0; i < 180 && !(await onGame()); i++) {
+      await hub.key(i < 60 ? 'ArrowRight' : 'ArrowLeft') // (vers la droite, puis vers la gauche)
+      await sleep(220)
+    }
+    if (!(await onGame())) {
+      this.fail(`« ${name} » introuvable dans le carrousel (DA principale ? bibliothèque du robot ?)`)
+      return false
+    }
+    await hub.key('Enter')
+    await sleep(1_200) // (l'avant-lancement s'installe ; un 2e appui trop rapproché ne compte pas)
+    return true
   }
 
   /**
@@ -526,6 +584,9 @@ class Robot {
       }
       this.expect(!(await this.state()).panneau?.rideau, 'Le panneau du launcher ne se ferme pas avec Échap')
     }
+    // (il peut n'arriver qu'après une seconde d'attente, selon l'animation de lancement : comme un joueur, on attend de le voir)
+    const seen = `(() => { const b = ${find}; if (!b) return true; const r = b.getBoundingClientRect(); return b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) })()`
+    for (let i = 0; i < 20 && !(await curtain.eval(seen)); i++) await sleep(100)
     const clicked = await curtain.click(find)
     if (!clicked) await curtain.eval('window.api.killGame()')
     this.step(clicked ? 'Clic sur « Annuler »' : 'Annuler (bouton absent : commande directe)')
@@ -902,7 +963,7 @@ async function planTourFromApp(args) {
 
 async function main() {
   const accord = process.argv.includes('--accord')
-  const [command = 'tester', ...filters] = process.argv.slice(2).filter((a) => a !== '--accord')
+  const [command = 'tester', ...filters] = process.argv.slice(2).filter((a) => a !== '--accord' && a !== '--avant-lancement' && !a.startsWith('--animation='))
   if (command === 'liste') {
     for (const scenario of SCENARIOS) console.log(`${scenario.name.padEnd(34)} ${scenario.title}`)
     return
@@ -1019,6 +1080,8 @@ async function main() {
     await sleep(1_500)
   }
 
+  const animationBefore = ANIMATION && (await chooseAnimation(ANIMATION))
+
   const results = [...(tour?.kept ?? [])]
   if (results.length) console.log(`[robot] Reprise : ${results.length} essai(s) déjà faits, ${wanted.length} à faire`)
   // (Tournée : les magasins ouverts au départ, dits en haut du rapport : ils seront fermés et le resteront)
@@ -1070,6 +1133,7 @@ async function main() {
     witness.kill()
     killFakeProcesses()
     keyboard?.kill()
+    if (animationBefore && animationBefore !== ANIMATION) await chooseAnimation(animationBefore).catch(() => {}) // (appli fermée entre-temps)
     if (wasWindowed) {
       try {
         const hub = await new Page((await listPages(CDP_PORT)).find((t) => !t.url.includes('#'))).open()

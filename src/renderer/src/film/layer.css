@@ -1,0 +1,179 @@
+/* LE CALQUE des animations de lancement (FilmLayer.tsx) : tout ce qui est dessiné en plus du hub. Le trait et sa lumière,
+   les deux moitiés noires, le rideau peint… Le hub et le rideau (deux fenêtres) ont le même.
+
+   Les tailles sont celles d'un écran de 1440 de haut (places.ts) ; `zoom` les met à l'échelle du vrai écran. Tout est posé
+   par draw.ts, image par image : jamais de transition CSS ici, elle ne suivrait pas l'horloge des animations.
+
+   L'ordre, du fond vers l'avant : -2 le noir ; -1 le fond du hub, puis tout ce qui passe derrière la boîte ; 0 la boîte ;
+   1 à 3 la lumière posée sur elle et le trait qui passe devant ; 6 les textes ; 40 le voile noir. */
+
+.film {
+  --film-ray: rgba(var(--accent-rgb), 0.62), rgba(var(--accent-rgb), 0.26) 9%, rgba(var(--accent-rgb), 0.1) 32%, transparent;
+  /* (une lumière d'un bord à l'autre s'éteint vers les côtés sans qu'on voie où) */
+  --film-wide: linear-gradient(90deg, transparent, rgba(0, 0, 0, 0.14) 3%, rgba(0, 0, 0, 0.42) 8%, rgba(0, 0, 0, 0.75) 14%, rgba(0, 0, 0, 0.94) 21%, #000 29%, #000 71%, rgba(0, 0, 0, 0.94) 79%, rgba(0, 0, 0, 0.75) 86%, rgba(0, 0, 0, 0.42) 92%, rgba(0, 0, 0, 0.14) 97%, transparent);
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: -1;
+  zoom: var(--film-u, 1);
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.film-ground,
+.film-black {
+  inset: 0;
+  z-index: -2;
+  background: #000;
+}
+.film-black {
+  z-index: 40;
+}
+
+/* --- Les deux moitiés noires : leur bord porte une moitié du trait, et une ombre qui les détache du jeu --- */
+.film-half {
+  right: 0;
+  height: 1440px;
+  background: #000;
+  will-change: transform;
+}
+.film-half-top {
+  top: auto;
+  bottom: 100%;
+}
+.film-half::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 90px;
+  opacity: var(--soft, 0);
+  background: linear-gradient(rgba(0, 0, 0, 0.62), rgba(0, 0, 0, 0.2) 45%, transparent);
+}
+.film-half-top::after {
+  top: 100%;
+}
+.film-half-bottom::after {
+  bottom: 100%;
+  transform: scaleY(-1);
+}
+/* (la même lumière que .film-beam, coupée en deux au milieu du trait) */
+.film-half > i {
+  position: absolute;
+  left: 0;
+  height: 130px;
+  -webkit-mask-image: var(--film-wide);
+  mask-image: var(--film-wide);
+}
+.film-half > b {
+  position: absolute;
+  left: 0;
+  height: 2px;
+  background: var(--accent);
+}
+.film-half-top > i {
+  bottom: 0;
+  background: linear-gradient(to top, var(--film-ray));
+}
+.film-half-top > b {
+  bottom: 0;
+}
+.film-half-bottom > i {
+  top: 0;
+  background: linear-gradient(to bottom, var(--film-ray));
+}
+.film-half-bottom > b {
+  top: 0;
+}
+
+/* --- Le trait, et sa lumière --- */
+.film-line > * {
+  position: absolute;
+  inset: 0;
+  border-radius: 99px;
+  background: var(--accent);
+}
+/* (sous un mot : la même lumière que le trait du hub, theme/action-row.css, en vrais pixels) */
+.film-line > s {
+  background: none;
+  box-shadow: 0 0 calc(14px / var(--film-u, 1)) rgba(var(--accent-rgb), 0.7), 0 calc(1px / var(--film-u, 1)) calc(3px / var(--film-u, 1)) rgba(0, 0, 0, 0.55);
+}
+.film-line > b {
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 55%, white) 35%, color-mix(in srgb, var(--accent) 12%, white) 50%, color-mix(in srgb, var(--accent) 55%, white) 65%, transparent);
+}
+.film-glow {
+  width: 200px;
+  height: 200px;
+  transform-origin: 0 0;
+  background: radial-gradient(closest-side, rgba(var(--accent-rgb), 0.5), rgba(var(--accent-rgb), 0.16) 45%, transparent);
+}
+.film-beam {
+  height: 260px;
+  background:
+    linear-gradient(to top, var(--film-ray)) top / 100% 50% no-repeat,
+    linear-gradient(to bottom, var(--film-ray)) bottom / 100% 50% no-repeat;
+  -webkit-mask-image: var(--film-wide);
+  mask-image: var(--film-wide);
+}
+/* La lumière du trait sur le bas de la boîte, quand elle est dans la fente */
+.film-foot {
+  z-index: 1;
+  height: 190px;
+  transform-origin: 0 0;
+  background: linear-gradient(to top, rgba(var(--accent-rgb), 0.5), rgba(var(--accent-rgb), 0.12) 40%, transparent);
+  mix-blend-mode: screen;
+}
+/* La lumière qui monte de la fente, derrière la boîte, aux couleurs du jeu (--film-halo, posée par draw.ts) */
+.film-halo {
+  --l: var(--film-halo, #ffd98a);
+  width: 1400px;
+  height: 930px;
+  background:
+    radial-gradient(ellipse 50% 100% at 50% 100%, color-mix(in srgb, var(--l) 32%, transparent), color-mix(in srgb, var(--l) 20%, transparent) 24%, color-mix(in srgb, var(--l) 9.5%, transparent) 46%, color-mix(in srgb, var(--l) 3%, transparent) 72%, transparent) 0 0 / 100% 700px no-repeat,
+    radial-gradient(ellipse 50% 100% at 50% 0, color-mix(in srgb, var(--l) 17%, transparent), color-mix(in srgb, var(--l) 9.5%, transparent) 24%, color-mix(in srgb, var(--l) 4%, transparent) 46%, color-mix(in srgb, var(--l) 1.2%, transparent) 72%, transparent) 0 700px / 100% 230px no-repeat;
+}
+
+/* --- « Lever de rideau » : le rideau peint, et l'ombre de son bas --- */
+.film-drape {
+  right: 0;
+  height: 1440px;
+  overflow: hidden;
+  background: #0a0b0d;
+  will-change: transform;
+}
+.film-drape-art,
+.film-drape-shade,
+.film-drape-side {
+  position: absolute;
+  inset: 0;
+}
+.film-drape-art {
+  will-change: transform;
+}
+.film-drape-art > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.film-drape-shade {
+  background:
+    radial-gradient(ellipse 58% 90% at 4% 100%, rgba(5, 6, 8, 0.92), rgba(5, 6, 8, 0.72) 38%, rgba(5, 6, 8, 0.2) 76%, transparent),
+    linear-gradient(0deg, rgba(5, 6, 8, 0.5), rgba(5, 6, 8, 0.18) 45%, rgba(5, 6, 8, 0.3));
+}
+.film-drape-side {
+  background: linear-gradient(90deg, rgba(6, 7, 9, 0.74), rgba(6, 7, 9, 0.88) 42%, rgba(6, 7, 9, 0.82) 66%, rgba(6, 7, 9, 0.5));
+}
+.film-hem {
+  right: 0;
+  height: 150px;
+  background: linear-gradient(rgba(0, 0, 0, 0.7), rgba(0, 0, 0, 0.24) 40%, transparent);
+  will-change: transform;
+}
+
+/* --- « Le titre » : le voile (veil.ts) couvre tout l'écran, à la finesse du vrai écran --- */
+.film-veil {
+  zoom: 1;
+  width: 100%;
+  height: 100%;
+}

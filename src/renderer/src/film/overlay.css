@@ -1,0 +1,87 @@
+/* L'arrivée du MENU EN JEU (components/GameOverlay.tsx), quand une animation de lancement est choisie : le trait se dresse à
+   gauche, puis les mots sortent de lui, l'un après l'autre. À la fermeture, ils y rentrent tous ensemble (220 ms, EXIT_MS de
+   main/gameOverlay.ts : tout doit être parti avant). C'est la même pour les trois animations.
+   Seulement pour le menu « Grosses lettres » de la DA principale (theme/da-classic.css) ; le reste garde son
+   glissement, et « Réduire les animations » de Windows aussi. */
+
+@media (prefers-reduced-motion: no-preference) {
+  html.da-classic.dav-ov-words:is(.dav-la-line, .dav-la-drape, .dav-la-title) .game-overlay-panel:not(.with-party) {
+    --out: cubic-bezier(0.22, 0.8, 0.3, 1);
+    --in: cubic-bezier(0.5, 0, 0.9, 0.5);
+    animation: none;
+
+    /* Le trait se dresse (celui du mot choisi, le seul qu'on voit) */
+    .game-overlay-item::after {
+      animation: film-menu-line 0.3s 0.04s var(--out) backwards;
+    }
+    /* Le nom du jeu et l'heure, posés les premiers ; les touches, à la fin */
+    .game-overlay-game h2 {
+      animation: film-menu-name 0.28s 0.09s var(--out) backwards;
+    }
+    .game-overlay-clock {
+      animation: overlay-fade 0.28s 0.09s var(--out) backwards;
+    }
+    .game-overlay-help {
+      animation: overlay-fade 0.3s 0.34s var(--out) backwards;
+    }
+
+    /* Un mot sort du trait : il n'est visible qu'à sa droite (--edge : où est le trait, à gauche du mot) */
+    .game-overlay-item {
+      --edge: 4px;
+    }
+    .game-overlay-item.selected {
+      --edge: 20px;
+    }
+    .game-overlay-item > :is(.game-overlay-label, .game-overlay-volume-label) {
+      animation: film-menu-word 0.28s calc(0.12s + var(--wait, 0s)) var(--out) backwards;
+    }
+    /* La jauge du volume, et les pages qui n'ont pas de grands mots (sorties du son, « Es-tu sûr ? ») : un petit glissement */
+    .game-overlay-volume > :is(input, .game-overlay-volume-value) {
+      animation: film-menu-slide 0.28s calc(0.12s + var(--wait, 0s)) var(--out) backwards;
+    }
+    .game-overlay-title ~ .game-overlay-item,
+    .game-overlay-confirm {
+      animation: film-menu-slide 0.28s 0.04s var(--out) backwards;
+    }
+    .game-overlay-menu > :nth-child(2) { --wait: 32ms; }
+    .game-overlay-menu > :nth-child(3) { --wait: 64ms; }
+    .game-overlay-menu > :nth-child(4) { --wait: 96ms; }
+    .game-overlay-menu > :nth-child(5) { --wait: 128ms; }
+    .game-overlay-menu > :nth-child(6) { --wait: 160ms; }
+    .game-overlay-menu > :nth-child(n + 7) { --wait: 192ms; }
+
+    /* Fermeture : les mots rentrent dans le trait, qui se couche */
+    .closing & .game-overlay-item > :is(.game-overlay-label, .game-overlay-volume-label) {
+      animation: film-menu-word-out 0.15s var(--in) forwards;
+    }
+    .closing & .game-overlay-item::after {
+      animation: film-menu-line-out 0.16s 0.05s var(--in) forwards;
+    }
+    .closing & :is(.game-overlay-game h2, .game-overlay-clock, .game-overlay-help, .game-overlay-confirm, .game-overlay-title, .party-notice),
+    .closing & .game-overlay-title ~ .game-overlay-item,
+    .closing & .game-overlay-volume > :is(input, .game-overlay-volume-value) {
+      animation: overlay-fade-out 0.14s linear forwards;
+    }
+  }
+}
+
+@keyframes film-menu-line {
+  from { scale: 1 0; }
+}
+@keyframes film-menu-line-out {
+  to { scale: 1 0; }
+}
+@keyframes film-menu-name {
+  from { opacity: 0; translate: -30px; }
+}
+@keyframes film-menu-slide {
+  from { opacity: 0; translate: -40px; }
+}
+@keyframes film-menu-word {
+  from { opacity: 0; translate: -90px; clip-path: inset(-0.5em -100vw -0.5em calc(90px - var(--edge))); }
+  to { clip-path: inset(-0.5em -100vw -0.5em calc(0px - var(--edge))); }
+}
+@keyframes film-menu-word-out {
+  from { clip-path: inset(-0.5em -100vw -0.5em calc(0px - var(--edge))); }
+  to { opacity: 0; translate: -90px; clip-path: inset(-0.5em -100vw -0.5em calc(90px - var(--edge))); }
+}

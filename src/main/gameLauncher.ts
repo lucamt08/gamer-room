@@ -29,6 +29,9 @@
 //  - sinon : la plus grande fenêtre du processus lancé ou de ses enfants (comme avant).
 //
 // Le raccourci global (Ctrl+Alt+F4 par défaut) appelle killRunningGame().
+//
+// Une animation de lancement est choisie dans les Paramètres : à chaque passage (lancement, retour, reprise, fermeture), on
+// la demande d'abord (film/filmCurtain.ts). Elle rend faux si elle ne peut pas se jouer : les fondus d'origine le font alors.
 
 import { spawn, execFile, type ChildProcess } from 'node:child_process'
 import { existsSync } from 'node:fs'
@@ -41,10 +44,13 @@ import * as wm from './windowManager'
 import { ensureLaunchInfo, updateGame } from './library'
 import { removeRunAsAdmin } from './compatFlags'
 import { fixNameIfFromLauncher, forgetAntiCheatExe, isInside, learnFromGameWindow, samePath } from './launchLearning'
-import { bringHubToFront, getHub, showHubFullscreen } from './hub'
+import { bringHubToFront, getHub, isHubFullscreen, showHubFullscreen } from './hub'
+import { redrawn } from './hubZoom'
 import { transferLava } from './lavaSync'
 import { bringCurtainToFront, coverScreen, getCurtainWindow, liftCurtain, onBackdropFocused, setCurtainTopmost, syncBackdrop } from './curtain'
 import { newPaintRequest } from './paintAck'
+import { filmStyle } from './film/filmChoice'
+import { filmArrive, filmCover, filmHome, filmLaunch, filmLeave, filmOpen, filmWatch, restHub } from './film/filmCurtain'
 import {
   closeLauncherPanel,
   closeLauncherPanelOn,
@@ -401,24 +407,31 @@ export async function launchGame(gameToLaunch: Game): Promise<void> {
   // couleurs de la jaquette et envahit l'écran, voir lava/). Sans cette pause, l'écran de chargement couvrait
   // tout en 0,2 s et on ne voyait rien.
   const hubShown = !!getHub()?.isVisible() && !getHub()?.isMinimized()
+  /** Le hub joue l'animation d'origine, jusqu'au noir. (Une autre est choisie : il joue la sienne, ou rien s'il n'est pas prêt.) */
+  const toBlack = hubShown && filmStyle() === null
   // La carte du jeu (image lourde) part tout de suite : le rideau la décode pendant que le hub joue son animation
-  if (hubShown) void transferLava(getHub(), getCurtainWindow(), true)
+  if (toBlack) void transferLava(getHub(), getCurtainWindow(), true)
   // RÈGLE : après CHAQUE attente, on regarde si le lancement a été annulé entre-temps (raccourci « fermer le jeu »,
   // bouton « Annuler »). Si oui on s'arrête là, sans plus toucher au hub ni au rideau : le retour au hub est déjà en
   // route (voir killRunningGame). Sinon ce lancement et ce retour se marchaient dessus : hub caché APRÈS être
   // revenu, bouclier laissé en place… on se retrouvait devant le bureau, Gamer Room invisible.
   // `preparing` reste en place jusqu'à ce que le programme soit démarré : « Annuler » n'est jamais perdu.
   try {
-    if (hubShown) await new Promise((resolve) => setTimeout(resolve, IGNITION_MS))
+    const filmed = hubShown && (await filmLaunch(gameToLaunch.id, () => !prep.cancelled))
     if (prep.cancelled) return
-    if (hubShown) await transferLava(getHub(), getCurtainWindow()) // la lave du rideau = celle du hub, au même point
-    if (prep.cancelled) return
-    await coverScreen({ mode: 'launch', game: gameToLaunch }, true, hubShown)
-    if (prep.cancelled) return
+    if (!filmed) {
+      if (toBlack) await new Promise((resolve) => setTimeout(resolve, IGNITION_MS))
+      if (prep.cancelled) return
+      if (toBlack) await transferLava(getHub(), getCurtainWindow()) // la lave du rideau = celle du hub, au même point
+      if (prep.cancelled) return
+      await coverScreen({ mode: 'launch', game: gameToLaunch }, true, toBlack)
+      if (prep.cancelled) return
+    }
     // Panneau du launcher ouvert (installation d'un autre jeu) : sa fenêtre est « collée » dans le hub, elle
     // disparaîtrait avec lui. On la rend au launcher, rangée derrière (sous le rideau, rien ne se voit).
     closeLauncherPanel(true, false, false)
     getHub()?.hide()
+    if (filmed) restHub()
     setShield(true)
     // Pendant la préparation (Flawless Widescreen, ouverture de Battle.net…), les launchers restent derrière
     const stopGuard = guardHubDuringPreparation()
@@ -1208,7 +1221,8 @@ async function revealGame(s: Session): Promise<void> {
   setGameTray(true)
   sendState(s)
   const info = game ? wm.getWindowInfo(game) : null
-  await liftCurtain(info && coversScreen(info) ? game : null)
+  const behind = info && coversScreen(info) ? game : null
+  if (!(await filmOpen(behind))) await liftCurtain(behind)
 }
 
 /**
@@ -1224,6 +1238,11 @@ async function returnToHub(state: RunningState, game: Game | null): Promise<void
   returning = true
   try {
     releaseShield()
+    const filmed = await filmHome(() => {
+      bringHubToFront()
+      notify(state)
+    })
+    if (filmed) return
     await coverScreen({ mode: 'return', game })
     await transferLava(getCurtainWindow(), getHub())
     bringHubToFront()
@@ -1252,10 +1271,17 @@ export function openHubDuringGame(): void {
   openingHub = true
   void (async () => {
     try {
-      await coverScreen({ mode: 'return', game: s.game })
+      const filmed = await filmCover(s.game.id, 'cover', s.gameWindow)
       if (session !== s) return
-      await transferLava(getCurtainWindow(), getHub()) // le hub arrive avec la lave du rideau, puis elle se calme
+      if (!filmed) {
+        await coverScreen({ mode: 'return', game: s.game })
+        if (session !== s) return
+        await transferLava(getCurtainWindow(), getHub()) // le hub arrive avec la lave du rideau, puis elle se calme
+      }
+      const small = !!hub && !isHubFullscreen(hub)
       showHubFullscreen(true)
+      // (il était dans une petite fenêtre : l'animation attend qu'il soit redessiné en grand)
+      if (filmed && small && hub) await redrawn(hub, 1_000)
       // Le jeu est figé sous le rideau, avant le retour des cartes du carrousel : sinon il tourne à pleine vitesse
       // et la carte graphique, partagée, fait ramer le hub. Mais SEULEMENT une fois passé derrière le hub : un jeu
       // en plein écran exclusif a une fenêtre « toujours au-dessus », qu'il range lui-même en apprenant qu'il n'a
@@ -1264,12 +1290,18 @@ export function openHubDuringGame(): void {
       const behind = await waitGameBehindHub(s)
       if (session !== s) return
       if (behind) setGamePaused(true)
-      else raiseHubOverGame() // (il ne se range pas : jamais figé, et c'est le hub qui passe au-dessus)
-      const painted = newPaintRequest(1_000)
-      sendState(s, { paintId: painted.id, covered: true })
-      await painted.done
-      await liftCurtain()
-      if (session === s) sendState(s, { covered: false }) // (rideau levé : les cartes reviennent, voir RunningState.covered)
+      else {
+        raiseHubOverGame() // (il ne se range pas : jamais figé, et c'est le hub qui passe au-dessus)
+        if (filmed) setCurtainTopmost(true) // (…sauf du rideau, qui montre encore l'image)
+      }
+      if (!filmed || !(await filmArrive())) {
+        if (session !== s) return
+        const painted = newPaintRequest(1_000)
+        sendState(s, { paintId: painted.id, covered: true })
+        await painted.done
+        await liftCurtain()
+        if (session === s) sendState(s, { covered: false }) // (rideau levé : les cartes reviennent, voir RunningState.covered)
+      }
       // Il reste figé tant que le hub est par-dessus : sinon certains jeux (ex. Densha Attack) reçoivent aussi les
       // boutons de la manette. Il repart avec « Reprendre le jeu » (voir resumeGame). Hub qui n'a pas pu prendre la
       // main : le jeu repart tout de suite (un jeu ne doit jamais rester figé sans raison).
@@ -1368,24 +1400,28 @@ const QUIT_WAIT_MAX = 45_000 // (Elden Ring met 20 s à se fermer, fenêtre fig�
  * on le remet devant pour que le joueur réponde.
  * Si le joueur redemande « Quitter le jeu » après ça, c'est que le jeu ne veut pas se fermer (il ignore la
  * demande) : cette fois, on le ferme de force.
+ * `onCovered` : le rideau cache tout, le menu en jeu (et sa photo du jeu) peut disparaître dessous.
  */
-export function quitGameFromMenu(): void {
+export function quitGameFromMenu(onCovered: () => void = () => {}): void {
   const s = session
-  if (!s) return
+  if (!s) return onCovered()
   const gameWindow = s.gameWindow
   if (!gameWindow || !wm.windowExists(gameWindow)) {
+    onCovered()
     killRunningGame() // fenêtre du jeu inconnue : seule solution, la fermeture forcée
     return
   }
   if (s.quitRefused) {
     console.log('[launcher] « Quitter le jeu » redemandé : le jeu a ignoré la 1re demande, fermeture forcée')
+    onCovered()
     killRunningGame()
     return
   }
   s.phase = 'closing'
   sendState(s)
   void (async () => {
-    await coverScreen({ mode: 'return', game: s.game })
+    if (!(await filmCover(s.game.id, 'close', gameWindow))) await coverScreen({ mode: 'return', game: s.game })
+    onCovered()
     if (session !== s) return
     const sent = wm.requestCloseWindow(gameWindow)
     console.log(`[launcher] Demande de fermeture envoyée au jeu : ${sent ? 'oui' : 'non'}`)
@@ -1707,6 +1743,7 @@ function startProcessWatch(s: Session): void {
     // Le rideau derrière le jeu : remis en marche dès que la fenêtre du jeu a disparu, sans attendre que ses
     // programmes soient fermés (sinon il restait figé quelques secondes, voir syncBackdrop)
     if (s.gameRevealed) syncBackdrop()
+    if (s.gameRevealed) filmWatch(alive) // (animation choisie dans les Paramètres : la même chose, à sa façon)
 
     // « Quitter le jeu » demandé mais le jeu semble encore là : on note pourquoi, toutes les 5 s (pour les logs)
     if (s.phase === 'closing' && alive && ++closingChecks % 5 === 0) {
@@ -1756,11 +1793,14 @@ export function resumeGame(): void {
   const hub = getHub()
   const fromHub = !!hub?.isVisible() && hub.isFocused()
   void (async () => {
-    if (fromHub) await new Promise((resolve) => setTimeout(resolve, RESUME_HANDOVER_MS))
+    const toBlack = fromHub && filmStyle() === null // (le hub joue l'animation d'origine, jusqu'au noir)
+    const filmed = fromHub && (await filmLeave(s.game.id, () => session === s))
+    if (toBlack) await new Promise((resolve) => setTimeout(resolve, RESUME_HANDOVER_MS))
     if (session !== s) return
     setGamePaused(false) // le jeu avait été figé pendant que le carrousel était par-dessus
     lowerRaisedHub()
-    await coverScreen({ mode: 'resume', game: s.game }, false, fromHub)
+    if (filmed) await waitGameBack(s)
+    else await coverScreen({ mode: 'resume', game: s.game }, false, toBlack)
     if (session !== s) return
     // Jeu en plein écran fenêtré forcé : il a pu reprendre sa taille en se réduisant, on le remet
     if (s.gameWindow && s.game.forceFullscreen && !wm.isBorderlessFullscreen(s.gameWindow)) {
@@ -1768,6 +1808,23 @@ export function resumeGame(): void {
     }
     if (session === s) await revealGame(s)
   })()
+}
+
+/** Temps laissé, au plus, à un jeu qui s'était réduit pour se rouvrir avant que le rideau s'ouvre sur lui (ms). */
+const RESTORE_MAX = 1_500
+/** Windows rouvre une fenêtre réduite avec sa propre animation (elle grandit) : le rideau reste ce temps devant elle (ms). */
+const RESTORE_HOLD = 260
+
+/** « Reprendre », sous le rideau : le jeu reprend la main, et sa place s'il s'était réduit. (Le rideau va s'ouvrir sur lui.) */
+async function waitGameBack(s: Session): Promise<void> {
+  const game = s.gameWindow
+  if (!game || !wm.windowExists(game)) return
+  const wasSmall = wm.isMinimized(game)
+  wm.bringToFront(game)
+  if (!wasSmall) return
+  const start = Date.now()
+  while (session === s && wm.isMinimized(game) && Date.now() - start < RESTORE_MAX) await new Promise((resolve) => setTimeout(resolve, 30))
+  await new Promise((resolve) => setTimeout(resolve, RESTORE_HOLD))
 }
 
 /** Termine la session : arrête les minuteurs et revient au hub sous le rideau (voir returnToHub). */
@@ -1816,7 +1873,9 @@ export function killRunningGame(): void {
     forceClosing = null
     if (session === s) forceClose(s)
   }
-  void coverScreen({ mode: 'return', game: s.game }).then(close, close)
+  void filmCover(s.game.id, 'close', s.gameWindow)
+    .then((filmed) => (filmed ? undefined : coverScreen({ mode: 'return', game: s.game })))
+    .then(close, close)
 }
 
 /** Fermeture forcée en cours (le rideau couvre l'écran avant, voir killRunningGame). */

@@ -3,7 +3,7 @@
 **Mots-clés :** tests automatiques, robot, faux jeu, espion, fond témoin, flash du bureau, annulation, scénario,
 rapport, profil de test, prise de test, non-régression, vérifier sans le joueur, vrais jeux, Steam, Epic, Battle.net,
 fenêtre « Installer », premier lancement, launcher de l'éditeur, tournée, tournée autonome, magasin fermé, jeu qui
-refuse de se fermer, blocage, Gamer Room figé, arrêt d'urgence
+refuse de se fermer, blocage, Gamer Room figé, arrêt d'urgence, animation de lancement
 
 **Fichiers :**
 [robot.mjs](../scripts/robot/robot.mjs) ·
@@ -92,6 +92,13 @@ pas besoin. Pour que ce soit court, ne lancer que les scénarios liés à la mod
 Pendant `tester`, le robot prend **tout l'écran** : on ne peut pas utiliser le PC. Le rapport est écrit dans
 `.robot/rapports/<date>/rapport.md` (dossier ignoré par Git), avec pour chaque scénario la liste des problèmes et
 le déroulé à la milliseconde : étapes du robot, état de l'appli, journal du faux jeu, ce que l'espion a vu.
+
+Deux options de `tester`, pour les [animations de lancement](./fonctionnalites/animations-de-lancement.md) :
+
+| Option | Ce qu'elle fait |
+| --- | --- |
+| `--animation=line` | Toute la série avec cette animation (`line` = Le trait, `drape` = Lever de rideau, `title` = Le titre, `classic` = L'originale), puis celle d'avant est remise |
+| `--avant-lancement` | Chaque jeu est lancé **comme par un joueur** : `Entrée` sur le carrousel, puis `Entrée` sur « Jouer ». Sans elle, le robot appelle directement le lancement : une animation choisie passerait toujours par le noir |
 
 Rien à installer : ses petits programmes sont compilés avec le compilateur C# livré avec Windows.
 

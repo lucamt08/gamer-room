@@ -3,7 +3,7 @@
 **Mots-clés :** bouton Guide, bouton PS, bouton maison, home, appui court, appui long, menu en jeu, overlay,
 Reprendre le jeu, Quitter le jeu, Remettre en plein écran, pause, jeu figé, Xbox Game Bar, overlay Steam,
 Steam Input, DualSense, XInput, HID, priorité de la manette, clip des 30 dernières secondes, avant-lancement en
-partie, Partie en cours, Retour à Gamer Room figé
+partie, Partie en cours, Retour à Gamer Room figé, animation de lancement, quitUnderCurtain
 
 **Fichiers :**
 [guideButton.ts](../../src/main/guideButton.ts) ·
@@ -150,6 +150,19 @@ cas (`wm.isWindowHung`, ou fenêtre plus visible), « Retour à Gamer Room… »
 depuis, expliquées dans [Lancement d'un jeu](./lancement-d-un-jeu.md#fermer-le-jeu) : un numéro de programme repris
 par un autre programme est oublié, et une fois la fenêtre du jeu fermée, ses programmes restés en arrière-plan ne
 sont attendus que **3 s** après « Quitter ».
+
+### Avec une autre animation de lancement
+
+L'animation choisie dans les Paramètres (voir [Les animations de lancement](./animations-de-lancement.md)) vaut aussi ici :
+
+- **Appui court** : le rideau se referme sur le jeu à la façon de l'animation, puis le hub continue le même geste
+  (`filmCover`, puis `filmArrive`). **« Reprendre »** : l'inverse (`filmLeave`, puis `filmOpen`). Ce qui se passe
+  dessous ne change pas : le hub prend la main d'abord, le jeu n'est figé qu'une fois derrière lui. Un jeu qui s'était
+  réduit est rouvert sous le rideau, avant qu'il s'ouvre (`waitGameBack`).
+- **Le menu en jeu** (« Grosses lettres » seulement) : un trait se dresse à gauche, et les mots sortent de lui, l'un après
+  l'autre ([overlay.css](../../src/renderer/src/film/overlay.css)). Mêmes durées qu'avant : le main attend `EXIT_MS`.
+- **« Quitter le jeu »** : le rideau se referme **par-dessus le menu** (`quitUnderCurtain`, `gameOverlay.ts`). Les mots
+  sortent, la photo du jeu, toujours figé, reste jusqu'à ce que le rideau cache tout : 4 s au plus (`QUIT_MAX_MS`).
 
 ### La priorité du bouton ([controllerPriority.ts](../../src/main/controllerPriority.ts))
 

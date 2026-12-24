@@ -1,6 +1,7 @@
 // Rubrique « Apparence » des Paramètres (SettingsPanel.tsx), une ligne par réglage, chacune avec sa page :
 //  - Style du hub (DA d'origine, nouvelle DA, Cinéma ou Pop) ;
 //  - DA principale : le carrousel (3D ou à plat, sa place) et ce qu'il y a derrière lui (CarouselSettings.tsx) ;
+//  - DA principale : l'animation de lancement d'un jeu (LaunchAnimationSettings.tsx) ;
 //  - DA principale : ses « versions au choix » (forme des fenêtres, allure du menu en jeu : theme/da-classic.css) ;
 //  - le FOND de la DA choisie (chaque DA a ses propres fonds ; pour la DA d'origine, son fond animé : lampe à lave,
 //    ondes… et son mouvement) ;
@@ -14,6 +15,7 @@ import { backgroundColorName, buttonColorName } from '@shared/palettes'
 import { BACKGROUND_STYLES } from '../lava/backgroundStyles'
 import { BackdropPage, CarouselPage, backdropLabel, carouselSummary } from './CarouselSettings'
 import ColorChoice from './ColorChoice'
+import { LaunchAnimationPage, launchAnimationLabel } from './LaunchAnimationSettings'
 import { ChoiceList, type Choice, type SettingsContext, type SettingsItem } from './settingsItems'
 
 const MOTIONS: { id: Settings['backgroundMotion']; label: string; hint: string }[] = [
@@ -152,6 +154,13 @@ export function appearanceItems(ctx: SettingsContext): SettingsItem[] {
         label: t('Derrière le carrousel'),
         value: backdropLabel(settings),
         render: () => <BackdropPage {...ctx} />
+      },
+      {
+        kind: 'page',
+        id: 'launchAnimation',
+        label: t('Animation de lancement'),
+        value: launchAnimationLabel(settings),
+        render: () => <LaunchAnimationPage {...ctx} />
       }
     )
     // Ses versions au choix (forme des fenêtres, menu en jeu) : une page chacune

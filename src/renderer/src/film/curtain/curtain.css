@@ -1,0 +1,92 @@
+/* Le rideau pendant une animation de lancement (CurtainFilm.tsx). Sa page n'a pas de fond : là où rien n'est dessiné, on voit
+   ce qu'il y a derrière la fenêtre (le jeu). Tout est posé par director.ts, image par image. */
+html.film-held,
+html.film-held body {
+  background: transparent;
+}
+/* (le fond animé de la page d'origine : pas dans l'animation) */
+html.film-held .curtain-lava {
+  visibility: hidden;
+}
+
+/* La boîte (ses photos), et le logo du jeu : en vrais pixels, comme dans le hub */
+.film-boxes.film-boxes {
+  zoom: 1;
+  inset: 0;
+  z-index: 0;
+}
+.film-boxes > canvas {
+  position: absolute;
+  visibility: hidden;
+}
+.film-name.film-name {
+  zoom: 1;
+  z-index: 7;
+  visibility: visible;
+}
+.film-name > * {
+  position: absolute;
+  top: 0;
+  left: 0;
+  white-space: pre;
+}
+/* (un fond invisible, pour rester net en changeant de taille : film/hub/hub.css) */
+.film-name > img {
+  background: linear-gradient(transparent, transparent);
+}
+
+/* Ce qui se passe, sous la boîte (ou à côté d'elle), et ce que le joueur peut faire */
+.film-status.film-status {
+  zoom: 1;
+  z-index: 8;
+  width: 0;
+  color: var(--text);
+}
+.film-status > * {
+  position: relative;
+  left: -50vw;
+  width: 100vw;
+  margin: 0;
+  padding: 0 22vw;
+  text-align: center;
+  text-wrap: balance;
+}
+.film-status.is-left > * {
+  left: 0;
+  padding: 0;
+  width: 44vw;
+  text-align: left;
+}
+.film-status p {
+  font-size: clamp(14px, 1.74vh, 32px);
+  font-weight: 420;
+  line-height: 1.36;
+  font-variant-numeric: tabular-nums;
+  text-shadow: var(--action-shadow);
+  opacity: 0.86;
+}
+.film-ask {
+  margin-top: clamp(10px, 1.5vh, 26px);
+}
+.film-ask .action-row.action-row {
+  margin: 0 auto;
+}
+.film-status.is-left .action-row.action-row {
+  margin: 0;
+}
+html.da-classic .film-ask .action-row .action-word.action-word {
+  font-size: clamp(13px, 1.5vh, 27px);
+}
+.film-ask.is-live button {
+  pointer-events: auto;
+}
+/* La fenêtre d'un launcher passe devant : ces mots s'effacent (deux textes se croiseraient), et reviennent après elle. */
+.film-status > p,
+.film-ask > * {
+  transition: opacity 0.26s linear 0.24s;
+}
+.film-status[data-covered] > p,
+.film-status[data-covered] .film-ask > * {
+  opacity: 0;
+  transition: opacity 0.1s linear;
+}

@@ -337,11 +337,11 @@ html.launching .app > :not(.lava-background):not(.shelf-scroll):not(.hub-backdro
   pointer-events: none;
   -webkit-mask-image:
     linear-gradient(90deg, transparent 0%, #000 var(--edge), #000 calc(100% - var(--edge)), transparent 100%),
-    linear-gradient(180deg, transparent 0, #000 100px);
+    linear-gradient(180deg, transparent var(--fade-from, 0px), #000 calc(var(--fade-from, 0px) + 100px));
   -webkit-mask-composite: source-in;
   mask-image:
     linear-gradient(90deg, transparent 0%, #000 var(--edge), #000 calc(100% - var(--edge)), transparent 100%),
-    linear-gradient(180deg, transparent 0, #000 100px);
+    linear-gradient(180deg, transparent var(--fade-from, 0px), #000 calc(var(--fade-from, 0px) + 100px));
   mask-composite: intersect;
 }
 

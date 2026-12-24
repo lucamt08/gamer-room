@@ -63,7 +63,7 @@ Tout se règle dans **Paramètres → Apparence** (seulement avec le style « Ga
 | [HubBackdrop.tsx](../../src/renderer/src/components/HubBackdrop.tsx) | L'image du jeu derrière le carrousel, ses fondus, le retrait pendant le défilement |
 | [animatedHero.ts](../../src/main/animatedHero.ts) | Trouve les images animées d'un jeu sur SteamGridDB (les plus légères qui restent nettes d'abord), retient lesquelles sont des extraits de vidéo |
 | [animationCheck.ts](../../src/renderer/src/components/animationCheck.ts) | Regarde une image animée : vraie image animée, ou extrait de vidéo ? |
-| [covers.ts](../../src/main/covers.ts) | `cover://sgdb/…` : relaie une image animée pour que la page puisse la regarder |
+| [covers.ts](../../src/main/covers.ts) | `cover://sgdb/hero/…` : relaie une image animée pour que la page puisse la regarder |
 | [coverPalette.ts](../../src/renderer/src/lava/coverPalette.ts) | Les 4 couleurs principales d'une jaquette, pour le fond animé |
 | [lavaColors.ts](../../src/renderer/src/lava/lavaColors.ts) | En fait les couleurs du fond animé, jamais trop claires |
 | [LavaRenderer.ts](../../src/renderer/src/lava/LavaRenderer.ts) | Le fond animé glisse vers ces couleurs (`setPalette`) |
@@ -139,7 +139,8 @@ Le fond animé a 4 couleurs, de la plus sombre à la plus claire. `coverPalette.
 ### Vraie image animée ou extrait de vidéo ?
 
 Les images de SteamGridDB ne peuvent pas être lues par la page (le site n'envoie pas l'autorisation CORS). Le main les
-relaie donc par `cover://sgdb/hero/<image>.webp` (`covers.ts` : seulement les images animées du site, rien d'autre).
+relaie donc par `cover://sgdb/hero/<image>.webp` (`covers.ts` : seulement ces images du site, et les logos des jeux pour
+[les animations de lancement](./animations-de-lancement.md), rien d'autre).
 `animationCheck.ts` lit **toute** l'animation (30 s au plus) avec `ImageDecoder` de Chromium, en garde une image
 toutes les 0,5 s réduite à 64 × 21 pixels, et mesure de combien elle change d'une fois à l'autre (écart moyen des
 couleurs, de 0 à 255), et aussi de la fin au début (la boucle).

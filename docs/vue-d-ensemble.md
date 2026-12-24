@@ -87,6 +87,7 @@ Le même code React affiche plusieurs fenêtres différentes :
 | `src/main/account/` | Le [compte Gamer Room](./fonctionnalites/compte-gamer-room.md) (facultatif) : le coffre de la clé des amis, fermé sur le PC, et la connexion de ce PC |
 | `src/main/carnet/` | Le [carnet de jeux](./fonctionnalites/carnet.md) : nos notes et nos avis, la copie du carnet de chaque ami |
 | `src/main/clips/` | Les [clips](./fonctionnalites/clips.md) : la fenêtre cachée qui filme la partie (`#clips`), et les clips rangés sur le PC |
+| `src/main/film/` | Les [animations de lancement](./fonctionnalites/animations-de-lancement.md) au choix : le passage de l'image entre le hub, le rideau et le jeu |
 | `src/main/pcGames/` | Les launchers autres que Steam : trouver leurs jeux, les lancer, suivre leurs installations |
 | `src/main/shop/` | Le Magasin : listes de jeux à acheter, fiche d'un jeu et ses prix (Steam, GOG, DLCompare, Instant Gaming, CheapShark) |
 | `src/main/windowManager.ts` | **Tout** le code qui parle à Windows (fenêtres, processus, manettes, barre des tâches) |
@@ -97,6 +98,7 @@ Le même code React affiche plusieurs fenêtres différentes :
 | `src/renderer/src/components/` | Les morceaux d'interface. `Modal.tsx` = le cadre commun de toutes les fenêtres |
 | `src/renderer/src/input/` | Clavier, manette, molette, glisser |
 | `src/renderer/src/shelf3d/` | L'étagère 3D (WebGL) |
+| `src/renderer/src/film/` | Les mêmes [animations](./fonctionnalites/animations-de-lancement.md), dessinées : `styles/` (une par fichier), `hub/` et `curtain/` (chaque fenêtre) |
 | `src/renderer/src/firstRun/` | Le [premier démarrage](./fonctionnalites/premier-demarrage.md) : les écrans juste après l'installation |
 | `src/renderer/src/styles.css` | Tout le style de l'interface (couleurs, tailles, animations) |
 | `src/renderer/src/utils.ts` | Petites fonctions de l'interface (ex. raccourcir un message d'erreur, faire plusieurs tâches à la fois) |

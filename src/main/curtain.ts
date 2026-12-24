@@ -16,6 +16,10 @@
 //
 // Ce que le rideau affiche : voir CurtainApp.tsx (même interface que le hub, adresse « #curtain »).
 // Les opérations passent l'une après l'autre (file d'attente) : un fondu n'en croise jamais un autre.
+//
+// Une autre animation de lancement est choisie dans les Paramètres : c'est elle qui tient le rideau (film/filmCurtain.ts,
+// avec les outils `curtainTools` en bas de ce fichier). Sa fenêtre est alors transparente : le jeu se voit au travers
+// pendant qu'il s'ouvre et se referme. Tout ce qui est ici reste vrai, et sert dès que l'animation ne peut pas se jouer.
 
 import { app, BrowserWindow, screen } from 'electron'
 import { join } from 'node:path'
@@ -28,6 +32,8 @@ import { newPaintRequest } from './paintAck'
 import { watchRenderer } from './rendererWatch'
 import { getSettings } from './settings'
 import { paletteOf } from '@shared/palettes'
+import { filmStyle } from './film/filmChoice'
+import { lastKit } from './film/filmKit'
 
 /** Durée d'un fondu (ms). */
 const FADE_MS = 220
@@ -35,10 +41,12 @@ const FADE_MS = 220
 const LAVA_FADE_MS = 550
 
 let curtain: BrowserWindow | null = null
+/** Sa page peut-elle laisser voir ce qu'il y a derrière ? (décidé à sa création, voir refreshCurtain) */
+let transparent = false
 let state: 'hidden' | 'covering' | 'backdrop' = 'hidden'
-/** Dernier contenu demandé (renvoyé si l'interface du rideau se recharge). */
+/** Dernier contenu demandé (renvoyé si l'interface du rideau se recharge). null : une animation choisie tient le rideau. */
 let content: CurtainContent | null = null
-let queue: Promise<void> = Promise.resolve()
+let queue: Promise<unknown> = Promise.resolve()
 let backdropFocusListener: () => void = () => {}
 /** Le jeu a-t-il déjà dessiné une image depuis que le rideau est derrière lui ? (voir watchGameDrawn) */
 let gameDrawn = false
@@ -48,6 +56,16 @@ export function createCurtain(): void {
   getCurtain()
 }
 
+/**
+ * L'animation de lancement a peut-être changé (Paramètres) : les nouvelles ont besoin d'une fenêtre transparente, celle
+ * d'origine garde la sienne, opaque. Une fenêtre ne peut pas changer d'avis : elle est refaite, pendant qu'elle est cachée.
+ */
+export function refreshCurtain(): void {
+  if (state !== 'hidden' || transparent === (filmStyle() !== null)) return
+  curtain?.destroy()
+  createCurtain()
+}
+
 /** Le rideau sert de fond derrière le jeu et Windows lui donne la main (le jeu s'est réduit…). */
 export function onBackdropFocused(listener: () => void): void {
   backdropFocusListener = listener
@@ -55,9 +73,11 @@ export function onBackdropFocused(listener: () => void): void {
 
 function getCurtain(): BrowserWindow {
   if (curtain && !curtain.isDestroyed()) return curtain
+  transparent = filmStyle() !== null
   const window = new BrowserWindow({
     show: false,
     frame: false,
+    transparent,
     // Pas de « cadre épais » invisible (redimensionnement, ombre) : sous Windows, il laissait une ligne d'1 pixel en
     // haut de l'écran et 8 pixels de bordure invisible autour du rideau
     thickFrame: false,
@@ -67,7 +87,8 @@ function getCurtain(): BrowserWindow {
     maximizable: false,
     skipTaskbar: true,
     hasShadow: false,
-    backgroundColor: paletteOf(getSettings()).background, // (même avant d'être dessiné, jamais blanc)
+    // (même avant d'être dessiné, jamais blanc)
+    backgroundColor: transparent ? '#00000000' : paletteOf(getSettings()).background,
     title: 'Gamer Room',
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
@@ -79,6 +100,8 @@ function getCurtain(): BrowserWindow {
   })
   window.webContents.on('did-finish-load', () => {
     if (content) window.webContents.send(IPC.curtainContent, content)
+    const kit = lastKit()
+    if (kit) window.webContents.send(IPC.filmKit, kit)
   })
   window.on('focus', () => {
     if (state === 'backdrop') backdropFocusListener()
@@ -91,6 +114,8 @@ function getCurtain(): BrowserWindow {
   })
   // Ni coins arrondis ni bordure de Windows 11 : le rideau couvre l'écran comme une image (ligne grise en haut sinon)
   wm.removeWindowDecorations(hwndOf(window))
+  // (transparente, l'animation de Windows à son apparition et à sa disparition se verrait)
+  if (transparent) wm.disableWindowAnimations(hwndOf(window))
   watchRenderer(window, 'rideau')
   if (!app.isPackaged && process.env['ELECTRON_RENDERER_URL']) {
     window.loadURL(`${process.env['ELECTRON_RENDERER_URL']}#curtain`)
@@ -105,8 +130,8 @@ function hwndOf(window: BrowserWindow): wm.Hwnd {
   return wm.hwndFromBuffer(window.getNativeWindowHandle())
 }
 
-/** Une opération à la fois (voir l'en-tête). */
-function enqueue(operation: () => Promise<void>): Promise<void> {
+/** Une opération à la fois (voir l'en-tête). Rend ce qu'elle rend (rien si elle a échoué). */
+function enqueue<T>(operation: () => Promise<T>): Promise<T | void> {
   const run = queue.then(operation).catch((error: unknown) => console.error('[rideau] Erreur', error))
   queue = run
   return run
@@ -157,6 +182,8 @@ export function coverScreen(next: CurtainContent, focus = false, instant = false
   return enqueue(async () => {
     const window = getCurtain()
     const hwnd = hwndOf(window)
+    // (une animation tenait le rideau derrière le jeu : il redevient d'abord le fond noir d'origine)
+    if (state === 'backdrop' && !content) await showContent(window, { mode: 'return', game: next.game, still: true, dark: true })
     if (state === 'backdrop' && window.isVisible() && (!gameDrawn || !wm.isFullyCovered(hwnd))) {
       // En fond derrière le jeu, mais plus rien ne le cache (le jeu s'est fermé tout seul, ou a caché sa
       // fenêtre) : c'est LUI que le joueur voit déjà. Pas de fondu de la fenêtre : la rendre transparente,
@@ -214,8 +241,8 @@ export function liftCurtain(behind?: wm.Hwnd | null): Promise<void> {
     if (!window || window.isDestroyed() || state === 'hidden') return
     const hwnd = hwndOf(window)
     if (behind && wm.windowExists(behind)) {
-      if (state === 'covering' && content) {
-        await showContent(window, { ...content, dark: true })
+      if (state === 'covering') {
+        await showContent(window, { ...(content ?? { mode: 'return', game: null }), dark: true })
         await delay(FADE_MS) // (le noir apparaît en fondu, voir .curtain-dark)
       }
       placeBacking(window.getBounds(), behind) // (tant que le rideau est encore devant : ça ne se voit pas)
@@ -234,6 +261,7 @@ export function liftCurtain(behind?: wm.Hwnd | null): Promise<void> {
     wm.setTopmost(hwnd, false)
     window.hide()
     state = 'hidden'
+    refreshCurtain()
   })
 }
 
@@ -303,6 +331,42 @@ function screenCenterHasPicture(window: BrowserWindow): boolean {
     if (image.pixels[i] + image.pixels[i + 1] + image.pixels[i + 2] > 60) bright++
   }
   return bright > total / 100
+}
+
+/** Les outils du rideau, pour les animations de lancement choisies dans les Paramètres (film/filmCurtain.ts, et lui seul). */
+export const curtainTools = {
+  /** Le rideau peut-il jouer une de ces animations ? (Changée à l'instant dans les Paramètres : pas encore.) */
+  ready: (): boolean => !!curtain && !curtain.isDestroyed() && transparent && !curtain.webContents.isLoading(),
+  window: getCurtain,
+  hwndOf,
+  enqueue,
+  fade,
+  state: () => state,
+  /**
+   * Il prend la place de l'écran, sans se montrer : au pixel près la même que le hub en plein écran (hub.ts). Avec un écran
+   * agrandi par Windows (125 %…), la place d'Electron tombe parfois un pixel à côté : l'image bougerait au passage.
+   */
+  fit(window: BrowserWindow): void {
+    const hub = getHub()
+    const hwnd = hwndOf(window)
+    const monitor = wm.getMonitorRectForWindow(hub ? hwndOf(hub) : hwnd)
+    const off = (): number => {
+      const now = wm.getWindowScreenRect(hwnd)
+      return monitor ? Math.max(...(['left', 'top', 'right', 'bottom'] as const).map((side) => Math.abs(now[side] - monitor[side]))) : 0
+    }
+    if (off() > 0) fitToScreen(window)
+    // (un vrai écart, plus grand, ce serait des bordures invisibles : les corriger rétrécirait le rideau)
+    if (monitor && off() > 0 && off() <= 2) wm.setWindowRect(hwnd, monitor)
+  },
+  /** L'animation l'a posé là. (Son contenu d'origine ne compte plus. `gameDrawn` : s'il doit resservir, par prudence.) */
+  set(next: typeof state): void {
+    state = next
+    content = null
+    gameDrawn = false
+    if (next === 'hidden') refreshCurtain()
+  },
+  /** L'animation tient toujours le rideau ? (Non : il a repris son contenu d'origine.) */
+  held: (): boolean => content === null
 }
 
 /** Le rideau couvre-t-il l'écran en ce moment (ou va-t-il le faire) ? */

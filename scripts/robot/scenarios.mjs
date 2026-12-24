@@ -15,6 +15,22 @@ import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { JOURNAL, PAGE_ARGS, PAGE_EXE, PAGE_PLACE, SHOP_ARGS, SHOP_EXE } from './faux-jeux.mjs'
 
+/**
+ * L'AVANT-LANCEMENT dans la page du hub (du code, lu par hub.eval). Il a deux allures, selon l'animation de lancement choisie
+ * dans les Paramètres : celle d'origine (LaunchStage.tsx), ou celles de film/ : « Jouer » est alors celui du hub, seuls
+ * quelques mots s'ajoutent à côté (film/hub/StageWords.tsx).
+ */
+const STAGE = {
+  /** Il est là, et il répond. */
+  live: `!!document.querySelector('.launch-stage:not(.is-leaving):not(.is-launching), .film-words.is-live')`,
+  /** Il est encore à l'écran, même en train de partir. */
+  shown: `!!document.querySelector('.launch-stage, .app.staging, html.film-on')`,
+  /** Le mot choisi. */
+  chosen: `document.querySelector('.launch-stage .is-focus, .film-words .is-focus, .details .play-btn.is-focus')?.textContent?.trim() ?? ''`,
+  /** Son bouton « Jouer », ou « Reprendre le jeu ». */
+  play: `(document.querySelector('.launch-stage-play') ?? document.querySelector('.details .play-btn'))?.textContent?.trim() ?? ''`
+}
+
 /** Clique sur une grosse tuile sous la fenêtre du panneau (« Mes mails », « Gmail »…), dans la page `where`. */
 async function clickTile(r, where, label) {
   const page = await r.page(where)
@@ -319,9 +335,9 @@ export const SCENARIOS = [
     name: 'double-lancement',
     title: 'Deux demandes de lancement coup sur coup : un seul jeu doit s’ouvrir',
     async run(r) {
-      await r.launch('normal')
+      await r.launch('normal', { direct: true })
       await r.sleep(120)
-      await r.launch('normal')
+      await r.launch('normal', { direct: true })
       if (!(await inGame(r))) return
       await r.sleep(2_000)
       const opened = r.journal().filter((e) => /^fenetre-visible/.test(e.what))
@@ -371,10 +387,10 @@ export const SCENARIOS = [
       if (await hub.eval(`document.documentElement.classList.contains('da-classic')`)) {
         r.photo('hub-pendant-la-partie')
         r.expect(
-          await hub.eval(`!!document.querySelector('.launch-stage:not(.is-leaving):not(.is-launching)')`),
+          await hub.eval(STAGE.live),
           'Hub rouvert pendant la partie (jeu lancé sans l’avant-lancement) : l’avant-lancement n’est pas là'
         )
-        const label = await hub.eval(`document.querySelector('.launch-stage .is-focus')?.textContent?.trim() ?? ''`)
+        const label = await hub.eval(STAGE.chosen)
         r.expect(/Reprendre le jeu/.test(label), `Hub rouvert pendant la partie : le bouton choisi dit « ${label} » au lieu de « Reprendre le jeu »`)
       }
       await r.resume()
@@ -401,20 +417,8 @@ export const SCENARIOS = [
     title: 'Jeu lancé par l’avant-lancement (Entrée, Entrée) : appui court, l’avant-lancement revient avec « Reprendre le jeu », utilisable',
     async run(r) {
       const hub = await r.page('hub')
-      const staged = `(!!document.querySelector('.launch-stage') || !!document.querySelector('.app')?.classList.contains('staging'))`
-      // D'abord revenir sur le carrousel (une fiche ou un avant-lancement laissé ouvert par le scénario d'avant)
-      await hub.key('Escape')
-      await r.sleep(300)
-      // Le faux jeu « Jeu normal » choisi dans le carrousel, aux flèches (vers la droite, puis vers la gauche)
-      const onGame = async () => (await hub.eval(`document.querySelector('.details-title')?.textContent ?? ''`)) === 'Jeu normal'
-      for (let i = 0; i < 180 && !(await onGame()); i++) {
-        await hub.key(i < 60 ? 'ArrowRight' : 'ArrowLeft')
-        await r.sleep(220)
-      }
-      if (!(await onGame())) return r.fail('« Jeu normal » introuvable dans le carrousel (DA principale ? bibliothèque du robot ?)')
-      await hub.key('Enter')
-      await r.sleep(1_200) // (l'avant-lancement s'installe ; un 2e appui trop rapproché ne compte pas)
-      if (!(await hub.eval(`!!document.querySelector('.launch-stage:not(.is-leaving)')`))) return r.fail('Entrée sur le carrousel n’a pas ouvert l’avant-lancement')
+      if (!(await r.openStage('normal'))) return
+      if (!(await hub.eval(STAGE.live))) return r.fail('Entrée sur le carrousel n’a pas ouvert l’avant-lancement')
       r.step('Lancer « normal » par l’avant-lancement')
       r.launchedAt = Date.now()
       await hub.key('Enter')
@@ -426,11 +430,10 @@ export const SCENARIOS = [
       await r.sleep(2_500) // (le temps que les cartes reviennent)
       r.photo('hub-pendant-la-partie')
       // L'avant-lancement du jeu est revenu, et il RÉPOND (avant : affiché mais sourd, le joueur restait bloqué devant)
-      const live = `!!document.querySelector('.launch-stage:not(.is-leaving):not(.is-launching)')`
-      const focused = `document.querySelector('.launch-stage .is-focus')?.textContent?.trim() ?? ''`
+      const { live, shown: staged, chosen: focused } = STAGE
       r.expect(await hub.eval(live), 'Hub rouvert pendant la partie : l’avant-lancement n’est pas là, ou il ne répond pas (is-launching)')
-      const playLabel = await hub.eval(`document.querySelector('.launch-stage-play')?.textContent ?? ''`)
-      r.expect(/Reprendre le jeu/.test(playLabel), `Le bouton de l’avant-lancement dit « ${playLabel.trim()} » au lieu de « Reprendre le jeu »`)
+      const playLabel = await hub.eval(STAGE.play)
+      r.expect(/Reprendre le jeu/.test(playLabel), `Le bouton de l’avant-lancement dit « ${playLabel} » au lieu de « Reprendre le jeu »`)
       r.expect(/Reprendre le jeu/.test(await hub.eval(focused)), 'À l’arrivée, le bouton choisi n’est pas « Reprendre le jeu »')
       await hub.key('ArrowRight')
       await r.sleep(350)

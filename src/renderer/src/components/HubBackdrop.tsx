@@ -62,7 +62,7 @@ const reducedMotion = (): boolean => window.matchMedia('(prefers-reduced-motion:
  * La jaquette floutée, dessinée UNE fois dans un petit canvas (aux proportions de l'écran), puis agrandie : un flou CSS
  * sur tout l'écran serait recalculé à chaque image du fondu. null si l'image ne se lit pas.
  */
-async function blurredCover(url: string): Promise<HTMLCanvasElement | null> {
+export async function blurredCover(url: string): Promise<HTMLCanvasElement | null> {
   const img = new Image()
   img.src = url
   try {
@@ -92,6 +92,7 @@ function fadeIn(el: HTMLElement): void {
 }
 
 export default function HubBackdrop({ mode, game, shown, active, onCoveringChange }: Props) {
+  const rootRef = useRef<HTMLDivElement>(null)
   const layersRef = useRef<HTMLDivElement>(null)
   const commitId = useRef(0)
   const gameRef = useRef(game)
@@ -289,16 +290,16 @@ export default function HubBackdrop({ mode, game, shown, active, onCoveringChang
   }, [active, shown])
 
   // Le fond recouvre-t-il la lave ? Seulement une fois son fondu d'apparition fini ; dès qu'il commence à s'effacer
-  // (lancement d'un jeu), la lave repart, en même temps.
+  // (lancement d'un jeu), la lave repart, en même temps. (L'étiquette `data-covering` : pour les animations de lancement,
+  // qui lisent la page sans passer par React, film/back.ts.)
   const covering = mode !== 'motion' && shown && ready
   useEffect(() => {
-    if (!covering) {
-      coveringChanged.current(false)
-      return
+    const tell = (covers: boolean): void => {
+      rootRef.current?.toggleAttribute('data-covering', covers)
+      coveringChanged.current(covers)
     }
-    const timer = window.setTimeout(() => {
-      coveringChanged.current(true)
-    }, FADE_MS)
+    if (!covering) return tell(false)
+    const timer = window.setTimeout(() => tell(true), FADE_MS)
     return () => window.clearTimeout(timer)
   }, [covering])
 
@@ -313,6 +314,7 @@ export default function HubBackdrop({ mode, game, shown, active, onCoveringChang
 
   return (
     <div
+      ref={rootRef}
       className={`hub-backdrop${mode === 'motion' ? ' is-motion' : ''}${shown ? '' : ' is-hidden'}${dim ? ' is-dim' : ''}`}
       aria-hidden="true"
     >
