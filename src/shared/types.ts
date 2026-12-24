@@ -454,10 +454,12 @@ export interface Settings {
    */
   classicWindowForm: 'side' | 'full'
   /**
-   * DA principale : l'allure du menu en jeu (appui long sur le bouton Xbox / PS), au choix. 'words' = pas de panneau,
-   * de grands mots sur un dégradé sombre ; 'rail' = une colonne d'icônes rondes à gauche, celle choisie déplie son nom.
+   * DA principale : le menu en jeu (appui long sur le bouton Xbox / PS), au choix. 'volet' = un panneau à gauche, de
+   * vrais boutons ; 'trait' = des mots et un seul trait, plus minimaliste. Voir shared/gameMenu.ts.
    */
-  classicOverlayLayout: 'words' | 'rail'
+  gameMenu: import('./gameMenu').GameMenuKind
+  /** Ce que le joueur a mis dans chacun des deux, dans l'ordre (« Personnaliser » du menu en jeu). */
+  gameMenuLayout: import('./gameMenu').GameMenuLayout
   cinemaBackground: 'poster' | 'blurred' | 'dark'
   popBackground: 'dark' | 'light' | 'color' | 'gradient'
 
@@ -488,6 +490,8 @@ export interface OverlayInfo {
   view?: OverlayView
   /** Où en est l'enregistrement des clips (seulement en jeu, voir shared/clips.ts). */
   clips?: import('./clips').ClipStatus
+  /** DA principale : le menu choisi, et ce que le joueur a mis dedans (shared/gameMenu.ts). */
+  menu: { kind: import('./gameMenu').GameMenuKind; layout: import('./gameMenu').GameMenuLayout }
 }
 
 /** Les pages du menu qu'on peut ouvrir directement : 'party' = la partie vocale (amis, invitations). */
@@ -511,8 +515,11 @@ export interface AudioVolume {
   muted: boolean
 }
 
-/** Les choix du menu en jeu. */
-export type OverlayAction = 'resume' | 'fullscreen' | 'quit'
+/** Les choix du menu en jeu ('hub' : revenir au hub, le jeu attend derrière, comme un appui court). */
+export type OverlayAction = 'resume' | 'fullscreen' | 'hub' | 'quit'
+
+/** La fermeture du menu en jeu, étape par étape : il sort, la photo du jeu s'efface, sa fenêtre est cachée. */
+export type OverlayClosingStep = 'panel' | 'photo' | 'hidden'
 
 /** Un résultat de recherche SteamGridDB (un jeu). */
 export interface SgdbGame {

@@ -38,6 +38,8 @@ src/main/          Processus principal (Node). Un fichier = une responsabilité.
   hubZoom.ts         Passage du hub fenêtre ↔ plein écran (F11) : voile animé (dessin : renderer/src/hubZoom/)
   launcherEmbed.ts   Panneau qui montre la fenêtre d'un autre programme (panelGamepad.ts : la manette dedans ;
                      panelMask.ts : le masque arrondi posé dessus)
+  gameOverlay.ts     Menu en jeu (appui long) : sa fenêtre, la photo du jeu, la fermeture (dessin : renderer/src/gamemenu/ ;
+                     toWindows.ts : les nouvelles envoyées au hub ET à ce menu)
   gamepads.ts        Manettes lues par le main : Xbox, PlayStation en HID (padRelay.ts : les PS envoyées à
                      l'interface ; padMotion.ts : leur gyroscope)
   audioDevices.ts    Son de Windows (COM via koffi) : volume, sorties (hub + menu en jeu)
@@ -111,7 +113,8 @@ exposition dans `preload/index.ts` → utilisation via `window.api.xxx()`.
 - **Tout suit la DA choisie** (`theme/look.ts` : classes `da-…` sur `<html>` de TOUTES les fenêtres de l'appli,
   menu en jeu, masque du panneau et notifications compris). Un nouvel élément d'interface a son allure Cinéma et Pop :
   fenêtres dans `theme/da-windows.css`, le reste dans `theme/da-surfaces.css` ; et celle de la DA principale (choisie
-  dans la maquette `maquettes/da-originale/`) dans `theme/da-classic.css`, versions au choix en classes `dav-…`. Dessiné par le main
+  dans la maquette `maquettes/da-originale/`) dans `theme/da-classic.css` (forme des fenêtres au choix : classes `dav-win-…` ;
+  menu en jeu : `gamemenu/`, à part). Dessiné par le main
   (`highlight.ts`) : lire `homeStyle` et `buttonColor` (par `paletteOf`) dans les réglages. `docs/fonctionnalites/da-cinema-et-pop.md`.
 - **Boutons de la DA principale** : un mot sans boîte et UN trait de la palette sous celui qui est choisi (`ActionRow.tsx`,
   `PlayButton.tsx`, `theme/action-row.css` ; pages : `theme/action-words.css`). Sous le jeu : « Jouer » seulement. Jamais
@@ -337,13 +340,21 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   (`openHubDuringGame` / `resumeGame`, toujours sous le rideau) ; appui long = menu sur le côté (jeu figé par
   `setGamePaused`, jamais pour Riot ; le menu ne prend la main au jeu qu'une fois VISIBLE, et rend le jeu sous sa
   photo avant de l'effacer : sinon « zoom / dézoom » ; panneau qui glisse, jamais de `scale` ; jeu figé DÈS l'appui, avant la photo ; animation de fenêtre de Windows coupée,
-  `disableWindowAnimations` ; choix ignoré juste après l'ouverture, `CHOICE_GRACE`). « Quitter » (`quitGameFromMenu`) : rideau « Retour à Gamer Room… » d'abord,
+  `disableWindowAnimations` ; choix ignoré juste après l'ouverture, `CHOICE_GRACE`). « Quitter » (`quitGameFromMenu`) : le menu sort, rideau « Retour à Gamer Room… »,
   puis WM_CLOSE ; la fin de partie (`returnToHub`) ramène le hub sous le rideau. Ce texte est identique dans le hub
   (App.tsx) et le rideau : le fondu ne se voit pas. Redonner la main au hub par-dessus un jeu = le cacher puis le
   réafficher (`showHubFullscreen`), sinon Windows refuse.
   `controllerPriority.ts` coupe ce bouton chez la Game Bar (`UseNexusForGameBarEnabled`, relu seulement à l'ouverture
   de session) et Steam (`Controller_CheckGuideButton`, `SteamController_Enable_Chord`, écrits seulement Steam fermé).
   Overlay Steam au bouton PS avec Steam Input : aucun réglage connu ne l'empêche.
+- **Menu en jeu de la DA principale** (`gamemenu/`, `docs/fonctionnalites/menu-en-jeu.md`, `docs/decisions/0067-…`) : deux
+  menus au choix (`gameMenu` : « Le volet » au départ, « Un seul trait »), jamais trois ; mêmes données pour les deux
+  (`data/`) : une nouvelle chose s'ajoute aux DEUX. Les DA de test gardent `OverlayPanel.tsx`. Reprendre et Quitter ne se
+  retirent jamais, ni la partie vocale tant qu'on parle ; ce qui n'a rien à montrer est caché. Le menu, ses lignes et
+  ses pages bougent par `motion.ts` (ressorts, une seule boucle d'images), jamais par une transition CSS. La sortie est en temps COMPTÉ et finit
+  avant `MENU_EXIT_MS` / `MENU_HUB_EXIT_MS` (`gameOverlay.ts`) : changer les deux ensemble, sinon un bout du menu reste au
+  bord. Pas de `backdrop-filter` dans le volet : la photo du jeu est floutée une fois, d'avance (`softPhoto.ts`). Une
+  nouvelle que ce menu doit connaître : `sendToHubAndMenu` (`toWindows.ts`), jamais `sendToHub` seul.
 - **Manettes** : avec Steam Input, Gamer Room ne voit souvent que la manette Xbox virtuelle de Steam. Dans l'interface,
   une manette peut apparaître deux fois : `useGamepad.ts` n'écoute que les manettes « standard » s'il y en a.
   L'interface lit les manettes par `readGamepads()` (`relayedPads.ts`), JAMAIS `navigator.getGamepads()` directement :

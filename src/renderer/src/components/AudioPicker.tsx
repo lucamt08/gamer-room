@@ -2,7 +2,7 @@
 //   - en haut, le VOLUME de Windows : une jauge (gauche / droite à la manette, 5 % par cran ; A coupe / remet le son) ;
 //   - le volume de la MUSIQUE, à part (MusicVolumeSlider.tsx : Spotify, radio… baissés tout seuls dans le menu) ;
 //   - dessous, la SORTIE du son (casque, enceintes, écran…) : un clic (ou A) en choisit une et ferme la fenêtre.
-// Le menu en jeu a les mêmes réglages (GameOverlay.tsx). Côté Windows : main/audioDevices.ts.
+// Le menu en jeu a les mêmes réglages (gamemenu/, OverlayPanel.tsx). Côté Windows : main/audioDevices.ts.
 import { forwardRef, useEffect, useRef, useState } from 'react'
 import type { AudioDevice, AudioVolume } from '@shared/types'
 import { formatPercent, t } from '@shared/i18n'

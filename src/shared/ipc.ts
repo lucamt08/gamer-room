@@ -98,7 +98,7 @@ export const IPC = {
 
   // Menu en jeu (appui long sur le bouton Guide / PS)
   overlayOpened: 'overlay:opened', // main → menu (le menu vient de s'ouvrir, avec les infos du jeu)
-  overlayClosing: 'overlay:closing', // main → menu (il se ferme : 'panel' = le panneau sort, puis 'photo' = la photo du jeu s'efface)
+  overlayClosing: 'overlay:closing', // main → menu (il se ferme : 'panel' = le panneau sort, 'photo' = la photo du jeu s'efface, 'hidden' = plus rien à l'écran)
   overlayAction: 'overlay:action',
   overlayOpenParty: 'overlay:open-party', // hub → main : ouvrir ce menu directement sur la partie vocale
 
@@ -228,6 +228,7 @@ export const IPC = {
 
   // Sauvegardes : les copies des sauvegardes de chaque jeu (main/saves/)
   savesAll: 'saves:all', // « Copier tous les jeux maintenant » (Paramètres › Sauvegardes)
+  savesOne: 'saves:one', // une copie des sauvegardes d'un seul jeu (menu en jeu)
   savesInfo: 'saves:info', // le dossier des copies, les jeux copiés, la liste de Ludusavi (Paramètres › Sauvegardes)
 
   getVersion: 'app:version'

@@ -8,7 +8,7 @@ import type { LanguageId, LanguagePack } from '@shared/i18n'
 import type { PanelKeyboardState } from '@shared/keyboardLayout'
 import type { HubMark, HubSizeRequest, ZoomMessage } from '@shared/hubZoom'
 import type { CarnetEntryInput, CarnetState } from '@shared/carnet'
-import type { SavesAllResult, SavesInfo } from '@shared/saves'
+import type { SaveOneResult, SavesAllResult, SavesInfo } from '@shared/saves'
 import type { ClipCommand, ClipEvent, ClipSaved, ClipStatus } from '@shared/clips'
 import type {
   AppleWebStart,
@@ -38,6 +38,7 @@ import type {
   GamePatch,
   InviteCode,
   OverlayAction,
+  OverlayClosingStep,
   OverlayInfo,
   RunningState,
   SgdbGrid,
@@ -231,7 +232,7 @@ const api = {
   // --- Menu en jeu (bouton Guide / PS maintenu) ---
   /** Le menu vient de s'ouvrir par-dessus le jeu. */
   onOverlayOpened: (cb: (info: OverlayInfo) => void) => listen(IPC.overlayOpened, cb),
-  onOverlayClosing: (cb: (step: 'panel' | 'photo') => void) => listen(IPC.overlayClosing, cb),
+  onOverlayClosing: (cb: (step: OverlayClosingStep) => void) => listen(IPC.overlayClosing, cb),
   overlayAction: (action: OverlayAction): Promise<void> => ipcRenderer.invoke(IPC.overlayAction, action),
   /** Depuis le hub : ouvre ce menu sur le côté, directement sur la partie vocale. */
   openPartyMenu: (): Promise<void> => ipcRenderer.invoke(IPC.overlayOpenParty),
@@ -447,6 +448,8 @@ const api = {
   // --- Sauvegardes : des copies seulement (main/saves/) ---
   /** « Copier tous les jeux maintenant » (seulement ceux dont les sauvegardes ont changé). */
   makeAllSavePoints: (): Promise<SavesAllResult> => ipcRenderer.invoke(IPC.savesAll),
+  /** Menu en jeu : une copie des sauvegardes de ce jeu, tout de suite (si elles ont changé). */
+  makeSavePoint: (gameId: string): Promise<SaveOneResult> => ipcRenderer.invoke(IPC.savesOne, gameId),
   /** Le dossier des copies, les jeux copiés, la liste de Ludusavi (Paramètres › Sauvegardes). */
   savesInfo: (): Promise<SavesInfo> => ipcRenderer.invoke(IPC.savesInfo),
 

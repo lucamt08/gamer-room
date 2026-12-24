@@ -14,7 +14,7 @@ import { hostname } from 'node:os'
 import { IPC } from '@shared/ipc'
 import { t } from '@shared/i18n'
 import type { MusicControl, MusicPlayback, MusicPlayResult, MusicPlaylist } from '@shared/types'
-import { sendToHub } from '../hub'
+import { sendToHubAndMenu } from '../toWindows'
 import { findMediaApp, isExeOfMediaApp, isStoreWindow, listMediaApps, openStoreSearch, startMediaApp } from '../mediaApps'
 import { closeLauncherPanel, getPanelTarget, openAppPanel } from '../launcherEmbed'
 import { tintOf } from '../coverTint'
@@ -137,7 +137,7 @@ async function readPlayback(): Promise<MusicPlayback | null> {
 async function poll(): Promise<void> {
   try {
     last = await readPlayback()
-    sendToHub(IPC.spotifyPlayback, last)
+    sendToHubAndMenu(IPC.spotifyPlayback, last)
   } catch (error) {
     // (connexion perdue : on arrête de demander ; « patiente » : on réessaie au prochain tour)
     if (error instanceof SpotifyError && error.kind === 'auth') {

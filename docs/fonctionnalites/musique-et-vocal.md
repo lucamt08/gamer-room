@@ -17,7 +17,7 @@ Spotify Connect, PKCE, Lecteur audio, rechercher une musique, recherche, catalog
 [cdpPipe.ts](../../src/main/cdpPipe.ts) ·
 [appleMusicWeb.ts](../../src/main/appleMusicWeb.ts) ·
 [coverTint.ts](../../src/main/coverTint.ts) ·
-[spotify/](../../src/main/spotify/spotifyAccount.ts) ·
+[spotify/](../../src/main/spotify/spotifyAccount.ts) · [spotifyPlayer.ts](../../src/main/spotify/spotifyPlayer.ts) ·
 [spotify.ts](../../src/shared/spotify.ts) ·
 [audioDevices.ts](../../src/main/audioDevices.ts) ·
 [launcherEmbed.ts](../../src/main/launcherEmbed.ts) ·
@@ -30,6 +30,7 @@ Spotify Connect, PKCE, Lecteur audio, rechercher une musique, recherche, catalog
 [musicIcons.tsx](../../src/renderer/src/components/musicIcons.tsx) ·
 [useAppleWeb.ts](../../src/renderer/src/components/useAppleWeb.ts) ·
 [useSpotify.ts](../../src/renderer/src/components/useSpotify.ts) ·
+[useMusic.ts](../../src/renderer/src/gamemenu/data/useMusic.ts) (dans le menu en jeu) · [toWindows.ts](../../src/main/toWindows.ts) ·
 [AccountsSettings.tsx](../../src/renderer/src/components/AccountsSettings.tsx) ·
 [RadioBrowser.tsx](../../src/renderer/src/components/RadioBrowser.tsx) ·
 [YtMusicView.tsx](../../src/renderer/src/components/YtMusicView.tsx) ·
@@ -91,6 +92,9 @@ Gamer Room (et téléchargées depuis le Microsoft Store si elles manquent).
   - Une boîte de dialogue de l'appli (ex. « Connectez-vous » d'Apple Music) s'affiche au milieu de sa fenêtre,
     par-dessus, sans changer le panneau.
 - B dans Radios ou YouTube Music revient à l'accueil de la fenêtre ; encore B la ferme.
+- **En jeu**, sans quitter la partie : **« Musique »** du [menu en jeu](./menu-en-jeu.md) (appui long sur le bouton Xbox /
+  PS) montre la pochette, le titre et où on en est, avec pause, morceau suivant ou d'avant, et le volume de la musique.
+  **« Playlists »** en lance une (celles d'Apple Music, quand il est connecté).
 - **Curseur Musique** (♫), dans cette fenêtre et dans la fenêtre **Son** : le volume de la musique, à part du
   volume général. La musique reste **au niveau du curseur**, dans le hub comme en jeu. Elle ne se baisse toute seule,
   en douceur, que quand la bande-annonce d'un jeu fait du son.
@@ -109,7 +113,9 @@ Gamer Room (et téléchargées depuis le Microsoft Store si elles manquent).
    Nouveautés), qui n'est **jamais détruite** en fermant : seulement retirée du hub, elle continue de jouer.
 7. **Une seule musique à la fois** : une radio met YouTube Music en pause ; YouTube Music arrête la radio.
 8. **Ce qui joue** (`nowPlaying.ts`) : l'info de Windows (la petite fenêtre au-dessus du volume), lue par un
-   PowerShell chaque seconde, **seulement pendant que la fenêtre est ouverte**.
+   PowerShell chaque seconde, **seulement pendant qu'on la regarde** : dans le hub ou dans le menu en jeu. Les deux sont
+   des fenêtres différentes et peuvent la demander en même temps : `sharedWatch` (`toWindows.ts`) lit tant qu'une des
+   deux en a besoin, et répond aux deux.
 9. **Volume de la musique** (`musicVolume.ts`) : cible = curseur Musique × baisse (100 % partout, 12 % pendant une
    bande-annonce qui fait du son, signalée par la fiche du jeu). Le volume glisse vers sa cible : 0,7 s pour descendre, 1,8 s pour remonter. Il est donné
    à la radio et à YouTube Music (volume de leur lecteur), et aux applis de musique par le **Mélangeur de volume**
@@ -217,6 +223,6 @@ Gamer Room (et téléchargées depuis le Microsoft Store si elles manquent).
   [décision 0037](../decisions/0037-musique-sur-le-web-dans-un-navigateur-a-part.md).
 - Apple Music en arrière-plan et la recherche par MusicKit :
   [décision 0040](../decisions/0040-apple-music-en-arriere-plan-et-recherche.md).
-- À faire : les playlists de Spotify sur le web, la musique dans le menu en jeu (appui long sur le bouton Xbox /
-  PS), le défilement de YouTube Music à la manette, les radios HLS (avec hls.js, déjà utilisé pour les
+- La musique dans le menu en jeu : [Le menu en jeu](./menu-en-jeu.md).
+- À faire : les playlists de Spotify sur le web, le défilement de YouTube Music à la manette, les radios HLS (avec hls.js, déjà utilisé pour les
   bandes-annonces).

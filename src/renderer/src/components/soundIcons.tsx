@@ -1,5 +1,5 @@
 // Icônes du son (haut-parleur, haut-parleur barré), dessinées en traits arrondis de la couleur du texte.
-// Partagées par la barre du haut (TopBar.tsx), la fenêtre « Son » (AudioPicker.tsx) et le menu en jeu (GameOverlay.tsx).
+// Partagées par la barre du haut (TopBar.tsx), la fenêtre « Son » (AudioPicker.tsx) et le menu en jeu (OverlayPanel.tsx).
 import type { ReactElement } from 'react'
 
 const svg = (path: ReactElement): ReactElement => (

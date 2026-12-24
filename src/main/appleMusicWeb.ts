@@ -10,7 +10,7 @@
 import { IPC } from '@shared/ipc'
 import { t } from '@shared/i18n'
 import type { AppleWebStart, AppleWebStatus, MusicControl, MusicSearchKind, MusicSearchResult, MusicPlayback, MusicPlayResult, MusicPlaylist } from '@shared/types'
-import { sendToHub } from './hub'
+import { sendToHubAndMenu } from './toWindows'
 import { tintOf } from './coverTint'
 import { isWebPlayerRunning, onWebPlayerChange, openWebPlayer, startWebPlayerHidden, webPlayerPipe } from './webPlayers'
 
@@ -49,7 +49,7 @@ function setStatus(next: AppleWebStatus): void {
   if (next.state === status.state) return
   status = next
   console.log(`[apple-web] ${next.state === 'connected' ? 'Connecté' : next.state === 'signed-out' ? 'Pas connecté' : 'Fermé'}`)
-  sendToHub(IPC.appleWebStatus, next)
+  sendToHubAndMenu(IPC.appleWebStatus, next)
 }
 
 async function readStatus(): Promise<void> {
@@ -166,7 +166,7 @@ async function poll(): Promise<void> {
   }
   const text = JSON.stringify(last)
   // (envoyé à chaque tour même sans changement : l'avancement sert à recaler la barre)
-  if (text !== lastText || last?.playing) sendToHub(IPC.appleWebPlayback, last)
+  if (text !== lastText || last?.playing) sendToHubAndMenu(IPC.appleWebPlayback, last)
   lastText = text
 }
 

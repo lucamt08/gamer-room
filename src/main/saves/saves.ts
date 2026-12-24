@@ -7,7 +7,7 @@
 // arrière et les joueurs, qui remettaient d'autres fichiers à la place, ont été retirés : trop risqué pour les parties.)
 
 import type { Game } from '@shared/types'
-import { SAVE_MAX_BYTES, type SavesAllResult, type SavesInfo } from '@shared/saves'
+import { SAVE_MAX_BYTES, type SaveOneResult, type SavesAllResult, type SavesInfo } from '@shared/saves'
 import { totalPlaytimeSeconds } from '@shared/playtime'
 import { getGame, getGames } from '../library'
 import { getSettings } from '../settings'
@@ -102,6 +102,20 @@ export async function makeAllPoints(): Promise<SavesAllResult> {
     })
   }
   return result
+}
+
+/** « Copier la sauvegarde » du menu en jeu : ce jeu-là, tout de suite (seulement si quelque chose a changé). */
+export function makeOnePoint(gameId: string): Promise<SaveOneResult> {
+  return queued(gameId, async () => {
+    const game = getGame(gameId)
+    if (!game) return 'nothing'
+    try {
+      return await copyIfChanged(game, 'manual')
+    } catch (error) {
+      console.error(`[sauvegardes] Copie de "${game.name}" impossible`, error)
+      return 'failed'
+    }
+  })
 }
 
 // ─────────────────────────── Lire ───────────────────────────

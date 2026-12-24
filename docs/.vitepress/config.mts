@@ -128,6 +128,7 @@ export default withMermaid(
             { text: 'Sauvegardes', link: '/fonctionnalites/sauvegardes' },
             { text: 'Clips (30 dernières secondes)', link: '/fonctionnalites/clips' },
             { text: 'Bouton Xbox / PS et menu en jeu', link: '/fonctionnalites/bouton-xbox-ps-et-menu-en-jeu' },
+            { text: 'Menu en jeu : volet ou trait', link: '/fonctionnalites/menu-en-jeu' },
             { text: 'Son : volume et sortie', link: '/fonctionnalites/sortie-du-son' },
             { text: 'Flawless Widescreen', link: '/fonctionnalites/flawless-widescreen' }
           ]
@@ -211,6 +212,7 @@ export default withMermaid(
             { text: '0060 · Couleur des boutons et du fond', link: '/decisions/0060-couleur-des-boutons-et-du-fond' },
             { text: '0061 · Un voile pour le plein écran', link: '/decisions/0061-voile-du-plein-ecran' },
             { text: '0062 · Le français sert de clé', link: '/decisions/0062-le-francais-sert-de-cle' },
+            { text: '0067 · Deux menus en jeu au choix', link: '/decisions/0067-deux-menus-en-jeu-au-choix' },
             { text: 'Modèle de fiche', link: '/decisions/modele' }
           ]
         },

@@ -122,7 +122,8 @@ Paramètres, « Modifier le jeu », Rechercher, Sortie du son… prennent l'allu
   onglet choisi **rempli de couleur**, et un **cadre de couleur détaché** autour du bouton choisi.
 - **Nouvelle DA** : le verre d'origine.
 
-**Tout le reste suit aussi la DA**, avec les mêmes idées : le **menu en jeu** (et sa page « Partie vocale »), le
+**Tout le reste suit aussi la DA**, avec les mêmes idées : le **menu en jeu** (un panneau à droite, et sa page « Partie
+vocale » ; la DA principale a [ses deux menus à elle](./menu-en-jeu.md)), le
 **menu rapide** de la manette, la **vitrine d'une fenêtre d'un autre programme** (son cadre, sa bande de titre, ses
 tuiles), le **cadre de la manette** dans cette fenêtre, le **clavier virtuel**, la carte et la notification de la
 partie vocale, le **Lecteur** de musique (pochette, boutons, playlists) et les cartes de Paramètres → **Comptes**. En Cinéma, ce qui est choisi devient clair ; en Pop, il est entouré d'un cadre de couleur détaché.
@@ -168,7 +169,7 @@ Tous les boutons de l'accueil sont donc atteignables à la manette : aucun n'est
   (`da-pop`, `bg-light`…). Tout le style qui dépend de la DA part de ces deux classes. L'allure est aussi notée
   dans `localStorage` : le **rideau** est une autre fenêtre, qui ne reçoit pas les réglages ; il la lit là, et le
   navigateur le prévient quand elle change (évènement `storage`).
-  Dans la DA principale s'ajoutent les classes de ses **versions au choix** (`dav-win-…`, `dav-ov-…`), et son
+  Dans la DA principale s'ajoute la classe de sa **version au choix** (`dav-win-…`, la forme des fenêtres), et son
   allure à elle est dans `da-classic.css` (voir [Apparence](./apparence.md#la-da-de-la-maquette)) : un changement
   d'un fichier commun (`styles.css`, `Modal.tsx`, `morph.ts`…) se vérifie aussi dans la DA principale.
 - **Les fonds** (`da-backgrounds.css`) : chaque fond est rangé dans une variable, `--da-background`, que le hub ET
@@ -189,8 +190,8 @@ Tous les boutons de l'accueil sont donc atteignables à la manette : aucun n'est
   `--iris-y`) pour que le rond se referme SUR elle.
 - **Les fenêtres** (`da-windows.css`) retouchent les règles de base de `styles.css` (`.modal`, `.btn`, `.tabs`,
   champs…) sous `html.da-cinema` et `html.da-pop`.
-- **Le reste** (`da-surfaces.css`) fait pareil pour ce qui n'est pas une fenêtre classique : menu en jeu, menu
-  rapide, vitrine et masque du panneau des fenêtres, clavier virtuel, notifications. Le menu en jeu, le masque et la
+- **Le reste** (`da-surfaces.css`) fait pareil pour ce qui n'est pas une fenêtre classique : menu en jeu
+  (`OverlayPanel.tsx`), menu rapide, vitrine et masque du panneau des fenêtres, clavier virtuel, notifications. Le menu en jeu, le masque et la
   notification sont d'**autres fenêtres** de l'appli : `look.ts` leur pose les mêmes classes (`da-…`), et elles
   sont prévenues d'un changement par l'évènement `storage`, comme le rideau.
 - **Le cadre de la manette** dans une fenêtre d'un autre programme est dessiné par le processus principal

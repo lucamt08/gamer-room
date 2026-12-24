@@ -28,6 +28,7 @@ import { refreshAccountSoon } from './account/accountSync'
 import { hideYtMusic, openYtMusic, setYtMusicSlot } from './ytMusic'
 import { getMusicVolume, setMusicVolume, setTrailerAudible } from './musicVolume'
 import { watchNowPlaying } from './nowPlaying'
+import { sharedWatch } from './toWindows'
 import { openWebPlayer } from './webPlayers'
 import {
   controlAppleWeb,
@@ -456,8 +457,10 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(IPC.mediaKey, (_event, key: string) => {
     if (key === 'playPause' || key === 'next' || key === 'previous') sendMediaKey(key)
   })
-  ipcMain.handle(IPC.mediaWatch, (_event, on: boolean) => {
-    watchNowPlaying(on === true ? (state) => sendToHub(IPC.mediaNowPlaying, state) : null)
+  // (partagé : le hub et le menu en jeu peuvent en avoir besoin en même temps)
+  const watchMedia = sharedWatch(IPC.mediaNowPlaying, watchNowPlaying)
+  ipcMain.handle(IPC.mediaWatch, (event, on: boolean) => {
+    watchMedia(event.sender, on === true)
   })
   // --- Compte Gamer Room (account/) : mots de passe et codes jamais écrits dans le journal ---
   ipcMain.handle(IPC.accountGetStatus, () => {
@@ -592,6 +595,7 @@ export function registerIpcHandlers(): void {
 
   // --- Sauvegardes : des copies seulement (saves/saves.ts) ---
   ipcMain.handle(IPC.savesAll, () => saves.makeAllPoints())
+  ipcMain.handle(IPC.savesOne, (_event, gameId: unknown) => (typeof gameId === 'string' ? saves.makeOnePoint(gameId) : 'nothing'))
   ipcMain.handle(IPC.savesInfo, () => saves.savesInfo())
 
   ipcMain.handle(IPC.getVersion, () => app.getVersion())

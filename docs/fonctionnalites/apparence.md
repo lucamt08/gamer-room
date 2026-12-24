@@ -121,10 +121,10 @@ boutons et celle du fond animé.
     [Plusieurs fonds animés](#plusieurs-fonds-animes)), réglage `classicBackground` ;
   - le **mouvement du fond** : Animé, Ralenti, ou Fixe (une image immobile, pour les PC moins puissants). Dans la
     DA « Cinéma », ce réglage règle les poussières de lumière ;
-  - avec la DA d'origine, les **versions au choix** (Isaac en a gardé deux pour certaines parties dans la
-    maquette) : « **Forme des fenêtres** » = Volet sur le côté (toute la hauteur, à droite) ou Plein écran (comme
-    les réglages d'une console), réglage `classicWindowForm` ; « **Menu en jeu** » = Grosses lettres ou Rail d'icônes
-    (voir [Bouton Xbox / PS et menu en jeu](./bouton-xbox-ps-et-menu-en-jeu.md)), réglage `classicOverlayLayout` ;
+  - avec la DA d'origine, les **versions au choix** (Isaac en a gardé deux pour certaines parties dans les
+    maquettes) : « **Forme des fenêtres** » = Volet sur le côté (toute la hauteur, à droite) ou Plein écran (comme
+    les réglages d'une console), réglage `classicWindowForm` ; « **Menu en jeu** » = Le volet (un panneau à gauche, de
+    vrais boutons) ou Un seul trait (plus minimaliste), réglage `gameMenu`, voir [Le menu en jeu](./menu-en-jeu.md) ;
   - Tout se voit **tout de suite** et s'enregistre tout seul (sauf le style du hub, qui attend la fermeture).
 - Les polices **Outfit** et **Unbounded** sont rangées dans l'appli (elles marchent sans Internet).
 
@@ -159,7 +159,7 @@ boutons et celle du fond animé.
 | [coverPalette.ts](../../src/renderer/src/lava/coverPalette.ts) | Les 4 couleurs principales d'une jaquette : le fond animé prend celles du jeu choisi |
 | [lavaLink.ts](../../src/renderer/src/lava/lavaLink.ts) | L'horloge du fond, que l'étagère suit : la carte du jeu choisi flotte au même rythme |
 | [morph.ts](../../src/renderer/src/components/morph.ts) | Les fenêtres qui montent du bas (DA principale) ou naissent de leur bouton (DA de test) |
-| [da-classic.css](../../src/renderer/src/theme/da-classic.css) | L'allure de la maquette pour la DA principale : titres, boutons, fenêtres en volet ou plein écran, menu en jeu, vitrine |
+| [da-classic.css](../../src/renderer/src/theme/da-classic.css) | L'allure de la maquette pour la DA principale : titres, boutons, fenêtres en volet ou plein écran, vitrine |
 | [styles.css](../../src/renderer/src/styles.css) | Le verre (`.glass`), les boutons, la police, les réglages communs (flou, rayons, courbe d'animation) |
 | [glassGuard.ts](../../src/renderer/src/theme/glassGuard.ts) | Le garde-fou du verre, en développement seulement : il écrit « [verre] » dans la console dès qu'un verre ne peut plus flouter |
 
@@ -327,13 +327,10 @@ donc les trois DA de test ne voient rien. Le fichier est chargé **en dernier** 
 gagne sur `styles.css`.
 
 Quand Isaac a gardé **deux versions** d'une partie, c'est un réglage (Paramètres → Apparence → Versions au choix).
-[look.ts](../../src/renderer/src/theme/look.ts) pose la version choisie en classe sur `<html>`, dans TOUTES les
-fenêtres de l'appli (le menu en jeu est une autre fenêtre) :
-
-| Réglage | Classes | Versions |
-| --- | --- | --- |
-| `classicWindowForm` | `dav-win-side` · `dav-win-full` | Volet sur le côté · Plein écran |
-| `classicOverlayLayout` | `dav-ov-words` · `dav-ov-rail` | Grosses lettres · Rail d'icônes |
+Pour la forme des fenêtres (`classicWindowForm`), [look.ts](../../src/renderer/src/theme/look.ts) pose la version choisie
+en classe sur `<html>`, dans TOUTES les fenêtres de l'appli : `dav-win-side` (volet sur le côté) ou `dav-win-full` (plein
+écran). Le **menu en jeu** n'a pas de classe : ses deux versions sont deux menus différents, pas deux habillages du même
+([Le menu en jeu](./menu-en-jeu.md)).
 
 Quelques éléments ont été ajoutés pour cette allure, cachés dans les autres DA : l'horloge et le mot « Menu »
 séparé de ☰ (`TopBar.tsx`), la flèche « retour » des fenêtres (`Modal.tsx`), le remplissage des curseurs
@@ -413,7 +410,8 @@ Une rangée d'**onglets** (choisir ce qu'on regarde) : [WordTabs.tsx](../../src/
   calculée à 75 % puis agrandie : bords en escalier quand on regardait de près.
 - **Le verre (`backdrop-filter`) floute ce qui est derrière dans la même fenêtre.** Le menu en jeu (une autre fenêtre,
   transparente, par-dessus le jeu) ne peut pas flouter le vrai jeu, mais il affiche en fond une **capture** du jeu
-  prise à l'ouverture : son verre floute cette capture.
+  prise à l'ouverture : son verre floute cette capture. « Le volet » de la DA principale va plus loin : sa capture est
+  floutée une seule fois, d'avance ([Le menu en jeu](./menu-en-jeu.md#le-verre-du-volet)).
 - ⚠️ **Un verre ne floute que si AUCUN de ses parents n'a `opacity` < 1, `filter`, `mask`, `clip-path`,
   `will-change` ni de `backdrop-filter` animé.** Sinon Chromium ne lui laisse voir que l'intérieur de ce parent : il
   floute du vide, et on voit le fond NET. Vu deux fois (17-18/12/2026) : le tiroir du bandeau et le volet des

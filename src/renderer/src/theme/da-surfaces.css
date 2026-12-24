@@ -1,7 +1,7 @@
 /* ---------- Tout ce qui n'est pas une « fenêtre » classique, dans le style de chaque DA ----------
    theme/da-windows.css habille les fenêtres (components/Modal.tsx) et leurs boutons. Ici, le reste, pour que
    TOUT appartienne à la DA choisie :
-    - le menu en jeu (GameOverlay.tsx) et sa page « Partie vocale » (party/PartyPanel.tsx) ;
+    - le menu en jeu de ces DA (OverlayPanel.tsx) et sa page « Partie vocale » (party/PartyPanel.tsx) ;
     - le menu rapide de la manette (QuickMenu.tsx) ;
     - la vitrine d'une fenêtre d'un autre programme (LauncherPanel.tsx) et le masque posé dessus (PanelMask.tsx) ;
     - le clavier virtuel (VirtualKeyboard.tsx) ;

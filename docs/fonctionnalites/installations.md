@@ -25,6 +25,8 @@ désinstallé.
 - Une boîte grisée avec le badge **« NON INSTALLÉ »** et un bouton **« Installer »**.
 - Au clic : la fenêtre d'installation du magasin, dans le [panneau des fenêtres](./panneau-des-fenetres.md).
 - Pour Steam : **« Installation… 42 % »**, mis à jour en direct. Un clic ouvre la page des téléchargements de Steam.
+- **Pendant une partie** : le [menu en jeu](./menu-en-jeu.md) peut montrer où en est le téléchargement
+  (« Téléchargements », à ajouter avec « Personnaliser »).
 - Quand c'est fini : le jeu devient jouable tout seul, avec sa taille exacte.
 - Un jeu désinstallé dans son launcher repasse en « Non installé », **ses heures de jeu restent affichées**.
 

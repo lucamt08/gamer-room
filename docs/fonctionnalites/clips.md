@@ -12,7 +12,8 @@ display-capture, son du PC, loopback, gel, freeze, vignette, cover://clip, Range
 [clipRecorder.ts](../../src/renderer/src/clips/clipRecorder.ts) (le moteur qui filme) ·
 [main.tsx](../../src/renderer/src/main.tsx) (la page `#clips`) ·
 [covers.ts](../../src/main/covers.ts) (l'adresse `cover://clip/…`) ·
-[gameOverlay.ts](../../src/main/gameOverlay.ts) · [GameOverlay.tsx](../../src/renderer/src/components/GameOverlay.tsx) (la ligne du menu en jeu) ·
+[gameOverlay.ts](../../src/main/gameOverlay.ts) · [useClip.ts](../../src/renderer/src/gamemenu/data/useClip.ts) (dans le menu en jeu) ·
+[OverlayPanel.tsx](../../src/renderer/src/components/OverlayPanel.tsx) (la ligne du menu en jeu des DA de test) ·
 [carnet.ts (main)](../../src/main/carnet/carnet.ts) (publier) ·
 [ClipScreen.tsx](../../src/renderer/src/carnet/ClipScreen.tsx) ·
 [ClipPlayer.tsx](../../src/renderer/src/carnet/ClipPlayer.tsx) ·
@@ -30,12 +31,12 @@ bouton « Partager » d'une console).
 
 ## Ce que voit le joueur
 
-1. **En jeu**, appui long sur le bouton Xbox / PS : le [menu en jeu](./bouton-xbox-ps-et-menu-en-jeu.md) a une ligne
-   **« Clip des 30 dernières secondes »**, avec une petite phrase dessous qui dit où on en est :
-   - « Clips éteints : valider pour les allumer » : la première fois, valider **allume** les clips (Gamer Room se met
+1. **En jeu**, appui long sur le bouton Xbox / PS : le [menu en jeu](./menu-en-jeu.md) a une ligne **« Clip »**
+   (« Clip des 30 dernières secondes » dans les DA de test), avec quelques mots qui disent où on en est :
+   - « Éteints : valider pour les allumer » : la première fois, valider **allume** les clips (Gamer Room se met
      à filmer la partie) ;
    - « Ça filme… encore quelques secondes » : pas encore assez d'images (il en faut 3 secondes) ;
-   - « Puis publie-le dans ton carnet » : prêt.
+   - « 30 dernières secondes » : prêt.
 2. **Valider** enregistre le clip (30 secondes, ou moins si la partie vient de commencer). Le menu montre alors
    l'image du clip et demande quoi en faire :
    - **Publier dans mon carnet** (choisi d'avance : un seul appui suffit) ;
