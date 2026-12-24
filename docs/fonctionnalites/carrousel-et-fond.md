@@ -8,6 +8,7 @@ fond animé aux couleurs du jeu, retrait, défilement sans clignotement, logo du
 [carousel.ts](../../src/shared/carousel.ts) ·
 [carouselLayout.ts](../../src/renderer/src/shelf3d/carouselLayout.ts) ·
 [ShelfScene.ts](../../src/renderer/src/shelf3d/ShelfScene.ts) ·
+[pile.ts](../../src/renderer/src/shelf3d/pile.ts) ·
 [Shelf.tsx](../../src/renderer/src/components/Shelf.tsx) ·
 [carouselPlaces.css](../../src/renderer/src/components/carouselPlaces.css) ·
 [HubBackdrop.tsx](../../src/renderer/src/components/HubBackdrop.tsx) ·
@@ -74,29 +75,31 @@ Tout se règle dans **Paramètres → Apparence** (seulement avec le style « Ga
 Le carrousel du début (au milieu, en grand, en 3D) est dessiné comme avant. Pour les autres places, la zone de dessin
 de l'étagère couvre tout l'écran et `carouselLayout.ts` calcule la place de chaque carte : plus petite, en bas ou en
 haut, à gauche ou au milieu. À gauche, le jeu choisi est le premier : ceux d'avant s'effacent sur sa gauche. Le calcul
-est **continu** : pendant un défilement, une carte glisse d'une place à l'autre sans saut. Les étages, le mur de
-jaquettes et l'avant-lancement marchent à toutes les places.
+est **continu** : pendant un défilement, une carte glisse d'une place à l'autre sans saut. Le menu sous le carrousel, le mur
+de jaquettes et l'avant-lancement marchent à toutes les places.
 
 La hauteur de la carte du jeu choisi est écrite à **deux endroits qui doivent rester égaux** : `freeCardHeight`
 (`carouselLayout.ts`, pour dessiner les cartes) et `--free-card-h` (`carouselPlaces.css`, pour poser les infos du jeu
 juste à côté). En 3D : 39 % de la hauteur de l'écran en bas, 31 % en haut ; à plat : 36 % et 27,8 %.
 
-### Les étages, à toutes les places
+### Le menu sous le carrousel, à toutes les places
 
-Quand on descend dans les [étages](./etages-du-hub.md), le carrousel remonte en petit en haut de l'écran et ses cartes
-se replient. Aux autres places que celle du début, trois choses changent :
+Quand on descend dans le [menu sous le carrousel](./etages-du-hub.md), le carrousel se range en une **petite pile de
+jaquettes**, en haut à gauche, la même d'où qu'il parte :
 
-- **Les cartes repliées forment un paquet serré** derrière la carte choisie (`FOLD_REACH`, `FOLD_DEPTH_POSED`,
-  `FOLD_STACK` dans `ShelfScene.ts`). Une rangée à plat fait toute la largeur de l'écran : seulement rapprochée du
-  centre, comme dans le carrousel du début, elle restait une longue bande de cartes entassées. Plus une carte est
-  loin, plus elle se rapproche, et l'ordre des cartes ne change jamais.
+- **La place et la taille de la pile sont calculées** ([pile.ts](../../src/renderer/src/shelf3d/pile.ts)) d'après la place
+  du carrousel : la carte du jeu choisi arrive toujours au même endroit, à la même taille. Refait quand la fenêtre change de
+  taille.
+- **Les deux jeux suivants dépassent derrière elle**, de plus en plus pâles ; toutes les autres cartes s'effacent en
+  chemin. Une rangée à plat fait toute la largeur de l'écran : seulement rapprochée, elle restait une longue bande de
+  cartes entassées.
 - **Une carte qui recule ne part pas vers le milieu de l'écran.** En perspective, tout ce qui recule glisse vers le
   point de fuite (le milieu). Carrousel dans un coin : la carte partait vers le milieu pendant que le repli la tirait
-  vers la carte choisie, d'où un trajet en zigzag. Elle est repoussée d'autant : à l'écran, elle ne bouge que par le
-  repli. (La lueur, accrochée à la carte choisie, la suit toute seule.)
-- **Les infos du jeu attendent leur place** à la remontée (classe `floors-leaving`, posée 0,7 s sur `.app` par
-  `App.tsx`) : carrousel en bas, il redescend en passant PAR elles ; carrousel en haut, elles sont là où les tuiles de
-  l'étage finissent de s'effacer.
+  vers la carte choisie, d'où un trajet en zigzag. Son trajet est donc calculé **à l'écran**, tout droit. (La lueur,
+  accrochée à la carte choisie, la suit toute seule.)
+- **Les infos du jeu attendent leur place** au retour (classe `floors-leaving`, posée 0,7 s sur `.app` par `App.tsx`) :
+  carrousel en bas, il redescend en passant PAR elles ; carrousel en haut, elles sont là où la ligne du menu finit de
+  s'effacer.
 
 Autre différence avec le carrousel du début : les cartes de côté sont **côte à côte, toutes lisibles**. Leur voile
 sombre ne grandit donc presque pas avec la distance (`VEIL_IN_LINE` dans `ShelfScene.ts`), sinon les dernières
@@ -169,8 +172,8 @@ seule fois.
 - Une fenêtre d'essai qui n'a pas la main (pilotée par le protocole DevTools) a sa lave en pause : c'est voulu (le hub
   ne dessine que s'il est devant). Pour une photo, émuler le focus (`Emulation.setFocusEmulationEnabled`).
 - ⚠️ **Le point autour duquel le carrousel rapetisse** (`transform-origin` de `.shelf-scroll`, `carouselPlaces.css`)
-  est posé **tout le temps**, pas seulement pendant les étages. Avant (19/12/2026), il n'était posé que pendant les
-  étages : à la remontée, il revenait d'un coup en haut au milieu de l'écran, et le carrousel, encore petit, **sautait
+  est posé **tout le temps**, pas seulement dans le menu sous le carrousel. Avant (19/12/2026), il n'était posé que dans le
+  menu : à la remontée, il revenait d'un coup en haut au milieu de l'écran, et le carrousel, encore petit, **sautait
   tout en haut** avant de redescendre à sa place.
 - **La classe `floors-leaving` est calculée pendant le rendu**, pas dans un effet (`App.tsx`) : elle doit être là à la
   MÊME image que le retour au carrousel, sinon la transition des infos du jeu est déjà partie sans son attente.
@@ -183,4 +186,4 @@ seule fois.
 ## Pour aller plus loin
 
 - [Apparence](./apparence.md) · [L'étagère 3D](./etagere-3d.md) · [Paramètres](./parametres.md) ·
-  [Les étages et le bandeau du hub](./etages-du-hub.md) · [Panneau de détails](./panneau-de-details.md) (bande-annonce)
+  [Le menu sous le carrousel et le bandeau](./etages-du-hub.md) · [Panneau de détails](./panneau-de-details.md) (bande-annonce)

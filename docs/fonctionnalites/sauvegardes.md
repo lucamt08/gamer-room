@@ -19,6 +19,8 @@ les Paramètres) ·
 [SavesHelp.tsx](../../src/renderer/src/components/saves/SavesHelp.tsx) (« Comment ça marche ? ») ·
 [savesSettings.css](../../src/renderer/src/components/saves/savesSettings.css) ·
 [SettingsPanel.tsx](../../src/renderer/src/components/SettingsPanel.tsx) · [settings.ts](../../src/main/settings.ts) ·
+[gameLine.tsx](../../src/renderer/src/floors/gameLine.tsx) ·
+[playingLine.tsx](../../src/renderer/src/floors/playingLine.tsx) (les copies d'un jeu, dans le menu sous le carrousel) ·
 [testProfile.ts](../../src/main/testProfile.ts) (les copies d'une copie de test restent dans son profil)
 
 ## En une phrase
@@ -29,7 +31,17 @@ LIRE les fichiers du jeu : il n'y écrit, n'y remplace et n'y efface jamais rien
 
 ## Ce que voit le joueur
 
-Tout est dans **Paramètres › Sauvegardes** :
+### Dans le menu sous le carrousel, un jeu à la fois
+
+Sur la ligne du jeu choisi ([Le menu sous le carrousel](./etages-du-hub.md)), **« Sauvegardes »** montre ses copies en pile,
+avec l'heure de la dernière. Son tiroir : **« Faire une copie maintenant »** (seulement si quelque chose a changé ; un petit
+message dit ce qui s'est passé : « Ta partie de Cyberpunk 2077 est copiée. », « Rien n'a changé depuis ta dernière copie. »),
+puis chaque copie, avec sa date. Pendant une partie, « Copier la sauvegarde » est aussi sur la ligne « Jeu en cours ». Un jeu
+dont Gamer Room ne trouve pas les sauvegardes n'a pas cet élément.
+
+### Dans les Paramètres, pour tous les jeux
+
+Dans **Paramètres › Sauvegardes** :
 
 - **Copie automatique** (oui / non, `savesAuto`) : une copie à la fin de chaque partie, seulement si les sauvegardes
   ont changé.
@@ -85,6 +97,10 @@ sauvegardes ont **changé** depuis la dernière (pas de doublons). Toute seule :
 (`queued`).
 
 Les plus vieilles s'effacent (10 gardées au départ), seulement dans le dossier des copies.
+
+« Faire une copie maintenant » (`makeOnePoint`, `saves.ts`) est **la même copie**, demandée à la main : mêmes vérifications, même
+file d'attente par jeu, et rien n'est copié si rien n'a changé. `gameSaves` donne au menu la liste des copies d'un jeu, et dit s'il
+sait en faire une (`canCopy` : ses fichiers sont trouvés, et pas trop gros).
 
 ### 3. Le Cloud (Steam, Epic, GOG)
 

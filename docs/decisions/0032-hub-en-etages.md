@@ -2,6 +2,7 @@
 
 - **Date :** 16/12/2026
 - **Statut :** Acceptée · complétée par [0035](./0035-hub-en-croix.md) (bandeau en haut, tiroirs ; plus d'étages Raccourcis ni Paramètres)
+  et par [0068](./0068-menu-sous-le-carrousel-en-lignes.md) (des lignes toutes différentes à la place des tuiles)
 - **Qui :** Luca, Isaac
 
 ## Contexte

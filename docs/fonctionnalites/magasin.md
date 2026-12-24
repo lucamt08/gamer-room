@@ -43,7 +43,6 @@ chargement, place vide, lumière, attraper une ligne, glisser à la souris, mole
 [ShopGameView.tsx](../../src/renderer/src/components/ShopGameView.tsx) ·
 [ShopCards.tsx](../../src/renderer/src/components/ShopCards.tsx) ·
 [shop.css](../../src/renderer/src/components/shop.css) ·
-[floorList.ts](../../src/renderer/src/floors/floorList.ts) ·
 [sections.ts](../../src/renderer/src/home/sections.ts)
 
 ## En une phrase

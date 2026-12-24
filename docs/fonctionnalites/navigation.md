@@ -42,12 +42,12 @@ le reste de l'interface ne réagit qu'à ces actions, sans savoir d'où elles vi
 | Jaquette | `C` | X | Carré |
 | Modifier | `E` | Y | Triangle |
 | Détails du jeu | `I` | View | Share |
-| Bibliothèque précédente / suivante | `Maj+Tab` / `Tab` (ou `Page↑` / `Page↓`), ou la molette sur la rangée | LB / RB | L1 / R1 |
+| Bibliothèque précédente / suivante (dans le menu sous le carrousel : groupe d'avant / d'après) | `Maj+Tab` / `Tab` (ou `Page↑` / `Page↓`), ou la molette sur la rangée | LB / RB | L1 / R1 |
 | Page de gauche (Carnet) / de droite (Magasin), voir [Les pages du hub](./pages-du-hub.md) | `Ctrl+←` / `Ctrl+→`, ou les onglets en haut | LT / RT | L2 / R2 |
 | Mur de jaquettes (dézoomer / rezoomer) | `Z` (ou `Ctrl` + molette) | — (à choisir dans [Mes manettes](./mes-manettes.md)) | — |
 | Lettre précédente / suivante (mur) | Taper la lettre | Stick droit haut / bas | Stick droit haut / bas |
 | Ajouter un jeu | `A` | — | — |
-| Étages du hub (Ce jeu, Nouveautés, Bibliothèques, Musique) | `↓`, clic sur la poignée « MENU » en bas au milieu, coup de souris vers le haut sur l'étagère, ou « ☰ Menu » en haut à gauche ; dedans, la molette change d'étage | Stick / croix vers le bas, ou Menu ☰ (Start) | Bas, ou Options |
+| Menu sous le carrousel, « les étages » (Ce jeu, Nouveautés, Amis, Musique, Bibliothèques, Ce PC) | `↓`, clic sur la poignée « MENU » en bas au milieu, coup de souris vers le haut sur l'étagère, ou « ☰ Menu » en haut à gauche ; dedans, la molette change de ligne | Stick / croix vers le bas, ou Menu ☰ (Start) | Bas, ou Options |
 | Bandeau du haut (Rechercher, Amis, Son, Paramètres, Plein écran) | `↑` depuis l'étagère, ou la souris posée sur une case | Stick / croix vers le haut | Haut |
 | Paramètres | `P` | Haut → Paramètres | Haut → Paramètres |
 | Rechercher un jeu | `Ctrl+F` | Clic du stick gauche (L3) | L3 |
@@ -57,7 +57,7 @@ le reste de l'interface ne réagit qu'à ces actions, sans savoir d'où elles vi
 Les bibliothèques et le mur de jaquettes ont leur page : [Bibliothèques](./bibliotheques.md),
 [Mur de jaquettes](./mur-de-jaquettes.md).
 
-## Légende des contrôles et étages du hub
+## Légende des contrôles et menu sous le carrousel
 
 - **Une légende à la manette seulement** ([inputMode.ts](../../src/renderer/src/input/inputMode.ts)) : un bouton de
   manette → on est « à la manette » ; la vraie souris ou une vraie touche → « au clavier ». La légende
@@ -72,12 +72,12 @@ Les bibliothèques et le mur de jaquettes ont leur page : [Bibliothèques](./bib
   dessine tout un groupe (4 boutons en losange, croix directionnelle, les deux sticks, boutons du dessus, boutons du
   milieu) et **allume** celui à presser. Le même dessin sert partout : hub, menu en jeu, panneau des fenêtres,
   clavier virtuel, Rechercher, lecteur d'articles.
-- **La barre du haut** : à gauche, un gros bouton « ☰ Menu » (de la couleur de la palette) qui descend dans les mêmes
-  **étages** que le bouton Menu de la manette (décision [0019](../decisions/0019-menu-unique-a-la-souris.md)) ; à
-  droite, le **bandeau** : Rechercher, Amis, Son, Paramètres, Plein écran.
+- **La barre du haut** : à gauche, le bouton « ☰ Menu », qui descend dans le même **menu** que le bouton Menu de la manette
+  (décision [0019](../decisions/0019-menu-unique-a-la-souris.md)) et devient ✕ pour en revenir ; à droite, le **bandeau** :
+  Rechercher, Amis, Son, Paramètres, Plein écran.
 - **Le hub est une croix** : gauche / droite choisissent un jeu, **haut** allume le bandeau (son tiroir se déroule
-  tout seul), **bas** descend dans les étages (Ce jeu, Nouveautés, Bibliothèques, Musique, et « Jeu en cours » pendant
-  une partie). Voir [Les étages et le bandeau du hub](./etages-du-hub.md).
+  tout seul), **bas** descend dans le menu sous le carrousel (Ce jeu, Nouveautés, Amis, Musique, Bibliothèques, Ce PC, et
+  « Jeu en cours » pendant une partie). Voir [Le menu sous le carrousel et le bandeau](./etages-du-hub.md).
 - **À la manette, le hub se simplifie** : le bouton Menu du haut s'efface, le
   bandeau n'est plus qu'une rangée d'icônes discrètes. Tout passe par les boutons (voir le tableau) et par la croix.
   Dès qu'on reprend la souris, le bouton « ☰ Menu » et les noms du bandeau réapparaissent.
@@ -126,7 +126,7 @@ flowchart LR
   sur le rideau pendant les chargements.
 - **Le glisser** : on clique, on maintient et on déplace la souris. Moins de 8 pixels = un simple clic. Vers le
   **haut** (plus que de côté), ce n'est pas un glisser de l'étagère : c'est un coup qui fait venir les
-  [étages du hub](./etages-du-hub.md).
+  [menu sous le carrousel](./etages-du-hub.md).
 - **Un clic sur le jeu du centre** fait comme `Entrée` : l'[avant-lancement](./avant-lancement.md) (pas la grande
   fiche, qui est à un clic sur « Infos »). Un clic sur un jeu de côté le met au centre.
 - **L'élan** ([useMomentum.ts](../../src/renderer/src/input/useMomentum.ts)) : un glisser rapide puis lâché fait
