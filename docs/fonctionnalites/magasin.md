@@ -5,7 +5,7 @@ clés, Instant Gaming, G2A, Kinguin, Eneba, K4G, Gameseal, Difmark, HRK, places 
 CheapShark, comparateur de prix, GOG, Epic, Ubisoft, Steam, frais de paiement, code promo, fiche d'un jeu, où
 l'acheter, monnaie, euros, dollars, ≈, stick droit, défiler, tri, filtre, jeux pour adultes, jeux trolls, jeux
 politiques, cacher un jeu, Tout voir, Replier, déployer, suite d'une liste, sans fin, genres, action, horreur, RPG,
-chargement, place vide, lumière, attraper une ligne, glisser à la souris, molette
+chargement, place vide, lumière, attraper une ligne, glisser à la souris, molette, grande image, image floue
 
 **Fichiers :**
 [shop.ts](../../src/main/shop/shop.ts) ·
@@ -18,9 +18,11 @@ chargement, place vide, lumière, attraper une ligne, glisser à la souris, mole
 [gameFilter.ts](../../src/main/shop/gameFilter.ts) (les jeux qu'on ne propose pas) ·
 [steamLists.ts](../../src/main/shop/steamLists.ts) (les longues listes de Steam, les genres) ·
 [shopMore.ts](../../src/main/shop/shopMore.ts) (la suite d'une liste) ·
+[steamPictures.ts](../../src/main/shop/steamPictures.ts) (la grande image des jeux d'un autre magasin) ·
 [ShopPage.tsx](../../src/renderer/src/pages/ShopPage.tsx) (la page en plein écran, DA principale) ·
 [ShopRows.tsx](../../src/renderer/src/pages/ShopRows.tsx) (ses cartes) ·
 [ShopHero.tsx](../../src/renderer/src/pages/ShopHero.tsx) (la grande image) ·
+[shopPictures.ts](../../src/renderer/src/pages/shopPictures.ts) (la demande à l'avance) ·
 [ShopSpotlight.tsx](../../src/renderer/src/pages/ShopSpotlight.tsx) (le jeu regardé) ·
 [ShopPrice.tsx](../../src/renderer/src/pages/ShopPrice.tsx) (comment un prix s'écrit) ·
 [ShopSheet.tsx](../../src/renderer/src/pages/ShopSheet.tsx) (la fiche dans la page) ·
@@ -157,6 +159,13 @@ qu'on paie, avec son compte : **Gamer Room n'achète rien et ne voit aucun paiem
   recherche ; un jeu **douteux** (peu connu) n'est pas proposé dans une liste, mais on le trouve en tapant son nom. Le
   tri lit l'étiquette « pour adultes » de Steam, les mots-clés du jeu (Steam, GOG) et son nom
   ([décision 0056](../decisions/0056-tri-des-jeux-proposes.md)).
+- **La grande image des jeux d'un autre magasin** : les cartes d'Instant Gaming et de GOG arrivent sans numéro Steam, avec
+  une petite image seulement. [steamPictures.ts](../../src/main/shop/steamPictures.ts) cherche le jeu sur Steam par son nom
+  (réponse gardée 7 jours), puis sa grande image. L'interface le demande **à l'avance**, 6 jeux par demande, dès que les
+  lignes arrivent ([shopPictures.ts](../../src/renderer/src/pages/shopPictures.ts)) ; le jeu regardé passe devant les
+  autres. Après « Tout voir », la suite d'une ligne n'est cherchée que quand on s'arrête sur un jeu, pour ne pas envoyer
+  trop de demandes à Steam. Une édition spéciale (« Commander Edition ») prend l'image du jeu de base ; ce numéro ne sert
+  qu'à l'image, jamais au prix ni à « Déjà à toi ». Rien trouvé : la petite image reste, floutée.
 - **La monnaie** est celle du pays de Windows ([shopMoney.ts](../../src/main/shop/shopMoney.ts), taux de la Banque
   centrale européenne). Un prix en dollars n'est pas simplement converti : on garde la **réduction** du magasin et on
   l'applique au prix plein du jeu chez le joueur (un jeu à 59,99 $ coûte 59,99 € en France, pas 56 €).
@@ -215,6 +224,12 @@ qu'on paie, avec son compte : **Gamer Room n'achète rien et ne voit aucun paiem
   `shop.ts`. Elle passe par le tri des jeux gênants comme les autres (`toListedGame`).
 - **Classe `.pad-mode`** (sur `<html>`) : elle veut dire « flèche de la souris cachée », et reste au clavier. Pour montrer
   une icône de manette, suivre `useInputMode()`.
+- **Toute la ligne d'Instant Gaming avait une grande image floue** (24/12/2026), alors que la fiche du même jeu était nette :
+  la fiche cherchait le numéro Steam, pas la ligne. Une nouvelle liste sans numéro Steam n'a rien à faire de plus : ses
+  images sont cherchées toutes seules.
+- **Chercher un nom sur Steam** (`findSteamAppIdByName`) : `gameKey` lit « ™ » comme les lettres « tm », donc
+  « HELLDIVERS™ 2 » n'était pas « Helldivers 2 » : les ™ ® © sont retirés avant. Et un tiret isolé (« Probably Stolen -
+  Cyberpunk… ») fait répondre « rien » à Steam : il est retiré de la recherche.
 - **Un jeu n'est reconnu qu'à son nom identique** (`gameKey`) : mieux vaut pas de prix qu'un autre jeu. DLCompare
   écrit les numéros en chiffres romains (« Baldur's Gate III ») : `nameKey` les change en chiffres.
 - **Steam traduit le nom de certains jeux** (presque tous en chinois), les autres magasins non : dans une autre

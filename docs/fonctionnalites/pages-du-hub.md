@@ -130,7 +130,7 @@ Refaite le 20/12/2026 « façon réseau social » :
   [CarnetSheets.tsx](../../src/renderer/src/carnet/CarnetSheets.tsx) pour le Carnet. Seule la mise en page change.
 - **La grande image du Magasin** ([ShopHero.tsx](../../src/renderer/src/pages/ShopHero.tsx)) est la très grande image
   Steam du jeu (`library_hero`, sans titre dessus), envoyée par le processus principal (`NewsGame.hero`). Quand on ne
-  la connaît pas : la bannière du magasin, **floutée** (elle est petite ; agrandie telle quelle, elle serait toute
+  la connaît pas, elle est cherchée sur Steam par le nom du jeu ([Magasin](./magasin.md)) ; à défaut : la bannière du magasin, **floutée** (elle est petite ; agrandie telle quelle, elle serait toute
   pixellisée).
 - **Dans les lignes du Magasin, rien n'est choisi par le focus du navigateur** : la carte choisie est un simple numéro,
   tenu par [shopStage.ts](../../src/renderer/src/pages/shopStage.ts). Dans le Carnet, c'est la navigation « à l'écran »

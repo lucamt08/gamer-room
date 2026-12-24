@@ -4,11 +4,13 @@
 // Elle ne change JAMAIS d'un coup, et on ne voit JAMAIS deux images mêlées : la nouvelle est d'abord chargée (cachée),
 // puis elle arrive par-dessus l'ancienne, qui n'est retirée qu'une fois couverte.
 //
-// Quelle image : la très grande image du jeu (Steam « library_hero », sans titre dessus) quand elle existe ; sinon la
+// Quelle image : la très grande image du jeu (Steam « library_hero », sans titre dessus) quand elle existe, cherchée par le
+// nom du jeu si sa carte vient d'un autre magasin (shopPictures.ts) ; sinon la
 // petite bannière du magasin. Agrandie sur tout le haut de l'écran, elle serait pixellisée : elle y est FLOUTÉE (elle ne
 // donne que ses couleurs) ; dans un cadre net (--shp-net, shopStage.ts), le flou s'efface et on la voit telle quelle.
 import { useEffect, useRef, useState } from 'react'
 import type { ShopGame } from '@shared/types'
+import { useSteamPicture } from './shopPictures'
 import type { FeatureLook } from './shopStage'
 
 /** Adresse des images du magasin Steam, pour un jeu dont on n'a que le numéro */
@@ -43,9 +45,10 @@ function preload(url: string): Promise<boolean> {
 }
 
 /** Les images à essayer pour ce jeu, la meilleure d'abord. */
-function candidates(game: ShopGame): HeroPicture[] {
+function candidates(game: ShopGame, found: string | null): HeroPicture[] {
   const list: HeroPicture[] = []
-  if (game.hero) list.push({ url: game.hero, small: false })
+  if (found) list.push({ url: found, small: false })
+  else if (game.hero) list.push({ url: game.hero, small: false })
   else if (game.steamAppId) list.push({ url: `${STEAM_ASSETS}${game.steamAppId}/library_hero.jpg`, small: false })
   if (game.image) list.push({ url: game.image, small: true })
   return list
@@ -62,6 +65,7 @@ interface Props {
 }
 
 export default function ShopHero({ game, look = 'calm', first = null, returning = false }: Props) {
+  const found = useSteamPicture(game)
   const nextId = useRef(1)
   const [layers, setLayers] = useState<Layer[]>(() => (first && game ? [{ ...first, id: 0, gameId: game.id, arrive: 'none' }] : []))
   /** Ce qui est montré (ou en train d'arriver) */
@@ -80,7 +84,7 @@ export default function ShopHero({ game, look = 'calm', first = null, returning 
       if (first) show(first, 'late')
       return
     }
-    const list = candidates(game)
+    const list = candidates(game, found)
     // On déploie sans attendre : la bannière (déjà dans la carte) prend la place tout de suite, la grande arrive dessus
     if (look !== 'calm' && shown.current?.gameId !== game.id && game.image && known.get(list[0].url) !== true) {
       show({ url: game.image, small: true }, look === 'cut' ? 'none' : 'quick')
@@ -97,7 +101,7 @@ export default function ShopHero({ game, look = 'calm', first = null, returning 
       stale = true
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [game?.id, game?.steamAppId, game?.hero, look, returning])
+  }, [game?.id, game?.steamAppId, game?.hero, found, look, returning])
 
   return (
     <span className="shp-hero" aria-hidden="true">

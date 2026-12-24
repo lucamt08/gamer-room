@@ -129,6 +129,9 @@ export async function getSteamSheet(appId: number): Promise<{ sheet: GameSheet |
   return result
 }
 
+/** Un nom sans ses ™ ® © : gameKey lit « ™ » comme les lettres « tm », et « HELLDIVERS™ 2 » n'était pas « Helldivers 2 ». */
+const withoutMarks = (name: string): string => name.replace(/[™®©]/g, '')
+
 /**
  * Numéro Steam d'un jeu ajouté d'ailleurs (Epic, GOG, local…), cherché par son NOM dans le magasin Steam.
  * On n'accepte que le même nom (sans tenir compte des majuscules, accents, ™…, voir gameKey) :
@@ -136,9 +139,12 @@ export async function getSteamSheet(appId: number): Promise<{ sheet: GameSheet |
  * Renvoie null si le jeu n'est pas sur Steam. `undefined` = pas de réponse (pas d'Internet) : on réessaiera.
  */
 export async function findSteamAppIdByName(name: string): Promise<number | null | undefined> {
-  const key = gameKey(name)
+  const key = gameKey(withoutMarks(name))
   if (!key) return null
-  const cacheName = `steam-search-${safeFileName(key)}`
+  // (un tiret ou deux-points tout seul, « Probably Stolen - Cyberpunk… » : Steam ne trouve plus rien)
+  const term = withoutMarks(name).replace(/\s+[-–—:|]+\s+/g, ' ').trim()
+  // (« -2 » : les « pas sur Steam » notés avant ces deux corrections sont oubliés)
+  const cacheName = `steam-search-2-${safeFileName(key)}`
   const cached = readCache<{ checkedAt: number; appId: number | null }>(cacheName)
   if (cached && Date.now() - cached.checkedAt < KEEP_FOR) return cached.appId
 
@@ -148,12 +154,12 @@ export async function findSteamAppIdByName(name: string): Promise<number | null 
   for (const spoken of new Set([steamLanguage(), 'english'])) {
     // Steam ne répond à la recherche qu'avec un pays (celui de Windows, voir playerCountry)
     const result = (await getJson(
-      `https://store.steampowered.com/api/storesearch/?term=${encodeURIComponent(name)}&l=${spoken}&cc=${playerCountry()}`
+      `https://store.steampowered.com/api/storesearch/?term=${encodeURIComponent(term)}&l=${spoken}&cc=${playerCountry()}`
     )) as {
       items?: { id?: unknown; name?: unknown; type?: unknown }[]
     } | null
     if (!result) return cached ? cached.appId : undefined
-    const match = result.items?.find((item) => item.type === 'app' && typeof item.name === 'string' && gameKey(item.name) === key)
+    const match = result.items?.find((item) => item.type === 'app' && typeof item.name === 'string' && gameKey(withoutMarks(item.name)) === key)
     if (match && Number(match.id) > 0) {
       appId = Number(match.id)
       break
