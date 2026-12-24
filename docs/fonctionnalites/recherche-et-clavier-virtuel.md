@@ -24,7 +24,7 @@ Tout le hub s'utilise à la manette : le bandeau du haut (« haut » depuis l'é
 
 ## Ce que voit le joueur
 
-- **Barre du haut** : à gauche le bouton « ☰ Menu » (clic : les [étages du hub](./etages-du-hub.md)), à droite le
+- **Barre du haut** : à gauche le bouton « ☰ Menu » (clic : le [menu sous le carrousel](./etages-du-hub.md)), à droite le
   **bandeau** (Rechercher, Amis, Son, Paramètres, Plein écran). Au clavier comme à la manette, haut depuis l'étagère
   allume le bandeau : gauche / droite changent de case, bas descend dans son tiroir, A ouvre, B ou bas tout en bas
   redescendent aux jeux. Dans le mur de jaquettes, « haut » sur la première rangée l'allume aussi. **Rechercher** est
@@ -33,7 +33,7 @@ Tout le hub s'utilise à la manette : le bandeau du haut (« haut » depuis l'é
   console). A clique, coche une case ou ouvre le clavier virtuel sur un champ de texte. Gauche / droite changent
   une jauge ou une liste déroulante. LB / RB changent d'onglet dans les Paramètres. B ferme la fenêtre.
 - **Pendant une partie** (hub ouvert avec le bouton Xbox / PS), « Forcer la fermeture » est dans le menu, à
-  l'étage « Jeu en cours » ([Les étages du hub](./etages-du-hub.md)).
+  la ligne « Jeu en cours » ([Le menu sous le carrousel](./etages-du-hub.md)).
 - **Rechercher** : bouton en haut, `Ctrl+F` au clavier, clic du stick gauche (**L3**) à la manette. Les résultats
   s'affichent pendant qu'on tape, le plus ressemblant en premier, dans toute la bibliothèque. A / Entrée = aller au
   jeu sur l'étagère ; `→` puis A sur ▶ = le lancer directement. Sans rien taper : les jeux joués récemment.

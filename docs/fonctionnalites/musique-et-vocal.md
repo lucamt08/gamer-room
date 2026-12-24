@@ -37,19 +37,25 @@ Spotify Connect, PKCE, Lecteur audio, rechercher une musique, recherche, catalog
 [AudioPicker.tsx](../../src/renderer/src/components/AudioPicker.tsx) ·
 [GameDetails.tsx](../../src/renderer/src/components/GameDetails.tsx) ·
 [TopBar.tsx](../../src/renderer/src/components/TopBar.tsx) ·
-[floorList.ts](../../src/renderer/src/floors/floorList.ts)
+[musicLine.tsx](../../src/renderer/src/floors/musicLine.tsx) (la ligne Musique du menu sous le carrousel) ·
+[useFloorMusic.tsx](../../src/renderer/src/floors/useFloorMusic.tsx) (ce qu'elle montre)
 
 ## En une phrase
 
-L'étage **Musique** des [étages du hub](./etages-du-hub.md) (stick vers le bas, ou bouton « ☰ Menu » : le
-**Lecteur**, le tiroir « Mes applis », les Radios, YouTube Music) ouvre une fenêtre pour écouter de la musique
+La ligne **Musique** du [menu sous le carrousel](./etages-du-hub.md) (stick vers le bas, ou bouton « ☰ Menu ») montre ce qu'on
+entend, nos playlists et nos radios, et les lance d'un A ; son **Lecteur** est une fenêtre pour écouter de la musique
 **sans quitter Gamer Room** : radios et YouTube Music sans rien installer, **Apple Music et Spotify sur leur site**
 (on s'y connecte une fois avec son compte), ou les applis Spotify, Deezer, Apple Music et Discord ouvertes dans
 Gamer Room (et téléchargées depuis le Microsoft Store si elles manquent).
 
 ## Ce que voit le joueur
 
-- Le **Lecteur** (tuile de l'étage Musique ; sa fenêtre s'appelle **« Lecteur audio »** ; dans la DA principale,
+- **La ligne Musique du menu** : des pochettes. La première, ce qu'on entend (A : pause, reprendre, ou arrêter la radio ; rien
+  ne joue : le Lecteur) ; puis nos playlists (8 au plus, A les lance), quatre radios (nos préférées, sinon les plus écoutées), et
+  le tiroir **Applis** (Lecteur audio, Radios, YouTube Music, et les applis du PC, installées d'abord). Pas encore de compte
+  relié : « Tes playlists » mène au Lecteur pour se connecter. Elle montre les mêmes choses que le Lecteur, sans rien
+  recopier : les deux lisent les mêmes données.
+- Le **Lecteur** (premier du tiroir Applis ; sa fenêtre s'appelle **« Lecteur audio »** ; dans la DA principale,
   un panneau en haut à droite, teinté par les couleurs de la pochette). Tout en haut, **« Rechercher un titre, un
   artiste… »** ; en dessous, trois onglets (LB / RB pour passer de l'un à l'autre) :
   - **Rechercher** : dès qu'on écrit, les résultats d'Apple Music (tout son catalogue, pas seulement la

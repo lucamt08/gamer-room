@@ -493,6 +493,14 @@ export interface OverlayInfo {
 /** Les pages du menu qu'on peut ouvrir directement : 'party' = la partie vocale (amis, invitations). */
 export type OverlayView = 'party'
 
+/** Un disque où il y a des jeux (main/diskSpace.ts). */
+export interface DiskSpace {
+  /** « C:\ » */
+  root: string
+  freeBytes: number
+  totalBytes: number
+}
+
 /** Une sortie du son de Windows (casque, enceintes, écran…), voir main/audioDevices.ts. */
 export interface AudioDevice {
   /** Identifiant donné par Windows (à renvoyer pour choisir cette sortie). */

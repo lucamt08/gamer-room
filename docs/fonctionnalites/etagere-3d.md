@@ -10,6 +10,7 @@ performances, ça rame, FPS, F3, carte graphique, son du défilement, clic
 **Fichiers :**
 [Shelf.tsx](../../src/renderer/src/components/Shelf.tsx) ·
 [ShelfScene.ts](../../src/renderer/src/shelf3d/ShelfScene.ts) ·
+[pile.ts](../../src/renderer/src/shelf3d/pile.ts) (la petite pile de jaquettes) ·
 [handoffMeasure.ts](../../src/renderer/src/shelf3d/handoffMeasure.ts) ·
 [textures.ts](../../src/renderer/src/shelf3d/textures.ts) ·
 [cardAura.ts](../../src/renderer/src/shelf3d/cardAura.ts) ·
@@ -107,11 +108,12 @@ Jusqu'au 22/12/2026, ils échangeaient aussi de la lumière ([décision 0026](..
 
 ### Ce que l'étagère fait pour les autres écrans
 
-- **Étages du hub** ([Les étages du hub](./etages-du-hub.md)) : quand on descend sous le carrousel, son cadre
-  remonte et rapetisse en CSS. `setDimmed` prévient l'étagère : elle replie ses cartes derrière celle du centre
-  (`fold`, une « vague » : chaque carte part de là où elle en est, une après l'autre en partant du centre, d'un seul
-  mouvement qui ralentit). La lueur, accrochée à la carte choisie, monte avec elle. Animations réduites (réglage de
-  Windows) : pas de repli.
+- **Menu sous le carrousel** ([Le menu sous le carrousel](./etages-du-hub.md)) : quand on y descend, le cadre de l'étagère
+  rapetisse et va en haut à gauche, en CSS ([pile.ts](../../src/renderer/src/shelf3d/pile.ts) calcule de combien). `setDimmed`
+  prévient l'étagère : elle range ses cartes en une petite pile derrière celle du jeu choisi (`fold`, une « vague » : chaque
+  carte part de là où elle en est, une après l'autre en partant de la carte choisie, d'un seul mouvement qui ralentit). La
+  lueur, accrochée à la carte choisie, la suit. `restCard` donne la place de la carte du jeu choisi **au repos**, même quand
+  elle est en pile ou en chemin.
 - **Avant-lancement** ([L'avant-lancement](./avant-lancement.md)) : `setStaged` décale la boîte du centre à gauche
   (un peu plus haut, plus grande, tournée vers ses infos) et écarte les autres cartes, avec la même sorte de vague.
 - **La boîte devient la jaquette de la fiche** ([Panneau de détails](./panneau-de-details.md)) : `snapshotSelected`

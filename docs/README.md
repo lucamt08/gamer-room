@@ -47,9 +47,9 @@ La **recherche** (en haut, ou `Ctrl + K`) trouve une page avec un mot incomplet,
 - [Bibliothèques](./fonctionnalites/bibliotheques.md) : les onglets (Joués récemment, Steam, Installés…).
 - [Mur de jaquettes](./fonctionnalites/mur-de-jaquettes.md) : la vue d'ensemble en grille, de A à Z.
 - [Navigation : clavier, souris, manette](./fonctionnalites/navigation.md) : touches, molette, élan.
-- [Les étages et le bandeau du hub](./fonctionnalites/etages-du-hub.md) : le hub en croix, comme le menu d'une
-  console. En bas des rangées de tuiles (Ce jeu, Nouveautés, Bibliothèques, Musique) avec des tiroirs, en haut un
-  bandeau (Rechercher, Amis, Son, Paramètres).
+- [Le menu sous le carrousel et le bandeau](./fonctionnalites/etages-du-hub.md) : le hub en croix, comme le menu d'une
+  console. En bas des lignes qui tournent, chacune avec sa forme (Ce jeu, Nouveautés, Amis, Musique, Bibliothèques, Ce PC),
+  en haut un bandeau (Rechercher, Amis, Son, Paramètres).
 - [Les pages du hub](./fonctionnalites/pages-du-hub.md) : Carnet ← Jeux → Magasin, trois écrans côte à côte qu'on
   fait glisser avec les gâchettes.
 - [Recherche et clavier virtuel](./fonctionnalites/recherche-et-clavier-virtuel.md) : chercher un jeu (même mal

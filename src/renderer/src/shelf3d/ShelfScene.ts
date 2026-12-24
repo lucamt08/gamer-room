@@ -41,6 +41,7 @@ import { language } from '@shared/i18n'
 import { cubicBezier, EASE_IN_OUT, EASE_OUT, Tween } from './tween'
 import { LAUNCH_COVER_WIDTH, LAUNCH_OFFSET, STAGE_LIFT, STAGE_OFFSET, STAGE_SCALE } from '../launchLayout'
 import { centerFlatPose, freePose, isFreePlace, TODAY_PLACEMENT, type CardPose, type Placement } from './carouselLayout'
+import { layoutPlace, type Box } from './pile'
 import { lavaClockRunning, lavaLink } from '../lava/lavaLink'
 import { CardAuras, setAuraColor, type CardAura } from './cardAura'
 import {
@@ -210,29 +211,29 @@ function waveDone(wave: Wave, now: number): boolean {
   return now - wave.start >= (wave.delayMs ?? 0) + Math.max(wave.cardMs + wave.maxRank * wave.staggerMs, wave.selMs ?? 0)
 }
 
-// Étages du hub (setDimmed) : pendant que le carrousel remonte, les cartes se REPLIENT derrière celle du centre,
-// comme un jeu de cartes qu'on rassemble, l'une après l'autre en partant du centre ; au retour, elles se
-// redéploient en glissant jusqu'à leur place (sans rebond). Le repli part de l'arrêt en douceur (SETTLE) : avec
-// SMOOTH, qui démarre à pleine vitesse, les premières cartes « sautaient » derrière celle du centre (16/12/2026).
-// Le dépli aussi part de l'arrêt (SETTLE) : les cartes repliées sont à l'écran, et avec RETURN_EASE (fait pour des
-// cartes qui reviennent de HORS de l'écran) elles repartaient d'un coup à pleine vitesse (19/12/2026).
+// Menu sous le carrousel (setDimmed) : le carrousel se replie en une petite PILE de jaquettes, en haut à gauche (pile.ts).
+// Pendant qu'il y va, les cartes se rassemblent derrière celle du jeu choisi, l'une après l'autre en partant d'elle ; au
+// retour, elles se redéploient en glissant jusqu'à leur place (sans rebond). Le repli part de l'arrêt en douceur
+// (SETTLE) : avec SMOOTH, qui démarre à pleine vitesse, les premières cartes « sautaient » derrière celle du centre
+// (16/12/2026). Le dépli aussi : les cartes repliées sont à l'écran, et avec RETURN_EASE (fait pour des cartes qui
+// reviennent de HORS de l'écran) elles repartaient d'un coup à pleine vitesse (19/12/2026).
 const FOLD_IN = { cardMs: 720, staggerMs: 50, maxRank: 4, ease: SETTLE }
 const FOLD_OUT = { cardMs: 800, staggerMs: 40, maxRank: 6, ease: SETTLE }
-/** Repliées : les cartes de côté se rapprochent du centre (part de leur écart), reculent et tournent un peu plus. */
-const FOLD_GATHER = 0.6
-const FOLD_DEPTH = 110
 /**
- * Autres dispositions que le carrousel du début (carouselLayout.ts) : les cartes repliées forment un PAQUET serré
- * derrière la carte choisie. Elles ne dépassent pas de plus de `FOLD_REACH` largeurs de carte (une rangée à plat
- * fait toute la largeur de l'écran : rapprochée de 60 % seulement, elle restait une longue bande de cartes
- * entassées). Elles reculent moins (`FOLD_DEPTH_POSED`), chacune un peu plus que la précédente (`FOLD_STACK`) :
- * la plus proche reste devant.
+ * Dans la pile, les deux jeux d'après dépassent à droite de la carte choisie : de `PILE_STEP` hauteurs de carte par rang,
+ * un peu plus petits (`PILE_SHRINK`) et de plus en plus pâles (`PILE_FADE` : aux rangs 0, 1, 2, et 3 pour tous les
+ * autres, effacés). Chacun est un peu derrière le précédent (`PILE_DEPTH`, en pixels).
  */
-const FOLD_REACH = 1.1
-const FOLD_DEPTH_POSED = 60
-const FOLD_STACK = 7
-const FOLD_TURN = 0.45
-const FOLD_SINK = 14
+const PILE_STEP = 0.305
+const PILE_SHRINK = 0.067
+const PILE_FADE = [1, 0.4, 0.25, 0]
+const PILE_DEPTH = 14
+/** Opacité dans la pile, à l'écart `offset` de la carte choisie (avec virgule ; négatif : un jeu d'avant, effacé). */
+function pileFade(offset: number): number {
+  if (offset < 0) return Math.max(0, 1 + offset)
+  const n = Math.min(Math.floor(offset), PILE_FADE.length - 2)
+  return PILE_FADE[n] + (PILE_FADE[n + 1] - PILE_FADE[n]) * Math.min(1, offset - n)
+}
 /** La carte du centre « respire » pendant le mouvement (grandit un peu à mi-chemin). */
 const FOLD_BUMP = 0.05
 
@@ -596,15 +597,11 @@ export class ShelfScene {
     else this.running = false
   }
 
-  /**
-   * On est descendu dans les étages du hub (floors/) : le carrousel remonte en petit en haut de l'écran, et ses cartes
-   * se replient derrière celle du jeu choisi.
-   */
+  /** On est descendu dans le menu sous le carrousel (floors/) : les cartes se rangent en pile derrière celle du jeu choisi. */
   setDimmed(dimmed: boolean): void {
     if (dimmed === this.dimmed) return
     this.dimmed = dimmed
-    // (animations réduites, réglage de Windows : les cartes restent en place, seul le carrousel remonte)
-    if (!this.reducedMotion) this.restartWave('fold', dimmed ? 1 : 0, dimmed ? FOLD_IN : FOLD_OUT)
+    this.restartWave('fold', dimmed ? 1 : 0, dimmed ? FOLD_IN : FOLD_OUT)
     this.wake(FOLD_OUT.cardMs + FOLD_OUT.staggerMs * FOLD_OUT.maxRank + 400)
   }
 
@@ -746,6 +743,16 @@ export class ShelfScene {
     this.placement = placement
     this.freeTopInset = topInset
     this.wake(400)
+  }
+
+  /** Les cartes sont en pile, ou en chemin (setDimmed). */
+  private isFolding(now: number): boolean {
+    return this.foldWave.target > 0 || !waveDone(this.foldWave, now)
+  }
+
+  /** La carte du jeu choisi au repos : son milieu (depuis le milieu du dessin et le sol) et sa taille. */
+  private restPose(): { x: number; y: number; scale: number } {
+    return this.poseAt(0) ?? { x: 0, y: (this.boxH * FOCUS_SCALE) / 2, scale: FOCUS_SCALE }
   }
 
   /** Place d'une carte à l'écart `offset` du jeu choisi, ou null : carrousel du début (calculé dans render). */
@@ -1039,12 +1046,15 @@ export class ShelfScene {
     // (Cartes pas encore revenues à leur place, ex. retour interrompu : on garde le trajet déjà calculé. Mesurée
     // en plein mouvement, la carte donnait un trajet faux : elle restait grande au centre au lieu d'aller à gauche.)
     if (on && this.launch.value(now) === 0) {
-      const rect = this.selectedRect()
+      // (« Reprendre » depuis le menu sous le carrousel : la carte est encore dans la petite pile, et l'étagère revient à
+      // sa place en même temps. Le trajet se calcule donc depuis cette place, pas depuis la pile.)
+      const folding = this.isFolding(now)
+      const rect = folding ? this.restRect() : this.selectedRect()
       if (!rect || this.gridOn) return
       // (l'écran du hub = l'écran : la boîte est mesurée en pixels d'écran, 1 unité 3D = 1 pixel)
       // (la carte flotte : on ajoute son flottement du moment, qui est ramené à 0 pendant le lancement ; il est
       // agrandi comme la carte du centre)
-      const floating = this.items[this.selected]
+      const floating = folding ? undefined : this.items[this.selected]
       const floatScale = floating?.wrap.scale.x ?? 1
       this.launchMove = {
         dx: window.innerWidth * (0.5 - LAUNCH_OFFSET) - (rect.left + rect.width / 2) + (floating?.float.position.x ?? 0) * floatScale,
@@ -1736,8 +1746,8 @@ export class ShelfScene {
     const calm = 1 - launching
     const mix = (a: number, b: number): number => a + (b - a) * z
     const grid = this.gridLayout()
-    // Repli des étages et avant-lancement : des vagues de cartes (voir Wave), calculées seulement quand il le faut
-    const folding = !this.reducedMotion && (this.foldWave.target > 0 || !waveDone(this.foldWave, now))
+    // Repli en pile et avant-lancement : des vagues de cartes (voir Wave), calculées seulement quand il le faut
+    const folding = this.isFolding(now)
     const staging = this.stageWave.target > 0 || !waveDone(this.stageWave, now)
     const stageItem = this.items[this.selected]
     this.stageSel = staging && stageItem ? waveValue(this.stageWave, stageItem.stageFrom, now, 0, true) : 0
@@ -1756,12 +1766,8 @@ export class ShelfScene {
       this.gridScroll += (grid.targetScroll - this.gridScroll) * k
       if (Math.abs(grid.targetScroll - this.gridScroll) < 0.001) this.gridScroll = grid.targetScroll
     }
-    // Autre place que celle du début (carouselLayout.ts) : où est la carte du jeu choisi au repos (les cartes s'y
-    // replient quand on descend dans les étages)
-    const restPose = this.poseAt(0)
-    const anchorX = restPose?.x ?? 0
-    /** Jusqu'où dépasse le paquet de cartes repliées (px) : un peu plus que la largeur de la carte choisie. */
-    const foldReach = (restPose?.scale ?? 1) * w * FOLD_REACH
+    /** La carte du jeu choisi au repos : les autres se rangent derrière elle quand on descend dans le menu. */
+    const anchor = this.restPose()
     this.items.forEach((item, index) => {
       // Écart (avec virgule) entre cette boîte et la position de l'étagère : 0 = au centre
       const offset = index - this.position
@@ -1784,13 +1790,12 @@ export class ShelfScene {
       const centered = Math.max(0, 1 - dist) // 1 = pile au centre, 0 = sur le côté
       const hover = item.hover.value(now)
       const focus = item.focus.value(now)
-      // Repli des étages : la vague part du centre (la carte du centre d'abord, les plus lointaines en dernier)
+      // Repli en pile : la vague part du centre (la carte du centre d'abord, les plus lointaines en dernier)
       const fold = folding ? waveValue(this.foldWave, item.foldFrom, now, dist) * carousel : 0 // (pas dans le mur)
       // Avant-lancement : la carte du jeu se décale, les autres s'écartent (la même vague, partie du centre)
       const stage = !staging
         ? 0
         : (index === this.selected ? this.stageSel : waveValue(this.stageWave, item.stageFrom, now, dist)) * carousel
-      const aside = Math.min(dist, 1) // 0 = la carte du centre, 1 = une carte de côté
 
       // Taille dans le mur (la boîte choisie est un peu plus grande, la boîte survolée aussi)
       const gridScale = GRID_SCALE * (1 + (GRID_FOCUS_SCALE - 1) * focus + 0.05 * hover)
@@ -1798,30 +1803,36 @@ export class ShelfScene {
       // écart continu. Une autre place, ou à plat : carouselLayout.ts (la carte est centrée sur sa place).
       const pose = this.poseAt(offset)
       const spread = dist <= 1 ? offset * w * 1.3 : Math.sign(offset) * (w * 1.3 + (dist - 1) * w * 0.34)
-      let x = spread * (1 - FOLD_GATHER * fold)
-      if (pose) {
-        // (paquet serré : plus une carte est loin, plus elle se rapproche ; l'ordre des cartes ne change jamais)
-        const away = pose.x - anchorX
-        const packed = Math.sign(away) * foldReach * (1 - Math.exp(-Math.abs(away) / foldReach))
-        x = anchorX + away + (packed - away) * fold
+      let x = pose ? pose.x : spread
+      let carouselZ = pose ? pose.z : Math.min(dist, 1) * -170 - dist * 4
+      let carouselTurn = pose ? pose.rotY : side * -40 * DEG
+      let carouselScale = pose ? pose.scale : 1 + (FOCUS_SCALE - 1) * centered
+      /** Le milieu de la carte, depuis le sol. */
+      let middle = pose ? pose.y : (carouselScale * h) / 2
+      // (bout du carrousel, carte d'avant quand il est à gauche : elle s'efface)
+      let carouselFade = pose ? pose.fade : 1
+      if (fold > 0) {
+        // À l'ÉCRAN, chaque carte va tout droit de sa place à celle de la pile. (Une carte qui recule glisse vers le point
+        // de fuite, le milieu de l'écran : elle partait vers le milieu pendant que le repli la tirait vers la carte
+        // choisie, un trajet en zigzag. On calcule donc à l'écran, puis on revient à la profondeur où est la carte.)
+        const rank = Math.max(0, Math.min(offset, PILE_FADE.length - 1))
+        const seen = PERSPECTIVE / (PERSPECTIVE - carouselZ)
+        carouselZ += (-Math.min(dist, PILE_FADE.length - 1) * PILE_DEPTH - carouselZ) * fold
+        const unseen = (PERSPECTIVE - carouselZ) / PERSPECTIVE
+        const go = (from: number, to: number): number => (from * seen + (to - from * seen) * fold) * unseen
+        x = go(x, anchor.x + rank * PILE_STEP * anchor.scale * h)
+        middle = go(this.floorY + middle, this.floorY + anchor.y) - this.floorY
+        carouselScale = go(carouselScale, anchor.scale * (1 - PILE_SHRINK * rank))
+        carouselTurn *= 1 - fold
+        // (les jeux d'avant, et ceux d'après la pile, s'effacent vite : jamais un tas de cartes pâles)
+        const extra = offset < 0 ? Math.min(1, -offset) : Math.max(0, Math.min(1, offset - 2))
+        const fading = fold + (Math.min(1, fold * 2.2) - fold) * extra
+        carouselFade += (pileFade(offset) - carouselFade) * fading
       }
-      const carouselScale = pose ? pose.scale : 1 + (FOCUS_SCALE - 1) * centered
-      // (la carte grandit depuis son bas : son pied est posé de façon que son CENTRE soit à sa place)
-      let carouselY = (pose ? pose.y + h / 2 - (carouselScale * h) / 2 : h / 2) - FOLD_SINK * fold * aside * (pose ? pose.scale / FOCUS_SCALE : 1)
-      const foldBack = pose ? (FOLD_DEPTH_POSED + Math.min(dist, 10) * FOLD_STACK) * fold * aside : FOLD_DEPTH * fold * aside
-      const carouselZ = (pose ? pose.z : Math.min(dist, 1) * -170 - dist * 4) - foldBack
-      if (pose && foldBack > 0) {
-        // Une carte qui recule glisse vers le point de fuite (le milieu de l'écran). Carrousel dans un coin : elle
-        // partait vers le milieu pendant que le repli la tirait vers la carte choisie (trajet en zigzag). On la
-        // repousse d'autant : à l'écran, elle ne bouge que par le repli.
-        const k = (PERSPECTIVE - carouselZ) / (PERSPECTIVE - pose.z)
-        const centerY = this.floorY + carouselY - h / 2 + (carouselScale * h) / 2
-        x *= k
-        carouselY += centerY * (k - 1)
-      }
-      const carouselTurn = (pose ? pose.rotY : side * -40 * DEG) * (1 + FOLD_TURN * fold)
-      // (bout du carrousel, carte d'avant quand il est à gauche : elle s'efface ; toutes visibles dans le mur)
-      const fade = pose ? mix(pose.fade, 1) : 1
+      // (la carte grandit depuis son bas : son pied est posé de façon que son milieu soit à sa place)
+      const carouselY = middle + h / 2 - (carouselScale * h) / 2
+      // (toutes visibles dans le mur)
+      const fade = mix(carouselFade, 1)
       // Place dans le mur : centre de la case, de face (la boîte « pousse » depuis le bas de sa case)
       const gridX = grid.firstX + col * grid.cellW
       const gridBottom = grid.topY - rowOnScreen * grid.cellH - this.boxH * GRID_SCALE
@@ -1903,7 +1914,8 @@ export class ShelfScene {
       // Dans le mur : toutes pareil, sauf la boîte choisie et celle sous la souris.
       const { first, step, last } = pose ? VEIL_IN_LINE : VEIL_STACKED
       const rest = dist < 1 ? first * dist : Math.min(first + (dist - 1) * step, last)
-      const carouselVeil = rest + (VEIL_HOVERED - rest) * hover * (1 - centered)
+      // (dans la pile, c'est leur pâleur qui les efface, pas un voile)
+      const carouselVeil = (rest + (VEIL_HOVERED - rest) * hover * (1 - centered)) * (1 - fold)
       const veil = mix(carouselVeil, 0.28 * (1 - Math.max(focus, hover)))
       item.frontMaterial.color.setScalar(Math.pow(1 - veil, 2.2)) // couleurs « linéaires »
       item.frontMaterial.opacity = fade
@@ -1954,12 +1966,7 @@ export class ShelfScene {
   cardMark(): CardMark | null {
     if (this.items.length === 0) return null
     const rect = this.renderer.domElement.getBoundingClientRect()
-    const rest = this.poseAt(0)
-    const s = rest ? rest.scale : FOCUS_SCALE
-    const cx = rest ? rest.x : 0
-    const cy = rest ? this.floorY + rest.y : this.floorY + (this.boxH * s) / 2
-    const center = new Vector3(cx, cy, this.boxD * s).project(this.camera)
-    const corner = new Vector3(cx + (this.boxW * s) / 2, cy + (this.boxH * s) / 2, this.boxD * s).project(this.camera)
+    const { center, corner, y: cy, scale: s } = this.restFront()
     // (avant-lancement : la carte du jeu est décalée, et d'une autre taille)
     const st = this.stageSel
     const grow = 1 + (this.stageGrow - 1) * st
@@ -1973,6 +1980,37 @@ export class ShelfScene {
       reach: far ? (Math.abs(new Vector3(far.x, cy, this.boxD * s).project(this.camera).x - center.x) / 2) * rect.width : width
     }
     return Object.values(mark).every(Number.isFinite) ? mark : null
+  }
+
+  /** La face de la carte du jeu choisi au repos : son milieu et son coin en haut à droite, dans le repère de la caméra. */
+  private restFront(): { center: Vector3; corner: Vector3; y: number; scale: number } {
+    const { x, y: middle, scale } = this.restPose()
+    const y = this.floorY + middle
+    const front = this.boxD * scale
+    return {
+      center: new Vector3(x, y, front).project(this.camera),
+      corner: new Vector3(x + (this.boxW * scale) / 2, y + (this.boxH * scale) / 2, front).project(this.camera),
+      y,
+      scale
+    }
+  }
+
+  /** La même carte, dans le dessin (px) : pour la petite pile (pile.ts, foldToPile). */
+  restCard(): Box | null {
+    if (this.items.length === 0) return null
+    const { center, corner } = this.restFront()
+    const width = (corner.x - center.x) * this.width
+    const height = (corner.y - center.y) * this.height
+    const card = { x: ((center.x + 1) * this.width - width) / 2, y: ((1 - center.y) * this.height - height) / 2, width, height }
+    return Object.values(card).every(Number.isFinite) && height > 0 ? card : null
+  }
+
+  /** La même, dans la fenêtre, sans les transformations CSS (l'étagère est peut-être en train de se déplier). */
+  private restRect(): { left: number; top: number; width: number; height: number } | null {
+    const card = this.restCard()
+    if (!card) return null
+    const place = layoutPlace(this.renderer.domElement)
+    return { left: place.x + card.x, top: place.y + card.y, width: card.width, height: card.height }
   }
 
   dispose(): void {

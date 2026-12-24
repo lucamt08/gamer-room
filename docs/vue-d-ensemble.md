@@ -95,6 +95,7 @@ Le même code React affiche plusieurs fenêtres différentes :
 | `src/renderer/src/main.tsx` | Le point d'entrée React : affiche le hub, le rideau (`#curtain`), le menu en jeu (`#overlay`), l'enregistreur des clips (`#clips`)… selon l'adresse |
 | `src/renderer/src/App.tsx` | Le hub : l'étagère, le bouton Menu du haut, toutes les fenêtres (Modifier, Paramètres…) |
 | `src/renderer/src/components/` | Les morceaux d'interface. `Modal.tsx` = le cadre commun de toutes les fenêtres |
+| `src/renderer/src/floors/` | Le [menu sous le carrousel et le bandeau](./fonctionnalites/etages-du-hub.md) : un fichier par ligne du menu |
 | `src/renderer/src/input/` | Clavier, manette, molette, glisser |
 | `src/renderer/src/shelf3d/` | L'étagère 3D (WebGL) |
 | `src/renderer/src/firstRun/` | Le [premier démarrage](./fonctionnalites/premier-demarrage.md) : les écrans juste après l'installation |

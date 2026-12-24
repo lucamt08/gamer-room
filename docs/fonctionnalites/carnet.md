@@ -52,7 +52,8 @@ l'onglet Carnet, sons du carnet, police Sitka, AI slop
 [PageTabs.tsx](../../src/renderer/src/pages/PageTabs.tsx) (le point « du nouveau ») ·
 [App.tsx](../../src/renderer/src/App.tsx) · [AppConsole.tsx](../../src/renderer/src/AppConsole.tsx) (la fenêtre du carnet) ·
 [sections.ts](../../src/renderer/src/home/sections.ts) (la section « Carnet ») ·
-[floorList.ts](../../src/renderer/src/floors/floorList.ts) (la tuile « Mon avis ») ·
+[gameLine.tsx](../../src/renderer/src/floors/gameLine.tsx) (« Mon avis » et « Clips », dans le menu sous le carrousel) ·
+[friendsLine.tsx](../../src/renderer/src/floors/friendsLine.tsx) (« Leurs avis ») ·
 [bandList.ts](../../src/renderer/src/floors/bandList.ts) (« Leurs avis » dans le tiroir Amis) ·
 [dockItems.ts](../../src/renderer/src/pop/dockItems.ts) (Pop) ·
 [GameDetails.tsx](../../src/renderer/src/components/GameDetails.tsx) (ta note et celle des amis dans la fiche) ·
@@ -75,8 +76,11 @@ social » et ressemblait à de l'« AI slop » (gros boutons, plein de petites i
 
 - **DA principale** : une **page en plein écran**, à gauche des jeux : gâchette **LT** (`Ctrl+←`, ou « Carnet » dans
   la barre du haut), voir [Les pages du hub](./pages-du-hub.md). « Carnet » porte un **point** de la couleur de la
-  palette quand il y a du nouveau depuis notre dernière visite. L'étage du jeu choisi garde sa tuile **« Mon avis »**
-  (une étoile), qui mène directement à la fiche du jeu ; si on l'a déjà noté, la tuile montre la note.
+  palette quand il y a du nouveau depuis notre dernière visite.
+- **[Menu sous le carrousel](./etages-du-hub.md)** : sur la ligne du jeu choisi, **« Mon avis »** montre ce qu'on en a écrit
+  et ses étoiles, avec les avis des amis dans son tiroir (A mène à la fiche du jeu dans le carnet) ; pas encore noté : « Avis »,
+  avec le meilleur avis d'un ami. Sur la ligne Amis, **« Leurs avis »** montre le dernier avis écrit par un ami. Jamais un avis qui
+  dévoile l'histoire.
 - **Bandeau du haut** : dans le tiroir **Amis**, une tuile **« Leurs avis »** avec le nombre de nouveautés.
 - **DA de test** : une **fenêtre**, ouverte par la section **Carnet** de l'accueil (`home/sections.ts`) ou par le
   bouton « Carnet de jeux » de la barre d'icônes de Pop. Même contenu que la page.

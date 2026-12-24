@@ -136,7 +136,7 @@
   background: linear-gradient(135deg, var(--accent), var(--accent-2));
 }
 
-/* La case choisie : l'anneau blanc et la lueur des tuiles des étages, avec le petit rebond */
+/* La case choisie : un anneau blanc et une lueur, avec un petit rebond */
 .band-pill.pad-focus {
   color: var(--text);
   transform: scale(1.06);

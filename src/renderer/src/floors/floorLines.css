@@ -1,0 +1,426 @@
+/* LES LIGNES du menu sous le carrousel (HubFloors.tsx, FloorLine.tsx, Rail.tsx) : le tambour, les titres, les rangées, les
+   tiroirs et leur ligne d'infos. Les places et la rotation sont calculées image par image (motion.ts) : ici, seulement
+   l'allure, et les petites arrivées en cascade.
+   Tout est en « vh » (% de la hauteur de l'écran) : le menu est le même sur tous les écrans.
+   Règle de la DA (theme/action-row.css) : pas de boîte, et UN trait de couleur sous ce qui est choisi. */
+
+/* Le tambour : ses lignes basculent autour d'un axe couché (perspective). À droite, les rangées s'effacent avant les
+   repères. (Pas de verre là-dedans : un masque sur un parent l'empêcherait de flouter.) */
+.floor-drum {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  perspective: 160vh;
+  perspective-origin: 50% 45%;
+  mask-image: linear-gradient(90deg, #000 calc(100% - 13vh), transparent calc(100% - 6vh));
+}
+.floor-line {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  transform-origin: 50% 0;
+}
+.floor-line:not(.is-on) {
+  cursor: pointer;
+}
+
+/* Son titre : il arrive de la gauche quand on est sur sa ligne, et s'efface avant de passer devant la pile de jaquettes */
+.floor-line-title {
+  position: absolute;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  height: 3.6vh;
+  margin: 0;
+  font: 500 2vh/1.2 var(--font-title);
+  letter-spacing: -0.05em;
+  white-space: nowrap;
+  text-shadow: var(--floor-shadow);
+  transition:
+    transform 0.75s var(--floor-ease) 0.05s,
+    opacity 0.3s 0.08s;
+}
+.floor-line:not(.is-on) .floor-line-title {
+  transform: translateX(-2.4vh);
+}
+.floor-line.is-above .floor-line-title {
+  opacity: 0;
+  transition:
+    transform 0.75s var(--floor-ease) 0.05s,
+    opacity 0.07s;
+}
+.floor-line-body {
+  position: absolute;
+  left: 0;
+  width: 100%;
+}
+
+/* Les éléments d'une ligne arrivent l'un après l'autre, de gauche à droite (--i : son rang) */
+.floor-arrive {
+  position: absolute;
+  inset: 0;
+  transition:
+    transform 0.7s var(--floor-ease),
+    opacity 0.4s var(--ease-soft);
+}
+.floor-line.is-on .floor-arrive {
+  transition-delay: calc(min(var(--i), 9) * 34ms + 30ms);
+}
+.floor-line:is(.is-next, .is-far) .floor-arrive {
+  transform: translateY(2.2vh) scale(0.97);
+}
+.floor-line.is-above .floor-arrive {
+  transform: translateY(-3.4vh) scale(0.96);
+  transition-delay: calc(min(var(--i), 9) * 16ms);
+}
+.hub-floors:not(.is-open) .floor-arrive {
+  transform: translateY(5vh);
+}
+/* (un élément qui arrive en retard, sa ligne déjà à l'écran : les succès qu'on vient de lire, un ami qui se connecte…) */
+@starting-style {
+  .floor-line.is-on .floor-arrive {
+    opacity: 0;
+    transform: translateY(2.6vh);
+  }
+}
+
+/* ---------------------------------------------------------------------------------------------------------------
+   Une rangée (Rail.tsx)
+   --------------------------------------------------------------------------------------------------------------- */
+/* (toute la largeur : on attrape aussi la rangée entre deux éléments) */
+.floor-rail {
+  position: relative;
+  width: 100vw;
+}
+.floor-rail-item {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  cursor: pointer;
+}
+.floor-rail-item.is-dim .floor-drawing {
+  opacity: 0.55;
+}
+/* (on a attrapé une rangée à la souris) */
+body.is-grabbing,
+body.is-grabbing * {
+  cursor: grabbing !important;
+}
+
+/* Un élément : son dessin (12,8 de haut), puis son nom */
+.floor-piece {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+.floor-drawing {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: block;
+  width: 100%;
+  height: 12.8vh;
+}
+.floor-piece.is-card .floor-drawing {
+  height: 18vh;
+}
+.floor-piece :is(i, em) {
+  font-style: normal;
+}
+.floor-img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  user-select: none;
+}
+
+/* Le nom, dessous */
+.floor-name {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 14.5vh;
+  display: block;
+  text-shadow: var(--floor-shadow);
+}
+.floor-name.is-fresh {
+  animation: floor-appear 0.28s var(--ease-soft);
+}
+.floor-name-word {
+  display: flex;
+  align-items: center;
+  gap: 0.75vh;
+  font-size: 1.85vh;
+  font-weight: 520;
+  line-height: 1.24;
+  white-space: nowrap;
+  color: var(--floor-soft);
+  transition: color 0.25s;
+}
+.floor-name-icon {
+  flex: none;
+  width: 2.1vh;
+  height: 2.1vh;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.floor-name-line {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  margin-top: 0.45vh;
+  font-size: 1.5vh;
+  line-height: 1.28;
+  text-wrap: balance;
+  color: var(--floor-dim);
+  transition: color 0.25s;
+}
+.floor-piece.is-on .floor-name-word {
+  color: var(--text);
+}
+.floor-piece.is-on .floor-name-line {
+  color: color-mix(in srgb, var(--text) 86%, transparent);
+}
+/* Le trait, sous le mot de l'élément choisi. (Entré dans son tiroir : le trait est sous ce que fait A, un seul à la fois.) */
+.floor-underline {
+  position: relative;
+  min-width: 0;
+}
+/* (un nom trop long pour sa place finit par « … » : jamais deux noms l'un sur l'autre) */
+.floor-word {
+  display: block;
+  overflow: clip;
+  overflow-clip-margin: 1em; /* (l'ombre du texte n'est pas coupée) */
+  text-overflow: ellipsis;
+}
+.floor-underline::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -0.12em;
+  height: 0.13em;
+  border-radius: 1em;
+  background: var(--accent);
+  box-shadow: 0 0 0.5em rgba(var(--accent-rgb), 0.65);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  transition: transform 0.32s var(--ease-soft);
+}
+.floor-piece.is-on .floor-underline::after {
+  transform: scaleX(1);
+}
+.floor-line.is-deep .floor-piece.is-on .floor-underline::after {
+  transform: scaleX(0);
+}
+/* Ce que fait A : seulement sur ce qui est choisi */
+.floor-name-verb {
+  display: flex;
+  align-items: center;
+  gap: 0.55vh;
+  margin-top: 0.55vh;
+  font-size: 1.55vh;
+  font-weight: 620;
+  line-height: 1.28;
+  white-space: nowrap;
+  color: var(--accent);
+  opacity: 0;
+  transform: translateY(-0.35vh);
+  transition:
+    opacity 0.14s,
+    transform 0.14s;
+}
+.floor-play {
+  flex: none;
+  width: 0.66em;
+  height: 0.78em;
+  fill: currentColor;
+}
+.floor-piece.is-on .floor-name-verb {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 0.3s 0.1s,
+    transform 0.4s var(--ease-soft) 0.1s;
+}
+@keyframes floor-appear {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ---------------------------------------------------------------------------------------------------------------
+   Le tiroir, et sa ligne d'infos
+   --------------------------------------------------------------------------------------------------------------- */
+.floor-drawer {
+  position: absolute;
+  left: 0;
+  width: 100%;
+}
+.floor-drawer .floor-rail {
+  opacity: 0.62;
+  transition: opacity 0.25s;
+}
+.floor-drawer.is-in .floor-rail {
+  opacity: 1;
+}
+/* Un contenu à la place d'un autre (Swap.tsx) : l'ancien part vite, le nouveau sort de dessous l'élément choisi */
+.floor-swap {
+  --from: 0 0;
+  --to: 0 0;
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.floor-swap.is-in {
+  animation: floor-swap-in 0.42s 0.1s var(--ease-soft) backwards;
+}
+.floor-swap.is-out {
+  animation: floor-swap-out 0.11s ease-in forwards;
+  pointer-events: none;
+}
+.floor-swap.is-out * {
+  pointer-events: none !important;
+}
+.floor-swap-rise {
+  --from: 0 -2vh;
+  --to: 0 -0.6vh;
+}
+@keyframes floor-swap-in {
+  from {
+    opacity: 0;
+    translate: var(--from);
+  }
+}
+@keyframes floor-swap-out {
+  to {
+    opacity: 0;
+    translate: var(--to);
+  }
+}
+
+/* La ligne d'infos commence sous l'élément choisi ; trop longue, elle recule vers la gauche (le vide de devant rétrécit le
+   premier) */
+.floor-caption {
+  position: absolute;
+  right: 13.5vh;
+}
+.floor-caption .floor-swap {
+  width: 100%;
+}
+.floor-caption .floor-swap.is-in {
+  animation-delay: 0.06s;
+}
+.floor-caption-text {
+  display: flex;
+  align-items: baseline;
+  gap: 3.4vh;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.1s linear;
+}
+.floor-caption-text::before {
+  content: '';
+  flex: 0 1000 var(--shift, 0px);
+  margin-right: -3.4vh;
+}
+.floor-caption-text.is-in {
+  opacity: 1;
+  transition: none;
+}
+.floor-caption-text.is-in > * {
+  animation: floor-caption-in 0.5s var(--ease-soft) backwards;
+}
+.floor-caption-text.is-in > :nth-child(2) {
+  animation-delay: 0.03s;
+}
+.floor-caption-text.is-in > :nth-child(3) {
+  animation-delay: 0.06s;
+}
+@keyframes floor-caption-in {
+  from {
+    opacity: 0;
+    transform: translateY(1.3vh);
+  }
+}
+.floor-caption-title {
+  flex-shrink: 0;
+  max-width: 78vh;
+  padding: 0.1em 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font: 300 2.3vh/1.16 var(--font-title);
+  letter-spacing: -0.05em;
+  text-shadow: var(--floor-shadow);
+}
+.floor-caption-verb {
+  position: relative;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+  padding: 0.1em 0 0.42em;
+  border: 0;
+  background: none;
+  font: 500 1.8vh/1.2 var(--font-title);
+  letter-spacing: -0.035em;
+  color: var(--text);
+  text-shadow: var(--floor-shadow);
+  cursor: pointer;
+  pointer-events: auto;
+}
+.floor-caption-verb::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 0.28vh;
+  border-radius: 1vh;
+  background: var(--accent);
+  box-shadow:
+    0 0 1.1vh rgba(var(--accent-rgb), 0.6),
+    0 1px 3px rgba(0, 0, 0, 0.5);
+}
+.floor-caption-facts {
+  display: flex;
+  gap: 1.7em;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 1.66vh;
+  color: var(--floor-dim);
+  text-shadow: var(--floor-shadow);
+}
+.floor-caption-facts > :first-child {
+  color: var(--text);
+}
+.floor-caption-facts > .is-live {
+  color: var(--accent);
+}
+
+/* Animations réduites (réglage de Windows) : tout est directement à sa place */
+@media (prefers-reduced-motion: reduce) {
+  .floor-line-title,
+  .floor-arrive,
+  .floor-underline::after,
+  .floor-name-verb {
+    transition-duration: 0.01s !important;
+    transition-delay: 0s !important;
+  }
+  .floor-swap,
+  .floor-name,
+  .floor-caption-text > * {
+    animation: none !important;
+  }
+}

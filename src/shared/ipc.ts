@@ -228,7 +228,11 @@ export const IPC = {
 
   // Sauvegardes : les copies des sauvegardes de chaque jeu (main/saves/)
   savesAll: 'saves:all', // « Copier tous les jeux maintenant » (Paramètres › Sauvegardes)
+  savesOne: 'saves:one', // une copie des sauvegardes d'un seul jeu (menu en jeu)
   savesInfo: 'saves:info', // le dossier des copies, les jeux copiés, la liste de Ludusavi (Paramètres › Sauvegardes)
+  savesOfGame: 'saves:game', // les copies d'un jeu (menu sous le carrousel, qui en fait aussi une par savesOne)
+
+  diskSpaces: 'disk:spaces', // la place libre sur les disques où il y a des jeux (menu sous le carrousel, « Ce PC »)
 
   getVersion: 'app:version'
 } as const

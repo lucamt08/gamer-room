@@ -41,7 +41,7 @@ const wordsOf = (s) => s.toLowerCase().match(/[a-zà-ÿœ]{2,}/g) ?? []
 const vocabulary = new Set([...texts.keys()].flatMap(wordsOf))
 // Des mots de l'appli qui sont aussi des mots techniques (noms de marques, d'actions, d'attributs) : pas une preuve
 const TECHNICAL_WORDS = new Set(
-  'app web site menu page pages volume stats pop rock rap menu clip clips image menu pause style version code tab esc mode place palette son launcher apple music spotify steam epic gog riot battle net xbox windows discord deezer instant gaming youtube google store microsoft online client games game room gamer premium playlist album albums playlists hub npub ctrl alt maj api flawless widescreen dll exe lnk url http https ludusavi pcgamingwiki wikidata unity unreal godot index action actions date format description support documents type kinguin eneba dlcompare share play'.split(' ')
+  'app web site bluetooth usb menu page pages volume stats pop rock rap menu clip clips image menu pause style version code tab esc mode place palette son launcher apple music spotify steam epic gog riot battle net xbox windows discord deezer instant gaming youtube google store microsoft online client games game room gamer premium playlist album albums playlists hub npub ctrl alt maj api flawless widescreen dll exe lnk url http https ludusavi pcgamingwiki wikidata unity unreal godot index action actions date format description support documents type kinguin eneba dlcompare share play'.split(' ')
 )
 const isWord = (w) => vocabulary.has(w) && !TECHNICAL_WORDS.has(w)
 

@@ -90,8 +90,9 @@ Refaite le 20/12/2026 « façon réseau social » :
   [clip](./clips.md) en grand (haut / bas passent au clip voisin) ; et au-dessus de tout, des calques (« Ton avis »,
   « Noter un jeu », « Conseiller »). B revient d'un cran ; quand il n'y a plus rien à refermer, il ramène aux jeux.
 - Clic du stick gauche (L3) ou `Ctrl+F` : « Noter un jeu ».
-- La tuile **« Mon avis »** de l'étage du jeu choisi, et **« Leurs avis »** du tiroir Amis, mènent à cette page, déjà
-  sur le bon écran. Ce qu'on y fait est décrit dans [Carnet de jeux](./carnet.md).
+- **« Mon avis »**, « Clips » et « Leurs avis » du [menu sous le carrousel](./etages-du-hub.md), et **« Leurs avis »** du
+  tiroir Amis du bandeau, mènent à cette page, déjà sur le bon écran. Ce qu'on y fait est décrit dans
+  [Carnet de jeux](./carnet.md).
 
 ## Comment ça marche
 
@@ -187,7 +188,7 @@ Refaite le 20/12/2026 « façon réseau social » :
 ## Pour aller plus loin
 
 - [Magasin](./magasin.md) · [Carnet de jeux](./carnet.md) ·
-  [Les étages et le bandeau du hub](./etages-du-hub.md) · [Navigation](./navigation.md) ·
+  [Le menu sous le carrousel et le bandeau](./etages-du-hub.md) · [Navigation](./navigation.md) ·
   [Mes manettes](./mes-manettes.md)
 - Pourquoi des pages plutôt que deux étages :
   [décision 0043](../decisions/0043-magasin-et-carnet-en-pages.md).

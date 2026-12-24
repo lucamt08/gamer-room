@@ -58,14 +58,15 @@ src/main/          Processus principal (Node). Un fichier = une responsabilité.
   carnet/            « Carnet de jeux » (façon Letterboxd) : notes, avis, journal, clips publiés (carnetStore.ts) ; copie
                      du carnet de chaque ami, reçue en morceaux par les messages des amis (friendCarnets.ts)
   saves/             « Sauvegardes » (façon Ludusavi) : où sont les parties (manifest.ts, savePaths.ts), leurs copies
-                     (savePoints.ts), la copie à la fin de chaque partie (saves.ts)
+                     (savePoints.ts), la copie à la fin de chaque partie ou demandée à la main (saves.ts)
   account/           Compte Gamer Room (facultatif) : coffre de la clé des amis fermé sur le PC (accountCrypto.ts),
                      connexion de ce PC (accountStore.ts), coffre tenu à jour (accountSync.ts)
   pcHardware.ts      Le matériel du PC (écran, carte graphique, processeur, mémoire) pour le premier démarrage
+  diskSpace.ts       La place libre des disques où un jeu est installé (menu sous le carrousel)
   clips/             Clips des 30 dernières secondes d'une partie : fenêtre cachée qui filme (clipWindow.ts), chef
                      d'orchestre (clips.ts), fichiers rangés sur le PC (clipStore.ts)
 src/preload/       contextBridge → window.api (fonctions IPC explicites uniquement)
-src/renderer/      Interface React : App.tsx, components/, input/ (clavier + manette), shelf3d/ (étagère three.js), floors/ (le hub en croix : étages sous le carrousel, bandeau en haut), pages/ (Carnet ← Jeux → Magasin : pages en plein écran, aux gâchettes), firstRun/ (premier démarrage), carnet/ (le carnet, son fil, les clips), clips/ (l'enregistreur de la fenêtre cachée), lava/ (fond animé au choix : lampe à lave, bulles, ondes, encre, aurore, cosmos, lucioles, pénombre), theme/ (couleurs, DA)
+src/renderer/      Interface React : App.tsx, components/, input/ (clavier + manette), shelf3d/ (étagère three.js), floors/ (le hub en croix : menu sous le carrousel, un fichier par ligne, et bandeau en haut), pages/ (Carnet ← Jeux → Magasin : pages en plein écran, aux gâchettes), firstRun/ (premier démarrage), carnet/ (le carnet, son fil, les clips), clips/ (l'enregistreur de la fenêtre cachée), lava/ (fond animé au choix : lampe à lave, bulles, ondes, encre, aurore, cosmos, lucioles, pénombre), theme/ (couleurs, DA)
 src/shared/        Types et règles communs au main et à l'interface (types.ts, ipc.ts, launch.ts, libraries.ts… ; i18n/ : langues)
 server/jaquettes/  Serveur des jaquettes (Worker Cloudflare, PAS dans l'installateur : mis en ligne à part,
                    docs/fonctionnalites/serveur-des-jaquettes.md) ; son adresse : shared/artServer.ts
@@ -97,8 +98,8 @@ exposition dans `preload/index.ts` → utilisation via `window.api.xxx()`.
   sans l'afficher). À la souris et au clavier, AUCUNE touche écrite, sauf là où on resterait bloqué (`ControlKey` :
   Échap dans le panneau d'un launcher, Entrée pour « Afficher le launcher ») et dans les Paramètres
   (`docs/decisions/0058-…`). Jamais de « A », « B », « Croix » écrits en texte. À la manette, le hub est une croix
-  (`floors/`) : bandeau en haut (stick vers le haut), étages en bas (stick vers le bas ou bouton Menu ☰),
-  `docs/decisions/0032-…` et `0035-…` ; plus trois pages côte à côte (`pages/` : Carnet ← Jeux → Magasin, gâchettes
+  (`floors/`) : bandeau en haut (stick vers le haut), menu (« les étages ») en bas (stick vers le bas ou bouton Menu ☰),
+  `docs/decisions/0032-…`, `0035-…` et `0068-…` ; plus trois pages côte à côte (`pages/` : Carnet ← Jeux → Magasin, gâchettes
   LT / RT, `docs/decisions/0043-…`).
 - **Couleurs** : jamais en dur. Deux réglages séparés (`shared/palettes.ts`, `docs/decisions/0060-…`) : boutons
   (`buttonColor` : « Normal » ou une teinte) et fond animé (`backgroundColor` : « Couleurs du jeu » ou un fond fixe) ; ne
@@ -422,16 +423,20 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   que l'image s'efface. Image fixe = fixe (caméra qui glisse refusée par Isaac). « Image animée » qui est un extrait de
   vidéo (`animationCheck.ts`) : jamais montrée, l'image fixe reste ; la regarder EN ENTIER (un plan lent au début
   trompait), et changer cette façon de regarder = augmenter `CHECKS_VERSION`. Carrousel à une autre place : le
-  `transform-origin` de `.shelf-scroll` est posé TOUT le temps (pas seulement pendant les étages, sinon il saute en
-  haut à la remontée) ; hauteur des cartes égale dans `freeCardHeight` et `--free-card-h`.
-- **Étages du hub** (`floors/`, `docs/fonctionnalites/etages-du-hub.md`) : leur contenu vient des sections
-  (`home/sections.ts`, une seule liste pour les deux accueils) ; seul le carrousel remonte (jamais la lave) ; pas de
-  `backdrop-filter` sur les tuiles. Jamais deux fichiers au même nom à la casse près (Windows les confond).
-  Tuile = carte (image), éventail (jaquettes) ou rond, jamais un grand carré vide. La souris ne choisit une tuile que
-  si elle BOUGE (`movementX`) : sinon une souris immobile vole le choix de la manette. Bas va TOUJOURS à l'étage
-  suivant, jamais dans un tiroir (A y entre, `docs/decisions/0035-…`) ; un tiroir montre son contenu dessous dès
-  qu'on s'y arrête. A dans le tiroir Son du bandeau change la sortie du son du PC : jamais dans un test automatique. Voile sous les étages :
-  à côté de `.hub-floors` (`.hub-floors-veil`), jamais son `::before` (il rétrécit avec le hub : bande claire aux bords).
+  `transform-origin` de `.shelf-scroll` est posé TOUT le temps (pas seulement dans le menu sous le carrousel, sinon il
+  saute en haut à la remontée) ; hauteur des cartes égale dans `freeCardHeight` et `--free-card-h`.
+- **Menu sous le carrousel, « les étages »** (`floors/`, `docs/fonctionnalites/etages-du-hub.md`, `docs/decisions/0068-…`) :
+  une ligne = un fichier (`gameLine.tsx`, `newsLine.tsx`…), l'ordre dans `useFloorLines.tsx`. Chaque élément est DESSINÉ avec
+  ce qu'il contient vraiment : jamais un rond ou un carré avec une icône dedans, jamais une donnée inventée ; rien à montrer
+  = pas là (`null`). Logo du jeu seulement sur la ligne qui parle de lui (`aboutGame`). Bas va TOUJOURS à la ligne suivante,
+  jamais dans un tiroir (A y entre) ; un tiroir montre son contenu dessous dès qu'on s'y arrête. La souris ne choisit un
+  élément que si elle BOUGE (`movementX`) : sinon une souris immobile vole le choix de la manette. Tout ce qui bouge = des
+  ressorts dans UNE boucle (`motion.ts`), jamais une transition CSS sur une ligne ou un élément ; un texte n'arrive qu'une
+  fois l'ancien parti (`Swap.tsx`). Le carrousel se range en pile, toujours au même endroit (`shelf3d/pile.ts`) ; jamais la
+  lave. Pas de `backdrop-filter` sur les éléments. Voile : à côté de `.hub-floors` (`.hub-floors-veil`), jamais son
+  `::before` (il rétrécit avec le hub : bande claire aux bords). A y agit pour de vrai (pause de la musique du joueur, sortie
+  du son du PC ; pareil dans le tiroir Son du bandeau) : jamais dans un test automatique. Jamais deux fichiers au même nom
+  à la casse près (Windows les confond).
   Souris (`docs/decisions/0053-…`) : un tiroir du bandeau s'ouvre quand elle se POSE et attend 320 ms avant de se
   replier ; il se replie en accélérant, caché pile à la fin (sinon trait clair sous le bandeau) ; poignée « MENU » à
   côté de `.hub-floors` (dedans, la marge de `.details` la recouvre) ; clic sur le jeu du centre = `Entrée`.

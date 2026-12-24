@@ -18,6 +18,7 @@ display-capture, son du PC, loopback, gel, freeze, vignette, cover://clip, Range
 [ClipPlayer.tsx](../../src/renderer/src/carnet/ClipPlayer.tsx) ·
 [Post.tsx](../../src/renderer/src/carnet/Post.tsx) (le clip dans le fil) ·
 [feed.ts](../../src/renderer/src/carnet/feed.ts) ·
+[gameDrawings.tsx](../../src/renderer/src/floors/gameDrawings.tsx) (les clips du jeu, dans le menu sous le carrousel) ·
 [GeneralSettings.tsx](../../src/renderer/src/components/GeneralSettings.tsx) (l'interrupteur) ·
 [index.html](../../src/renderer/index.html) (la permission de lire `cover:` en vidéo) ·
 [testBridge.ts](../../src/main/testBridge.ts) (`POST /clips`)
@@ -44,6 +45,8 @@ bouton « Partager » d'une console).
 3. **Dans le [carnet](./carnet.md)**, écran **Fil** : nos clips pas encore publiés sont dans la colonne de droite
    (« un geste pour les publier »), et les clips publiés (les nôtres et ceux des amis) sont mêlés au fil, image en
    grand. Un clip ne part jamais en public : seulement chez les amis.
+   Dans le [menu sous le carrousel](./etages-du-hub.md), la ligne du jeu choisi montre aussi ses clips : le dernier joue dans
+   sa petite photo quand on est dessus (sans le son), et A mène au carnet.
 4. **Un clip en grand** : la vidéo joue toute seule, en boucle. À côté : de qui il est, de quel jeu, ses quelques
    mots. **Haut / bas passent au clip voisin**, comme on fait défiler des vidéos sur un téléphone.
    - notre clip pas publié : « Publier dans mon carnet », avec quelques mots si on veut (200 caractères au plus) ;

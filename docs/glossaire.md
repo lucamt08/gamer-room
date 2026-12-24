@@ -103,10 +103,11 @@ Voir [Mur de jaquettes](./fonctionnalites/mur-de-jaquettes.md).
 Un clavier dessiné à l'écran, qu'on utilise à la manette pour écrire (recherche, nom d'un jeu…). Voir
 [Recherche et clavier virtuel](./fonctionnalites/recherche-et-clavier-virtuel.md).
 
-### Étages du hub
-Les rangées de tuiles sous le carrousel (le jeu choisi, Nouveautés, Bibliothèques, Musique) : un coup de stick vers
-le bas fait remonter le carrousel et les montre. Ils remplacent l'ancien **menu rapide** (une liste qui s'ouvrait sur
-la gauche avec le bouton Menu ☰). Voir [Les étages et le bandeau du hub](./fonctionnalites/etages-du-hub.md).
+### Étages du hub (menu sous le carrousel)
+Les **lignes** sous le carrousel (le jeu choisi, Nouveautés, Amis, Musique, Bibliothèques, Ce PC) : un coup de stick vers
+le bas range le carrousel en une petite pile de jaquettes et les montre. Elles tournent comme posées sur un tambour. Elles
+remplacent l'ancien **menu rapide** (une liste qui s'ouvrait sur la gauche avec le bouton Menu ☰). Voir
+[Le menu sous le carrousel et le bandeau](./fonctionnalites/etages-du-hub.md).
 *Code : [floors/](../src/renderer/src/floors/HubFloors.tsx)*
 
 ### Pages du hub
@@ -118,13 +119,14 @@ Magasin à droite. Les gâchettes (LT / RT) font glisser de l'un à l'autre. Voi
 ### Bandeau du hub
 La rangée de cases en haut à droite du hub : Rechercher, Amis, Son, Paramètres, Plein écran. Stick vers le haut depuis
 le carrousel : il s'allume, et le tiroir de la case choisie se déroule dessous. Avec les étages en bas, il fait du hub
-une **croix** autour du carrousel. Voir [Les étages et le bandeau du hub](./fonctionnalites/etages-du-hub.md).
+une **croix** autour du carrousel. Voir [Le menu sous le carrousel et le bandeau](./fonctionnalites/etages-du-hub.md).
 *Code : [HubBand.tsx](../src/renderer/src/floors/HubBand.tsx)*
 
 ### Tiroir
-Une tuile du hub qui en range plusieurs (Jeux gratuits, Mes applis, la case Son du bandeau…). Son contenu se devine
-dessous dès qu'on s'arrête dessus ; A y entre. Sert à garder des rangées courtes, sans longue file d'icônes. Voir
-[Les étages et le bandeau du hub](./fonctionnalites/etages-du-hub.md#les-tiroirs).
+Ce qu'il y a dans un élément du menu sous le carrousel (les succès, les jeux gratuits, les applis…) ou dans une case du
+bandeau (Son, Amis…). Son contenu se montre dessous dès qu'on s'arrête dessus ; A y entre. Sert à garder des rangées
+courtes, sans longue file d'icônes. Voir
+[Le menu sous le carrousel et le bandeau](./fonctionnalites/etages-du-hub.md#les-tiroirs).
 
 ### Avant-lancement
 Ce qui s'affiche quand on appuie sur A (ou `Entrée`) sur un jeu de l'étagère : la boîte du jeu se décale, ses infos
@@ -242,8 +244,10 @@ pendant que l'une devient l'autre. Voir [Panneau de détails](./fonctionnalites/
 ### Courbe « ressort »
 La façon dont une animation avance dans le temps. Un « ressort » part vite, dépasse un tout petit peu sa cible, puis
 revient s'y poser, comme un objet au bout d'un ressort : le mouvement paraît vivant. En CSS, la fonction `linear()`
-reprend les points d'un vrai ressort calculé à l'avance. Voir [Les étages du hub](./fonctionnalites/etages-du-hub.md).
-*Code : [floors.css](../src/renderer/src/floors/floors.css)*
+reprend les points d'un vrai ressort calculé à l'avance. Dans le menu sous le carrousel, le ressort est calculé **image par
+image** : il garde son élan quand on change d'avis en route. Voir
+[Le menu sous le carrousel](./fonctionnalites/etages-du-hub.md#le-tambour-et-les-ressorts).
+*Code : [floors.css](../src/renderer/src/floors/floors.css), [motion.ts](../src/renderer/src/floors/motion.ts)*
 
 ### Gyroscope
 Un capteur dans la manette (DualSense, DualShock 4, manettes Switch) qui mesure à quelle **vitesse** elle tourne,

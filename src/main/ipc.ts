@@ -75,6 +75,7 @@ import { getAudioVolume, listAudioOutputs, setAudioMuted, setAudioOutput, setAud
 import * as social from './social/friends'
 import * as carnet from './carnet/carnet'
 import * as saves from './saves/saves'
+import { diskSpaces } from './diskSpace'
 import * as clips from './clips/clips'
 
 /** La fenêtre qui a fait la demande (le hub). */
@@ -592,7 +593,10 @@ export function registerIpcHandlers(): void {
 
   // --- Sauvegardes : des copies seulement (saves/saves.ts) ---
   ipcMain.handle(IPC.savesAll, () => saves.makeAllPoints())
+  ipcMain.handle(IPC.savesOne, (_event, gameId: unknown) => (typeof gameId === 'string' ? saves.makeOnePoint(gameId) : 'nothing'))
   ipcMain.handle(IPC.savesInfo, () => saves.savesInfo())
+  ipcMain.handle(IPC.savesOfGame, (_event, gameId: string) => saves.gameSaves(gameId))
+  ipcMain.handle(IPC.diskSpaces, () => diskSpaces())
 
   ipcMain.handle(IPC.getVersion, () => app.getVersion())
 }

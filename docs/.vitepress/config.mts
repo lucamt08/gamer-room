@@ -99,7 +99,7 @@ export default withMermaid(
             { text: 'Bibliothèques (onglets)', link: '/fonctionnalites/bibliotheques' },
             { text: 'Mur de jaquettes', link: '/fonctionnalites/mur-de-jaquettes' },
             { text: 'Navigation : clavier, souris, manette', link: '/fonctionnalites/navigation' },
-            { text: 'Les étages et le bandeau du hub', link: '/fonctionnalites/etages-du-hub' },
+            { text: 'Le menu sous le carrousel et le bandeau', link: '/fonctionnalites/etages-du-hub' },
             { text: 'Les pages du hub (Carnet, Jeux, Magasin)', link: '/fonctionnalites/pages-du-hub' },
             { text: 'Recherche et clavier virtuel', link: '/fonctionnalites/recherche-et-clavier-virtuel' },
             { text: "L'avant-lancement (A, puis A)", link: '/fonctionnalites/avant-lancement' },
@@ -211,6 +211,7 @@ export default withMermaid(
             { text: '0060 · Couleur des boutons et du fond', link: '/decisions/0060-couleur-des-boutons-et-du-fond' },
             { text: '0061 · Un voile pour le plein écran', link: '/decisions/0061-voile-du-plein-ecran' },
             { text: '0062 · Le français sert de clé', link: '/decisions/0062-le-francais-sert-de-cle' },
+            { text: '0068 · Le menu sous le carrousel', link: '/decisions/0068-menu-sous-le-carrousel-en-lignes' },
             { text: 'Modèle de fiche', link: '/decisions/modele' }
           ]
         },

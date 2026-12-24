@@ -28,6 +28,14 @@ export interface SavePoint {
   sizeBytes: number
 }
 
+/** Les copies d'un jeu (menu sous le carrousel). */
+export interface GameSaves {
+  /** Les plus récentes d'abord. */
+  points: SavePoint[]
+  /** Gamer Room a trouvé ses sauvegardes sur ce PC : il peut en faire une copie. */
+  canCopy: boolean
+}
+
 /** « Copier tous les jeux maintenant » (Paramètres › Sauvegardes). */
 export interface SavesAllResult {
   /** Jeux dont une copie vient d'être faite. */
@@ -37,6 +45,9 @@ export interface SavesAllResult {
   /** Jeux dont la copie a raté. */
   failed: number
 }
+
+/** Ce qu'a donné la copie d'un seul jeu (menu en jeu) : faite, rien de changé depuis la dernière, rien à copier, ratée. */
+export type SaveOneResult = 'made' | 'unchanged' | 'nothing' | 'failed'
 
 /** Un jeu qui a des copies (Paramètres › Sauvegardes › « Où sont rangées les copies »). */
 export interface SavesCopiedGame {

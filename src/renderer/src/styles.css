@@ -3564,8 +3564,7 @@ html.overlay-window body {
     0 0 34px rgba(var(--accent-rgb), 0.55);
 }
 
-/* Bouton « Menu » (descend dans les étages du hub, floors/) : tout à gauche de la barre du haut
-   sur la gauche. Le bouton plein écran reste seul à droite. */
+/* Bouton « Menu » (descend dans le menu sous le carrousel, floors/) : tout à gauche de la barre du haut */
 .topbar .btn {
   white-space: nowrap;
 }
@@ -3589,6 +3588,44 @@ html.overlay-window body {
 .topbar-menu:hover {
   background: linear-gradient(135deg, rgba(var(--accent-rgb), 0.95), rgba(var(--accent-rgb), 0.55));
   transform: scale(1.05);
+}
+
+/* Ses trois barres. Menu ouvert : celles du haut et du bas se rejoignent au milieu et se croisent, celle du milieu s'efface */
+.topbar-menu-bars {
+  position: relative;
+  display: inline-block;
+  width: 17px;
+  height: 13px;
+  vertical-align: -1px;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.7));
+}
+.topbar-menu-bars i {
+  position: absolute;
+  left: 0;
+  top: calc(50% - 0.8px);
+  width: 100%;
+  height: 1.6px;
+  border-radius: 2px;
+  background: currentColor;
+  transition:
+    transform 0.5s var(--floor-ease-pop, var(--ease-soft)),
+    opacity 0.2s;
+}
+.topbar-menu-bars i:first-child {
+  transform: translateY(-5.4px);
+}
+.topbar-menu-bars i:last-child {
+  transform: translateY(5.4px);
+}
+.topbar-menu.is-open .topbar-menu-bars i:first-child {
+  transform: rotate(45deg);
+}
+.topbar-menu.is-open .topbar-menu-bars i:nth-child(2) {
+  opacity: 0;
+  transform: scaleX(0.2);
+}
+.topbar-menu.is-open .topbar-menu-bars i:last-child {
+  transform: rotate(-45deg);
 }
 
 /* Dans une fenêtre, à la manette (.pad-mode, voir pointerVisibility.ts) : l'élément choisi bien visible */

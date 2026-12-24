@@ -218,7 +218,9 @@ function closeFlight(ghost: HTMLElement, trailerFrame: string | null, gameId: st
     ? '.gd-bg, .gd-back, .gd-unwatch, .gd-timeline, .gd-left > :not(.gd-cover), .gd-right'
     : '.gd-bg, .gd-trailer, .gd-trailer-shade, .gd-back, .gd-left > :not(.gd-cover), .gd-right'
   for (const el of Array.from(ghost.querySelectorAll<HTMLElement>(quick))) {
-    el.animate([{ opacity: 1 }, { opacity: 0, filter: 'blur(6px)' }], { duration: 180, fill: 'forwards' })
+    // (il part de l'opacité qu'il a : l'image de fond est très pâle, et repartir de 1 faisait un éclair de couleur)
+    const away = el.classList.contains('gd-bg') ? { opacity: 0 } : { opacity: 0, filter: 'blur(6px)' }
+    el.animate([{}, away], { duration: 180, fill: 'forwards' })
   }
   // La jaquette retourne sur sa boîte ; sinon elle redescend un peu en s'effaçant (le chemin inverse de son arrivée)
   const cover = ghost.querySelector<HTMLElement>('.gd-cover')

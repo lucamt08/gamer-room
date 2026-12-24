@@ -24,7 +24,8 @@ relais, WebRTC, STUN, clé publique, clé secrète, npub, chiffrement, NIP-44, p
 [VoiceBadge.tsx](../../src/renderer/src/components/VoiceBadge.tsx) ·
 [GameOverlay.tsx](../../src/renderer/src/components/GameOverlay.tsx) ·
 [gameOverlay.ts](../../src/main/gameOverlay.ts) ·
-[floorList.ts](../../src/renderer/src/floors/floorList.ts) ·
+[friendsLine.tsx](../../src/renderer/src/floors/friendsLine.tsx) (la ligne Amis du menu sous le carrousel) ·
+[friendCall.ts](../../src/renderer/src/floors/friendCall.ts) (rejoindre, inviter, voir son carnet) ·
 [TopBar.tsx](../../src/renderer/src/components/TopBar.tsx) ·
 [App.tsx](../../src/renderer/src/App.tsx) · [AppConsole.tsx](../../src/renderer/src/AppConsole.tsx) (les DA de test : tuile « Partie vocale » dans « Musique » et dans le menu de Pop, badge, bouton Menu ☰ pour répondre) ·
 [main.tsx](../../src/renderer/src/main.tsx)
@@ -46,6 +47,9 @@ et on se parle dans une **partie vocale** jusqu'à 6, façon console. Tout ça *
 - Dans le hub, la case **Amis** du [bandeau du haut](./etages-du-hub.md) (stick vers le haut) : son tiroir montre
   « Partie vocale » puis les amis en ligne (4 au plus, puis « N autres en ligne »), et un point de couleur s'allume sur
   la case quand un ami est en ligne ou qu'on est invité. Chaque ligne ouvre ce même menu, directement sur la page.
+- Dans le hub, la ligne **Amis** du [menu sous le carrousel](./etages-du-hub.md) (stick vers le bas) : un panneau par ami (8 au
+  plus, ceux qui jouent d'abord), avec l'image du jeu où il est. A le **rejoint** en vocal, l'**invite**, ou (pas en ligne) ouvre
+  son carnet. La ligne du jeu choisi montre aussi les amis qui y ont joué.
 - Si une invitation attend, l'appui long ouvre **directement** la page, pour répondre tout de suite.
 
 ### La page « Partie vocale »

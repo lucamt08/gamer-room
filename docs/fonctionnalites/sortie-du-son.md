@@ -37,6 +37,8 @@ Sous le volume général, un curseur **Musique** (♫) règle la musique seule (
   - dessous, la liste des sorties branchées ; la coche ✓ montre celle utilisée en ce moment.
   Un clic (ou A à la manette) choisit une sortie et ferme la fenêtre ; un message confirme « Le son sort maintenant
   par : … ».
+- **Dans le [menu sous le carrousel](./etages-du-hub.md)**, la ligne « Ce PC » montre aussi les sorties du son (5 au plus), avec
+  les barres du volume sur celle par où le son sort : A en choisit une autre, ou ouvre le réglage du volume.
 - **En jeu** : le [menu en jeu](./bouton-xbox-ps-et-menu-en-jeu.md) a une ligne **« Volume »** avec sa jauge :
   quand elle est choisie, gauche / droite règlent le son et A le coupe ou le remet. Puis un choix **« Sortie du son »**, avec le nom
   de la sortie actuelle en petit dessous. A ouvre la liste à la place du menu : haut / bas pour choisir, A pour
@@ -77,7 +79,7 @@ Un hub de console, ça s'**entend** : de petits sons répondent à ce qu'on fait
 | **Clic** | à chaque jaquette qu'on dépasse en faisant défiler | [sound.ts](../../src/renderer/src/sound.ts) (`playTick`) |
 | **Valider** (deux notes qui montent) | une fenêtre ou la fiche d'un jeu s'ouvre | [uiSounds.ts](../../src/renderer/src/uiSounds.ts) |
 | **Retour** (une note qui descend) | l'un d'eux se ferme | `uiSounds.ts` |
-| **Étage** (« fwip ») | on change d'étage dans le hub : il descend quand on descend, monte quand on remonte | `uiSounds.ts` (`playFloor`) |
+| **Étage** (« fwip ») | on change de ligne dans le [menu sous le carrousel](./etages-du-hub.md) : il descend quand on descend, monte quand on remonte | `uiSounds.ts` (`playFloor`) |
 | **Refus** (« bonk » grave) | un jeu refuse de se lancer (message d'erreur) | `uiSounds.ts` |
 | **Lancement** (3 cloches qui montent) | on lance un jeu | `uiSounds.ts` |
 | **Retour au hub** (3 cloches qui descendent) | le rideau se lève après une partie | `uiSounds.ts` |
