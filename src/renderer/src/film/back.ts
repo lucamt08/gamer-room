@@ -11,7 +11,7 @@ const BACK = ['.lava-background', '.hub-backdrop']
 export function moveBack(gathers: boolean): void {
   const gone = P.wg >= 0.999
   // (sous une image du jeu, le fond animé est à l'arrêt : il ne doit pas réapparaître quand elle se referme)
-  const under = P.wg > 0.0005 && !!one('.app.bd-covering')
+  const under = P.wg > 0.0005 && !!one('.hub-backdrop[data-covering]')
   for (const selector of BACK) {
     const node = one(selector)
     if (!node) continue
