@@ -35,6 +35,7 @@ src/main/          Processus principal (Node). Un fichier = une responsabilité.
   windowManager.ts   TOUT le code Win32 (processus, fenêtres, borderless). N'importe pas Electron.
   gameLauncher.ts    Lancement d'un jeu, recherche de sa fenêtre (30 s), suivi du processus, fin de partie
   curtain.ts         Rideau des transitions hub ↔ jeu (paintAck.ts : « c'est dessiné »)
+  film/              Animations de lancement au choix : passe l'image du hub au rideau, au jeu, et retour (filmCurtain.ts)
   hubZoom.ts         Passage du hub fenêtre ↔ plein écran (F11) : voile animé (dessin : renderer/src/hubZoom/)
   launcherEmbed.ts   Panneau qui montre la fenêtre d'un autre programme (panelGamepad.ts : la manette dedans ;
                      panelMask.ts : le masque arrondi posé dessus)
@@ -65,7 +66,7 @@ src/main/          Processus principal (Node). Un fichier = une responsabilité.
   clips/             Clips des 30 dernières secondes d'une partie : fenêtre cachée qui filme (clipWindow.ts), chef
                      d'orchestre (clips.ts), fichiers rangés sur le PC (clipStore.ts)
 src/preload/       contextBridge → window.api (fonctions IPC explicites uniquement)
-src/renderer/      Interface React : App.tsx, components/, input/ (clavier + manette), shelf3d/ (étagère three.js), floors/ (le hub en croix : étages sous le carrousel, bandeau en haut), pages/ (Carnet ← Jeux → Magasin : pages en plein écran, aux gâchettes), firstRun/ (premier démarrage), carnet/ (le carnet, son fil, les clips), clips/ (l'enregistreur de la fenêtre cachée), lava/ (fond animé au choix : lampe à lave, bulles, ondes, encre, aurore, cosmos, lucioles, pénombre), theme/ (couleurs, DA)
+src/renderer/      Interface React : App.tsx, components/, input/ (clavier + manette), shelf3d/ (étagère three.js), floors/ (le hub en croix : étages sous le carrousel, bandeau en haut), pages/ (Carnet ← Jeux → Magasin : pages en plein écran, aux gâchettes), firstRun/ (premier démarrage), carnet/ (le carnet, son fil, les clips), clips/ (l'enregistreur de la fenêtre cachée), lava/ (fond animé au choix : lampe à lave, bulles, ondes, encre, aurore, cosmos, lucioles, pénombre), film/ (animations de lancement au choix : styles/, hub/, curtain/), theme/ (couleurs, DA)
 src/shared/        Types et règles communs au main et à l'interface (types.ts, ipc.ts, launch.ts, libraries.ts… ; i18n/ : langues)
 server/jaquettes/  Serveur des jaquettes (Worker Cloudflare, PAS dans l'installateur : mis en ligne à part,
                    docs/fonctionnalites/serveur-des-jaquettes.md) ; son adresse : shared/artServer.ts
@@ -276,6 +277,15 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   Retour au hub : les cartes ne reviennent qu'au passage de `covered` de true à false (« rideau levé »), JAMAIS
   dès que le hub a la main (il l'a parfois avant de savoir qu'il est sous le rideau : deux jaquettes au fondu) ;
   sous le rideau, la lave du hub garde celle du rideau. Pas de flou CSS sur tout l'écran pendant une animation.
+- **Animations de lancement au choix** (`film/` et `main/film/`, `docs/fonctionnalites/animations-de-lancement.md`,
+  `docs/decisions/0065-…`) : réglage `launchAnimation`, DA principale seulement. L'originale (`classic`, au départ) = tout
+  ce qui est décrit au-dessus, et le FILET des autres : chaque fonction de `filmCurtain.ts` rend faux si elle ne peut pas
+  jouer, et `gameLauncher.ts` fait alors comme toujours. Un film, deux projecteurs : le hub et le rideau dessinent les
+  mêmes nombres (`engine.ts`) à la même heure, et s'échangent sur une image FIXE ; une scène finit donc EXACTEMENT sur
+  `rest()` (`checkEnd`, dans la console). Ce sont les VRAIS éléments du hub qui voyagent, jamais des copies, et jamais une
+  transition CSS sur eux. Leur rideau est transparent : refait caché par `refreshCurtain`, affiché en avance (Windows
+  le fait apparaître en 0,25 s), doublure noire toujours dessous. Changer la place du logo, de « Jouer » ou de la ligne
+  d'infos, le rideau ou l'avant-lancement : vérifier L'originale ET une des trois autres.
 - **Bouclier** : pendant un lancement, le rideau est « toujours au-dessus » via `wm.setTopmost` (`setShield`), JAMAIS
   `setAlwaysOnTop` d'Electron. Les launchers s'ouvrent derrière ; bouton « Afficher le launcher ». Sans bouclier, un
   launcher qui passe devant est remis derrière une fois par fenêtre (`keepHubInFront`). Fenêtres de Steam =

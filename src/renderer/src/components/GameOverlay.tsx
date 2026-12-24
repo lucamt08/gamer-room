@@ -11,6 +11,7 @@
 // le publier dans son carnet (un seul geste), le garder pour soi, ou l'effacer.
 // Fermeture : le main donne le rythme (onOverlayClosing) : le panneau sort par la droite, puis la photo du jeu
 // s'efface sur le vrai jeu reparti (hideOverlay dans main/gameOverlay.ts, « .game-overlay.closing » dans styles.css).
+// Avec une animation de lancement choisie dans les Paramètres, le menu arrive et repart à sa façon (film/overlay.css).
 // Apparence : celle de la DA choisie (theme/look.ts pose « da-… » sur <html>, theme/da-surfaces.css l'habille).
 // DA d'origine et « Nouvelle DA » : panneau de verre flottant, boutons en pilules de verre, anneau blanc lumineux
 // sur le bouton choisi. Couleurs : toujours la palette.
@@ -33,6 +34,7 @@ import { useInviteChime } from '../party/chime'
 import { useSocialState } from '../social/useSocialState'
 import VirtualKeyboard, { virtualKeyboardAction } from './VirtualKeyboard'
 import { closeVirtualKeyboard, keyboardTarget } from '../input/virtualKeyboard'
+import '../film/overlay.css'
 
 interface MenuItem {
   /** Envoyé au main, sauf 'party', 'volume', 'sound' et 'clip' (réglés ici, dans le menu). */

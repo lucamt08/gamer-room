@@ -14,7 +14,12 @@
 //
 // Le rideau suit la DA choisie (theme/look.ts) : DA d'origine = la lampe à lave et LoadingScreen.tsx ; DA de test
 // (« Nouvelle DA », « Cinéma », « Pop ») = leur propre fond, sans lave, et DaLoadingScreen.tsx.
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+//
+// Une autre animation de lancement est choisie dans les Paramètres (« Le trait », « Le titre »…) : c'est elle qui tient
+// le rideau, avec sa propre page (film/curtain/). Tout ce qui est ci-dessous reste la page d'origine, et sert aussi quand
+// l'animation ne peut pas se jouer.
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import type { CurtainContent, Game, InstallProgress, RunningState } from '@shared/types'
 import { t } from '@shared/i18n'
 import { storeName } from '@shared/launch'
@@ -23,7 +28,7 @@ import type { NavAction } from '../input/actions'
 import { useGamepad } from '../input/useGamepad'
 import { useKeyboard } from '../input/useKeyboard'
 import { usePaintAck } from '../usePaintAck'
-import LoadingScreen from './LoadingScreen'
+import LoadingScreen, { phaseText } from './LoadingScreen'
 import LavaBackground from '../lava/LavaBackground'
 import { useBlurredCover } from './LaunchBackdrop'
 import LaunchSlit, { LaunchIris } from './LaunchSlit'
@@ -31,6 +36,9 @@ import DaLoadingScreen from './DaLoadingScreen'
 import { useLook } from '../theme/look'
 import { prepareBlurredCover } from '../blurredCover'
 import LauncherPanel, { useLauncherPanel } from './LauncherPanel'
+import { useFilmStyle } from '../film/choice'
+import CurtainFilm from '../film/curtain/CurtainFilm'
+import { curtainDirector, listenToCues, NOTHING, type CurtainShow } from '../film/curtain/director'
 
 /** Durée du fondu de sortie du noir (comme FADE_MS de main/curtain.ts et .curtain-dark-out). */
 const DARK_FADE_MS = 220
@@ -56,8 +64,23 @@ export default function CurtainApp() {
   const panelSeenAt = useRef(0)
   if (shownPanel) panelSeenAt.current = Date.now()
 
+  // L'animation choisie, et si c'est elle qui tient le rideau en ce moment
+  const filmStyle = useFilmStyle()
+  const [film, setFilm] = useState<CurtainShow>(NOTHING)
+  const showFilm = useCallback((show: CurtainShow) => {
+    // (tout de suite dans la page : le processus principal attend que ce soit dessiné)
+    flushSync(() => {
+      setFilm(show)
+      if (show.held) setContent(null)
+    })
+  }, [])
+  useEffect(() => listenToCues(), [])
+
   useEffect(() => {
-    const stopContent = window.api.onCurtainContent(setContent)
+    const stopContent = window.api.onCurtainContent((next) => {
+      curtainDirector.drop()
+      setContent(next)
+    })
     const stopRunning = window.api.onRunningState(setRunning)
     const stopProgress = window.api.onInstallProgress(setInstallProgress)
     window.api.getInstallProgress().then(setInstallProgress) // (déjà en cours à l'ouverture)
@@ -88,10 +111,10 @@ export default function CurtainApp() {
   }, [dark])
 
   // Écran de chargement « en direct » : il suit les étapes du lancement
-  const live = content?.mode === 'launch' && running.running
+  const live = (film.held ? film.waiting : content?.mode === 'launch') && running.running
   const phase = live ? running.phase : 'closing'
   // Jeu à jour pendant le lancement (vrai nom, jaquette trouvés en route)
-  const game = (live && running.game?.id === content?.game?.id ? running.game : null) ?? content?.game ?? undefined
+  const game = (live && (film.held || running.game?.id === content?.game?.id) ? running.game : null) ?? content?.game ?? undefined
 
   const onAction = (action: NavAction): void => {
     // Panneau ouvert : seul « retour » compte (s'il peut être fermé)
@@ -144,7 +167,42 @@ export default function CurtainApp() {
       <LavaBackground active={lavaDrawing} motion="normal" game={game} launching={!!content} instant warm />
     </div>
   )
-  if (!content) return lava
+  const downloading = live && game ? installProgress[game.id] : undefined
+  const waits = live ? running.waiting : undefined
+  // (jeu fini : son nom reste celui du dernier état reçu)
+  const lastGame = useRef<Game | undefined>(undefined)
+  if (running.game) lastGame.current = running.game
+  const name = lastGame.current?.name
+  // (jeu trouvé, le rideau va s'ouvrir : le texte ne change pas juste avant de partir)
+  const waitingText = useRef('')
+  if (phase !== 'playing') waitingText.current = phaseText(game, phase, waits, downloading, live && !!running.storeUpdating)
+  // (toujours dans la page, prête à prendre la suite du hub ; elle ne se voit que quand elle tient le rideau)
+  const filmPage = filmStyle && (
+    <CurtainFilm
+      show={film}
+      onShow={showFilm}
+      text={
+        film.text === 'closed' && name ? t("{jeu} s'est fermé", { jeu: name })
+        : phase === 'closing' && name ? t('Fermeture de {jeu}…', { jeu: name })
+        : waitingText.current
+      }
+      percent={downloading}
+      asks={waits === 'launcher'}
+      backCancels={phase === 'launcher' || waits === 'launcher' || waits === 'slow'}
+      canCancel={live && phase !== 'closing'}
+      canShowLauncher={phase !== 'flawless'}
+      covered={!!shownPanel}
+    />
+  )
+  if (!content) {
+    return (
+      <>
+        {lava}
+        {filmPage}
+        {film.held && shownPanel && <LauncherPanel state={shownPanel.state} closing={shownPanel.closing} />}
+      </>
+    )
+  }
   // « Reprendre le jeu » : NOIR ABSOLU, comme la fin de l'animation du hub (RESUME_TIMELINE). Le rideau apparaît sur
   // ce noir (passage invisible), puis le jeu passe devant. Pas de lave à recopier : elle « se téléportait »
   // (docs/decisions/0015-…).
@@ -152,6 +210,7 @@ export default function CurtainApp() {
     return (
       <>
         {lava}
+        {filmPage}
         <div className="curtain-black" />
       </>
     )
@@ -159,6 +218,7 @@ export default function CurtainApp() {
   return (
     <>
       {lava}
+      {filmPage}
       {styled ? (
         <DaLoadingScreen
           key={`da:${content.mode}:${content.game?.id ?? ''}`}

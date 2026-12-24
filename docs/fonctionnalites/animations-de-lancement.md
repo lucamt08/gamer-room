@@ -1,0 +1,258 @@
+# Les animations de lancement, au choix
+
+**Mots-clés :** animation de lancement, Le trait, Lever de rideau, Le titre, L'originale, cartouche, fente, rideau de
+théâtre, entrer dans les lettres, choisir l'animation, retour au hub, Reprendre, Quitter, partition, valise, film,
+image fixe, deux fenêtres, rideau transparent, launchAnimation, dav-la, metteur en scène, voile, répétition
+
+**Fichiers :**
+[launchAnimations.ts](../../src/shared/launchAnimations.ts) ·
+[film.ts](../../src/shared/film.ts) ·
+[filmChoice.ts](../../src/main/film/filmChoice.ts) ·
+[filmCurtain.ts](../../src/main/film/filmCurtain.ts) ·
+[askFilm.ts](../../src/main/film/askFilm.ts) ·
+[filmKit.ts](../../src/main/film/filmKit.ts) ·
+[LaunchAnimationSettings.tsx](../../src/renderer/src/components/LaunchAnimationSettings.tsx) ·
+[launchAnimationSettings.css](../../src/renderer/src/components/launchAnimationSettings.css) ·
+[launchPreviewArt.ts](../../src/renderer/src/components/launchPreviewArt.ts) ·
+[engine.ts](../../src/renderer/src/film/engine.ts) ·
+[clock.ts](../../src/renderer/src/film/clock.ts) ·
+[waits.ts](../../src/renderer/src/film/waits.ts) ·
+[idle.ts](../../src/renderer/src/film/idle.ts) ·
+[score.ts](../../src/renderer/src/film/score.ts) ·
+[places.ts](../../src/renderer/src/film/places.ts) ·
+[rest.ts](../../src/renderer/src/film/rest.ts) ·
+[common.ts](../../src/renderer/src/film/common.ts) ·
+[play.ts](../../src/renderer/src/film/play.ts) ·
+[run.ts](../../src/renderer/src/film/run.ts) ·
+[choice.ts](../../src/renderer/src/film/choice.ts) ·
+[styles/types.ts](../../src/renderer/src/film/styles/types.ts) ·
+[styles/index.ts](../../src/renderer/src/film/styles/index.ts) ·
+[styles/line.ts](../../src/renderer/src/film/styles/line.ts) ·
+[styles/drape.ts](../../src/renderer/src/film/styles/drape.ts) ·
+[styles/title.ts](../../src/renderer/src/film/styles/title.ts) ·
+[FilmLayer.tsx](../../src/renderer/src/film/FilmLayer.tsx) ·
+[layer.css](../../src/renderer/src/film/layer.css) ·
+[draw.ts](../../src/renderer/src/film/draw.ts) ·
+[paint.ts](../../src/renderer/src/film/paint.ts) ·
+[box.ts](../../src/renderer/src/film/box.ts) ·
+[back.ts](../../src/renderer/src/film/back.ts) ·
+[colors.ts](../../src/renderer/src/film/colors.ts) ·
+[art.ts](../../src/renderer/src/film/art.ts) ·
+[letters.ts](../../src/renderer/src/film/letters.ts) ·
+[veil.ts](../../src/renderer/src/film/veil.ts) ·
+[rehearse.ts](../../src/renderer/src/film/rehearse.ts) ·
+[overlay.css](../../src/renderer/src/film/overlay.css) ·
+[hub/director.ts](../../src/renderer/src/film/hub/director.ts) ·
+[hub/useHubFilm.ts](../../src/renderer/src/film/hub/useHubFilm.ts) ·
+[hub/orders.ts](../../src/renderer/src/film/hub/orders.ts) ·
+[hub/measure.ts](../../src/renderer/src/film/hub/measure.ts) ·
+[hub/move.ts](../../src/renderer/src/film/hub/move.ts) ·
+[hub/kit.ts](../../src/renderer/src/film/hub/kit.ts) ·
+[hub/StageWords.tsx](../../src/renderer/src/film/hub/StageWords.tsx) ·
+[hub/hub.css](../../src/renderer/src/film/hub/hub.css) ·
+[curtain/director.ts](../../src/renderer/src/film/curtain/director.ts) ·
+[curtain/CurtainFilm.tsx](../../src/renderer/src/film/curtain/CurtainFilm.tsx) ·
+[curtain/curtain.css](../../src/renderer/src/film/curtain/curtain.css)
+
+## En une phrase
+
+Dans la DA principale, le joueur choisit **comment un jeu se lance** : Le trait, Lever de rideau, Le titre, ou
+L'originale (Paramètres → Apparence → « Animation de lancement »). Son choix vaut pour **tout le voyage** entre le hub
+et le jeu : lancer, revenir au hub, reprendre, quitter.
+
+## Ce que voit le joueur
+
+### Les quatre choix
+
+| Animation | L'idée |
+| --- | --- |
+| **Le trait** | La jaquette est une **cartouche**, et le trait de couleur sous « Jouer » est la **fente** : elle s'y enfonce. Quand le jeu est prêt, l'écran s'ouvre en deux le long de ce trait |
+| **Lever de rideau** | La grande image du jeu tombe comme un **rideau de théâtre**, puis se lève sur le jeu |
+| **Le titre** | Comme au cinéma : tout s'éteint, le **nom du jeu** s'avance seul dans le noir. Ses lettres deviennent des fenêtres, et on entre dans le jeu à travers l'une d'elles |
+| **L'originale** (au départ) | Celle qui existait avant : la jaquette s'envole, un écran de chargement, puis des fondus. Elle est expliquée dans [Le rideau](./rideau.md) |
+
+Dans les Paramètres, chaque choix a un petit **aperçu** qui rejoue l'animation en boucle, avec les images du jeu choisi
+dans le carrousel. Le changement vaut dès le lancement suivant : rien à redémarrer.
+
+### Tout le voyage
+
+**A sur un jeu** ouvre l'[avant-lancement](./avant-lancement.md), le même pour les trois : la boîte, le logo, « Jouer » et
+la ligne d'infos du hub **voyagent** jusqu'à leur nouvelle place, les autres cartes sortent de l'écran par le bord le plus
+proche, « Infos » et « Retour » arrivent à côté de « Jouer ». Puis chacune a son geste :
+
+| Moment | Le trait | Lever de rideau | Le titre |
+| --- | --- | --- | --- |
+| **« Jouer »** | La boîte descend dans la fente, le fond se rassemble dans le trait | La grande image tombe ; la boîte et le logo se rangent en bas à gauche, comme sur une affiche | Tout s'éteint, sauf le nom du jeu, qui s'avance |
+| **On attend le jeu** | Le trait respire (ou se remplit, pendant une mise à jour) | Pareil, sur l'affiche | Une lumière passe derrière les lettres |
+| **Le jeu est prêt** | Le trait traverse l'écran, qui s'ouvre en deux | Le rideau se lève | On entre dans une lettre |
+| **Bouton Xbox / PS** | Les deux moitiés se referment, puis le hub se déplie depuis le trait | Le rideau redescend avec tout ce qui est accroché à lui | Le noir se referme autour du nom, puis la lumière revient |
+
+- **« Reprendre »** : le même geste à l'envers.
+- **« Quitter »** : l'écran se referme sur le jeu, « Fermeture de Zelda… » s'affiche, puis tout rentre sur l'étagère.
+- **Le jeu s'est fermé tout seul** : le hub sort du noir. Si ses programmes mettent du temps à finir, « Zelda s'est
+  fermé » s'affiche en attendant.
+- **Sous l'attente** : ce qui se passe (« Steam démarre le jeu… »), puis, au bout d'une seconde environ, « Annuler » et
+  « Afficher le launcher ». Un jeu qui démarre vite ne les montre jamais.
+- **Changer d'avis** marche à tout moment, même en plein mouvement : rien ne saute, tout repart de là où c'est. **B**
+  pendant le départ annule le lancement.
+- **Menu en jeu** (appui long, version « Grosses lettres ») : un trait se dresse à gauche et les mots sortent de lui.
+- **Lancé d'ailleurs que du carrousel** (la recherche, une tuile…) : l'écran passe au noir, puis l'image de l'attente
+  s'allume. Tout le reste est pareil.
+
+### Quand c'est toujours L'originale
+
+- dans les DA de test (« Nouvelle DA », « Cinéma », « Pop »), qui ont [leurs propres mises en scène](./da-cinema-et-pop.md) ;
+- quand Windows demande de **réduire les animations** (L'originale a déjà sa version calme) ;
+- le temps d'un passage, quand il manque quelque chose (voir « Le filet » plus bas).
+
+## Comment ça marche
+
+### Le problème : deux fenêtres pour une seule image
+
+Le **hub** et le **rideau** sont deux fenêtres de Windows. Le hub ne peut pas rester à l'écran pendant que le jeu
+démarre (il doit se cacher), et le rideau ne peut pas être là avant. Au milieu de l'animation, il faut donc **changer de
+fenêtre**. L'originale règle ça en passant par le noir absolu
+([décision 0015](../decisions/0015-lancement-qui-passe-par-le-noir.md)) : deux écrans noirs sont forcément pareils. Mais
+la jaquette doit alors disparaître, puis réapparaître.
+
+### La solution : un seul film, deux projecteurs
+
+- **L'image ne dépend que d'une liste de nombres** ([engine.ts](../../src/renderer/src/film/engine.ts)) : la place de la
+  boîte, la largeur du trait, la présence du logo… Il y en a une soixantaine.
+- Chaque nombre suit une **partition** écrite d'avance : « va de 0 à 1 entre telle et telle heure, avec telle courbe ».
+  À une heure donnée, l'image est donc **toujours exactement la même**, quelle que soit la fenêtre qui la dessine.
+- Le hub et le rideau ont le **même dessin** ([draw.ts](../../src/renderer/src/film/draw.ts)) et la **même heure**
+  ([clock.ts](../../src/renderer/src/film/clock.ts)).
+- On change de fenêtre sur une **image fixe** : celle qui a fini donne sa partition, l'autre dessine la même image sans
+  qu'on la voie, le dit, et seulement alors on échange. Mesuré : au plus 2 / 255 d'écart sur quelques points.
+
+Le choix, et ce qui a été écarté : [décision 0065](../decisions/0065-animations-de-lancement-au-choix.md).
+
+```mermaid
+sequenceDiagram
+    actor J as Joueur
+    participant H as Hub
+    participant M as main/film/
+    participant R as Rideau (invisible)
+    J->>H: « Jouer »
+    H->>H: joue « launch »
+    M->>R: prépare-toi, au-dessus de tout
+    H-->>M: arrivé à l'image fixe, voici ma partition
+    M->>R: montre cette image
+    R-->>M: c'est dessiné
+    Note over H,R: Échange : personne ne voit rien
+    Note over R: On attend le jeu
+    M->>R: le jeu est prêt, joue « open »
+    Note over R: Il s'ouvre sur le vrai jeu,<br/>puis se range derrière lui
+```
+
+### Les images fixes et les scènes
+
+Une **scène** va d'une image fixe à une autre, et finit **exactement** dessus
+([rest.ts](../../src/renderer/src/film/rest.ts) les décrit, [styles/types.ts](../../src/renderer/src/film/styles/types.ts)
+les liste).
+
+| Scène | Qui la joue | De → à |
+| --- | --- | --- |
+| `pre`, `preOut` | Hub | Le carrousel ↔ l'avant-lancement (les mêmes pour les trois) |
+| `launch` | Hub | L'avant-lancement → l'image de l'attente |
+| `open` | Rideau | L'image de l'attente → le jeu |
+| `cancel` | Hub | Lancement annulé : retour à l'avant-lancement |
+| `cover`, puis `arrive` | Rideau, puis hub | Bouton Xbox / PS : le jeu → « Reprendre » |
+| `leave`, puis `reopen` | Hub, puis rideau | « Reprendre » → le jeu |
+| `close`, puis `home` | Rideau, puis hub | « Quitter » → l'étagère |
+| `wake` | Hub | Le jeu a disparu tout seul : le hub sort du noir |
+
+**Changer d'avis** : un nombre repart de sa valeur **et de sa vitesse** du moment, jamais d'un arrêt net. Ce dont la
+nouvelle scène ne parle pas (un logo pas encore revenu…) rentre à sa place tout seul
+([play.ts](../../src/renderer/src/film/play.ts)).
+
+### Qui fait quoi
+
+| Où | Rôle |
+| --- | --- |
+| `film/styles/` | **Les trois animations** : un fichier chacune, une fonction par scène |
+| `film/` (le reste) | Le moteur : les nombres, l'heure, les places, le dessin commun aux deux fenêtres |
+| `film/hub/` | **Le metteur en scène du hub** ([director.ts](../../src/renderer/src/film/hub/director.ts)) : il mesure où sont les vrais éléments du hub, les déplace, et rend le hub comme il l'a trouvé |
+| `film/curtain/` | **Le metteur en scène du rideau** ([director.ts](../../src/renderer/src/film/curtain/director.ts)) : l'attente, l'ouverture et la fermeture sur le jeu |
+| `main/film/` | **Le chef d'orchestre** ([filmCurtain.ts](../../src/main/film/filmCurtain.ts)) : il donne les ordres un par un et échange les fenêtres. `gameLauncher.ts` l'appelle à chaque passage |
+
+**Jamais deux copies.** Dans le hub, ce sont ses vrais éléments qui voyagent : la boîte 3D, le logo, « Jouer », la ligne
+d'infos. Pendant ce temps, l'avant-lancement d'origine (`LaunchStage.tsx`) ne sert pas ; seuls « Prêt à jouer »,
+« Infos » et « Retour » sont ajoutés ([StageWords.tsx](../../src/renderer/src/film/hub/StageWords.tsx)).
+
+### La valise du rideau
+
+Le rideau n'a ni étagère ni infos du jeu. Dès que l'avant-lancement est posé, le hub lui prépare donc une **valise**
+([kit.ts](../../src/renderer/src/film/hub/kit.ts)) : ses mesures, le logo et son style, les couleurs du jeu, et des
+**photos de la boîte 3D** dans les poses où le rideau la montre. Des photos, et pas une deuxième étagère : le rideau n'a
+presque rien à calculer pendant que le jeu démarre.
+
+### Un rideau transparent
+
+Pour s'ouvrir vraiment sur le jeu, la fenêtre du rideau doit laisser voir derrière elle. Une fenêtre ne peut pas changer
+d'avis après sa création : [curtain.ts](../../src/main/curtain.ts) la **refait**, cachée, quand le réglage change
+(`refreshCurtain`). L'originale garde son rideau opaque.
+
+Le bureau, lui, ne se voit jamais : la [doublure noire](./rideau.md#la-doublure-noire-derriere-le-rideau-curtainbacking-ts)
+reste juste derrière le jeu tant que le rideau s'ouvre ou se referme.
+
+### Le filet
+
+Chaque fonction de `main/film/` rend **faux** quand elle ne peut pas faire son passage : valise pas prête, logo
+illisible, fenêtre trop lente, réglage changé à l'instant… `gameLauncher.ts` fait alors **comme toujours**, avec les
+fondus de L'originale. Une animation ratée ne doit jamais empêcher de jouer.
+
+### Tout est prêt d'avance
+
+Rien ne doit se charger pendant que ça bouge. Dès que le carrousel est arrêté depuis une demi-seconde, le hub prépare le
+jeu choisi **dans les temps morts** entre deux images ([idle.ts](../../src/renderer/src/film/idle.ts)) : sa grande image,
+ou la forme de ses lettres. Puis il **répète** l'animation une fois, invisible
+([rehearse.ts](../../src/renderer/src/film/rehearse.ts)) : la toute première fois qu'une forme est dessinée, la carte
+graphique met jusqu'à 80 ms à fabriquer son programme, et l'image sautait en plein lancement.
+
+### Ajouter une animation
+
+1. Son nom dans [launchAnimations.ts](../../src/shared/launchAnimations.ts) (`LAUNCH_ANIMATIONS`).
+2. Un fichier dans `film/styles/`, avec ses dix scènes, déclaré dans `styles/index.ts` ; ses images fixes dans
+   `rest.ts` et `places.ts` ; les photos de la boîte dont le rideau a besoin dans `kit.ts` (`SHOTS`).
+3. Son choix et son aperçu dans
+   [LaunchAnimationSettings.tsx](../../src/renderer/src/components/LaunchAnimationSettings.tsx), puis ses deux textes dans
+   les 11 langues ([Les langues](./langues.md)).
+
+TypeScript signale ce qui manque. Pour en retirer une, le même chemin à l'envers : un réglage inconnu redevient tout seul
+L'originale (`settings.ts`).
+
+## Pièges et choses à savoir
+
+::: danger Les règles de ces animations
+- **Une scène finit pile sur son image fixe**, sinon l'échange de fenêtres se voit (`checkEnd` l'écrit dans la console).
+- **Un élément n'arrive que quand sa place est libre**, et un texte ne passe jamais sur la boîte ni sur un autre texte.
+- **Rien ne part à pleine vitesse** depuis une place visible.
+- Pas de transition CSS sur ce que `film/` déplace : elle ne suit pas son horloge, et traîne derrière.
+:::
+
+- **Une fenêtre transparente apparaît en fondu** (un quart de seconde), même invisible et même animations de Windows
+  coupées. Compter sur elle trop tôt montrait le bureau. Le rideau est donc affiché **en avance**, invisible, dès le clic
+  sur « Jouer » (`prepare`, `APPEAR_MS`).
+- **Écran réglé à 125, 150 ou 175 %** dans Windows : une place arrondie de travers décale tout d'un pixel à l'échange. Les
+  places sont posées sur les pixels de l'écran, et le rideau prend exactement la place du hub (`curtainTools.fit`).
+- **Hub dans une fenêtre** (pas en plein écran) : le rideau montre la même image en plus grand, et le passage se fait par un
+  court fondu.
+- **Les logos de SteamGridDB ne se laissent pas lire** : on peut les montrer, pas en découper les lettres. L'appli les
+  relaie (`cover://sgdb/logo/…`, voir [Jaquettes](./jaquettes.md)). Un jeu sans logo : son nom, écrit comme dans le hub.
+- **Une règle CSS trop large fait sauter une image** : `[class*='…'] > span`, ou « tout sauf… », oblige Chromium à
+  recalculer la page entière dès que `<html>` change de classe, donc au départ de chaque animation.
+- **En développement**, React monte tout deux fois sur le même canvas : ne jamais lui faire « perdre » son dessin
+  (`loseContext`), et essayer les animations dans ce mode aussi.
+- **Le fond animé** : seules les « Ondes » savent se rassembler en un trait. Pour les autres fonds et les images, le noir se
+  referme sur eux, comme au cinéma (`back.ts`).
+- **Les vérifier** : le [robot testeur](../robot-testeur.md) rejoue ses scénarios avec l'une d'elles
+  (`--animation=line --avant-lancement`), et l'espion cherche les flashs image par image.
+
+## Pour aller plus loin
+
+- [La décision : pourquoi un film et deux projecteurs](../decisions/0065-animations-de-lancement-au-choix.md)
+- [Le rideau des transitions](./rideau.md) : L'originale, et les règles communes à toutes.
+- [L'avant-lancement](./avant-lancement.md)
+- [Bouton Xbox / PS et menu en jeu](./bouton-xbox-ps-et-menu-en-jeu.md)

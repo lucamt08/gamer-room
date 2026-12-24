@@ -75,6 +75,7 @@ import type {
   VoiceEvent,
   UpdateStatus
 } from '@shared/types'
+import type { FilmCue, FilmKit, FilmReply } from '@shared/film'
 
 /** S'abonne à un message envoyé par le main. Renvoie une fonction pour se désabonner. */
 function listen<T>(channel: string, callback: (payload: T) => void): () => void {
@@ -170,6 +171,12 @@ const api = {
   showLauncher: (): Promise<void> => ipcRenderer.invoke(IPC.showLauncher),
   /** Rideau des transitions : ce qu'il doit afficher (voir main/curtain.ts). */
   onCurtainContent: (cb: (content: CurtainContent) => void) => listen(IPC.curtainContent, cb),
+  /** Animations de lancement (main/film/) : un ordre pour cette fenêtre, sa réponse… */
+  onFilmCue: (cb: (cue: FilmCue) => void) => listen(IPC.filmCue, cb),
+  filmReply: (reply: FilmReply): void => ipcRenderer.send(IPC.filmReply, reply),
+  /** …et de quoi dessiner la même image que le hub : le hub l'envoie, le rideau le reçoit. */
+  sendFilmKit: (kit: FilmKit): void => ipcRenderer.send(IPC.filmKit, kit),
+  onFilmKit: (cb: (kit: FilmKit) => void) => listen(IPC.filmKit, cb),
   /** Lave partagée (main/lavaSync.ts) : le main demande l'état de la lave de cette fenêtre… */
   onLavaRequest: (cb: (request: { id: number; withCard: boolean }) => void) => listen(IPC.lavaRequest, cb),
   sendLavaState: (id: number, state: LavaState | null): void => ipcRenderer.send(IPC.lavaState, { id, state }),

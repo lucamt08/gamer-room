@@ -68,6 +68,8 @@ La **recherche** (en haut, ou `Ctrl + K`) trouve une page avec un mot incomplet,
 - [Quand le lancement attend le joueur](./fonctionnalites/lancement-bloque.md) : connexion, question, mise à jour.
 - [Plein écran sans bordure](./fonctionnalites/plein-ecran-sans-bordure.md) : la fonction clé.
 - [Le rideau des transitions](./fonctionnalites/rideau.md) : jamais de flash ni de bureau.
+- [Les animations de lancement](./fonctionnalites/animations-de-lancement.md) : Le trait, Lever de rideau, Le titre ou
+  L'originale, au choix dans les Paramètres.
 - [Panneau des fenêtres](./fonctionnalites/panneau-des-fenetres.md) : Steam, Epic… dans Gamer Room.
 - [Nouveautés](./fonctionnalites/nouveautes.md) : promos, jeux gratuits, sorties et actus du jeu vidéo.
 - [Magasin](./fonctionnalites/magasin.md) : acheter un jeu au meilleur prix (launchers et sites de clés).

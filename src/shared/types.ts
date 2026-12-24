@@ -4,6 +4,7 @@
 import type { LanguageChoice } from './i18n/languages'
 import type { ClassicBackground } from './backgrounds'
 import type { CarouselPlace, CarouselStyle, HubBackdrop } from './carousel'
+import type { LaunchAnimation } from './launchAnimations'
 
 /** Un jeu (ou programme) de la bibliothèque. */
 export interface Game {
@@ -458,6 +459,12 @@ export interface Settings {
    * de grands mots sur un dégradé sombre ; 'rail' = une colonne d'icônes rondes à gauche, celle choisie déplie son nom.
    */
   classicOverlayLayout: 'words' | 'rail'
+  /**
+   * DA principale : l'animation de lancement (et de retour, de reprise, de fermeture…), au choix : 'line' = « Le trait »,
+   * 'drape' = « Lever de rideau », 'title' = « Le titre », 'classic' = celle d'origine.
+   * Voir shared/launchAnimations.ts et renderer/src/film/.
+   */
+  launchAnimation: LaunchAnimation
   cinemaBackground: 'poster' | 'blurred' | 'dark'
   popBackground: 'dark' | 'light' | 'color' | 'gradient'
 

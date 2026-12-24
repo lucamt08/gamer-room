@@ -43,6 +43,9 @@ import { LAUNCH_COVER_WIDTH, LAUNCH_OFFSET, STAGE_LIFT, STAGE_OFFSET, STAGE_SCAL
 import { centerFlatPose, freePose, isFreePlace, TODAY_PLACEMENT, type CardPose, type Placement } from './carouselLayout'
 import { lavaClockRunning, lavaLink } from '../lava/lavaLink'
 import { CardAuras, setAuraColor, type CardAura } from './cardAura'
+import { stageCard, undress, type CardPhoto, type CardSpot, type ShelfView } from '../film/box'
+import { P } from '../film/engine'
+import { tick } from '../film/run'
 import {
   CARD_RADIUS,
   coverUrl,
@@ -423,6 +426,8 @@ export class ShelfScene {
   private stageH = 400
   /** Place au-dessus de la zone des cartes, en haut du canvas (voir TOP_ROOM dans Shelf.tsx). */
   private topRoom = 0
+  /** Hauteur du point de fuite de la caméra (px, depuis le haut du canvas). */
+  private vy = 0
   private floorY = 0
   /**
    * Style et place du carrousel (Paramètres → Apparence, voir carouselLayout.ts). Au milieu, en grand, en 3D : le
@@ -562,6 +567,7 @@ export class ShelfScene {
   /** Quelque chose bouge-t-il, qui demande d'être dessiné à chaque image ? */
   private isBusy(now: number): boolean {
     return (
+      this.filmed ||
       now < this.wakeUntil ||
       this.stale.length > 0 ||
       this.dragging ||
@@ -575,6 +581,7 @@ export class ShelfScene {
   }
 
   private loop = (now: number): void => {
+    tick(now) // (animation de lancement en cours : les nombres de cette image, film/run.ts)
     const busy = this.isBusy(now)
     if (this.stale.length > 0) this.redrawStale()
     if (this.hurry.length > 0 && !this.compiling) this.hurryUp()
@@ -765,6 +772,80 @@ export class ShelfScene {
   }
 
   // ---------------------------------------------------------------------------
+  // Animations de lancement (film/) : elles prennent les cartes en main
+  // ---------------------------------------------------------------------------
+
+  private filmed = false
+  /** Une animation de lancement pose les cartes (true), ou les rend à l'étagère. */
+  setFilmed(on: boolean): void {
+    if (this.filmed === on) return
+    this.filmed = on
+    if (!on) for (const item of [...this.items, ...this.parked.values()]) undress(item)
+    this.wake()
+  }
+  /** La carte du jeu choisi est là, jaquette chargée. */
+  ready(): boolean {
+    return !this.compiling && !!this.items[this.selected]
+  }
+  /** Ce qu'une animation doit savoir de l'étagère. */
+  view(): ShelfView {
+    const { width, height, vy, floorY, boxW, boxH, boxD } = this
+    return { width, height, vy, floorY, boxW, boxH, boxD, perspective: PERSPECTIVE, spot: (offset) => this.spotOf(offset) }
+  }
+  /**
+   * Photo de la carte du jeu choisi, seule, telle que l'animation la pose à cet instant (film/hub/kit.ts : le rideau la
+   * montre). Rien ne se voit : `repaint` redessine l'étagère normalement, dans la même tâche.
+   */
+  photo(finer: number): CardPhoto | null {
+    const item = this.items[this.selected]
+    if (!item || this.disposed || this.compiling) return null
+    const { width, height, renderer } = this
+    const usual = renderer.getPixelRatio()
+    if (finer > 1) renderer.setPixelRatio(usual * finer)
+    this.solo = { sheen: false }
+    this.render(performance.now())
+    this.solo = null
+    const around = 2 * this.auras.marginPx
+    const card = this.localBox(item.mesh, this.boxW, this.boxH)
+    const lit = this.localBox(item.aura.shadow, this.boxW + around, this.boxH + around)
+    // (les bords de la photo tombent pile sur des pixels de l'écran : elle se pose ensuite sans le moindre flou. Écran réglé à
+    // plus de 200 % : l'étagère est dessinée moins fin que lui, seul un pas de 4 pixels tombe juste pour les deux)
+    const ratio = renderer.getPixelRatio()
+    const step = usual < window.devicePixelRatio ? 4 * ratio : 1
+    const x = Math.floor((Math.max(0, Math.min(card.x, lit.x) - 2) * ratio) / step) * step
+    const y = Math.floor((Math.max(0, Math.min(card.y, lit.y) - 2) * ratio) / step) * step
+    const w = Math.ceil((Math.min(width, Math.max(card.x + card.width, lit.x + lit.width) + 2) * ratio) / step) * step - x
+    const h = Math.ceil((Math.min(height, Math.max(card.y + card.height, lit.y + lit.height) + 2) * ratio) / step) * step - y
+    if (w < 4 || h < 4) {
+      if (finer > 1) renderer.setPixelRatio(usual)
+      return null
+    }
+    const canvas = document.createElement('canvas')
+    canvas.width = w
+    canvas.height = h
+    canvas.getContext('2d')?.drawImage(renderer.domElement, x, y, w, h, 0, 0, w, h)
+    if (finer > 1) renderer.setPixelRatio(usual)
+    // (l'étagère n'est pas toujours posée pile dans le coin de la fenêtre : Chromium l'arrondit au pixel de l'écran)
+    const { left, top } = renderer.domElement.getBoundingClientRect()
+    const snap = (at: number): number => Math.round(at * window.devicePixelRatio) / window.devicePixelRatio
+    return { canvas, x: x / ratio + snap(left), y: y / ratio + snap(top), w: w / ratio, h: h / ratio }
+  }
+  repaint(): void {
+    if (!this.disposed && !this.compiling) this.render(performance.now())
+  }
+  /** Où est à l'écran, au repos, la carte à l'écart `offset` du jeu choisi (pixels du canvas). */
+  private spotOf(offset: number): CardSpot {
+    const dist = Math.abs(offset)
+    const side = Math.max(-1, Math.min(1, offset))
+    // (sans place donnée : le carrousel du début, les mêmes formules que dans render)
+    const spread = dist <= 1 ? offset * this.boxW * 1.3 : Math.sign(offset) * (this.boxW * 1.3 + (dist - 1) * this.boxW * 0.34)
+    const scale = 1 + (FOCUS_SCALE - 1) * Math.max(0, 1 - dist)
+    const pose = this.poseAt(offset) ?? { x: spread, y: (scale * this.boxH) / 2, z: Math.min(dist, 1) * -170 - dist * 4, rotY: side * -40 * DEG, scale }
+    const k = PERSPECTIVE / (PERSPECTIVE - (pose.z + pose.scale * this.boxD))
+    return { x: this.width / 2 + pose.x * k, y: this.vy - (this.floorY + pose.y) * k, h: this.boxH * pose.scale * k, ry: pose.rotY }
+  }
+
+  // ---------------------------------------------------------------------------
   // Taille
   // ---------------------------------------------------------------------------
 
@@ -792,6 +873,7 @@ export class ShelfScene {
     this.free = free
     const vx = this.width / 2
     const vy = free ? this.height / 2 : topRoom + stageHeight * 0.4
+    this.vy = vy
     const near = 10
     const far = 6000
     const k = near / PERSPECTIVE
@@ -825,7 +907,8 @@ export class ShelfScene {
 
   /** La carte graphique a-t-elle fini ce qu'on lui a envoyé avant le dernier jalon ? */
   private gpuFree(): boolean {
-    if (!this.fence) return true
+    // (animation de lancement : jamais d'image sautée, la boîte et la page avancent ensemble)
+    if (!this.fence || this.filmed) return true
     const gl = this.renderer.getContext() as WebGL2RenderingContext
     if (!gl.isContextLost() && gl.getSyncParameter(this.fence, gl.SYNC_STATUS) !== gl.SIGNALED) return false
     gl.deleteSync(this.fence)
@@ -1762,6 +1845,7 @@ export class ShelfScene {
     const anchorX = restPose?.x ?? 0
     /** Jusqu'où dépasse le paquet de cartes repliées (px) : un peu plus que la largeur de la carte choisie. */
     const foldReach = (restPose?.scale ?? 1) * w * FOLD_REACH
+    const view = this.view()
     this.items.forEach((item, index) => {
       // Écart (avec virgule) entre cette boîte et la position de l'étagère : 0 = au centre
       const offset = index - this.position
@@ -1821,7 +1905,7 @@ export class ShelfScene {
       }
       const carouselTurn = (pose ? pose.rotY : side * -40 * DEG) * (1 + FOLD_TURN * fold)
       // (bout du carrousel, carte d'avant quand il est à gauche : elle s'efface ; toutes visibles dans le mur)
-      const fade = pose ? mix(pose.fade, 1) : 1
+      let fade = pose ? mix(pose.fade, 1) : 1
       // Place dans le mur : centre de la case, de face (la boîte « pousse » depuis le bas de sa case)
       const gridX = grid.firstX + col * grid.cellW
       const gridBottom = grid.topY - rowOnScreen * grid.cellH - this.boxH * GRID_SCALE
@@ -1901,10 +1985,13 @@ export class ShelfScene {
 
       // Voile sombre des cartes qui ne sont pas choisies (sauf celle sous la souris), un peu plus fort en s'éloignant.
       // Dans le mur : toutes pareil, sauf la boîte choisie et celle sous la souris.
+      // (animation de lancement : c'est elle qui dit où va la carte, film/box.ts)
+      const staged = this.filmed ? stageCard(item, offset, view) : null
+      if (staged) fade *= staged.alpha
       const { first, step, last } = pose ? VEIL_IN_LINE : VEIL_STACKED
       const rest = dist < 1 ? first * dist : Math.min(first + (dist - 1) * step, last)
       const carouselVeil = rest + (VEIL_HOVERED - rest) * hover * (1 - centered)
-      const veil = mix(carouselVeil, 0.28 * (1 - Math.max(focus, hover)))
+      const veil = Math.max(staged?.veil ?? 0, mix(carouselVeil, 0.28 * (1 - Math.max(focus, hover))))
       item.frontMaterial.color.setScalar(Math.pow(1 - veil, 2.2)) // couleurs « linéaires »
       item.frontMaterial.opacity = fade
       // La carte choisie : son ombre, sa lueur et son trait clair. Les autres : une ombre, c'est tout.
@@ -1912,6 +1999,7 @@ export class ShelfScene {
       const chosen = mix(centered, focus) // 1 = pile à la place du jeu choisi
       ;(item.shadow.material as MeshBasicMaterial).opacity = (1 - chosen) * fade
       this.auras.update(item.aura, index === this.selected && calm > 0.5, chosen, fade, dt)
+      if (staged) this.auras.dim(item.aura, staged.glow, staged.veil)
       if (fade < 0.002) item.root.visible = false // (effacée : rien à dessiner, et pas de clic dessus)
       // (passée dans la fiche du jeu : calculée comme d'habitude, mais pas dessinée)
       if (this.handoffHidden && index === this.selected && !this.solo) item.root.visible = false
@@ -1935,6 +2023,10 @@ export class ShelfScene {
     uniforms.uGlare.value.copy(this.glare)
     uniforms.uGlareAlpha.value =
       SHINE * this.glareOpacity.value(now) * carousel * calm * Math.min(1, Math.max(0, (now - this.shownAt) / 400))
+    if (this.filmed) {
+      uniforms.uSheenAlpha.value *= P.bs
+      uniforms.uGlareAlpha.value *= P.bs
+    }
     if (this.solo && !this.solo.sheen) {
       uniforms.uSheenAlpha.value = 0
       uniforms.uGlareAlpha.value = 0

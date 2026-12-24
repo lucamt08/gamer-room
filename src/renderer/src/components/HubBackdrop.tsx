@@ -62,7 +62,7 @@ const reducedMotion = (): boolean => window.matchMedia('(prefers-reduced-motion:
  * La jaquette floutée, dessinée UNE fois dans un petit canvas (aux proportions de l'écran), puis agrandie : un flou CSS
  * sur tout l'écran serait recalculé à chaque image du fondu. null si l'image ne se lit pas.
  */
-async function blurredCover(url: string): Promise<HTMLCanvasElement | null> {
+export async function blurredCover(url: string): Promise<HTMLCanvasElement | null> {
   const img = new Image()
   img.src = url
   try {

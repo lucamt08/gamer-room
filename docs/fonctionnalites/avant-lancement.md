@@ -3,7 +3,8 @@
 **Mots-clés :** avant-lancement, confirmer avant de jouer, Lancer ce jeu, lancé par erreur, double appui, Prêt à
 jouer, Jouer, Infos, Retour, boîte qui se décale, vers le haut, setStaged, stageRect, vague, clip-path, lueur coupée,
 départ des cartes, saccadé, ressort, la boîte devient la jaquette, texte par-dessus, superposition, ordre d'arrivée,
-pendant une partie, Reprendre le jeu, Partie en cours, bouton PS, écran bloqué, raiseStage, openStageInGame
+pendant une partie, Reprendre le jeu, Partie en cours, bouton PS, écran bloqué, raiseStage, openStageInGame,
+animation de lancement au choix, StageWords
 
 **Fichiers :**
 [LaunchStage.tsx](../../src/renderer/src/components/LaunchStage.tsx) ·
@@ -65,6 +66,16 @@ jeu en cours**, à chaque fois ([décision 0045](../decisions/0045-avant-lanceme
 - **A sur le jeu en cours**, dans le carrousel, le rouvre (comme hors partie : un appui ouvre, le suivant lance,
   ici reprend) ;
 - **B sur le carrousel** ramène directement au jeu, comme avant.
+
+### Avec une autre animation de lancement
+
+Paramètres → Apparence → « Animation de lancement » : avec **Le trait**, **Lever de rideau** ou **Le titre**,
+l'avant-lancement garde les mêmes boutons et les mêmes touches, mais pas la même allure. Ce sont le logo du jeu, « Jouer »,
+son trait et la ligne d'infos **du hub** qui voyagent jusqu'à côté de la boîte ; seuls « Prêt à jouer », « Infos » et
+« Retour » s'ajoutent. Tout est raconté dans [Les animations de lancement](./animations-de-lancement.md).
+
+Le reste de cette page parle de L'originale. Ce qui vaut pour toutes : les états d'`App.tsx` (sauf la durée du départ :
+c'est l'animation qui dit quand tout est rentré), les doubles appuis, la souris qui doit bouger.
 
 ## Comment ça marche
 

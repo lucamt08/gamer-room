@@ -33,9 +33,13 @@ interface Props {
   /** Ce jeu est en train de se lancer. */
   launching: boolean
   onPlay: () => void
+  /** Avant-lancement (film/) : « Jouer » est le mot choisi. */
+  chosen?: boolean
+  /** La souris passe sur « Jouer ». */
+  onPlayHover?: () => void
 }
 
-export default function GameFooter({ name, logo, swapping, facts, playLabel, install, progress, disabled, launching, onPlay }: Props) {
+export default function GameFooter({ name, logo, swapping, facts, playLabel, install, progress, disabled, launching, onPlay, chosen, onPlayHover }: Props) {
   return (
     <footer className={`details${swapping ? ' details-swapping' : ''}${logo ? ' has-logo' : ''}`}>
       {/* (le nom reste pour les lecteurs d'écran quand le logo le remplace) */}
@@ -47,8 +51,11 @@ export default function GameFooter({ name, logo, swapping, facts, playLabel, ins
           install={install}
           progress={progress}
           disabled={disabled}
-          className={launching ? 'is-launching' : undefined}
+          className={launching ? 'is-launching' : chosen ? 'is-focus' : undefined}
           onClick={onPlay}
+          onMouseMove={(event) => {
+            if (event.movementX !== 0 || event.movementY !== 0) onPlayHover?.()
+          }}
         />
       </ActionRow>
       <div className="game-facts">

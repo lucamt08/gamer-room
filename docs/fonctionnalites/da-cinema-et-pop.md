@@ -109,7 +109,9 @@ Plus de lampe à lave dans ces DA : chacune a sa sortie, son écran de chargemen
 | **Nouvelle DA** | L'interface s'efface sur son dégradé | Une fente s'ouvre sur le dégradé : la jaquette au milieu, le titre, une barre aux couleurs de la palette | L'interface revient en fondu |
 
 Les textes (« Lancement du jeu… », « Retour à Gamer Room… »), la barre de mise à jour et les boutons « Afficher le
-launcher » / « Annuler » sont les mêmes que dans la DA d'origine.
+launcher » / « Annuler » sont les mêmes que dans la DA d'origine. Les [animations de lancement au
+choix](./animations-de-lancement.md) (Le trait, Lever de rideau, Le titre) n'existent que dans la DA principale : ici, le
+réglage est gardé, mais ne sert pas.
 
 ### Les fenêtres
 
@@ -168,7 +170,7 @@ Tous les boutons de l'accueil sont donc atteignables à la manette : aucun n'est
   (`da-pop`, `bg-light`…). Tout le style qui dépend de la DA part de ces deux classes. L'allure est aussi notée
   dans `localStorage` : le **rideau** est une autre fenêtre, qui ne reçoit pas les réglages ; il la lit là, et le
   navigateur le prévient quand elle change (évènement `storage`).
-  Dans la DA principale s'ajoutent les classes de ses **versions au choix** (`dav-win-…`, `dav-ov-…`), et son
+  Dans la DA principale s'ajoutent les classes de ses **versions au choix** (`dav-win-…`, `dav-ov-…`, `dav-la-…`), et son
   allure à elle est dans `da-classic.css` (voir [Apparence](./apparence.md#la-da-de-la-maquette)) : un changement
   d'un fichier commun (`styles.css`, `Modal.tsx`, `morph.ts`…) se vérifie aussi dans la DA principale.
 - **Les fonds** (`da-backgrounds.css`) : chaque fond est rangé dans une variable, `--da-background`, que le hub ET

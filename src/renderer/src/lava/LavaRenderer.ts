@@ -12,6 +12,9 @@ import { LAUNCH_TIMELINE } from '@shared/launchTimeline'
 import { LAVA_VERTEX } from './lavaShader'
 import { DEFAULT_BACKGROUND_STYLE, fragmentOf, type BackgroundStyle } from './backgroundStyles'
 import { lavaLink } from './lavaLink'
+import { P } from '../film/engine'
+import { H, scr } from '../film/places'
+import { film, onFilmStart, tick } from '../film/run'
 
 type Rgb = [number, number, number]
 
@@ -37,7 +40,7 @@ const SLOW_FRAME_MS = 1000 / 45
 const MAX_FPS = 60
 const DRAW_INTERVAL_MS = 1000 / MAX_FPS
 
-const UNIFORMS = ['R', 'T', 'E', 'D', 'C0', 'C1', 'C2', 'C3', 'BG', 'LG'] as const
+const UNIFORMS = ['R', 'T', 'E', 'D', 'G', 'C0', 'C1', 'C2', 'C3', 'BG', 'LG'] as const
 
 /** '#ff7a45' → [1, 0.48, 0.27] (couleur pour la carte graphique, de 0 à 1). */
 function toGl(hex: string): Rgb {
@@ -310,6 +313,9 @@ export class LavaRenderer {
     this.resize(this.cssSize.width, this.cssSize.height)
   }
 
+  /** (une animation de lancement commence : le fond, même fixe, se redessine à chaque image) */
+  private stopFilm = onFilmStart(() => this.wake())
+
   private wake(): void {
     if (this.frame || !this.active || !this.gl) return
     this.last = performance.now()
@@ -321,9 +327,11 @@ export class LavaRenderer {
 
   private loop = (timestamp: number): void => {
     this.frame = 0
+    tick(timestamp) // (animation de lancement en cours : les nombres de cette image, film/run.ts)
     // Pas encore l'heure de la prochaine image (60 par seconde au plus) : on attend le rafraîchissement suivant.
     // (1 ms de marge : sur un écran 60 Hz, les images arrivent parfois un poil avant les 16,7 ms)
-    if (timestamp < this.nextDraw - 1) {
+    // (pendant une animation de lancement : toutes, le fond bouge avec le reste)
+    if (!film.on && timestamp < this.nextDraw - 1) {
       if (this.active) this.frame = requestAnimationFrame(this.loop)
       return
     }
@@ -336,7 +344,7 @@ export class LavaRenderer {
     const frameMs = timestamp - this.last
     const dt = Math.min(0.1, frameMs / 1000)
     this.last = timestamp
-    if (this.motion !== 'still') this.adapt(frameMs, timestamp)
+    if (this.motion !== 'still' && !film.on) this.adapt(frameMs, timestamp)
     const moving = this.step(dt)
     if (moving || this.dirty) this.draw()
     this.dirty = false
@@ -364,7 +372,7 @@ export class LavaRenderer {
       // Fond fixe : on dessine seulement tant que les couleurs changent encore
       const settling = dispersingNow || Math.abs(now.energy - target.energy) > 0.002 ||
         now.colors.some((c, i) => c.some((v, j) => Math.abs(v - target.colors[i][j]) > 0.002))
-      return settling
+      return settling || film.on
     }
     // Vitesse de la lave (montée, déformations, particules) : 0.5 en normal, 0.2 en « Ralenti »
     const speed = this.motion === 'slow' ? 0.2 : 0.5
@@ -384,6 +392,9 @@ export class LavaRenderer {
     gl.uniform1f(u.T, this.time)
     gl.uniform1f(u.E, this.now.energy)
     gl.uniform1f(u.D, this.disperse)
+    // (« Le trait » : le fond se rassemble en un trait. Force, hauteur, demi-largeur et milieu, dans le repère du dessin)
+    if (film.on) gl.uniform4f(u.G, P.wg, 1 - (2 * P.wy) / H, (2 * P.ww) / H, (2 * P.wx - scr.W) / H)
+    else gl.uniform4f(u.G, 0, 0, 1, 0)
     gl.uniform3fv(u.C0, this.now.colors[0])
     gl.uniform3fv(u.C1, this.now.colors[1])
     gl.uniform3fv(u.C2, this.now.colors[2])
@@ -399,6 +410,7 @@ export class LavaRenderer {
    * Le contexte est libéré tout seul quand le canvas quitte la page.
    */
   dispose(): void {
+    this.stopFilm()
     cancelAnimationFrame(this.frame)
     this.frame = 0
     this.active = false

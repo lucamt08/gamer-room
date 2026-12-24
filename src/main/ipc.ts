@@ -52,6 +52,9 @@ import * as library from './library'
 import * as sgdb from './steamgriddb'
 import { getPlayingGame, launchGame, killRunningGame, resumeGame, showLauncher } from './gameLauncher'
 import { onPainted } from './paintAck'
+import { refreshCurtain, sendToCurtain } from './curtain'
+import { keepKit } from './film/filmKit'
+import type { FilmKit } from '@shared/film'
 import { getPadMode, setPadMode } from './padMode'
 import { getInstallProgress, installGame } from './steamInstalls'
 import { addPcGames, listPcGames } from './pcGames/pcGames'
@@ -67,7 +70,7 @@ import { applyLanguage } from './appLanguage'
 import { applyControllerPriority } from './controllerPriority'
 import * as fws from './flawless'
 import { fillMissingCovers } from './coverCatchUp'
-import { sendToHub } from './hub'
+import { getHub, sendToHub } from './hub'
 import type { HubMark } from '@shared/hubZoom'
 import { onHubRedrawn, switchHubFullscreen, toggleHubFullscreen } from './hubZoom'
 import { isAlreadyInLibrary } from '@shared/duplicates'
@@ -179,6 +182,12 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(IPC.resumeGame, () => resumeGame())
   ipcMain.handle(IPC.showLauncher, () => showLauncher())
   ipcMain.handle(IPC.painted, (_event, id: number) => onPainted(id))
+  // Animations de lancement : le hub prépare de quoi continuer son image dans le rideau (film/filmKit.ts)
+  ipcMain.on(IPC.filmKit, (event, kit: FilmKit) => {
+    if (event.sender !== getHub()?.webContents) return
+    keepKit(kit)
+    sendToCurtain(IPC.filmKit, kit)
+  })
   ipcMain.handle(IPC.hubRedrawn, (_event, id: number, marks: HubMark[]) => onHubRedrawn(id, marks))
   ipcMain.on(IPC.padMode, (_event, on: boolean) => setPadMode(on === true))
   ipcMain.handle(IPC.getPadMode, () => getPadMode())
@@ -286,6 +295,8 @@ export function registerIpcHandlers(): void {
     if (patch.trackOutsideApp !== undefined) applyBackgroundMode()
     // Bouton Xbox / PS : on (re)donne la priorité à Gamer Room, ou on remet les réglages de Windows / Steam
     if (patch.guideButton !== undefined || patch.guideButtonPriority !== undefined) applyControllerPriority()
+    // Animation de lancement ou DA changée : le rideau n'a pas la même fenêtre pour toutes (curtain.ts)
+    if (patch.launchAnimation !== undefined || patch.homeStyle !== undefined) refreshCurtain()
     // Touches des manettes changées : toutes les fenêtres (hub, menu en jeu, rideau) les prennent tout de suite
     if (patch.padRemap !== undefined) {
       for (const win of BrowserWindow.getAllWindows()) {

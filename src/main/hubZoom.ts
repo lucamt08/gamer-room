@@ -151,7 +151,7 @@ export function onHubRedrawn(id: number, marks: HubMark[]): void {
  * Attend que l'interface du hub soit redessinée à sa taille actuelle (renderer/src/hubZoom/hubResized.ts), et renvoie ses
  * repères. Aucun (autre page, hub trop lent) : le mouvement se fait quand même, d'après la hauteur seulement.
  */
-async function redrawn(hub: BrowserWindow, maxMs: number): Promise<HubMark[]> {
+export async function redrawn(hub: BrowserWindow, maxMs: number): Promise<HubMark[]> {
   const { width, height } = hub.getContentBounds()
   const request = newPaintRequest(maxMs)
   const message: HubSizeRequest = { id: request.id, width, height }

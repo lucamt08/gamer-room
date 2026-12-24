@@ -54,6 +54,9 @@ export const IPC = {
   resumeGame: 'game:resume', // « Reprendre le jeu » : cache le hub et remet le jeu devant
   showLauncher: 'game:show-launcher', // « Afficher le launcher » de l'écran de chargement
   curtainContent: 'curtain:content', // main → rideau : ce qu'il doit afficher (voir main/curtain.ts)
+  filmCue: 'film:cue', // main → hub, rideau : un ordre de l'animation de lancement (voir main/film/)
+  filmReply: 'film:reply', // hub, rideau → main : la réponse à un ordre
+  filmKit: 'film:kit', // hub → main → rideau : de quoi dessiner la même image que le hub (voir film/hub/kit.ts)
   lavaRequest: 'lava:request', // main → fenêtre : « donne l'état de ta lave » (voir main/lavaSync.ts)
   lavaState: 'lava:state', // fenêtre → main : la réponse (temps et énergie de la lave)
   lavaApply: 'lava:apply', // main → fenêtre : « prends cet état » (le hub et le rideau n'ont qu'une seule lave)

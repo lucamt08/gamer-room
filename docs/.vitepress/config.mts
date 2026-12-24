@@ -118,6 +118,7 @@ export default withMermaid(
             { text: 'Quand le lancement attend le joueur', link: '/fonctionnalites/lancement-bloque' },
             { text: 'Plein écran sans bordure', link: '/fonctionnalites/plein-ecran-sans-bordure' },
             { text: 'Le rideau des transitions', link: '/fonctionnalites/rideau' },
+            { text: 'Les animations de lancement', link: '/fonctionnalites/animations-de-lancement' },
             { text: 'Panneau des fenêtres', link: '/fonctionnalites/panneau-des-fenetres' },
             { text: 'Nouveautés', link: '/fonctionnalites/nouveautes' },
             { text: 'Magasin', link: '/fonctionnalites/magasin' },
@@ -211,6 +212,7 @@ export default withMermaid(
             { text: '0060 · Couleur des boutons et du fond', link: '/decisions/0060-couleur-des-boutons-et-du-fond' },
             { text: '0061 · Un voile pour le plein écran', link: '/decisions/0061-voile-du-plein-ecran' },
             { text: '0062 · Le français sert de clé', link: '/decisions/0062-le-francais-sert-de-cle' },
+            { text: '0065 · Animations de lancement au choix', link: '/decisions/0065-animations-de-lancement-au-choix' },
             { text: 'Modèle de fiche', link: '/decisions/modele' }
           ]
         },

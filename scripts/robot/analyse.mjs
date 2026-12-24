@@ -132,7 +132,8 @@ export function analyse(allFrames, from = 0, to = Infinity) {
     page: episodes(frames, (f) => (f.pg ?? 0) > 0.02, (f) => f.pg ?? 0),
     // (écran presque tout blanc : la fenêtre d'un jeu qui n'a encore rien dessiné)
     blanc: episodes(frames, (f) => f.w > 0.9, (f) => f.w),
-    noir: episodes(frames, (f) => f.n > 0.95, (f) => f.n),
+    // (écran noir : rien du tout dessus. « Le titre », une animation de lancement, attend avec le seul nom du jeu sur du noir)
+    noir: episodes(frames, (f) => f.n > 0.998, (f) => f.n),
     barre: taskbar,
     flashs: flashes,
     main: foreground

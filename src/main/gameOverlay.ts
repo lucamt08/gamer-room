@@ -21,6 +21,7 @@ import { bringHubToFront, getHub } from './hub'
 import { watchRenderer } from './rendererWatch'
 import { newPaintRequest } from './paintAck'
 import { getPlayingGame, isGameRunning, quitGameFromMenu, setGamePaused } from './gameLauncher'
+import { filmReady } from './film/filmCurtain'
 import { clipStatus, freezeClips, resumeClips } from './clips/clips'
 
 let overlay: BrowserWindow | null = null
@@ -358,6 +359,23 @@ export function hideOverlay(refocusGame = true): void {
   ]
 }
 
+/** « Quitter » : le menu disparaît au plus tard au bout de ce temps, même si le rideau n'est pas arrivé (ms). */
+const QUIT_MAX_MS = 4_000
+
+/**
+ * « Quitter le jeu » avec une animation de lancement choisie dans les Paramètres : le rideau se referme par-dessus le menu.
+ * Le panneau sort, la photo du jeu (toujours figé) reste ; tout ça ne disparaît, et le jeu ne repart, qu'une fois caché.
+ */
+function quitUnderCurtain(): void {
+  closing = true
+  overlay!.webContents.send(IPC.overlayClosing, 'panel')
+  const covered = (): void => {
+    if (closing) closeNow(false)
+  }
+  closeTimers = [setTimeout(covered, QUIT_MAX_MS)]
+  quitGameFromMenu(covered)
+}
+
 export function toggleOverlay(view?: OverlayView): void {
   if (isOverlayOpen()) hideOverlay()
   else void showOverlay(view)
@@ -389,8 +407,11 @@ export function registerOverlayIpc(): void {
         // L'écran « Retour à Gamer Room… » apparaît, puis le jeu est fermé derrière comme avec sa croix
         // (voir quitGameFromMenu dans gameLauncher.ts : jamais le bureau, et le jeu revient devant s'il
         // demande « Voulez-vous vraiment quitter ? »)
-        hideOverlay(false)
-        quitGameFromMenu()
+        if (playing && filmReady(playing.game.id)) quitUnderCurtain()
+        else {
+          hideOverlay(false)
+          quitGameFromMenu()
+        }
         break
     }
   })

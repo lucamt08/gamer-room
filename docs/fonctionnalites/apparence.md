@@ -114,6 +114,8 @@ boutons et celle du fond animé.
     [Les DA « Cinéma » et « Pop »](./da-cinema-et-pop.md)). Le hub se recharge quand on ferme les Paramètres ;
   - avec la DA d'origine, le **carrousel** (en 3D ou à plat, sa place) et ce qu'il y a **derrière lui** : voir
     [Le carrousel et le fond du hub](./carrousel-et-fond.md) ;
+  - avec la DA d'origine, l'**animation de lancement** : Le trait, Lever de rideau, Le titre ou L'originale, réglage
+    `launchAnimation` (voir [Les animations de lancement](./animations-de-lancement.md)) ;
   - les **couleurs**, sur une page à deux lignes (voir [Les couleurs](#les-couleurs)) : celle des **boutons**
     (« Normal » ou une teinte) et, avec la DA d'origine, celle du **fond animé** (« Couleurs du jeu » ou un fond fixe) ;
   - avec la DA d'origine, le **fond animé**, en cartes avec un aperçu : « Lampe à lave » (celui du départ),
@@ -334,6 +336,7 @@ fenêtres de l'appli (le menu en jeu est une autre fenêtre) :
 | --- | --- | --- |
 | `classicWindowForm` | `dav-win-side` · `dav-win-full` | Volet sur le côté · Plein écran |
 | `classicOverlayLayout` | `dav-ov-words` · `dav-ov-rail` | Grosses lettres · Rail d'icônes |
+| `launchAnimation` | `dav-la-line` · `dav-la-drape` · `dav-la-title` · `dav-la-classic` | Le trait · Lever de rideau · Le titre · L'originale ([sa page](./animations-de-lancement.md)) |
 
 Quelques éléments ont été ajoutés pour cette allure, cachés dans les autres DA : l'horloge et le mot « Menu »
 séparé de ☰ (`TopBar.tsx`), la flèche « retour » des fenêtres (`Modal.tsx`), le remplissage des curseurs

@@ -71,6 +71,8 @@ flowchart TD
 - **Pas de mouvement** (changement d'un coup, comme avant) si une partie est en cours, si le panneau d'un autre
   programme est ouvert, ou si le rideau est là.
 - `F11` appuyé pendant le mouvement : le dernier choix est appliqué juste après.
+- Attendre que le hub soit **redessiné** après avoir changé de taille (`redrawn`) sert aussi ailleurs : quand il revient en
+  plein écran par-dessus un jeu alors qu'il était dans une fenêtre ([Les animations de lancement](./animations-de-lancement.md)).
 
 ### La barre des tâches ([taskbar.ts](../../src/main/taskbar.ts))
 

@@ -67,6 +67,8 @@ html.da-pop.bg-light .pop {
 .party-pill.primary:focus,
 .update-banner,
 .loading-bar-fill,
+.launch-preview,
+.film,
 .da-loading-bar-fill {
   --accent: var(--c-act);
   --accent-rgb: var(--c-act-rgb);

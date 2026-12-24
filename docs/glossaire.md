@@ -286,6 +286,17 @@ Une fenêtre plein écran, au-dessus de tout, qui couvre l'écran pendant les pa
 Elle cache tout ce qui se passe derrière (launchers qui s'ouvrent, fenêtres qui clignotent) et affiche l'écran de
 chargement. *Code : [curtain.ts](../src/main/curtain.ts)*
 
+### Partition (d'une animation)
+Dans les [animations de lancement](./fonctionnalites/animations-de-lancement.md) : la liste, écrite d'avance, de tout ce qui
+bouge et à quelle heure (« la boîte va de là à là, entre 0,1 et 0,9 seconde »). Le hub et le rideau suivent la même : ils
+dessinent donc la même image au même instant. *Code : [engine.ts](../src/renderer/src/film/engine.ts),
+[score.ts](../src/renderer/src/film/score.ts)*
+
+### Valise (du rideau)
+Ce que le hub donne au rideau pour qu'il sache dessiner la même image que lui : ses mesures, le logo du jeu, ses couleurs,
+des photos de la boîte 3D. Elle est prête avant qu'on appuie sur « Jouer ».
+*Code : [kit.ts](../src/renderer/src/film/hub/kit.ts), [filmKit.ts](../src/main/film/filmKit.ts)*
+
 ### Voile (du plein écran)
 Une fenêtre transparente posée un instant sur tout l'écran quand le hub passe en plein écran, ou en fenêtre. Elle montre
 une photo du hub qui grandit pendant que le vrai change de taille dessous. *Code : [hubZoom.ts](../src/main/hubZoom.ts)*

@@ -4,7 +4,7 @@
 trouver la fenêtre du jeu, vrai .exe, sauter le launcher, REDlauncher, anti-triche, BattlEye, EasyAntiCheat,
 fin de partie, retour au hub, fermeture forcée, bouclier, installateur, .NET, Larian, LariLauncher, deviner le jeu,
 annuler un lancement, garde d'après annulation, jeu qui plante au démarrage, jeu qui ne démarre pas, numéro de
-programme repris, pid réutilisé, Retour à Gamer Room figé, programme resté en arrière-plan
+programme repris, pid réutilisé, Retour à Gamer Room figé, programme resté en arrière-plan, animation de lancement
 
 **Fichiers :**
 [gameLauncher.ts](../../src/main/gameLauncher.ts) ·
@@ -28,7 +28,8 @@ sur le jeu. Quand le jeu se ferme, il fait le chemin inverse.
 
 1. « Jouer » → la lave s'embrase, la jaquette frémit puis s'envole, la lave se disperse jusqu'au noir ; une fente
    s'ouvre alors sur l'écran de chargement, avec la jaquette du jeu floutée en fond (détails :
-   [Le rideau](./rideau.md#l-animation-de-lancement-du-hub-au-rideau-sur-du-noir)).
+   [Le rideau](./rideau.md#l-animation-de-lancement-du-hub-au-rideau-sur-du-noir)). C'est « L'originale » : trois autres
+   sont au choix dans les Paramètres (voir [Les animations de lancement](./animations-de-lancement.md)).
 2. Le jeu apparaît en fondu, en plein écran. Jamais le bureau, jamais un launcher qui clignote.
 3. S'il faut cliquer dans un launcher (se connecter, « Jouer »…) : le bouton **« Afficher le launcher »**
    (bouton A, ou Entrée).
