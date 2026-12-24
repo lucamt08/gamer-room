@@ -63,7 +63,8 @@ Gamer Room (et téléchargées depuis le Microsoft Store si elles manquent).
     floutée, derrière), titre, artiste, playlist, barre d'avancement avec un point, puis des boutons dessinés
     **aléatoire / précédent / lecture-pause / suivant**, le curseur Musique, puis les premières playlists (une
     pochette = la lancer). Pas de compte connecté : les boutons « Spotify » et « Apple Music » (sur le web) à la
-    place. À l'ouverture, la manette est déjà sur « Lecture / Pause » ;
+    place. À l'ouverture, la manette est déjà sur « Lecture / Pause ». Avec Apple Music, **précédent** revient d'abord au
+    début du morceau (après 4 s d'écoute), comme partout : l'appuyer deux fois va au morceau d'avant ;
   - **Playlists** : toutes les playlists, une ligne = la lancer, avec un petit lecteur en bas ;
   - **Sources** : radios, YouTube Music, Spotify et Apple Music sur le web, les applis du PC, Discord, et
     « Comptes connectés › » (Paramètres → Comptes).
