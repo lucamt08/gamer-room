@@ -1,21 +1,19 @@
-// Installation des jeux Steam (et Epic) depuis Gamer Room, et suivi de l'état installé / non installé des jeux Steam.
+// Ouvre la fenêtre « Installer » du magasin d'un jeu, et suit l'état installé / non installé des jeux Steam.
 //
 //  - Bouton « Installer » : on ouvre le lien steam://install/<numéro du jeu>. Steam affiche alors sa
 //    propre fenêtre d'installation (choix du disque…). Gamer Room ne télécharge rien elle-même.
 //  - Toutes les 5 secondes, on relit les fichiers appmanifest de Steam (voir steamLibrary.ts) :
-//      • téléchargement en cours → pourcentage envoyé à l'interface (barre de progression) ;
-//      • mise à jour d'un jeu installé → pourcentage aussi (l'écran de chargement l'affiche : Steam met
-//        le jeu à jour avant de le lancer, voir getSteamDownloadPercent) ;
 //      • installation terminée → le jeu devient jouable (dossier, taille exacte) ;
-//      • jeu désinstallé dans Steam → il repasse en « Non installé » (ses heures restent affichées).
+//      • jeu désinstallé dans Steam → il repasse en « Non installé » (ses heures restent affichées) ;
+//      • téléchargement en cours → suivi à part, chaque seconde (downloads/steamDownloads.ts).
 
 import { shell } from 'electron'
-import type { Game, InstallProgress } from '@shared/types'
+import type { Game } from '@shared/types'
 import { t } from '@shared/i18n'
 import { getGame, getGames, updateGame } from './library'
 import { findSteamFolder, readManifests } from './steamLibrary'
 import { readAppInfo } from './steamAppInfo'
-import { estimateDownloadPercents } from './steamDownloadEstimate'
+import { noteSteamManifests } from './downloads/steamDownloads'
 import { epicInstallUrl, epicUrlFromArgs } from './pcGames/epicGames'
 import { openRiotInstall } from './pcGames/riotGames'
 import { openBattleNetInstall } from './pcGames/battleNetGames'
@@ -23,25 +21,7 @@ import { openBattleNetInstall } from './pcGames/battleNetGames'
 const CHECK_INTERVAL = 5_000 // on relit les fichiers de Steam toutes les 5 s
 
 let timer: NodeJS.Timeout | null = null
-let lastProgress = '{}'
-/** Dernier avancement connu des téléchargements (id du jeu → pourcentage). */
-let currentProgress: InstallProgress = {}
-
-/**
- * Avancement du téléchargement (installation ou mise à jour) d'un jeu Steam, en %, ou undefined si rien
- * n'est en cours. Sert au lancement : un jeu qui se met à jour n'est pas « bloqué » (voir gameLauncher.ts).
- */
-export function getSteamDownloadPercent(gameId: string): number | undefined {
-  return currentProgress[gameId]
-}
-
-/**
- * Tous les téléchargements en cours. L'interface le demande à son ouverture : l'avancement n'est envoyé
- * que quand il change, et un hub qui s'ouvre (ou se recharge) aurait sinon raté le dernier envoi.
- */
-export function getInstallProgress(): InstallProgress {
-  return currentProgress
-}
+let onUpdated: ((game: Game) => void) | null = null
 
 /**
  * Ouvre la fenêtre d'installation du magasin pour ce jeu :
@@ -66,44 +46,34 @@ export async function installGame(gameId: string): Promise<void> {
   }
 }
 
-/**
- * Démarre le suivi. `onGameUpdated` prévient l'interface quand un jeu change (installé, taille…),
- * `onProgress` lui envoie l'avancement des téléchargements en cours.
- */
-export function startSteamInstallWatcher(
-  onGameUpdated: (game: Game) => void,
-  onProgress: (progress: InstallProgress) => void
-): void {
+/** Démarre le suivi. `onGameUpdated` prévient l'interface quand un jeu change (installé, taille…). */
+export function startSteamInstallWatcher(onGameUpdated: (game: Game) => void): void {
   if (timer) return
-  const check = (): void => {
-    try {
-      refresh(onGameUpdated, onProgress)
-    } catch (error) {
-      console.error('[steam] Erreur pendant le suivi des installations', error)
-    }
-  }
-  check()
-  timer = setInterval(check, CHECK_INTERVAL)
+  onUpdated = onGameUpdated
+  checkSteamInstalls()
+  timer = setInterval(checkSteamInstalls, CHECK_INTERVAL)
 }
 
-/** Une vérification : état installé, taille et téléchargement de chaque jeu Steam de la bibliothèque. */
-function refresh(onGameUpdated: (game: Game) => void, onProgress: (progress: InstallProgress) => void): void {
+/** Une vérification tout de suite (toutes les 5 s, et dès qu'un téléchargement se termine). */
+export function checkSteamInstalls(): void {
+  if (!onUpdated) return
+  try {
+    refresh(onUpdated)
+  } catch (error) {
+    console.error('[steam] Erreur pendant le suivi des installations', error)
+  }
+}
+
+/** Une vérification : état installé et taille de chaque jeu Steam de la bibliothèque. */
+function refresh(onGameUpdated: (game: Game) => void): void {
   const steamGames = getGames().filter((g) => g.steamAppId)
   if (steamGames.length === 0) return
   const steamFolder = findSteamFolder()
   if (!steamFolder) return
 
   const manifests = readManifests(steamFolder)
-  const progress: InstallProgress = {}
+  noteSteamManifests(manifests.values())
   let appInfo: ReturnType<typeof readAppInfo> | null = null // lu seulement si besoin
-  // Téléchargements en cours (installation, ou mise à jour d'un jeu installé) : avancement EN DIRECT
-  // (Steam ne réécrit son fichier que rarement, voir steamDownloadEstimate.ts)
-  //  - pas encore installé : tant qu'il y a quelque chose à télécharger ;
-  //  - installé : mise à jour pas encore téléchargée en entier
-  const downloading = [...manifests.values()].filter((m) =>
-    m.installed ? m.updateRequired && m.bytesToDownload > 0 && m.bytesDownloaded < m.bytesToDownload : m.bytesToDownload > 0
-  )
-  const percents = estimateDownloadPercents(steamFolder, downloading)
 
   for (const game of steamGames) {
     const m = manifests.get(game.steamAppId!)
@@ -120,9 +90,6 @@ function refresh(onGameUpdated: (game: Game) => void, onProgress: (progress: Ins
         patch.sizeBytes = m.sizeOnDisk
         patch.sizeIsEstimate = false
       }
-      // Mise à jour en cours (ou en attente) : Steam la fait avant de lancer le jeu
-      const percent = percents.get(m.appId)
-      if (percent !== undefined) progress[game.id] = percent
     } else {
       // Pas installé (ou téléchargement en cours) : taille estimée à installer
       if (game.installed !== false) {
@@ -137,18 +104,8 @@ function refresh(onGameUpdated: (game: Game) => void, onProgress: (progress: Ins
           patch.sizeIsEstimate = true
         }
       }
-      const percent = m ? percents.get(m.appId) : undefined
-      if (percent !== undefined) progress[game.id] = percent
     }
 
     if (Object.keys(patch).length > 0) onGameUpdated(updateGame(game.id, patch))
-  }
-
-  // On ne prévient l'interface que si l'avancement a changé
-  currentProgress = progress
-  const text = JSON.stringify(progress)
-  if (text !== lastProgress) {
-    lastProgress = text
-    onProgress(progress)
   }
 }

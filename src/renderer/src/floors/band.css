@@ -318,6 +318,92 @@
   animation: floor-icon-draw 0.7s var(--ease-soft) backwards;
 }
 
+/* ---------- Les téléchargements (downloads/downloadsBand.ts) : la 1re case, là seulement pendant que des jeux arrivent ----------
+   (on anime sa pastille, jamais la case entière : elle contient le verre de son tiroir) */
+.band-slot-ring .band-pill {
+  animation: band-arrive 0.55s var(--ease-soft) backwards;
+}
+@keyframes band-arrive {
+  from {
+    opacity: 0;
+    transform: translateX(1.4vh) scale(0.9);
+  }
+}
+.band-slot-ring.is-leaving .band-pill {
+  opacity: 0;
+  transition: opacity 0.35s var(--ease-soft);
+}
+.band-slot-ring .band-icon {
+  opacity: 1;
+}
+.band-slot-ring .band-icon .floor-icon {
+  width: 1.7vh;
+  height: 1.7vh;
+}
+.band-slot-ring .band-label-inner {
+  font-variant-numeric: tabular-nums;
+}
+.band-ring {
+  grid-area: 1 / 1;
+  width: 3.3vh;
+  height: 3.3vh;
+  margin: -0.4vh;
+  rotate: -90deg;
+}
+.band-slot-ring .band-icon .floor-icon {
+  grid-area: 1 / 1;
+}
+.band-ring circle {
+  fill: none;
+  stroke-width: 2.6;
+}
+.band-ring-track {
+  stroke: color-mix(in srgb, var(--text) 22%, transparent);
+}
+.band-ring-fill {
+  stroke: var(--accent);
+  stroke-linecap: round;
+  stroke-dasharray: 100;
+  transition: stroke-dashoffset 0.9s linear;
+}
+/* (rien n'avance encore, ou il range les fichiers : il respire, comme le trait sous « Préparation… ») */
+.band-ring.is-waiting {
+  animation: band-ring-wait 1.1s ease-in-out infinite;
+}
+@keyframes band-ring-wait {
+  50% {
+    opacity: 0.35;
+  }
+}
+.band-ring.is-paused .band-ring-fill {
+  stroke: color-mix(in srgb, var(--text) 60%, transparent);
+}
+/* Un jeu dans le tiroir : sa jaquette, et sa jauge sous son nom */
+.band-item-cover {
+  flex: none;
+  width: 3.2vh;
+  height: 4.8vh;
+  border-radius: 0.6vh;
+  object-fit: cover;
+}
+.band-item-gauge {
+  position: relative;
+  display: block;
+  height: 0.3vh;
+  margin-top: 0.5vh;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--text) 20%, transparent);
+}
+.band-item-gauge::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--progress);
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width 0.9s linear;
+}
+
 /* Le bandeau allumé (stick vers le haut) : le carrousel recule un peu vers le bas, le reste s'efface à moitié.
    (`.app` devant : plus fort que les transitions de styles.css ; floors.css fait de même pour les étages) */
 .app.band-open .shelf-scroll {
@@ -348,7 +434,9 @@
     transition-delay: 0s !important;
   }
   .band-pill.pad-focus .floor-icon-line,
-  .band-item.pad-focus .floor-icon-line {
+  .band-item.pad-focus .floor-icon-line,
+  .band-slot-ring .band-pill,
+  .band-ring.is-waiting {
     animation: none;
   }
 }

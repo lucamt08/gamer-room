@@ -8,8 +8,10 @@
 // Buter contre un bout de la rangée (`edge`) lui donne un petit coup dans ce sens.
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { Game, InstallProgress } from '@shared/types'
-import { formatPercent, t } from '@shared/i18n'
+import type { Downloads } from '@shared/downloads'
+import type { Game } from '@shared/types'
+import { t } from '@shared/i18n'
+import { downloadBadge } from '../downloads/downloadTexts'
 import type { EdgeBump } from '../home/homeProps'
 import TileIcon from '../home/TileIcon'
 import PopCover from './PopCover'
@@ -24,13 +26,13 @@ interface Props {
   /** Dernière case choisie : la rangée reste à sa place quand on descend dans la barre d'icônes. */
   anchor: number
   playingId: string | null
-  installProgress: InstallProgress
+  downloads: Downloads
   onPick: (index: number) => void
   onOpenLibrary: () => void
   edge: EdgeBump | null
 }
 
-export default function PopRow({ games, focus, anchor, playingId, installProgress, onPick, onOpenLibrary, edge }: Props) {
+export default function PopRow({ games, focus, anchor, playingId, downloads, onPick, onOpenLibrary, edge }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const track = useRef<HTMLDivElement>(null)
   // De combien la rangée a glissé vers la gauche (px)
@@ -80,13 +82,13 @@ export default function PopRow({ games, focus, anchor, playingId, installProgres
     <div className="pop-row" ref={box}>
       <div ref={track} className="pop-row-track" style={{ transform: `translateX(${-shift}px)` }}>
         {games.map((game, index) => {
-          const installPercent = installProgress[game.id]
+          const download = downloads[game.id]
           const state =
             game.id === playingId
               ? t('En cours')
               : game.installed === false
-                ? installPercent !== undefined
-                  ? formatPercent(installPercent)
+                ? download
+                  ? downloadBadge(download)
                   : '⬇'
                 : null
           return (

@@ -40,6 +40,8 @@ export interface FloorTile extends Tile {
   items?: FloorTile[]
   /** Choix en cours (sortie du son par laquelle le son sort…) : une coche dans le tiroir. */
   checked?: boolean
+  /** Un jeu qui se télécharge (0 à 100) : sa jauge, sous son nom (tiroir du bandeau, downloads/downloadsBand.ts). */
+  progress?: number
 }
 
 export interface Floor {

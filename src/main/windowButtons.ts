@@ -18,6 +18,7 @@
 
 import { spawn, type ChildProcessWithoutNullStreams } from 'child_process'
 import { app } from 'electron'
+import { isLoginTitle } from './loginTitles'
 import * as wm from './windowManager'
 import type { Hwnd } from './windowManager'
 
@@ -113,6 +114,7 @@ export async function listWindowButtons(hwnd: Hwnd): Promise<WindowButton[]> {
       .slice(0, MAX_BUTTONS)
       .map((b) => ({ name: b.name, key: WIN32_PREFIX + String(b.hwnd) }))
   }
+  if (isLoginTitle(wm.getWindowTitle(hwnd))) return [] // (« Se connecter » à Battle.net : jamais lue, voir loginTitles.ts)
   // 2. Sinon (pages web de Steam, Epic…) : UI Automation, avec PowerShell
   const reply = await request({ cmd: 'list', hwnd: String(hwnd) })
   if (!reply || reply.error) return []
@@ -120,6 +122,15 @@ export async function listWindowButtons(hwnd: Hwnd): Promise<WindowButton[]> {
   const buttons = Array.isArray(reply.buttons) ? reply.buttons : reply.buttons ? [reply.buttons] : []
   return buttons.filter((b) => typeof b?.name === 'string' && typeof b?.key === 'string')
 }
+
+/** Attend que plus aucune fenêtre ne soit lue ici, avant d'en fermer une (pourquoi : windowReader/index.ts). */
+export async function whenButtonsRest(maxMs = 500): Promise<void> {
+  const end = Date.now() + maxMs
+  while (waiting.size > 0 && Date.now() < end) await new Promise((resolve) => setTimeout(resolve, 15))
+}
+
+/** Les boutons d'une fenêtre sont-ils en train d'être lus ? */
+export const isReadingButtons = (): boolean => waiting.size > 0
 
 /**
  * Appuie sur un bouton de la fenêtre. Renvoie 'pressed' (fait), 'needEnter' (le bouton a la main au clavier :

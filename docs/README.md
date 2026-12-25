@@ -82,7 +82,8 @@ La **recherche** (en haut, ou `Ctrl + K`) trouve une page avec un mot incomplet,
 - [Flawless Widescreen](./fonctionnalites/flawless-widescreen.md) : correctifs ultrawide activés tout seuls.
 
 ### Installations et temps de jeu
-- [Installer un jeu et suivre les téléchargements](./fonctionnalites/installations.md)
+- [Installer un jeu et suivre les téléchargements](./fonctionnalites/installations.md) : la carte « Installer », où en est le
+  téléchargement, « Installé, prêt à jouer ».
 - [Temps de jeu (et mode arrière-plan)](./fonctionnalites/temps-de-jeu.md)
 
 ### Coulisses

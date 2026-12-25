@@ -163,13 +163,36 @@ export function setHubFullscreen(window: BrowserWindow, on: boolean): void {
     const screenRect = wm.getMonitorRectForWindow(hwnd) ?? screenRectOf(window)
     const style = wm.makeOwnWindowBorderless(hwnd, screenRect)
     fullscreenState.set(window, { style, bounds, maximized })
+    if (behindAwake) keepBehindHubAwake(true)
   } else {
     const saved = fullscreenState.get(window)!
     fullscreenState.delete(window)
+    wm.keepAwakeBehind(hwnd, false) // (AVANT de lui rendre ses bords, voir keepAwakeBehind)
     wm.restoreFramedWindow(hwnd, saved.style)
     window.setBounds(saved.bounds)
     if (saved.maximized) window.maximize()
+    if (behindAwake) keepBehindHubAwake(true)
   }
+}
+
+/** Les fenêtres derrière le hub doivent-elles rester « réveillées » en ce moment ? */
+let behindAwake = false
+
+/**
+ * Les fenêtres cachées derrière le hub continuent-elles de se dessiner ? Oui pendant que le panneau des fenêtres
+ * (launcherEmbed.ts) en prépare une : Steam ou Epic, caché par le hub, arrêtait sinon de se dessiner, et on le
+ * découvrait tout noir ; et endormis, ils ne disent plus rien d'eux (carte « Installer », installCard/).
+ * Deux façons de faire, en plein écran et en fenêtre : voir wm.keepAwakeBehind et wm.keepAwakeBehindFramed.
+ * ⚠️ Pas plus longtemps que nécessaire : une fenêtre éveillée se croit visible, et Steam y ouvre ses boîtes (voir wakeHidden).
+ */
+export function keepBehindHubAwake(on: boolean): void {
+  behindAwake = on
+  const window = getHub()
+  if (!window) return
+  const hwnd = wm.hwndFromBuffer(window.getNativeWindowHandle())
+  const full = isHubFullscreen(window)
+  wm.keepAwakeBehindFramed(hwnd, on && !full)
+  wm.keepAwakeBehind(hwnd, on && full)
 }
 
 /** L'écran du hub, en pixels réels */

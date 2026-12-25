@@ -5,11 +5,27 @@ import { app, BrowserWindow, dialog, ipcMain, shell, type IpcMainInvokeEvent } f
 import type { AccountAction, AnimatedHeroCandidate, LauncherId, GameArt, GameExtras, GameInfo, GamePatch, NewsFeed, PanelSlot, RadioStation, Settings } from '@shared/types'
 import { t } from '@shared/i18n'
 import type { CarnetEntryInput } from '@shared/carnet'
+import { isQuestionAnswer } from '@shared/question'
 import { getNews } from './news/news'
 import { buyShopOffer, getShopHome, getShopPage, searchShop } from './shop/shop'
 import { shopMore } from './shop/shopMore'
 import { closeNewsReader, newsReaderBack, openNewsReader, scrollNewsReader, setNewsReaderSlot } from './news/newsReader'
-import { closeLauncherPanel, dismissLauncherPanel, openAppPanel, openInstallPanel, openStorePagePanel, setLauncherPanelSlot } from './launcherEmbed'
+import {
+  answerFolder,
+  answerQuestion,
+  closeLauncherPanel,
+  dismissLauncherPanel,
+  chooseInstall,
+  giveInstallOrder,
+  leaveInstallCard,
+  openAppPanel,
+  openInstallPanel,
+  openStorePagePanel,
+  setLauncherPanelSlot,
+  showFolderWindow,
+  showQuestionWindow
+} from './launcherEmbed'
+import { isFolderPath, listFolders } from './installCard/folders'
 import {
   findMediaApp,
   forgetStartApps,
@@ -53,7 +69,9 @@ import * as sgdb from './steamgriddb'
 import { getPlayingGame, launchGame, killRunningGame, resumeGame, showLauncher } from './gameLauncher'
 import { onPainted } from './paintAck'
 import { getPadMode, setPadMode } from './padMode'
-import { getInstallProgress, installGame } from './steamInstalls'
+import { getDownloads, getInstallProgress } from './downloads/downloads'
+import { openStoreDownloads } from './downloads/openStoreDownloads'
+import { installGame } from './steamInstalls'
 import { addPcGames, listPcGames } from './pcGames/pcGames'
 import { updateGameSizes } from './gameSizes'
 import { getSettings, saveSettings } from './settings'
@@ -191,26 +209,24 @@ export function registerIpcHandlers(): void {
       return []
     }
   })
-  // Jeu Steam, Epic ou Riot pas installé : ouvre la fenêtre d'installation du magasin
-  // Puis la vraie fenêtre du launcher s'affiche dans un panneau de Gamer Room (voir launcherEmbed.ts)
-  // Le rideau couvre l'écran pendant que le launcher se met en place (on ne voit rien bouger derrière)
+  // Jeu pas installé (Steam, Epic, Riot, Battle.net) : la carte « Installer » de Gamer Room s'ouvre, et la fenêtre du
+  // magasin se prépare derrière le hub, cachée (voir launcherEmbed.ts et installCard/)
   ipcMain.handle(IPC.installGame, async (_event, id: string) => {
     const game = library.getGame(id)
-    // Le panneau d'abord : il surveille les fenêtres du launcher (et lève le rideau quoi qu'il arrive)
-    if (game) await openInstallPanel(game)
     try {
-      await installGame(id)
+      // (Le panneau s'ouvre d'abord : il surveille les fenêtres du launcher. Puis il fait la demande, et peut la refaire)
+      if (game) await openInstallPanel(game, () => installGame(id))
+      else await installGame(id)
     } catch (error) {
       closeLauncherPanel()
       throw error
     }
   })
   ipcMain.handle(IPC.getInstallProgress, () => getInstallProgress())
-  // Bouton « Installation… 42 % » : la page des téléchargements de Steam (seul magasin dont on suit
-  // l'avancement), dans le panneau comme toute fenêtre d'un autre programme
-  ipcMain.handle(IPC.openDownloads, () =>
-    openStorePagePanel(t('Steam · Téléchargements'), () => shell.openExternal('steam://open/downloads'))
-  )
+  ipcMain.handle(IPC.getDownloads, () => getDownloads())
+  // Bouton « Installation 42 % » : là où le magasin montre ses téléchargements, dans le panneau comme toute fenêtre d'un autre
+  // programme (downloads/openStoreDownloads.ts)
+  ipcMain.handle(IPC.openDownloads, (_event, id: unknown) => openStoreDownloads(typeof id === 'string' ? library.getGame(id) : undefined))
   ipcMain.handle(IPC.launcherPanelSlot, (_event, slot: PanelSlot) => {
     const ok = [slot?.x, slot?.y, slot?.width, slot?.height].every((n) => typeof n === 'number' && Number.isFinite(n))
     if (ok && slot.width > 0 && slot.height > 0) setLauncherPanelSlot(slot)
@@ -220,6 +236,26 @@ export function registerIpcHandlers(): void {
     if (Number.isInteger(index)) void pressPanelButton(index)
   })
   ipcMain.handle(IPC.launcherPanelMail, () => openPanelMail())
+  // Carte « Installer » de Gamer Room : chaque choix du joueur (un disque, un dossier, une case), puis « Installer »
+  ipcMain.handle(IPC.installChoose, (_event, choice: unknown) => {
+    const { drive, folder, option, checked } = (choice ?? {}) as Record<string, unknown>
+    if (typeof drive === 'string') chooseInstall({ drive })
+    else if (isFolderPath(folder)) chooseInstall({ folder })
+    else if (typeof option === 'string' && typeof checked === 'boolean') chooseInstall({ option, checked })
+  })
+  ipcMain.handle(IPC.installOrder, () => giveInstallOrder())
+  ipcMain.handle(IPC.installShowStore, () => leaveInstallCard())
+  ipcMain.handle(IPC.listFolders, (_event, path: unknown) => listFolders(isFolderPath(path) ? path : null))
+  // Le programme du panneau demande un dossier (changer l'emplacement d'un jeu…), choisi dans Gamer Room
+  ipcMain.handle(IPC.folderAnswer, (_event, path: unknown) => {
+    if (path === null || isFolderPath(path)) return answerFolder(path)
+  })
+  ipcMain.handle(IPC.folderShowReal, () => showFolderWindow())
+  // Il pose une petite question, et Gamer Room la montre avec ses propres boutons (questionCard/)
+  ipcMain.handle(IPC.questionAnswer, (_event, answer: unknown) => {
+    if (isQuestionAnswer(answer)) return answerQuestion(answer)
+  })
+  ipcMain.handle(IPC.questionShowReal, () => showQuestionWindow())
 
   // Panneau de détails : fiche du jeu (page Steam ou Wikipédia, en cache) + succès Steam (voir gameInfo.ts)
   ipcMain.handle(IPC.gameInfo, async (_event, id: string): Promise<GameInfo> => {

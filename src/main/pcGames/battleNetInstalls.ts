@@ -3,7 +3,7 @@
 // Toutes les 10 secondes, on relit la liste des jeux Battle.net installés (product.db, voir battleNetGames.ts) :
 //  - un jeu de Gamer Room vient d'être installé dans Battle.net → il devient jouable (dossier, vrai .exe) ;
 //  - un jeu a été désinstallé → il repasse en « Non installé » (bouton « Installer », ses heures restent affichées).
-// (Battle.net n'écrit pas l'avancement du téléchargement de façon simple : pas de pourcentage.)
+// (L'avancement du téléchargement : downloads/battleNetDownloads.ts.)
 
 import type { Game } from '@shared/types'
 import { getGames, updateGame } from '../library'
@@ -13,6 +13,12 @@ import { listBattleNetGames } from './battleNetGames'
 const CHECK_INTERVAL = 10_000
 
 let timer: NodeJS.Timeout | null = null
+let checkNow: (() => void) | null = null
+
+/** Une vérification tout de suite, sans attendre les 10 s (un téléchargement vient de se terminer : downloads/downloads.ts). */
+export function checkBattleNetInstalls(): void {
+  checkNow?.()
+}
 
 /** Démarre le suivi. `onGameUpdated` prévient l'interface quand un jeu change. */
 export function startBattleNetInstallWatcher(onGameUpdated: (game: Game) => void): void {
@@ -50,6 +56,7 @@ export function startBattleNetInstallWatcher(onGameUpdated: (game: Game) => void
       console.error('[battle.net] Erreur pendant le suivi des installations', error)
     }
   }
+  checkNow = check
   check()
   timer = setInterval(check, CHECK_INTERVAL)
 }

@@ -9,8 +9,8 @@
 //   avancement ≈ BytesStaged (dernière valeur écrite par Steam) + octets écrits par steam.exe depuis.
 // Dès que Steam réécrit son fichier, on repart de sa valeur (l'estimation ne dérive jamais longtemps).
 //
-// Steam ne télécharge qu'un jeu à la fois : seul le téléchargement dont le fichier a été réécrit en dernier
-// profite de l'estimation, les autres (en attente) gardent la valeur du fichier.
+// Steam ne télécharge qu'un jeu à la fois : seul celui dont il s'occupe (steamDownloadLog.ts ; sinon celui dont le fichier a
+// été réécrit en dernier) profite de l'estimation, les autres (en attente) gardent la valeur du fichier.
 //
 // Gamer Room démarré EN PLEIN téléchargement : le fichier de Steam peut dater de plusieurs minutes (0 %).
 // Point de départ alors lu dans le journal des téléchargements de Steam (logs\content_log.txt) : la ligne
@@ -19,6 +19,7 @@
 
 import { closeSync, openSync, readSync, statSync } from 'node:fs'
 import { join } from 'node:path'
+import { runningPids } from './downloads/storeProcess'
 import * as wm from './windowManager'
 import type { SteamManifest } from './steamLibrary'
 
@@ -38,21 +39,29 @@ interface Base {
 
 const bases = new Map<number, Base>()
 
-/**
- * Avancement (0-99 %) des téléchargements Steam en cours, d'après leurs fichiers appmanifest.
- * `downloading` : les jeux en cours de téléchargement (installation ou mise à jour).
- * Renvoie numéro du jeu → pourcentage.
- */
-export function estimateDownloadPercents(steamFolder: string, downloading: SteamManifest[]): Map<number, number> {
-  const result = new Map<number, number>()
-  for (const m of downloading) result.set(m.appId, percentFromFile(m))
+/** Octets déjà arrivés, et en tout. */
+export interface Progress {
+  done: number
+  total: number
+}
 
-  // Le téléchargement actif = celui dont Steam a réécrit le fichier en dernier
-  const active = [...downloading].sort((a, b) => b.modifiedAt - a.modifiedAt)[0]
+/**
+ * Où en sont les téléchargements Steam en cours, d'après leurs fichiers appmanifest (numéro du jeu → octets).
+ * `downloading` : les jeux en cours de téléchargement (installation ou mise à jour). `activeId` : celui dont Steam s'occupe
+ * (null : aucun ; undefined : on ne sait pas).
+ */
+export function estimateProgress(steamFolder: string, downloading: SteamManifest[], activeId?: number | null): Map<number, Progress> {
+  const result = new Map<number, Progress>()
+  for (const m of downloading) result.set(m.appId, progressFromFile(m))
+
+  const active =
+    activeId === undefined
+      ? [...downloading].sort((a, b) => b.modifiedAt - a.modifiedAt)[0]
+      : downloading.find((m) => m.appId === activeId)
   for (const appId of [...bases.keys()]) if (appId !== active?.appId) bases.delete(appId)
   if (!active || active.bytesToStage <= 0) return result
 
-  const steamPid = wm.findProcessByName('steam.exe')
+  const steamPid = runningPids('steam.exe')[0] ?? null
   const writes = steamPid !== null ? wm.getProcessWriteBytes(steamPid) : null
   if (steamPid === null || writes === null) return result
 
@@ -72,10 +81,9 @@ export function estimateDownloadPercents(steamFolder: string, downloading: Steam
     base = { modifiedAt: active.modifiedAt, staged, writes, steamPid }
     bases.set(active.appId, base)
   }
-  const staged = base.staged + (writes - base.writes)
-  const estimate = Math.min(99, Math.floor((staged / active.bytesToStage) * 100))
-  // Jamais en dessous de ce que dit le fichier de Steam
-  result.set(active.appId, Math.max(result.get(active.appId) ?? 0, estimate))
+  // Jamais en dessous de ce que dit le fichier de Steam, ni au-dessus du total
+  const staged = Math.max(active.bytesStaged, base.staged + (writes - base.writes))
+  result.set(active.appId, { done: Math.min(staged, active.bytesToStage), total: active.bytesToStage })
   return result
 }
 
@@ -144,8 +152,7 @@ function parseLogTime(text: string): number {
 }
 
 /** Avancement d'après le fichier de Steam seulement. */
-function percentFromFile(m: SteamManifest): number {
-  if (m.bytesToStage > 0) return Math.min(99, Math.floor((m.bytesStaged / m.bytesToStage) * 100))
-  if (m.bytesToDownload > 0) return Math.min(99, Math.floor((m.bytesDownloaded / m.bytesToDownload) * 100))
-  return 0
+function progressFromFile(m: SteamManifest): Progress {
+  if (m.bytesToStage > 0) return { done: m.bytesStaged, total: m.bytesToStage }
+  return { done: m.bytesDownloaded, total: m.bytesToDownload }
 }

@@ -95,7 +95,8 @@ export function watchSwitchKeys(): void {
   if (wm.isSwitchKeyDown()) leavingAt = Date.now()
 }
 
-function leftOnPurpose(): boolean {
+/** Le joueur vient-il de partir exprès dans un autre programme ? */
+export function leftOnPurpose(): boolean {
   return Date.now() - leavingAt < LEAVING_MS
 }
 

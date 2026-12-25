@@ -98,19 +98,26 @@ export function analyse(allFrames, from = 0, to = Infinity) {
   // dans l'ordre des fenêtres, tout ce qui précède la plus basse des grandes fenêtres de Gamer Room.
   // Une ligne à chaque changement : { t, fin, fenetres } (`fin` = jusqu'à quand cet ordre a duré).
   const above = []
-  const foreignAbove = (pile) => {
-    const ours = (w) => /^(electron|gamer room)/i.test(w.exe ?? '')
+  // (Et à part : quand la fenêtre « Choisir un dossier » d'un FAUX launcher se voit. Gamer Room doit la rendre transparente,
+  //  puis la garder derrière le hub)
+  const dialogs = []
+  const ours = (w) => /^(electron|gamer room)/i.test(w.exe ?? '')
+  const isSeen = (w) => !(w.alpha !== undefined && w.alpha <= 2)
+  const aboveHub = (pile) => {
     const big = (w) => (w.rect[2] - w.rect[0]) * (w.rect[3] - w.rect[1]) > 0.8 * screenWidth * screenHeight
     const floor = pile.findLastIndex((w) => ours(w) && big(w))
-    return (floor < 0 ? [] : pile.slice(0, floor))
-      .filter((w) => !ours(w) && !/^(robot|fauxjeu|espion)/i.test(w.exe ?? '') && !IGNORED_CLASSES.has(w.classe) && !(w.alpha !== undefined && w.alpha <= 2))
-      .map((w) => ({ h: w.h, exe: w.exe, titre: w.titre, classe: w.classe, rect: w.rect }))
+    return floor < 0 ? [] : pile.slice(0, floor)
   }
+  const foreignAbove = (pile) =>
+    aboveHub(pile)
+      .filter((w) => !ours(w) && !/^(robot|fauxjeu|espion)/i.test(w.exe ?? '') && !IGNORED_CLASSES.has(w.classe) && isSeen(w))
+      .map((w) => ({ h: w.h, exe: w.exe, titre: w.titre, classe: w.classe, rect: w.rect }))
   let before = null // (le dernier ordre connu AVANT `from` : c'est lui qui vaut au début)
   for (const frame of allFrames) {
     if (!frame.pile || frame.t > to) continue
     if (frame.t < from) before = frame.pile
     else {
+      if (aboveHub(frame.pile).some((w) => w.classe === '#32770' && /^robot/i.test(w.exe ?? '') && isSeen(w))) dialogs.push(frame.t)
       if (before && above.length === 0) above.push({ t: from, fenetres: foreignAbove(before) })
       above.push({ t: frame.t, fenetres: foreignAbove(frame.pile) })
     }
@@ -122,6 +129,7 @@ export function analyse(allFrames, from = 0, to = Infinity) {
   return {
     images: frames.length,
     dessus: above,
+    boites: dialogs,
     // (une image toutes les 17 ms environ : si l'espion a pris du retard, les trous sont notés)
     gaps: frames.filter((f, i) => i > 0 && f.t - frames[i - 1].t > 80).length,
     bureau: episodes(frames, (f) => f.v > 0.004 || f.vv > 0.04 || f.b > 0.02, (f) => Math.max(f.v, f.vv, f.b)),

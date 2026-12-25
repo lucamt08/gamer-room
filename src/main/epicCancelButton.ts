@@ -2,9 +2,9 @@
 // photo de la fenêtre.
 //
 // Pourquoi : tant que cette boîte est ouverte, Epic refuse de fermer sa fenêtre. Il ignore la demande de
-// fermeture (la croix), et même la touche Échap. Seul un clic sur « Annuler » la ferme. Et Gamer Room ne peut
-// pas LIRE ce bouton : Epic dessine sa fenêtre lui-même, sans rien montrer à l'outil d'accessibilité de
-// Windows (UI Automation, voir windowButtons.ts : il n'y voit aucun élément).
+// fermeture (la croix), et même la touche Échap. Seul un clic sur « Annuler » la ferme. Et ce
+// launcher-là (l'ANCIEN, à fond blanc) ne laisse pas LIRE ce bouton : il dessine sa fenêtre lui-même, sans rien
+// montrer à l'outil d'accessibilité de Windows (UI Automation). Le nouveau se lit : installCard/.
 //
 // Ce qu'on cherche, par les couleurs (marche dans toutes les langues) : sur le fond blanc de la boîte, le
 // bouton BLEU « Installer », puis juste à sa droite le bouton « Annuler », de la même hauteur. « Annuler » est

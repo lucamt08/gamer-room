@@ -31,9 +31,10 @@ lancé par erreur.
   - les infos du jeu **descendent d'en haut**, une ligne après l'autre, se poser à droite de la boîte (une fois sa
     place libre, voir « L'ordre d'arrivée » plus bas ; dans une colonne de 30 % de l'écran : un nom long passe à la
     ligne) : d'où vient
-    le jeu, « Prêt à jouer » (ou « À installer »), son nom, le **temps de jeu**, la **dernière partie**, la
-    **taille** (« 33,6 Go sur 78,2 Go » pendant un téléchargement), puis trois boutons en texte seul, avec un trait
-    sous celui qui est choisi : **Jouer** (ou « Installer », « Installation 42 % »), **Infos**, **Retour**.
+    le jeu, « Prêt à jouer » (ou « À installer », « Installation en cours », « En pause »), son nom, le **temps de jeu**, la
+    **dernière partie**, la **taille** (« 33,6 Go sur 78,2 Go » pendant un téléchargement, avec le **temps restant**), puis
+    trois boutons en texte seul, avec un trait sous celui qui est choisi : **Jouer** (ou « Installer »,
+    « Installation 42 % »), **Infos**, **Retour**.
 - C'est l'**inverse des étages du hub** : eux arrivent par le bas (on descend), l'avant-lancement arrive par le haut
   (on monte vers le jeu).
 
@@ -51,8 +52,8 @@ lancé par erreur.
 - **Retour** : tout est joué à l'envers. Les infos s'en vont d'abord (vite, en remontant un peu), puis la boîte
   reprend sa place, les cartes reviennent, et la barre du haut et le nom du jeu reviennent une fois les infos parties.
 - **Jouer** : la boîte part de là où elle est vers l'écran de chargement (l'animation de lancement habituelle,
-  [Le rideau](./rideau.md)). Un jeu pas installé : « Installer » ouvre la fenêtre du magasin et l'avant-lancement
-  se referme.
+  [Le rideau](./rideau.md)). Un jeu pas installé : « Installer » ouvre la
+  [carte « Installer »](./installations.md) et l'avant-lancement se referme.
 - À la manette, la légende des contrôles (en bas à droite) montre Choisir, Valider, Infos, Retour.
 
 ### Pendant une partie

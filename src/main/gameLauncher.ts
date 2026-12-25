@@ -46,6 +46,7 @@ import { transferLava } from './lavaSync'
 import { bringCurtainToFront, coverScreen, getCurtainWindow, liftCurtain, onBackdropFocused, setCurtainTopmost, syncBackdrop } from './curtain'
 import { newPaintRequest } from './paintAck'
 import {
+  cancelPanelQuestion,
   closeLauncherPanel,
   closeLauncherPanelOn,
   isPanelOpen,
@@ -66,8 +67,9 @@ import {
   storeOfWindowExe
 } from './knownLaunchers'
 import { isShownDialog, releaseDialogs, resetDialogs, showNewDialogs } from './launchDialogs'
+import { LaunchQuestions } from './launchQuestions'
 import { LaunchActivity, StoreDownloadWatch } from './launchActivity'
-import { getSteamDownloadPercent } from './steamInstalls'
+import { getDownloadPercent as getSteamDownloadPercent } from './downloads/downloads'
 import { activeAccountIdAsync } from './steamPlaytime'
 import { isRiotLaunch, requestRiotLaunch } from './pcGames/riotLaunch'
 import { isSteamRunning } from './steamLibrary'
@@ -144,6 +146,12 @@ interface Session {
   processesBefore: Set<number>
   /** Signes de vie du lancement (filet de sécurité, voir launchActivity.ts). */
   activity: LaunchActivity
+  /** Les petites fenêtres du magasin qui attendent le joueur : une question, un mot de passe (voir launchQuestions.ts). */
+  questions: LaunchQuestions
+  /** Le magasin a refusé de lancer le jeu, et le joueur a vu pourquoi */
+  refusalShown: boolean
+  /** Jeu Riot : la demande de lancement est encore en train d'être répétée (voir askRiot) */
+  askingRiot: boolean
   /** Le lancement semble attendre le joueur (voir RunningState.waiting), et depuis quand. */
   waiting: RunningState['waiting']
   waitingSince: number
@@ -470,9 +478,15 @@ export async function launchGame(gameToLaunch: Game): Promise<void> {
   if (session && isBattleNetLaunch(gameToLaunch)) scheduleBattleNetRetry(session)
   // Jeu Riot : Riot ne lance plus le jeu tout seul, on le lui demande (voir riotLaunch.ts)
   const s = session as Session | null
-  if (s && isRiotLaunch(gameToLaunch)) {
-    void requestRiotLaunch(gameToLaunch, () => session !== s || s.gameWindow !== null || gameProcessStarted(s, false))
-  }
+  if (s && isRiotLaunch(gameToLaunch)) askRiot(s)
+}
+
+function askRiot(s: Session): void {
+  if (s.askingRiot) return
+  s.askingRiot = true
+  void requestRiotLaunch(s.game, () => session !== s || s.gameWindow !== null || gameProcessStarted(s, false)).finally(() => {
+    s.askingRiot = false
+  })
 }
 
 /**
@@ -480,8 +494,13 @@ export async function launchGame(gameToLaunch: Game): Promise<void> {
  * (Battle.net encore en train de se connecter…), on renvoie la commande une fois.
  */
 function scheduleBattleNetRetry(s: Session): void {
-  const timer = setTimeout(() => {
-    if (session !== s || s.gameWindow || gameProcessStarted(s)) return
+  // (Le joueur se connecte : la demande est refaite après, voir askStoreAgain)
+  const useless = (): boolean => session !== s || !!s.gameWindow || gameProcessStarted(s) || s.questions.loggingIn
+  const timer = setTimeout(async () => {
+    if (useless()) return
+    // (Il n'a peut-être rien entendu parce qu'il s'est figé en se fermant : il est d'abord redémarré)
+    await ensureBattleNetReady(s.game, () => {}, () => session !== s)
+    if (useless()) return
     console.log("[battle.net] Le jeu n'a pas démarré : on renvoie la commande de lancement")
     startProcess(s.game.exePath, s.game.args, s.game.workingDir).once('error', (error) =>
       console.warn('[battle.net] Nouvel envoi impossible', error.message)
@@ -605,6 +624,9 @@ function startGame(gameToLaunch: Game, cancelled: () => boolean = () => false): 
         dialogsBeforeLaunch,
         processesBefore,
         activity: new LaunchActivity(),
+        questions: new LaunchQuestions(game, windowsBeforeLaunch, Date.now()),
+        refusalShown: false,
+        askingRiot: false,
         waiting: undefined,
         waitingSince: 0,
         storeDownload: newStoreDownloadWatch(game),
@@ -873,7 +895,7 @@ function revealLauncher(prefer?: (path: string | null) => boolean, window?: wm.H
   const targetPid = wm.getWindowPid(target)
   const belongs = (pid: number, path: string | null): boolean =>
     pid === targetPid || (s ? belongsToLaunch(s, pid) && !isGameProcess(s, pid) : isKnownLauncherExe(path))
-  if (showWindowOnLoadingScreen(target, { question: false, store, belongs })) {
+  if (showWindowOnLoadingScreen(target, { question: false, store, game: s?.game ?? null, belongs, onCancelled: launchEnder(s, target) })) {
     console.log(`[launcher] Afficher le launcher : ${store} dans le panneau de l'écran de chargement`)
     return
   }
@@ -881,6 +903,12 @@ function revealLauncher(prefer?: (path: string | null) => boolean, window?: wm.H
   setShield(false)
   launchersShownByUser = true // on ne les remet plus derrière pendant ce lancement
   wm.bringToFront(target)
+}
+
+/** « Annuler » dans une question du magasin de ce jeu : il ne le lancera pas. Le lancement s'arrête aussi. */
+function launchEnder(s: Session | null, window: wm.Hwnd): (() => void) | undefined {
+  const own = s && launchedByStore(s.game) && storeOfWindowExe(pathOf(s, wm.getWindowPid(window))) === storeName(s.game)
+  return own ? killRunningGame : undefined
 }
 
 /** Nom à afficher pour le programme d'une fenêtre : le magasin (« Steam », « Battle.net »…), sinon le titre de sa fenêtre. */
@@ -1039,7 +1067,7 @@ function watchForBlockers(s: Session, processes: Map<number, wm.ProcessInfo>): v
   // Jeu Steam bloqué : personne n'est connecté ? (pas dans les 20 premières secondes si Steam vient de
   // démarrer : il se connecte tout seul, ça prend un moment)
   const steamReady = s.steamWasRunning || Date.now() - s.startedAt > 20_000
-  if (s.game.launchKind === 'steam' && steamReady && s.waiting !== 'steam-login' && Date.now() - s.steamLoginCheckedAt > 5_000) {
+  if (s.game.launchKind === 'steam' && steamReady && s.waiting !== 'login' && Date.now() - s.steamLoginCheckedAt > 5_000) {
     void checkSteamLogin(s)
   }
 
@@ -1108,10 +1136,57 @@ function waitingWindow(s: Session): wm.WindowInfo | null {
 async function checkSteamLogin(s: Session): Promise<void> {
   s.steamLoginCheckedAt = Date.now()
   const account = await activeAccountIdAsync()
-  if (session !== s || s.gameWindow || account || s.waiting === 'steam-login' || !isSteamRunning()) return
+  if (session !== s || s.gameWindow || account || s.waiting === 'login' || !isSteamRunning()) return
   console.log("[launcher] Steam est ouvert mais personne n'est connecté : on affiche Steam")
-  setWaiting(s, 'steam-login')
+  setWaiting(s, 'login')
   revealLauncher(isSteamClientExe)
+}
+
+/**
+ * Le magasin attend le joueur : une petite question (« Ta manette n'est pas compatible… OK »), son mot de passe… Sa fenêtre est
+ * cachée derrière l'écran de chargement, et sans réponse le jeu ne démarre jamais : elle est montrée ici (launchQuestions.ts dit
+ * quand, launcherEmbed.ts comment : une question est posée par Gamer Room, un mot de passe se tape dans la vraie fenêtre).
+ */
+function showStoreNeeds(s: Session): void {
+  const { questions } = s
+  const open = isPanelOpen('curtain')
+  if (questions.takeLogin()) askStoreAgain(s)
+  // Connecté, et le jeu démarre : l'écran de chargement revient, à la place du magasin
+  if (open && questions.loginShown && gameProcessStarted(s, false)) {
+    questions.loginShown = false
+    return closeLauncherPanelOn('curtain')
+  }
+  // Le magasin a refusé de lancer le jeu, et le joueur a lu pourquoi : il n'y a plus rien à attendre
+  if (!open && s.refusalShown) return killRunningGame()
+  const need = open && !questions.loggingIn ? null : questions.look((pid) => pathOf(s, pid))
+  if (!need || open || !hubShielded || launchersShownByUser) return
+  console.log(`[launcher] ${need.store} attend le joueur (${need.why}) : montré sur l'écran de chargement`)
+  questions.noteShown(need)
+  s.refusalShown = questions.steam?.failed === true
+  s.activity.touch()
+  setWaiting(s, need.why === 'login' ? 'login' : undefined)
+  const pid = wm.getWindowPid(need.hwnd)
+  showWindowOnLoadingScreen(need.hwnd, {
+    question: need.why === 'question',
+    login: need.why === 'login',
+    store: need.store,
+    game: s.game,
+    belongs: (other) => other === pid || (belongsToLaunch(s, other) && !isGameProcess(s, other)),
+    onCancelled: launchEnder(s, need.hwnd)
+  })
+}
+
+/**
+ * Le joueur vient de se connecter au magasin : la demande de lancement, faite avant, s'est souvent perdue. On la refait, sauf si
+ * le magasin l'a bien reçue (Steam le dit dans son journal) ou si le jeu démarre déjà.
+ */
+function askStoreAgain(s: Session): void {
+  s.activity.touch()
+  if (s.questions.steam?.taken || gameProcessStarted(s, false)) return
+  console.log('[launcher] Le joueur est connecté : on redemande le jeu au magasin')
+  if (isRiotLaunch(s.game)) return askRiot(s)
+  startProcess(s.game.exePath, s.game.args, s.game.workingDir).once('error', (error) => console.warn('[launcher] Nouvelle demande impossible', error.message))
+  if (isBattleNetLaunch(s.game)) scheduleBattleNetRetry(s) // (il finit parfois de se connecter : elle se perd encore)
 }
 
 /**
@@ -1119,7 +1194,7 @@ async function checkSteamLogin(s: Session): Promise<void> {
  * message d'erreur…) : elle passe devant l'écran de chargement (voir launchDialogs.ts).
  */
 function showBlockingDialogs(s: Session): void {
-  const shown = showNewDialogs(s.dialogsBeforeLaunch, (pid) => belongsToLaunch(s, pid))
+  const shown = showNewDialogs(s.dialogsBeforeLaunch, (pid) => belongsToLaunch(s, pid), s.game)
   if (!shown) return
   s.activity.touch()
   // Windows refuse de la mettre « toujours au-dessus » (programme lancé en administrateur) : on retire le
@@ -1466,8 +1541,9 @@ function startWindowSearch(s: Session): void {
       const found = findWindows(s)
 
       // Un launcher est ouvert (ex. le salon de League of Legends, où l'on attend une partie) :
-      // on continue d'attendre le jeu tant qu'il reste ouvert (le délai repart de zéro)
-      if (found.launcher && !found.game) s.launcherSeenAt = Date.now()
+      // on continue d'attendre le jeu tant qu'il reste ouvert (le délai repart de zéro). Pareil tant que le joueur répond à
+      // une question, se connecte… (panneau de l'écran de chargement)
+      if (!found.game && (found.launcher || isPanelOpen('curtain'))) s.launcherSeenAt = Date.now()
 
       // Fenêtre de launcher : on la retient (l'écran de chargement indique qu'il faut peut-être y cliquer sur « Jouer »)
       if (!found.game && found.launcher && found.launcher.hwnd !== s.launcherWindow) {
@@ -1486,6 +1562,9 @@ function startWindowSearch(s: Session): void {
 
       // Une boîte de dialogue attend le joueur : elle passe devant l'écran de chargement
       if (!found.game) showBlockingDialogs(s)
+      // Le magasin pose une question, ou demande de se connecter
+      if (!found.game) showStoreNeeds(s)
+      if (session !== s) return // (lancement arrêté : il a refusé de lancer le jeu)
       // Un launcher passe devant Gamer Room : on le remet derrière (il reste dans la barre des tâches)
       if (!found.game) keepHubInFront(s, found.launcher)
 
@@ -1825,6 +1904,9 @@ let forceClosing: Session | null = null
 /** Ferme de force les programmes du jeu, puis termine la partie (voir killRunningGame pour les règles de sécurité). */
 function forceClose(s: Session): void {
   console.log(`[launcher] Fermeture forcée de "${s.game.name}"`)
+  // Une question du magasin attendait le joueur : elle est annulée aussi (sinon elle resterait ouverte, cachée)
+  cancelPanelQuestion()
+  s.questions.closeAsked()
   const processes = wm.snapshotProcesses()
   const roots = launchedByStore(s.game) ? s.gamePids : new Set([...s.knownPids, ...s.gamePids])
   // On ajoute les enfants apparus depuis la dernière vérification (même règles que getProcessTree)
@@ -1861,7 +1943,7 @@ function forceClose(s: Session): void {
     hub: hubAlone,
     refocusHub: bringHubToFront
   })
-  endSession(t('Jeu fermé de force'))
+  endSession(s.gameRevealed ? t('Jeu fermé de force') : t('Lancement annulé'))
 }
 
 /**

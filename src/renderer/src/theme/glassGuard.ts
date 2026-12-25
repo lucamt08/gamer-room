@@ -105,8 +105,10 @@ function onTransition(e: TransitionEvent): void {
   if (!(target instanceof HTMLElement)) return
   const prop = e.propertyName.replace(/^-webkit-/, '')
   if (!BREAKING.some((p) => prop === p || prop.startsWith(`${p}-`))) return
-  // Un fondu sur le verre lui-même
+  // Un fondu sur le verre lui-même (sauf le cadre d'une fenêtre d'un autre programme, LauncherPanel.tsx : derrière lui, le
+  // hub est déjà flou, on ne voit rien de net au travers)
   if (prop === 'opacity' && isGlass(target)) {
+    if (target.closest('.launcher-panel')) return
     const ms = longestDurationMs(target)
     if (ms > MAX_GLASS_FADE_MS) {
       report(

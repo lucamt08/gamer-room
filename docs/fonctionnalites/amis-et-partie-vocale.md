@@ -10,6 +10,8 @@ relais, WebRTC, STUN, clé publique, clé secrète, npub, chiffrement, NIP-44, p
 [party.ts](../../src/main/social/party.ts) ·
 [inviteCode.ts](../../src/main/social/inviteCode.ts) ·
 [partyToast.ts](../../src/main/social/partyToast.ts) ·
+[toastWindow.ts](../../src/main/toastWindow.ts) ·
+[ToastWindow.tsx](../../src/renderer/src/components/ToastWindow.tsx) ·
 [friendsStore.ts](../../src/main/social/friendsStore.ts) ·
 [identity.ts](../../src/main/social/identity.ts) ·
 [nostrLink.ts](../../src/main/social/nostrLink.ts) ·
@@ -121,9 +123,11 @@ et on se parle dans une **partie vocale** jusqu'à 6, façon console. Tout ça *
    l'autre, chiffrée, avec la suppression du bruit et de l'écho de Chromium. Le volume de chaque ami est gardé
    (`friendsStore.ts`).
 7. **Les messages au joueur** (`notice()` dans `friends.ts`) vont à UN seul endroit : le menu sur le côté s'il est
-   ouvert, sinon le hub s'il est à l'écran, sinon la **notification** (`partyToast.ts`, page `#toast`) : une petite
-   fenêtre transparente, « toujours au-dessus », qui **ne peut pas recevoir le clavier** (le jeu garde la main),
-   créée quand il y a quelque chose à dire et détruite après.
+   ouvert, sinon le hub s'il est à l'écran, sinon la **notification** (`partyToast.ts`). Sa petite fenêtre
+   ([toastWindow.ts](../../src/main/toastWindow.ts), page `#toast`) est transparente, « toujours au-dessus », et **ne peut
+   pas recevoir le clavier** (le jeu garde la main). Elle est créée quand il y a quelque chose à dire et détruite après.
+   Elle sert aussi à « Installé, prêt à jouer » ([Installations](./installations.md)) : **une seule carte à la fois**, la
+   partie vocale passe devant, et le jeu installé attend son tour.
 8. **Le menu sur le côté** (`gameOverlay.ts`, `GameOverlay.tsx`) accueille la page (`PartyPanel.tsx`). Ouvert
    alors que le hub est à l'écran, c'est le « menu du hub » : il ne fige aucun jeu et rend la main au hub.
 
@@ -151,6 +155,8 @@ et on se parle dans une **partie vocale** jusqu'à 6, façon console. Tout ça *
   y compris celle de l'ami d'un ami.
 - **La notification ne se montre jamais d'un coup ni ne prend la main** : `focusable: false` et `showInactive()`.
   Sinon un jeu en plein écran serait réduit à chaque message.
+- **« La page est chargée » ne veut pas dire « elle écoute »** : envoyée trop tôt, la carte se perdait et rien ne
+  s'affichait. La page prévient donc elle-même qu'elle est prête (`toastReady`), et la carte part à ce moment-là.
 - **La notification et la page « Partie vocale » du menu en jeu suivent la DA choisie** (Cinéma, Pop ou celle
   d'origine) : leurs fenêtres reçoivent les mêmes classes que le hub (`theme/look.ts`), habillées par
   [da-surfaces.css](../../src/renderer/src/theme/da-surfaces.css). Voir [Les DA Cinéma et Pop](./da-cinema-et-pop.md).

@@ -13,6 +13,7 @@
 // (boutons à gauche, infos à droite, voir navRef plus bas) ; on ne change de jeu que depuis le carrousel.
 import { forwardRef, useEffect, useLayoutEffect, useRef, useState, type MutableRefObject } from 'react'
 import type { AgeRating, Game, GameExtras, GameInfo, GameSheet, SteamAchievement, SteamReviews } from '@shared/types'
+import type { Download } from '@shared/downloads'
 import { formatPercent, locale, t, tn } from '@shared/i18n'
 import type { NavAction } from '../input/actions'
 import { gameOrigin, originLabel } from '@shared/duplicates'
@@ -36,8 +37,10 @@ interface Props {
   stats: string[]
   /** Texte du bouton : « Jouer », « Installer » ou « Installation… 42 % » (préparé par App.tsx) */
   playLabel: string
-  /** Téléchargement en cours (0 à 100). */
-  progress?: number
+  /** Son téléchargement, s'il est en cours. */
+  download?: Download
+  /** « Installer » vient d'être cliqué : la fenêtre du magasin arrive. */
+  opening: boolean
   running: boolean
   /** false = le hub n'est plus à l'écran (jeu lancé, hub caché) : la bande-annonce se met en pause. */
   active: boolean
@@ -235,7 +238,7 @@ function closeFlight(ghost: HTMLElement, trailerFrame: string | null, gameId: st
 }
 
 const GameDetails = forwardRef<HTMLDivElement, Props>(function GameDetails(
-  { game, otherCopies, stats, playLabel, progress, running, active, navRef, onClose, onPlay, onEdit, onCover },
+  { game, otherCopies, stats, playLabel, download, opening, running, active, navRef, onClose, onPlay, onEdit, onCover },
   ref
 ) {
   const [info, setInfo] = useState<GameInfo | null>(null)
@@ -536,7 +539,8 @@ const GameDetails = forwardRef<HTMLDivElement, Props>(function GameDetails(
             className={focusClass('play').trim()}
             label={playLabel}
             install={game.installed === false}
-            progress={game.installed === false ? progress : undefined}
+            download={game.installed === false ? download : undefined}
+            opening={opening}
             onClick={onPlay}
             disabled={running}
           />

@@ -6,7 +6,7 @@ Paramètres, Plein écran, Nouveautés, Jeux gratuits, Actus, Promos, Magasin, M
 Bibliothèques, Ajouter des jeux, Musique,
 Mes applis, Jeu en cours, jeu choisi, fiche du jeu, éventail, jaquettes, animations, ressort, repli des cartes,
 menu console, raccourcis (ancien), menu rapide (ancien), souris, poignée « Menu », glisser vers le haut, molette,
-tiroir qui se referme, ligne sous le bandeau
+tiroir qui se referme, ligne sous le bandeau, case « Téléchargements », anneau qui se remplit
 
 **Fichiers :**
 [floorList.ts](../../src/renderer/src/floors/floorList.ts) ·
@@ -16,6 +16,7 @@ tiroir qui se referme, ligne sous le bandeau
 [bandList.ts](../../src/renderer/src/floors/bandList.ts) ·
 [HubBand.tsx](../../src/renderer/src/floors/HubBand.tsx) ·
 [band.css](../../src/renderer/src/floors/band.css) ·
+[downloadsBand.ts](../../src/renderer/src/downloads/downloadsBand.ts) ·
 [sections.ts](../../src/renderer/src/home/sections.ts) ·
 [TileIcon.tsx](../../src/renderer/src/home/TileIcon.tsx) ·
 [App.tsx](../../src/renderer/src/App.tsx) ·
@@ -108,6 +109,12 @@ En haut à droite, dans la barre du haut, cinq cases : **Rechercher · Amis · S
   | **Paramètres** | Un onglet des Paramètres par ligne (Général, Apparence, Mes manettes, Réglages manette, Clavier / Souris, Bibliothèques, Sauvegardes, et « Language » avec un globe, voir [Les langues](./langues.md)) |
   | **Plein écran** | Pas de tiroir : A passe le hub en fenêtre ou en plein écran (comme `F11`) |
 
+- **Une sixième case, seulement pendant que des jeux [s'installent](./installations.md)** : la première à gauche. Une flèche
+  dans un **anneau qui se remplit**, avec « 42 % » : on voit où ça en est, même en regardant un autre jeu. L'anneau
+  **respire** quand le magasin se prépare, et perd sa couleur en pause. Plusieurs jeux à la fois : leur nombre est sur la
+  case. Son tiroir donne une ligne par jeu (jaquette, « Installation 42 % · Encore 12 min », jauge) ; A **va sur ce jeu**.
+  Tout est arrivé : la case s'efface.
+
 - **Gauche / droite** changent de case. **Bas** entre dans le tiroir puis le descend ; tout en bas (ou sur une case
   sans tiroir), bas **ramène aux jeux**. Haut remonte dans le tiroir. **B** ressort du tiroir, puis ramène aux jeux.
 - **Au repos, à la manette**, le bandeau n'est qu'une petite rangée d'icônes discrètes ; leurs noms se déplient quand
@@ -150,7 +157,8 @@ marchent aussi depuis les étages et le bandeau.
 - **Ce que contient le bandeau** : [bandList.ts](../../src/renderer/src/floors/bandList.ts) (`useHubBand`). Les mêmes
   tuiles de sections.ts (Partie vocale, onglets des Paramètres), plus les amis en ligne et les sorties du son,
   demandées au processus principal (`audioOutputs`, `audioVolume`) seulement quand le bandeau s'allume, et relues
-  après un changement de sortie.
+  après un changement de sortie. La case des téléchargements vient de
+  [downloadsBand.ts](../../src/renderer/src/downloads/downloadsBand.ts).
 - **L'affichage** : [HubFloors.tsx](../../src/renderer/src/floors/HubFloors.tsx) pour les étages,
   [HubBand.tsx](../../src/renderer/src/floors/HubBand.tsx) pour le bandeau (posé dans la barre du haut par
   [TopBar.tsx](../../src/renderer/src/components/TopBar.tsx)). Les rangées sont empilées ; chacune reçoit sa place par
@@ -227,6 +235,8 @@ marchent aussi depuis les étages et le bandeau.
 - **Les noms du bandeau ne se plient qu'à la manette** : à la souris, des cases qui changent de largeur sous la flèche
   la feraient passer d'une case à l'autre toute seule. Seul cas : le tout premier mouvement de souris après la
   manette déplie les noms, et la case visée peut glisser un peu.
+- **La case des téléchargements arrive à gauche de toutes les autres** : les rangs changent. La case choisie est donc
+  décalée d'un cran en même temps (`App.tsx`), sinon on se retrouverait sur sa voisine.
 - **Le tiroir du bandeau passe devant les onglets des bibliothèques** : ils sont juste sous la barre du haut et plus
   loin dans la page, ils le recouvraient. La barre du haut monte d'un cran quand un tiroir est ouvert
   (`.topbar:has(.band-slot.is-open)`, band.css).

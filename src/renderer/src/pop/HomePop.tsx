@@ -37,7 +37,7 @@ export default function HomePop(props: HomeProps) {
         focus={props.zone === 'row' ? props.rowIndex : -1}
         anchor={props.rowIndex}
         playingId={props.playingId}
-        installProgress={props.installProgress}
+        downloads={props.downloads}
         onPick={props.onPickGame}
         onOpenLibrary={props.onOpenLibrary}
         edge={props.edge}

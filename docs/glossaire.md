@@ -116,9 +116,10 @@ Magasin à droite. Les gâchettes (LT / RT) font glisser de l'un à l'autre. Voi
 *Code : [pages/](../src/renderer/src/pages/hubPages.ts)*
 
 ### Bandeau du hub
-La rangée de cases en haut à droite du hub : Rechercher, Amis, Son, Paramètres, Plein écran. Stick vers le haut depuis
-le carrousel : il s'allume, et le tiroir de la case choisie se déroule dessous. Avec les étages en bas, il fait du hub
-une **croix** autour du carrousel. Voir [Les étages et le bandeau du hub](./fonctionnalites/etages-du-hub.md).
+La rangée de cases en haut à droite du hub : Rechercher, Amis, Son, Paramètres, Plein écran (et Téléchargements, pendant
+que des jeux s'installent). Stick vers le haut depuis le carrousel : il s'allume, et le tiroir de la case choisie se
+déroule dessous. Avec les étages en bas, il fait du hub une **croix** autour du carrousel. Voir
+[Les étages et le bandeau du hub](./fonctionnalites/etages-du-hub.md).
 *Code : [HubBand.tsx](../src/renderer/src/floors/HubBand.tsx)*
 
 ### Tiroir
@@ -306,8 +307,19 @@ Room : du vert à l'écran = on a vu « le bureau ». L'**espion** lit l'écran 
 Voir [Le robot testeur](./robot-testeur.md).
 
 ### Panneau des fenêtres
-Le cadre au milieu de Gamer Room qui montre la fenêtre d'un autre programme (Steam, Epic, une question
-« Voulez-vous… ? ») sans quitter Gamer Room. *Code : [launcherEmbed.ts](../src/main/launcherEmbed.ts)*
+Le cadre au milieu de Gamer Room qui montre la fenêtre d'un autre programme (une connexion, une page web, un launcher), ou
+la carte de Gamer Room qui la remplace, sans quitter Gamer Room. *Code : [launcherEmbed.ts](../src/main/launcherEmbed.ts)*
+
+### Carte « Installer »
+La carte de Gamer Room qui remplace la boîte d'installation d'un magasin : où installer, les cases à cocher, « Installer ».
+C'est un **miroir** : la vraie boîte est cachée derrière, chaque clic y est fait tout de suite, et la carte montre ce
+qu'elle répond. Voir [Installer un jeu](./fonctionnalites/installations.md).
+*Code : [storeCard.ts](../src/main/installCard/storeCard.ts)*
+
+### Mise au point
+La façon dont la fenêtre d'un autre programme apparaît dans Gamer Room : le hub devient flou, et la fenêtre devient nette
+sur place, en une demi-seconde, comme un appareil photo qui fait la mise au point. Jamais pour les fenêtres de Gamer Room.
+Voir [la décision 0063](./decisions/0063-mise-au-point-des-fenetres.md).
 
 ### Masque du panneau
 Une fenêtre transparente de Gamer Room posée juste au-dessus de la fenêtre montrée dans le panneau : sa bande
@@ -366,8 +378,8 @@ compte, anti-triche, mises à jour). Gamer Room demande alors au launcher de lan
 quand une fenêtre apparaît dans son dossier.
 
 ### Jeu non installé
-Un jeu que tu possèdes mais qui n'est pas sur le disque. Il a une boîte avec un bouton « Installer », qui ouvre
-le launcher sur la page du jeu.
+Un jeu que tu possèdes mais qui n'est pas sur le disque. Sa boîte est grise, avec un bouton « Installer ». Voir
+[Installer un jeu](./fonctionnalites/installations.md).
 
 ### Anti-triche
 Petit programme qui démarre avant certains jeux en ligne (BattlEye, EasyAntiCheat, Vanguard…) pour empêcher la
@@ -586,6 +598,13 @@ Une « porte d'entrée » qu'un programme ou un site ouvre aux autres programmes
 ### API Win32
 Les fonctions que Windows met à disposition des programmes : trouver une fenêtre, la déplacer, enlever ses
 bordures… Tout notre code Win32 est dans [windowManager.ts](../src/main/windowManager.ts).
+
+### UI Automation
+L'outil de Windows qui dit ce qu'il y a dans une fenêtre : ses textes, ses cases, ses boutons, et qui sait appuyer dessus
+**sans la souris**. Il est fait pour les lecteurs d'écran des personnes aveugles. Gamer Room s'en sert pour montrer en gros
+les boutons d'une fenêtre (à la manette), et pour lire la petite boîte « Installer » d'un magasin, dans un petit programme à
+part. Voir [Lire une petite fenêtre](./fonctionnalites/panneau-des-fenetres.md#lire-une-petite-fenetre).
+*Code : [windowReader/](../src/main/windowReader/index.ts)*
 
 ### Rapport HID et mode complet
 **HID** est la famille de Windows des claviers, souris et manettes. Une manette PlayStation y envoie en continu des

@@ -6,9 +6,9 @@
 // On ne calcule jamais la taille d'un dossier système (ex. C:\Windows\System32 pour le Bloc-notes) :
 // ce ne serait pas la taille du jeu.
 
-import { readdir, lstat } from 'node:fs/promises'
-import { dirname, join, parse } from 'node:path'
+import { dirname, parse } from 'node:path'
 import type { Game } from '@shared/types'
+import { folderSize } from './folderSize'
 import { getGames, updateGame } from './library'
 import { isInside } from './launchLearning'
 
@@ -30,30 +30,6 @@ function folderToMeasure(game: Game): string | null {
   if (process.env['SystemRoot'] && (lower === process.env['SystemRoot'].toLowerCase() || isInside(folder, process.env['SystemRoot']))) return null
   if (forbidden.some((p) => lower === p.toLowerCase())) return null
   return folder
-}
-
-/** Taille totale d'un dossier, en octets (les raccourcis/liens symboliques ne sont pas suivis). */
-async function folderSize(folder: string): Promise<number> {
-  let total = 0
-  let entries
-  try {
-    entries = await readdir(folder, { withFileTypes: true })
-  } catch {
-    return 0
-  }
-  for (const entry of entries) {
-    const path = join(folder, entry.name)
-    if (entry.isSymbolicLink()) continue
-    if (entry.isDirectory()) total += await folderSize(path)
-    else {
-      try {
-        total += (await lstat(path)).size
-      } catch {
-        // fichier verrouillé ou supprimé entre-temps
-      }
-    }
-  }
-  return total
 }
 
 /** Calcule la taille des jeux non-Steam qui n'en ont pas, ou dont la taille date de plus d'un jour. */

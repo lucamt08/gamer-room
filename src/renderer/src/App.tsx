@@ -1,6 +1,7 @@
 // Composant principal : l'étagère + les fenêtres modales + la navigation.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { Game, InstallProgress, MediaApp, NewsArticle, NewsGame, RunningState, SgdbGame, Settings, ShopGame } from '@shared/types'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import type { Game, MediaApp, NewsArticle, NewsGame, RunningState, SgdbGame, Settings, ShopGame } from '@shared/types'
+import type { Download } from '@shared/downloads'
 import { compareNames, t, tn } from '@shared/i18n'
 import { formatPlaytime, formatSize, playtimeFromSteam, totalPlaytimeSeconds } from '@shared/playtime'
 import { DEFAULT_SCROLL_SETTINGS, type ScrollSettings } from '@shared/scroll'
@@ -33,7 +34,9 @@ import FpsCounter from './components/FpsCounter'
 import GridLetters, { gridLetter, LETTERS } from './components/GridLetters'
 import LaunchIntro from './intro/LaunchIntro'
 import FirstRun from './firstRun/FirstRun'
-import LauncherPanel, { useLauncherPanel } from './components/LauncherPanel'
+import LauncherPanel from './components/LauncherPanel'
+import { useLauncherPanel } from './components/useLauncherPanel'
+import { useInstall } from './components/useInstall'
 import TopBar from './components/TopBar'
 import HubFloors from './floors/HubFloors'
 import HubBand from './floors/HubBand'
@@ -47,6 +50,10 @@ import { useHomeSections } from './home/sections'
 import ControlHints, { type ControlHint } from './components/ControlHints'
 import WordTabs from './components/wordTabs/WordTabs'
 import SearchPanel from './components/SearchPanel'
+import { downloadedSize, downloadFacts, playButtonLabel, timeLeft, timeLeftSentence, updateText } from './downloads/downloadTexts'
+import { useDownloads } from './downloads/useDownloads'
+import { useDownloadsBand } from './downloads/downloadsBand'
+import HubNotices from './downloads/HubNotices'
 import VirtualKeyboard, { virtualKeyboardAction } from './components/VirtualKeyboard'
 import { closeVirtualKeyboard, keyboardTarget } from './input/virtualKeyboard'
 import type { NavAction } from './input/actions'
@@ -89,21 +96,14 @@ function formatLastPlayed(lastPlayedAt: string | null): string {
   return tn(days, 'Joué il y a {n} jour', 'Joué il y a {n} jours')
 }
 
-/** Pendant un téléchargement : « 33,6 Go sur 78,2 Go ». Sinon (ou taille pas connue) : null. */
-function downloadedSize(game: Game, installPercent: number | undefined): string | null {
-  if (installPercent === undefined || game.installed !== false || !game.sizeBytes) return null
-  return t('{fait} sur {total}¦téléchargement', {
-    fait: formatSize((game.sizeBytes * installPercent) / 100) || t('0 Go'),
-    total: formatSize(game.sizeBytes)
-  })
-}
-
 /**
  * Les infos d'un jeu, une par une : temps de jeu total, dernière partie et taille. Écrites sous « Jouer »
  * (GameFooter.tsx) et dans la grande fiche. Ex. ["12 h 30 de jeu", "Joué hier", "48,2 Go"],
- * ["Jamais joué", "Pas installé", "≈ 65 Go"], ou ["98 h 32 de jeu", "33,6 Go sur 78,2 Go"] pendant un téléchargement.
+ * ["Jamais joué", "Pas installé", "≈ 65 Go"], ou ["33,6 Go sur 78,2 Go", "Encore 12 min"] pendant son installation (rien
+ * d'autre : c'est ce qu'on regarde à ce moment-là).
  */
-function gameStats(game: Game, installPercent: number | undefined): string[] {
+function gameStats(game: Game, download: Download | undefined): string[] {
+  if (download && game.installed === false) return downloadFacts(game, download)
   const parts: string[] = []
   const playtime = formatPlaytime(totalPlaytimeSeconds(game))
   if (playtime) parts.push(t('{playtime} de jeu', { playtime }))
@@ -111,9 +111,7 @@ function gameStats(game: Game, installPercent: number | undefined): string[] {
   if (game.lastPlayedAt || !playtime) parts.push(formatLastPlayed(game.lastPlayedAt))
   const size = formatSize(game.sizeBytes)
   if (game.installed === false) {
-    const downloaded = downloadedSize(game, installPercent)
-    if (downloaded) parts.push(downloaded)
-    else if (installPercent === undefined) parts.push(t('Pas installé'), ...(size ? [`≈ ${size}`] : []))
+    parts.push(t('Pas installé'), ...(size ? [`≈ ${size}`] : []))
   } else if (size) {
     parts.push(size)
   }
@@ -124,27 +122,24 @@ function gameStats(game: Game, installPercent: number | undefined): string[] {
  * La ligne d'infos sous « Jouer » : d'où vient le jeu, puis où il en est. `playingName` : le jeu en cours de partie, s'il
  * y en a un (`isPlaying` : c'est celui-ci).
  */
-function footerFacts(game: Game, copies: Game[], playingName: string | null, isPlaying: boolean, installPercent: number | undefined): FooterFact[] {
+function footerFacts(game: Game, copies: Game[], playingName: string | null, isPlaying: boolean, download: Download | undefined): FooterFact[] {
   const facts: FooterFact[] = [{ text: gameOrigin(game) === 'pc' ? t('Jeu local') : originLabel(game) }]
   if (isPlaying) facts.push({ text: t('Partie en cours'), live: true })
   else if (playingName) return [...facts, { text: t('{playingName} est en cours', { playingName }), live: true }]
   const title = playtimeFromSteam(game) ? t('Temps de jeu importé de Steam') : t('Temps de jeu compté par Gamer Room')
   const played = t('{playtime} de jeu', { playtime: formatPlaytime(totalPlaytimeSeconds(game)) })
-  for (const text of gameStats(game, installPercent)) facts.push({ text, title: text === played ? title : undefined })
+  // Son magasin le met à jour : on le dit d'abord (il faudra attendre la fin pour y jouer)
+  if (download?.update && !isPlaying) {
+    facts.push({ text: updateText(download), live: true })
+    const left = timeLeftSentence(download)
+    if (left) facts.push({ text: left })
+  }
+  for (const text of gameStats(game, download)) facts.push({ text, title: text === played ? title : undefined })
   if (copies.length > 0) {
     const places = copies.map((copy) => (copy.installed === false ? t('{magasin} (pas installé)', { magasin: originLabel(copy) }) : originLabel(copy)))
     facts.push({ text: t('Aussi : {magasins}', { magasins: places.join(', ') }) })
   }
   return facts
-}
-
-/**
- * Texte du gros bouton : « Jouer », « Installer », ou « Installation 42 % » pendant un téléchargement
- * Steam (un clic ouvre alors la page des téléchargements de Steam).
- */
-function playButtonLabel(game: Game, installPercent: number | undefined): string {
-  if (game.installed !== false) return t('Jouer')
-  return installPercent !== undefined ? t('Installation {installPercent} %', { installPercent }) : t('Installer')
 }
 
 /**
@@ -158,14 +153,18 @@ const STAGE_LEAVE_MS = 480
 const STAGE_LAUNCH_TIMEOUT_MS = 4000
 
 /** Les infos de l'avant-lancement (LaunchStage.tsx) : temps de jeu, dernière partie, taille… */
-function launchFacts(game: Game, installPercent: number | undefined): GameFact[] {
+function launchFacts(game: Game, download: Download | undefined): GameFact[] {
   const facts: GameFact[] = []
   const playtime = formatPlaytime(totalPlaytimeSeconds(game))
   facts.push({ label: t('Temps de jeu'), value: playtime || t('Jamais joué') })
   if (game.lastPlayedAt) facts.push({ label: t('Dernière partie'), value: formatLastPlayed(game.lastPlayedAt) })
   const size = formatSize(game.sizeBytes)
   // (« À installer » et le pourcentage sont déjà écrits au-dessus du nom et sur le bouton)
-  if (size) facts.push({ label: t('Taille'), value: downloadedSize(game, installPercent) ?? size })
+  const installing = game.installed === false ? download : undefined
+  const downloaded = installing && downloadedSize(game, installing)
+  if (downloaded || size) facts.push({ label: t('Taille'), value: downloaded || size })
+  const left = download && timeLeft(download)
+  if (left) facts.push({ label: t('Temps restant'), value: left })
   return facts
 }
 
@@ -221,8 +220,8 @@ export default function App() {
   const [running, setRunning] = useState<RunningState>({ running: false, gameId: null })
   const [toast, setToast] = useState<{ text: string; error?: boolean } | null>(null)
   const [dragging, setDragging] = useState(false)
-  // Téléchargements Steam en cours (id du jeu → pourcentage)
-  const [installProgress, setInstallProgress] = useState<InstallProgress>({})
+  // Téléchargements en cours, tous magasins confondus (id du jeu → où il en est)
+  const downloads = useDownloads()
   // Réglages de défilement (molette, glisser, manette), mis à jour quand on enregistre les Paramètres
   const [scroll, setScroll] = useState<ScrollSettings>(DEFAULT_SCROLL_SETTINGS)
   // Bibliothèques cochées dans les Paramètres (onglets au-dessus de l'étagère), et celle affichée.
@@ -241,6 +240,9 @@ export default function App() {
   // (pendant son fondu de fermeture, il ne bloque déjà plus la navigation)
   const shownPanel = useLauncherPanel()
   const launcherPanel = shownPanel && !shownPanel.closing ? shownPanel.state : null
+  /** La carte « Installer » de Gamer Room, dans ce panneau (InstallCard.tsx) : elle reçoit les touches et la manette */
+  const panelActionRef = useRef<((action: NavAction) => void) | null>(null)
+  const { openingId, install } = useInstall(shownPanel)
 
   // Panneau de détails ouvert (clic sur la boîte du centre, touche I, bouton View) : voir GameDetails.tsx
   const [detailsOpen, setDetailsOpen] = useState(false)
@@ -337,9 +339,6 @@ export default function App() {
     window.api.getSettings().then(applySettings)
     // Un jeu corrigé en arrière-plan au démarrage (ex. "Longshot" → son vrai nom et sa jaquette)
     const stopGameUpdates = window.api.onGameUpdated(replaceGame)
-    const stopInstallProgress = window.api.onInstallProgress(setInstallProgress)
-    // Téléchargements déjà en cours à l'ouverture (l'avancement n'est envoyé que quand il change)
-    window.api.getInstallProgress().then(setInstallProgress)
     const stopRunning = window.api.onRunningState((state) => {
       // (Fin d'une partie : plus d'écran « Retour à Gamer Room… » dans le hub. Le rideau attend que le hub soit
       // dessiné avant de se lever, voir paintAck.ts, et la lave du hub, qui descend, doit se voir.)
@@ -353,7 +352,6 @@ export default function App() {
     })
     return () => {
       stopGameUpdates()
-      stopInstallProgress()
       stopRunning()
     }
   }, [])
@@ -469,7 +467,8 @@ export default function App() {
     }
   }, [selectedGame, freePlace])
   // (au milieu, en grand : le jeu choisi, sans attendre)
-  const infoGame = freePlace ? (info.game ?? selectedGame) : selectedGame
+  // (le même jeu qui vient de changer, installé par exemple : tout de suite aussi, en même temps que le bouton)
+  const infoGame = freePlace && info.game && info.game.id !== selectedGame?.id ? info.game : selectedGame
   const infoLogo = freePlace && info.game?.id === infoGame?.id ? info.logo : null
 
   // --- Mur de jaquettes : ordre des cases (A → Z, sauf bibliothèques rangées autrement) et lettres ---
@@ -611,12 +610,11 @@ export default function App() {
       }
       if (running.running) return
       try {
-        // Jeu Steam, Epic ou Riot pas installé : « Jouer » devient « Installer » (le magasin ouvre sa fenêtre
-        // d'installation, affichée dans un panneau de Gamer Room : voir LauncherPanel.tsx)
+        // Jeu d'un magasin, pas installé : « Jouer » devient « Installer » (la carte de Gamer Room, InstallCard.tsx)
         if (game.installed === false) {
-          // Téléchargement déjà en cours (« Installation 42 % ») : la page des téléchargements de Steam
-          if (installProgress[game.id] !== undefined) await window.api.openDownloads()
-          else await window.api.installGame(game.id)
+          // Déjà en cours (« Installation 42 % ») : les téléchargements de son magasin
+          if (downloads[game.id]) await window.api.openDownloads(game.id)
+          else await install(game.id)
           return
         }
         playLaunch()
@@ -627,7 +625,7 @@ export default function App() {
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [running, otherCopies, installProgress]
+    [running, otherCopies, downloads]
   )
 
   /** Ajoute des jeux à partir de chemins de fichiers, puis cherche leurs jaquettes. */
@@ -698,6 +696,14 @@ export default function App() {
     setGridMode(false)
     if (!goToGame(game.id)) showToast(t("« {name} » n'est dans aucune des bibliothèques affichées.", { name: game.name }))
   }
+  /** Va sur ce jeu d'où qu'on soit dans le hub (téléchargement choisi dans le bandeau, notification « jeu installé »). */
+  const showGame = (gameId: string): void => {
+    const game = games.find((g) => g.id === gameId)
+    if (!game) return
+    if (stage !== 'off') closeStage(false)
+    goToFloor(0)
+    pickFromSearch(game)
+  }
 
   // --- Suppression en masse : mode sélection sur l'étagère ---
   /** Coche / décoche un jeu de l'étagère. */
@@ -740,9 +746,13 @@ export default function App() {
     //    (CurtainApp.tsx). Le hub ne fait rien : sinon le A qui lance le jeu déclenchait aussi « Afficher le
     //    launcher », et les launchers n'étaient plus cachés pendant ce lancement.
     if (loadingNow) return
-    // 0 bis. Panneau du launcher ouvert : seul « retour » (Échap / B) compte, il referme le panneau
+    // 0 bis. Panneau du launcher ouvert : seul « retour » (Échap / B) compte, il referme le panneau. (Les cartes de Gamer Room,
+    // elles, ont leurs propres boutons : InstallCard.tsx, FolderCard.tsx, QuestionCard.tsx)
     if (launcherPanel) {
-      if (action === 'back') window.api.closeLauncherPanel()
+      const card = launcherPanel.card || launcherPanel.folder || launcherPanel.question ? panelActionRef.current : null
+      if (card) card(action)
+      // (Aussi avant qu'une carte soit à l'écran : le magasin met une seconde ou deux à répondre, le joueur peut déjà annuler)
+      else if (action === 'back') window.api.closeLauncherPanel()
       return
     }
     // 0 ter. Clavier virtuel ouvert (champ de texte rempli à la manette) : c'est lui qui écoute
@@ -1165,7 +1175,7 @@ export default function App() {
       return
     }
     // Jouer : la boîte reste à sa place et part de là vers l'écran de chargement. (Jeu pas installé : « Installer »
-    // ouvre la fenêtre du magasin, l'avant-lancement se referme.)
+    // ouvre sa carte, l'avant-lancement se referme.)
     if (game.installed === false) closeStage(false)
     else {
       stageLaunchSeen.current = false
@@ -1297,6 +1307,7 @@ export default function App() {
     // Bandeau → Son : fait sortir le son par cet appareil (et le dit)
     setAudioOutput: (device) =>
       window.api.setAudioOutput(device.id).then(() => showToast(t('Le son sort maintenant par : {name}', { name: device.name }))),
+    goToGame: showGame,
     // Une bibliothèque : elle s'affiche dans le carrousel, et on y remonte
     openLibraryPage: (index) => {
       showLibrary(index)
@@ -1389,7 +1400,20 @@ export default function App() {
   // bandList.ts. (Les Nouveautés ne sont demandées à Internet qu'à la 1re descente dans les étages : floorsSeen)
   const sections = useHomeSections(floorsSeen, librarySummaries, playingName, floorActions)
   const floors = useHubFloors(sections, floorGame, floorActions)
-  const band = useHubBand(bandFocus !== null, sections, social?.friends ?? [], !!social?.invite, floorActions)
+  const bandDownloads = useDownloadsBand(downloads, games, floorActions)
+  const band = useHubBand(bandFocus !== null, sections, social?.friends ?? [], !!social?.invite, bandDownloads, floorActions)
+  // La case des téléchargements arrive (ou s'en va) à gauche des autres : celle qu'on avait choisie reste choisie
+  const downloading = bandDownloads !== null
+  const wasDownloading = useRef(false)
+  useLayoutEffect(() => {
+    if (downloading === wasDownloading.current) return
+    wasDownloading.current = downloading
+    const shift = downloading ? 1 : -1
+    lastBand.current = Math.max(0, lastBand.current + shift)
+    setBandFocus((at) => (at === null ? null : Math.max(0, at + shift)))
+    if (!downloading && bandFocus === 0) setBandItem(-1) // (on était dans son tiroir)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [downloading])
 
   /** Petit « tic » quand le choix bouge (comme sur l'étagère), si le son du défilement est activé. */
   const tick = (): void => {
@@ -1863,6 +1887,7 @@ export default function App() {
           onGridColumns={setGridColumns}
           entrance={entrance}
           dimmed={floor > 0}
+          downloads={downloads}
           staged={staged}
           placement={placement}
         />
@@ -1906,11 +1931,16 @@ export default function App() {
             otherCopies.get((infoGame ?? selectedGame).id) ?? [],
             playingName,
             isPlaying(infoGame ?? selectedGame),
-            installProgress[(infoGame ?? selectedGame).id]
+            downloads[(infoGame ?? selectedGame).id]
           )}
-          playLabel={isPlaying(selectedGame) ? t('Reprendre le jeu') : playButtonLabel(selectedGame, installProgress[selectedGame.id])}
+          playLabel={
+            isPlaying(selectedGame)
+              ? t('Reprendre le jeu')
+              : playButtonLabel(selectedGame, downloads[selectedGame.id], openingId === selectedGame.id)
+          }
           install={selectedGame.installed === false && !isPlaying(selectedGame)}
-          progress={isPlaying(selectedGame) || selectedGame.installed !== false ? undefined : installProgress[selectedGame.id]}
+          download={isPlaying(selectedGame) || selectedGame.installed !== false ? undefined : downloads[selectedGame.id]}
+          opening={openingId === selectedGame.id}
           disabled={running.running && !isPlaying(selectedGame)}
           launching={running.running && running.phase !== 'playing' && running.gameId === selectedGame.id}
           onPlay={() => launch(selectedGame)}
@@ -1970,9 +2000,10 @@ export default function App() {
           ref={detailsRef}
           game={selectedGame}
           otherCopies={otherCopies.get(selectedGame.id) ?? []}
-          stats={gameStats(selectedGame, installProgress[selectedGame.id])}
-          progress={installProgress[selectedGame.id]}
-          playLabel={playButtonLabel(selectedGame, installProgress[selectedGame.id])}
+          stats={gameStats(selectedGame, downloads[selectedGame.id])}
+          download={downloads[selectedGame.id]}
+          playLabel={playButtonLabel(selectedGame, downloads[selectedGame.id], openingId === selectedGame.id)}
+          opening={openingId === selectedGame.id}
           running={running.running}
           active={hubVisible && !cardsOut}
           navRef={detailsNavRef}
@@ -1989,9 +2020,14 @@ export default function App() {
         <LaunchStage
           game={selectedGame}
           origin={gameOrigin(selectedGame) === 'pc' ? t('Jeu local') : originLabel(selectedGame)}
-          facts={launchFacts(selectedGame, installProgress[selectedGame.id])}
-          playLabel={isPlaying(selectedGame) ? t('Reprendre le jeu') : playButtonLabel(selectedGame, installProgress[selectedGame.id])}
-          progress={installProgress[selectedGame.id]}
+          facts={launchFacts(selectedGame, downloads[selectedGame.id])}
+          playLabel={
+            isPlaying(selectedGame)
+              ? t('Reprendre le jeu')
+              : playButtonLabel(selectedGame, downloads[selectedGame.id], openingId === selectedGame.id)
+          }
+          download={downloads[selectedGame.id]}
+          opening={openingId === selectedGame.id}
           playing={isPlaying(selectedGame)}
           focus={stageFocus}
           leaving={stage === 'leaving'}
@@ -2032,11 +2068,14 @@ export default function App() {
       )}
 
 
-      {shownPanel && <LauncherPanel state={shownPanel.state} closing={shownPanel.closing} />}
+      {shownPanel && <LauncherPanel key={shownPanel.state.id} panel={shownPanel} games={games} actionRef={panelActionRef} />}
 
       {dragging && <div className="drop-overlay">{t('Dépose ton .exe ou raccourci ici')}</div>}
 
       {toast && <div className={`toast${toast.error ? ' toast-error' : ''}`}>{toast.text}</div>}
+
+      {/* « Hollow Knight · prêt à jouer » : un jeu vient de finir de s'installer */}
+      <HubNotices onGoTo={showGame} />
 
       {(social?.party || social?.invite) && (
         <VoiceBadge party={social.party} invite={social.invite} onOpen={() => void window.api.openPartyMenu()} />

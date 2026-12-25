@@ -37,7 +37,15 @@ src/main/          Processus principal (Node). Un fichier = une responsabilité.
   curtain.ts         Rideau des transitions hub ↔ jeu (paintAck.ts : « c'est dessiné »)
   hubZoom.ts         Passage du hub fenêtre ↔ plein écran (F11) : voile animé (dessin : renderer/src/hubZoom/)
   launcherEmbed.ts   Panneau qui montre la fenêtre d'un autre programme (panelGamepad.ts : la manette dedans ;
-                     panelMask.ts : le masque arrondi posé dessus)
+                     panelMask.ts : le masque arrondi posé dessus ; storeStart.ts : magasin fermé, demande refaite ;
+                     frozenStore.ts : Battle.net figé ; folderWindow.ts : le dossier choisi dans Gamer Room)
+  installCard/       Carte « Installer » : miroir de la boîte du magasin, cachée derrière (storeCard.ts ; ce qui change
+                     d'un magasin à l'autre : storeRules.ts)
+  questionCard/      Petites questions des magasins, posées par Gamer Room (pendant un lancement : launchQuestions.ts)
+  windowReader/      Petit programme à part qui lit une boîte et appuie sur ses boutons (UI Automation de Windows)
+  downloads/         Où en sont les téléchargements, un fichier par magasin ; jeu prêt : installedNotice.ts (textes, case du
+                     bandeau : renderer/src/downloads/)
+  toastWindow.ts     La fenêtre des notifications par-dessus un jeu (partie vocale, jeu installé)
   gamepads.ts        Manettes lues par le main : Xbox, PlayStation en HID (padRelay.ts : les PS envoyées à
                      l'interface ; padMotion.ts : leur gyroscope)
   audioDevices.ts    Son de Windows (COM via koffi) : volume, sorties (hub + menu en jeu)
@@ -130,24 +138,34 @@ exposition dans `preload/index.ts` → utilisation via `window.api.xxx()`.
   sur la fenêtre d'un autre programme (Steam fermait Gamer Room). Détails : `docs/fonctionnalites/panneau-des-fenetres.md`.
   - Vitrine (`docs/decisions/0016-…`) : un masque (`panelMask.ts`) posé juste au-dessus cache la barre de titre et
     arrondit les coins ; jamais `setOpacity` sur lui (Electron ne le remontrait plus). Dans le hub : pas de rideau,
-    la fenêtre se prépare cachée derrière le hub, et une PHOTO d'elle (`snapshotOf`) remplit la vitrine pendant
-    qu'elle naît du bouton et s'y rétracte. La lave continue 3 s après la perte du focus (sinon image figée).
-  - Installer (`docs/decisions/0054-…`) : UNE seule fenêtre à l'écran, la bonne. Steam : sa petite fenêtre à part ; Epic :
-    seulement sa boîte « Installer », repérée sur une photo (`epicInstallBox.ts`), fenêtre rétrécie autour puis TOUJOURS
-    remise à sa taille (`giveSizeBack`) ; Battle.net, Riot : leur GRANDE fenêtre. Magasin fermé au clic : ses fenêtres
-    de passage restent cachées (`isAwaited`), jamais une attente fixe pour toutes (4 s de trop, refusé par Isaac).
-    Notifications des magasins : rangées derrière (`splashGuard.ts`). Riot lent à rouvrir : laissé comme ça (Isaac).
+    la fenêtre se prépare cachée derrière le hub, et une PHOTO d'elle (`snapshotOf`) remplit la vitrine pendant la « mise
+    au point » (`docs/decisions/0063-…`) : le hub devient flou, elle devient nette SUR PLACE, en 0,5 s. Seulement pour les
+    autres programmes et les cartes qui les remplacent, jamais pour une fenêtre de Gamer Room (`Modal.tsx`). La lave
+    continue 3 s après la perte du focus (sinon image figée).
+  - Installer (`installCard/`, `docs/decisions/0070-…`) : une CARTE de Gamer Room, MIROIR de la boîte du magasin cachée
+    derrière. Jamais de valeur générique : rien n'est proposé avant d'avoir été LU. Chaque clic est fait tout de suite dans
+    la boîte, puis relu ; refusé, la carte le dit. « Installer » n'y est appuyé qu'après le clic du joueur, et si elle dit
+    encore la même chose. Boîte pas comprise, contrat, clé, connexion → la VRAIE fenêtre, une SEULE à l'écran, la bonne
+    (`0054-…` ; celle d'Epic rétrécie est TOUJOURS remise à sa taille, `giveSizeBack`). Magasin fermé au clic : ses
+    fenêtres de passage restent cachées (`isAwaited`), jamais une attente fixe pour toutes (4 s de trop, refusé par Isaac) ;
+    il n'ouvre rien → redemandé, 3 fois au plus (`storeStart.ts`). La grande fenêtre de Steam doit DORMIR derrière le hub
+    (`wakeHidden`) : éveillée, il ouvre « Installer » dedans. Notifications des magasins : rangées derrière (`splashGuard.ts`).
+  - Lire une fenêtre (`windowReader/`, `panneau-des-fenetres.md`) : seulement une petite boîte d'un magasin (`isBox`), rien de
+    lu dans le journal, et jamais la fenêtre de CONNEXION de Battle.net (`loginTitles.ts`). ⚠️ Lire une fenêtre qui se ferme
+    FIGE son programme pour de bon : `whenReaderRests()` avant d'en fermer une, `keepReader()` tant qu'il y en a. Battle.net
+    figé : arrêté puis rouvert (`frozenStore.ts`), seule exception à « ne jamais arrêter un launcher ». Se connecter :
+    toujours la vraie fenêtre, jamais remplie par Gamer Room. Choisir un dossier : dans Gamer Room (`folderWindow.ts`).
   - Panneau fermé (Échap, ou clic sur la croix de la fenêtre) = fenêtres fermées ; le launcher reste près de
-    l'horloge, le téléchargement continue. Epic ignore la fermeture (et Échap) avec sa boîte « Installer » :
-    Gamer Room clique sur son « Annuler », repéré sur une photo (`epicCancelButton.ts` ; souris posée PUIS clic),
-    boîtes empilées comprises ; 2 clics sans effet → il n'insiste pas (le clavier est à Epic pendant ces clics) ;
-    sinon réduite après 1,5 s. Une fenêtre réduite est rouverte au « Installer »
+    l'horloge, le téléchargement continue. Epic ignore la fermeture (et Échap) avec sa boîte « Installer » : la carte
+    appuie sur son « Annuler » sans la souris ; sans carte, Gamer Room clique dessus, repéré sur une photo
+    (`epicCancelButton.ts` ; souris posée PUIS clic), boîtes empilées comprises ; 2 clics sans effet → il n'insiste pas (le
+    clavier est à Epic pendant ces clics) ; sinon réduite après 1,5 s. Une fenêtre réduite est rouverte au « Installer »
     suivant (réduite, elle est invisible pour le panneau : chargement infini), APRÈS l'ouverture du panneau (hub
     déjà « toujours au-dessus », sinon elle se voit un instant par-dessus lui).
   - Écrans d'accueil (« toujours au-dessus », sans barre de titre, ex. Riot) : jamais montrés ni devant le rideau
     (`splashGuard.ts` ; aussi celui du JEU lancé, s'il est petit). Fenêtre trop grande ou agrandie : rétrécie pour tenir. Hub « toujours au-dessus » pendant le panneau.
-- **Manette dans le panneau** (`panelGamepad.ts`) : la fenêtre « Installer » de Steam ignore le clavier et ne laisse
-  pas lire ses boutons, d'où le curseur au stick et la croix qui s'accroche (`snapTargets.ts`). Le curseur de Windows
+- **Manette dans le panneau** (`panelGamepad.ts`) : une vraie fenêtre de Steam ignore le clavier et montre rarement ses
+  boutons (`windowButtons.ts`), d'où le curseur au stick et la croix qui s'accroche (`snapTargets.ts`). Le curseur de Windows
   est remplacé pour tout le PC (`SetSystemCursor`) : **toujours le remettre** (`restoreSystemCursors`). Curseur
   transparent = masque à 1 (sinon carré noir). Le cadre (`highlight.ts`) est exclu des photos (`setContentProtection`).
   A ne clique qu'après avoir visé au stick (jamais de curseur posé tout seul au milieu) ; un bouton déjà enfoncé à
@@ -200,7 +218,8 @@ Chaque bug trouvé en testant devient un ticket (issue) sur GitHub, pour le corr
   `<launcher>Installs.ts` suit installé / non installé toutes les 10 s (démarré dans `index.ts`).
 - Branchement : `GameSource` (`shared/types.ts`), `findAll()` / `isAlreadyAdded()` / `addPcGames()` dans `pcGames.ts`,
   section `SECTIONS` de `PcImport.tsx`, `storeName()` (`shared/launch.ts`), `originLabel()` (`shared/duplicates.ts`),
-  `installGame()` (`steamInstalls.ts`).
+  `installGame()` (`steamInstalls.ts`). Sa carte « Installer » : `RULES` (`installCard/storeRules.ts`) et la lecture de sa boîte ;
+  ses téléchargements : `downloads/<launcher>Downloads.ts` (`READERS`, `downloads.ts`).
 - Jeu lancé par son launcher : `launchKind: 'store'`, `exePath`/`args` = commande du launcher, `gameFolder` = dossier
   du jeu (le jeu est reconnu à son dossier). Ajouter le .exe du launcher dans `knownLaunchers.ts`.
 - Installation qui passe par le launcher de l'éditeur (For Honor sur Epic → Ubisoft Connect) : rien à faire par jeu,
@@ -284,13 +303,16 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
 - **Fenêtres qui attendent le joueur** pendant un lancement (`watchForBlockers`, `docs/fonctionnalites/lancement-bloque.md`) :
   une boîte de dialogue (classe `#32770`, ou propriétaire ET barre de titre) d'un programme du lancement passe devant
   (`launchDialogs.ts`) seulement si elle pose une question (`wm.getDialogKind` : ouverte depuis 1 s, bouton / zone de
-  texte / liste, pas de barre d'avancement). Steam sans compte connecté (`ActiveUser` = 0) → Steam affiché. Mise à jour
-  Steam → % sur l'écran de chargement ; Epic / Battle.net (`Agent.exe`) / Riot : leur programme de téléchargement qui
-  écrit beaucoup = « met à jour » (`StoreDownloadWatch`, `launchActivity.ts`). Une fenêtre d'un programme du
-  lancement (pas le jeu, ni anti-triche, ni magasin, ni écran d'accueil) immobile 2 s sans jeu → montrée toute seule
-  (`showWaitingWindowSoon`, pas pour `launchKind: 'store'`). Sinon, 6 s sans signe de vie → « Afficher le launcher »
-  mis en avant. Gamer Room ne lit pas le contenu des fenêtres : seulement ces signes. B annule tant qu'un launcher
-  attend ; annuler ferme les fenêtres ouvertes pendant le lancement (`closeLaunchWindows`), jamais Steam, Epic…
+  texte / liste, pas de barre d'avancement). Steam sans compte connecté (`ActiveUser` = 0) → Steam affiché. Fenêtre d'un
+  MAGASIN (une page web, rien à y voir pour Windows) : lue (`launchQuestions.ts` ; celles de Steam seulement quand son journal
+  dit qu'il attend une réponse) → petite question posée par Gamer Room ; connexion, contrat → la vraie fenêtre ; une fois
+  connecté, le lancement est redemandé. Mise à jour → % sur l'écran de chargement (`downloads/`) ; % pas connu : le
+  programme de téléchargement du magasin qui écrit beaucoup = « met à jour » (`StoreDownloadWatch`, `launchActivity.ts`).
+  Une fenêtre d'un programme du lancement (pas le jeu, ni anti-triche, ni magasin, ni écran d'accueil) immobile 2 s sans
+  jeu → montrée toute seule (`showWaitingWindowSoon`, pas pour `launchKind: 'store'`). Sinon, 6 s sans signe de vie →
+  « Afficher le launcher » mis en avant. À part les petites fenêtres des magasins, Gamer Room n'en lit aucune : seulement
+  ces signes. B annule tant qu'un launcher attend ; annuler ferme les fenêtres ouvertes pendant le lancement
+  (`closeLaunchWindows`), jamais Steam, Epic…
 - **Annulé veut dire annulé** (`docs/fonctionnalites/lancement-d-un-jeu.md`) : `launchGame` regarde `cancelled`
   après CHAQUE attente (une annulation pendant l'animation ou au démarrage du .exe se perdait) ; puis
   `cancelGuard.ts` ferme pendant 60 s tout programme du jeu qu'un magasin / launcher démarre quand même (plus
@@ -318,7 +340,8 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   `curtain.ts`, `taskbar.ts`, `splashGuard.ts`. Fenêtre du hub : sa taille ne change pas après l'ouverture (place
   réservée pour ce qui arrive d'Internet, vérifié par `robot.mjs menus`). Vrais jeux : `lancer-appli.cmd vrais` puis
   `robot.mjs vrais "<jeu>"` (`--oublier` = comme un premier lancement) et `robot.mjs installer "<jeu>"` (ouvre et
-  ferme la fenêtre « Installer », ne clique JAMAIS dans le magasin). Plusieurs jeux de chaque magasin, magasin fermé :
+  ferme « Installer », ne clique JAMAIS dessus). ⚠️ À mettre à jour : `menus` (ancien menu ☰), et `tournee` pour les jeux pas
+  installés (elle ne connaît pas la carte « Installer »). Plusieurs jeux de chaque magasin, magasin fermé :
   `robot.mjs tournee` ; joueur parti pour des heures : `tournee-autonome.cmd` (onglet Terminal ; arrêt d'urgence
   Ctrl + Alt + S). Ne pas modifier `scripts/robot/` pendant une tournée.
 - **Launcher de l'éditeur** (jeu Steam, ex. REDlauncher, `SupportTool.exe` « LariLauncher » de Larian) : reconnu à
@@ -358,6 +381,11 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   sont lus à TOUS les endroits connus (`pcGames/epicSources.ts` : l'ancien et le nouveau launcher), et un jeu qu'Epic
   ne liste plus mais qui est toujours sur le disque reste « installé » (`stillOnDisk`, `epicInstalls.ts`). **Battle.net** : pas de liste des
   jeux achetés (d'où `CATALOG`).
+- **Téléchargements** (`main/downloads/`, `docs/fonctionnalites/installations.md`) : Gamer Room ne télécharge rien, il LIT les
+  fichiers et les journaux des magasins. Ces journaux contiennent des identifiants de compte : ne garder que les lignes utiles, ne
+  jamais rien en recopier. Epic : « pas fini » dans sa liste ne veut rien dire seul (son journal fait foi), et la DERNIÈRE ligne
+  d'un jeu dit vrai. Essayer sans rien installer : `GAMER_ROOM_SANS_INSTALLER=1` (profil de test seulement ; avec
+  `lancer-appli.cmd vrais`, « Installer » installe VRAIMENT).
 - **Serveur des jaquettes** (`server/jaquettes/`, `docs/fonctionnalites/serveur-des-jaquettes.md`, `docs/decisions/0049-…`) :
   sans clé du joueur, l'appli passe par lui (`canFetchArt()`, jamais « a-t-il une clé ? »). Il ne fait que LIRE 5 sortes
   d'adresses, tout le reste est refusé. Jamais garder une réponse vide ou illisible de SteamGridDB (gardée un jour, elle
@@ -402,7 +430,9 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   (`MAX_SPRING_SPEED`), et dans le mur il ne défile pas (sinon position `NaN` → plus aucune boîte, `mur-de-jaquettes.md`).
   Lueur, ombre et trait clair (`shelf3d/cardAura.ts`, `docs/decisions/0059-…`) : SEULEMENT la carte choisie, à la couleur
   de SA jaquette, jamais celle du fond derrière elle ni une couleur de la palette ; éteinte pendant un lancement.
-  `FOCUS_SCALE` = `--focus-scale`. Étagère et lave ne partagent plus que l'horloge (`lava/lavaLink.ts`).
+  `FOCUS_SCALE` = `--focus-scale`. Étagère et lave ne partagent plus que l'horloge (`lava/lavaLink.ts`). « À plat », la carte
+  choisie ne penche pas sous la souris (Isaac). Jeu qui s'installe : une plaque en couleurs devant la carte grise
+  (`downloadFill.ts`), jamais la carte redessinée à chaque pourcentage.
   Lumière volontairement DOUCE (plus forte = « discothèque ») ; plus de grain par-dessus l'écran (retiré par Isaac) ;
   pas de lave DEVANT les cartes (essayée, refusée par Isaac).
 - **Fenêtres qui naissent de leur bouton ou montent du bas** (`morph.ts`, `apparence.md`) : les fenêtres ouvertes = une LISTE, jamais un
@@ -508,8 +538,8 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   en connaît le numéro (ami d'un ami) ; une INVITATION ne vient que d'un ami. Partie = maillage, 6 au plus, la plus
   petite clé publique écrit l'offre (`party.ts`, `docs/decisions/0023-…`). Code à 6 chiffres : ne pas alléger scrypt
   ni retirer la tranche de 10 min (`docs/decisions/0022-…`). Tout se règle dans le menu sur le côté (appui long, en
-  jeu ET dans le hub ; en mode hub il ne touche jamais à la pause d'un jeu). Notification en jeu (`partyToast.ts`) :
-  `focusable: false` + `showInactive()`, jamais la main prise au jeu.
+  jeu ET dans le hub ; en mode hub il ne touche jamais à la pause d'un jeu). Notification en jeu (`toastWindow.ts`, une
+  seule carte à la fois, jeu installé compris) : `focusable: false` + `showInactive()`, jamais la main prise au jeu.
 - **Carnet de jeux** (`main/carnet/`, `docs/fonctionnalites/carnet.md`, `docs/decisions/0041-…`) : un jeu = son nom
   normalisé (`carnetKey`), seul repère commun entre deux PC. Messages `carnet-…` acceptés seulement d'un ami ; tout
   ce qui arrive passe par `sanitizeEntry` ; un morceau ≤ 22 000 caractères (un message chiffré ≤ 64 Ko). La fiche

@@ -18,6 +18,7 @@ import * as wm from './windowManager'
 import { addPlaytime, getGames, updateGame } from './library'
 import { isInside, samePath } from './launchLearning'
 import { isKnownLauncherExe } from './knownLaunchers'
+import { findSteamFolder, readManifest } from './steamLibrary'
 import { readSteamPlaytimes } from './steamPlaytime'
 
 const SCAN_INTERVAL = 10_000 // on regarde les programmes ouverts toutes les 10 s
@@ -146,6 +147,17 @@ function scan(): void {
   }
 }
 
+/**
+ * Steam note aussi « dernière partie : maintenant » quand on INSTALLE un jeu : sans cette vérification, un jeu à peine installé
+ * disait « Joué aujourd'hui ». Le fichier du jeu, lui, ne se trompe pas ; et le temps de jeu ne bouge que si on a joué.
+ */
+function isRealPlay(game: Game, minutes: number): boolean {
+  if (typeof game.steamPlaytimeMinutes === 'number' && game.steamPlaytimeMinutes !== minutes) return true
+  const folder = findSteamFolder()
+  const manifest = folder && game.steamAppId ? readManifest(folder, game.steamAppId) : null
+  return manifest ? manifest.playedSinceInstall : !game.lastPlayedAt
+}
+
 /** Recopie dans la bibliothèque le temps de jeu enregistré par Steam, s'il a changé. */
 function refreshSteamPlaytimes(): void {
   const steam = readSteamPlaytimes()
@@ -157,9 +169,8 @@ function refreshSteamPlaytimes(): void {
     const patch: Partial<Game> = {}
     if (game.steamPlaytimeMinutes !== minutes) patch.steamPlaytimeMinutes = minutes
     // Partie lancée depuis Steam plus récente que celle qu'on connaît : on met la date à jour
-    if (info?.lastPlayed && (!game.lastPlayedAt || info.lastPlayed > new Date(game.lastPlayedAt))) {
-      patch.lastPlayedAt = info.lastPlayed.toISOString()
-    }
+    const newer = info?.lastPlayed && (!game.lastPlayedAt || info.lastPlayed > new Date(game.lastPlayedAt)) ? info.lastPlayed : null
+    if (newer && isRealPlay(game, minutes)) patch.lastPlayedAt = newer.toISOString()
     if (Object.keys(patch).length > 0) onUpdated(updateGame(game.id, patch))
   }
 }

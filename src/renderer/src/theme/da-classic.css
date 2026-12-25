@@ -862,18 +862,48 @@ html.da-classic .launcher-well {
     0 0 90px rgba(var(--accent-rgb), 0.28);
 }
 /* Le titre : plus grand, sans l'icône du programme ; « Fermer » en pilule de verre */
-html.da-classic :is(.launcher-well-head, .panel-mask-head) {
+html.da-classic .panel-mask-head {
   font-size: 18px;
   font-weight: 500;
 }
-html.da-classic .panel-mask-icon,
-html.da-classic .launcher-well-head > svg {
+html.da-classic .panel-mask-icon {
   display: none;
 }
 html.da-classic .panel-mask-close {
   border-radius: 999px;
   background: rgba(var(--glass-rgb), 0.55);
   border: 1px solid rgba(255, 255, 255, 0.14);
+  color: var(--text);
+}
+
+/* Le magasin démarre (PanelWaiting.tsx) : le titre dans la police des titres, comme « Jouer » */
+html.da-classic .launcher-waiting-title {
+  font-family: var(--font-title);
+  font-weight: 500;
+  letter-spacing: -0.03em;
+}
+
+/* La carte « Installer » (InstallCard.tsx) : des mots posés sur le hub flouté, sans boîte, comme « Steam démarre… » */
+html.da-classic .install-card {
+  text-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.6),
+    0 0 20px rgba(0, 0, 0, 0.55);
+}
+html.da-classic :is(.install-title, .install-picker-path) {
+  font-family: var(--font-title);
+  font-weight: 500;
+  letter-spacing: -0.03em;
+}
+html.da-classic .install-actions.action-row {
+  width: 100%;
+  align-items: stretch;
+  gap: clamp(20px, 2.6vh, 44px);
+}
+html.da-classic .action-row.install-actions .install-real.action-word {
+  margin-left: auto;
+  color: color-mix(in srgb, var(--text) 56%, transparent);
+}
+html.da-classic .action-row.install-actions .install-real.action-word:is(:hover, :focus-visible) {
   color: var(--text);
 }
 

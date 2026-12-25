@@ -12,6 +12,7 @@
 //     bas, jusqu'où le fond s'arrête. Puis la marge du haut, vers la gauche. On a les quatre bords ;
 //  4. les quatre marges sont bien de la couleur de la boîte, et dehors c'est autre chose : sinon, ce n'est pas elle.
 // Rien de sûr → null : la fenêtre d'Epic est montrée en entier, comme avant.
+// Une fois repérée, on ne regarde plus que ses marges (isBoxStillThere) : son bouton change de couleur sous la souris.
 //
 // C'est la boîte du NOUVEAU launcher d'Epic (fond sombre). Celle de l'ancien (fond blanc) : epicCancelButton.ts.
 // Ce fichier ne dépend ni d'Electron ni de Windows : il travaille sur des pixels (comme snapTargets.ts).
@@ -93,24 +94,66 @@ export function findEpicInstallBox(image: { width: number; height: number; pixel
   return null
 }
 
+/**
+ * La boîte repérée juste avant est-elle toujours là, au même endroit ? On ne regarde que ses quatre marges, jamais son
+ * bouton « Installer » : il change de couleur quand la souris passe dessus. Avant, la boîte semblait alors avoir disparu,
+ * et le panneau s'effaçait juste quand le joueur allait cliquer.
+ */
+export function isBoxStillThere(
+  image: { width: number; height: number; pixels: Buffer },
+  { left, top, right, bottom }: { left: number; top: number; right: number; bottom: number },
+  scale: number
+): boolean {
+  const s = Math.max(1, scale)
+  const near = Math.round(6 * s)
+  const corner = Math.round(16 * s) // (coins arrondis)
+  const out = Math.round(5 * s)
+  if (left < out || top < 0 || right + out >= image.width || bottom > image.height) return false
+  const isBox = sameColorAs(image, right - near, Math.round((top + bottom) / 2))
+  const column = (x: number): number => shareOf(isBox, x, top + corner, x, bottom - corner, s)
+  const row = (y: number): number => shareOf(isBox, left + corner, y, right - corner, y, s)
+  const margins = [column(left + near), column(right - near), row(top + near), row(bottom - near)]
+  return margins.every((share) => share >= 0.9) && column(left - out) <= 0.5 && column(right + out) <= 0.5
+}
+
+/** « Ce pixel est-il de la même couleur que celui-là ? » (à très peu près) */
+function sameColorAs(image: { width: number; height: number; pixels: Buffer }, x0: number, y0: number): (x: number, y: number) => boolean {
+  const { width, height, pixels } = image
+  const c = (y0 * width + x0) * 4
+  const [b, g, r] = [pixels[c], pixels[c + 1], pixels[c + 2]]
+  return (x, y) => {
+    if (x < 0 || y < 0 || x >= width || y >= height) return false
+    const i = (y * width + x) * 4
+    return Math.abs(pixels[i] - b) <= 9 && Math.abs(pixels[i + 1] - g) <= 9 && Math.abs(pixels[i + 2] - r) <= 9
+  }
+}
+
+/** Quelle part de cette ligne (ou colonne) est de la couleur de la boîte ? */
+function shareOf(isBox: (x: number, y: number) => boolean, x1: number, y1: number, x2: number, y2: number, s: number): number {
+  let inBox = 0
+  let total = 0
+  const step = Math.max(1, Math.round(3 * s))
+  for (let y = y1; y <= y2; y += step) {
+    for (let x = x1; x <= x2; x += step) {
+      total++
+      if (isBox(x, y)) inBox++
+    }
+  }
+  return total ? inBox / total : 0
+}
+
 /** Les bords de la boîte autour de son bouton « Installer », ou null si ce n'est pas une boîte. */
 function boxAround(
   image: { width: number; height: number; pixels: Buffer },
   button: { left: number; right: number; top: number; bottom: number },
   s: number
 ): EpicBox | null {
-  const { width, height, pixels } = image
+  const { width, height } = image
   const middle = Math.round((button.top + button.bottom) / 2)
   const margin = button.right + Math.round(10 * s) // (une colonne vide de la boîte, à droite du bouton)
   if (margin >= width) return null
   // 2. La couleur du fond
-  const c = (middle * width + margin) * 4
-  const [b, g, r] = [pixels[c], pixels[c + 1], pixels[c + 2]]
-  const isBox = (x: number, y: number): boolean => {
-    if (x < 0 || y < 0 || x >= width || y >= height) return false
-    const i = (y * width + x) * 4
-    return Math.abs(pixels[i] - b) <= 9 && Math.abs(pixels[i + 1] - g) <= 9 && Math.abs(pixels[i + 2] - r) <= 9
-  }
+  const isBox = sameColorAs(image, margin, middle)
   const line = Math.round(LINE * s)
   /** Avance tant qu'on est dans la boîte (un trait de séparation ne l'arrête pas). Renvoie le dernier pixel dedans. */
   const follow = (x: number, y: number, dx: number, dy: number): { x: number; y: number } => {
@@ -126,20 +169,7 @@ function boxAround(
     }
     return last
   }
-
-  /** Quelle part de cette ligne (ou colonne) est de la couleur de la boîte ? */
-  const share = (x1: number, y1: number, x2: number, y2: number): number => {
-    let inBox = 0
-    let total = 0
-    const step = Math.max(1, Math.round(3 * s))
-    for (let y = y1; y <= y2; y += step) {
-      for (let x = x1; x <= x2; x += step) {
-        total++
-        if (isBox(x, y)) inBox++
-      }
-    }
-    return total ? inBox / total : 0
-  }
+  const share = (x1: number, y1: number, x2: number, y2: number): number => shareOf(isBox, x1, y1, x2, y2, s)
 
   // 3. Les quatre bords
   const top = follow(margin, middle, 0, -1).y

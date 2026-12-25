@@ -125,7 +125,9 @@ le nom du `.exe`), ou au **titre de sa fenêtre** (« LariLauncher », dessinée
 
 - **Battle.net** ([battleNetLaunch.ts](../../src/main/pcGames/battleNetLaunch.ts)) : la commande de lancement ne
   marche que si Battle.net est déjà ouvert et connecté. Sinon, Gamer Room l'ouvre d'abord, attend sa fenêtre et
-  6 s de connexion, envoie la commande, et la renvoie une fois si le jeu n'a pas démarré après 20 s.
+  6 s de connexion, envoie la commande, et la renvoie une fois si le jeu n'a pas démarré après 20 s. Il demande le mot de
+  passe ? Sa fenêtre est montrée, et la commande renvoyée une fois le joueur connecté. Il est **figé** ? Il est arrêté
+  puis rouvert ([pourquoi](./panneau-des-fenetres.md#un-magasin-qui-ne-repond-plus)).
 - **Riot** ([riotLaunch.ts](../../src/main/pcGames/riotLaunch.ts)) : Riot a désactivé le lancement automatique.
   Gamer Room demande au Riot Client de lancer le jeu par sa « porte » locale, celle qu'utilise son propre bouton
   « Jouer » (voir [la décision](../decisions/0005-riot-par-le-lockfile.md)).
@@ -177,6 +179,9 @@ Deux parades :
 
 La garde ne ferme **jamais** Steam, Epic, un autre magasin, ni un programme qui tournait avant le lancement. Elle
 s'arrête dès que le joueur relance un jeu (sinon elle fermerait celui qu'il vient de demander).
+
+« Annuler » dans une [question du magasin](./lancement-bloque.md) annule aussi le lancement, et une question restée ouverte
+est refermée avec lui.
 
 Quatre détails, trouvés en annulant de **vrais** jeux (Elden Ring, Divinity: Original Sin 2, Hearthstone) :
 
