@@ -10,7 +10,8 @@
 //
 // Une fenêtre d'un autre programme à montrer pendant le lancement (le launcher, une question qui bloque le
 // lancement) s'affiche dans le même panneau que dans le hub (LauncherPanel.tsx, voir main/launcherEmbed.ts).
-// B / Échap le referme (s'il peut l'être : une question, il faut y répondre).
+// B / Échap le referme (s'il peut l'être : une question, il faut y répondre). Une petite question est posée par Gamer Room
+// lui-même (QuestionCard.tsx) : elle prend alors les touches, et B annule le lancement.
 //
 // Le rideau suit la DA choisie (theme/look.ts) : DA d'origine = la lampe à lave et LoadingScreen.tsx ; DA de test
 // (« Nouvelle DA », « Cinéma », « Pop ») = leur propre fond, sans lave, et DaLoadingScreen.tsx.
@@ -30,7 +31,9 @@ import LaunchSlit, { LaunchIris } from './LaunchSlit'
 import DaLoadingScreen from './DaLoadingScreen'
 import { useLook } from '../theme/look'
 import { prepareBlurredCover } from '../blurredCover'
-import LauncherPanel, { useLauncherPanel } from './LauncherPanel'
+import LauncherPanel from './LauncherPanel'
+import type { PanelActionRef } from './InstallCard'
+import { useLauncherPanel } from './useLauncherPanel'
 
 /** Durée du fondu de sortie du noir (comme FADE_MS de main/curtain.ts et .curtain-dark-out). */
 const DARK_FADE_MS = 220
@@ -50,10 +53,12 @@ export default function CurtainApp() {
   // La DA choisie et son fond (le hub les retient, le rideau est prévenu : voir theme/look.ts)
   const look = useLook()
   const styled = look.style !== 'classic'
-  const shownPanel = useLauncherPanel()
+  const shownPanel = useLauncherPanel(false)
   const panel = shownPanel && !shownPanel.closing ? shownPanel.state : null
   // Dernière fois qu'un panneau était affiché (voir onAction : B juste après sa fermeture)
   const panelSeenAt = useRef(0)
+  /** Les touches et la manette, pour la question posée dans le panneau */
+  const panelActionRef: PanelActionRef = useRef(null)
   if (shownPanel) panelSeenAt.current = Date.now()
 
   useEffect(() => {
@@ -96,7 +101,8 @@ export default function CurtainApp() {
   const onAction = (action: NavAction): void => {
     // Panneau ouvert : seul « retour » compte (s'il peut être fermé)
     if (panel) {
-      if (action === 'back' && panel.canClose) window.api.closeLauncherPanel()
+      if (panel.question) panelActionRef.current?.(action)
+      else if (action === 'back' && panel.canClose) window.api.closeLauncherPanel()
       return
     }
     if (action === 'confirm' && phase !== 'closing' && phase !== 'flawless') window.api.showLauncher()
@@ -104,7 +110,7 @@ export default function CurtainApp() {
     // Pas dans la seconde qui suit la fermeture du panneau : le B qui l'a fermé (lu aussi par le processus
     // principal, voir panelGamepad.ts) ne doit pas annuler le lancement en plus
     const justClosedPanel = Date.now() - panelSeenAt.current < 1_000
-    const waitingForPlayer = running.waiting === 'launcher' || running.waiting === 'slow'
+    const waitingForPlayer = running.waiting !== undefined
     if (action === 'back' && !justClosedPanel && (phase === 'launcher' || waitingForPlayer)) {
       window.api.killGame()
     }
@@ -202,7 +208,15 @@ export default function CurtainApp() {
         ) : (
           <LaunchSlit key={`fente:${content.game?.id ?? ''}`} />
         ))}
-      {shownPanel && <LauncherPanel state={shownPanel.state} closing={shownPanel.closing} />}
+      {shownPanel && (
+        <LauncherPanel
+          key={shownPanel.state.id}
+          panel={shownPanel}
+          games={game && [game]}
+          actionRef={panelActionRef}
+          onCancelLaunch={() => window.api.killGame()}
+        />
+      )}
       {/* Noir avant que le jeu passe devant (voir CurtainContent.dark) */}
       {content.dark && <div className="curtain-dark" />}
       {/* …et qui s'efface en fondu quand le jeu disparaît (voir syncBackdrop dans main/curtain.ts) */}

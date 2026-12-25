@@ -162,7 +162,7 @@ selon le launcher :
 | Cas | Comment le jeu sera lancé |
 | --- | --- |
 | Epic, Battle.net, Riot (installé) | Par son launcher ([lancement par le magasin](../glossaire.md#lancement-par-le-magasin)) |
-| Epic, Battle.net, Riot (pas installé) | Boîte avec un bouton « Installer » qui ouvre le launcher sur la page du jeu |
+| Epic, Battle.net, Riot (pas installé) | Boîte grise avec un bouton « Installer », qui ouvre la [carte « Installer »](./installations.md) de Gamer Room |
 | GOG, jeux sans launcher | Directement par son `.exe` |
 
 Les jeux sont enregistrés dans `library.json` ([library.ts](../../src/main/library.ts)), puis la taille de
@@ -193,6 +193,9 @@ leur dossier est calculée en arrière-plan et les jaquettes sont cherchées che
   qui le dit. Il indique aussi `FortniteBootstrapper.exe` au lieu de `FortniteLauncher.exe` : un petit programme
   qui démarre le vrai jeu, jamais retenu comme « le jeu » (`STARTER_EXE`). Les fichiers du **compte** du nouveau
   launcher (dossier `auth`) ne sont jamais lus.
+
+  Ce fichier (`installations.jsonl`) garde aussi toute l'**histoire** : une ligne de plus à chaque étape d'un jeu. Seule sa
+  **dernière** ligne dit vrai, et sans dossier d'installation, il a été désinstallé.
 - **Steam aussi a changé de rangement** (décembre 2026). Les infos de tous les jeux (nom, taille, programme à lancer)
   étaient dans un seul fichier, `appcache\appinfo.vdf`. Steam l'a supprimé et les répartit dans **256 petits
   fichiers** (`appcache\appinfo\appinfo_00.vdf` à `appinfo_ff.vdf`). Gamer Room ne trouvait plus rien, et rien ne le
@@ -209,7 +212,8 @@ leur dossier est calculée en arrière-plan et les jaquettes sont cherchées che
 - **Epic, jeux pas installés** : la liste vient d'un cache qu'Epic met à jour quand on ouvre son launcher. Un jeu
   acheté récemment n'apparaît qu'après avoir ouvert Epic au moins une fois.
 - **Battle.net** ne garde pas sur le PC la liste des jeux achetés : seulement les jeux installés. D'où la liste
-  `CATALOG`, écrite à la main.
+  `CATALOG`, écrite à la main. Un jeu en cours de **téléchargement** est déjà dans `product.db`, avec son .exe parfois déjà
+  là : il n'est compté « installé » que quand Battle.net le dit prêt.
 - **GOG** : la détection existe, mais n'a pas encore été testée sur un vrai PC avec des jeux GOG.
 - **Microsoft Store / Xbox** : ces jeux sont ignorés (leurs dossiers sont protégés par Windows).
 - **Ouvrir un lien de launcher** (`com.epicgames.launcher://…`) : avec `rundll32.exe url.dll,FileProtocolHandler`
@@ -221,5 +225,5 @@ leur dossier est calculée en arrière-plan et les jaquettes sont cherchées che
 - **Ajouter un nouveau launcher** : la marche à suivre est dans [CLAUDE.md](../../CLAUDE.md), section
   « Ajouter un launcher ».
 - **Ce qui se passe ensuite** : le suivi installé / pas installé (`steamInstalls.ts`, `epicInstalls.ts`…) met à
-  jour les boîtes toutes les 5 à 10 s. *(page à venir)*
+  jour les boîtes toutes les 5 à 10 s. Voir [Installer un jeu et suivre les téléchargements](./installations.md).
 - [Vue d'ensemble](../vue-d-ensemble.md) · [Glossaire](../glossaire.md)

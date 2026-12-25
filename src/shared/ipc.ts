@@ -29,6 +29,17 @@ export const IPC = {
   launcherPanelPad: 'launcher-panel:pad', // main → renderer : la manette dans le panneau (aide, boutons de la fenêtre)
   launcherPanelPress: 'launcher-panel:press', // appuyer sur un bouton de la fenêtre (son numéro dans la liste)
   launcherPanelMail: 'launcher-panel:mail', // « Mes mails » : ouvrir la boîte mail du joueur dans le panneau
+  // La carte « Installer » de Gamer Room, à la place de la fenêtre du magasin (main/installCard/)
+  installChoose: 'install:choose', // un disque, un dossier ou une case : fait tout de suite dans la boîte du magasin
+  installOrder: 'install:order', // « Installer »
+  installShowStore: 'install:show-store', // « Voir la fenêtre de Steam » : la vraie fenêtre, à la place de la carte
+  listFolders: 'install:folders', // choisir un autre dossier : les disques, puis leurs dossiers
+  // Le programme du panneau demande un dossier : il se choisit dans Gamer Room (main/folderWindow.ts)
+  folderAnswer: 'launcher-panel:folder', // le dossier choisi, ou null (annulé)
+  folderShowReal: 'launcher-panel:folder-window', // « Voir la fenêtre de Windows »
+  // Il pose une petite question : elle est posée par Gamer Room (main/questionCard/)
+  questionAnswer: 'launcher-panel:question', // la réponse du joueur
+  questionShowReal: 'launcher-panel:question-window', // « Voir la fenêtre de Steam »
   panelMaskState: 'panel-mask:state', // main → masque posé sur la fenêtre du panneau (titre, tailles)
   panelKeyboard: 'panel-keyboard:state', // main → clavier virtuel du panneau (main/panelKeyboard.ts) : ce qu'il montre
   panelKeyboardReady: 'panel-keyboard:ready', // la page du clavier est prête à dessiner
@@ -41,6 +52,9 @@ export const IPC = {
 
   steamInstallProgress: 'steam:install-progress', // main → renderer (téléchargements en cours)
   getInstallProgress: 'steam:get-install-progress', // renderer → main : où en sont les téléchargements (à l'ouverture)
+  downloads: 'downloads:changed', // main → renderer : les téléchargements en cours, tous magasins (shared/downloads.ts)
+  getDownloads: 'downloads:get', // renderer → main : les mêmes, demandés à l'ouverture
+  gameInstalled: 'downloads:installed', // main → renderer : ce jeu vient de finir de s'installer (petite notification)
   gameInfo: 'game:info', // fiche du jeu (Steam ou Wikipédia) + succès Steam (panneau de détails)
   gameArt: 'game:art', // grande image de fond + logo du jeu (accueil, voir gameArt.ts)
   animatedHero: 'game:animated-hero', // images animées possibles du jeu (fond du hub, SteamGridDB, voir animatedHero.ts)
@@ -194,8 +208,10 @@ export const IPC = {
   voiceVolume: 'voice:volume', // volume d'un membre de la partie, chez nous
   voiceCommand: 'voice:command', // main → fenêtre cachée de la voix
   voiceEvent: 'voice:event', // fenêtre cachée de la voix → main
-  partyToast: 'party-toast:content', // main → notification par-dessus le jeu (main/social/partyToast.ts)
-  partyToastClick: 'party-toast:click', // clic sur la notification : ouvre la partie vocale
+  toast: 'toast:content', // main → notification par-dessus le jeu (main/toastWindow.ts)
+  toastReady: 'toast:ready', // la page de la notification écoute : on peut lui envoyer sa carte
+  toastClick: 'toast:click', // clic sur la notification : ouvre la partie vocale, ou le hub sur le jeu installé
+  goToGame: 'hub:go-to-game', // main → hub : montre ce jeu sur l'étagère
   // Carnet de jeux : notes, avis, journal, et le carnet des amis (main/carnet/)
   carnetGetState: 'carnet:get-state',
   carnetState: 'carnet:state', // main → interface (notre carnet a changé, ou celui d'un ami est arrivé)

@@ -32,7 +32,9 @@ import { restoreCursorsAtStartup } from './padCursor'
 import { applyControllerPriority } from './controllerPriority'
 import { startTaskbarControl } from './taskbar'
 import { startSplashGuard } from './splashGuard'
-import { noteInstallProgress } from './launcherEmbed'
+import { noteDownloads } from './launcherEmbed'
+import { noteGameUpdated, startDownloads } from './downloads/downloads'
+import { announceInstalled } from './downloads/installedNotice'
 import { closeOverlayOnStateChange, hideOverlay, isOverlayOpen, registerOverlayIpc, toggleOverlay } from './gameOverlay'
 import { initClips, onGameRunning } from './clips/clips'
 import { getPlayingGame, initGameLauncher, isGameRunning, openHubDuringGame, setGamePaused } from './gameLauncher'
@@ -119,19 +121,25 @@ app.whenReady().then(async () => {
   startPlaytimeTracker((game) => sendToHub(IPC.gameUpdated, game))
   // Sauvegardes : la liste de Ludusavi, et une copie à la fin de chaque partie (saves/saves.ts)
   startSaves()
-  // Jeux Steam : installé ou non, taille, téléchargements en cours. Autres jeux : taille de leur dossier.
-  startSteamInstallWatcher(
-    (game) => sendToHub(IPC.gameUpdated, game),
-    (progress) => {
-      sendToHub(IPC.steamInstallProgress, progress)
-      sendToCurtain(IPC.steamInstallProgress, progress) // (% de la mise à jour sur l'écran de chargement)
-      noteInstallProgress(progress) // (téléchargement lancé : le panneau du launcher se ferme, voir launcherEmbed.ts)
-    }
-  )
-  startEpicInstallWatcher((game) => sendToHub(IPC.gameUpdated, game))
-  startRiotInstallWatcher((game) => sendToHub(IPC.gameUpdated, game))
-  startBattleNetInstallWatcher((game) => sendToHub(IPC.gameUpdated, game))
+  // Installé ou non, et la taille : un suivi par magasin
+  const onInstallChanged = (game: Game): void => {
+    sendToHub(IPC.gameUpdated, game)
+    noteGameUpdated(game) // (on l'a vu se télécharger, et il est prêt : sa petite notification)
+  }
+  startSteamInstallWatcher(onInstallChanged)
+  startEpicInstallWatcher(onInstallChanged)
+  startRiotInstallWatcher(onInstallChanged)
+  startBattleNetInstallWatcher(onInstallChanged)
   startGameSizes((game) => sendToHub(IPC.gameUpdated, game))
+  // Et les téléchargements en cours, tous magasins confondus
+  startDownloads({
+    onDownloads: (downloads) => {
+      sendToHub(IPC.downloads, downloads)
+      noteDownloads(downloads) // (téléchargement lancé : le panneau du magasin se ferme, voir launcherEmbed.ts)
+    },
+    onProgress: (progress) => sendToCurtain(IPC.steamInstallProgress, progress), // (% de la mise à jour sur l'écran de chargement)
+    onInstalled: announceInstalled
+  })
   applyBackgroundMode()
   // Barre des tâches cachée pendant qu'on utilise Gamer Room (touche Windows pour la revoir)
   startTaskbarControl()

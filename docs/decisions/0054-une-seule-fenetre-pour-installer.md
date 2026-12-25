@@ -1,7 +1,8 @@
 # 0054. « Installer » : une seule fenêtre, la bonne
 
 - **Date :** 22/12/2026
-- **Statut :** Acceptée
+- **Statut :** Acceptée, remplacée en partie par la [0070](./0070-carte-installer-miroir-du-magasin.md) : le joueur voit
+  maintenant une carte de Gamer Room. Cette fiche vaut encore quand la vraie fenêtre est montrée.
 - **Qui :** Isaac
 
 ## Contexte
@@ -28,7 +29,8 @@ Le joueur ne voit qu'**une** fenêtre : celle où l'on choisit d'installer.
 - **Découper la fenêtre d'Epic** (`SetWindowRgn`) : Windows 11 peint en noir la partie coupée
   (voir [0016](./0016-vitrine-masque-et-photo.md)).
 - **Dessiner notre propre boîte et cliquer dans Epic à la place du joueur** : il faudrait cliquer « Installer » pour
-  lui. Gamer Room ne lance jamais un téléchargement de lui-même.
+  lui. Gamer Room ne lance jamais un téléchargement de lui-même. *(Isaac a changé d'avis deux jours plus tard : c'est la
+  [0070](./0070-carte-installer-miroir-du-magasin.md). « Installer » n'est appuyé dans le magasin qu'après le clic du joueur.)*
 - **Garder Riot réduit au lieu de le fermer**, pour que la deuxième fois soit rapide : Riot resterait dans la barre des
   tâches. Isaac a préféré laisser comme ça.
 

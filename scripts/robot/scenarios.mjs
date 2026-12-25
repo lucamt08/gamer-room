@@ -1154,6 +1154,38 @@ export const SCENARIOS = [
     }
   },
   {
+    name: 'hub-panneau-dossier',
+    title: 'Panneau du hub : le launcher demande un dossier, choisi dans Gamer Room (la fenêtre de Windows ne se voit jamais)',
+    async run(r) {
+      await r.openPanel('Boutique', SHOP_EXE, SHOP_ARGS.dossier)
+      if (!(await r.until('Launcher montré dans le panneau', (s) => s.panneau.hub && s.panneau.montree, 20_000))) return
+      r.step('Launcher dans le panneau')
+      if (!(await r.until('Dossier demandé, à choisir dans Gamer Room', (s) => s.panneau.dossier === 'open', 10_000))) return
+      await r.sleep(1_200)
+      r.step('Choix du dossier à l’écran')
+      r.photo('choix-du-dossier')
+      const hub = await r.page('hub')
+      r.expect(await hub.eval(`!!document.querySelector('.folder-card.visible .install-row')`), 'La carte « Choisis un dossier » n’est pas à l’écran')
+      r.expect((await r.state()).hub?.aLaMain, 'Le hub n’a pas la main pendant le choix : le clavier et la manette iraient dans la fenêtre cachée')
+      // (un dossier qui existe sur tous les PC)
+      const folder = process.env.SystemRoot ?? 'C:\\Windows'
+      r.step('Dossier choisi')
+      await hub.eval(`void window.api.answerFolder(${JSON.stringify(folder)})`)
+      if (!(await r.until('Fenêtre du launcher revenue', (s) => s.panneau.hub && s.panneau.montree && !s.panneau.dossier, 8_000))) return
+      r.step('Fenêtre du launcher revenue')
+      const got = r.journal().filter((e) => /^dossier /.test(e.what)).at(-1)?.what.slice('dossier '.length)
+      r.expect(got?.toLowerCase() === folder.toLowerCase(), `Le launcher devait recevoir « ${folder} », il a reçu « ${got ?? 'rien'} »`)
+      await r.sleep(1_500)
+      r.escape('Échap : fermer le panneau')
+      await r.until('Panneau fermé', (s) => !s.panneau.hub, 8_000)
+      r.afterwards((seen) => {
+        r.expect(seen({ from: 'Launcher dans le panneau', to: 'Échap : fermer le panneau' }).boites.length === 0, 'La fenêtre « Choisir un dossier » de Windows s’est vue')
+        r.expect(seen({ from: 'Choix du dossier à l’écran', to: 'Dossier choisi' }).launcher.length === 0, 'La fenêtre du launcher se voyait derrière le choix du dossier')
+        r.expect(seen({ from: 'Fenêtre du launcher revenue', to: 'Échap : fermer le panneau' }).launcher.length > 0, 'La fenêtre du launcher n’est pas revenue à l’écran')
+      })
+    }
+  },
+  {
     name: 'hub-panneau-launcher-redemarre',
     title: 'Panneau du hub : le launcher se ferme et redémarre (mise à jour) : le panneau attend sa nouvelle fenêtre',
     async run(r) {

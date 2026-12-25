@@ -123,6 +123,10 @@ sinon il garde l'ancienne langue.
   de l'afficher : l'ami n'a pas forcément la même langue.
 - **Le serveur des comptes** envoie toujours ses messages d'erreur en français, et l'appli les traduit : une vieille
   version de l'appli continue de marcher.
+- **Les mots des autres programmes** ne se traduisent pas : ils servent à reconnaître LEURS boutons et LEURS fenêtres
+  (« Installer » chez Riot, le titre de la fenêtre de connexion de Battle.net). Ils sont recopiés dans toutes les langues de
+  ces programmes, avec « pas-a-traduire: tout le fichier » en haut :
+  [storeWords.ts](../../src/main/installCard/storeWords.ts), [loginTitles.ts](../../src/main/loginTitles.ts).
 - **L'installateur** suit déjà la langue de Windows : electron-builder le fait tout seul.
 - **Pas relu par des gens dont c'est la langue** : les traductions ont été faites par Claude. Le nom exact de quelques
   boutons d'autres sites (Spotify, SteamGridDB) n'a pas été vérifié dans chaque langue.

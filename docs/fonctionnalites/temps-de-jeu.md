@@ -65,6 +65,9 @@ On **n'additionne jamais** les deux : sinon les parties seraient comptées deux 
 - **Epic** ne garde pas le temps de jeu sur le PC (seulement sur ses serveurs, avec le compte connecté) : pour Epic,
   c'est le compteur de Gamer Room qui compte. **Riot** non plus.
 - Le temps passé dans un **launcher** (le salon de League of Legends…) ne compte pas.
+- **Steam note « dernière partie : maintenant » en INSTALLANT un jeu** : à peine installé, il disait « Joué aujourd'hui ».
+  Gamer Room regarde donc aussi le fichier du jeu (`appmanifest`), qui ne se trompe pas, et si le temps de jeu a bougé
+  (`isRealPlay`, [playtimeTracker.ts](../../src/main/playtimeTracker.ts)).
 - On peut régler un **temps de départ** dans « Modifier » (pour reprendre un compteur d'ailleurs).
 
 ## Pour aller plus loin

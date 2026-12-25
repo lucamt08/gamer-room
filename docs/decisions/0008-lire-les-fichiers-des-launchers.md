@@ -29,6 +29,9 @@ le launcher a rangé ses fichiers (registre, ses propres fichiers de configurati
   nouveau rangement (voir les pièges de la page ci-dessous).
 - ⚠️ Certains launchers ne gardent pas tout sur le PC : Epic ne garde pas le temps de jeu ; Battle.net ne garde pas
   la liste des jeux achetés (d'où la liste `CATALOG` écrite à la main).
+- Les **téléchargements** sont suivis de la même façon (journaux de Steam, d'Epic et de Riot, `product.db` de Battle.net).
+  Seule la boîte « Installer » est lue à l'écran : ce qu'elle propose n'est écrit nulle part
+  ([0070](./0070-carte-installer-miroir-du-magasin.md)).
 
 ## Liens
 

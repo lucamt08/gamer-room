@@ -38,6 +38,8 @@ Tout se règle dans **Paramètres → Apparence** (seulement avec le style « Ga
 | **Carrousel** | **En 3D** (cartes tournées, en profondeur, comme au début) ou **À plat** (en ligne). Puis sa **place** : au milieu en grand (celle du début), en bas à gauche, en haut à gauche, en bas au milieu, en haut au milieu |
 | **Derrière le carrousel** | **Image animée** (les images animées faites par la communauté de SteamGridDB ; un extrait de vidéo est écarté, l'image fixe reste) · **Bande-annonce** (Steam, sans le son, 3 s après s'être arrêté sur le jeu) · **Image du jeu** (sa grande image, fixe) · **Jaquette floutée** (marche pour tous les jeux) · **Fond animé** (la lampe à lave, les ondes… choisis dans « Fond animé », de la couleur choisie dans « Couleurs ») |
 
+- **À plat, la jaquette choisie ne bouge pas sous la souris** : ni inclinaison, ni reflet (demande d'Isaac). En 3D, elle
+  penche un peu vers la souris.
 - Hors du milieu, le carrousel est plus petit et laisse voir le fond. Les infos du jeu (son **logo** quand il en a
   un, son bouton « Jouer » et sa ligne d'infos) se placent à côté.
 - **En faisant défiler les jeux, rien ne clignote** : l'image du jeu **se met en retrait** (elle s'assombrit), et

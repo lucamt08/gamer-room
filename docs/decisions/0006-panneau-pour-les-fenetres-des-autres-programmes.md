@@ -28,6 +28,8 @@ chargement, le rideau pendant la mise en place, la barre des tâches cachée, É
   leur grande fenêtre ; Epic ignore la fermeture tant que sa boîte « Installer » est ouverte) : le panneau doit
   connaître ces différences.
 - ⚠️ Règle pour la suite : une nouvelle fenêtre d'un autre programme à montrer = passer par ce panneau.
+- Depuis la [0070](./0070-carte-installer-miroir-du-magasin.md), c'est souvent une **carte de Gamer Room** qui s'y montre
+  (installer un jeu, choisir un dossier, répondre à une petite question), et la vraie fenêtre attend derrière.
 
 ## Liens
 

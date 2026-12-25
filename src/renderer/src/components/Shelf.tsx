@@ -28,6 +28,7 @@ import { registerHandoffShelf } from './coverHandoff'
 import { registerShelfDrawn } from '../hubZoom/hubResized'
 import { registerCardProvider, registerCardRectProvider } from '../lava/lavaSync'
 import { currentPalette, onPaletteChange } from '../theme/theme'
+import type { Downloads } from '@shared/downloads'
 import { hexToRgb, type Palette } from '@shared/palettes'
 import { useLanguage } from '../i18n/language'
 import { rich } from '../i18n/rich'
@@ -76,6 +77,8 @@ interface Props {
   entrance?: number
   /** On est descendu dans les étages du hub (floors/) : le carrousel est remonté en petit (ShelfScene.setDimmed). */
   dimmed?: boolean
+  /** Téléchargements en cours : la jaquette d'un jeu qui s'installe se remplit (ShelfScene.setDownloads). */
+  downloads: Downloads
   /** Avant-lancement (A sur le carrousel) : la carte du jeu se décale à gauche, les autres s'écartent (ShelfScene.setStaged). */
   staged?: boolean
   /**
@@ -119,6 +122,7 @@ const Shelf = forwardRef<HTMLDivElement, Props>(function Shelf(
     onGridColumns,
     entrance,
     dimmed = false,
+    downloads,
     staged = false,
     placement = TODAY_PLACEMENT
   },
@@ -292,6 +296,10 @@ const Shelf = forwardRef<HTMLDivElement, Props>(function Shelf(
     scene.current?.setGames(games, libraryChanged)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [games, libraryId, empty])
+
+  useEffect(() => {
+    scene.current?.setDownloads(downloads)
+  }, [downloads, empty])
 
   // Boîtes des autres bibliothèques préparées à l'avance (changement de bibliothèque immédiat)
   useEffect(() => {

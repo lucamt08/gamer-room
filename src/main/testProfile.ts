@@ -28,3 +28,10 @@ if (folder) {
  * jaquettes : ils montrent l'appli telle qu'un joueur la verrait.
  */
 export const artSearchOff = !!folder && process.env['GAMER_ROOM_NO_ART'] === '1'
+
+/**
+ * Ne JAMAIS appuyer sur « Installer » dans la boîte d'un magasin (installCard/answerBox.ts) : « Annuler » à la place, tout le
+ * reste est pareil. Pour essayer la carte « Installer » sans rien télécharger. Demandé par scripts/robot/lancer-appli.cmd
+ * (GAMER_ROOM_SANS_INSTALLER), et seulement avec un profil de test : jamais chez un joueur.
+ */
+export const neverInstall = !!folder && process.env['GAMER_ROOM_SANS_INSTALLER'] === '1'

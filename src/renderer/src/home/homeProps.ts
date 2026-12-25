@@ -2,7 +2,8 @@
 // (cinema/HomeCinema.tsx) et « Pop » (pop/HomePop.tsx). Les trois montrent la même chose (les jeux récents, puis
 // un menu en dessous) avec la même navigation, faite par AppConsole.tsx : seul l'affichage change.
 
-import type { Game, InstallProgress } from '@shared/types'
+import type { Downloads } from '@shared/downloads'
+import type { Game } from '@shared/types'
 import type { Section } from './sections'
 import type { Showcase } from './useShowcase'
 
@@ -39,7 +40,7 @@ export interface HomeProps {
   tileIndex: number
   padUi: boolean
   playingId: string | null
-  installProgress: InstallProgress
+  downloads: Downloads
   onPickGame: (index: number) => void
   onPickSection: (index: number) => void
   onPickTile: (index: number) => void

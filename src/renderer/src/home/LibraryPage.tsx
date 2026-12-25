@@ -7,7 +7,8 @@
 // Navigation (App.tsx) : « haut » depuis la première rangée monte sur la recherche et les boutons.
 
 import { useEffect, useRef, type RefObject } from 'react'
-import type { Game, InstallProgress } from '@shared/types'
+import type { Downloads } from '@shared/downloads'
+import type { Game } from '@shared/types'
 import { t, tn } from '@shared/i18n'
 import CoverCard from './CoverCard'
 import TabStrip from './TabStrip'
@@ -31,7 +32,7 @@ interface Props {
   focus: { zone: 'grid'; index: number } | { zone: 'toolbar'; index: number }
   onPickGame: (index: number) => void
   playingId: string | null
-  installProgress: InstallProgress
+  downloads: Downloads
   padUi: boolean
   /** La grille (App.tsx y compte les colonnes pour haut / bas). */
   gridRef: RefObject<HTMLDivElement | null>
@@ -106,7 +107,7 @@ export default function LibraryPage(props: Props) {
                 game={game}
                 focused={focus.zone === 'grid' && focus.index === index}
                 playing={game.id === props.playingId}
-                installPercent={props.installProgress[game.id]}
+                download={props.downloads[game.id]}
                 onClick={() => props.onPickGame(index)}
               />
             ))}

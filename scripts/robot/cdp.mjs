@@ -17,11 +17,15 @@ const KEYS = {
   F3: 114
 }
 
-/** Les pages de l'appli (hub, rideau « #curtain », menu en jeu « #overlay »…). */
+/**
+ * Les pages de l'appli (hub, rideau « #curtain », menu en jeu « #overlay »…). Sauf le voile du plein écran (zoom.html,
+ * main/hubZoom.ts), préparé à chaque retour au hub : sans « # » lui aussi, le robot le prenait parfois pour le hub, et ses
+ * touches se perdaient (« Jeu normal » introuvable dans le carrousel, 24/12/2026).
+ */
 export async function listPages(port) {
   // (Une prise tenue par un autre programme accepte l'appel mais ne répond jamais : voir freePort dans autonome.mjs)
   const response = await fetch(`http://127.0.0.1:${port}/json`, { signal: AbortSignal.timeout(ANSWER_MS) })
-  return (await response.json()).filter((target) => target.type === 'page')
+  return (await response.json()).filter((target) => target.type === 'page' && !target.url.includes('zoom.html'))
 }
 
 /** L'interface doit répondre dans ce temps à la connexion ; une commande peut durer plus longtemps (une promesse attendue). */

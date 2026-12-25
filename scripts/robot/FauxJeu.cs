@@ -26,7 +26,7 @@ static class FauxJeu
     static readonly string[] WithValue = {
         "titre", "delai", "couleur", "taille", "accueil", "meurt", "quitte-apres", "redimensionne",
         "fermeture-lente", "fermeture-figee", "blanc", "fige", "journal", "lance", "lance-args", "apres", "ouvre",
-        "demarre-apres", "redemarre", "place", "reste-apres"
+        "demarre-apres", "redemarre", "place", "reste-apres", "dossier"
     };
 
     static Dictionary<string, string> options = new Dictionary<string, string>();
@@ -368,6 +368,81 @@ class LauncherWindow : Form
             auto.Tick += delegate(object sender, EventArgs e) { auto.Stop(); start(sender, e); };
             auto.Start();
         }
+        // « --dossier 3000 » : 3 s après s'être affiché, il demande où installer le jeu, avec la vraie fenêtre « Choisir un
+        // dossier » de Windows. Le journal dit ce qu'il a reçu : « dossier C:\Jeux », ou « dossier-annule ».
+        if (FauxJeu.Option("dossier"))
+        {
+            System.Windows.Forms.Timer ask = new System.Windows.Forms.Timer();
+            ask.Interval = Math.Max(1, FauxJeu.OptionNumber("dossier", 3000));
+            ask.Tick += delegate
+            {
+                ask.Stop();
+                FauxJeu.Log("dossier-demande");
+                string folder = FolderWindow.Ask(Handle);
+                FauxJeu.Log(folder == null ? "dossier-annule" : "dossier " + folder);
+            };
+            ask.Start();
+        }
+    }
+}
+
+/// La fenêtre « Choisir un dossier » de Windows, celle des vrais magasins (Epic, Battle.net…). FolderBrowserDialog, tout prêt
+/// dans C#, ouvre encore l'ancienne : une simple liste, que Gamer Room laisse telle quelle.
+static class FolderWindow
+{
+    [ComImport, Guid("DC1C5A9C-E88A-4dde-A5A1-60F82A20AEF7")]
+    class FileOpenDialog { }
+
+    [ComImport, Guid("43826D1E-E718-42EE-BC55-A1E261C37BFE"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IShellItem
+    {
+        void BindToHandler(IntPtr context, ref Guid handler, ref Guid type, out IntPtr result);
+        void GetParent(out IShellItem parent);
+        void GetDisplayName(uint kind, [MarshalAs(UnmanagedType.LPWStr)] out string name);
+    }
+
+    // (Dans l'ordre où Windows les range : ne rien enlever, même ce qui ne sert pas)
+    [ComImport, Guid("42f85136-db7e-439c-85f1-e4075d135fc8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IFileDialog
+    {
+        [PreserveSig] int Show(IntPtr parent);
+        void SetFileTypes(uint count, IntPtr filters);
+        void SetFileTypeIndex(uint index);
+        void GetFileTypeIndex(out uint index);
+        void Advise(IntPtr events, out uint cookie);
+        void Unadvise(uint cookie);
+        void SetOptions(uint options);
+        void GetOptions(out uint options);
+        void SetDefaultFolder(IShellItem folder);
+        void SetFolder(IShellItem folder);
+        void GetFolder(out IShellItem folder);
+        void GetCurrentSelection(out IShellItem item);
+        void SetFileName([MarshalAs(UnmanagedType.LPWStr)] string name);
+        void GetFileName([MarshalAs(UnmanagedType.LPWStr)] out string name);
+        void SetTitle([MarshalAs(UnmanagedType.LPWStr)] string title);
+        void SetOkButtonLabel([MarshalAs(UnmanagedType.LPWStr)] string text);
+        void SetFileNameLabel([MarshalAs(UnmanagedType.LPWStr)] string text);
+        void GetResult(out IShellItem item);
+    }
+
+    const uint PickFolders = 0x20;
+    const uint RealFolderOnly = 0x40;
+    const uint FullPath = 0x80058000;
+
+    /// Demande un dossier. null : le joueur (ou Gamer Room) a annulé.
+    public static string Ask(IntPtr owner)
+    {
+        IFileDialog dialog = (IFileDialog)new FileOpenDialog();
+        uint options;
+        dialog.GetOptions(out options);
+        dialog.SetOptions(options | PickFolders | RealFolderOnly);
+        dialog.SetTitle("Emplacement du jeu");
+        if (dialog.Show(owner) != 0) return null;
+        IShellItem item;
+        dialog.GetResult(out item);
+        string path;
+        item.GetDisplayName(FullPath, out path);
+        return path;
     }
 }
 

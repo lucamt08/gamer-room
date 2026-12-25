@@ -211,6 +211,8 @@ export default withMermaid(
             { text: '0060 · Couleur des boutons et du fond', link: '/decisions/0060-couleur-des-boutons-et-du-fond' },
             { text: '0061 · Un voile pour le plein écran', link: '/decisions/0061-voile-du-plein-ecran' },
             { text: '0062 · Le français sert de clé', link: '/decisions/0062-le-francais-sert-de-cle' },
+            { text: '0063 · La mise au point', link: '/decisions/0063-mise-au-point-des-fenetres' },
+            { text: '0070 · La carte « Installer »', link: '/decisions/0070-carte-installer-miroir-du-magasin' },
             { text: 'Modèle de fiche', link: '/decisions/modele' }
           ]
         },

@@ -215,7 +215,7 @@ html.da-cinema {
   --panel-bezel: color-mix(in srgb, rgb(var(--glass-rgb)) 38%, #000);
   --panel-well-radius: 10px;
 }
-html.da-cinema .launcher-panel::before {
+html.da-cinema .launcher-panel::after {
   background: rgba(0, 0, 0, 0.66);
 }
 html.da-cinema .launcher-card {
@@ -224,16 +224,14 @@ html.da-cinema .launcher-card {
 html.da-cinema .launcher-well {
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 22%, transparent);
 }
-html.da-cinema .launcher-well-head,
 html.da-cinema .panel-mask-head {
   font-weight: 400;
   letter-spacing: 0.04em;
 }
-html.da-cinema .launcher-slot,
-html.da-cinema .launcher-slot-photo {
+html.da-cinema .launcher-hole {
   border-radius: 6px;
 }
-/* (le trou du masque : même arrondi que le cadre vide ; plus petit que celui prévu par le main, jamais plus grand :
+/* (le trou du masque : même arrondi que la photo dessous ; plus petit que celui prévu par le main, jamais plus grand :
    au-delà, la découpe de la fenêtre du masque couperait le dessin) */
 html.da-cinema .panel-mask-hole {
   border-radius: 6px !important;
@@ -245,11 +243,10 @@ html.da-cinema .launcher-waiting-icon {
   border-color: color-mix(in srgb, var(--text) 22%, transparent);
   box-shadow: none;
 }
-html.da-cinema .launcher-waiting-icon::after {
-  border-radius: 10px;
-  border-top-color: var(--text);
-  border-right-color: color-mix(in srgb, var(--text) 35%, transparent);
-  filter: none;
+html.da-cinema .launcher-waiting-icon {
+  --ring: var(--text);
+  --ring-width: 2px;
+  --ring-radius: 16px;
 }
 html.da-cinema .panel-mask-close {
   border-radius: 6px;
@@ -276,7 +273,8 @@ html.da-cinema .vkb-key-active .vkb-pad {
   color: var(--bg);
 }
 
-/* --- Notification de la partie vocale (par-dessus le jeu) --- */
+/* --- Notifications : partie vocale (par-dessus le jeu), jeu installé (aussi dans le hub) --- */
+html.da-cinema .installed-toast,
 html.da-cinema .party-toast {
   border-radius: 10px;
   border: 1px solid color-mix(in srgb, var(--text) 16%, transparent);
@@ -467,8 +465,10 @@ html.da-pop {
   --panel-well-radius: 30px;
 }
 html.da-pop .launcher-panel::before {
+  display: none; /* (pas de flou : un fond net, juste assombri) */
+}
+html.da-pop .launcher-panel::after {
   background: rgba(0, 0, 0, 0.55);
-  backdrop-filter: none;
 }
 html.da-pop .launcher-card {
   border-radius: 44px;
@@ -476,7 +476,6 @@ html.da-pop .launcher-card {
 html.da-pop .launcher-well {
   box-shadow: 0 0 0 0.5vh color-mix(in srgb, var(--accent) 50%, var(--accent-2));
 }
-html.da-pop .launcher-well-head,
 html.da-pop .panel-mask-head {
   font-weight: 700;
 }
@@ -489,14 +488,22 @@ html.da-pop .launcher-waiting-icon {
 html.da-pop .panel-mask-icon {
   border-radius: 50%;
 }
-html.da-pop .launcher-waiting-icon {
-  border-radius: 50%;
+/* (le fond n'est pas flou ici : « Steam démarre… » est dans un panneau plein, comme les autres fenêtres) */
+html.da-pop .launcher-waiting.long {
+  padding: 5vh 6vh 3.4vh;
+  border-radius: 44px;
+  background: rgba(var(--glass-rgb), 0.97);
+  box-shadow:
+    0 0 0 0.5vh color-mix(in srgb, var(--accent) 50%, var(--accent-2)),
+    0 3vh 8vh rgba(0, 0, 0, 0.5);
 }
-html.da-pop .launcher-waiting-icon::after {
+html.da-pop .launcher-waiting-words {
+  text-shadow: none;
+}
+html.da-pop .launcher-waiting-icon {
+  --ring-width: 0.5vh;
+  --ring-radius: 50%;
   border-radius: 50%;
-  border-width: 0.5vh;
-  border-right-color: var(--accent-2);
-  filter: none;
 }
 html.da-pop .launcher-tile {
   border-radius: 26px;
@@ -536,7 +543,20 @@ html.da-pop .vkb-key-active .vkb-pad {
   color: var(--text);
 }
 
-/* --- Notification de la partie vocale (par-dessus le jeu) --- */
+/* --- Notifications : partie vocale (par-dessus le jeu), jeu installé (aussi dans le hub) --- */
+html.da-pop .installed-toast {
+  border-radius: calc(26 * var(--n));
+}
+html.da-pop .installed-toast-cover {
+  border-radius: calc(16 * var(--n));
+}
+html.da-pop .installed-toast {
+  border: 0;
+  background: rgba(var(--glass-rgb), 0.97);
+  box-shadow:
+    0 0 0 0.4vh color-mix(in srgb, var(--accent) 50%, var(--accent-2)),
+    0 1.5vh 4vh rgba(0, 0, 0, 0.5);
+}
 html.da-pop .party-toast {
   border: 0;
   border-radius: 999px;

@@ -100,6 +100,9 @@ function drawGeneric(ctx: CanvasRenderingContext2D, game: Game, x: number, y: nu
   ctx.shadowColor = 'transparent'
 }
 
+/** Fond du badge du bas (« NON INSTALLÉ », « 42 % »). */
+const BADGE_DARK = 'rgba(0, 0, 0, 0.75)'
+
 /** Petit badge arrondi (NOUVEAU, NON INSTALLÉ). */
 function drawBadge(ctx: CanvasRenderingContext2D, text: string, k: number, background: string, place: (w: number, h: number) => [number, number]): void {
   ctx.font = `700 ${11 * k}px 'Segoe UI', system-ui, sans-serif`
@@ -127,13 +130,15 @@ function drawBadge(ctx: CanvasRenderingContext2D, text: string, k: number, backg
  * bord en verre, ni voile, ni reflet : ils la ternissaient), à part les badges.
  * `boxWidth` = largeur de la carte à l'écran (pour garder la même taille de texte). `img` = jaquette chargée, ou
  * null (fond coloré). `checked` = mode sélection (suppression en masse) : case cochée ou non ; undefined = pas de case.
+ * `arriving` = il se télécharge : pas de « NON INSTALLÉ » (son pourcentage est écrit à cette place : downloadFill.ts).
  */
 export function drawFront(
   canvas: HTMLCanvasElement,
   game: Game,
   img: HTMLImageElement | null,
   boxWidth: number,
-  checked?: boolean
+  checked?: boolean,
+  arriving = false
 ): void {
   const ctx = canvas.getContext('2d')!
   const W = FRONT_W
@@ -162,8 +167,8 @@ export function drawFront(
 
   // Badges
   if (isNewGame(game.addedAt)) drawBadge(ctx, t('NOUVEAU'), k, '#ff2d6f', (bw) => [W - bw - gap, gap])
-  if (game.installed === false) {
-    drawBadge(ctx, t('NON INSTALLÉ'), k, 'rgba(0, 0, 0, 0.75)', (bw, bh) => [(W - bw) / 2, H - bh - gap])
+  if (game.installed === false && !arriving) {
+    drawBadge(ctx, t('NON INSTALLÉ'), k, BADGE_DARK, (bw, bh) => [(W - bw) / 2, H - bh - gap])
   }
   if (checked !== undefined) drawCheck(ctx, checked, k, W, H, R, gap)
 }
@@ -211,6 +216,21 @@ function drawCheck(ctx: CanvasRenderingContext2D, checked: boolean, k: number, W
 
 export function createFrontCanvas(): HTMLCanvasElement {
   return makeCanvas(FRONT_W, FRONT_H)[0]
+}
+
+/** Hauteur de la bande du bas de la carte où est écrit le pourcentage (dans la même mesure que FRONT_H). */
+export const BADGE_STRIP_H = 240
+
+export function createStripCanvas(): HTMLCanvasElement {
+  return makeCanvas(FRONT_W, BADGE_STRIP_H)[0]
+}
+
+/** Le badge du bas tout seul, dans cette bande : il change à chaque pourcentage, pas la jaquette (downloadFill.ts). */
+export function drawBottomBadge(canvas: HTMLCanvasElement, text: string, boxWidth: number): void {
+  const ctx = canvas.getContext('2d')!
+  const k = FRONT_W / boxWidth
+  ctx.clearRect(0, 0, canvas.width, canvas.height)
+  if (text) drawBadge(ctx, text, k, BADGE_DARK, (w, h) => [(FRONT_W - w) / 2, BADGE_STRIP_H - h - BADGE_GAP * k])
 }
 
 /**

@@ -10,6 +10,9 @@ import type { HubMark, HubSizeRequest, ZoomMessage } from '@shared/hubZoom'
 import type { CarnetEntryInput, CarnetState } from '@shared/carnet'
 import type { SavesAllResult, SavesInfo } from '@shared/saves'
 import type { ClipCommand, ClipEvent, ClipSaved, ClipStatus } from '@shared/clips'
+import type { FolderListing, InstallChoice } from '@shared/install'
+import type { QuestionAnswer } from '@shared/question'
+import type { Downloads } from '@shared/downloads'
 import type {
   AppleWebStart,
   AppleWebStatus,
@@ -67,10 +70,10 @@ import type {
   ControllerDevice,
   PadMotion,
   PadRemap,
-  PartyToastContent,
   RelayedPad,
   RedeemResult,
   SocialState,
+  ToastContent,
   VoiceCommand,
   VoiceEvent,
   UpdateStatus
@@ -118,7 +121,7 @@ const api = {
   /** Ouvre la fenêtre d'installation du magasin (Steam ou Epic) pour un jeu pas installé. */
   installGame: (id: string): Promise<void> => ipcRenderer.invoke(IPC.installGame, id),
   /** Téléchargement en cours : ouvre la page des téléchargements de Steam. */
-  openDownloads: (): Promise<void> => ipcRenderer.invoke(IPC.openDownloads),
+  openDownloads: (id: string): Promise<void> => ipcRenderer.invoke(IPC.openDownloads, id),
   /** Panneau où s'affiche la vraie fenêtre du launcher (connexion, installation). */
   onLauncherPanel: (cb: (state: LauncherPanelState) => void) => listen(IPC.launcherPanelState, cb),
   /** Emplacement réservé à la fenêtre du launcher dans la page (pixels CSS). */
@@ -131,6 +134,22 @@ const api = {
   pressLauncherPanelButton: (index: number): Promise<void> => ipcRenderer.invoke(IPC.launcherPanelPress, index),
   /** « Mes mails » : la boîte mail du joueur, ouverte dans son navigateur et montrée dans le panneau (main/panelMail.ts). */
   openLauncherPanelMail: (): Promise<void> => ipcRenderer.invoke(IPC.launcherPanelMail),
+  /** Carte « Installer » de Gamer Room : un disque, un dossier ou une case, changé tout de suite chez le magasin. */
+  chooseInstall: (choice: InstallChoice): Promise<void> => ipcRenderer.invoke(IPC.installChoose, choice),
+  /** … et « Installer ». */
+  giveInstallOrder: (): Promise<void> => ipcRenderer.invoke(IPC.installOrder),
+  /** « Voir la fenêtre de Steam » : la vraie fenêtre du magasin, à la place de la carte. */
+  showStoreWindow: (): Promise<void> => ipcRenderer.invoke(IPC.installShowStore),
+  /** Choisir un autre dossier : les disques (null), ou les dossiers contenus dans `path`. */
+  listFolders: (path: string | null): Promise<FolderListing> => ipcRenderer.invoke(IPC.listFolders, path),
+  /** Le programme du panneau demande un dossier : celui que le joueur a choisi, ou null (il annule). */
+  answerFolder: (path: string | null): Promise<void> => ipcRenderer.invoke(IPC.folderAnswer, path),
+  /** … ou il préfère la vraie fenêtre de Windows (créer un dossier, un endroit du réseau…). */
+  showFolderWindow: (): Promise<void> => ipcRenderer.invoke(IPC.folderShowReal),
+  /** Une petite question du magasin, posée par Gamer Room : la réponse du joueur, à recopier dans sa fenêtre. */
+  answerQuestion: (answer: QuestionAnswer): Promise<void> => ipcRenderer.invoke(IPC.questionAnswer, answer),
+  /** … ou il préfère la vraie fenêtre. */
+  showQuestionWindow: (): Promise<void> => ipcRenderer.invoke(IPC.questionShowReal),
   /** Le masque posé sur la fenêtre du panneau (sa bande du haut cache la barre de titre, voir main/panelMask.ts). */
   onPanelMask: (cb: (state: PanelMaskState) => void) => listen(IPC.panelMaskState, cb),
   /**
@@ -158,6 +177,9 @@ const api = {
   onInstallProgress: (cb: (progress: InstallProgress) => void) => listen(IPC.steamInstallProgress, cb),
   /** Avancement actuel (à demander à l'ouverture : les messages envoyés avant ont été manqués). */
   getInstallProgress: (): Promise<InstallProgress> => ipcRenderer.invoke(IPC.getInstallProgress),
+  onDownloads: (cb: (downloads: Downloads) => void) => listen(IPC.downloads, cb),
+  getDownloads: (): Promise<Downloads> => ipcRenderer.invoke(IPC.getDownloads),
+  onGameInstalled: (cb: (game: Game) => void) => listen(IPC.gameInstalled, cb),
   /** Chemin complet d'un fichier glissé-déposé dans la fenêtre. */
   getPathForFile: (file: File): string => webUtils.getPathForFile(file),
 
@@ -386,9 +408,11 @@ const api = {
   /** Fenêtre cachée de la voix seulement (voice/voiceEngine.ts) : ordres du main et nouvelles en retour. */
   onVoiceCommand: (cb: (command: VoiceCommand) => void) => listen(IPC.voiceCommand, cb),
   sendVoiceEvent: (event: VoiceEvent): void => ipcRenderer.send(IPC.voiceEvent, event),
-  /** Notification par-dessus le jeu seulement (PartyToast.tsx) : son contenu, et le clic dessus. */
-  onPartyToast: (cb: (content: PartyToastContent) => void) => listen(IPC.partyToast, cb),
-  partyToastClick: (): void => ipcRenderer.send(IPC.partyToastClick),
+  /** Notification par-dessus le jeu seulement (ToastWindow.tsx) : son contenu, « j'écoute », et le clic dessus. */
+  onToast: (cb: (content: ToastContent) => void) => listen(IPC.toast, cb),
+  toastReady: (): void => ipcRenderer.send(IPC.toastReady),
+  toastClick: (): void => ipcRenderer.send(IPC.toastClick),
+  onGoToGame: (cb: (gameId: string) => void) => listen(IPC.goToGame, cb),
 
   // --- Carnet de jeux (main/carnet/) ---
   /** Notre carnet (fiches, journal, jeux de chevet) et celui de nos amis. */

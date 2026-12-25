@@ -77,6 +77,7 @@ Le même code React affiche plusieurs fenêtres différentes :
 | **Rideau** | Écran qui couvre tout pendant les passages hub ↔ jeu | [curtain.ts](../src/main/curtain.ts), [CurtainApp.tsx](../src/renderer/src/components/CurtainApp.tsx) |
 | **Voile du plein écran** | Fenêtre transparente (page à part, sans React) : le hub qui grandit ou rétrécit (F11) | [hubZoom.ts](../src/main/hubZoom.ts), [zoom.ts](../src/renderer/src/hubZoom/zoom.ts) |
 | **Menu en jeu** | Le menu sur le côté (appui long sur le bouton Xbox / PS) | [gameOverlay.ts](../src/main/gameOverlay.ts) |
+| **Notification** | La petite carte en haut à droite, par-dessus un jeu : un ami appelle, un jeu est installé | [toastWindow.ts](../src/main/toastWindow.ts), [ToastWindow.tsx](../src/renderer/src/components/ToastWindow.tsx) |
 
 ## Où est quoi dans le code
 
@@ -88,6 +89,10 @@ Le même code React affiche plusieurs fenêtres différentes :
 | `src/main/carnet/` | Le [carnet de jeux](./fonctionnalites/carnet.md) : nos notes et nos avis, la copie du carnet de chaque ami |
 | `src/main/clips/` | Les [clips](./fonctionnalites/clips.md) : la fenêtre cachée qui filme la partie (`#clips`), et les clips rangés sur le PC |
 | `src/main/pcGames/` | Les launchers autres que Steam : trouver leurs jeux, les lancer, suivre leurs installations |
+| `src/main/installCard/` | La [carte « Installer »](./fonctionnalites/installations.md) : le miroir de la boîte du magasin, cachée derrière |
+| `src/main/questionCard/` | Les petites questions des magasins, [posées par Gamer Room](./fonctionnalites/panneau-des-fenetres.md#les-petites-questions-des-magasins) |
+| `src/main/windowReader/` | Le petit programme à part qui [lit une fenêtre](./fonctionnalites/panneau-des-fenetres.md#lire-une-petite-fenetre) d'un magasin et appuie sur ses boutons |
+| `src/main/downloads/` | Où en sont les téléchargements de tous les magasins (un fichier par magasin), et la notification à la fin |
 | `src/main/shop/` | Le Magasin : listes de jeux à acheter, fiche d'un jeu et ses prix (Steam, GOG, DLCompare, Instant Gaming, CheapShark) |
 | `src/main/windowManager.ts` | **Tout** le code qui parle à Windows (fenêtres, processus, manettes, barre des tâches) |
 | `src/preload/` | Le pont : `index.ts` (les fonctions de `window.api`) et `index.d.ts` (leurs types, pour l'interface) |
@@ -97,6 +102,7 @@ Le même code React affiche plusieurs fenêtres différentes :
 | `src/renderer/src/components/` | Les morceaux d'interface. `Modal.tsx` = le cadre commun de toutes les fenêtres |
 | `src/renderer/src/input/` | Clavier, manette, molette, glisser |
 | `src/renderer/src/shelf3d/` | L'étagère 3D (WebGL) |
+| `src/renderer/src/downloads/` | Les téléchargements à l'écran : leurs textes, la case du bandeau, la notification « Installé » |
 | `src/renderer/src/firstRun/` | Le [premier démarrage](./fonctionnalites/premier-demarrage.md) : les écrans juste après l'installation |
 | `src/renderer/src/styles.css` | Tout le style de l'interface (couleurs, tailles, animations) |
 | `src/renderer/src/utils.ts` | Petites fonctions de l'interface (ex. raccourcir un message d'erreur, faire plusieurs tâches à la fois) |
@@ -174,7 +180,8 @@ flowchart TD
 Au démarrage, [index.ts](../src/main/index.ts) lance plusieurs **suivis** qui regardent le PC à intervalle
 régulier :
 
-- installé / pas installé / en téléchargement, pour Steam, Epic, Battle.net et Riot (toutes les 5 à 10 s) ;
+- installé / pas installé, pour Steam, Epic, Battle.net et Riot (toutes les 5 à 10 s) ;
+- où en sont leurs téléchargements (chaque seconde quand il se passe quelque chose, toutes les 5 s sinon) ;
 - le temps de jeu (toutes les 10 s) ;
 - le bouton Xbox / PS de la manette, même quand le hub est caché.
 

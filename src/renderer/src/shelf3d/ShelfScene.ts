@@ -36,6 +36,7 @@ import {
   type Material,
   type Texture
 } from 'three'
+import type { Downloads } from '@shared/downloads'
 import type { Game } from '@shared/types'
 import { language } from '@shared/i18n'
 import { cubicBezier, EASE_IN_OUT, EASE_OUT, Tween } from './tween'
@@ -43,6 +44,7 @@ import { LAUNCH_COVER_WIDTH, LAUNCH_OFFSET, STAGE_LIFT, STAGE_OFFSET, STAGE_SCAL
 import { centerFlatPose, freePose, isFreePlace, TODAY_PLACEMENT, type CardPose, type Placement } from './carouselLayout'
 import { lavaClockRunning, lavaLink } from '../lava/lavaLink'
 import { CardAuras, setAuraColor, type CardAura } from './cardAura'
+import { DownloadFill } from './downloadFill'
 import {
   CARD_RADIUS,
   coverUrl,
@@ -313,6 +315,7 @@ interface Item {
   frontMaterial: MeshBasicMaterial
   shadow: Mesh // ombre d'une carte qui n'est pas choisie
   aura: CardAura // ombre, lueur et trait clair de la carte choisie (cardAura.ts)
+  fill: DownloadFill | null // en train de s'installer : ses couleurs reviennent de bas en haut (downloadFill.ts)
   // Valeurs animées (la place dans l'étagère, elle, vient de la position du ressort)
   /** Survol à la souris (0 = non, 1 = oui) : la boîte se soulève et s'éclaircit. */
   hover: Tween
@@ -745,6 +748,7 @@ export class ShelfScene {
   setPlacement(placement: Placement, topInset: number): void {
     this.placement = placement
     this.freeTopInset = topInset
+    if (placement.style === 'flat') this.stopTilt(performance.now()) // (passée à plat pendant qu'elle s'inclinait)
     this.wake(400)
   }
 
@@ -859,6 +863,7 @@ export class ShelfScene {
   /** Couleur des ombres (quand on choisit une autre palette dans les Paramètres) : une teinte très sombre de la palette. */
   setShadowColor(shadow: Rgb): void {
     this.auras.setShadowColor(shadow)
+    for (const item of this.items) item.fill?.recolor() // (le trait d'un jeu qui s'installe : même palette)
     const changed = shadow.some((v, i) => v !== this.shadowRgb[i])
     this.shadowRgb = shadow
     if (!changed || !this.shadowTexture) return // (la texture sera créée à la première mise à la taille)
@@ -892,6 +897,7 @@ export class ShelfScene {
       item.mesh.position.z = d
       item.shadow.position.z = d - 0.4
       this.auras.place(item.aura, d)
+      item.fill?.resize(this.frontGeometry, w, h, d + 0.2)
       this.staleFronts.add(item)
     }
   }
@@ -977,6 +983,7 @@ export class ShelfScene {
       }
       next.push(item)
     })
+    for (const item of next) this.syncFill(item, now)
     // Jeux qui ne sont plus sur l'étagère : rangés de côté (ils sont peut-être dans une autre bibliothèque).
     // Les jeux vraiment supprimés de Gamer Room sont jetés par `prepare`.
     for (const item of old.values()) this.park(item)
@@ -1403,7 +1410,7 @@ export class ShelfScene {
     return hit ? this.items.findIndex((item) => item.mesh === hit.object) : -1
   }
 
-  /** La souris bouge sur l'étagère : survol des boîtes de côté, inclinaison de celle du centre. */
+  /** La souris bouge sur l'étagère : survol des boîtes de côté, inclinaison de celle du centre (jamais à plat). */
   pointerMove(clientX: number, clientY: number, dragging: boolean): number {
     this.wake()
     const now = performance.now()
@@ -1415,6 +1422,9 @@ export class ShelfScene {
       return hit
     }
     this.setHovered(hit !== this.selected ? hit : -1, now)
+
+    // Carrousel à plat : la jaquette reste à plat sous la souris, sans s'incliner ni briller (demande d'Isaac)
+    if (this.placement.style === 'flat') return hit
 
     // Inclinaison : position de la souris dans le rectangle de la boîte du centre (0..1)
     const rect = this.selectedRect()
@@ -1539,6 +1549,7 @@ export class ShelfScene {
       frontMaterial,
       shadow,
       aura,
+      fill: null,
       hover: new Tween(0, 400, SMOOTH),
       focus: new Tween(index === this.selected ? 1 : 0, 220, SMOOTH),
       selectedAt: -1,
@@ -1580,6 +1591,44 @@ export class ShelfScene {
         if (onDone && coverUrl(item.game) === url) this.redrawFront(item) // jaquette illisible : carte sans jaquette
       })
       .finally(() => onDone?.())
+  }
+
+  /** Les téléchargements en cours (App.tsx) : la jaquette d'un jeu qui s'installe se remplit au fur et à mesure. */
+  setDownloads(downloads: Downloads): void {
+    this.downloads = downloads
+    const now = performance.now()
+    let animate = false
+    for (const item of this.items) {
+      const signature = this.signatureOf(item.game)
+      if (signature !== item.signature) {
+        item.signature = signature
+        this.redrawFront(item)
+        animate = true
+      }
+      if (this.syncFill(item, now)) animate = true
+    }
+    // (le niveau qui monte : trop lent pour demander toutes les images, celles du repos suffisent)
+    if (animate) this.wake()
+    else this.ensureLoop()
+  }
+  private downloads: Downloads = {}
+
+  /** Pose, met à jour ou termine la plaque « en couleurs » d'une carte. Renvoie true si une animation commence. */
+  private syncFill(item: Item, now: number): boolean {
+    const download = item.game.installed === false ? this.downloads[item.game.id] : undefined
+    if (!download) {
+      if (!item.fill) return false
+      item.fill.end(item.game.installed !== false, now)
+      this.wake(3000)
+      return true
+    }
+    if (!item.fill) {
+      item.fill = new DownloadFill(this.frontGeometry)
+      item.fill.resize(this.frontGeometry, this.boxW, this.boxH, this.boxD + 0.2)
+      item.fill.redraw({ game: item.game, img: item.img, boxWidth: this.boxW, checked: this.checkOf(item.game) })
+      item.box.add(item.fill.mesh)
+    }
+    return item.fill.set(download, now)
   }
 
   /**
@@ -1640,7 +1689,7 @@ export class ShelfScene {
       game.name,
       language(), // (« NOUVEAU », « NON INSTALLÉ » sont écrits dessus)
       game.coverFile ?? '',
-      game.installed === false ? 'off' : 'on',
+      game.installed !== false ? 'on' : this.downloads[game.id] ? 'arriving' : 'off',
       isNewGame(game.addedAt) ? 'new' : '',
       check === undefined ? '' : check ? 'checked' : 'unchecked'
     ].join('|')
@@ -1648,8 +1697,10 @@ export class ShelfScene {
 
   private redrawFront(item: Item): void {
     this.staleFronts.delete(item)
-    drawFront(item.frontCanvas, item.game, item.img, this.boxW, this.checkOf(item.game))
+    const checked = this.checkOf(item.game)
+    drawFront(item.frontCanvas, item.game, item.img, this.boxW, checked, !!this.downloads[item.game.id])
     item.frontTexture.needsUpdate = true
+    item.fill?.redraw({ game: item.game, img: item.img, boxWidth: this.boxW, checked })
     // Envoyée tout de suite à la carte graphique : sinon elle le serait au moment où la boîte
     // apparaît à l'écran, en plein défilement (petit à-coup)
     this.renderer.initTexture(item.frontTexture)
@@ -1661,6 +1712,7 @@ export class ShelfScene {
     if (this.overlay.parent === item.box) this.overlay.removeFromParent()
     item.frontTexture.dispose()
     item.frontMaterial.dispose()
+    item.fill?.dispose()
     ;(item.shadow.material as Material).dispose()
     this.auras.disposeAura(item.aura)
   }
@@ -1907,6 +1959,10 @@ export class ShelfScene {
       const veil = mix(carouselVeil, 0.28 * (1 - Math.max(focus, hover)))
       item.frontMaterial.color.setScalar(Math.pow(1 - veil, 2.2)) // couleurs « linéaires »
       item.frontMaterial.opacity = fade
+      if (item.fill && !item.fill.update(dt, now, 1 - veil, fade)) {
+        item.fill.dispose()
+        item.fill = null
+      }
       // La carte choisie : son ombre, sa lueur et son trait clair. Les autres : une ombre, c'est tout.
       // (la carte du jeu qui se lance perd sa lueur : elle rejoint l'image fixe de l'écran de chargement)
       const chosen = mix(centered, focus) // 1 = pile à la place du jeu choisi
