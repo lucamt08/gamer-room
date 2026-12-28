@@ -3,7 +3,7 @@
 import type { Group, Mesh } from 'three'
 import { SINK, SINK_MS } from './common'
 import { P } from './engine'
-import { scr } from './places'
+import { hub, scr } from './places'
 import { liftNow } from './rest'
 import { film } from './run'
 
@@ -79,8 +79,11 @@ export function registerFilmShelf(it: FilmShelf): () => void {
 }
 export const filmShelf = (): FilmShelf | null => shelf
 
-/** L'étagère est en haut de l'écran : la rangée sort (et revient) par le haut. Sinon, par le bas. */
-export const rowUp = (s: ShelfView): boolean => s.spot(1).y < s.height * 0.42
+/**
+ * Par où la rangée sort de l'écran (et y revient) : du côté où il n'y a pas les infos du jeu. Elles sont dessous : par le haut ;
+ * dessus : par le bas. Les cartes ne les traversent donc jamais.
+ */
+export const rowUp = (s: ShelfView): boolean => hub.play.y > s.spot(1).y / scr.u
 
 const DEG = Math.PI / 180
 const clamp = (v: number): number => Math.max(0, Math.min(1, v))
@@ -151,11 +154,14 @@ export function stageCard(card: CardParts, offset: number, s: ShelfView): CardLo
   }
   undress(card)
   if (P.oth <= 0) return null
-  // La rangée sort de l'écran par le bord le plus proche, une carte après l'autre en partant du jeu choisi
+  // La rangée sort de l'écran, une carte après l'autre en partant du jeu choisi
   const side = s.spot(1)
   const up = rowUp(s)
   const way = (up ? side.y + side.h / 2 : s.height - side.y + side.h / 2) + s.height * 0.05
   const gone = LEAVE((P.oth * SINK_MS - Math.min(Math.max(0, Math.abs(offset) - 1), SINK.max) * SINK.step) / SINK.card)
-  card.root.position.y += (((up ? 1 : -1) * gone * way) * (s.perspective - card.root.position.z)) / s.perspective
+  const near = (s.perspective - card.root.position.z) / s.perspective
+  card.root.position.y += (up ? 1 : -1) * gone * way * near
+  // (la boîte part vers la gauche : ses voisines de ce côté s'écartent avec elle, à la même vitesse. Elle ne leur passe pas dessus)
+  if (offset < 0) card.root.position.x += Math.min(0, P.bx - hub.box.x) * scr.u * near
   return { alpha: gone >= 1 ? 0 : 1, glow: 1, veil: 0 }
 }

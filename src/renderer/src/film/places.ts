@@ -57,6 +57,7 @@ export const size = {
   /** Un téléchargement a déjà sa propre ligne sous le mot : le trait lui laisse la place. */
   gauge: false,
   /** La ligne d'infos (magasin, temps de jeu…). */
+  factsW: 580,
   factsH: 28,
   /** « Infos » et « Retour ». */
   info: 60,
@@ -69,11 +70,9 @@ export const hub = {
   play: { x: 206, y: 606 } as Spot,
   facts: { x: 206, y: 690 } as Spot,
   box: { x: 379, y: 1051, h: 518, ry: 0 } as Box,
-  /** Les infos sont sous la boîte : c'est elle qui doit partir la première. */
-  boxFirst: false,
   /** Le nom du jeu est posé sur le bas de la boîte (carrousel au milieu). */
   over: false,
-  /** L'étagère est en haut de l'écran : ses cartes en sortent, et y reviennent, par le haut. */
+  /** Les cartes sortent, et reviennent, par le haut de l'écran (box.ts, `rowUp`). */
   up: false
 }
 

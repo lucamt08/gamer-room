@@ -1,6 +1,6 @@
 // « LE TITRE ». Comme au cinéma : tout s'éteint, le nom du jeu s'avance seul dans le noir. Quand le jeu est prêt, ses
 // lettres deviennent des fenêtres sur le jeu, et on y entre à travers l'une d'elles.
-import { boxOut, infosIn, infosOut, SINK_MS, topIn, waitIn } from '../common'
+import { boxOut, infosIn, infosOut, nameWaits, SINK_MS, topIn, waitIn } from '../common'
 import { bez, FADE, IN, lin, OUT, SETTLE } from '../engine'
 import { hub, LINE, lineUnder, places, type Line } from '../places'
 import { infosAt, lineTo, type Score } from '../score'
@@ -74,7 +74,8 @@ export const title: StyleScenes = {
     lineGone(s)
     boxLeaves(s, 520, 565)
     s.go('vb', 1, 40, 520, FADE)
-    s.all(titleAt(), 70, 960, SETTLE)
+    const late = nameWaits(s)
+    s.all(titleAt(), 70 + late, 960 - late, SETTLE)
     return 1035
   },
   open(s) {

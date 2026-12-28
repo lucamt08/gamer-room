@@ -36,8 +36,8 @@ export function moveHub(parts: HubParts | null, gathers: boolean): void {
   const lift = liftNow()
   tagOthers()
   if (parts) {
-    // (devant tout le reste ; derrière la boîte quand elle les croise)
-    css(parts.block, 'z-index', P.iz > 0.5 ? '7' : '-1')
+    // (devant tout le reste)
+    css(parts.block, 'z-index', '7')
     // (« Le titre » : le voile dessine le logo à la place de la page. Petit écran, sans nom dans le hub : il arrive une fois les
     // autres cartes parties, et s'efface avant leur retour)
     put(parts.logo, P.la * clamp((1 - P.vt) * 2) * (parts.bare ? clamp(P.oth * 2 - 1) : 1), P.lx, P.ly + lift, P.ls)
@@ -74,9 +74,9 @@ export function moveWords(nodes: StageNodes): void {
   const lift = liftNow()
   const { stage } = places()
   const spots: Array<[HTMLElement, number, number]> = [
-    [nodes.eyebrow, stage.x, stage.eyebrow],
-    [nodes.info, stage.info, stage.play],
-    [nodes.back, stage.back, stage.play]
+    [nodes.eyebrow, stage.x + P.nx, stage.eyebrow + P.ny],
+    [nodes.info, stage.info + P.qx, stage.play + P.qy],
+    [nodes.back, stage.back + P.qx, stage.play + P.qy]
   ]
   spots.forEach(([node, x, y], i) => {
     const p = step(i)

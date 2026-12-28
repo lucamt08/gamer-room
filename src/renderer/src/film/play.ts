@@ -9,7 +9,7 @@ import { AFTER, write, type SceneName } from './styles'
 import type { State } from './places'
 
 /** Ces nombres-là valent une chose ou une autre, jamais entre les deux : ils changent quand plus rien ne bouge. */
-const SWITCHES = new Set(['vz', 'bk', 'tz', 'iz', 'sal', 'sx', 'sy', 'ha', 'ho', 'hy', 'att', 'ga', 'sl', 'tp', 'th', 'wx', 'wy', 'ww'])
+const SWITCHES = new Set(['vz', 'bk', 'tz', 'sal', 'sx', 'sy', 'ha', 'ho', 'hy', 'att', 'ga', 'sl', 'tp', 'th', 'wx', 'wy', 'ww'])
 /** Ceux-ci sont des présences (0 → 1) : ce qui part s'en va d'abord, ce qui revient attend que sa place soit libre. */
 const FADES = new Set(['vb', 'vt', 'vw', 'la', 'fa', 'pa', 'ta', 'ba', 'top', 'bf', 'bg', 'bs', 'ca', 'inf', 'sh', 'sa', 'can', 'foot', 'hal', 'va', 'gd', 'he', 'tb', 'cs', 'tg', 'tpu', 'bd'])
 

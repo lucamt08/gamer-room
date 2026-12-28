@@ -1,82 +1,12 @@
-// Ce que les trois animations de lancement ont en commun : l'avant-lancement, et l'arrivée / le départ des infos du jeu.
-import { FADE, IN, lin, OUT, SETTLE } from './engine'
-import { H, hub, lineUnder, places, size } from './places'
-import { infosAt, lineTo, type Score } from './score'
+// Ce que les trois animations de lancement ont en commun : l'arrivée et le départ des infos du jeu, des autres cartes, du haut du
+// hub. (L'avant-lancement, le même pour les trois, est dans passage.ts.)
+import { FADE, lin, OUT, SETTLE } from './engine'
+import { H, hub, size } from './places'
+import { infosAt, type Score } from './score'
 
-/** Les autres cartes s'enfoncent sous l'écran, l'une après l'autre : durée d'une carte, décalage, nombre de décalages. */
+/** Les autres cartes sortent de l'écran, l'une après l'autre : durée d'une carte, décalage, nombre de décalages. */
 export const SINK = { card: 430, step: 22, max: 10 }
 export const SINK_MS = SINK.card + SINK.step * SINK.max
-
-/**
- * La boîte et les infos échangent leurs places : elles se croisent. La boîte passe DEVANT : le logo et « Jouer » glissent
- * derrière elle, et ressortent de l'autre côté. (Par-dessus, on lirait deux titres mêlés : le leur et celui de la jaquette.)
- * Carrousel au milieu : le nom du jeu est déjà posé sur le bas de la boîte. Il y reste, et elle se retire de dessous.
- */
-function crossBehind(s: Score, until: number): void {
-  if (!hub.over) s.all({ iz: 0, tz: 0 }, 0).all({ iz: 1, tz: 1 }, until)
-}
-
-/**
- * Le logo, « Jouer » et la ligne d'infos voyagent vers leur nouvelle place, l'un derrière l'autre (`gap` ms). Celui de devant
- * part le premier (vers le haut : le logo ; vers le bas : les infos) : ils ne se rattrapent jamais. `turn` (ms) : leur
- * chemin tourne au lieu d'aller tout droit, pour contourner la boîte. Positif : d'abord sur le côté, puis en hauteur.
- * Négatif : l'inverse.
- */
-function travel(s: Score, where: 'hub' | 'stage', at: number, ms: number, turn: number, gap: number): void {
-  const to = infosAt(where)
-  const rows: Array<Record<string, number>> = [
-    { lx: to.lx, ly: to.ly, ls: to.ls },
-    { px: to.px, py: to.py, ...lineTo(lineUnder(where)) },
-    { fx: to.fx, fy: to.fy }
-  ]
-  if (to.py > s.at('py', at)) rows.reverse()
-  rows.forEach((row, i) => {
-    for (const name in row) {
-      const late = Math.max(0, name.endsWith('y') ? turn : -turn)
-      s.go(name, row[name], at + i * gap + late, ms - Math.abs(turn), SETTLE)
-    }
-  })
-}
-
-/**
- * AVANT-LANCEMENT. Rien n'est remplacé par une copie : la boîte, le logo, les infos et « Jouer » du hub VOYAGENT jusqu'à
- * leur nouvelle place. La rangée de cartes s'enfonce pendant que la boîte monte : l'un fait contrepoids à l'autre.
- */
-export function pre(s: Score): number {
-  const { stage } = places()
-  // Qui ouvre la route ? Les infos, sauf quand elles sont sous la boîte : là, elle s'écarte d'abord. Posées sur elle, elles
-  // la contournent : à droite d'abord, puis vers le haut
-  const [box, words, turn] = hub.over ? [0, 170, 190] : hub.boxFirst ? [0, 190, 0] : [130, 0, 0]
-  s.go('bk', 1, 0)
-  // 1. Ce qui n'a plus rien à faire là s'en va d'abord
-  s.go('top', 0, 0, 220, FADE).go('topY', -16, 0, 300, IN)
-  s.go('oth', 1, 0, SINK_MS, lin)
-  // 2. Le bloc du jeu voyage d'un seul tenant
-  travel(s, 'stage', words, 820, turn, 24)
-  crossBehind(s, words + 620)
-  // 3. La boîte prend la place libre, grandit et se tourne vers ses infos
-  s.all({ bx: stage.box.x, by: stage.box.y, bh: stage.box.h }, box, 860, SETTLE)
-  s.go('bry', stage.box.ry, box + 120, 820, SETTLE)
-  // 4. Ce qui s'ajoute n'arrive que quand sa place est libre
-  s.all({ inf: 1, sh: 1 }, words + 540, 430, lin)
-  return Math.max(box + 120 + 820, words + 970) + 10
-}
-
-/** Retour au carrousel : le même trajet, à l'envers. */
-export function preOut(s: Score): number {
-  const [box, words, turn] = hub.over ? [280, 50, -220] : hub.boxFirst ? [150, 60, 0] : [0, 165, 0]
-  s.all({ inf: 0, sh: 0 }, 0, 150, lin)
-  s.all({ bx: hub.box.x, by: hub.box.y, bh: hub.box.h }, box, 770, SETTLE).go('bry', 0, box, 560, SETTLE)
-  travel(s, 'hub', words, 800, turn, 20)
-  crossBehind(s, words + 600)
-  s.go('oth', 0, 170, SINK_MS, lin)
-  topIn(s, 560)
-  // (la grande image de « Lever de rideau », si elle était restée derrière)
-  s.go('att', 0, 0).go('ca', 0, 0, 420, FADE).all({ cy: -1, cs: 0 }, 440).go('ca', 1, 450)
-  const end = Math.max(1010, box + 775)
-  s.go('bk', 0, end)
-  return end + 10
-}
 
 /**
  * Ce qui est écrit sur le jeu (logo, infos, « Jouer », Infos…) s'en va, vite, avant que quoi que ce soit d'autre bouge.
@@ -87,6 +17,11 @@ export function infosOut(s: Score, at: number, keepLogo = false, keepShade = fal
   if (!keepShade) s.go('sh', 0, at, 150, lin)
   if (!keepLogo) s.go('la', 0, at + 10, 180, FADE)
 }
+/**
+ * « Jouer » choisi directement dans le hub : la boîte et le nom du jeu sont encore en train d'échanger leurs places (passage.ts). Il
+ * la laisse d'abord s'éloigner, sinon ils se croiseraient. Rend cette attente (ms).
+ */
+export const nameWaits = (s: Score): number => (s.at('oth', 0) < 0.99 ? 140 : 0)
 /** Ce que met un élément à venir à sa place (ms). */
 export const SLIDE_MS = 560
 /** Le début d'un fondu ne se voit pas encore (ms). */
