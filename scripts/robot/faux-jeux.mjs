@@ -54,6 +54,17 @@ export const FAKE_GAMES = [
   { id: 'fenetre', name: 'Jeu en fenêtre', exe: exe('Fenetre'), args: '--delai 1500', extra: { forceFullscreen: false } },
   { id: 'accueil', name: 'Jeu avec écran d’accueil', exe: exe('Accueil'), args: '--accueil 2500 --delai 500' },
   { id: 'question', name: 'Jeu qui pose une question', exe: exe('Question'), args: '--question --delai 500' },
+  {
+    // Comme la démo d'Attack on Titan 2 (Steam) : un petit « Launcher.exe » demande d'abord la langue et la résolution (deux
+    // listes déroulantes, Échap ignoré), puis démarre le jeu
+    id: 'reglages',
+    name: 'Jeu qui demande ses réglages',
+    exe: exe('Reglages', 'Magasin'),
+    kind: 'store',
+    args: `--magasin --detache --apres 1500 --lance ${exe('ReglagesJeu', 'Launcher')} --lance-args ${child('--titre', 'ReglagesDuJeu', '--reglages', '--suite', exe('ReglagesJeu', 'LeJeu'))}`,
+    copies: [exe('ReglagesJeu', 'Launcher'), exe('ReglagesJeu', 'LeJeu')],
+    extra: { gameFolder: join(GAMES_DIR, 'ReglagesJeu') }
+  },
   { id: 'plante', name: 'Jeu qui plante', exe: exe('Plante'), args: '--meurt 2500' },
   { id: 'ephemere', name: 'Jeu qui se ferme seul', exe: exe('Ephemere'), args: '--delai 1000 --quitte-apres 4000' },
   { id: 'redimensionne', name: 'Jeu qui se redimensionne', exe: exe('Redimensionne'), args: '--delai 1000 --redimensionne 2500' },
@@ -73,6 +84,26 @@ export const FAKE_GAMES = [
   //  Le « têtu » ne la range jamais, même après avoir perdu la main.)
   { id: 'exclusif', name: 'Jeu en plein écran exclusif', exe: exe('Exclusif'), args: '--delai 1500 --plein-ecran --exclusif' },
   { id: 'exclusif-tetu', name: 'Jeu exclusif têtu', exe: exe('ExclusifTetu'), args: '--delai 1500 --plein-ecran --exclusif-tetu' },
+  // (« toujours au-dessus » lui aussi, et il se réduit dès qu'il apprend qu'il n'a plus la main : Baldur's Gate 3 chez Isaac)
+  { id: 'dessus-reduit', name: 'Jeu toujours au-dessus qui se réduit', exe: exe('DessusReduit'), args: '--delai 1500 --plein-ecran --exclusif --reduit-apres 30' },
+  // (en plein écran exclusif : il se réduit tout seul un instant après avoir perdu la main, et met un moment à reprendre l'écran)
+  { id: 'exclusif-reduit', name: 'Jeu exclusif qui se réduit', exe: exe('ExclusifReduit'), args: '--delai 1500 --plein-ecran --tient-ecran 120' },
+  // (le même, plus lent : on le croit rangé, et il se réduit encore après)
+  { id: 'exclusif-lent', name: 'Jeu exclusif qui se réduit tard', exe: exe('ExclusifLent'), args: '--delai 1500 --plein-ecran --tient-ecran 120 --reduit-apres 600' },
+  // (Baldur's Gate 3 tel qu'on l'a vu chez Isaac le 25/12/2026 : normal, jusqu'à ce qu'il se soit réduit une fois ; ensuite il s'en va
+  //  dès qu'une fenêtre bouge. Gamer Room ne doit JAMAIS l'amener dans cet état, et doit s'en sortir quand il y est quand même)
+  { id: 'susceptible', name: 'Jeu susceptible', exe: exe('Susceptible'), args: '--delai 1500 --plein-ecran --susceptible --bordure --entre-deux 450' },
+  // (il répond pendant qu'il se range : rien ne dit, de l'extérieur, qu'il n'a pas fini)
+  { id: 'susceptible-repond', name: 'Jeu susceptible qui répond', exe: exe('SusceptibleRepond'), args: '--delai 1500 --plein-ecran --susceptible --bordure --entre-deux 450 --repond' },
+  // (Windows lui refuse l'écran s'il est couvert : notre image doit s'écarter)
+  { id: 'susceptible-refuse', name: 'Jeu susceptible à qui on refuse l’écran', exe: exe('SusceptibleRefuse'), args: '--delai 1500 --plein-ecran --susceptible --bordure --entre-deux 450 --refuse-couvert' },
+  // (il ne reprend plus l'écran pour lui, et reste dans une fenêtre à bordures : c'est redevenu un jeu comme les autres)
+  { id: 'susceptible-renonce', name: 'Jeu susceptible qui renonce', exe: exe('SusceptibleRenonce'), args: '--delai 1500 --plein-ecran --susceptible --bordure --entre-deux 450 --renonce 1' },
+  // (il prend l'écran pour lui pendant qu'il charge : l'ordre « plein écran » de Gamer Room n'arrive qu'après, au pire moment)
+  { id: 'susceptible-charge', name: 'Jeu susceptible qui charge', exe: exe('SusceptibleCharge'), args: '--delai 800 --susceptible --bordure --entre-deux 450 --prend-en-chargeant 3800 --fige 5000' },
+  // (ceux d'avant IMITENT ; ceux-ci prennent VRAIMENT l'écran, avec Direct3D 11 : comme Windows le donne d'habitude, puis pour de bon)
+  { id: 'direct3d', name: 'Jeu Direct3D exclusif', exe: exe('Direct3D'), args: '--delai 1500 --plein-ecran --direct3d' },
+  { id: 'direct3d-seul', name: 'Jeu Direct3D seul à l’écran', exe: exe('Direct3DSeul'), args: '--delai 1500 --plein-ecran --direct3d --sans-optimisation' },
   {
     // Launcher qui démarre le jeu tout seul après 1,5 s, puis se ferme. (Moins de 2 s : au-delà, Gamer Room pense
     // qu'il attend le joueur et le montre dans le panneau, voir WAITING_WINDOW_DELAY dans gameLauncher.ts.)

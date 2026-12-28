@@ -383,6 +383,16 @@ class Robot {
     return bridge(`/programmes/${encodeURIComponent(this.game.id)}`)
   }
 
+  /** Les fenêtres du vrai jeu à l'écran (une fenêtre réduite n'y est pas) ; `devant` : par-dessus Gamer Room, donc visible. */
+  async gameWindows() {
+    return (await bridge(`/fenetres/${encodeURIComponent(this.game.id)}`)).filter((w) => w.jeu)
+  }
+
+  /** Où cliquer dans la fenêtre montrée dans le panneau (fenêtre classique de Windows) : [{ x, y, liste }]. */
+  panelElements() {
+    return bridge('/elements')
+  }
+
   /** Attend qu'il n'y ait plus aucun programme du vrai jeu ; renvoie ceux qui restent. */
   async untilNoGameProcess(timeout = 45_000) {
     const start = Date.now()
