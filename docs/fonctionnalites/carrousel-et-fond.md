@@ -2,7 +2,8 @@
 
 **Mots-clés :** carrousel, place du carrousel, en bas à gauche, en haut, au milieu, en grand, 3D, à plat, fond du hub,
 derrière le carrousel, image animée, hero animé, extrait de vidéo, SteamGridDB, bande-annonce, trailer, image du jeu, jaquette floutée,
-fond animé aux couleurs du jeu, retrait, défilement sans clignotement, logo du jeu, maquette carrousel-fond
+fond animé aux couleurs du jeu, retrait, défilement sans clignotement, logo du jeu, taille des jaquettes, jaquettes plus
+grandes, petit écran, maquette carrousel-fond, maquette places-du-carrousel
 
 **Fichiers :**
 [carousel.ts](../../src/shared/carousel.ts) ·
@@ -41,8 +42,9 @@ Tout se règle dans **Paramètres → Apparence** (seulement avec le style « Ga
 
 - **À plat, la jaquette choisie ne bouge pas sous la souris** : ni inclinaison, ni reflet (demande d'Isaac). En 3D, elle
   penche un peu vers la souris.
-- Hors du milieu, le carrousel est plus petit et laisse voir le fond. Les infos du jeu (son **logo** quand il en a
-  un, son bouton « Jouer » et sa ligne d'infos) se placent à côté.
+- Hors du milieu en grand, le carrousel est plus petit et laisse voir le fond. Les infos du jeu (son **logo** quand il en a
+  un, son bouton « Jouer » et sa ligne d'infos) se placent à côté. Chaque place a **sa taille de jaquettes** : plus grandes
+  là où il y a de la place ([les tailles](#la-taille-des-jaquettes)).
 - **En faisant défiler les jeux, rien ne clignote** : l'image du jeu **se met en retrait** (elle s'assombrit), et
   celle du nouveau jeu n'arrive qu'une fois qu'on s'est arrêté dessus, en fondu. C'est vrai pour tous les choix avec
   une image, sans réglage. Le **fond animé**, lui, reste tel quel (pas de retrait) : seules ses couleurs glissent
@@ -59,9 +61,9 @@ Tout se règle dans **Paramètres → Apparence** (seulement avec le style « Ga
 | Fichier | Rôle |
 | --- | --- |
 | [carousel.ts](../../src/shared/carousel.ts) | Les trois réglages (`carouselStyle`, `carouselPlace`, `hubBackdrop`), leurs valeurs et celles du départ |
-| [carouselLayout.ts](../../src/renderer/src/shelf3d/carouselLayout.ts) | Où va chaque carte, pour chaque place, en 3D ou à plat |
+| [carouselLayout.ts](../../src/renderer/src/shelf3d/carouselLayout.ts) | Où va chaque carte, pour chaque place, en 3D ou à plat, et **la taille des jaquettes** |
 | [ShelfScene.ts](../../src/renderer/src/shelf3d/ShelfScene.ts) | Dessine les cartes à ces places (le carrousel du début, au milieu en 3D, n'a pas changé) |
-| [Shelf.tsx](../../src/renderer/src/components/Shelf.tsx) | Hors du milieu, la zone de dessin couvre tout l'écran |
+| [Shelf.tsx](../../src/renderer/src/components/Shelf.tsx) | Hors du milieu en grand, la zone de dessin couvre tout l'écran. Dit à la page la hauteur de la carte et la place qui reste au logo |
 | [carouselPlaces.css](../../src/renderer/src/components/carouselPlaces.css) | La place des infos du jeu et de son logo, selon la place du carrousel (classes `cp-…` sur `.app`) |
 | [HubBackdrop.tsx](../../src/renderer/src/components/HubBackdrop.tsx) | L'image du jeu derrière le carrousel, ses fondus, le retrait pendant le défilement |
 | [animatedHero.ts](../../src/main/animatedHero.ts) | Trouve les images animées d'un jeu sur SteamGridDB (les plus légères qui restent nettes d'abord), retient lesquelles sont des extraits de vidéo |
@@ -80,9 +82,38 @@ haut, à gauche ou au milieu. À gauche, le jeu choisi est le premier : ceux d'a
 est **continu** : pendant un défilement, une carte glisse d'une place à l'autre sans saut. Le menu sous le carrousel, le mur
 de jaquettes et l'avant-lancement marchent à toutes les places.
 
-La hauteur de la carte du jeu choisi est écrite à **deux endroits qui doivent rester égaux** : `freeCardHeight`
-(`carouselLayout.ts`, pour dessiner les cartes) et `--free-card-h` (`carouselPlaces.css`, pour poser les infos du jeu
-juste à côté). En 3D : 39 % de la hauteur de l'écran en bas, 31 % en haut ; à plat : 36 % et 27,8 %.
+### La taille des jaquettes
+
+Hauteur de la carte du jeu choisi, en part de la hauteur de l'écran (les autres cartes suivent) :
+
+| Place | En 3D | À plat | Avant le 28/12/2026 |
+| --- | --- | --- | --- |
+| En bas à gauche | 39 % | 36 % | Pareil |
+| En haut à gauche | 38,75 % | 34,75 % | 1,25 fois plus petites |
+| En bas, au milieu | 46,8 % | 43,2 % | 1,2 fois plus petites |
+| En haut, au milieu | 46,5 % | 41,7 % | 1,5 fois plus petites |
+
+Isaac les a choisies une par une dans une maquette, sur son écran ([décision 0074](../decisions/0074-places-du-carrousel.md)). Ce
+n'est pas un réglage de l'appli. Pour les changer : le tableau `CARD_HEIGHT` de
+[carouselLayout.ts](../../src/renderer/src/shelf3d/carouselLayout.ts), et rien d'autre. Au milieu en grand, la taille ne vient
+pas de là : elle n'a pas bougé.
+
+**La carte et les infos se partagent la hauteur de l'écran** (`shareHeight`, dans le même fichier) : la carte prend la taille
+choisie, et le logo du jeu ce qui reste. Sur un petit écran, le logo rétrécit d'abord ; quand il est déjà petit (9,5 % de la
+hauteur), c'est la carte qui cède. Les deux ne se touchent donc jamais, et chacun reste à sa hauteur : c'est aussi ce qui leur
+permet d'échanger leurs places sans se croiser quand on choisit un jeu
+([qui passe d'abord](./animations-de-lancement.md#qui-passe-d-abord)).
+
+| Écran | Tailles obtenues |
+| --- | --- |
+| 2560 × 1080, 2560 × 1440, 3440 × 1440, 4K | Celles du tableau |
+| 1920 × 1080 | Celles du tableau, sauf « en haut, au milieu » en 3D : 45 % au lieu de 46,5 % |
+| 1366 × 768 | Celles du tableau, sauf « en haut, au milieu » : environ 40 % (3D et à plat) |
+| 900 × 600 (la plus petite fenêtre) | Entre celles d'avant et celles du tableau |
+
+`Shelf.tsx` donne ces deux hauteurs à la page, en pixels : `--free-card-h` (la carte) et `--logo-room` (la place du logo) ;
+`carouselPlaces.css` s'en sert pour poser les infos. Avant, la taille était écrite à deux endroits, dans le code et dans le
+CSS, qu'il fallait garder égaux à la main.
 
 ### Le menu sous le carrousel, à toutes les places
 
@@ -182,11 +213,16 @@ seule fois.
   MÊME image que le retour au carrousel, sinon la transition des infos du jeu est déjà partie sans son attente.
 - **Le dépli des cartes part de l'arrêt** (`FOLD_OUT` avec `SETTLE`) : les cartes repliées sont à l'écran, et avec la
   courbe des cartes qui reviennent de HORS de l'écran (`RETURN_EASE`) elles repartaient d'un coup à pleine vitesse.
-- **En bas à gauche, le logo du jeu rétrécit sur un petit écran** : les infos sont au-dessus du carrousel, elles
-  doivent rester sous les onglets des bibliothèques.
-- La maquette qui a servi à choisir est dans `maquettes/carrousel-fond`.
+- **Changer la taille d'une jaquette, la place des infos ou la hauteur de « Jouer »** (`action-row.css`) : `logoRoom`
+  (`carouselLayout.ts`) sait combien prend chaque chose. Le tenir à jour, puis regarder les cinq places dans une petite fenêtre
+  (900 × 600), avec un jeu au nom très long. En bas à gauche, les infos sont au-dessus du carrousel : là, seul le logo rétrécit.
+- Les maquettes qui ont servi à choisir : `maquettes/carrousel-fond` (les places et le fond), puis
+  `maquettes/places-du-carrousel` (les tailles, et l'animation quand on choisit un jeu).
 
 ## Pour aller plus loin
 
 - [Apparence](./apparence.md) · [L'étagère 3D](./etagere-3d.md) · [Paramètres](./parametres.md) ·
-  [Le menu sous le carrousel et le bandeau](./etages-du-hub.md) · [Panneau de détails](./panneau-de-details.md) (bande-annonce)
+  [Le menu sous le carrousel et le bandeau](./etages-du-hub.md) · [Panneau de détails](./panneau-de-details.md) (bande-annonce) ·
+  [Les animations de lancement](./animations-de-lancement.md)
+- Les décisions : [le fond en retrait](../decisions/0039-fond-du-hub-en-retrait.md) ·
+  [les places du carrousel](../decisions/0074-places-du-carrousel.md)

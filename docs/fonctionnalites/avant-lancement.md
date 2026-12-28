@@ -73,8 +73,9 @@ jeu en cours**, à chaque fois ([décision 0045](../decisions/0045-avant-lanceme
 
 Paramètres → Apparence → « Animation de lancement » : avec **Le trait**, **Lever de rideau** ou **Le titre**,
 l'avant-lancement garde les mêmes boutons et les mêmes touches, mais pas la même allure. Ce sont le logo du jeu, « Jouer »,
-son trait et la ligne d'infos **du hub** qui voyagent jusqu'à côté de la boîte ; seuls « Prêt à jouer », « Infos » et
-« Retour » s'ajoutent. Tout est raconté dans [Les animations de lancement](./animations-de-lancement.md).
+son trait et la ligne d'infos **du hub** qui voyagent jusqu'à côté de la boîte, sans jamais la croiser
+([qui passe d'abord](./animations-de-lancement.md#qui-passe-d-abord)) ; seuls « Prêt à jouer », « Infos » et « Retour »
+s'ajoutent. Tout est raconté dans [Les animations de lancement](./animations-de-lancement.md).
 
 Le reste de cette page parle de L'originale. Ce qui vaut pour toutes : les états d'`App.tsx` (sauf la durée du départ :
 c'est l'animation qui dit quand tout est rentré), les doubles appuis, la souris qui doit bouger.

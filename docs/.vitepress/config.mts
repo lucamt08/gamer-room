@@ -224,6 +224,7 @@ export default withMermaid(
             { text: '0071 · Mise à jour proposée', link: '/decisions/0071-mise-a-jour-proposee-avant-de-jouer' },
             { text: '0072 · Le jeu déjà vu par Windows', link: '/decisions/0072-vrai-jeu-deja-vu-par-windows' },
             { text: '0073 · Jeu figé dès l\'appui', link: '/decisions/0073-jeu-fige-des-l-appui' },
+            { text: '0074 · Les places du carrousel', link: '/decisions/0074-places-du-carrousel' },
             { text: 'Modèle de fiche', link: '/decisions/modele' }
           ]
         },

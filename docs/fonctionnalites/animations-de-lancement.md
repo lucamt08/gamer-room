@@ -2,7 +2,8 @@
 
 **Mots-clés :** animation de lancement, Le trait, Lever de rideau, Le titre, L'originale, cartouche, fente, rideau de
 théâtre, entrer dans les lettres, choisir l'animation, retour au hub, Reprendre, Quitter, partition, valise, film,
-image fixe, deux fenêtres, rideau transparent, launchAnimation, dav-la, metteur en scène, voile, répétition
+image fixe, deux fenêtres, rideau transparent, launchAnimation, dav-la, metteur en scène, voile, répétition,
+qui passe d'abord, ordre de passage, croisement, passer derrière la jaquette
 
 **Fichiers :**
 [launchAnimations.ts](../../src/shared/launchAnimations.ts) ·
@@ -22,6 +23,7 @@ image fixe, deux fenêtres, rideau transparent, launchAnimation, dav-la, metteur
 [places.ts](../../src/renderer/src/film/places.ts) ·
 [rest.ts](../../src/renderer/src/film/rest.ts) ·
 [common.ts](../../src/renderer/src/film/common.ts) ·
+[passage.ts](../../src/renderer/src/film/passage.ts) ·
 [play.ts](../../src/renderer/src/film/play.ts) ·
 [run.ts](../../src/renderer/src/film/run.ts) ·
 [choice.ts](../../src/renderer/src/film/choice.ts) ·
@@ -76,8 +78,9 @@ dans le carrousel. Le changement vaut dès le lancement suivant : rien à redém
 ### Tout le voyage
 
 **A sur un jeu** ouvre l'[avant-lancement](./avant-lancement.md), le même pour les trois : la boîte, le logo, « Jouer » et
-la ligne d'infos du hub **voyagent** jusqu'à leur nouvelle place, les autres cartes sortent de l'écran par le bord le plus
-proche, « Infos » et « Retour » arrivent à côté de « Jouer ». Puis chacune a son geste :
+la ligne d'infos du hub **voyagent** jusqu'à leur nouvelle place, les autres cartes sortent de l'écran du côté où il n'y a
+pas ces infos, « Infos » et « Retour » arrivent à côté de « Jouer ». La boîte et les infos **ne se croisent jamais**, aux cinq
+places du carrousel, à l'aller comme au retour ([qui passe d'abord](#qui-passe-d-abord)). Puis chacune a son geste :
 
 | Moment | Le trait | Lever de rideau | Le titre |
 | --- | --- | --- | --- |
@@ -193,6 +196,32 @@ nouvelle scène ne parle pas (un logo pas encore revenu…) rentre à sa place t
 d'infos. Pendant ce temps, l'avant-lancement d'origine (`LaunchStage.tsx`) ne sert pas ; seuls « Prêt à jouer »,
 « Infos » et « Retour » sont ajoutés ([StageWords.tsx](../../src/renderer/src/film/hub/StageWords.tsx)).
 
+### Qui passe d'abord
+
+Entre l'étagère et l'avant-lancement, la boîte et les infos du jeu (son logo, « Jouer », la ligne d'infos) changent de place
+**en même temps**. Une seule règle, à l'aller et au retour : **celui qui a la voie libre part le premier**, et l'autre prend
+la place qu'il laisse. Ils ne passent donc jamais l'un derrière l'autre
+([passage.ts](../../src/renderer/src/film/passage.ts)).
+
+| Carrousel | À l'aller | Au retour |
+| --- | --- | --- |
+| **À gauche**, en bas ou en haut | Tout va vers la droite. Les infos sont devant : elles partent, la boîte suit | La boîte est devant : elle part, les infos suivent |
+| **Au milieu**, en bas ou en haut | Elles échangent leurs côtés. Chacune glisse d'abord sur le côté en restant à sa hauteur, puis elles se rejoignent, comme une porte qui tourne | Pareil, à l'envers : chacune retrouve sa hauteur, puis son côté |
+| **Au milieu, en grand** | La boîte est à la place des infos : elle s'écarte, elles montent à côté d'elle | Elles descendent d'abord, la boîte revient au-dessus d'elles |
+
+- **C'est calculé avant chaque départ.** Les temps écrits dans le fichier sont les plus jolis, mais un nom très long, une grande
+  jaquette, un petit écran ou un joueur qui change d'avis en route peuvent les mettre en défaut. Le hub déroule donc d'abord
+  tout le trajet « pour de faux », sans rien montrer : si les deux devaient se toucher, celui qui suit attend juste ce qu'il
+  faut (0,5 s au plus). Ce calcul prend environ 1 ms : aucune image n'est perdue.
+- **Les autres cartes suivent la même idée** (`rowUp`, [box.ts](../../src/renderer/src/film/box.ts)) : infos en dessous, elles
+  sortent par le haut ; infos au-dessus, par le bas. Celles de gauche s'écartent avec la boîte, qui part de leur côté.
+- **« Prêt à jouer », « Infos » et « Retour »** font la route avec le logo et « Jouer » quand le carrousel est au milieu, le
+  temps d'arriver ou de s'effacer : personne ne leur passe dessus.
+- **« Jouer » choisi directement dans le hub** (un clic), sans s'arrêter à l'avant-lancement : la boîte et le nom du jeu
+  changent de place aussi, et le nom la laisse s'éloigner 0,14 s (`nameWaits`, `common.ts`).
+
+Ce qui a été écarté : [décision 0074](../decisions/0074-places-du-carrousel.md).
+
 ### La valise du rideau
 
 Le rideau n'a ni étagère ni infos du jeu. Dès que l'avant-lancement est posé, le hub lui prépare donc une **valise**
@@ -239,11 +268,15 @@ L'originale (`settings.ts`).
 
 ::: danger Les règles de ces animations
 - **Une scène finit pile sur son image fixe**, sinon l'échange de fenêtres se voit (`checkEnd` l'écrit dans la console).
-- **Un élément n'arrive que quand sa place est libre**, et un texte ne passe jamais sur la boîte ni sur un autre texte.
+- **Un élément n'arrive que quand sa place est libre**, et un texte ne passe jamais sur la boîte, ni derrière elle, ni sur un
+  autre texte.
 - **Rien ne part à pleine vitesse** depuis une place visible.
 - Pas de transition CSS sur ce que `film/` déplace : elle ne suit pas son horloge, et traîne derrière.
 :::
 
+- **Le carrousel a cinq places : les regarder toutes, dans les deux sens.** Ces animations avaient été réglées avec le carrousel
+  en bas à gauche. En haut au milieu, la boîte et les infos échangent leurs côtés : avec les mêmes temps, le logo et « Jouer »
+  passaient derrière la jaquette (vu par Isaac le 28/12/2026). Essayer aussi avec un nom très long, et dans une petite fenêtre.
 - **Une fenêtre qui vient d'apparaître n'est pas tout de suite à l'écran.** Compter sur elle trop tôt montrait le bureau. Le
   rideau est donc affiché **en avance**, invisible, dès le clic sur « Jouer » (`prepare`, `APPEAR_MS`). C'était pire avant :
   Chromium faisait apparaître toute fenêtre transparente en fondu, un quart de seconde, même animations de Windows coupées. C'est
@@ -266,6 +299,8 @@ L'originale (`settings.ts`).
 ## Pour aller plus loin
 
 - [La décision : pourquoi un film et deux projecteurs](../decisions/0065-animations-de-lancement-au-choix.md)
+- [La décision : qui passe d'abord, et la taille des jaquettes](../decisions/0074-places-du-carrousel.md)
+- [Le carrousel et le fond du hub](./carrousel-et-fond.md) : ses cinq places.
 - [Le rideau des transitions](./rideau.md) : L'originale, et les règles communes à toutes.
 - [L'avant-lancement](./avant-lancement.md)
 - [Bouton Xbox / PS et menu en jeu](./bouton-xbox-ps-et-menu-en-jeu.md)

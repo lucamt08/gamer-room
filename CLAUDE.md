@@ -319,7 +319,9 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   jouer, et `gameLauncher.ts` fait alors comme toujours. Un film, deux projecteurs : le hub et le rideau dessinent les
   mêmes nombres (`engine.ts`) à la même heure, et s'échangent sur une image FIXE ; une scène finit donc EXACTEMENT sur
   `rest()` (`checkEnd`, dans la console). Ce sont les VRAIS éléments du hub qui voyagent, jamais des copies, et jamais une
-  transition CSS sur eux. Leur rideau est transparent : refait caché par `refreshCurtain`, doublure noire toujours dessous.
+  transition CSS sur eux. La boîte et les infos ne se croisent JAMAIS (ni devant, ni derrière), aux cinq places du carrousel
+  et dans les deux sens : celui qui a la voie libre part le premier, calculé avant chaque départ (`passage.ts`,
+  `docs/decisions/0074-…`). Leur rideau est transparent : refait caché par `refreshCurtain`, doublure noire toujours dessous.
   Pendant une partie, il se referme sur la PHOTO du jeu figé, et se rouvre dessus au retour. Changer la place du logo, de
   « Jouer » ou de la ligne d'infos, le rideau ou l'avant-lancement : vérifier L'originale ET une des trois autres.
 - **Bouclier** : pendant un lancement, le rideau est « toujours au-dessus » via `wm.setTopmost` (`setShield`), JAMAIS
@@ -513,7 +515,8 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   vidéo (`animationCheck.ts`) : jamais montrée, l'image fixe reste ; la regarder EN ENTIER (un plan lent au début
   trompait), et changer cette façon de regarder = augmenter `CHECKS_VERSION`. Carrousel à une autre place : le
   `transform-origin` de `.shelf-scroll` est posé TOUT le temps (pas seulement dans le menu sous le carrousel, sinon il
-  saute en haut à la remontée) ; hauteur des cartes égale dans `freeCardHeight` et `--free-card-h`.
+  saute en haut à la remontée) ; taille des jaquettes de chaque place : seulement dans `CARD_HEIGHT` (`carouselLayout.ts`,
+  choisies par Isaac), la page la reçoit de `Shelf.tsx` (`--free-card-h`, `--logo-room`), jamais écrite dans le CSS.
 - **Menu sous le carrousel, « les étages »** (`floors/`, `docs/fonctionnalites/etages-du-hub.md`, `docs/decisions/0068-…`) :
   une ligne = un fichier (`gameLine.tsx`, `newsLine.tsx`…), l'ordre dans `useFloorLines.tsx`. Chaque élément est DESSINÉ avec
   ce qu'il contient vraiment : jamais un rond ou un carré avec une icône dedans, jamais une donnée inventée ; rien à montrer

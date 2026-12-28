@@ -167,8 +167,9 @@ Jusqu'au 22/12/2026, ils échangeaient aussi de la lumière ([décision 0026](..
   seconde ; maintenant, 4 ms de travail par image au plus, en commençant par celles du centre.
 - **La lueur s'éteint pendant le lancement**, avant que la carte n'arrive à sa place : elle rejoint l'image fixe de
   l'écran de chargement, qui n'a pas de lueur. Sinon, on verrait un saut au passage de l'une à l'autre.
-- **La taille de la carte choisie est écrite à deux endroits** : `FOCUS_SCALE` (`ShelfScene.ts`) et `--focus-scale`
-  (`styles.css`). Ils doivent rester égaux, sinon la carte touche les onglets ou les infos du jeu.
+- **Au milieu en grand, la taille de la carte choisie est écrite à deux endroits** : `FOCUS_SCALE` (`ShelfScene.ts`) et
+  `--focus-scale` (`styles.css`). Ils doivent rester égaux, sinon la carte touche les onglets ou les infos du jeu. (Aux autres
+  places, elle ne l'est qu'à un seul : [la taille des jaquettes](./carrousel-et-fond.md#la-taille-des-jaquettes).)
 
 ::: danger Ne jamais revenir aux boîtes en 3D CSS
 Au début, chaque boîte était faite de `<div>` en 3D CSS (`preserve-3d`, `box-reflect`…). Le processeur devait
