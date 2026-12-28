@@ -111,7 +111,8 @@ flowchart LR
 
 **1. Les suspects.** On rassemble les `.exe` venant de 3 endroits :
 
-- les `.exe` que **Windows** a reconnus comme des jeux (la Game Bar les note dans le registre) ;
+- les `.exe` que **Windows** a reconnus comme des jeux (la Game Bar les note dans le registre ; la même liste sert aussi à
+  [sauter le launcher](./lancement-d-un-jeu.md#sauter-le-launcher) d'un jeu Steam) ;
 - le `.exe` principal de chaque sous-dossier des **dossiers de jeux** : `Games`, `Jeux`… à la racine de chaque
   disque, plus ceux ajoutés à la main. Le « `.exe` principal » est choisi par [mainExe.ts](../../src/main/pcGames/mainExe.ts) :
   le moins profond, et à égalité le plus gros, en ignorant installateurs, anti-triche, outils… ;

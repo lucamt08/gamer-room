@@ -93,7 +93,7 @@ Le même code React affiche plusieurs fenêtres différentes :
 | `src/main/installCard/` | La [carte « Installer »](./fonctionnalites/installations.md) : le miroir de la boîte du magasin, cachée derrière |
 | `src/main/questionCard/` | Les petites questions des magasins, [posées par Gamer Room](./fonctionnalites/panneau-des-fenetres.md#les-petites-questions-des-magasins) |
 | `src/main/windowReader/` | Le petit programme à part qui [lit une fenêtre](./fonctionnalites/panneau-des-fenetres.md#lire-une-petite-fenetre) d'un magasin et appuie sur ses boutons |
-| `src/main/downloads/` | Où en sont les téléchargements de tous les magasins (un fichier par magasin), et la notification à la fin |
+| `src/main/downloads/` | Où en sont les téléchargements de tous les magasins (un fichier par magasin), le bouton de Steam (mettre à jour, mettre en pause), et la notification à la fin |
 | `src/main/shop/` | Le Magasin : listes de jeux à acheter, fiche d'un jeu et ses prix (Steam, GOG, DLCompare, Instant Gaming, CheapShark) |
 | `src/main/windowManager.ts` | **Tout** le code qui parle à Windows (fenêtres, processus, manettes, barre des tâches) |
 | `src/preload/` | Le pont : `index.ts` (les fonctions de `window.api`) et `index.d.ts` (leurs types, pour l'interface) |
@@ -104,7 +104,7 @@ Le même code React affiche plusieurs fenêtres différentes :
 | `src/renderer/src/floors/` | Le [menu sous le carrousel et le bandeau](./fonctionnalites/etages-du-hub.md) : un fichier par ligne du menu |
 | `src/renderer/src/input/` | Clavier, manette, molette, glisser |
 | `src/renderer/src/shelf3d/` | L'étagère 3D (WebGL) |
-| `src/renderer/src/downloads/` | Les téléchargements à l'écran : leurs textes, la case du bandeau, la notification « Installé » |
+| `src/renderer/src/downloads/` | Les téléchargements à l'écran : leurs textes, la case du bandeau, la carte « Mise à jour », la notification « Installé » |
 | `src/renderer/src/film/` | Les mêmes [animations](./fonctionnalites/animations-de-lancement.md), dessinées : `styles/` (une par fichier), `hub/` et `curtain/` (chaque fenêtre) |
 | `src/renderer/src/gamemenu/` | Le [menu en jeu](./fonctionnalites/menu-en-jeu.md) de la DA principale : « Le volet », « Un seul trait », « Personnaliser », et le [lecteur de musique](./fonctionnalites/lecteur-en-jeu.md) (`player/`) |
 | `src/renderer/src/firstRun/` | Le [premier démarrage](./fonctionnalites/premier-demarrage.md) : les écrans juste après l'installation |

@@ -8,7 +8,8 @@ flash noir, connexion Epic, page de connexion, navigateur, fenêtre appelée, fe
 barre des tâches, launcher qui redémarre, mise à jour du launcher, clavier virtuel dans une fenêtre, écrire à la manette,
 boîte Installer d'Epic, magasin fermé, notification de Steam, plusieurs fenêtres à la suite, code reçu par mail, Mes mails, boîte mail, messagerie, code de vérification, double authentification,
 mise au point, hub flouté, Steam démarre…, Ouverture de Steam…, rien ne s'ouvre, redemander, choisir un dossier, Parcourir,
-petite question, se connecter, mot de passe, Battle.net bloqué, launcher figé, ne répond plus, lire une fenêtre, UI Automation
+petite question, se connecter, mot de passe, Battle.net bloqué, launcher figé, ne répond plus, lire une fenêtre, UI Automation,
+liste déroulante, menu qui se referme tout seul, langue, résolution, réglages avant de jouer, Attack on Titan
 
 **Fichiers :**
 [launcherEmbed.ts](../../src/main/launcherEmbed.ts) ·
@@ -37,6 +38,7 @@ petite question, se connecter, mot de passe, Battle.net bloqué, launcher figé,
 [uia.ts](../../src/main/windowReader/uia.ts) ·
 [windowNodes.ts](../../src/main/windowReader/windowNodes.ts) ·
 [launchDialogs.ts](../../src/main/launchDialogs.ts) ·
+[panelPopups.ts](../../src/main/panelPopups.ts) ·
 [windowManager.ts](../../src/main/windowManager.ts) ·
 [App.tsx](../../src/renderer/src/App.tsx) ·
 [CurtainApp.tsx](../../src/renderer/src/components/CurtainApp.tsx) ·
@@ -482,6 +484,38 @@ Et un bouton **déjà enfoncé** quand la fenêtre arrive (le A qui a ouvert « 
 Chaque clic de la manette est noté dans le journal (`[manette-panneau] A : clic à (x, y)`).
 :::
 
+Dans une **fenêtre classique** de Windows (les réglages d'un jeu, un installateur), chaque bouton, case ou liste est une
+petite fenêtre dans la grande : Windows dit exactement où ils sont (`listNativeControls`). La croix y va directement ; la
+photo ne sert plus qu'à ce que le programme dessine lui-même. Rien dans l'axe ? Elle va à l'élément suivant dans cette
+direction, même complètement de côté (`pickBeyond`) : « OK » est souvent dans un coin.
+
+### Une liste s'ouvre dans la fenêtre ([panelPopups.ts](../../src/main/panelPopups.ts))
+
+La démo d'Attack on Titan 2 demande la langue et la résolution **avant** de démarrer. La liste « Langue ▾ » s'ouvrait… et
+disparaissait aussitôt, à la souris comme à la manette. Impossible de changer quoi que ce soit.
+
+**Pourquoi** : pour Windows, une liste ouverte est une petite **fenêtre à part**, sans bords, « toujours au-dessus ». C'est
+exactement l'allure d'un écran d'accueil, et `splashGuard.ts` les range derrière dès qu'ils apparaissent.
+
+**La règle** : une petite fenêtre est un **morceau** de celle du panneau seulement si tout est vrai à la fois
+(`wm.isPopupOf`) :
+
+- elle vient du même programme, et la fenêtre du panneau est à l'écran ;
+- elle a le style d'un menu, et elle est posée contre la fenêtre ;
+- elle ne prend pas la main (un écran d'accueil ou un launcher, eux, la prennent).
+
+Sinon, rien ne change : écrans d'accueil et launchers restent cachés, pour tous les jeux. Et cette règle ne **montre** jamais
+une fenêtre de plus : elle laisse seulement vivre les listes de celle que le joueur a déjà sous les yeux.
+
+| Manette, liste ouverte | Effet |
+| --- | --- |
+| Croix | Monte et descend dans la liste (elle défile si elle est longue) |
+| A | Valide |
+| B | Referme la **liste** d'abord, la fenêtre ensuite |
+
+L'aide sous la fenêtre change en même temps (`PanelPadState.list`). Les menus que les magasins dessinent eux-mêmes (Steam
+ignore le clavier) se choisissent comme le reste : au stick, ou avec la croix qui s'accroche.
+
 ## Pièges et choses à savoir
 
 ### Les pièges de la mise au point
@@ -549,7 +583,8 @@ Chaque clic de la manette est noté dans le journal (`[manette-panneau] A : clic
   de mettre la fenêtre « toujours au-dessus » par-dessus lui : certains programmes se retirent eux-mêmes ce réglage
   pendant leur chargement (launcher Larian : cadre vide). Voir [la décision](../decisions/0011-rideau-range-sous-la-fenetre-du-panneau.md).
 - **Les fenêtres du jeu** ne sont jamais prises dans le panneau d'un lancement : la première fenêtre du jeu, apparue
-  juste après « Jouer », y était aspirée et rétrécie.
+  juste après « Jouer », y était aspirée et rétrécie. La règle est la même partout : ni proposée (`launcherTarget`), ni prise
+  en route (`isGame`), et rendue tout de suite au jeu si on découvre après coup que c'est la sienne (`leaveToGame`).
 - **Certains programmes lisent la manette eux-mêmes** (launcher Larian) : Windows la donne à tous en même temps.
   A y agit donc aussi, en plus de Gamer Room (chez Larian : ouvre le site du jeu). Gamer Room ne peut pas l'empêcher.
 

@@ -80,6 +80,9 @@ déjà faite.
 | [0068](./0068-menu-sous-le-carrousel-en-lignes.md) | Le menu sous le carrousel : des lignes toutes différentes, sur un tambour | 24/12/2026 |
 | [0069](./0069-lecteur-en-jeu-petit-d-abord.md) | Le lecteur de musique en jeu : petit d'abord (plein écran en option), le même dans les deux menus | 24/12/2026 |
 | [0070](./0070-carte-installer-miroir-du-magasin.md) | « Installer » : une carte de Gamer Room, miroir de la boîte du magasin cachée derrière | 24/12/2026 |
+| [0071](./0071-mise-a-jour-proposee-avant-de-jouer.md) | Une mise à jour est proposée avant de jouer, jamais imposée ; Gamer Room appuie sur le bouton de Steam | 25/12/2026 |
+| [0072](./0072-vrai-jeu-deja-vu-par-windows.md) | Le vrai jeu dès la première fois, si Windows l'a déjà vu tourner sur ce PC | 25/12/2026 |
+| [0073](./0073-jeu-fige-des-l-appui.md) | Le jeu est figé dès l'appui et sa photo prend sa place ; s'il tient l'écran, il le rend d'abord | 27/12/2026 |
 
 *Les fiches 0001 à 0008 ont été reconstituées le 29/11/2026 à partir du code, de ses commentaires et de l'historique
 Git. Les « alternatives écartées » sont celles qu'on peut déduire du code : relisez-les et corrigez-les si vous vous

@@ -34,18 +34,22 @@ src/main/          Processus principal (Node). Un fichier = une responsabilité.
   hub.ts             Fenêtre du hub (peut être fermée puis recréée : toujours passer par getHub())
   windowManager.ts   TOUT le code Win32 (processus, fenêtres, borderless). N'importe pas Electron.
   gameLauncher.ts    Lancement d'un jeu, recherche de sa fenêtre (30 s), suivi du processus, fin de partie
+                     (gameEnvironment.ts : ce qu'on demande au jeu en le démarrant)
+  gameScreen.ts      Les jeux qui tiennent l'écran à eux tout seuls : le leur faire rendre, puis reprendre (gamePhoto.ts : la
+                     photo du jeu figé)
   curtain.ts         Rideau des transitions hub ↔ jeu (paintAck.ts : « c'est dessiné »)
   film/              Animations de lancement au choix : passe l'image du hub au rideau, au jeu, et retour (filmCurtain.ts)
   hubZoom.ts         Passage du hub fenêtre ↔ plein écran (F11) : voile animé (dessin : renderer/src/hubZoom/)
   launcherEmbed.ts   Panneau qui montre la fenêtre d'un autre programme (panelGamepad.ts : la manette dedans ;
-                     panelMask.ts : le masque arrondi posé dessus ; storeStart.ts : magasin fermé, demande refaite ;
-                     frozenStore.ts : Battle.net figé ; folderWindow.ts : le dossier choisi dans Gamer Room)
+                     panelMask.ts : le masque arrondi posé dessus ; panelPopups.ts : ses listes ouvertes ; storeStart.ts :
+                     magasin fermé, demande refaite ; frozenStore.ts : Battle.net figé ; folderWindow.ts : le dossier choisi
+                     dans Gamer Room)
   installCard/       Carte « Installer » : miroir de la boîte du magasin, cachée derrière (storeCard.ts ; ce qui change
                      d'un magasin à l'autre : storeRules.ts)
   questionCard/      Petites questions des magasins, posées par Gamer Room (pendant un lancement : launchQuestions.ts)
   windowReader/      Petit programme à part qui lit une boîte et appuie sur ses boutons (UI Automation de Windows)
-  downloads/         Où en sont les téléchargements, un fichier par magasin ; jeu prêt : installedNotice.ts (textes, case du
-                     bandeau : renderer/src/downloads/)
+  downloads/         Où en sont les téléchargements, un fichier par magasin ; jeu prêt : installedNotice.ts ; mettre à jour, en
+                     pause : steamButton.ts (textes, case du bandeau, carte « Mise à jour » : renderer/src/downloads/)
   toastWindow.ts     La fenêtre des notifications par-dessus un jeu (partie vocale, jeu installé)
   gameOverlay.ts     Menu en jeu (appui long) : sa fenêtre, la photo du jeu, la fermeture (dessin : renderer/src/gamemenu/ ;
                      toWindows.ts : les nouvelles envoyées au hub ET à ce menu)
@@ -55,7 +59,7 @@ src/main/          Processus principal (Node). Un fichier = une responsabilité.
   webPlayers.ts      Spotify / Apple Music sur le web : navigateur à part de Gamer Room (cdpPipe.ts : sa télécommande ;
                      appleMusicWeb.ts : MusicKit dans la page ; appleMusicLists.ts, appleMusicPage.ts : playlists et
                      morceaux du lecteur en jeu ; spotify/ : l'API Spotify, inactive pour l'instant)
-  cancelGuard.ts     Après « Annuler » : ferme le jeu si un magasin le démarre quand même (60 s)
+  cancelGuard.ts     Après « Annuler » : ferme le jeu si un magasin le démarre quand même (60 s, ou la fin de sa mise à jour)
   knownLaunchers.ts  Les .exe des launchers et des anti-triche (jamais « le jeu »)
   testProfile.ts, testBridge.ts  Robot testeur : profil à part et prise de test (seulement par lancer-appli.cmd)
   library.ts, settings.ts  library.json et settings.json (clé API SteamGridDB)
@@ -177,6 +181,10 @@ exposition dans `preload/index.ts` → utilisation via `window.api.xxx()`.
   A ne clique qu'après avoir visé au stick (jamais de curseur posé tout seul au milieu) ; un bouton déjà enfoncé à
   l'arrivée d'une fenêtre ne compte pas. Sur l'écran de chargement, c'est le RIDEAU qui se range sous la fenêtre
   montrée (`keepCurrentAboveCurtain`), jamais la fenêtre forcée au-dessus (`docs/decisions/0011-…`).
+  Liste ouverte (« Langue ▾ ») = pour Windows, une petite fenêtre À PART, à l'allure d'un écran d'accueil : `splashGuard.ts` la
+  rangeait à peine ouverte. Laissée devant seulement si c'est un MORCEAU de la fenêtre montrée (`panelPopups.ts`,
+  `wm.isPopupOf`), jamais une raison de montrer une fenêtre de plus. B referme la liste d'abord.
+  Jamais une fenêtre du JEU dans le panneau d'un lancement (`isGame`, `leaveToGame`) : elle y serait rétrécie.
   Y = clavier virtuel pour écrire dans la fenêtre (`panelKeyboard.ts`, fenêtre à part `focusable: false`) : ce qui
   est tapé n'est JAMAIS gardé, affiché ni écrit dans le journal (ce peut être un mot de passe).
 - **Fenêtre appelée par un launcher** (navigateur pour se connecter…, `summonedWindows.ts`, `docs/decisions/0029-…`) :
@@ -281,7 +289,10 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   autre processus, jeux qui se redimensionnent). Une option par jeu le désactive. Ne JAMAIS toucher à la fenêtre d'un
   jeu tant qu'elle bouge encore (`WINDOW_SETTLE_MS` : 2,5 s sans changement ; sinon Metro 2033 Redux plante, et s'il
   passe en plein écran tout seul il n'y a rien à lui faire, `docs/fonctionnalites/plein-ecran-sans-bordure.md`). `makeBorderlessFullscreen` tourne
-  dans un autre fil (`.async` de koffi) : un jeu qui charge ne répond pas à Windows (`docs/decisions/0007-…`).
+  dans un autre fil (`.async` de koffi) : un jeu qui charge ne répond pas à Windows (`docs/decisions/0007-…`). Un ordre envoyé à
+  un jeu qui ne répond pas n'est PAS perdu : il tombe des secondes plus tard (Baldur's Gate 3 et tout Windows en 640 × 480).
+  D'abord attendre qu'il réponde (`untilItListens`), puis regarder si c'est encore utile (`fillsItsScreen`). Jamais non plus la
+  fenêtre d'un jeu qui n'est pas devant (`isGameAside`).
 - **Ne JAMAIS attendre la fenêtre d'un autre programme** (`windowManager.ts`, `lancement-d-un-jeu.md`) : `SetWindowPos`,
   `ShowWindow`, `BringWindowToTop` attendent sans limite un programme qui ne répond plus (anti-triche d'Inazuma : Gamer
   Room figé pour de bon). Toujours les versions du fichier (`isSlowToAnswer`), jamais les `…Native` hors d'un autre fil.
@@ -294,7 +305,8 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   (fondu au noir puis jeu, `docs/decisions/0009-…`).
   Ne jamais faire apparaître / disparaître le hub ou le jeu d'un coup : Windows remontre la DERNIÈRE image d'une
   fenêtre qui réapparaît (flash ; vaut aussi pour le menu en jeu : opacité 0 jusqu'au paintAck). `CalculateNativeWinOcclusion` est coupé (`index.ts`) pour que le hub se redessine
-  sous le rideau. Lancement : le hub passe la main au rideau sur du NOIR absolu (durées : `shared/launchTimeline.ts`),
+  sous le rideau, et `wm-window-animations-disabled` y est mis : sinon Chromium fait apparaître en fondu toute fenêtre transparente.
+  Lancement : le hub passe la main au rideau sur du NOIR absolu (durées : `shared/launchTimeline.ts`),
   jamais en synchronisant deux laves (`docs/decisions/0015-…`). Rideau : `thickFrame: false` (sinon ligne d'1 px en
   haut) ; ne pas le « recaler » en pixels (les 8 px en trop sont des bordures invisibles). Clés React distinctes
   entre éléments voisins de `CurtainApp.tsx` (sinon l'ancien écran reste affiché).
@@ -307,9 +319,9 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   jouer, et `gameLauncher.ts` fait alors comme toujours. Un film, deux projecteurs : le hub et le rideau dessinent les
   mêmes nombres (`engine.ts`) à la même heure, et s'échangent sur une image FIXE ; une scène finit donc EXACTEMENT sur
   `rest()` (`checkEnd`, dans la console). Ce sont les VRAIS éléments du hub qui voyagent, jamais des copies, et jamais une
-  transition CSS sur eux. Leur rideau est transparent : refait caché par `refreshCurtain`, affiché en avance (Windows
-  le fait apparaître en 0,25 s), doublure noire toujours dessous. Changer la place du logo, de « Jouer » ou de la ligne
-  d'infos, le rideau ou l'avant-lancement : vérifier L'originale ET une des trois autres.
+  transition CSS sur eux. Leur rideau est transparent : refait caché par `refreshCurtain`, doublure noire toujours dessous.
+  Pendant une partie, il se referme sur la PHOTO du jeu figé, et se rouvre dessus au retour. Changer la place du logo, de
+  « Jouer » ou de la ligne d'infos, le rideau ou l'avant-lancement : vérifier L'originale ET une des trois autres.
 - **Bouclier** : pendant un lancement, le rideau est « toujours au-dessus » via `wm.setTopmost` (`setShield`), JAMAIS
   `setAlwaysOnTop` d'Electron. Les launchers s'ouvrent derrière ; bouton « Afficher le launcher ». Sans bouclier, un
   launcher qui passe devant est remis derrière une fois par fenêtre (`keepHubInFront`). Fenêtres de Steam =
@@ -326,12 +338,15 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   Une fenêtre d'un programme du lancement (pas le jeu, ni anti-triche, ni magasin, ni écran d'accueil) immobile 2 s sans
   jeu → montrée toute seule (`showWaitingWindowSoon`, pas pour `launchKind: 'store'`). Sinon, 6 s sans signe de vie →
   « Afficher le launcher » mis en avant. À part les petites fenêtres des magasins, Gamer Room n'en lit aucune : seulement
-  ces signes. B annule tant qu'un launcher attend ; annuler ferme les fenêtres ouvertes pendant le lancement
-  (`closeLaunchWindows`), jamais Steam, Epic…
+  ces signes. B annule tant qu'un launcher attend, ou pendant une mise à jour (elle continue sans nous) ; annuler ferme les
+  fenêtres ouvertes pendant le lancement (`closeLaunchWindows`), jamais Steam, Epic… Fenêtre OBLIGATOIRE pour que le jeu démarre
+  (langue, résolution : démo d'Attack on Titan 2) : proposée, et B y renonce au lancement (`onQuit`). Un cas rare se règle à des
+  signes précis : JAMAIS en montrant plus de fenêtres pour les autres jeux.
 - **Annulé veut dire annulé** (`docs/fonctionnalites/lancement-d-un-jeu.md`) : `launchGame` regarde `cancelled`
   après CHAQUE attente (une annulation pendant l'animation ou au démarrage du .exe se perdait) ; puis
-  `cancelGuard.ts` ferme pendant 60 s tout programme du jeu qu'un magasin / launcher démarre quand même (plus
-  longtemps pendant une mise à jour), jamais Steam, Epic… **Le rideau ne se lève jamais sur rien** : jeu planté sans
+  `cancelGuard.ts` ferme pendant 60 s tout programme du jeu qu'un magasin / launcher démarre quand même (jusqu'à la fin
+  d'une mise à jour, même des heures), jamais Steam, Epic… UNE garde par jeu : relancer ce jeu l'arrête, en lancer un autre
+  la met de côté (`makeWayForLaunch`). **Le rideau ne se lève jamais sur rien** : jeu planté sans
   fenêtre → retour au hub avec un message ; délai de recherche dépassé → l'écran de chargement reste, B annule
   (`waiting: 'slow'`). Barre des tâches cachée aussi tant que le rideau est à l'écran (`taskbar.ts`).
   La garde ferme par `wm.terminateProcess` après avoir caché les fenêtres (`taskkill` met 0,3 s : fenêtre de
@@ -361,24 +376,34 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   Ctrl + Alt + S). Ne pas modifier `scripts/robot/` pendant une tournée.
 - **Launcher de l'éditeur** (jeu Steam, ex. REDlauncher, `SupportTool.exe` « LariLauncher » de Larian) : reconnu à
   son nom ou au titre de sa fenêtre ; vu au 1er lancement → `skipLauncher: true` + vrai .exe appris (`realExePath`) ;
-  ensuite lancement direct, seulement si Steam est déjà ouvert. Retour à Steam si le jeu refuse. Le vrai jeu n'est
-  DEVINÉ avant que s'il n'y a aucun doute (`findSureMainExe`, `docs/decisions/0010-…`). Installateurs (.NET, Visual
+  ensuite lancement direct, seulement si Steam est déjà ouvert. Retour à Steam si le jeu refuse. Dès la 1re fois si WINDOWS a
+  déjà vu tourner ce jeu (sa liste pour la Game Bar, `windowsGames.ts`, `docs/decisions/0072-…`), jamais avec un anti-triche
+  (`hasAntiCheat`, dans le doute oui). Sinon, le vrai jeu n'est
+  DEVINÉ avant que s'il n'y a aucun doute (`findSureMainExe`, `docs/decisions/0010-…`). Fenêtre du jeu seulement réduite : aucune
+  autre fenêtre n'est « le jeu » (`onlySmall`). Installateurs (.NET, Visual
   C++… `isInstallerExe`) : jamais le jeu. Certains launchers lisent la manette eux-mêmes (Larian : A ouvre le site du
   jeu) : Windows la donne à tous, impossible à empêcher.
 - **Anti-triche** (BattlEye, EasyAntiCheat…, `isAntiCheatExe`, `docs/fonctionnalites/lancement-d-un-jeu.md`) : jamais « le jeu » (pas de plein écran, jamais appris
   comme `realExePath`), sa fenêtre reste derrière l'écran de chargement, et on ne le saute JAMAIS.
-- **Jeu figé** (`setGamePaused`) : JAMAIS tant que sa fenêtre est devant celles de Gamer Room. Un jeu en plein écran
-  exclusif (fenêtre « toujours au-dessus ») figé trop tôt reste par-dessus tout, Gestionnaire des tâches compris
-  (Divinity 2 : PC redémarré). Appui court : le hub prend la main D'ABORD, le jeu n'est figé qu'une fois derrière
-  lui (`waitGameBehindHub`) ; garde-fou `watchPausedGame`. Histoire : `bouton-xbox-ps-et-menu-en-jeu.md`.
+- **Jeu figé** (`setGamePaused`, `pauseAtPress`, `docs/decisions/0073-…`) : figé DÈS l'appui, menu ET hub, avant qu'il perde la
+  main (sinon il réagit, et on le voit) ; sa photo exacte (`gamePhoto.ts`) prend sa place, et tout se passe derrière elle. Au
+  retour, le jeu repart SOUS notre image. JAMAIS le laisser figé devant nos fenêtres (Divinity 2 : PC redémarré) :
+  `watchPausedGame` le relance. Fond noir devant un jeu figé (`shadeGame`) : sinon G-Sync ralentit tout l'écran avec lui.
+- **Jeu qui tient l'écran à lui tout seul** (`gameScreen.ts` : plein écran exclusif, fenêtre « toujours au-dessus ») : RIEN ne se
+  voit par-dessus lui, même si Windows ne le dit pas exclusif. Il doit RENDRE l'écran, réveillé juste pour ça, et n'est figé de
+  nouveau (ni la main rendue) que quand il a FINI de se ranger (`watchTidying`) : au milieu, il revient en 640 × 480. Au retour, sa
+  fenêtre ordinaire reste cachée sous notre image ; ensuite, plus AUCUNE de nos fenêtres ne bouge (il s'en irait). Essayer avec les
+  faux jeux `exclusif-…`, `susceptible-…`, `direct3d-…` du robot.
 - **Bouton Xbox / PS** (`docs/fonctionnalites/bouton-xbox-ps-et-menu-en-jeu.md`) : appui court = hub avec « Reprendre »
   (`openHubDuringGame` / `resumeGame`, toujours sous le rideau) ; appui long = menu sur le côté (jeu figé par
-  `setGamePaused`, jamais pour Riot ; le menu ne prend la main au jeu qu'une fois VISIBLE, et rend le jeu sous sa
-  photo avant de l'effacer : sinon « zoom / dézoom » ; panneau qui glisse, jamais de `scale` ; jeu figé DÈS l'appui, avant la photo ; animation de fenêtre de Windows coupée,
-  `disableWindowAnimations` ; choix ignoré juste après l'ouverture, `CHOICE_GRACE`). « Quitter » (`quitGameFromMenu`) : le menu sort, rideau « Retour à Gamer Room… »,
-  puis WM_CLOSE ; la fin de partie (`returnToHub`) ramène le hub sous le rideau. Ce texte est identique dans le hub
-  (App.tsx) et le rideau : le fondu ne se voit pas. Redonner la main au hub par-dessus un jeu = le cacher puis le
-  réafficher (`showHubFullscreen`), sinon Windows refuse.
+  `setGamePaused`, jamais pour Riot ; sa fenêtre est créée d'avance ; le menu ne prend la main au jeu qu'une fois VISIBLE, et
+  rend le jeu sous sa photo avant de l'effacer : sinon « zoom / dézoom » ; panneau qui glisse, jamais de `scale` ; animation de
+  fenêtre de Windows coupée, `disableWindowAnimations` ; choix ignoré juste après l'ouverture, `CHOICE_GRACE`). « Quitter »
+  (`quitGameFromMenu`) : le menu sort (avec une animation choisie, le rideau se referme par-dessus : `leaveUnderCurtain`), rideau
+  « Retour à Gamer Room… », puis WM_CLOSE ; la fin de partie (`returnToHub`) ramène le hub sous le rideau. Ce texte est identique
+  dans le hub (App.tsx) et le rideau : le fondu ne se voit pas. Redonner la main au hub par-dessus un jeu = le cacher puis le
+  réafficher (`showHubFullscreen`), sinon Windows refuse. Sans la main, `setTopmost` peut dire « oui » et ne RIEN faire :
+  `wm.putOnTop` vérifie, et prend la main s'il le faut.
   `controllerPriority.ts` coupe ce bouton chez la Game Bar (`UseNexusForGameBarEnabled`, relu seulement à l'ouverture
   de session) et Steam (`Controller_CheckGuideButton`, `SteamController_Enable_Chord`, écrits seulement Steam fermé).
   Overlay Steam au bouton PS avec Steam Input : aucun réglage connu ne l'empêche.
@@ -416,6 +441,10 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   jamais rien en recopier. Epic : « pas fini » dans sa liste ne veut rien dire seul (son journal fait foi), et la DERNIÈRE ligne
   d'un jeu dit vrai. Essayer sans rien installer : `GAMER_ROOM_SANS_INSTALLER=1` (profil de test seulement ; avec
   `lancer-appli.cmd vrais`, « Installer » installe VRAIMENT).
+  Mise à jour (`docs/decisions/0071-…`) : dite sous le jeu, PROPOSÉE avant de jouer (`UpdateCard.tsx`), jamais imposée ; celle qui
+  attend (`quiet`) n'est pas un téléchargement. Steam n'a pas de lien pour ça : `steamButton.ts` appuie sur le bouton de sa page
+  (jamais sans le nom du jeu à côté), vérifie dans son journal, sinon montre la vraie page. Fichier de Steam lu vide = il est en
+  train de le réécrire : garder la dernière bonne lecture (`REWRITE_MS`).
 - **Serveur des jaquettes** (`server/jaquettes/`, `docs/fonctionnalites/serveur-des-jaquettes.md`, `docs/decisions/0049-…`) :
   sans clé du joueur, l'appli passe par lui (`canFetchArt()`, jamais « a-t-il une clé ? »). Il ne fait que LIRE 5 sortes
   d'adresses, tout le reste est refusé. Jamais garder une réponse vide ou illisible de SteamGridDB (gardée un jour, elle

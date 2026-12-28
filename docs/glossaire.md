@@ -319,9 +319,9 @@ Le rideau en mode « toujours au-dessus » pendant un lancement : les launchers 
 passer devant.
 
 ### Garde d'après annulation
-Pendant la minute qui suit « Annuler », Gamer Room ferme tout programme du jeu qu'un magasin ou un launcher
-démarrerait quand même. Sans elle, le jeu surgissait par-dessus le hub quelques secondes après l'annulation. Voir
-[Lancement d'un jeu](./fonctionnalites/lancement-d-un-jeu.md).
+Pendant la minute qui suit « Annuler » (ou jusqu'à la fin d'une mise à jour), Gamer Room ferme tout programme du jeu qu'un
+magasin ou un launcher démarrerait quand même. Sans elle, le jeu surgissait par-dessus le hub quelques secondes après
+l'annulation. Voir [Lancement d'un jeu](./fonctionnalites/lancement-d-un-jeu.md).
 
 ### Robot testeur, faux jeu, fond témoin, espion
 Le robot joue à la place du joueur avec de **faux jeux** (petits programmes à la fenêtre rose, au comportement
@@ -381,7 +381,22 @@ l'écran. Celui d'Electron rétrécissait d'1 pixel quand un autre programme pre
 *Code : `setHubFullscreen` dans [hub.ts](../src/main/hub.ts)*
 
 ### Plein écran exclusif
-Le mode où le jeu prend le contrôle total de l'écran. Plus difficile à gérer pour Gamer Room.
+Le mode où le jeu prend le contrôle total de l'écran : aucune autre fenêtre ne se voit par-dessus lui. Certains jeux obtiennent
+le même résultat avec une fenêtre « toujours au-dessus ». Gamer Room attend alors qu'ils **rendent l'écran** avant de montrer son
+menu. *Code : [gameScreen.ts](../src/main/gameScreen.ts)*
+
+### Photo du jeu (jeu figé)
+L'image exacte de l'écran, prise à l'instant où le jeu est figé. Elle est posée devant lui pendant que le menu ou le hub
+arrive : on ne voit rien de ce que fait le vrai jeu derrière. *Code : [gamePhoto.ts](../src/main/gamePhoto.ts)*
+
+### G-Sync, FreeSync (écran qui suit le jeu)
+D'habitude, un écran montre toujours le même nombre d'images par seconde. Avec G-Sync (Nvidia) ou FreeSync (AMD), c'est lui qui
+s'adapte au jeu : pas d'image coupée en deux. Le piège : un jeu **figé** ne donne plus d'images, et tout l'écran ralentit avec lui.
+*Voir : [le cache noir](./fonctionnalites/rideau.md#devant-un-jeu-fige-le-cache-noir)*
+
+### SDL
+Une bibliothèque gratuite que beaucoup de jeux utilisent pour ouvrir leur fenêtre, lire la manette et le clavier. Ses réglages se
+donnent au jeu quand on le démarre. *Code : [gameEnvironment.ts](../src/main/gameEnvironment.ts)*
 
 ### Doublon
 Le même jeu présent deux fois (ex. Rocket League sur Steam **et** sur Epic). Gamer Room garde les deux, mais

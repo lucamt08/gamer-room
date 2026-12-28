@@ -3,7 +3,8 @@
 **Mots-clés :** bloqué sur l'écran de chargement, rien ne se passe, connexion, se connecter, mise à jour avant
 de jouer, question, boîte de dialogue, DirectX 11 ou 12, Afficher le launcher, Steam pas connecté, signe de vie,
 6 secondes, pourcentage de mise à jour, fenêtre immobile, launcher montré tout seul, annuler avec B, petite question de
-Steam, manette pas compatible, mode sans échec, contrat, mot de passe, connecte-toi, demande refaite, journal de Steam
+Steam, manette pas compatible, mode sans échec, contrat, mot de passe, connecte-toi, demande refaite, journal de Steam,
+langue et résolution avant de jouer, réglages obligatoires, retour au hub pendant une mise à jour
 
 **Fichiers :**
 [gameLauncher.ts](../../src/main/gameLauncher.ts) (`watchForBlockers`) ·
@@ -54,6 +55,13 @@ cassait l'écran de chargement. Maintenant elle reste derrière.
 Un simple message de Windows (« Erreur : fichier manquant… OK ») est même posé par Gamer Room lui-même, dans l'allure de ses
 cartes.
 
+**Des réglages à choisir avant de jouer** (la démo d'Attack on Titan 2 : langue, résolution, puis « OK ») passent par là aussi.
+La vraie fenêtre est montrée, et ses listes s'utilisent à la manette
+([comment](./panneau-des-fenetres.md#une-liste-s-ouvre-dans-la-fenetre-panelpopups-ts)). **B** referme d'abord la liste ouverte ;
+ensuite, c'est « Annuler » : le jeu ne se lance pas, et on revient au hub (`onQuit`). Avant, B était interdit là, et le joueur
+devait accepter des réglages dont il ne voulait pas. Un clic à côté, lui, ne fait rien : ce serait trop facile d'annuler sans
+le vouloir.
+
 ### 2. Le magasin pose une question, ou demande de se connecter ([launchQuestions.ts](../../src/main/launchQuestions.ts))
 
 « Ta manette n'est pas compatible avec ce jeu… OK », « Lancer le jeu, ou son mode sans échec ? », un contrat, un mot de
@@ -79,7 +87,9 @@ parade les ratait. Elles sont donc **lues** :
 
 - **Steam ouvert, mais personne n'est connecté** (le registre dit `ActiveUser = 0`) : le jeu ne démarrera pas.
   Gamer Room affiche Steam tout de suite.
-- **Steam met le jeu à jour** avant de le lancer : l'écran de chargement montre le **pourcentage**.
+- **Steam met le jeu à jour** avant de le lancer : l'écran de chargement montre le **pourcentage**. **B** (ou « Retour au
+  hub ») ramène au hub, et **la mise à jour continue** sans nous ; une notification dit quand le jeu est prêt. D'habitude,
+  Gamer Room l'a déjà proposée avant de lancer le jeu ([Les mises à jour](./installations.md#les-mises-a-jour)).
 - **Epic, Battle.net ou Riot met le jeu à jour** : leur programme de téléchargement qui **écrit beaucoup sur le
   disque** (plus de 1 Mo/s pendant 6 s) veut dire « met le jeu à jour » (`StoreDownloadWatch`,
   [launchActivity.ts](../../src/main/launchActivity.ts)). Le pourcentage s'affiche aussi quand le magasin le note
@@ -158,9 +168,9 @@ Détails : [Panneau des fenêtres](./panneau-des-fenetres.md) (« Une fenêtre a
 - Le programme d'une fenêtre de launcher repérée n'est **pas** « le jeu qui charge », même rangé dans le dossier du
   jeu : sinon il comptait comme signe de vie et le filet de sécurité ne se déclenchait jamais (launcher Larian).
 - **B (ou Échap) annule** le lancement, mais seulement tant qu'un launcher attend le joueur (le jeu n'a pas démarré :
-  rien à perdre), qu'il doit se connecter, ou quand le jeu « met longtemps à démarrer » (délai de recherche dépassé sans
-  aucune fenêtre). Une fois le jeu en train de charger, B ne fait rien (un appui par erreur le fermerait). Annuler
-  ferme aussi les fenêtres ouvertes pendant ce lancement (le launcher), jamais Steam, Epic…
+  rien à perdre), qu'il doit se connecter, pendant une **mise à jour**, ou quand le jeu « met longtemps à démarrer » (délai de
+  recherche dépassé sans aucune fenêtre). Une fois le jeu en train de charger, B ne fait rien (un appui par erreur le
+  fermerait). Annuler ferme aussi les fenêtres ouvertes pendant ce lancement (le launcher), jamais Steam, Epic…
 - **Un magasin qui démarre montre souvent sa fenêtre de connexion, puis se connecte tout seul.** On attend donc un peu avant
   de la montrer (`loginWait`), et trois secondes sans la voir pour dire que le joueur est connecté.
 - Les questions des magasins pendant un lancement (parade 2) ont été essayées avec de **faux** magasins seulement.

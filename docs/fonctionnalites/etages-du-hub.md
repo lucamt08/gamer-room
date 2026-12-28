@@ -300,7 +300,9 @@ fiche, changer la sortie du son…
   derrière (« Plus que 3 objets », « Joue depuis 40 min », la batterie de la manette…) : elles ne sont pas dans l'appli.
 - **Une mise à jour en attente n'est pas un téléchargement.** Steam garde des jeux « à mettre à jour, 0 % » pendant des jours :
   montrés comme des téléchargements, ils remplissaient le début de « Ce PC » de jauges vides. Ils sont dans un seul élément,
-  « Mises à jour » (`updates`, `pcLine.tsx`) ; en tête, seulement ce qui avance pour de vrai.
+  « Mises à jour » (`updates`, `pcLine.tsx`), avec la taille de chacune ; en tête, seulement ce qui avance pour de vrai. « Voir »
+  ouvre la carte de la mise à jour (la faire, plus tard… : [Les mises à jour](./installations.md#les-mises-a-jour)), et la case
+  « Téléchargements » du bandeau aussi, pour les jeux Steam.
 - **Une image qui n'arrive pas** (adresse qui n'existe plus, plus d'Internet) : [Picture.tsx](../../src/renderer/src/floors/Picture.tsx)
   montre autre chose à la place (un petit trophée, le nom du jeu, une carte vide), jamais le dessin « image cassée » du
   navigateur.

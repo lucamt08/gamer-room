@@ -32,7 +32,8 @@ lancé par erreur.
   - les infos du jeu **descendent d'en haut**, une ligne après l'autre, se poser à droite de la boîte (une fois sa
     place libre, voir « L'ordre d'arrivée » plus bas ; dans une colonne de 30 % de l'écran : un nom long passe à la
     ligne) : d'où vient
-    le jeu, « Prêt à jouer » (ou « À installer », « Installation en cours », « En pause »), son nom, le **temps de jeu**, la
+    le jeu, « Prêt à jouer » (ou « Mise à jour à faire », « À installer », « Installation en cours », « En pause »), son nom, le
+    **temps de jeu**, la
     **dernière partie**, la **taille** (« 33,6 Go sur 78,2 Go » pendant un téléchargement, avec le **temps restant**), puis
     trois boutons en texte seul, avec un trait sous celui qui est choisi : **Jouer** (ou « Installer »,
     « Installation 42 % »), **Infos**, **Retour**.

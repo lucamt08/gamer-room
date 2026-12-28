@@ -4,7 +4,8 @@
 rapport, profil de test, prise de test, non-régression, vérifier sans le joueur, vrais jeux, Steam, Epic, Battle.net,
 fenêtre « Installer », premier lancement, launcher de l'éditeur, tournée, tournée autonome, magasin fermé, jeu qui
 refuse de se fermer, blocage, Gamer Room figé, arrêt d'urgence, carte « Installer », sans rien télécharger, faux
-téléchargement, choisir un dossier, animation de lancement
+téléchargement, choisir un dossier, animation de lancement, plein écran exclusif, jeu susceptible, réglages avant de jouer,
+fluidité, images en retard
 
 **Fichiers :**
 [robot.mjs](../scripts/robot/robot.mjs) ·
@@ -29,6 +30,7 @@ téléchargement, choisir un dossier, animation de lancement
 [lancer-appli.cmd](../scripts/robot/lancer-appli.cmd) ·
 [tournee-autonome.cmd](../scripts/robot/tournee-autonome.cmd) ·
 [testBridge.ts](../src/main/testBridge.ts) ·
+[testSmoothness.ts](../src/main/testSmoothness.ts) ·
 [testProfile.ts](../src/main/testProfile.ts)
 
 ## En une phrase
@@ -122,9 +124,14 @@ après 8 s, annuler juste après le démarrage du premier programme du jeu, lanc
 et « hub, Reprendre, fermeture forcée ». Après chaque annulation, le robot regarde l'écran **75 secondes** : le jeu
 ne revient pas, aucune fenêtre d'un autre programme ne passe au-dessus du hub, le hub garde la main.
 
-Un sixième, **à la demande** (il faut le nommer) : `vrais "hearthstone" afficher`, pour un jeu qui ne démarre pas
-(magasin déconnecté, erreur…). Il clique « Afficher le launcher », note quelle fenêtre le panneau montre, la
-photographie, Échap, recommence, puis annule.
+Trois autres, **à la demande** (il faut les nommer) :
+
+- `vrais "hearthstone" afficher`, pour un jeu qui ne démarre pas (magasin déconnecté, erreur…). Il clique « Afficher le
+  launcher », note quelle fenêtre le panneau montre, la photographie, Échap, recommence, puis annule ;
+- `vrais "baldur" vrai-menu-et-hub`, pour un jeu qui tient l'écran à lui tout seul : le menu, le hub, et le retour au jeu à chaque
+  fois. Le jeu doit se retrouver **devant**, pas réduit derrière du noir ;
+- `vrais "attack on titan" vrai-reglages`, pour un jeu qui demande ses réglages avant de démarrer : une liste ouverte doit rester
+  ouverte, Échap la referme, un deuxième Échap renonce au jeu. Le robot n'y choisit et n'y valide **rien**.
 
 | Option | Ce qu'elle fait |
 | --- | --- |
@@ -149,9 +156,10 @@ magasin. Rien n'est téléchargé. Seule exception, à la demande et pour enquê
 --annuler=x,y --clics=30` fait des clics normaux sur le bouton **« Annuler »** du magasin (jamais un autre), tant
 que sa boîte est à l'écran, pour savoir s'il obéit encore.
 
-Pour ça, la prise de test a trois portes de plus : `/programmes/<id>` (les programmes du jeu qui tournent),
-`/oublier/<id>`, et `panneau` dans `/etat` (quelle fenêtre le panneau montre, et où). L'espion note aussi la
-**pile** des fenêtres : c'est elle qui dit si une fenêtre étrangère est passée au-dessus du hub, même une image.
+Pour ça, la prise de test a des portes de plus : `/programmes/<id>` (les programmes du jeu qui tournent),
+`/oublier/<id>`, `panneau` dans `/etat` (quelle fenêtre le panneau montre, où, et si une liste y est ouverte), et `/elements` (où
+cliquer dans cette fenêtre : des places seulement, jamais ce qui y est écrit). L'espion note aussi la **pile** des fenêtres : c'est
+elle qui dit si une fenêtre étrangère est passée au-dessus du hub, même une image.
 
 ::: warning À savoir avant de lancer `vrais`
 - De **vrais** jeux démarrent : ils se connectent, comptent du temps de jeu, et sont fermés brutalement.
@@ -282,6 +290,32 @@ réduite dans la barre des tâches.
   montrer. Le hub doit revenir en moins de 12 s après « Quitter le jeu », et en moins de 21 s quand le jeu ferme sa
   fenêtre tout seul (voir [Lancement d'un jeu](./fonctionnalites/lancement-d-un-jeu.md#fermer-le-jeu)).
 
+### Les jeux qui prennent l'écran pour eux
+
+[Ces jeux-là](./fonctionnalites/bouton-xbox-ps-et-menu-en-jeu.md#les-jeux-qui-tiennent-l-ecran-a-eux-tout-seuls-gamescreen-ts)
+réagissent chacun à leur façon quand on leur prend la main. Chaque façon a son faux jeu, et chacun passe par le menu **et** par le
+hub (`menu-en-jeu-jeu-<nom>`, `bouton-court-jeu-<nom>`) :
+
+| Faux jeu | Ce qu'il imite |
+| --- | --- |
+| `exclusif`, `exclusif-tetu` | « Toujours au-dessus » tant qu'il a la main ; le têtu ne rend jamais l'écran (Divinity 2) |
+| `dessus-reduit`, `exclusif-reduit`, `exclusif-lent` | Il se réduit tout seul en perdant la main : tout de suite, ou bien plus tard, alors qu'on le croit rangé |
+| `susceptible` et ses variantes (`-repond`, `-refuse`, `-renonce`, `-charge`) | Baldur's Gate 3 : il s'en va dès qu'une fenêtre bouge, et rouvre d'abord une fenêtre à bordures |
+| `direct3d`, `direct3d-seul` | Ceux-là prennent **vraiment** l'écran, avec Direct3D 11 (`plein-ecran-direct3d`) |
+
+`jeu-susceptible-hub-et-menu` enchaîne plusieurs allers-retours, et `jeu-qui-tient-l-ecran` vérifie que Gamer Room s'en sort même
+s'il ne le rend pas.
+
+**Est-ce fluide ?** En essai, Gamer Room compte lui-même les images de ses animations
+([testSmoothness.ts](../src/main/testSmoothness.ts)). Son journal dit combien sont arrivées en retard : une seule, et l'œil voit
+un à-coup.
+
+### Un jeu qui demande ses réglages d'abord
+
+Le faux jeu `reglages` ouvre une petite fenêtre avec deux listes (langue, résolution), comme la démo d'Attack on Titan 2.
+`reglages-avant-le-jeu` : elle est proposée toute seule, une liste ouverte reste ouverte, on choisit, le jeu démarre.
+`reglages-puis-renoncer` : Échap referme la liste, un deuxième Échap annule le lancement, et le jeu n'apparaît jamais.
+
 Les **clips** s'essaient sans vrai jeu par `POST /clips` : `{ "filmer": true }` filme l'écran principal,
 `{ "geler": true }` fait comme l'ouverture du menu en jeu, `{ "reprendre": true }` comme sa fermeture, et
 `{ "enregistrer": "Nom du jeu" }` range un clip (la réponse dit où en est l'enregistrement, et le clip rangé). Il
@@ -342,7 +376,7 @@ Le détail de chacun est dans [Lancement d'un jeu](./fonctionnalites/lancement-d
 | « Afficher le launcher » montre la grande fenêtre du magasin au lieu de son message d'erreur | Hearthstone (Battle.net déconnecté) | La petite boîte de message du même programme passe avant sa grande fenêtre |
 | « Installer » : la fenêtre du magasin, rouverte, se voit 0,1 s par-dessus le hub avant d'être dans le panneau | A Short Hike (Epic) | Hub « toujours au-dessus » **avant** de rouvrir la fenêtre réduite |
 | « Installer » fermé : le clavier reste 8 s à la fenêtre invisible d'Epic (10 clics sur un « Annuler » qui n'obéit pas) | A Short Hike (Epic en attente de sa mise à jour) | Arrêt après 2 clics sans effet (1,7 s) |
-| Appui court en jeu : la dernière image du jeu reste sur tout l'écran, le hub est derrière, plus rien d'accessible (PC redémarré) | Divinity 2 (plein écran exclusif) | Le jeu n'est figé qu'une fois passé derrière le hub ; garde-fou qui relance un jeu figé resté devant |
+| Appui court en jeu : la dernière image du jeu reste sur tout l'écran, le hub est derrière, plus rien d'accessible (PC redémarré) | Divinity 2 (plein écran exclusif) | Un jeu qui tient l'écran le rend avant d'être figé pour de bon ([décision 0073](./decisions/0073-jeu-fige-des-l-appui.md)) ; garde-fou qui relance un jeu figé resté devant |
 
 | « Quitter le jeu » : le jeu est fermé, mais « Retour à Gamer Room… » reste affiché sans fin | Zelda (un Chrome du PC avait repris le numéro d'un programme du jeu) | Un numéro de programme repris est oublié ; un programme du jeu resté sans fenêtre n'est attendu que quelques secondes |
 | Appui court en jeu : le hub revient sur l'avant-lancement, qui ne répond à rien | Zelda (lancé par l'avant-lancement) | L'avant-lancement répond pendant la partie, avec « Reprendre le jeu », et revient à chaque appui |
@@ -392,8 +426,9 @@ provoque ?), puis corriger : le scénario reste, et le bug ne reviendra pas sans
 - **Cliquer** dans un launcher sans qu'on lui dise où (`--jouer=x,y`), ni lire ce qu'une fenêtre affiche.
 - Tester une **installation** jusqu'au bout : il ouvre et ferme la fenêtre, il ne télécharge jamais rien.
 - La **vraie manette** : le bouton Xbox / PS passe par la prise de test, les autres boutons par le clavier.
-- Les anti-triche, et le **vrai** plein écran exclusif (l'espion ne peut pas lire un écran pris par un jeu). Les
-  faux jeux `exclusif` en imitent le principe : une fenêtre « toujours au-dessus » tant que le jeu a la main.
+- Les anti-triche. Et l'espion ne peut pas lire un écran **vraiment** pris par un jeu (`direct3d-seul`) : le robot regarde alors
+  l'ordre des fenêtres, pas l'image. Les faux jeux `exclusif` en imitent le principe : une fenêtre « toujours au-dessus » tant que
+  le jeu a la main.
 - Juger si c'est **beau** : il mesure des couleurs et des fenêtres, pas le goût.
 - Réparer un magasin : un jeu qui n'ouvre jamais de fenêtre même lancé sans Gamer Room (Metro 2033 Redux chez
   Isaac), un compte déconnecté, un lanceur qui réclame sa mise à jour. Il le constate, c'est tout.

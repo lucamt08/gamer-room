@@ -135,6 +135,8 @@ et on se parle dans une **partie vocale** jusqu'à 6, façon console. Tout ça *
    ouvert, sinon le hub s'il est à l'écran, sinon la **notification** (`partyToast.ts`). Sa petite fenêtre
    ([toastWindow.ts](../../src/main/toastWindow.ts), page `#toast`) est transparente, « toujours au-dessus », et **ne peut
    pas recevoir le clavier** (le jeu garde la main). Elle est créée quand il y a quelque chose à dire et détruite après.
+   Elle n'est sur aucune photo de l'écran (`setContentProtection`) : elle serait restée collée sur la
+   [photo du jeu](./bouton-xbox-ps-et-menu-en-jeu.md#le-principe-le-jeu-se-fige-sa-photo-prend-sa-place), une fois partie.
    Elle sert aussi à « Installé, prêt à jouer » ([Installations](./installations.md)) : **une seule carte à la fois**, la
    partie vocale passe devant, et le jeu installé attend son tour.
 8. **Le menu sur le côté** (`gameOverlay.ts` ; `gamemenu/` dans la DA principale, `OverlayPanel.tsx` dans les DA de

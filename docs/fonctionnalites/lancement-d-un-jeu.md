@@ -4,7 +4,8 @@
 trouver la fenêtre du jeu, vrai .exe, sauter le launcher, REDlauncher, anti-triche, BattlEye, EasyAntiCheat,
 fin de partie, retour au hub, fermeture forcée, bouclier, installateur, .NET, Larian, LariLauncher, deviner le jeu,
 annuler un lancement, garde d'après annulation, jeu qui plante au démarrage, jeu qui ne démarre pas, numéro de
-programme repris, pid réutilisé, Retour à Gamer Room figé, programme resté en arrière-plan, animation de lancement
+programme repris, pid réutilisé, Retour à Gamer Room figé, programme resté en arrière-plan, animation de lancement,
+premier lancement, jeu déjà joué sur ce PC, GameConfigStore, Baldur's Gate 3, SDL
 
 **Fichiers :**
 [gameLauncher.ts](../../src/main/gameLauncher.ts) ·
@@ -12,6 +13,9 @@ programme repris, pid réutilisé, Retour à Gamer Room figé, programme resté 
 [launch.ts](../../src/shared/launch.ts) ·
 [launchLearning.ts](../../src/main/launchLearning.ts) ·
 [steamLauncherSkip.ts](../../src/main/steamLauncherSkip.ts) ·
+[windowsGames.ts](../../src/main/pcGames/windowsGames.ts) ·
+[antiCheatFiles.ts](../../src/main/pcGames/antiCheatFiles.ts) ·
+[gameEnvironment.ts](../../src/main/gameEnvironment.ts) ·
 [knownLaunchers.ts](../../src/main/knownLaunchers.ts) ·
 [battleNetLaunch.ts](../../src/main/pcGames/battleNetLaunch.ts) ·
 [riotLaunch.ts](../../src/main/pcGames/riotLaunch.ts) ·
@@ -86,7 +90,9 @@ Du plus sûr au moins sûr ([`findWindows`](../../src/main/gameLauncher.ts)) :
 1. elle appartient au **vrai `.exe`** du jeu (`realExePath`), connu à l'ajout ou appris au premier lancement ;
 2. jeu de magasin : elle appartient à un programme **du dossier du jeu**, qui n'est pas un launcher ;
 3. sinon : la plus grande fenêtre du programme lancé ou de ses enfants ;
-4. dernier recours : une **nouvelle** fenêtre au premier plan.
+4. dernier recours : une **nouvelle** fenêtre au premier plan. Jamais si celle du jeu est seulement **réduite** : le joueur est
+   allé dans un autre programme, et Gamer Room prenait la fenêtre de **ce** programme pour le jeu (il l'étirait sur tout
+   l'écran).
 
 Ensuite, on attend que la même fenêtre reste en plein écran 5 s : certains jeux affichent d'abord un petit
 écran d'accueil, ou remettent leur bordure juste après le démarrage.
@@ -105,10 +111,20 @@ Gamer Room peut lancer **directement** le vrai jeu :
   son dossier ([steamLauncherSkip.ts](../../src/main/steamLauncherSkip.ts)). **Seulement si Steam est déjà ouvert**
   (sinon : pas de temps de jeu, pas de succès, et beaucoup de jeux Steam refusent de démarrer).
 
-**On ne devine le vrai jeu que si on en est sûr** (`findSureMainExe`, [mainExe.ts](../../src/main/pcGames/mainExe.ts)) :
-un seul `.exe` possible, aucun autre du même nom dans le dossier. Sinon, premier lancement **par le launcher** (montré
-dans le [panneau](./panneau-des-fenetres.md)), et Gamer Room **apprend** le vrai jeu en voyant sa fenêtre : les fois
-suivantes, il le lance directement.
+Comment trouver le vrai jeu ? Dans l'ordre :
+
+1. **Windows l'a déjà vu tourner** ([windowsGames.ts](../../src/main/pcGames/windowsGames.ts)). Pour sa Game Bar, Windows garde
+   le `.exe` de chaque jeu joué sur ce PC, et l'heure de sa dernière partie. Un jeu déjà joué, même jamais depuis Gamer Room,
+   part donc directement **dès la première fois**. Plusieurs `.exe` (Baldur's Gate 3 en a deux, au choix dans son launcher) ? Le
+   plus récent, celui dont le joueur se sert ([décision 0072](../decisions/0072-vrai-jeu-deja-vu-par-windows.md)) ;
+2. **on en est sûr** (`findSureMainExe`, [mainExe.ts](../../src/main/pcGames/mainExe.ts)) : un seul `.exe` possible, aucun autre
+   du même nom dans le dossier ;
+3. sinon, premier lancement **par le launcher** (montré dans le [panneau](./panneau-des-fenetres.md)), et Gamer Room
+   **apprend** le vrai jeu en voyant sa fenêtre : les fois suivantes, il le lance directement.
+
+**Jamais dès la première fois si le jeu a un anti-triche** : c'est parfois le launcher qui démarre la protection. Gamer Room la
+cherche dans le dossier du jeu ([antiCheatFiles.ts](../../src/main/pcGames/antiCheatFiles.ts)), à ce qu'elle est
+(« EasyAntiCheat », « BattlEye », un pilote de Windows…), jamais avec une liste de jeux. Dans le doute, il passe par le launcher.
 
 ::: tip Pourquoi ne pas deviner ?
 Divinity: Original Sin 2 range dans son dossier l'installateur de .NET (`DotNetCore\…runtime….exe`) **et** deux
@@ -121,6 +137,14 @@ aussi forcer son choix dans « Modifier ».
 
 Un launcher est reconnu à son nom (liste de [knownLaunchers.ts](../../src/main/knownLaunchers.ts), ou « launch » dans
 le nom du `.exe`), ou au **titre de sa fenêtre** (« LariLauncher », dessinée par `SupportTool.exe` chez Larian).
+
+### Ce que Gamer Room dit au jeu en le démarrant
+
+Quand il démarre lui-même le `.exe`, Gamer Room lui passe trois petits réglages
+([gameEnvironment.ts](../../src/main/gameEnvironment.ts)) : « ne réduis pas ta fenêtre quand tu perds la main, et ne te mets pas
+au-dessus de tout ». Ce sont des réglages officiels de **SDL**, la bibliothèque qui tient la fenêtre de beaucoup de jeux. Un jeu
+qui ne s'en sert pas ne les regarde même pas. À quoi ça sert :
+[Les jeux qui tiennent l'écran](./bouton-xbox-ps-et-menu-en-jeu.md#les-jeux-qui-tiennent-l-ecran-a-eux-tout-seuls-gamescreen-ts).
 
 ### Les launchers qui ne lancent pas le jeu tout seuls
 
@@ -176,10 +200,14 @@ Deux parades :
 2. La **garde d'après annulation** : pendant 60 secondes après « Annuler », Gamer Room continue de surveiller. Tout
    programme **du jeu** qui démarre quand même (son vrai `.exe`, un programme de son dossier, un enfant du programme
    lancé) est fermé aussitôt, avant d'avoir pu ouvrir sa fenêtre. Si le magasin est en train de **mettre le jeu à
-   jour**, la garde attend la fin (30 minutes au plus) : c'est après la mise à jour qu'il démarrerait le jeu.
+   jour**, la garde attend la fin, **même des heures** : c'est après la mise à jour qu'il démarrerait le jeu. (Elle s'arrêtait
+   au bout de 30 minutes, et une longue mise à jour finissait par lancer le jeu toute seule.) Passée la première minute, elle
+   ne regarde plus que deux fois par seconde, et ne tient plus le hub devant.
 
-La garde ne ferme **jamais** Steam, Epic, un autre magasin, ni un programme qui tournait avant le lancement. Elle
-s'arrête dès que le joueur relance un jeu (sinon elle fermerait celui qu'il vient de demander).
+La garde ne ferme **jamais** Steam, Epic, un autre magasin, ni un programme qui tournait avant le lancement. Il y en a **une par
+jeu**. Le joueur relance ce jeu ? Elle s'arrête (sinon elle fermerait celui qu'il vient de demander). Il en lance un **autre** ?
+Celle d'un jeu qui se met encore à jour reste, « de côté » : elle ne surveille plus que les programmes du premier
+(`makeWayForLaunch`).
 
 « Annuler » dans une [question du magasin](./lancement-bloque.md) annule aussi le lancement, et une question restée ouverte
 est refermée avec lui.

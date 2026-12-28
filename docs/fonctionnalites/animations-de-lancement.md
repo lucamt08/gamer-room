@@ -163,6 +163,18 @@ les liste).
 | `close`, puis `home` | Rideau, puis hub | « Quitter » → l'étagère |
 | `wake` | Hub | Le jeu a disparu tout seul : le hub sort du noir |
 
+**`cover` et `reopen` se jouent sur la photo du jeu**, pas sur le vrai jeu : il est figé dessous
+([pourquoi](./bouton-xbox-ps-et-menu-en-jeu.md#le-principe-le-jeu-se-fige-sa-photo-prend-sa-place)). L'animation a toute la carte
+graphique pour elle, et rien de ce que fait le jeu ne peut la gêner. Le rideau reçoit donc quelques ordres de plus que « joue
+cette scène » ([film.ts](../../src/shared/film.ts)) :
+
+| Ordre | Ce que fait le rideau |
+| --- | --- |
+| `photo` | Lit la photo d'avance, pendant que le hub joue son départ : elle est prête à l'arrivée |
+| `pose`, `empty` | Se montrent avec elle au fond (`photo`), si le jeu est figé |
+| `reveal` | Le jeu est revenu dessous : la photo s'efface sur lui (0,18 s) |
+| `black` | Devient noir : d'un coup derrière le jeu, en douceur (`slowly`, 0,26 s) s'il doit s'écarter devant nos yeux |
+
 **Changer d'avis** : un nombre repart de sa valeur **et de sa vitesse** du moment, jamais d'un arrêt net. Ce dont la
 nouvelle scène ne parle pas (un logo pas encore revenu…) rentre à sa place tout seul
 ([play.ts](../../src/renderer/src/film/play.ts)).
@@ -232,9 +244,10 @@ L'originale (`settings.ts`).
 - Pas de transition CSS sur ce que `film/` déplace : elle ne suit pas son horloge, et traîne derrière.
 :::
 
-- **Une fenêtre transparente apparaît en fondu** (un quart de seconde), même invisible et même animations de Windows
-  coupées. Compter sur elle trop tôt montrait le bureau. Le rideau est donc affiché **en avance**, invisible, dès le clic
-  sur « Jouer » (`prepare`, `APPEAR_MS`).
+- **Une fenêtre qui vient d'apparaître n'est pas tout de suite à l'écran.** Compter sur elle trop tôt montrait le bureau. Le
+  rideau est donc affiché **en avance**, invisible, dès le clic sur « Jouer » (`prepare`, `APPEAR_MS`). C'était pire avant :
+  Chromium faisait apparaître toute fenêtre transparente en fondu, un quart de seconde, même animations de Windows coupées. C'est
+  coupé pour toute l'appli (`wm-window-animations-disabled`, `main/index.ts`).
 - **Écran réglé à 125, 150 ou 175 %** dans Windows : une place arrondie de travers décale tout d'un pixel à l'échange. Les
   places sont posées sur les pixels de l'écran, et le rideau prend exactement la place du hub (`curtainTools.fit`).
 - **Hub dans une fenêtre** (pas en plein écran) : le rideau montre la même image en plus grand, et le passage se fait par un

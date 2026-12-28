@@ -90,7 +90,7 @@ La **recherche** (en haut, ou `Ctrl + K`) trouve une page avec un mot incomplet,
 
 ### Installations et temps de jeu
 - [Installer un jeu et suivre les téléchargements](./fonctionnalites/installations.md) : la carte « Installer », où en est le
-  téléchargement, « Installé, prêt à jouer ».
+  téléchargement, « Installé, prêt à jouer », et les mises à jour proposées avant de jouer.
 - [Temps de jeu (et mode arrière-plan)](./fonctionnalites/temps-de-jeu.md)
 
 ### Coulisses

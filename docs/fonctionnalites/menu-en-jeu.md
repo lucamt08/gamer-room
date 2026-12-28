@@ -13,7 +13,8 @@ téléchargements, retour au hub, quitter, rester appuyé, ressort, gameMenu, ga
 **la coquille** : [GameMenu.tsx](../../src/renderer/src/gamemenu/GameMenu.tsx) · [game-menu.css](../../src/renderer/src/gamemenu/game-menu.css) · [party.css](../../src/renderer/src/gamemenu/party.css) ·
 **commun aux deux menus** : [menuItems.ts](../../src/renderer/src/gamemenu/menuItems.ts) (nom, icône, couleur et geste de chaque chose) ·
 [icons.tsx](../../src/renderer/src/gamemenu/icons.tsx) · [parts.tsx](../../src/renderer/src/gamemenu/parts.tsx) · [time.ts](../../src/renderer/src/gamemenu/time.ts) · [motion.ts](../../src/renderer/src/gamemenu/motion.ts) (les mouvements) ·
-[softPhoto.ts](../../src/renderer/src/gamemenu/softPhoto.ts) (la photo floue du jeu) ·
+[GameShot.tsx](../../src/renderer/src/gamemenu/GameShot.tsx) · [game-shot.css](../../src/renderer/src/gamemenu/game-shot.css) (la photo du jeu, derrière le menu) ·
+[softPhoto.ts](../../src/renderer/src/gamemenu/softPhoto.ts) (la même, toute floue) ·
 **les données** : [menuData.tsx](../../src/renderer/src/gamemenu/data/menuData.tsx) · [useMusic.ts](../../src/renderer/src/gamemenu/data/useMusic.ts) · [useSound.ts](../../src/renderer/src/gamemenu/data/useSound.ts) ·
 [useClip.ts](../../src/renderer/src/gamemenu/data/useClip.ts) · [useGameThings.ts](../../src/renderer/src/gamemenu/data/useGameThings.ts) ·
 **Le volet** : [Volet.tsx](../../src/renderer/src/gamemenu/volet/Volet.tsx) · [placement.ts](../../src/renderer/src/gamemenu/volet/placement.ts) · [Card.tsx](../../src/renderer/src/gamemenu/volet/Card.tsx) ·
@@ -105,7 +106,7 @@ gauche / droite changent sa taille. À la souris, on la glisse, dans la liste ou
 
 ```mermaid
 flowchart LR
-  A["Appui long"] --> B["main/gameOverlay.ts<br/>photo du jeu, jeu figé"]
+  A["Appui long"] --> B["main/gameOverlay.ts<br/>jeu figé, puis sa photo"]
   B -->|"overlay:opened<br/>(jeu, photo, menu choisi, sa liste)"| C["GameMenu.tsx<br/>la coquille"]
   D["data/<br/>musique, son, amis, succès…"] --> C
   C --> E["volet/ ou trait/"]
@@ -145,12 +146,13 @@ Le menu lui-même, ses lignes, ses pages et le trait bougent par [motion.ts](../
 
 Toutes les tailles sont en `cqh` (1 % de la hauteur de l'écran) : le menu est le même en 1080p et en 4K.
 
-### Le « verre » du volet
+### Le verre du volet
 
 Le volet a l'air d'être en verre dépoli, mais il n'utilise pas `backdrop-filter` : il glisse, et flouter tout ce qui
-passe derrière lui à chaque image coûterait cher pendant qu'un jeu occupe la carte graphique. À la place, la photo du jeu
-est floutée **une seule fois**, avant l'ouverture ([softPhoto.ts](../../src/renderer/src/gamemenu/softPhoto.ts)), et
-posée immobile derrière le volet qui glisse. L'effet est le même.
+passe derrière lui à chaque image coûterait cher pendant qu'un jeu occupe la carte graphique. À la place, une **petite** photo
+du jeu (640 points de large, `OverlayInfo.small`) est floutée **une seule fois**, avant l'ouverture
+([softPhoto.ts](../../src/renderer/src/gamemenu/softPhoto.ts)), et posée immobile derrière le volet qui glisse. L'effet est
+le même. (La grande photo, nette, est derrière tout le menu : [GameShot.tsx](../../src/renderer/src/gamemenu/GameShot.tsx).)
 
 ### Ajouter une chose au menu
 
@@ -174,7 +176,8 @@ posée immobile derrière le volet qui glisse. L'effet est le même.
 - **La note s'enregistre 0,9 s après le dernier cran** (ou à la fermeture du menu), pas à chaque demi-étoile : sinon, le
   journal du carnet aurait dix lignes pour une seule note.
 - **La toute première ouverture** après l'installation peut perdre un quart de seconde (la carte graphique prépare ses
-  dessins). Les suivantes non, même après avoir redémarré Gamer Room.
+  dessins). Les suivantes non, même après avoir redémarré Gamer Room. Et dans une partie, la première est un peu plus
+  longue que les autres (0,26 s au lieu de 0,13 s), même si sa fenêtre est créée d'avance.
 - **Certaines choses n'y sont pas, exprès** : seulement ce que Gamer Room sait vraiment faire. La maquette montrait aussi
   une photo de l'écran, un pense-bête, un minuteur et la batterie de la manette.
 

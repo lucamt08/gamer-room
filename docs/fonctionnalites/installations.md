@@ -3,7 +3,8 @@
 **Mots-clés :** installer, carte Installer, miroir, choisir le disque, disque C, disque D, changer de dossier, Autre dossier…,
 raccourci sur le bureau, non installé, téléchargement, download, pourcentage, barre de progression, Installation… %,
 temps qui reste, en pause, en attente, Préparation…, Finalisation…, notification, Installé prêt à jouer, désinstallé, mise à
-jour, steam://install, appmanifest, queue.json, product.db, Riot, Battle.net, Epic, taille du jeu, Go
+jour, Mise à jour à faire, Mettre à jour et jouer, Jouer sans mettre à jour, Mettre en pause, Reprendre, À jour prêt à jouer,
+steam://install, appmanifest, queue.json, product.db, Riot, Battle.net, Epic, taille du jeu, Go
 
 **Fichiers :**
 [install.ts](../../src/shared/install.ts) ·
@@ -44,7 +45,11 @@ jour, steam://install, appmanifest, queue.json, product.db, Riot, Battle.net, Ep
 [storeProcess.ts](../../src/main/downloads/storeProcess.ts) ·
 [downloadMeter.ts](../../src/main/downloads/downloadMeter.ts) ·
 [openStoreDownloads.ts](../../src/main/downloads/openStoreDownloads.ts) ·
+[steamButton.ts](../../src/main/downloads/steamButton.ts) ·
 [installedNotice.ts](../../src/main/downloads/installedNotice.ts) ·
+[UpdateCard.tsx](../../src/renderer/src/downloads/UpdateCard.tsx) ·
+[updateCard.css](../../src/renderer/src/downloads/updateCard.css) ·
+[useUpdateCard.ts](../../src/renderer/src/downloads/useUpdateCard.ts) ·
 [useDownloads.ts](../../src/renderer/src/downloads/useDownloads.ts) ·
 [downloadTexts.ts](../../src/renderer/src/downloads/downloadTexts.ts) ·
 [HubNotices.tsx](../../src/renderer/src/downloads/HubNotices.tsx) ·
@@ -88,13 +93,33 @@ comme à la souris.
 | Le menu sous le carrousel | La ligne « Ce PC » ([Étages du hub](./etages-du-hub.md)) |
 | Le [menu en jeu](./menu-en-jeu.md) | « Téléchargements », à ajouter avec « Personnaliser » |
 
-Un clic sur « Installation 42 % » ouvre la fenêtre du magasin dans le [panneau](./panneau-des-fenetres.md) (chez Steam,
-directement ses téléchargements), pour mettre en pause ou arrêter : Gamer Room ne le fait pas lui-même.
+Un clic sur « Installation 42 % » : pour un jeu **Steam**, une petite carte de Gamer Room, avec « Mettre en pause » (ou
+« Reprendre »). Pour les autres magasins, leur fenêtre s'ouvre dans le [panneau](./panneau-des-fenetres.md) : Gamer Room ne sait
+pas les commander.
 
 **À la fin.** Une petite notification, « Installé, prêt à jouer », glisse en haut à droite. Dans le hub, ou par-dessus le
 jeu si on joue à autre chose. Un clic mène au jeu.
 
 Un jeu désinstallé dans son launcher repasse en « Non installé », et **ses heures de jeu restent affichées**.
+
+### Les mises à jour
+
+Une mise à jour attend un jeu ? C'est écrit **avant** de le lancer, sous son nom : « Mise à jour à faire (1,2 Go) ». « Jouer »
+ouvre alors une carte, qui la **propose** :
+
+| Où elle en est | Les choix |
+| --- | --- |
+| À faire | « Mettre à jour et jouer » · « Mettre à jour » (en restant dans le hub), ou « Jouer sans mettre à jour » si c'est possible · « Plus tard » |
+| En route | « Jouer dès que c'est prêt » · « Jouer sans attendre » si c'est possible · « Mettre en pause » |
+| En pause, déjà commencée | « Reprendre et jouer » · « Reprendre », ou « Jouer sans mettre à jour » si c'est possible |
+| Finie | « Jouer » |
+
+« Voir la fenêtre de Steam » est toujours là aussi.
+
+- **Pendant qu'elle se fait**, sur l'écran de chargement : « Steam met le jeu à jour… 42 % ». **B** ramène au hub, et **elle
+  continue** (« Hades : la mise à jour continue »).
+- **À la fin**, la notification « À jour, prêt à jouer ». Seulement si le joueur l'a demandée : Steam en fait beaucoup tout seul,
+  ce serait du bruit.
 
 ## Comment ça marche
 
@@ -247,6 +272,35 @@ Un temps qui change à chaque seconde (« 12 min », « 14 min », « 11 min »)
 moyenne sur 30 s, l'**heure de fin** est lissée, et le temps affiché est arrondi. Rien n'est affiché pendant les 8
 premières secondes, ni quand plus rien n'arrive.
 
+### Une mise à jour qui attend n'est pas un téléchargement
+
+Steam garde souvent une dizaine de jeux « à mettre à jour, 0 % » pour plus tard. Montrés avec les téléchargements, ils
+rempliraient le hub de jauges vides. Chaque téléchargement porte donc deux indications
+([types](../../src/shared/downloads.ts)) :
+
+- `quiet` : elle attend, et le joueur n'a rien demandé. Elle est dite **sous son jeu** (et dans « Mises à jour » de la ligne
+  « Ce PC »), jamais dans les listes de téléchargements ni dans le bandeau ;
+- `playable` : on peut jouer tout de suite, tel quel. Vrai pour un jeu Steam que Gamer Room lance **directement** par son
+  `.exe` ; pour les autres, c'est Steam qui le lance, et il fait toujours la mise à jour d'abord.
+
+### Mettre en route, mettre en pause ([steamButton.ts](../../src/main/downloads/steamButton.ts))
+
+Steam a un lien pour installer un jeu, aucun pour le mettre à jour ou en pause. **Seul le gros bouton de la page du jeu** le fait.
+Gamer Room appuie donc dessus à la place du joueur :
+
+1. il ouvre la page du jeu dans Steam, **derrière** Gamer Room ;
+2. il y cherche le bouton (« Mettre à jour », « Mettre en pause »…, dans toutes les langues de Steam,
+   [storeWords.ts](../../src/main/installCard/storeWords.ts)), et n'appuie que si le **nom du jeu** est écrit sur la même ligne :
+   jamais sur la page d'un autre ;
+3. il vérifie dans le **journal de Steam** que c'est fait, puis range la fenêtre comme il l'a trouvée.
+
+La carte attend pendant ce temps (« Demandé à Steam… »). Steam ne répond pas en 10 secondes (45 s'il faut d'abord le démarrer) ?
+Sa **vraie page** s'ouvre dans le panneau, et c'est le joueur qui appuie.
+
+« Mettre à jour et jouer » ([gameLauncher.ts](../../src/main/gameLauncher.ts), `updateBySteam`) : un jeu lancé par Steam est
+simplement lancé, Steam finit la mise à jour d'abord. Un jeu lancé directement par son `.exe` démarrerait tel quel : Gamer Room
+attend donc que Steam ait fini. Pourquoi ce choix : [décision 0071](../decisions/0071-mise-a-jour-proposee-avant-de-jouer.md).
+
 ### La notification ([installedNotice.ts](../../src/main/downloads/installedNotice.ts))
 
 Elle se montre là où regarde le joueur : dans le hub s'il est devant, sinon par-dessus le jeu, sans jamais lui prendre la
@@ -278,6 +332,9 @@ chaque seconde : [storeProcess.ts](../../src/main/downloads/storeProcess.ts) la 
 - **Le programme d'un jeu Riot arrive bien avant la fin** : le jeu n'est pas « installé » tant que Riot le télécharge.
 - **Steam note « dernière partie : maintenant » en installant un jeu** : il disait « Joué aujourd'hui » à peine
   installé (voir [Temps de jeu](./temps-de-jeu.md)).
+- **Steam réécrit ses fichiers sans arrêt pendant un téléchargement.** Lu pile à ce moment-là, un fichier est vide : le jeu
+  passait pour « pas installé », ou sa mise à jour pour finie. Sa dernière bonne lecture compte donc encore 1,5 s
+  (`REWRITE_MS`, [steamLibrary.ts](../../src/main/steamLibrary.ts)).
 - **Riot compte de 0 à 1, ou de 0 à 100 ?** Son journal ne le dit pas. Tant qu'on ne sait pas : pas de pourcentage.
 - **Un A pressé trop vite ne valide rien** : 450 ms après l'arrivée de la carte, puis des choix (`GRACE_MS`). Il visait
   autre chose.
@@ -288,23 +345,25 @@ chaque seconde : [storeProcess.ts](../../src/main/downloads/storeProcess.ts) la 
   comparer.
 - **Un magasin change sa boîte ?** La carte se retire toute seule (deux fois de suite : plus de carte pour ce magasin
   jusqu'au redémarrage), et le Terminal le dit. Les règles sont à corriger dans `src/main/installCard/`.
-- Une **mise à jour** d'un jeu installé est suivie aussi : l'écran de chargement montre son % si on lance le jeu pendant
-  ce temps (voir [Quand le lancement attend le joueur](./lancement-bloque.md)).
+- **Retour au hub pendant une mise à jour** : Steam a déjà reçu l'ordre de lancer le jeu, et le ferait tout seul à la fin. La
+  [garde d'après annulation](./lancement-d-un-jeu.md#annuler-un-lancement-annule-veut-dire-annule-cancelguard-ts) l'en empêche,
+  même des heures plus tard.
 - Steam ne télécharge **qu'un jeu à la fois** : seul celui dont il s'occupe profite de l'estimation en direct.
 
 ### Ce qui a été essayé en vrai
 
 Isaac a essayé la carte avec les vrais Steam, Epic, Riot et Battle.net (décembre 2026) : la boîte lue, les choix, les
 cases, l'annulation, et de vrais téléchargements par Steam et par Epic. **Seulement sur de faux magasins** : un choix
-refusé, un contrat ou une clé demandés après « Installer », et le pourcentage pendant un téléchargement de Riot ou de
-Battle.net.
+refusé, un contrat ou une clé demandés après « Installer », le pourcentage pendant un téléchargement de Riot ou de
+Battle.net, et la carte « Mise à jour » avec le bouton de Steam (mettre à jour, mettre en pause).
 
 Pour essayer sans rien installer : la variable `GAMER_ROOM_SANS_INSTALLER=1`, avec le profil de test. « Installer »
 appuie alors sur « Annuler » dans la boîte du magasin ([Le robot testeur](../robot-testeur.md)).
 
 ## Pour aller plus loin
 
-- Les décisions : [0070 · La carte, miroir du magasin](../decisions/0070-carte-installer-miroir-du-magasin.md) ·
+- Les décisions : [0071 · Une mise à jour est proposée](../decisions/0071-mise-a-jour-proposee-avant-de-jouer.md) ·
+  [0070 · La carte, miroir du magasin](../decisions/0070-carte-installer-miroir-du-magasin.md) ·
   [0054 · Une seule fenêtre, la bonne](../decisions/0054-une-seule-fenetre-pour-installer.md) ·
   [0008 · Lire les fichiers des launchers](../decisions/0008-lire-les-fichiers-des-launchers.md)
 - [Détection des jeux du PC](./detection-des-jeux-du-pc.md) : d'où viennent les jeux « non installés ».

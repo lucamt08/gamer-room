@@ -221,6 +221,9 @@ export default withMermaid(
             { text: '0068 · Le menu sous le carrousel', link: '/decisions/0068-menu-sous-le-carrousel-en-lignes' },
             { text: '0069 · Lecteur en jeu : petit d\'abord', link: '/decisions/0069-lecteur-en-jeu-petit-d-abord' },
             { text: '0070 · La carte « Installer »', link: '/decisions/0070-carte-installer-miroir-du-magasin' },
+            { text: '0071 · Mise à jour proposée', link: '/decisions/0071-mise-a-jour-proposee-avant-de-jouer' },
+            { text: '0072 · Le jeu déjà vu par Windows', link: '/decisions/0072-vrai-jeu-deja-vu-par-windows' },
+            { text: '0073 · Jeu figé dès l\'appui', link: '/decisions/0073-jeu-fige-des-l-appui' },
             { text: 'Modèle de fiche', link: '/decisions/modele' }
           ]
         },
