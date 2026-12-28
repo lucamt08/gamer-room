@@ -1,7 +1,8 @@
 // « LEVER DE RIDEAU ». La grande image du jeu est un rideau de théâtre : elle tombe quand on lance, et se lève sur le jeu,
 // avec tout ce qui est accroché à elle (la boîte, le logo, le trait).
-import { fromTop, infosIn, infosOut, nameWaits, SINK_MS, topIn, waitIn } from '../common'
+import { fromTop, infosIn, infosOut, nameWaits, SINK_MS, swapping, topIn, waitIn } from '../common'
 import { bez, FADE, lin, OUT, SETTLE } from '../engine'
+import { pre } from '../passage'
 import { hub, LINE, lineUnder, places } from '../places'
 import { infosAt, lineTo, type Score } from '../score'
 import type { StyleScenes } from './types'
@@ -64,6 +65,8 @@ export const drape: StyleScenes = {
     return end
   },
   cancel(s) {
+    // (annulé à peine parti : la boîte et le nom du jeu finissent de changer de place, dans le bon ordre)
+    if (swapping(s)) return pre(s)
     const { stage } = places()
     const b = stage.box
     const to = infosAt('stage')

@@ -219,6 +219,8 @@ la place qu'il laisse. Ils ne passent donc jamais l'un derrière l'autre
   temps d'arriver ou de s'effacer : personne ne leur passe dessus.
 - **« Jouer » choisi directement dans le hub** (un clic), sans s'arrêter à l'avant-lancement : la boîte et le nom du jeu
   changent de place aussi, et le nom la laisse s'éloigner 0,14 s (`nameWaits`, `common.ts`).
+- **Annulé à peine parti** (B juste après ce clic), avec Lever de rideau et Le titre : la boîte et le nom sont encore en train
+  de changer de place. Ils finissent ce trajet-là, dans le bon ordre, au lieu de rentrer tout droit (`swapping`, `common.ts`).
 
 Ce qui a été écarté : [décision 0074](../decisions/0074-places-du-carrousel.md).
 

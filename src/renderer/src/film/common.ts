@@ -17,11 +17,13 @@ export function infosOut(s: Score, at: number, keepLogo = false, keepShade = fal
   if (!keepShade) s.go('sh', 0, at, 150, lin)
   if (!keepLogo) s.go('la', 0, at + 10, 180, FADE)
 }
+/** L'avant-lancement vient seulement de commencer : la boîte et les infos sont encore en train de changer de place (passage.ts). */
+export const swapping = (s: Score): boolean => s.at('oth', 0) < 0.99
 /**
- * « Jouer » choisi directement dans le hub : la boîte et le nom du jeu sont encore en train d'échanger leurs places (passage.ts). Il
- * la laisse d'abord s'éloigner, sinon ils se croiseraient. Rend cette attente (ms).
+ * « Jouer » choisi directement dans le hub, ou très vite : le nom du jeu laisse d'abord la boîte s'éloigner, sinon ils se
+ * croiseraient. Rend cette attente (ms).
  */
-export const nameWaits = (s: Score): number => (s.at('oth', 0) < 0.99 ? 140 : 0)
+export const nameWaits = (s: Score): number => (swapping(s) ? 140 : 0)
 /** Ce que met un élément à venir à sa place (ms). */
 export const SLIDE_MS = 560
 /** Le début d'un fondu ne se voit pas encore (ms). */

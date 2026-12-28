@@ -45,7 +45,11 @@ sur son écran.
 ## Conséquences
 
 - ✅ La même règle partout, aussi quand le joueur change d'avis en route. Mesuré dans la maquette (cinq places, en 3D et à plat,
-  trois tailles d'écran, noms très longs) puis dans la vraie appli : la boîte et les infos ne se touchent jamais.
+  trois tailles d'écran, noms très longs) puis dans la vraie appli : la boîte et les infos ne se touchent jamais, à une
+  exception près.
+- ⚠️ L'exception, laissée exprès : avec Le trait et le carrousel au milieu, annuler dans le premier tiers de seconde après un
+  clic direct sur « Jouer ». La boîte passe encore un instant sur les infos. Lui faire finir le trajet, comme les deux autres
+  animations, était pire : elle est déjà partie vers le milieu de l'écran, à travers leur place.
 - ✅ Carrousel en bas à gauche, l'animation qu'Isaac aimait est restée la même.
 - ✅ La taille des jaquettes n'est plus écrite qu'à un seul endroit (`CARD_HEIGHT`), au lieu de deux qu'il fallait garder égaux.
 - ⚠️ Carrousel au milieu, le trajet dure un peu plus longtemps : jusqu'à 0,15 s de plus à l'aller, 0,1 s au retour.
