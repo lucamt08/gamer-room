@@ -1,24 +1,10 @@
 /* Les places du carrousel (Paramètres → Apparence, shared/carousel.ts), classes posées sur .app par App.tsx :
    cp-<place> (cp-center = au milieu, en grand : la place du début, rien ne change ici), cp-free pour les autres,
-   cs-3d / cs-flat pour le style. Les cartes elles-mêmes sont posées par shelf3d/carouselLayout.ts : les hauteurs
-   ci-dessous (39vh, 36vh…) sont les mêmes que là-bas (freeCardHeight), pour mettre les infos du jeu juste à côté.
-   Maquette qui a servi à choisir : maquettes/carrousel-fond. */
-
-.app {
-  /* hauteur de la carte du jeu choisi dans une place libre (3D / à plat, en bas / en haut) */
-  --free-card-h: 39vh;
-}
-.app.cs-flat {
-  --free-card-h: 36vh;
-}
-.app.cp-top-left,
-.app.cp-top-center {
-  --free-card-h: 31vh;
-}
-.app.cs-flat.cp-top-left,
-.app.cs-flat.cp-top-center {
-  --free-card-h: 27.8vh;
-}
+   cs-3d / cs-flat pour le style. Les cartes elles-mêmes sont posées par shelf3d/carouselLayout.ts. C'est aussi lui qui
+   calcule (`shareHeight`) les deux hauteurs dont les infos du jeu ont besoin, posées sur .app par Shelf.tsx :
+     --free-card-h  celle de la carte du jeu choisi ;
+     --logo-room    celle qui reste au logo du jeu (sur un petit écran, il rétrécit pour ne toucher ni la carte ni les onglets).
+   Maquettes qui ont servi à choisir : maquettes/carrousel-fond, puis maquettes/places-du-carrousel (les tailles). */
 
 /* ---------------------------------------------------------------------------------------------------------------
    Le carrousel : son dessin couvre tout l'écran (sous la barre du haut et les infos, qui restent devant)
@@ -66,7 +52,7 @@
 }
 /* En bas à gauche : au-dessus du carrousel */
 .app.cp-bottom-left .details {
-  bottom: calc(9vh + var(--free-card-h) + 4.5vh);
+  bottom: calc(9vh + var(--free-card-h, 36vh) + 4.5vh);
 }
 /* En haut : en bas à gauche de l'écran */
 .app.cp-top-left .details,
@@ -85,7 +71,7 @@
 .app.cp-free .details-logo {
   display: block;
   max-width: min(34vw, 620px);
-  max-height: 16vh;
+  max-height: min(16vh, var(--logo-room, 16vh));
   object-fit: contain;
   object-position: left bottom;
   margin-bottom: 1.2vh;
@@ -94,12 +80,7 @@
 }
 .app.cp-top-left .details-logo,
 .app.cp-top-center .details-logo {
-  max-height: 17vh;
-}
-/* En bas à gauche, les infos sont AU-DESSUS du carrousel : sur un petit écran, le logo rétrécit pour rester sous les
-   onglets (290px = barre du haut et onglets + magasin, temps de jeu et bouton Jouer, qui ne rétrécissent pas) */
-.app.cp-bottom-left .details-logo {
-  max-height: min(16vh, calc(100vh - 9vh - var(--free-card-h) - 4.5vh - 290px));
+  max-height: min(17vh, var(--logo-room, 17vh));
 }
 @keyframes details-logo-in {
   from {

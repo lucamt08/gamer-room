@@ -41,7 +41,7 @@ import type { Game } from '@shared/types'
 import { language } from '@shared/i18n'
 import { cubicBezier, EASE_IN_OUT, EASE_OUT, Tween } from './tween'
 import { LAUNCH_COVER_WIDTH, LAUNCH_OFFSET, STAGE_LIFT, STAGE_OFFSET, STAGE_SCALE } from '../launchLayout'
-import { centerFlatPose, freePose, isFreePlace, TODAY_PLACEMENT, type CardPose, type Placement } from './carouselLayout'
+import { centerFlatPose, freePose, HALF_DEPTH, isFreePlace, PERSPECTIVE, TODAY_PLACEMENT, type CardPose, type Placement } from './carouselLayout'
 import { layoutPlace, type Box } from './pile'
 import { lavaClockRunning, lavaLink } from '../lava/lavaLink'
 import { CardAuras, setAuraColor, type CardAura } from './cardAura'
@@ -60,8 +60,6 @@ import {
   type Rgb
 } from './textures'
 
-/** Distance de la « caméra » (comme `perspective: 1300px` en CSS). */
-const PERSPECTIVE = 1300
 /** Agrandissement de la boîte du centre (comme --focus-scale dans styles.css). */
 export const FOCUS_SCALE = 1.36
 /** Agrandissement de la carte du jeu dans l'avant-lancement (carrousel du milieu). */
@@ -435,11 +433,13 @@ export class ShelfScene {
   private floorY = 0
   /**
    * Style et place du carrousel (Paramètres → Apparence, voir carouselLayout.ts). Au milieu, en grand, en 3D : le
-   * carrousel du début. Les autres places : canvas plein écran (`free`), haut de la place libre à `freeTopInset` px.
+   * carrousel du début. Les autres places : canvas plein écran (`free`), haut de la place libre à `freeTopInset` px,
+   * carte du jeu choisi haute de `freeCard` px.
    */
   private placement: Placement = TODAY_PLACEMENT
   private free = false
   private freeTopInset = 0
+  private freeCard = 0
   private frontGeometry = new PlaneGeometry(1, 1)
   private shadowGeometry = new PlaneGeometry(1, 1)
   private shadowTexture: Texture | null = null
@@ -747,11 +747,13 @@ export class ShelfScene {
 
   /**
    * Style (3D / à plat) et place du carrousel. `topInset` : bas de la barre du haut et des onglets (px, depuis le haut
-   * de la fenêtre), pour les places du haut. Le canvas plein écran des places libres est réglé par Shelf.tsx (setSize).
+   * de la fenêtre), pour les places du haut. `card` : hauteur de la carte du jeu choisi (px, places libres). Le canvas plein
+   * écran des places libres est réglé par Shelf.tsx (setSize).
    */
-  setPlacement(placement: Placement, topInset: number): void {
+  setPlacement(placement: Placement, topInset: number, card: number): void {
     this.placement = placement
     this.freeTopInset = topInset
+    this.freeCard = card
     if (placement.style === 'flat') this.stopTilt(performance.now()) // (passée à plat pendant qu'elle s'inclinait)
     this.wake(400)
   }
@@ -775,6 +777,7 @@ export class ShelfScene {
       width: this.width,
       height: this.height,
       top: this.freeTopInset,
+      card: this.freeCard,
       vx: this.width / 2,
       vy: this.height / 2,
       floorY: this.floorY,
@@ -873,7 +876,7 @@ export class ShelfScene {
     this.topRoom = topRoom
     this.boxW = boxWidth
     this.boxH = boxWidth * 1.5
-    this.boxD = boxWidth * 0.14
+    this.boxD = boxWidth * HALF_DEPTH
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
     this.renderer.setSize(this.width, this.height, false)
 

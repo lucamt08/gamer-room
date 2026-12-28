@@ -21,7 +21,7 @@ import {
   WHEEL_FLICK_SPEED
 } from '../input/useMomentum'
 import { FOCUS_SCALE, ShelfScene } from '../shelf3d/ShelfScene'
-import { isFreePlace, TODAY_PLACEMENT, type Placement } from '../shelf3d/carouselLayout'
+import { isFreePlace, shareHeight, TODAY_PLACEMENT, type Placement } from '../shelf3d/carouselLayout'
 import { foldToPile } from '../shelf3d/pile'
 import { registerStageRect } from '../shelf3d/stageRect'
 import { handoffShelf } from '../shelf3d/handoffMeasure'
@@ -163,6 +163,20 @@ const Shelf = forwardRef<HTMLDivElement, Props>(function Shelf(
     if (shelf && canvas.current && card) foldToPile(shelf, canvas.current, card)
   }
 
+  /**
+   * Bas des onglets, et hauteur de la carte du jeu choisi (places libres). La page l'apprend aussi : les infos du jeu se posent à
+   * côté de la carte, et leur logo prend la hauteur qui reste (carouselPlaces.css).
+   */
+  const layOut = (): { inset: number; card: number } => {
+    const [area, where, inset] = [stage.current, placementRef.current, topInset()]
+    if (!area || !isFreePlace(where)) return { inset, card: 0 }
+    const { card, logo } = shareHeight(where, { width: area.clientWidth, height: Math.max(1, area.clientHeight), top: inset })
+    const page = area.closest<HTMLElement>('.app')
+    page?.style.setProperty('--free-card-h', `${card.toFixed(2)}px`)
+    page?.style.setProperty('--logo-room', `${logo.toFixed(2)}px`)
+    return { inset, card }
+  }
+
   // Création de la scène 3D, et mise à la bonne taille quand la fenêtre change
   useEffect(() => {
     if (empty || !canvas.current || !stage.current || !probe.current) return
@@ -189,8 +203,8 @@ const Shelf = forwardRef<HTMLDivElement, Props>(function Shelf(
       const boxWidth = probe.current?.offsetWidth ?? 200
       const boxHeight = boxWidth * 1.5
       const stageHeight = boxHeight * FOCUS_SCALE + 24 // (comme --stage-height dans styles.css)
-      const inset = topInset()
-      shelf.setPlacement(placementRef.current, inset)
+      const { inset, card } = layOut()
+      shelf.setPlacement(placementRef.current, inset, card)
       if (isFreePlace(placementRef.current)) {
         // Autre place que celle du début : le canvas couvre tout l'écran (la zone des cartes aussi, carouselPlaces.css),
         // et les cartes sont posées par carouselLayout.ts. Le mur de jaquettes commence sous les onglets.
@@ -256,10 +270,13 @@ const Shelf = forwardRef<HTMLDivElement, Props>(function Shelf(
     }
   }, [empty])
 
-  // Autre style ou autre place (Paramètres → Apparence) : la scène se remet à la bonne taille et pose ses cartes
-  useEffect(() => {
-    resizeRef.current()
-  }, [placement.style, placement.place, whole])
+  // Autre style ou autre place (Paramètres → Apparence) : la scène se remet à la bonne taille et pose ses cartes. (Avant que l'écran
+  // se redessine : les infos et les cartes changent de place à la même image. À l'ouverture, la scène n'est pas encore là : les
+  // infos, elles, sont déjà à leur place.)
+  useLayoutEffect(() => {
+    if (scene.current) resizeRef.current()
+    else layOut()
+  }, [placement.style, placement.place, whole, empty])
 
   // Hub au premier plan ? Sinon (derrière un jeu pendant la partie, autre fenêtre devant), la scène arrête
   // de se dessiner : elle ne prend plus rien à la carte graphique (voir ShelfScene.setActive)
