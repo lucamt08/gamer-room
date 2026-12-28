@@ -54,7 +54,8 @@ export const IPC = {
   getInstallProgress: 'steam:get-install-progress', // renderer → main : où en sont les téléchargements (à l'ouverture)
   downloads: 'downloads:changed', // main → renderer : les téléchargements en cours, tous magasins (shared/downloads.ts)
   getDownloads: 'downloads:get', // renderer → main : les mêmes, demandés à l'ouverture
-  gameInstalled: 'downloads:installed', // main → renderer : ce jeu vient de finir de s'installer (petite notification)
+  controlDownload: 'downloads:control', // renderer → main : le mettre en route, ou en pause
+  gameReady: 'downloads:ready', // main → renderer : ce jeu vient de finir de s'installer, ou de se mettre à jour (petite notification)
   gameInfo: 'game:info', // fiche du jeu (Steam ou Wikipédia) + succès Steam (panneau de détails)
   gameArt: 'game:art', // grande image de fond + logo du jeu (accueil, voir gameArt.ts)
   animatedHero: 'game:animated-hero', // images animées possibles du jeu (fond du hub, SteamGridDB, voir animatedHero.ts)
@@ -115,6 +116,7 @@ export const IPC = {
 
   // Menu en jeu (appui long sur le bouton Guide / PS)
   overlayOpened: 'overlay:opened', // main → menu (le menu vient de s'ouvrir, avec les infos du jeu)
+  overlayEnter: 'overlay:enter', // main → menu (il ne montrait que la photo du jeu, voir OverlayInfo.waits : il peut entrer)
   overlayClosing: 'overlay:closing', // main → menu (il se ferme : 'panel' = le panneau sort, 'photo' = la photo du jeu s'efface, 'hidden' = plus rien à l'écran)
   overlayAction: 'overlay:action',
   overlayOpenParty: 'overlay:open-party', // hub → main : ouvrir ce menu directement sur la partie vocale

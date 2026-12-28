@@ -6,10 +6,10 @@
 // À côté de lui, « Personnaliser » (customize/Customize.tsx) : ce qu'on met dedans, et lequel des deux on veut.
 // Les autres DA gardent leur panneau à droite (components/OverlayPanel.tsx).
 //
-// L'ouverture, dans l'ordre : le main nous envoie la photo du jeu ; on la prépare (elle et son double tout flou) ; on
-// dessine ; on le dit au main (usePaintAck), qui rend la fenêtre visible ; alors SEULEMENT le menu entre. La fermeture :
-// 'panel' = le menu sort ; 'photo' = la photo s'efface sur le vrai jeu, reparti dessous ; 'hidden' = plus rien à
-// l'écran, on arrête d'écouter la musique et le reste.
+// L'ouverture, dans l'ordre : le main nous envoie la photo du jeu arrêté, et la même en tout petit ; on pose l'une (GameShot.tsx), on
+// fait de l'autre le verre du menu ; on dessine ; on le dit au main (usePaintAck), qui rend la fenêtre visible et prépare ce qu'il y a
+// dessous ; alors SEULEMENT le menu entre. La fermeture : 'panel' = le menu sort ; 'photo' = la photo s'efface sur le vrai jeu,
+// reparti dessous ; 'hidden' = plus rien à l'écran, on arrête d'écouter la musique et le reste.
 import { useEffect, useRef, useState, type MutableRefObject, type ReactElement } from 'react'
 import type { Game, OverlayClosingStep, OverlayInfo } from '@shared/types'
 import { DEFAULT_SCROLL_SETTINGS } from '@shared/scroll'
@@ -19,10 +19,12 @@ import type { NavAction } from '../input/actions'
 import { useGamepad } from '../input/useGamepad'
 import { useKeyboard } from '../input/useKeyboard'
 import { closeVirtualKeyboard, keyboardTarget } from '../input/virtualKeyboard'
+import { readShot } from '../readShot'
 import { usePaintAck } from '../usePaintAck'
 import Customize from './customize/Customize'
 import { useDragging } from './customize/useDragging'
 import { isUseful, MenuDataProvider, useMenuData } from './data/menuData'
+import GameShot from './GameShot'
 import { softPhoto } from './softPhoto'
 import Trait from './trait/Trait'
 import Volet from './volet/Volet'
@@ -68,6 +70,8 @@ interface Opened {
   info: OverlayInfo
   /** La photo du jeu, toute floue (le « verre » du volet). */
   soft: string | null
+  /** Sa photo (null : par-dessus le hub, ou elle n'a pas pu être lue). */
+  shot: HTMLImageElement | null
   /** Numéro de l'ouverture : le menu repart de zéro à chaque fois. */
   count: number
 }
@@ -87,15 +91,16 @@ export default function GameMenu(): ReactElement | null {
         .getGames()
         .then(setGames)
         .catch(() => {})
-      // (la photo est décodée AVANT d'afficher le menu : sinon il apparaîtrait d'abord sans elle)
-      void softPhoto(info.background).then((soft) => {
+      // (tout est décodé AVANT d'afficher le menu : sinon il apparaîtrait d'abord sans)
+      void Promise.all([softPhoto(info.small), info.background ? readShot(info.background) : null]).then(([soft, shot]) => {
         if (count !== last) return
         closeVirtualKeyboard()
         setClosing(null)
         setShown(false)
-        setOpened({ info, soft, count })
+        setOpened({ info, soft, shot, count })
       })
     })
+    const stopEnter = window.api.onOverlayEnter(() => setShown(true))
     const stopClosing = window.api.onOverlayClosing((step) => {
       setClosing(step)
       if (step !== 'hidden') return
@@ -105,10 +110,12 @@ export default function GameMenu(): ReactElement | null {
     })
     return () => {
       stopOpened()
+      stopEnter()
       stopClosing()
     }
   }, [])
-  usePaintAck(opened?.info.paintId, () => setShown(true))
+  // (`waits` : la photo du jeu seule, tant que ce n'est pas prêt dessous)
+  usePaintAck(opened?.info.paintId, () => !opened?.info.waits && setShown(true), !opened?.info.background || opened.shot !== null)
 
   if (!opened) return null
   return (
@@ -147,7 +154,7 @@ const KINDS: readonly GameMenuKind[] = ['volet', 'trait']
 /** Le temps que l'ancien menu sorte, quand on en change dans « Personnaliser » (ms) : jamais les deux à l'écran. */
 const KIND_OUT = 260
 
-function Menu({ info, soft, open, unfreezing, kind, layout, onKind, onLayout }: MenuProps): ReactElement {
+function Menu({ info, soft, shot, open, unfreezing, kind, layout, onKind, onLayout }: MenuProps): ReactElement {
   const data = useMenuData()
   const overHub = !info.game
   const [customizing, setCustomizing] = useState(false)
@@ -236,8 +243,7 @@ function Menu({ info, soft, open, unfreezing, kind, layout, onKind, onLayout }: 
       }}
       onPointerDownCapture={customizing ? dragging.grabInMenu : undefined}
     >
-      {/* La dernière image du jeu : certains jeux deviennent noirs quand ils perdent la main */}
-      {info.background && <div className="gm-shot" style={{ backgroundImage: `url("${info.background}")` }} />}
+      {!overHub && <GameShot image={shot} />}
       {/* Autour du menu, le jeu est assombri (chacun à sa façon : on passe de l'une à l'autre en fondu). Un clic dessus
           ferme « Personnaliser », ou le menu */}
       {KINDS.map((one) => (

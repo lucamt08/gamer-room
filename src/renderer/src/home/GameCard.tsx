@@ -24,6 +24,8 @@ interface Props {
   game: Game
   /** « Jouer », « Installer », « Installation… 42 % » ou « Reprendre » (préparé par AppConsole.tsx). */
   playLabel: string
+  /** Sa mise à jour, à faire ou en route (downloads/downloadTexts.ts), ou null */
+  update: string | null
   navRef: MutableRefObject<((action: NavAction) => boolean) | null>
   onClose: () => void
   onPlay: () => void
@@ -60,7 +62,7 @@ export function lastPlayedText(lastPlayedAt: string | null): string {
   return tn(days, 'Il y a {n} jour', 'Il y a {n} jours')
 }
 
-export default function GameCard({ game, playLabel, navRef, onClose, onPlay, onEdit, onCover, onFull }: Props) {
+export default function GameCard({ game, playLabel, update, navRef, onClose, onPlay, onEdit, onCover, onFull }: Props) {
   const [art, setArt] = useState<GameArt | null>(null)
   const [sheet, setSheet] = useState<GameSheet | null>(null)
   const [achievements, setAchievements] = useState<SteamAchievement[] | null>(null)
@@ -192,6 +194,7 @@ export default function GameCard({ game, playLabel, navRef, onClose, onPlay, onE
 
         <div className="game-card-about">
           <div className="game-card-tags">
+            {update && <span className="game-card-tag">{update}</span>}
             {(sheet?.genres ?? []).slice(0, 2).map((genre) => (
               <span key={genre} className="game-card-tag">
                 {genre}

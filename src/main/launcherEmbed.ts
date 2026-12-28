@@ -89,6 +89,7 @@ import {
 import { FolderAsk } from './folderWindow'
 import { hidePadCursor, showPadCursor } from './padCursor'
 import { destroyPanelKeyboard } from './panelKeyboard'
+import { isPanelPopup, openPanelList } from './panelPopups'
 import { isPadConnected, readMergedPad } from './gamepads'
 import {
   expectSummon,
@@ -187,6 +188,13 @@ interface PanelRequest {
   asksQuestions?: boolean
   /** Écran de chargement : le joueur a répondu « Annuler » à une question du magasin (le lancement s'arrête aussi) */
   onCancelled?: () => void
+  /**
+   * Écran de chargement, une fenêtre sans laquelle le jeu ne peut pas continuer (ses réglages, un choix à faire…) : la quitter,
+   * c'est ne plus lancer le jeu. « Fermer » devient « Annuler », et fait ça.
+   */
+  onQuit?: () => void
+  /** Écran de chargement : ce programme est-il le JEU ? Ses fenêtres ne sont jamais empruntées (voir watchSummons) */
+  isGame?: (pid: number) => boolean
   /** Cette fenêtre prend le clavier dès qu'elle apparaît (une question qui bloque le lancement) */
   focusWhenShown?: boolean
   /** Ce magasin a déjà reçu la même demande, annulée à l'instant : il l'exécutera peut-être deux fois (voir closeTwin) */
@@ -586,15 +594,16 @@ export function openBrowserPagePanel(title: string, openLink: () => void): void 
 
 /**
  * Pendant un lancement : montre une fenêtre sur l'écran de chargement (rideau), dans le panneau.
- *  - `question` : une boîte de dialogue qui attend une réponse (pas de « Fermer » : il faut y répondre ;
- *    le panneau se ferme quand elle se ferme) ;
+ *  - `question` : une boîte de dialogue qui attend une réponse, sans laquelle le jeu ne démarrera pas. Le panneau se ferme
+ *    quand elle se ferme ; ne pas y répondre (« Annuler », Échap, B), c'est `onQuit` : ne plus lancer le jeu. (Avant, B était
+ *    seulement envoyé à la fenêtre : si elle l'ignorait, comme les réglages d'Attack on Titan 2, on ne pouvait plus sortir) ;
  *  - `login` : une petite fenêtre du magasin où se connecter. Le joueur connecté, elle s'en va : retour à l'écran de chargement
  *    (pas de grande fenêtre du magasin à sa place) ;
  *  - sinon « Afficher le launcher » : le launcher, puis ses fenêtres suivantes (connexion…), « Fermer » ramène
  *    à l'écran de chargement.
  * Une petite question est posée par Gamer Room, à la place de la fenêtre (questionCard/), dans les deux cas.
  * `belongs` : les programmes du lancement (pour suivre les fenêtres suivantes du launcher). `game` : le jeu (sa jaquette).
- * `onCancelled` : le joueur a répondu « Annuler » à la question du magasin.
+ * `isGame` : ce programme est-il le jeu lui-même ? `onCancelled` : le joueur a répondu « Annuler » à la question du magasin.
  * Renvoie false si Windows refuse de mettre la fenêtre au-dessus de l'écran de chargement (programme lancé en
  * administrateur) : à l'appelant de faire autrement.
  */
@@ -606,7 +615,9 @@ export function showWindowOnLoadingScreen(
     store: string
     game: Game | null
     belongs: (pid: number, path: string | null) => boolean
+    isGame: (pid: number) => boolean
     onCancelled?: () => void
+    onQuit?: () => void
   }
 ): boolean {
   // (Elle reste derrière l'écran de chargement jusqu'à ce qu'elle soit prête, voir revealWindow : ici, on demande
@@ -621,8 +632,9 @@ export function showWindowOnLoadingScreen(
     host: 'curtain',
     title: options.question ? t('{store} attend ta réponse', { store: options.store }) : options.store,
     store: options.store,
+    // (Une question : elle seulement, et les boîtes de dialogue qu'elle ouvre, posées par-dessus elle)
     candidates: options.question
-      ? () => (wm.isWindowShown(target) ? [wm.getWindowInfo(target)] : [])
+      ? () => (wm.isWindowShown(target) ? [wm.getWindowInfo(target), ...wm.listDialogWindows().filter((w) => wm.isOwnedBy(w.hwnd, target))] : [])
       : () => wm.listAppWindows(true).filter(mayFollow),
     onlyNewWindows: false,
     prefer: 'large',
@@ -630,8 +642,10 @@ export function showWindowOnLoadingScreen(
     game: options.game,
     asksQuestions: true,
     onCancelled: options.onCancelled,
+    onQuit: options.onQuit,
+    isGame: options.isGame,
     focusWhenShown: options.question,
-    canClose: !options.question,
+    canClose: !options.question || !!options.onQuit,
     canDetach: false,
     // Question : répondue = fermée. Launcher : il peut enchaîner sur une autre fenêtre (connexion → bibliothèque)
     closeWhenGone: options.question || smallLogin,
@@ -661,6 +675,7 @@ export function showSummonedOnLoadingScreen(options: {
   since: number
   store: string
   belongs: (pid: number, path: string | null) => boolean
+  isGame: (pid: number) => boolean
 }): boolean {
   if (session) return false
   // Nouveau lancement, ou le joueur revient juste d'une page (son titre a changé pendant qu'il la regardait) :
@@ -686,7 +701,10 @@ export function showSummonedOnLoadingScreen(options: {
     host: 'curtain',
     title: options.store,
     store: options.store,
-    candidates: () => wm.listAppWindows(true).filter((w) => w.pid !== process.pid && options.belongs(w.pid, pathOf(w.pid))),
+    // (Jamais celles du JEU : s'il démarre pendant que le joueur se connecte, sa fenêtre n'a rien à faire dans le panneau)
+    candidates: () =>
+      wm.listAppWindows(true).filter((w) => w.pid !== process.pid && options.belongs(w.pid, pathOf(w.pid)) && !options.isGame(w.pid)),
+    isGame: options.isGame,
     // (Seulement les fenêtres du launcher qui arrivent APRÈS : celles d'avant restent derrière l'écran de chargement)
     onlyNewWindows: true,
     prefer: 'large',
@@ -725,16 +743,26 @@ export function isPanelWindow(hwnd: wm.Hwnd | null): boolean {
   return !!hwnd && !!session?.current && !ourCardShown(session) && BigInt(session.current.hwnd) === BigInt(hwnd)
 }
 
+/** La fenêtre que le joueur a sous les yeux dans le panneau, ou null (pas encore prête, en train de partir…). */
+export function shownPanelWindow(): wm.Hwnd | null {
+  return session?.current && !session.covered && !session.recovering ? session.current.hwnd : null
+}
+
+/** Cette boîte de dialogue est-elle ouverte par la fenêtre du panneau ? (posée par-dessus elle, voir keepDialogsOnCurrent) */
+export function isDialogOfPanel(hwnd: wm.Hwnd): boolean {
+  return !!session?.current && wm.isOwnedBy(hwnd, session.current.hwnd)
+}
+
 /**
  * La fenêtre que la manette peut piloter (voir panelGamepad.ts) : celle montrée dans le panneau, une fois le
  * rideau levé, et seulement quand le joueur est dans Gamer Room (jamais s'il est allé dans un autre programme).
  */
-export function getPanelTarget(): { hwnd: wm.Hwnd; canClose: boolean; summoned: boolean; borrowed: boolean; store: string } | null {
+export function getPanelTarget(): { hwnd: wm.Hwnd; canClose: boolean; quits: boolean; summoned: boolean; borrowed: boolean; store: string } | null {
   const s = session
   if (!s || !s.current || s.covered || !inGamerRoom(s)) return null
   const h = BigInt(s.current.hwnd)
   // (`borrowed` reste vrai pendant qu'elle s'efface pour rendre la place au launcher, déjà plus « appelée »)
-  return { hwnd: s.current.hwnd, canClose: s.canClose, summoned: s.summoned.has(h), borrowed: s.borrowed.has(h), store: s.store }
+  return { hwnd: s.current.hwnd, canClose: s.canClose, quits: quits(s), summoned: s.summoned.has(h), borrowed: s.borrowed.has(h), store: s.store }
 }
 
 /** Envoie l'état de la manette du panneau à l'interface qui l'affiche (hub ou rideau). null = rien à afficher. */
@@ -1320,6 +1348,16 @@ export function closeLauncherPanelOn(host: 'hub' | 'curtain'): void {
   if (session?.host === host) closeLauncherPanel(true, false, false)
 }
 
+/**
+ * Cette fenêtre est celle du JEU : le panneau n'y touche plus. Il l'a peut-être prise juste avant qu'on la reconnaisse
+ * (« Afficher le launcher » appuyé pendant qu'elle s'ouvrait) : il l'aurait rétrécie pour la faire tenir dans son cadre.
+ */
+export function leaveToGame(hwnd: wm.Hwnd): void {
+  if (session?.host !== 'curtain' || !session.candidates().some((w) => BigInt(w.hwnd) === BigInt(hwnd))) return
+  console.log('[launcher-panel] Cette fenêtre est celle du jeu : le panneau la lui rend')
+  closeLauncherPanel(true, false, false)
+}
+
 /** L'interface envoie l'emplacement réservé à la fenêtre (pixels CSS) : on le convertit en pixels réels de l'écran. */
 export function setLauncherPanelSlot(slot: PanelSlot): void {
   const s = session
@@ -1350,7 +1388,8 @@ function tick(s: PanelSession): void {
     // Les écrans d'accueil des launchers (Riot) ne sont jamais montrés : on attend leur vraie fenêtre
     // (sinon : panneau sur l'accueil, rideau levé, puis tout à refaire quand la vraie fenêtre la remplace)
     // (Ni la fenêtre « Choisir un dossier » : la carte « Installer » la remplit elle-même, sinon Gamer Room la remplace)
-    const own = s.candidates().filter((w) => !isLauncherSplash(s, w) && !isFolderChoice(s, w.hwnd))
+    // (Ni un menu que le joueur vient d'ouvrir dans la fenêtre : ce n'en est qu'un morceau)
+    const own = s.candidates().filter((w) => !isLauncherSplash(s, w) && !isFolderChoice(s, w.hwnd) && !isPanelPopup(w.hwnd))
     for (const w of own) {
       s.programPids.add(w.pid)
       const path = pathOf(w.pid)
@@ -3296,6 +3335,17 @@ function inDialogOfCurrent(s: PanelSession, hwnd: wm.Hwnd): boolean {
  * programme : Échap ne ferme alors qu'elle.
  */
 let escapeRegistered = false
+
+/**
+ * Échap, mais pour la FENÊTRE : elle y ferme sa liste ouverte, ou sa boîte de dialogue (panelGamepad.ts). Notre raccourci est
+ * retiré d'abord, sinon il prendrait la touche pour lui (il revient à la vérification suivante).
+ */
+export function sendEscapeToWindow(): void {
+  if (escapeRegistered) globalShortcut.unregister('Escape')
+  escapeRegistered = false
+  wm.tapKey(wm.VK.escape)
+}
+
 function updateEscapeShortcut(s: PanelSession | null): void {
   // (Une carte de Gamer Room : le hub a la main, et Échap y recule d'abord d'un cran, dans le choix du dossier)
   const foreground = wm.getForegroundWindow()
@@ -3367,6 +3417,7 @@ function place(s: PanelSession): void {
   const left = Math.round((s.slot.left + s.slot.right - width) / 2)
   const top = Math.round((s.slot.top + s.slot.bottom - height) / 2)
   if (s.covered) wm.moveWindowBehind(s.current.hwnd, left, top, hostHwnd(s)) // (elle se prépare, cachée mais éveillée)
+  else if (openPanelList()) wm.moveWindowInPlace(s.current.hwnd, left, top) // (jamais par-dessus sa liste ouverte)
   else wm.moveWindowOnTop(s.current.hwnd, left, top)
   s.expected = wm.getWindowScreenRect(s.current.hwnd)
   dressWindow(s)
@@ -3382,8 +3433,13 @@ function dressWindow(s: PanelSession): void {
   else hidePanelMask()
 }
 
+/** Quitter la fenêtre montrée, c'est ne plus lancer le jeu (voir onQuit). Pas une page du navigateur : on en revient à la question. */
+function quits(s: PanelSession): boolean {
+  return !!s.onQuit && !(s.current && s.summoned.has(BigInt(s.current.hwnd)))
+}
+
 function maskTargetOf(s: PanelSession, w: wm.WindowInfo): MaskTarget {
-  return { hwnd: w.hwnd, title: s.title, exePath: pathOf(w.pid), canClose: s.canClose, area: boxAreaOf(s, w.hwnd) }
+  return { hwnd: w.hwnd, title: s.title, exePath: pathOf(w.pid), canClose: s.canClose, quits: quits(s), area: boxAreaOf(s, w.hwnd) }
 }
 
 /** La fenêtre quitte le panneau : plus « toujours au-dessus » (rideau), rangée derrière ou laissée devant. */
@@ -3458,7 +3514,9 @@ function watchSummons(s: PanelSession, own: wm.WindowInfo[]): void {
     since: s.openedAt,
     flashesAfter: s.flashesAfter,
     // (Ni la fenêtre d'un magasin où le joueur vient d'annuler : on est en train de la fermer)
-    skip: (h) => ownSet.has(h) || s.summoned.has(h) || s.dismissed.has(h) || isLateWindow(h),
+    // (Ni celle du JEU, qui vient de démarrer : ce n'est pas le launcher qui « l'appelle ». Prise dans le panneau et remise à
+    //  sa place au mauvais moment, elle ne se dessinait plus : Baldur's Gate 3, écran noir et menu en jeu invisible)
+    skip: (h) => ownSet.has(h) || s.summoned.has(h) || s.dismissed.has(h) || isLateWindow(h) || !!s.isGame?.(wm.getWindowPid(h)),
     pathOf: (pid) => pathOf(pid),
     foreground: true
   })
@@ -3590,6 +3648,12 @@ export function dismissLauncherPanel(): void {
   s.cancelled = true
   if (s.installGameId && stillStarting(s)) cancelledAsk = { gameId: s.installGameId, at: Date.now() }
   closeLauncherPanel()
+  // Le jeu ne peut pas continuer sans elle : il ne sera pas lancé. (Une fois la fenêtre repassée derrière l'écran de
+  // chargement : fermée sous les yeux du joueur, elle laissait un cadre vide)
+  if (s.onQuit) {
+    console.log('[launcher-panel] Le joueur ne répond pas : le lancement est annulé')
+    void (closing ?? Promise.resolve()).then(s.onQuit)
+  }
 }
 
 /** La grande fenêtre du launcher s'est fermée toute seule : temps laissé avant de fermer le panneau (ms) */
@@ -3949,6 +4013,7 @@ function sendState(s: PanelSession): void {
     title: s.title,
     store: s.store,
     canClose: s.canClose,
+    quits: quits(s),
     canDetach: s.canDetach,
     phase: s.current || s.recovering ? 'embedded' : 'waiting',
     width: s.look?.width ?? 0,
@@ -3994,6 +4059,7 @@ function closedState(id: number): LauncherPanelState {
     title: '',
     store: '',
     canClose: true,
+    quits: false,
     canDetach: false,
     phase: 'waiting',
     width: 0,

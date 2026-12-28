@@ -1,8 +1,8 @@
-// Ce PC, pour sa ligne du menu sous le carrousel (pcLine.tsx) : la place sur les disques, les manettes branchées, les
-// sorties du son, et les mises à jour que les magasins gardent pour plus tard. Relu à chaque ouverture du menu (on a pu brancher un casque), les manettes un peu plus souvent quand
+// Ce PC, pour sa ligne du menu sous le carrousel (pcLine.tsx) : la place sur les disques, les manettes branchées et les
+// sorties du son. Relu à chaque ouverture du menu (on a pu brancher un casque), les manettes un peu plus souvent quand
 // la ligne est à l'écran.
 import { useEffect, useState } from 'react'
-import type { AudioDevice, AudioVolume, ControllerDevice, DiskSpace, InstallProgress } from '@shared/types'
+import type { AudioDevice, AudioVolume, ControllerDevice, DiskSpace } from '@shared/types'
 import { describeControllers } from '../controllers/identify'
 import type { ControllerFamily } from '../controllers/controllerFamily'
 import { readGamepads } from '../input/relayedPads'
@@ -18,11 +18,9 @@ export interface PcData {
   pads: FloorPad[]
   outputs: AudioDevice[]
   volume: AudioVolume | null
-  /** Les jeux que leur magasin a à télécharger (leurs numéros), ceux qui attendent compris. */
-  toDownload: string[]
 }
 
-let last: PcData = { disks: [], pads: [], outputs: [], volume: null, toDownload: [] }
+let last: PcData = { disks: [], pads: [], outputs: [], volume: null }
 const PADS_EVERY_MS = 3000
 
 export function usePcData(open: boolean, near: boolean): { pc: PcData; readSound: () => void } {
@@ -43,9 +41,6 @@ export function usePcData(open: boolean, near: boolean): { pc: PcData; readSound
     if (!open) return
     readSound()
     window.api.diskSpaces().then((disks) => put({ disks }), () => undefined)
-    const note = (progress: InstallProgress): void => put({ toDownload: Object.keys(progress).sort() })
-    window.api.getInstallProgress().then(note, () => undefined)
-    return window.api.onInstallProgress(note)
   }, [open])
   useEffect(() => {
     if (!open) return

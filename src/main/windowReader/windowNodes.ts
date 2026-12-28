@@ -59,9 +59,11 @@ export type BoxKind = 'blocking' | 'any' | 'window'
 /**
  * Un bouton précis dans la page d'un magasin, cherché sans lire le reste :
  *  - `className` : par un morceau de la « sorte » que lui donne le code de la page, la même dans toutes les langues ;
- *  - `buttonOf` : par le jeu dont il parle (« Installer: Hearthstone »), un de ces noms-là exactement.
+ *  - `buttonOf` : par le jeu dont il parle (« Installer: Hearthstone »), un de ces noms-là exactement ;
+ *  - `buttonSaying` : par ce qu'il dit (« Mettre à jour »), seulement si un des noms de `beside` est écrit sur la même ligne, à sa
+ *    droite. Chez Steam, le nom du jeu dont on voit la page : jamais le bouton d'un AUTRE jeu, sa page pas encore changée.
  */
-export type NodeSearch = { className: string } | { buttonOf: string[] }
+export type NodeSearch = { className: string } | { buttonOf: string[] } | { buttonSaying: string[]; beside: string[] }
 
 export interface WindowReading {
   /** Les boîtes ouvertes dans la fenêtre, chacune avec ses éléments (le premier : la boîte elle-même, son titre) */

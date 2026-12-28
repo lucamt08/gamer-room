@@ -26,6 +26,8 @@
   --gm-amber: #7c3a00;
   --glide: cubic-bezier(0.22, 1, 0.36, 1);
   --gm-shadow: 0 0.05em 0.12em rgba(0, 0, 0, 0.55), 0 0 0.8em rgba(0, 0, 0, 0.5);
+  /* Le temps de la sortie : comme le menu lui-même (EXIT_SECONDS, motion.ts). La fenêtre disparaît juste après */
+  --gm-out: 0.23s;
   position: fixed;
   inset: 0;
   overflow: clip;
@@ -33,6 +35,9 @@
   color: var(--gm-text);
   user-select: none;
   cursor: default;
+}
+.gm.is-over-hub {
+  --gm-out: 0.3s;
 }
 .gm:not(.is-open) {
   pointer-events: none;
@@ -71,15 +76,9 @@
 }
 
 /* ---------- Le jeu derrière ---------- */
-.gm-shot,
 .gm-veil {
   position: absolute;
   inset: 0;
-}
-/* Sa dernière image, étirée sur tout l'écran : le jeu a l'air figé */
-.gm-shot {
-  background-size: 100% 100%;
-  background-repeat: no-repeat;
 }
 /* (fermeture, 2e temps : elle s'efface sur le vrai jeu, reparti dessous. Durée : UNFREEZE_MS, main/gameOverlay.ts) */
 .gm.is-unfreezing .gm-shot {
@@ -88,7 +87,7 @@
 }
 .gm-veil {
   opacity: 0;
-  transition: opacity 0.3s ease-in;
+  transition: opacity var(--gm-out) ease-in;
   pointer-events: none;
 }
 .gm-veil.is-on {

@@ -682,6 +682,14 @@ function getWindowClass(hwnd: Hwnd): string {
 }
 
 /**
+ * La copie que Windows pose à la place d'une fenêtre qui ne répond plus depuis quelques secondes (« Ne répond pas »). C'est le cas d'un
+ * jeu resté figé un moment (menu en jeu, hub ouvert pendant la partie). Elle s'en va toute seule quand il repart.
+ */
+export function isGhostWindow(hwnd: Hwnd): boolean {
+  return getWindowClass(hwnd) === 'Ghost'
+}
+
+/**
  * Liste les boîtes de dialogue visibles : les fenêtres qui posent une question ou affichent un message
  * (« Mettre à jour ? », « Choisir DirectX 11 / 12 », « Erreur : fichier manquant »…).
  * On les reconnaît ainsi :
@@ -917,6 +925,16 @@ export function isBorderlessFullscreen(hwnd: Hwnd): boolean {
   )
 }
 
+/** Le jeu tient-il l'écran à lui tout seul avec cette fenêtre (voir gameScreen.ts) ? (Pas une fenêtre à barre de titre, même très grande.) */
+function isHeldByGame(hwnd: Hwnd): boolean {
+  return !hasCaption(getStyle(hwnd)) && coversItsScreen(hwnd) && (isTopmost(hwnd) || isScreenHeldExclusively())
+}
+
+/** La fenêtre du jeu prend déjà tout son écran, d'une façon ou d'une autre : il n'y a rien à lui faire. */
+export function fillsItsScreen(hwnd: Hwnd): boolean {
+  return isBorderlessFullscreen(hwnd) || isHeldByGame(hwnd)
+}
+
 /**
  * La « forme » d'une fenêtre : sa place, sa taille et son style, en un texte à comparer. Sert à savoir si le jeu
  * est encore en train de poser sa fenêtre (voir startWindowSearch, gameLauncher.ts). Ne demande rien au jeu.
@@ -941,6 +959,12 @@ export function restoreWindowAnimations(hwnd: Hwnd): void {
   if (IsWindow(hwnd)) DwmSetWindowAttribute(hwnd, DWMWA_TRANSITIONS_FORCEDISABLED, [0], 4)
 }
 
+/** La boîte de dialogue qui bloque cette fenêtre (« Voulez-vous vraiment quitter ? »), ou null : tant qu'elle est ouverte, la fenêtre est désactivée. */
+export function modalDialogOf(window: Hwnd): Hwnd | null {
+  const popup = IsWindowEnabled(window) ? null : (GetLastActivePopup(window) as Hwnd | null)
+  return popup && popup !== window && IsWindowVisible(popup) ? popup : null
+}
+
 /**
  * Met une fenêtre au premier plan.
  *
@@ -953,8 +977,7 @@ export function bringToFront(window: Hwnd): boolean {
   // Fenêtre bloquée par sa propre boîte de dialogue (« Voulez-vous vraiment quitter ? ») : Windows la désactive
   // tant que la boîte est ouverte. Lui donner la main ne sert à rien (ni clavier ni manette n'y répondent, et
   // la boîte, elle, ne l'a pas) : c'est la boîte qui passe devant et prend la main.
-  const popup = IsWindowEnabled(window) ? null : (GetLastActivePopup(window) as Hwnd | null)
-  const hwnd = popup && popup !== window && IsWindowVisible(popup) ? popup : window
+  const hwnd = modalDialogOf(window) ?? window
   // Fenêtre réduite (ex. un jeu qui se réduit quand il perd la main) : on la rouvre d'abord,
   // sinon elle reste réduite dans la barre des tâches même « au premier plan »
   if (IsIconic(hwnd)) ShowWindow(hwnd, SW_RESTORE)
@@ -994,6 +1017,23 @@ export function setTopmost(hwnd: Hwnd, on: boolean): boolean {
 /** La fenêtre est-elle « toujours au-dessus » en ce moment ? */
 export function isTopmost(hwnd: Hwnd): boolean {
   return (getWindowInfo(hwnd).exStyle & WS_EX_TOPMOST_STYLE) !== 0
+}
+
+/**
+ * Passe une de NOS fenêtres au-dessus de tout, à coup sûr (`over` : la fenêtre du jeu, elle doit être devant). Tant que Gamer Room n'a
+ * pas la main, Windows peut refuser de la laisser passer devant le programme qui l'a… sans le dire : setTopmost répond « oui », et rien
+ * ne bouge. Le rideau restait alors derrière le jeu figé, et toute son animation avec lui (Baldur's Gate 3, une fois sur trois,
+ * 26/12/2026). On regarde donc où elle est. Pas devant : elle prend la main, ce qui en donne le droit, et on recommence.
+ */
+export function putOnTop(hwnd: Hwnd, over: Hwnd | null = null): boolean {
+  const isThere = (): boolean => isTopmost(hwnd) && (over === null || isShownAbove(hwnd, over))
+  setTopmost(hwnd, true)
+  if (isThere()) return true
+  bringToFront(hwnd)
+  setTopmost(hwnd, true)
+  const there = isThere()
+  console.warn(`[fenêtres] Windows a refusé de nous laisser passer devant${there ? ' : on a pris la main, c’est bon' : ', même avec la main'}`) // pas-a-traduire
+  return there
 }
 
 /**
@@ -1105,6 +1145,18 @@ export function placeBehind(hwnd: Hwnd, reference: Hwnd): boolean {
 }
 
 /**
+ * Range une de NOS fenêtres (rideau, fond noir) derrière celle du jeu, sans jamais la mettre « toujours au-dessus ». Un jeu en plein
+ * écran exclusif l'est tant qu'il a la main, et juste derrière lui la nôtre le devient aussi : quand il rendait l'écran, elle
+ * restait par-dessus lui et tous les programmes (écran noir). Elle va donc en haut des fenêtres normales : il repasse devant elle.
+ * (Ne pas chercher « la plus basse des fenêtres toujours au-dessus » pour se mettre derrière elle : Windows en range des cachées tout
+ * en bas de sa liste, et derrière l'une d'elles on devient quand même « toujours au-dessus ». Baldur's Gate 3, 25/12/2026.)
+ */
+export function tuckBehindGame(hwnd: Hwnd, game: Hwnd): void {
+  placeBehind(hwnd, game)
+  if (isTopmost(hwnd)) setTopmost(hwnd, false)
+}
+
+/**
  * Le joueur est parti dans un AUTRE programme : range cette fenêtre derrière la sienne, sans « toujours au-dessus ».
  * placeBehind seul ne suffit pas quand la sienne est elle-même « toujours au-dessus » (l'écran d'Alt+Tab, le menu Démarrer,
  * la barre des tâches) : Windows laisse alors la nôtre à cet étage, et elle cachait ensuite le programme choisi.
@@ -1171,10 +1223,11 @@ export function setProcessPaused(pid: number, paused: boolean): boolean {
 
 /**
  * Passe la fenêtre en plein écran fenêtré sans bordure sur SON moniteur.
- * Renvoie true si tout s'est bien passé.
+ * Renvoie true si tout s'est bien passé, null si ce n'était plus à faire (voir plus bas).
  *
  * Étapes :
- *  1. si la fenêtre est minimisée ou maximisée, on la "restaure" d'abord
+ *  0. on attend que le jeu réponde ;
+ *  1. si la fenêtre est maximisée, on la "restaure" d'abord
  *     (sinon Windows ignore parfois le redimensionnement) ;
  *  2. on retire les styles de bordure / barre de titre ;
  *  3. on la place à la taille exacte du moniteur (SWP_FRAMECHANGED force
@@ -1187,11 +1240,16 @@ export function setProcessPaused(pid: number, paused: boolean): boolean {
  * (hub pas caché, on voyait l'étagère, manette plus lue). Ces étapes se font donc dans un autre fil
  * (`.async` de koffi), et la promesse se résout quand le jeu a répondu.
  * Un seul passage à la fois par fenêtre : un 2e appel pendant que le 1er attend reçoit la même promesse.
+ *
+ * SANS RIEN LAISSER DANS SA FILE : une demande faite à un jeu qui ne répond pas n'est pas perdue. Elle attend, et tombe des secondes plus
+ * tard, au pire moment. Baldur's Gate 3 avait pris l'écran tout seul en chargeant : l'ordre arrivé 10 s après l'en a fait sortir à moitié,
+ * et tout l'écran de Windows a fini en 640 × 480 (27/12/2026). On attend donc D'ABORD qu'il réponde, puis on regarde encore si c'est
+ * utile. null : il a changé sa fenêtre tout seul, elle est réduite, il tient déjà l'écran, ou `wanted` a dit non. On n'y a pas touché.
  */
-export function makeBorderlessFullscreen(hwnd: Hwnd): Promise<boolean> {
+export function makeBorderlessFullscreen(hwnd: Hwnd, wanted: () => boolean = () => true): Promise<boolean | null> {
   const pending = fullscreenInProgress.get(hwnd)
   if (pending) return pending
-  const run = applyBorderlessFullscreen(hwnd)
+  const run = applyBorderlessFullscreen(hwnd, wanted)
     .catch((error: unknown) => {
       console.warn('[fenêtres] Plein écran sans bordure impossible', error)
       return false
@@ -1202,7 +1260,7 @@ export function makeBorderlessFullscreen(hwnd: Hwnd): Promise<boolean> {
 }
 
 /** Fenêtres dont la mise en plein écran attend encore la réponse du jeu (voir makeBorderlessFullscreen). */
-const fullscreenInProgress = new Map<Hwnd, Promise<boolean>>()
+const fullscreenInProgress = new Map<Hwnd, Promise<boolean | null>>()
 
 /** Le plein écran fait vraiment attendre la réponse du jeu (voir makeBorderlessFullscreen) ? */
 export function isFullscreenInProgress(hwnd: Hwnd): boolean {
@@ -1216,18 +1274,54 @@ function callInBackground<T>(fn: typeof SetWindowPosNative, ...args: unknown[]):
   })
 }
 
-async function applyBorderlessFullscreen(hwnd: Hwnd): Promise<boolean> {
-  if (!windowExists(hwnd)) return false
+/** Une question « es-tu là ? » au jeu dure ça, au plus ; et l'écart entre deux questions (ms). */
+const LISTEN_ROUND_MS = 500
+const LISTEN_EVERY_MS = 100
+/**
+ * Il est resté muet : il chargeait, et il a sans doute encore des choses à faire à sa fenêtre. On attend qu'il réponde sans faute pendant
+ * ce temps… ou qu'il ait déjà répondu une première fois depuis celui-là, s'il se tait sans arrêt (ms).
+ */
+const AFTER_SILENCE_MS = 1_000
+const AFTER_SILENCE_MAX = 3_000
 
-  // 1. Restaurer si minimisée/maximisée
-  if (IsIconic(hwnd) || IsZoomed(hwnd)) {
-    await callInBackground(ShowWindowNative, hwnd, SW_RESTORE)
+/** Attend que le jeu réponde. Faux : `wanted` dit non, la fenêtre n'existe plus, ou elle a changé toute seule entre-temps. */
+async function untilItListens(hwnd: Hwnd, wanted: () => boolean): Promise<boolean> {
+  const shape = windowShape(hwnd)
+  let silent = false
+  let first = 0
+  let steady = 0
+  for (;;) {
+    const answered = await answersWithin(hwnd, LISTEN_ROUND_MS)
+    if (!windowExists(hwnd) || !wanted() || windowShape(hwnd) !== shape) return false
+    const now = Date.now()
+    if (answered) {
+      first ||= now
+      steady ||= now
+      if (!silent || now - steady >= AFTER_SILENCE_MS || now - first >= AFTER_SILENCE_MAX) return true
+    } else {
+      silent = true
+      steady = 0
+    }
+    await new Promise((resolve) => setTimeout(resolve, LISTEN_EVERY_MS))
   }
+}
+
+async function applyBorderlessFullscreen(hwnd: Hwnd, wanted: () => boolean): Promise<boolean | null> {
+  if (!(await untilItListens(hwnd, wanted))) return windowExists(hwnd) ? null : false
+  if (IsIconic(hwnd) || fillsItsScreen(hwnd)) return null
+  // À regarder avant chaque étape : il peut mettre du temps à accepter la précédente, et se réduire ou prendre l'écran pendant ce temps-là
+  const above = isTopmost(hwnd)
+  const changedItsMind = (): boolean => !windowExists(hwnd) || Boolean(IsIconic(hwnd)) || (!above && isHeldByGame(hwnd))
+
+  // 1. Restaurer si maximisée
+  if (IsZoomed(hwnd)) await callInBackground(ShowWindowNative, hwnd, SW_RESTORE)
+  if (changedItsMind()) return null
 
   // 2. Retirer bordure et barre de titre (lire le style ne demande rien au jeu : pas besoin d'attendre)
   const style = getStyle(hwnd)
   const newStyle = (style & ~(WS_CAPTION | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU)) >>> 0
   await callInBackground(SetWindowLongPtrW, hwnd, GWL_STYLE, newStyle)
+  if (changedItsMind()) return null
 
   const exStyle = getExStyle(hwnd)
   const newExStyle =
@@ -1236,6 +1330,7 @@ async function applyBorderlessFullscreen(hwnd: Hwnd): Promise<boolean> {
 
   // 3. Taille complète du moniteur (barre des tâches comprise)
   if (!windowExists(hwnd)) return false // le jeu a fermé cette fenêtre pendant qu'on attendait
+  if (changedItsMind()) return null
   const monitor = getMonitorRectForWindow(hwnd)
   if (!monitor) return false
   const ok = await callInBackground<boolean>(
@@ -1271,6 +1366,11 @@ export function moveWindowOnTop(hwnd: Hwnd, left: number, top: number): void {
   SetWindowPos(hwnd, null /* HWND_TOP */, left, top, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE)
 }
 
+/** Pareil, sans changer sa place dans la pile : « au-dessus des autres » la mettait devant sa propre liste ouverte (panelPopups.ts). */
+export function moveWindowInPlace(hwnd: Hwnd, left: number, top: number): void {
+  SetWindowPos(hwnd, null, left, top, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE)
+}
+
 /**
  * Pareil, mais JUSTE DERRIÈRE une de nos fenêtres (le hub ou l'écran de chargement) : pour une fenêtre qui se prépare
  * sans être vue. « Au-dessus des autres » ne suffit pas : si un autre programme a la main, Windows la laisse derrière
@@ -1280,6 +1380,12 @@ export function moveWindowBehind(hwnd: Hwnd, left: number, top: number, ours: Hw
   SetWindowPos(hwnd, ours, left, top, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE)
   // (Derrière une fenêtre « toujours au-dessus », elle le devient aussi : on le lui retire, elle reste juste derrière)
   setTopmost(hwnd, false)
+}
+
+/** Pareil, sans la bouger. */
+export function tuckBehindOurs(hwnd: Hwnd, ours: Hwnd): void {
+  placeBehind(hwnd, ours)
+  setTopmost(hwnd, false) // (voir moveWindowBehind)
 }
 
 /** La fenêtre est-elle agrandie (maximisée) ? */
@@ -1295,6 +1401,15 @@ export function restoreWithoutFocus(hwnd: Hwnd): void {
 /** La fenêtre est-elle réduite (dans la barre des tâches) ? */
 export function isMinimized(hwnd: Hwnd): boolean {
   return Boolean(IsIconic(hwnd))
+}
+
+/**
+ * Elle est à la place des fenêtres réduites (Windows les range très loin, hors de l'écran) SANS être réduite : son programme est au
+ * milieu du geste, dans un sens ou dans l'autre (vu avec Baldur's Gate 3, voir gameScreen.ts).
+ */
+export function isAtMinimizedPlace(hwnd: Hwnd): boolean {
+  const { left, top } = getWindowRect(hwnd)
+  return left <= -30_000 && top <= -30_000 && !IsIconic(hwnd)
 }
 
 /** Réduit une fenêtre (comme le bouton « _ »), sans donner la main à une autre fenêtre. */
@@ -2944,4 +3059,171 @@ export function removeTaskbarButton(hwnd: Hwnd): boolean {
   const vtable = koffi.decode(self, 'void *')
   const deleteTab = koffi.decode(vtable, VT_TASKBAR_DELETE_TAB * 8, 'void *')
   return koffi.call(deleteTab, TaskbarDeleteTab, self, hwnd) >= 0
+}
+
+// ----------------------------------------------------------------------------
+//  17. Listes ouvertes, et éléments d'une fenêtre classique (voir panelPopups.ts et panelGamepad.ts)
+// ----------------------------------------------------------------------------
+//
+//  Une liste déroulante ouverte, un menu, une bulle d'aide : pour Windows, ce sont de petites FENÊTRES à part, sans bords et
+//  « toujours au-dessus », exactement comme un écran d'accueil. Ce qui les distingue : elles ont un style de menu, et ne
+//  prennent jamais la main (la fenêtre qui les ouvre la garde). Mesuré sur les listes de Windows, de .NET et de WPF.
+
+const GUITHREADINFO = koffi.struct('GUITHREADINFO', {
+  cbSize: 'uint32',
+  flags: 'uint32',
+  hwndActive: 'void *', // la fenêtre active de ce programme : celle qui a le clavier (ou l'aurait, s'il avait la main)
+  hwndFocus: 'void *',
+  hwndCapture: 'void *',
+  hwndMenuOwner: 'void *',
+  hwndMoveSize: 'void *',
+  hwndCaret: 'void *',
+  rcCaret: RECT
+})
+const GetGUIThreadInfo = user32.func('bool __stdcall GetGUIThreadInfo(uint32 thread, _Inout_ GUITHREADINFO *info)')
+const GetClassLongPtrW = user32.func('uintptr_t __stdcall GetClassLongPtrW(void *hwnd, int index)')
+const GCL_STYLE = -26
+const CS_DROPSHADOW = 0x00020000 // les listes et les menus : Windows leur dessine une petite ombre
+const WS_EX_NOACTIVATE = 0x08000000 // ne prend jamais la main
+const ES_READONLY = 0x0800 // zone de texte qui ne fait qu'afficher
+
+/** Cette fenêtre est-elle celle que son programme tient pour active ? (vrai même si un autre programme a la main) */
+function isActiveInItsProgram(hwnd: Hwnd): boolean {
+  const info: Record<string, unknown> = { cbSize: koffi.sizeof(GUITHREADINFO) }
+  if (!GetGUIThreadInfo(GetWindowThreadProcessId(hwnd, [0]), info)) return false
+  const active = info.hwndActive as Hwnd | null
+  return active !== null && BigInt(active) === BigInt(hwnd)
+}
+
+/**
+ * `popup` est-elle une liste, un menu ou une bulle d'aide que la fenêtre `parent` vient d'ouvrir ? Il faut TOUT ça à la fois :
+ * le même programme ; une petite fenêtre sans bords, au style de menu ; posée contre `parent` ; et qui ne prend pas la main.
+ * Un écran d'accueil prend la main, une notification est loin de la fenêtre : ce n'en sont pas.
+ */
+export function isPopupOf(popup: Hwnd, parent: Hwnd): boolean {
+  if (BigInt(popup) === BigInt(parent) || !IsWindow(parent) || !IsWindow(popup) || !IsWindowVisible(popup)) return false
+  const info = getWindowInfo(popup)
+  if (info.pid !== getWindowPid(parent) || !isFramelessWindow(info)) return false
+  const likeMenu =
+    (info.exStyle & (WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE)) !== 0 || (Number(GetClassLongPtrW(popup, GCL_STYLE)) & CS_DROPSHADOW) !== 0
+  if (!likeMenu || isActiveInItsProgram(popup)) return false
+  const monitor = getMonitorRectForWindow(parent)
+  const area = (r: Rect): number => (r.right - r.left) * (r.bottom - r.top)
+  if (monitor && area(info.rect) > area(monitor) / 2) return false
+  const near = getWindowRect(parent)
+  const slack = 8 // (une liste s'ouvre parfois juste sous le bord de la fenêtre)
+  return (
+    info.rect.left < near.right + slack &&
+    info.rect.right > near.left - slack &&
+    info.rect.top < near.bottom + slack &&
+    info.rect.bottom > near.top - slack
+  )
+}
+
+/**
+ * De quelle sorte est cette petite fenêtre (isPopupOf) ?
+ *  - 'list'  : une liste ou un menu de Windows lui-même. Il obéit toujours au clavier (flèches, Entrée, Échap) ;
+ *  - 'other' : un menu dessiné par le programme (il obéit au clavier… ou pas, comme ceux de Steam) ;
+ *  - 'decor' : une ombre, une bulle d'aide. Rien à y choisir.
+ */
+export function popupKind(hwnd: Hwnd): 'list' | 'other' | 'decor' {
+  if (getExStyle(hwnd) & WS_EX_TRANSPARENT) return 'decor'
+  const name = getWindowClass(hwnd).toLowerCase()
+  if (name === 'combolbox' || name === '#32768') return 'list'
+  return /tooltip|shadow/.test(name) ? 'decor' : 'other'
+}
+
+/** Un élément d'une fenêtre classique (pixels réels de l'écran). `aim` : où cliquer dedans. `list` : une liste déroulante. */
+export interface NativeControl {
+  rect: Rect
+  aim: { x: number; y: number }
+  list: boolean
+}
+
+/**
+ * Les éléments où l'on peut cliquer ou écrire, par leur « classe » (en .NET : « WindowsForms10.COMBOBOX.app… »). Pas les onglets
+ * (systabcontrol32) : cette fenêtre-là couvre toute la page, ses onglets se voient mieux sur la photo (snapTargets.ts).
+ */
+const CLICKABLE = /^(button|combobox|edit|listbox|syslistview32|systreeview32|msctls_trackbar32|richedit\w*)$/
+
+/**
+ * Les boutons, cases, listes et zones de texte d'une fenêtre classique de Windows (réglages d'un jeu, installateur…). Chacun est
+ * une petite fenêtre dans la grande : on sait exactement où il est, sans rien demander au programme. Vide pour les fenêtres
+ * « web » (Steam, Epic…) : tout y est dessiné dans une seule fenêtre.
+ */
+export function listNativeControls(hwnd: Hwnd): NativeControl[] {
+  const found: { kind: string; rect: Rect }[] = []
+  EnumChildWindows(
+    hwnd,
+    (child: Hwnd) => {
+      if (!IsWindowVisible(child) || !IsWindowEnabled(child)) return true
+      const name = getWindowClass(child).toLowerCase()
+      const kind = /^windowsforms\d*\.([^.]+)\./.exec(name)?.[1] ?? name
+      if (!CLICKABLE.test(kind)) return true
+      const style = getStyle(child)
+      if (kind === 'button' && (style & BS_TYPEMASK) === BS_GROUPBOX) return true
+      if ((kind === 'edit' || kind.startsWith('richedit')) && style & ES_READONLY) return true
+      const rect = getWindowRect(child)
+      if (rect.right - rect.left >= 6 && rect.bottom - rect.top >= 6) found.push({ kind, rect })
+      return true
+    },
+    0
+  )
+  const combos = found.filter((c) => c.kind === 'combobox')
+  return found
+    .filter((c) => c.kind === 'combobox' || !combos.some((box) => isInsideRect(c.rect, box.rect))) // (la zone de texte D'UNE liste)
+    .map(({ kind, rect }) => {
+      const height = rect.bottom - rect.top
+      const y = Math.round((rect.top + rect.bottom) / 2)
+      // Une liste déroulante : sur sa flèche, à droite. (Au milieu, certaines ne font que placer un curseur de texte)
+      const x = kind === 'combobox' ? Math.round(rect.right - Math.min(height, rect.right - rect.left) / 2) : Math.round((rect.left + rect.right) / 2)
+      return { rect, aim: { x, y }, list: kind === 'combobox' }
+    })
+}
+
+function isInsideRect(inner: Rect, outer: Rect): boolean {
+  return inner.left >= outer.left && inner.right <= outer.right && inner.top >= outer.top && inner.bottom <= outer.bottom
+}
+
+// ----------------------------------------------------------------------------
+//  18. Un jeu qui tient l'écran à lui tout seul (voir gameScreen.ts)
+// ----------------------------------------------------------------------------
+
+/** Absente d'un Windows très ancien : on ne peut pas savoir, donc « non ». */
+const CheckExclusiveOwnership = ((): (() => number) | null => {
+  try {
+    return gdi32.func('uint8 __stdcall D3DKMTCheckExclusiveOwnership()')
+  } catch {
+    return null
+  }
+})()
+
+/**
+ * Un programme tient-il un écran À LUI TOUT SEUL en ce moment (plein écran « exclusif ») ? Windows ne montre alors que lui : une
+ * fenêtre posée par-dessus existe, mais personne ne la voit. (Réponse immédiate, sans rien demander au programme.)
+ */
+export function isScreenHeldExclusively(): boolean {
+  return !!CheckExclusiveOwnership && CheckExclusiveOwnership() !== 0
+}
+
+/** Cette fenêtre couvre-t-elle tout son écran ? (à l'écran, pas réduite ; à quelques pixels près) */
+export function coversItsScreen(hwnd: Hwnd): boolean {
+  if (!isWindowShown(hwnd) || IsIconic(hwnd)) return false
+  const monitor = getMonitorRectForWindow(hwnd)
+  if (!monitor) return false
+  const r = getWindowRect(hwnd)
+  const slack = 2
+  return r.left <= monitor.left + slack && r.top <= monitor.top + slack && r.right >= monitor.right - slack && r.bottom >= monitor.bottom - slack
+}
+
+/**
+ * La fenêtre d'un autre programme répond-elle, en `ms` au plus ? C'est demandé dans un autre fil : Gamer Room ne l'attend jamais.
+ * Oui : son programme tourne, et il a déjà lu ce que Windows lui avait envoyé avant.
+ */
+export function answersWithin(hwnd: Hwnd, ms: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    SendMessageTimeoutW.async(hwnd, WM_NULL, 0, 0, SMTO_ABORTIFHUNG, ms, [0n], (error: unknown, result: number | bigint) =>
+      resolve(!error && Number(result) !== 0)
+    )
+  })
 }

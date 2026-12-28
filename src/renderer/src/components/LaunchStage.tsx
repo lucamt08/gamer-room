@@ -12,7 +12,7 @@ import { useLayoutEffect, useState, type MouseEvent } from 'react'
 import type { Download } from '@shared/downloads'
 import type { Game } from '@shared/types'
 import { t } from '@shared/i18n'
-import { downloadStateText } from '../downloads/downloadTexts'
+import { readyText } from '../downloads/downloadTexts'
 import { stageRect } from '../shelf3d/stageRect'
 import ActionRow from './ActionRow'
 import PlayButton from './PlayButton'
@@ -87,7 +87,7 @@ export default function LaunchStage({
   }
   const buttonClass = (index: number, base: string): string => `${base}${focus === index ? ' is-focus' : ''}`
   const notInstalled = game.installed === false
-  const state = playing ? t('Partie en cours') : !notInstalled ? t('Prêt à jouer') : download ? downloadStateText(download) : t('À installer')
+  const state = playing ? t('Partie en cours') : readyText(!notInstalled, download)
 
   return (
     <div

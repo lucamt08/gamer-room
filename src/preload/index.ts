@@ -12,7 +12,7 @@ import type { GameSaves, SaveOneResult, SavesAllResult, SavesInfo } from '@share
 import type { ClipCommand, ClipEvent, ClipSaved, ClipStatus } from '@shared/clips'
 import type { FolderListing, InstallChoice } from '@shared/install'
 import type { QuestionAnswer } from '@shared/question'
-import type { Downloads } from '@shared/downloads'
+import type { DownloadOrder, Downloads, ReadyNotice } from '@shared/downloads'
 import type {
   AppleWebStart,
   AppleWebStatus,
@@ -184,12 +184,15 @@ const api = {
   getInstallProgress: (): Promise<InstallProgress> => ipcRenderer.invoke(IPC.getInstallProgress),
   onDownloads: (cb: (downloads: Downloads) => void) => listen(IPC.downloads, cb),
   getDownloads: (): Promise<Downloads> => ipcRenderer.invoke(IPC.getDownloads),
-  onGameInstalled: (cb: (game: Game) => void) => listen(IPC.gameInstalled, cb),
+  /** Met ce téléchargement en route, ou en pause. Faux : le magasin n'a pas répondu, sa vraie page est montrée. */
+  controlDownload: (id: string, order: DownloadOrder): Promise<boolean> => ipcRenderer.invoke(IPC.controlDownload, id, order),
+  onGameReady: (cb: (notice: ReadyNotice) => void) => listen(IPC.gameReady, cb),
   /** Chemin complet d'un fichier glissé-déposé dans la fenêtre. */
   getPathForFile: (file: File): string => webUtils.getPathForFile(file),
 
   // --- Lancement ---
-  launchGame: (id: string): Promise<void> => ipcRenderer.invoke(IPC.launchGame, id),
+  /** `updateFirst` : le joueur veut d'abord sa mise à jour (carte « Mise à jour »), même si on peut jouer sans elle. */
+  launchGame: (id: string, updateFirst = false): Promise<void> => ipcRenderer.invoke(IPC.launchGame, id, updateFirst),
   killGame: (): Promise<void> => ipcRenderer.invoke(IPC.killGame),
   /** Jeu en cours : cache Gamer Room et remet le jeu au premier plan. */
   resumeGame: (): Promise<void> => ipcRenderer.invoke(IPC.resumeGame),
@@ -209,7 +212,7 @@ const api = {
   /** …ou lui donne l'état de la lave de l'autre fenêtre. */
   onLavaApply: (cb: (state: LavaState) => void) => listen(IPC.lavaApply, cb),
   /** L'état numéro `id` est dessiné à l'écran (voir main/paintAck.ts). */
-  painted: (id: number): Promise<void> => ipcRenderer.invoke(IPC.painted, id),
+  painted: (id: number, complete?: boolean): Promise<void> => ipcRenderer.invoke(IPC.painted, id, complete),
   /** Mode manette (souris cachée) : partagé entre le hub et le rideau (voir main/padMode.ts). */
   setPadMode: (on: boolean): void => ipcRenderer.send(IPC.padMode, on),
   getPadMode: (): Promise<boolean> => ipcRenderer.invoke(IPC.getPadMode),
@@ -264,6 +267,9 @@ const api = {
   // --- Menu en jeu (bouton Guide / PS maintenu) ---
   /** Le menu vient de s'ouvrir par-dessus le jeu. */
   onOverlayOpened: (cb: (info: OverlayInfo) => void) => listen(IPC.overlayOpened, cb),
+  /** Il ne montrait que la photo du jeu (OverlayInfo.waits) : tout est prêt dessous, il peut entrer. */
+  onOverlayEnter: (cb: () => void) => listen(IPC.overlayEnter, () => cb()),
+  /** Il se ferme : le panneau sort, puis la photo du jeu s'efface, puis plus rien n'est à l'écran. */
   onOverlayClosing: (cb: (step: OverlayClosingStep) => void) => listen(IPC.overlayClosing, cb),
   overlayAction: (action: OverlayAction): Promise<void> => ipcRenderer.invoke(IPC.overlayAction, action),
   /** Depuis le hub : ouvre ce menu sur le côté, directement sur la partie vocale. */

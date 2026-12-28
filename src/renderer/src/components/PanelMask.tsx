@@ -45,7 +45,7 @@ export default function PanelMask() {
         className={`panel-mask-hole${state.cover ? ' cover' : ''}`}
         style={{ ...hole, borderRadius: radius, boxShadow: `0 0 0 ${spread}px var(--panel-bezel)` }}
       />
-      <PanelHead title={state.title} icon={state.icon} canClose={state.canClose} height={header} />
+      <PanelHead title={state.title} icon={state.icon} canClose={state.canClose} quits={state.quits} height={header} />
     </div>
   )
 }

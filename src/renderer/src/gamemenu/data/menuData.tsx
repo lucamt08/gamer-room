@@ -16,7 +16,7 @@ export interface MenuData {
   /** Le jeu en cours (absent : le menu est ouvert par-dessus le hub). */
   game?: Game
   startedAt?: number
-  /** La dernière image du jeu (sa photo, prise à l'ouverture du menu). */
+  /** La dernière image du jeu, en petit (prise à l'ouverture du menu). */
   photo?: string
   /** Notre bibliothèque (les jaquettes des jeux des amis). */
   games: Game[]
@@ -70,7 +70,7 @@ export function MenuDataProvider({ info, kind, layout, games, children }: Props)
     kind,
     game: info.game,
     startedAt: info.startedAt,
-    photo: info.background,
+    photo: info.small,
     games,
     sound: useSound(),
     music: useMusic(say),

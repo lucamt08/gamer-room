@@ -8,6 +8,7 @@ import { carnetKey } from '@shared/carnet'
 import { totalPlaytimeSeconds } from '@shared/playtime'
 import { applyCarnetState, useCarnet } from '../../carnet/useCarnet'
 import { downloadBadge, downloadGauge } from '../../downloads/downloadTexts'
+import { withoutQuiet } from '../../downloads/useDownloads'
 
 /** Les succès déjà lus, par jeu : le menu les montre tout de suite, puis les relit (on vient peut-être d'en gagner un). */
 const knownTrophies = new Map<string, SteamAchievement[] | null>()
@@ -151,7 +152,7 @@ let lastDownloads: Downloads = {}
 export function useDownloads(games: Game[]): Download[] {
   const [downloads, setDownloads] = useState(lastDownloads)
   useEffect(() => {
-    const read = (): void => void window.api.getDownloads().then((next) => setDownloads((lastDownloads = next)))
+    const read = (): void => void window.api.getDownloads().then((next) => setDownloads((lastDownloads = withoutQuiet(next))))
     read()
     // (la liste elle-même n'est envoyée qu'au hub, et seulement quand il se voit : main/downloads/downloads.ts)
     return window.api.onInstallProgress(read)

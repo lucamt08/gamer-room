@@ -8,7 +8,7 @@
 
 import { execFileSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
-import { join, normalize } from 'node:path'
+import { basename, dirname, join, normalize } from 'node:path'
 import type { SteamGameEntry } from '@shared/types'
 import { compareNames } from '@shared/i18n'
 import { libraryAppIds, readAppInfo } from './steamAppInfo'
@@ -126,6 +126,7 @@ function parseManifest(steamapps: string, file: string): SteamManifest | null {
   try {
     const path = join(steamapps, file)
     const text = readFileSync(path, 'utf8')
+    if (!text.trimEnd().endsWith('}')) return null // (il en manque la fin)
     const appId = Number(readValue(text, 'appid'))
     const name = readValue(text, 'name')
     const installDir = readValue(text, 'installdir')
@@ -152,12 +153,34 @@ function parseManifest(steamapps: string, file: string): SteamManifest | null {
   }
 }
 
+/** La dernière bonne lecture de chaque fichier, et depuis quand il ne se lit plus */
+const lastRead = new Map<string, { manifest: SteamManifest; missingSince: number | null }>()
+/**
+ * Pendant un téléchargement, Steam réécrit ces fichiers sans arrêt. Lu pile à ce moment-là, un fichier est vide ou introuvable : le jeu
+ * passait pour « pas installé », ou sa mise à jour pour finie. Sa dernière bonne lecture compte donc encore ce petit instant (ms).
+ */
+const REWRITE_MS = 1_500
+
+/** Un fichier appmanifest, ou null s'il n'y en a pas (ou plus). */
+function readOne(steamapps: string, file: string): SteamManifest | null {
+  const path = join(steamapps, file)
+  const manifest = existsSync(path) ? parseManifest(steamapps, file) : null
+  if (manifest) {
+    lastRead.set(path, { manifest, missingSince: null })
+    return manifest
+  }
+  const last = lastRead.get(path)
+  if (!last) return null
+  last.missingSince ??= Date.now()
+  if (Date.now() - last.missingSince < REWRITE_MS) return last.manifest
+  lastRead.delete(path)
+  return null
+}
+
 /** Le fichier appmanifest d'UN jeu, dans la bibliothèque Steam où il est (null : aucun). */
 export function readManifest(steamFolder: string, appId: number): SteamManifest | null {
   for (const library of libraryFolders(steamFolder)) {
-    const steamapps = join(library, 'steamapps')
-    const file = `appmanifest_${appId}.acf`
-    const manifest = existsSync(join(steamapps, file)) ? parseManifest(steamapps, file) : null
+    const manifest = readOne(join(library, 'steamapps'), `appmanifest_${appId}.acf`)
     if (manifest) return manifest
   }
   return null
@@ -174,8 +197,10 @@ export function readManifests(steamFolder: string): Map<number, SteamManifest> {
     } catch {
       continue // disque débranché, dossier supprimé...
     }
-    for (const file of files) {
-      const manifest = parseManifest(steamapps, file)
+    // (Ceux qu'on connaît et qui ne sont pas dans le dossier : supprimés, ou en train d'être réécrits)
+    const known = [...lastRead.keys()].filter((path) => dirname(path) === steamapps).map((path) => basename(path))
+    for (const file of new Set([...files, ...known])) {
+      const manifest = readOne(steamapps, file)
       if (manifest) manifests.set(manifest.appId, manifest)
     }
   }

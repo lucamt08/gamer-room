@@ -23,7 +23,8 @@ export const readBattleNetDownloads: DownloadReader = (games) => {
       state: !working || state.paused ? 'paused' : state.total === 0 ? 'preparing' : state.left === 0 ? 'finishing' : 'downloading',
       done: state.total ? state.total - state.left : null,
       total: state.total || null,
-      update: state.ready
+      update: state.ready,
+      playable: state.ready
     })
   }
   return found

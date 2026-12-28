@@ -95,7 +95,12 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   font-size: 2.6cqh;
-  line-height: 1.35;
+  line-height: 1.2;
+}
+/* (sur deux lignes, le temps de jeu reste au-dessus de « Reprendre ») */
+.gm-title > h2.is-long + p {
+  margin-top: 0.1cqh;
+  line-height: 1.2;
 }
 .gm-title > p {
   margin-top: 0.5cqh;

@@ -1,4 +1,5 @@
-// La bande du haut d'une fenêtre montrée dans Gamer Room : icône du programme, titre, « Fermer ».
+// La bande du haut d'une fenêtre montrée dans Gamer Room : icône du programme, titre, « Fermer » (« Annuler », si le jeu ne peut
+// pas démarrer sans elle : la quitter annule le lancement).
 //
 // Elle est dessinée DEUX fois, pile au même endroit : par le panneau (LauncherPanel.tsx), et par le masque posé sur la
 // vraie fenêtre (PanelMask.tsx), qui cache sa barre de titre. Un seul composant pour les deux : quand le masque se
@@ -11,18 +12,20 @@ interface Props {
   /** Icône du programme (image en data:…), ou null : un dessin de sac à la place */
   icon: string | null
   canClose: boolean
+  /** Fermer annule le lancement (LauncherPanelState.quits) */
+  quits: boolean
   /** Hauteur de la bande (pixels CSS) : elle couvre la barre de titre de la fenêtre */
   height: number
 }
 
-export default function PanelHead({ title, icon, canClose, height }: Props) {
+export default function PanelHead({ title, icon, canClose, quits, height }: Props) {
   return (
     <header className="panel-mask-head" style={{ height }}>
       <span className="panel-mask-icon">{icon ? <img src={icon} alt="" /> : <StoreIcon />}</span>
       <span className="panel-mask-title">{title}</span>
       {canClose && (
         <button className="panel-mask-close" onClick={() => window.api.closeLauncherPanel()}>
-          <ControlKey pad="face-right" keyName={t('Échap')} /> {t('Fermer')}
+          <ControlKey pad="face-right" keyName={t('Échap')} /> {quits ? t('Annuler') : t('Fermer')}
         </button>
       )}
     </header>

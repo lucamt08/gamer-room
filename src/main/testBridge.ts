@@ -16,6 +16,8 @@
 //   GET  /programmes/<id du jeu> → les programmes de ce jeu qui tournent (ceux de son dossier, ou son vrai .exe)
 //   POST /oublier/<id du jeu>    → oublie le vrai .exe appris et « sauter le launcher » : le prochain lancement
 //                                  se passe comme le tout premier (launcher de l'éditeur compris)
+//   GET  /elements → où cliquer dans la fenêtre montrée dans le panneau (fenêtre classique de Windows : ses boutons, ses cases et
+//                                  ses listes ; des places seulement, jamais ce qui y est écrit)
 //   GET  /fenetres[/<id du jeu>] → les fenêtres des launchers (magasins, éditeurs, anti-triche) et du jeu, montrées
 //                                  ou cachées derrière Gamer Room : ce qu'un magasin ouvre en démarrant (la tournée,
 //                                  scripts/robot/tournee.mjs). Jamais les fenêtres des autres programmes du PC.
@@ -45,10 +47,12 @@ import { noteGameUpdated, simulateDownloads } from './downloads/downloads'
 import type { StoreDownload } from './downloads/storeDownload'
 import { getCurtainWindow, isCurtainCovering } from './curtain'
 import { isOverlayOpen, isOverlayReadyForChoice } from './gameOverlay'
+import { watchMenuSmoothness } from './testSmoothness'
 import { spawn } from 'node:child_process'
 import { dirname } from 'node:path'
 import { describePanel, getPanelTarget, isPanelOpen, openAppPanel } from './launcherEmbed'
 import { showMaskOnPhotos } from './panelMask'
+import { openPanelList } from './panelPopups'
 import { sendMotionForTests } from './padRelay'
 import { closePanelKeyboard, describePanelKeyboard, openPanelKeyboard, testPanelKeyboard } from './panelKeyboard'
 import { openPanelMail, setMailOpenerForTests } from './panelMail'
@@ -92,7 +96,7 @@ function readState(): Record<string, unknown> {
     rideau: { visible: !!curtain, couvre: isCurtainCovering(), opacite: curtain?.getOpacity() ?? 0 },
     menuEnJeu: isOverlayOpen(),
     menuPret: isOverlayReadyForChoice(), // (dessiné et prêt à recevoir un choix)
-    panneau: { hub: isPanelOpen('hub'), rideau: isPanelOpen('curtain'), ...describePanel() },
+    panneau: { hub: isPanelOpen('hub'), rideau: isPanelOpen('curtain'), ...describePanel(), liste: !!openPanelList() }, // (une liste y est ouverte)
     clavier: describePanelKeyboard()
   }
 }
@@ -167,6 +171,7 @@ function launcherWindows(
 export function startTestBridge(guide: GuideHandlers): void {
   const port = Number(process.env['GAMER_ROOM_TEST_PORT'])
   if (!port) return
+  watchMenuSmoothness()
   const server = createServer((request, response) => {
     const reply = (code: number, body: unknown): void => {
       response.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' })
@@ -272,7 +277,7 @@ export function startTestBridge(guide: GuideHandlers): void {
             }
             if (aller) sendToHub(IPC.goToGame, aller)
             // (la notification du hub, sans lui donner la main)
-            if (annonce) sendToHub(IPC.gameInstalled, getGame(annonce))
+            if (annonce) sendToHub(IPC.gameReady, { game: getGame(annonce), update: false })
             if (fini && getGame(fini)) {
               const game = updateGame(fini, { installed: true })
               sendToHub(IPC.gameUpdated, game)
@@ -338,6 +343,10 @@ export function startTestBridge(guide: GuideHandlers): void {
         return reply(200, { ok: true })
       }
       if (request.method === 'GET' && action === 'fenetres') return reply(200, launcherWindows(id || undefined))
+      if (request.method === 'GET' && action === 'elements') {
+        const target = getPanelTarget()
+        return reply(200, target ? wm.listNativeControls(target.hwnd).map((c) => ({ ...c.aim, liste: c.list })) : [])
+      }
       if (request.method === 'POST' && action === 'oublier' && id) {
         const game = updateGame(id, { realExePath: null, skipLauncher: undefined })
         console.log(`[test] "${game.name}" : vrai .exe oublié, le prochain lancement sera comme le premier`)

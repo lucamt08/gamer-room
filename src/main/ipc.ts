@@ -76,7 +76,7 @@ import { keepKit } from './film/filmKit'
 import type { FilmKit } from '@shared/film'
 import { getPadMode, setPadMode } from './padMode'
 import { getDownloads, getInstallProgress } from './downloads/downloads'
-import { openStoreDownloads } from './downloads/openStoreDownloads'
+import { controlDownload, openStoreDownloads } from './downloads/openStoreDownloads'
 import { installGame } from './steamInstalls'
 import { addPcGames, listPcGames } from './pcGames/pcGames'
 import { updateGameSizes } from './gameSizes'
@@ -193,17 +193,17 @@ export function registerIpcHandlers(): void {
   })
 
   // --- Lancement ---
-  ipcMain.handle(IPC.launchGame, async (_event, id: string) => {
+  ipcMain.handle(IPC.launchGame, async (_event, id: string, updateFirst: unknown) => {
     const game = library.getGame(id)
     if (!game) throw new Error(t('Jeu introuvable.'))
     if (game.installed === false) throw new Error(t("Ce jeu n'est pas installé : clique sur « Installer »."))
-    await launchGame(game)
+    await launchGame(game, updateFirst === true)
     library.updateGame(id, { lastPlayedAt: new Date().toISOString() })
   })
   ipcMain.handle(IPC.killGame, () => killRunningGame())
   ipcMain.handle(IPC.resumeGame, () => resumeGame())
   ipcMain.handle(IPC.showLauncher, () => showLauncher())
-  ipcMain.handle(IPC.painted, (_event, id: number) => onPainted(id))
+  ipcMain.handle(IPC.painted, (_event, id: number, complete?: boolean) => onPainted(id, complete))
   // Animations de lancement : le hub prépare de quoi continuer son image dans le rideau (film/filmKit.ts)
   ipcMain.on(IPC.filmKit, (event, kit: FilmKit) => {
     if (event.sender !== getHub()?.webContents) return
@@ -237,8 +237,12 @@ export function registerIpcHandlers(): void {
   })
   ipcMain.handle(IPC.getInstallProgress, () => getInstallProgress())
   ipcMain.handle(IPC.getDownloads, () => getDownloads())
-  // Bouton « Installation 42 % » : là où le magasin montre ses téléchargements, dans le panneau comme toute fenêtre d'un autre
-  // programme (downloads/openStoreDownloads.ts)
+  // Carte « Mise à jour » : mettre un téléchargement en route ou en pause (downloads/openStoreDownloads.ts)
+  ipcMain.handle(IPC.controlDownload, async (_event, id: unknown, order: unknown) => {
+    const game = typeof id === 'string' ? library.getGame(id) : undefined
+    return !!game && (order === 'go' || order === 'pause') && (await controlDownload(game, order))
+  })
+  // … ou voir là où le magasin montre ses téléchargements, dans le panneau comme toute fenêtre d'un autre programme
   ipcMain.handle(IPC.openDownloads, (_event, id: unknown) => openStoreDownloads(typeof id === 'string' ? library.getGame(id) : undefined))
   ipcMain.handle(IPC.launcherPanelSlot, (_event, slot: PanelSlot) => {
     const ok = [slot?.x, slot?.y, slot?.width, slot?.height].every((n) => typeof n === 'number' && Number.isFinite(n))

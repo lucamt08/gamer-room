@@ -44,8 +44,8 @@ const MAX_TITLE_BAR = 80
 const FADE_MS = 220
 /** Temps laissé au masque pour être à l'écran, ses fondus finis, au plus (ms) : un magasin qui démarre occupe tout le PC */
 const PAINT_MAX_MS = 1_500
-/** Durée de l'animation de Chromium quand la fenêtre du masque s'affiche, avec un peu de marge (ms) : jouée à vide */
-const SHOW_ANIMATION_MS = 280
+/** Le temps que Windows montre vraiment la fenêtre du masque, avec de la marge (ms) : passé à vide */
+const SHOW_ANIMATION_MS = 120
 /**
  * Rien à montrer : la fenêtre du masque est affichée, mais réduite à deux points transparents. DEUX, pas un seul : Chromium
  * croit pleine une fenêtre d'un seul morceau, et la fenêtre de Steam rangée dessous « s'endormait » (elle ne se dessinait plus,
@@ -63,6 +63,8 @@ export interface MaskTarget {
   /** Le .exe du programme (pour son icône), ou null */
   exePath: string | null
   canClose: boolean
+  /** « Fermer » annule le lancement (voir onQuit dans launcherEmbed.ts) */
+  quits: boolean
   /** La seule partie à laisser voir (pixels réels, depuis le coin en haut à gauche de la fenêtre) ; null = tout */
   area: wm.Rect | null
 }
@@ -295,7 +297,7 @@ export function showPanelMask(target: MaskTarget, reference: wm.Hwnd = target.hw
     const { visible, bar, scale } = measure(target.hwnd)
     const bounds = outerBounds(visible, bar, scale)
     const icon = maskIcon(target.exePath)
-    const key = `${target.title}|${target.canClose}|${icon ? icon.length : 0}`
+    const key = `${target.title}|${target.canClose}|${target.quits}|${icon ? icon.length : 0}`
     const moved =
       !current ||
       current.cover !== cover ||
@@ -341,6 +343,7 @@ export function showPanelMask(target: MaskTarget, reference: wm.Hwnd = target.hw
         title: target.title,
         icon,
         canClose: target.canClose,
+        quits: target.quits,
         header,
         edge: BEZEL + INSET,
         hole,

@@ -6,7 +6,7 @@ import { formatPercent, formatNumber, t, tn } from '@shared/i18n'
 import { formatSize } from '@shared/playtime'
 import { FAMILY_LABEL } from '../controllers/controllerFamily'
 import { coverOf, relativeDay } from '../carnet/carnetView'
-import { downloadGauge, downloadLabel, timeLeftSentence } from '../downloads/downloadTexts'
+import { downloadGauge, downloadLabel, timeLeftSentence, updateFact, updateText } from '../downloads/downloadTexts'
 import type { FloorActions, FloorLineData, FloorPiece } from './floorTypes'
 import { Hours } from './gameDrawings'
 import { Disk, Download, Pad, Volume, type DiskSpot } from './pcDrawings'
@@ -15,7 +15,7 @@ import type { PcData } from './usePcData'
 export interface PcLineInput {
   pc: PcData
   games: Game[]
-  /** Les téléchargements en cours, tous magasins confondus (App.tsx). */
+  /** Les téléchargements, tous magasins confondus, mises à jour qui attendent comprises (App.tsx). */
   downloads: Downloads
   actions: { current: FloorActions }
   /** Le son a changé de sortie : le relire. */
@@ -28,12 +28,13 @@ export function pcLine(input: PcLineInput): FloorLineData {
 
 /** Où en est ce téléchargement (son pourcentage est déjà écrit sur son dessin). */
 function downloadLine(download: GameDownload): string {
-  if (download.state !== 'downloading') return downloadLabel(download)
+  if (download.state !== 'downloading') return download.update ? updateText(download) : downloadLabel(download)
   return [download.update ? t('Se met à jour') : t('Se télécharge'), timeLeftSentence(download)].filter(Boolean).join(' · ')
 }
 
 function downloads({ games, downloads, actions }: PcLineInput): FloorPiece[] {
   return Object.entries(downloads)
+    .filter(([, download]) => !download.quiet)
     .map(([id, download]) => ({ game: games.find((game) => game.id === id), download, percent: downloadGauge(download) ?? 0 }))
     .filter((item): item is typeof item & { game: Game } => !!item.game)
     .sort((a, b) => b.percent - a.percent)
@@ -53,8 +54,8 @@ function downloads({ games, downloads, actions }: PcLineInput): FloorPiece[] {
 }
 
 /** Les mises à jour que Steam garde pour plus tard : un seul élément pour toutes, ses jeux sont dans son tiroir. */
-function updates({ pc, games, downloads, actions }: PcLineInput): FloorPiece[] {
-  const waiting = games.filter((game) => game.steamAppId && game.installed !== false && !downloads[game.id] && pc.toDownload.includes(game.id))
+function updates({ games, downloads, actions }: PcLineInput): FloorPiece[] {
+  const waiting = games.filter((game) => game.steamAppId && downloads[game.id]?.quiet)
   if (waiting.length === 0) return []
   return [
     {
@@ -73,8 +74,8 @@ function updates({ pc, games, downloads, actions }: PcLineInput): FloorPiece[] {
         ratio: 2 / 3,
         look: 'image',
         image: coverOf(game),
-        facts: [t('Mise à jour en attente')],
-        verb: t('Voir dans Steam'),
+        facts: [updateFact(downloads[game.id])],
+        verb: t('Voir'),
         role: 'nav',
         run: () => actions.current.openDownloads(game.id)
       }))

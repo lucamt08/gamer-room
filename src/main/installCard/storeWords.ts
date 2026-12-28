@@ -1,7 +1,7 @@
 // pas-a-traduire: tout le fichier (les mots des magasins, pas les nôtres)
-// Les mots de Riot et de Battle.net, dans toutes leurs langues, relevés dans leurs propres fichiers. Ils servent à reconnaître LEURS
-// boutons avant d'appuyer dessus : chez eux, le même bouton dit « Installer », puis « Jouer », puis « Mettre à jour ». Un mot changé
-// par une mise à jour du magasin ? Gamer Room ne le reconnaît plus, n'appuie sur rien, et montre la vraie fenêtre.
+// Les mots des magasins, dans toutes leurs langues, relevés dans leurs propres fichiers. Ils servent à reconnaître LEURS boutons
+// avant d'appuyer dessus : chez eux, le même bouton dit « Installer », puis « Jouer », puis « Mettre à jour ». Un mot changé par une
+// mise à jour du magasin ? Gamer Room ne le reconnaît plus, n'appuie sur rien, et montre la vraie fenêtre.
 
 /** Sans les majuscules, ni la forme de l'apostrophe : « Commencer l’installation » = « commencer l'installation » */
 function plain(text: string): string {
@@ -39,6 +39,28 @@ const CHANGE_FOLDER = [
   'Change Folder', 'Changer de répertoire', 'Ordner ändern', 'Cambiar carpeta', 'Mudar pasta', 'Cambia cartella', 'Zmień folder', 'Изменить папку',
   'เปลี่ยนโฟลเดอร์', '更改路径', '變更資料夾', 'フォルダを変更', '폴더 변경'
 ].map(plain)
+
+/**
+ * Le gros bouton de la page d'un jeu chez Steam, quand il met son téléchargement en route : « Mettre à jour », « Reprendre »,
+ * « Télécharger »… (Pas « Installer », qui ouvre sa boîte, ni « Jouer ».)
+ */
+export const STEAM_GO = [
+  'Update', 'Mettre à jour', 'Aktualisieren', '업데이트', '更新', 'Actualizar', 'Aktualizovat', 'تحديث', 'Frissítés', 'Aggiorna', 'Kemas Kini',
+  'Opdater', 'Güncelle', 'Päivitä', 'Perbarui', 'Bijwerken', 'Оновити', 'Обновяване', 'Oppdater', 'Uppdatera', 'Atualizar', 'Cập nhật', 'อัปเดต',
+  'アップデート', 'Обновить', 'Ενημέρωση', 'Actualizează', 'Zaktualizuj',
+  'Resume', 'Reprendre', 'Fortsetzen', '계속하기', '繼續', 'Reanudar', 'Pokračovat', 'استئناف', 'Folytatás', 'Riprendi', 'Genoptag', 'Devam Et',
+  'Jatka', 'Lanjutkan', 'Hervatten', 'Продовжити', 'Възобновяване', 'Gjenoppta', 'Återuppta', 'Retomar', 'Tiếp tục', 'ดำเนินการต่อ', '再開',
+  'Продолжить', 'Επαναφορά', '继续', 'Reia', 'Wznów',
+  'Download', 'Télécharger', 'Herunterladen', '다운로드', '下載', 'Descargar', 'Stáhnout', 'تنزيل', 'Letöltés', 'Scarica', 'Muat Turun', 'İndir',
+  'Lataa', 'Unduh', 'Downloaden', 'Завантажити', 'Сваляне', 'Last ned', 'Ladda ned', 'Transferir', 'Tải về', 'ดาวน์โหลด', 'ダウンロード', 'Загрузить',
+  'Λήψη', '下载', 'Baixar', 'Descarcă', 'Pobierz'
+]
+/** … et quand il le met en pause. */
+export const STEAM_PAUSE = [
+  'Pause', 'Mettre en pause', 'Pausieren', '일시 정지', '暫停', 'Poner en pausa', 'Pozastavit', 'إيقاف مؤقت', 'Szünet', 'Sospendi', 'Jeda', 'Duraklat',
+  'Keskeytä', 'Pauzeren', 'Призупинити', 'Пауза', 'Pausa', 'Pausar', 'Tạm dừng', 'หยุดชั่วคราว', '一時停止', 'Приостановить', 'Παύση', '暂停',
+  'Întrerupe', 'Wstrzymaj'
+]
 
 export const isInstallWord = (text: string): boolean => INSTALL.includes(plain(text))
 export const isStartFreeWord = (text: string): boolean => START_FREE.includes(plain(text))

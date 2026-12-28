@@ -1,0 +1,36 @@
+/* La carte « Mise à jour » (UpdateCard.tsx). Le reste est celui de la carte « Installer » (components/installCard.css). */
+
+/* La jauge : sa place est gardée, elle n'apparaît que quand quelque chose est arrivé */
+.update-gauge {
+  height: 2px;
+  margin-top: clamp(16px, 2.4vh, 44px);
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--text) 18%, transparent);
+  opacity: 0;
+  transition: opacity 0.4s cubic-bezier(0.37, 0, 0.63, 1);
+}
+.update-gauge.is-on {
+  opacity: 1;
+}
+.update-gauge > i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  box-shadow: 0 0 14px rgba(var(--accent-rgb), 0.6);
+  transform-origin: 0 50%;
+  transition:
+    scale 0.9s cubic-bezier(0.37, 0, 0.63, 1),
+    opacity 0.3s ease;
+}
+.update-gauge.is-paused > i {
+  opacity: 0.5;
+  box-shadow: none;
+}
+.update-facts {
+  margin: clamp(8px, 1.1vh, 20px) 0 0;
+  font-size: clamp(14px, 1.65vh, 29px);
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  color: color-mix(in srgb, var(--text) 70%, transparent);
+}

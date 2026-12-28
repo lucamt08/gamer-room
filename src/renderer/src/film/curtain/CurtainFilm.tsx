@@ -22,6 +22,8 @@ interface Props {
   asks: boolean
   /** Le bouton « Retour » de la manette annule. */
   backCancels: boolean
+  /** Le magasin met le jeu à jour : annuler, c'est seulement revenir au hub. */
+  updating: boolean
   /** Le jeu peut encore être annulé, le launcher peut être montré. */
   canCancel: boolean
   canShowLauncher: boolean
@@ -34,7 +36,7 @@ const WORDS_AFTER = 1100
 /** Le même texte, à un nombre près (« … 12 % », puis « … 13 % »). */
 const sameWords = (a: string, b: string): boolean => a.replace(/\d+/g, '') === b.replace(/\d+/g, '')
 
-export default function CurtainFilm({ show, onShow, text, percent, asks, backCancels, canCancel, canShowLauncher, covered }: Props) {
+export default function CurtainFilm({ show, onShow, text, percent, asks, backCancels, updating, canCancel, canShowLauncher, covered }: Props) {
   const [shown, setShown] = useState(text)
   const padUi = useInputMode() === 'pad'
   useLayoutEffect(() => curtainDirector.mount(onShow), [onShow])
@@ -46,6 +48,8 @@ export default function CurtainFilm({ show, onShow, text, percent, asks, backCan
 
   return (
     <>
+      {/* Tout au fond : la photo du jeu figé, sur laquelle il s'ouvre */}
+      <div className="film-shot" data-film-part="shot" aria-hidden="true" />
       <FilmLayer />
       <div className="film film-boxes" data-film-part="box" aria-hidden="true" />
       <div className="film film-name" data-film-part="name" aria-hidden="true" />
@@ -65,7 +69,7 @@ export default function CurtainFilm({ show, onShow, text, percent, asks, backCan
               )}
               <button className="action-word" onClick={() => window.api.killGame()}>
                 {padUi && backCancels && <PadGlyph name="face-right" />}
-                {t('Annuler')}
+                {updating ? t('Retour au hub') : t('Annuler')}
               </button>
             </ActionRow>
           )}

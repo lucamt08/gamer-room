@@ -1,13 +1,14 @@
 // La photo du jeu, toute floue : c'est le « verre » du volet. Calculée UNE fois, en tout petit, avant d'afficher le menu :
-// flouter le jeu en direct (backdrop-filter) coûterait à la carte graphique à chaque image, alors que le jeu en a besoin.
+// flouter le jeu en direct (backdrop-filter) coûterait à la carte graphique à chaque image. (La vraie photo, nette, est posée derrière
+// le menu par GameShot.tsx.)
 const WIDTH = 320
 const BLUR = 9
 
 /** null : pas de photo (menu par-dessus le hub, ou capture ratée). */
-export async function softPhoto(photo: string | undefined): Promise<string | null> {
-  if (!photo) return null
+export async function softPhoto(small: string | undefined): Promise<string | null> {
+  if (!small) return null
   const image = new Image()
-  image.src = photo
+  image.src = small
   try {
     await image.decode()
   } catch {

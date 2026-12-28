@@ -4,8 +4,11 @@
 //  - l'interface reçoit la liste (pourcentage, temps qui reste…) à chaque changement : renderer/src/downloads/ ;
 //  - l'écran de chargement et le lancement d'un jeu ne regardent que le pourcentage (une mise à jour avant de jouer) ;
 //  - fini : l'état « installé » du jeu est relu tout de suite, et une petite notification le dit (installedNotice.ts).
+//
+// Une mise à jour que le magasin garde pour plus tard est dite sous son jeu (« Mise à jour à faire »), pas dans les listes. Le
+// joueur la met en route ou en pause depuis Gamer Room (openStoreDownloads.ts) : elle y va, comme une installation, jusqu'à la fin.
 
-import type { Download, Downloads } from '@shared/downloads'
+import type { Download, DownloadOrder, Downloads, ReadyNotice } from '@shared/downloads'
 import type { Game, InstallProgress } from '@shared/types'
 import { getHub, onHubVisible } from '../hub'
 import { getGame, getGames } from '../library'
@@ -17,7 +20,7 @@ import { readBattleNetDownloads } from './battleNetDownloads'
 import { DownloadMeter } from './downloadMeter'
 import { readEpicDownloads } from './epicDownloads'
 import { readRiotDownloads } from './riotDownloads'
-import { readSteamDownloads } from './steamDownloads'
+import { isSteamUpToDate, readSteamDownloads } from './steamDownloads'
 import type { AskedInstall, DownloadReader, StoreDownload } from './storeDownload'
 
 const BUSY_MS = 1_000
@@ -41,8 +44,8 @@ export interface DownloadHandlers {
   onDownloads: (downloads: Downloads) => void
   /** Le pourcentage de chaque téléchargement a changé, mises à jour en attente comprises (lancement d'un jeu) */
   onProgress: (progress: InstallProgress) => void
-  /** Un jeu dont on a vu l'installation est prêt */
-  onInstalled: (game: Game) => void
+  /** Un jeu dont on a vu l'installation est prêt ; ou sa mise à jour, demandée depuis Gamer Room, est faite */
+  onReady: (notice: ReadyNotice) => void
 }
 
 let handlers: DownloadHandlers | null = null
@@ -55,18 +58,27 @@ const asked = new Map<string, AskedInstall>()
 const meters = new Map<string, DownloadMeter>()
 /** Jeux dont l'installation a été vue ou demandée depuis que Gamer Room est ouvert : eux seuls ont leur notification à la fin */
 const followed = new Set<string>()
+/** Les mises à jour que le joueur a mises en route, ou en pause, depuis Gamer Room (pareil : leur notification à la fin) */
+const askedUpdates = new Set<string>()
 /** Téléchargement disparu : le jeu est peut-être fini, son magasin est en train de le noter (numéro → depuis quand) */
 const settling = new Map<string, number>()
+/** Le jeu qui se lance : l'écran de chargement montre où en est sa mise à jour (watchLaunch) */
+let launching: string | null = null
 
 /** Pendant une partie, le hub est caché : on suit plus doucement, et on ne lui envoie rien (il aura tout en revenant) */
 const isHubShown = (): boolean => getHub()?.isVisible() ?? false
 
-/** Un joueur ne s'intéresse à une mise à jour que pendant qu'elle avance (Steam en a souvent une dizaine en attente) */
-const isWorthShowing = (d: Download): boolean => !d.update || d.state === 'downloading' || d.state === 'finishing'
+/** Une mise à jour n'a sa place dans les listes que pendant qu'elle avance (Steam en a souvent une dizaine en attente) */
+const isMoving = (state: Download['state']): boolean => state === 'downloading' || state === 'finishing'
 
-/** Les téléchargements à montrer dans l'interface. */
+/** Les téléchargements à montrer dans l'interface (`quiet` : sous leur jeu seulement). */
 export function getDownloads(): Downloads {
-  return Object.fromEntries(Object.entries(current).filter(([, d]) => isWorthShowing(d)))
+  return current
+}
+
+/** Le téléchargement de ce jeu (installation ou mise à jour), s'il en a un. */
+export function getDownload(gameId: string): Download | undefined {
+  return current[gameId]
 }
 
 /** Le pourcentage de chaque téléchargement (ceux qui en ont un). */
@@ -91,12 +103,27 @@ export function noteInstallAsked(gameId: string, accepted: boolean, diskBytes: n
   else schedule()
 }
 
+/** Le joueur s'occupe de ce téléchargement depuis Gamer Room (mis en route, en pause…) : une mise à jour est alors suivie jusqu'au bout. */
+export function noteOrder(game: Game): void {
+  if (game.installed !== false) askedUpdates.add(game.id)
+  check()
+}
+
+/** Un jeu se lance (null : il est là, ou plus rien ne se lance). S'il vient d'un magasin, on regarde de près où en est sa mise à jour. */
+export function watchLaunch(gameId: string | null): void {
+  const game = gameId ? getGame(gameId) : undefined
+  const next = game && (game.steamAppId || game.source) ? game.id : null
+  if (next === launching) return
+  launching = next
+  if (handlers) schedule()
+}
+
 /** Un jeu a changé (les suivis steamInstalls.ts, epicInstalls.ts…). Prêt, et on l'a vu s'installer : c'est fini. */
 export function noteGameUpdated(game: Game): void {
   if (game.installed === false || !followed.delete(game.id)) return
   asked.delete(game.id)
   settling.delete(game.id)
-  handlers?.onInstalled(game)
+  handlers?.onReady({ game, update: false })
   // Le bandeau et la jaquette n'ont plus à parler de lui (tout de suite, pas à la prochaine seconde ; mais après la
   // vérification en cours, si c'est elle qui vient de le voir installé)
   if (timer) clearTimeout(timer)
@@ -125,17 +152,43 @@ function toDownload(found: StoreDownload, now: number): Download {
     doneBytes: done,
     totalBytes: total,
     secondsLeft: state === 'downloading' ? meter.secondsLeft(total ?? (percent === null ? null : 100), now) : null,
-    update
+    update,
+    quiet: update && !isMoving(state) && !askedUpdates.has(found.gameId),
+    playable: found.playable ?? false
   }
 }
 
-const PREPARING: Download = { state: 'preparing', percent: null, doneBytes: null, totalBytes: null, secondsLeft: null, update: false }
+/** Demandé, et le magasin n'en parle pas encore. */
+const PREPARING: Download = {
+  state: 'preparing',
+  percent: null,
+  doneBytes: null,
+  totalBytes: null,
+  secondsLeft: null,
+  update: false,
+  quiet: false,
+  playable: false
+}
+
+/** Cette mise à jour n'est plus là : est-elle faite ? (Sinon, elle a été annulée dans le magasin.) */
+function isUpdateDone(game: Game, before: Download): boolean {
+  if (game.steamAppId && !simulated) return isSteamUpToDate(game.steamAppId)
+  return before.state === 'finishing' || (before.percent ?? 0) >= 90
+}
 
 /** Les téléchargements imités par le robot testeur, au lieu des vrais (testBridge.ts). */
 let simulated: StoreDownload[] | null = null
 export function simulateDownloads(downloads: StoreDownload[] | null): void {
   simulated = downloads
   check()
+}
+/** … le magasin imité obéit : vrai (rien n'est demandé au vrai). */
+export function simulateOrder(gameId: string, order: DownloadOrder): boolean {
+  if (!simulated) return false
+  simulated = simulated.map((d) => (d.gameId === gameId ? { ...d, state: order === 'go' ? 'downloading' : 'paused' } : d))
+  const game = getGame(gameId)
+  if (game) noteOrder(game)
+  return true
 }
 
 function readStores(): StoreDownload[] {
@@ -171,9 +224,13 @@ function look(): void {
 
   // Disparu : fini, ou annulé dans le magasin. On relit tout de suite l'état du jeu ; en attendant, il « se range ».
   for (const [id, before] of Object.entries(current)) {
-    if (next[id] || before.update || before.state === 'preparing') continue
+    if (next[id]) continue
     const game = getGame(id)
-    if (!game || game.installed !== false) continue
+    if (before.update) {
+      if (askedUpdates.delete(id) && game && isUpdateDone(game, before)) handlers?.onReady({ game, update: true })
+      continue
+    }
+    if (before.state === 'preparing' || !game || game.installed !== false) continue
     const since = settling.get(id) ?? now
     settling.set(id, since)
     checkInstalled(game)
@@ -210,7 +267,7 @@ function send(): void {
   if (!isHubShown()) return
   const downloads = getDownloads()
   // (les octets changent à chaque seconde : ils partent avec le reste, pas tout seuls, sinon tout le hub se redessinerait)
-  const text = JSON.stringify(Object.entries(downloads).map(([id, d]) => [id, d.state, d.percent, d.secondsLeft, d.totalBytes]))
+  const text = JSON.stringify(Object.entries(downloads).map(([id, d]) => [id, d.state, d.percent, d.secondsLeft, d.totalBytes, d.quiet, d.playable]))
   if (text !== sentDownloads) {
     sentDownloads = text
     handlers?.onDownloads(downloads)
@@ -220,7 +277,7 @@ function send(): void {
 function schedule(): void {
   if (timer) clearTimeout(timer)
   const busy = Object.values(current).some((d) => d.state !== 'queued' && d.state !== 'paused') || asked.size > 0
-  timer = setTimeout(check, busy && isHubShown() ? BUSY_MS : IDLE_MS)
+  timer = setTimeout(check, launching || (busy && isHubShown()) ? BUSY_MS : IDLE_MS)
 }
 
 function check(): void {

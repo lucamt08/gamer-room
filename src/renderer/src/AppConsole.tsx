@@ -51,8 +51,10 @@ import { cleanError, countColumns, COVER_SEARCHES_AT_ONCE, forEachFewAtATime } f
 import { playTick } from './sound'
 import ConsoleBackground from './home/ConsoleBackground'
 import LaunchBlack, { useLaunchSteps, type LaunchKind } from './components/LaunchBlack'
-import { downloadFacts, playButtonLabel, updateText } from './downloads/downloadTexts'
+import { downloadFacts, playButtonLabel, updateFact } from './downloads/downloadTexts'
 import { useDownloads } from './downloads/useDownloads'
+import { useUpdateCard } from './downloads/useUpdateCard'
+import UpdateCard from './downloads/UpdateCard'
 import HubNotices from './downloads/HubNotices'
 import { applyColors } from './theme/theme'
 import { applyLook, lookOf, useLook } from './theme/look'
@@ -104,7 +106,7 @@ function formatLastPlayed(lastPlayedAt: string | null): string {
  */
 function formatGameStats(game: Game, download: Download | undefined): string {
   if (download && game.installed === false) return downloadFacts(game, download).join(' · ')
-  const parts: string[] = download ? [updateText(download)] : []
+  const parts: string[] = download ? [updateFact(download)] : []
   const playtime = formatPlaytime(totalPlaytimeSeconds(game))
   if (playtime) parts.push(t('{playtime} de jeu', { playtime }))
   // Temps de départ saisi à la main mais jamais lancé : pas de "Jamais joué" à côté
@@ -156,8 +158,9 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
   const [running, setRunning] = useState<RunningState>({ running: false, gameId: null })
   const [toast, setToast] = useState<{ text: string; error?: boolean } | null>(null)
   const [dragging, setDragging] = useState(false)
-  // Téléchargements en cours, de tous les magasins (id du jeu → où il en est)
-  const downloads = useDownloads()
+  // Téléchargements, tous magasins confondus (id du jeu → où il en est) : ceux qui sont en cours, et tous (mises à jour qui
+  // attendent comprises : elles ne sont écrites que sous leur jeu)
+  const { downloads, all: allDownloads } = useDownloads()
   // Réglages de défilement (molette, glisser, manette), mis à jour quand on enregistre les Paramètres
   const [scroll, setScroll] = useState<ScrollSettings>(DEFAULT_SCROLL_SETTINGS)
   // Réglages d'apparence utiles ici : le fond animé / ralenti / fixe, et l'ambiance sonore de la DA Cinéma
@@ -412,6 +415,9 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
     running.running &&
     running.phase === 'playing' &&
     (game.id === running.gameId || !!otherCopies.get(game.id)?.some((c) => c.id === running.gameId))
+  /** La mise à jour du jeu choisi, à faire ou en route (rien pendant qu'on y joue) */
+  const itsDownload = selectedGame && allDownloads[selectedGame.id]
+  const selectedUpdate = itsDownload?.update && !isPlaying(selectedGame) ? itsDownload : undefined
 
   /**
    * « Reprendre le jeu » : l'interface s'efface, la lave prend la couleur de la jaquette puis se disperse, et
@@ -424,8 +430,9 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
     window.api.resumeGame()
   }
 
+  /** Lance ce jeu pour de bon (« Jouer » passe d'abord par updateCard.play : une mise à jour l'attend peut-être). */
   const launch = useCallback(
-    async (game: Game | undefined) => {
+    async (game: Game | undefined, updateFirst = false) => {
       if (!game) return
       // Hub ouvert en pleine partie (bouton Xbox / PS) : « Reprendre le jeu »
       if (isPlaying(game)) {
@@ -437,12 +444,12 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
         // Jeu Steam, Epic ou Riot pas installé : « Jouer » devient « Installer » (le magasin ouvre sa fenêtre
         // d'installation, affichée dans un panneau de Gamer Room : voir LauncherPanel.tsx)
         if (game.installed === false) {
-          // Déjà en cours (« Installation 42 % ») : les téléchargements de son magasin
-          if (downloads[game.id]) await window.api.openDownloads(game.id)
+          // Déjà en cours (« Installation 42 % ») : sa carte, ou les téléchargements de son magasin
+          if (downloads[game.id]) updateCard.show(game)
           else await install(game.id)
           return
         }
-        await window.api.launchGame(game.id)
+        await window.api.launchGame(game.id, updateFirst)
       } catch (e) {
         showToast(cleanError(e), true)
       }
@@ -450,6 +457,9 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [running, otherCopies, downloads]
   )
+  // Une mise à jour attend le jeu : la carte « Mise à jour » la propose, avant de le lancer (downloads/UpdateCard.tsx)
+  const updateCard = useUpdateCard(allDownloads, running.running, (game, updateFirst) => void launch(game, updateFirst))
+  const updateCardGame = updateCard.card ? games.find((g) => g.id === updateCard.card!.gameId) : undefined
 
   /** Ajoute des jeux à partir de chemins de fichiers, puis cherche leurs jaquettes. */
   const addPaths = async (paths: string[]): Promise<void> => {
@@ -749,7 +759,7 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
         openDetails()
         break
       case 'menu':
-        launch(selectedGame)
+        updateCard.play(selectedGame)
         break
       case 'edit':
         if (selectedGame) setModal({ kind: 'edit', gameId: selectedGame.id })
@@ -847,14 +857,14 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
           scrollHome(true)
           break
         case 'confirm':
-          if (actionIndex === 0) launch(selectedGame)
+          if (actionIndex === 0) updateCard.play(selectedGame)
           else openDetails()
           break
         case 'details':
           openDetails()
           break
         case 'menu':
-          launch(selectedGame)
+          updateCard.play(selectedGame)
           break
       }
       return
@@ -889,7 +899,7 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
         else openDetails()
         break
       case 'menu':
-        launch(selectedGame)
+        updateCard.play(selectedGame)
         break
       case 'edit':
         if (selectedGame) setModal({ kind: 'edit', gameId: selectedGame.id })
@@ -925,6 +935,11 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
       if (card) card(action)
       // (Aussi avant qu'une carte soit à l'écran : le magasin met une seconde ou deux à répondre, le joueur peut déjà annuler)
       else if (action === 'back') window.api.closeLauncherPanel()
+      return
+    }
+    // … et la carte « Mise à jour », pareil (downloads/UpdateCard.tsx)
+    if (updateCard.listens) {
+      updateCard.actionRef.current?.(action)
       return
     }
     // 0 ter. Clavier virtuel ouvert (champ de texte rempli à la manette) : c'est lui qui écoute
@@ -973,7 +988,7 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
           break
         case 'confirm':
         case 'menu':
-          launch(selectedGame)
+          updateCard.play(selectedGame)
           break
         case 'edit':
           if (selectedGame) setModal({ kind: 'edit', gameId: selectedGame.id })
@@ -1303,7 +1318,10 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
           games={recentGames}
           rowIndex={rowIndex}
           zone={zone}
-          showcase={showcase}
+          showcase={
+            // (une mise à jour à faire, ou en route : elle ouvre la ligne d'infos du jeu)
+            selectedUpdate ? { ...showcase, meta: `${updateFact(selectedUpdate)} · ${showcase.meta}` } : showcase
+          }
           game={recentGames[rowIndex]}
           sections={sections}
           sectionIndex={Math.min(sectionIndex, sections.length - 1)}
@@ -1338,7 +1356,7 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
                 : playButtonLabel(selectedGame, downloads[selectedGame.id], openingId === selectedGame.id)
               : ''
           }
-          onPlay={() => launch(selectedGame)}
+          onPlay={() => updateCard.play(selectedGame)}
           onDetails={openDetails}
           onOpenLibrary={() => openLibraryPage(variant === 'pop' ? allGamesIndex : libraryIndex)}
           onSettings={() => setModal({ kind: 'settings' })}
@@ -1374,7 +1392,7 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
       )}
 
       {/* Légende des contrôles, dans le coin en bas à droite (seulement ceux de la manette OU du clavier) */}
-      {!modal && !launcherPanel && <ControlHints hints={hubHints()} />}
+      {!modal && !launcherPanel && !updateCard.listens && <ControlHints hints={hubHints()} />}
 
       {/* Fiche du jeu : une carte au milieu (comme la vidéo d'exemple) */}
       {detailsOpen && !fullDetails && selectedGame && (
@@ -1385,9 +1403,10 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
               ? t('Reprendre')
               : playButtonLabel(selectedGame, downloads[selectedGame.id], openingId === selectedGame.id)
           }
+          update={selectedUpdate ? updateFact(selectedUpdate) : null}
           navRef={detailsNavRef}
           onClose={() => setDetailsOpen(false)}
-          onPlay={() => launch(selectedGame)}
+          onPlay={() => updateCard.play(selectedGame)}
           onEdit={() => setModal({ kind: 'edit', gameId: selectedGame.id })}
           onCover={() => setModal({ kind: 'cover', gameId: selectedGame.id })}
           onFull={() => setFullDetails(true)}
@@ -1400,14 +1419,14 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
           ref={detailsRef}
           game={selectedGame}
           otherCopies={otherCopies.get(selectedGame.id) ?? []}
-          stats={[formatGameStats(selectedGame, downloads[selectedGame.id])]}
+          stats={[formatGameStats(selectedGame, allDownloads[selectedGame.id])]}
           playLabel={playButtonLabel(selectedGame, downloads[selectedGame.id], openingId === selectedGame.id)}
           opening={openingId === selectedGame.id}
           running={running.running}
           active={hubVisible && !cardsOut}
           navRef={detailsNavRef}
           onClose={() => setFullDetails(false)}
-          onPlay={() => launch(selectedGame)}
+          onPlay={() => updateCard.play(selectedGame)}
           onEdit={() => setModal({ kind: 'edit', gameId: selectedGame.id })}
           onCover={() => setModal({ kind: 'cover', gameId: selectedGame.id })}
         />
@@ -1419,6 +1438,15 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
       )}
 
       {shownPanel && <LauncherPanel key={shownPanel.state.id} panel={shownPanel} games={games} actionRef={panelActionRef} />}
+      {updateCardGame && (
+        <UpdateCard
+          key={updateCardGame.id}
+          control={updateCard}
+          game={updateCardGame}
+          download={allDownloads[updateCardGame.id]}
+          onError={(e) => showToast(cleanError(e), true)}
+        />
+      )}
 
       {dragging && <div className="drop-overlay">{t('Dépose ton .exe ou raccourci ici')}</div>}
 
@@ -1526,7 +1554,7 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
           onPick={pickFromSearch}
           onPlay={(game) => {
             pickFromSearch(game)
-            launch(game)
+            updateCard.play(game)
           }}
         />
       )}

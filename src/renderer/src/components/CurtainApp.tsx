@@ -7,11 +7,12 @@
 // un launcher attend le joueur (phase 'launcher', ou « le launcher attend sûrement quelque chose »). Il n'y a
 // alors rien à perdre. Une fois le jeu en train de charger, B ne fait rien : un appui par erreur fermerait le
 // jeu en plein démarrage (le bouton « Annuler » reste cliquable à la souris).
+// Le magasin met le jeu à jour avant de le lancer : B = « Retour au hub », la mise à jour continue sans nous.
 //
 // Une fenêtre d'un autre programme à montrer pendant le lancement (le launcher, une question qui bloque le
 // lancement) s'affiche dans le même panneau que dans le hub (LauncherPanel.tsx, voir main/launcherEmbed.ts).
-// B / Échap le referme (s'il peut l'être : une question, il faut y répondre). Une petite question est posée par Gamer Room
-// lui-même (QuestionCard.tsx) : elle prend alors les touches, et B annule le lancement.
+// B / Échap le referme ; si le jeu ne peut pas démarrer sans elle (une question, ses réglages), le lancement est annulé. Une petite
+// question est posée par Gamer Room lui-même (QuestionCard.tsx) : elle prend alors les touches, et B annule aussi le lancement.
 //
 // Le rideau suit la DA choisie (theme/look.ts) : DA d'origine = la lampe à lave et LoadingScreen.tsx ; DA de test
 // (« Nouvelle DA », « Cinéma », « Pop ») = leur propre fond, sans lave, et DaLoadingScreen.tsx.
@@ -121,6 +122,14 @@ export default function CurtainApp() {
   // Jeu à jour pendant le lancement (vrai nom, jaquette trouvés en route)
   const game = (live && (film.held || running.game?.id === content?.game?.id) ? running.game : null) ?? content?.game ?? undefined
 
+  const waits = live ? running.waiting : undefined
+  // Steam met le jeu à jour (en %)… sauf s'il est lancé tel quel ; ou un autre magasin, qui ne donne pas de pourcentage
+  const downloading = live && game && !running.asIs ? installProgress[game.id] : undefined
+  const updating = (downloading !== undefined || (live && !!running.storeUpdating)) && phase !== 'playing' && phase !== 'closing'
+  const backCancels = live && (phase === 'launcher' || waits !== undefined || updating)
+  // (Pendant la mise à jour d'un jeu Steam, aucune fenêtre n'est à montrer : le joueur en suit l'avancement ici)
+  const canShowLauncher = phase !== 'flawless' && !(downloading !== undefined && game?.launchKind === 'steam' && !waits)
+
   const onAction = (action: NavAction): void => {
     // Panneau ouvert : seul « retour » compte (s'il peut être fermé)
     if (panel) {
@@ -128,15 +137,12 @@ export default function CurtainApp() {
       else if (action === 'back' && panel.canClose) window.api.closeLauncherPanel()
       return
     }
-    if (action === 'confirm' && phase !== 'closing' && phase !== 'flawless') window.api.showLauncher()
-    // (Voir en haut du fichier : seulement quand un launcher attend le joueur, le jeu n'a pas démarré)
+    if (action === 'confirm' && phase !== 'closing' && canShowLauncher) window.api.showLauncher()
+    // (Voir en haut du fichier : seulement quand le jeu n'a pas démarré)
     // Pas dans la seconde qui suit la fermeture du panneau : le B qui l'a fermé (lu aussi par le processus
     // principal, voir panelGamepad.ts) ne doit pas annuler le lancement en plus
     const justClosedPanel = Date.now() - panelSeenAt.current < 1_000
-    const waitingForPlayer = running.waiting !== undefined
-    if (action === 'back' && !justClosedPanel && (phase === 'launcher' || waitingForPlayer)) {
-      window.api.killGame()
-    }
+    if (action === 'back' && !justClosedPanel && backCancels) window.api.killGame()
   }
   useKeyboard(onAction, live)
   useGamepad(onAction, live, {
@@ -173,8 +179,6 @@ export default function CurtainApp() {
       <LavaBackground active={lavaDrawing} motion="normal" game={game} launching={!!content} instant warm />
     </div>
   )
-  const downloading = live && game ? installProgress[game.id] : undefined
-  const waits = live ? running.waiting : undefined
   // (jeu fini : son nom reste celui du dernier état reçu)
   const lastGame = useRef<Game | undefined>(undefined)
   if (running.game) lastGame.current = running.game
@@ -194,9 +198,10 @@ export default function CurtainApp() {
       }
       percent={downloading}
       asks={waits === 'launcher' || waits === 'login'}
-      backCancels={phase === 'launcher' || waits !== undefined}
+      backCancels={backCancels}
+      updating={updating}
       canCancel={live && phase !== 'closing'}
-      canShowLauncher={phase !== 'flawless'}
+      canShowLauncher={canShowLauncher}
       covered={!!shownPanel?.state.ready}
     />
   )
@@ -243,9 +248,12 @@ export default function CurtainApp() {
           backdrop={backdropReady ? backdropFile : undefined}
           game={game}
           phase={phase}
-          waiting={live ? running.waiting : undefined}
-          downloadPercent={live && game ? installProgress[game.id] : undefined}
+          waiting={waits}
+          downloadPercent={downloading}
           storeUpdating={live && !!running.storeUpdating}
+          canShowLauncher={canShowLauncher}
+          cancelLabel={updating ? t('Retour au hub') : t('Annuler')}
+          backCancels={backCancels}
           text={curtainText(content, game)}
           still={content.still}
           onCancel={() => (content.mode === 'launcher' ? window.api.closeLauncherPanel() : window.api.killGame())}
@@ -259,9 +267,12 @@ export default function CurtainApp() {
         backdrop={backdropReady ? backdropFile : undefined}
         game={game}
         phase={phase}
-        waiting={live ? running.waiting : undefined}
-        downloadPercent={live && game ? installProgress[game.id] : undefined}
+        waiting={waits}
+        downloadPercent={downloading}
         storeUpdating={live && !!running.storeUpdating}
+        canShowLauncher={canShowLauncher}
+        cancelLabel={updating ? t('Retour au hub') : t('Annuler')}
+        backCancels={backCancels}
         text={curtainText(content, game)}
         still={content.still}
         lava

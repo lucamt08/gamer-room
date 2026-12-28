@@ -1481,8 +1481,6 @@ html.overlay-window body {
 .game-overlay-shot {
   position: absolute;
   inset: 0;
-  background-size: 100% 100%;
-  background-repeat: no-repeat;
 }
 
 /* Le jeu reste visible à gauche, assombri (de plus en plus vers le panneau), avec une lueur de la palette */
@@ -1517,6 +1515,13 @@ html.overlay-window body {
     0 30px 80px rgba(0, 0, 0, 0.55),
     0 0 60px rgba(var(--accent-rgb), 0.16);
   animation: overlay-slide 0.45s var(--ease-soft);
+}
+
+/* Pas encore prêt dessous (OverlayInfo.waits) : la photo du jeu seule. Le panneau joue son entrée ensuite. */
+.game-overlay.waits .game-overlay-panel,
+.game-overlay.waits .game-overlay-backdrop {
+  visibility: hidden;
+  animation: none;
 }
 
 /* Fermeture (main/gameOverlay.ts, EXIT_MS puis UNFREEZE_MS) : le panneau repart vers la droite et l'ombre
@@ -3575,6 +3580,19 @@ html.overlay-window body {
 
 .launcher-pad-help .active {
   color: var(--text);
+}
+
+/* Une liste ouverte dans la fenêtre : son aide par-dessus l'habituelle, qui garde sa place sans se voir (LauncherPanel.tsx) */
+.launcher-pad-list {
+  width: 100%;
+  display: grid;
+  justify-items: center;
+}
+.launcher-pad-list > .launcher-pad-help {
+  grid-area: 1 / 1;
+}
+.launcher-pad-list > .launcher-pad-help:first-child {
+  visibility: hidden;
 }
 
 /* Une ligne de l'aide : icônes de la manette alignées avec le texte */

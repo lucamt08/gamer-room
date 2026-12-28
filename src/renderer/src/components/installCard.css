@@ -404,6 +404,10 @@
   white-space: normal;
   text-align: start;
 }
+/* (DA de test : le bouton principal n'a pas ici le rond de son triangle, son mot se met donc au milieu) */
+html:not(.da-classic) .question-card .play-btn {
+  padding-inline: 22px calc(22px - 0.2em); /* (la dernière lettre a déjà son espace) */
+}
 
 /* « Installer » est validé, le magasin s'exécute : les choix s'éteignent (« Annuler » reste) */
 .is-sending :is(.install-row, .install-check, .install-real),

@@ -1,8 +1,9 @@
-// Dans le hub : la petite carte « prêt à jouer » de chaque jeu qui finit de s'installer (InstalledToast.tsx), en haut à droite.
+// Dans le hub : la petite carte « prêt à jouer » de chaque jeu qui finit de s'installer, ou de se mettre à jour
+// (InstalledToast.tsx), en haut à droite.
 // Une à la fois, chacune son tour. Un clic dessus va au jeu ; pareil quand on a cliqué sur la même carte par-dessus un jeu (le
 // hub vient alors de revenir : main/downloads/installedNotice.ts).
 import { useEffect, useRef, useState } from 'react'
-import type { Game } from '@shared/types'
+import type { ReadyNotice } from '@shared/downloads'
 import InstalledToast from './InstalledToast'
 
 const SHOWN_MS = 6_500
@@ -15,14 +16,14 @@ interface Props {
 }
 
 export default function HubNotices({ onGoTo }: Props) {
-  const [queue, setQueue] = useState<Game[]>([])
+  const [queue, setQueue] = useState<ReadyNotice[]>([])
   const [leaving, setLeaving] = useState(false)
   const shown = queue[0]
   const goTo = useRef(onGoTo)
   goTo.current = onGoTo
   useEffect(() => window.api.onGoToGame((gameId) => goTo.current(gameId)), [])
 
-  useEffect(() => window.api.onGameInstalled((game) => setQueue((list) => [...list.filter((g) => g.id !== game.id), game])), [])
+  useEffect(() => window.api.onGameReady((notice) => setQueue((list) => [...list.filter((n) => n.game.id !== notice.game.id), notice])), [])
 
   // Elle reste un moment, s'en va, puis laisse la place à la suivante
   useEffect(() => {
@@ -34,12 +35,12 @@ export default function HubNotices({ onGoTo }: Props) {
   if (!shown) return null
   return (
     <InstalledToast
-      key={shown.id}
-      game={shown}
+      key={shown.game.id}
+      {...shown}
       leaving={leaving}
       onClick={() => {
         setLeaving(true)
-        onGoTo(shown.id)
+        onGoTo(shown.game.id)
       }}
     />
   )

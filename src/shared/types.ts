@@ -153,8 +153,10 @@ export interface LauncherPanelState {
   title: string
   /** Nom du programme (Steam, Epic Games…), pour « C'est la vraie fenêtre de … » et « … redémarre » */
   store: string
-  /** Bouton « Fermer » (Échap / B) proposé ? (Pas pour une question qui bloque un lancement : il faut y répondre) */
+  /** Bouton « Fermer » (Échap / B) proposé ? */
   canClose: boolean
+  /** Le jeu ne peut pas démarrer sans cette fenêtre (une question, ses réglages) : la fermer annule le lancement */
+  quits: boolean
   /** Bouton « Ouvrir à part » proposé ? */
   canDetach: boolean
   /** 'waiting' : on attend que la fenêtre du launcher s'ouvre ; 'embedded' : elle est dans le panneau */
@@ -278,8 +280,10 @@ export interface PanelMaskState {
   title: string
   /** Icône du programme (image en data:…), ou null */
   icon: string | null
-  /** Le bouton « Fermer » est-il proposé ? (pas pour une question qui bloque un lancement) */
+  /** Le bouton « Fermer » est-il proposé ? */
   canClose: boolean
+  /** Fermer annule le lancement (LauncherPanelState.quits) : il s'appelle « Annuler » */
+  quits: boolean
   /** Hauteur de la bande du haut (elle cache la barre de titre de la fenêtre) */
   header: number
   /** Épaisseur du cadre autour de la fenêtre (il rentre un peu dedans : il cache sa fine bordure) */
@@ -353,8 +357,10 @@ export interface PanelPadState {
   aimed: boolean
   buttons: string[]
   selected: number
-  /** B ferme le panneau (sinon B = Échap dans la fenêtre : il faut répondre à la question) */
+  /** B ferme le panneau (sinon B = Échap dans la fenêtre) */
   canClose: boolean
+  /** Une liste est ouverte dans la fenêtre (« Langue ▾ ») : la croix y choisit, A valide, B la referme (main/panelPopups.ts) */
+  list: boolean
   /** Le clavier virtuel est ouvert (main/panelKeyboard.ts) : la manette écrit, elle ne vise plus */
   keyboard: boolean
   /**
@@ -556,13 +562,14 @@ export interface OverlayInfo {
   game?: Game
   /** Moment où le jeu a été lancé (millisecondes, comme Date.now()). Absent hors jeu. */
   startedAt?: number
-  /**
-   * Capture de l'écran du jeu prise juste avant d'ouvrir le menu (image JPEG en data URL), affichée en fond :
-   * certains jeux deviennent noirs ou se réduisent quand ils perdent la main. Absente si la capture a échoué.
-   */
+  /** L'écran du jeu en tout petit (« data: ») : la page en fait le verre du menu. Absent si la capture a échoué. */
+  small?: string
+  /** La photo du jeu figé (main/gamePhoto.ts), à poser derrière le menu AVANT de le montrer. Absente si la capture a échoué. */
   background?: string
-  /** Numéro à renvoyer une fois le menu dessiné (voir main/paintAck.ts) : il n'est montré qu'ensuite. */
+  /** Numéro à renvoyer une fois le menu dessiné, photo comprise (voir main/paintAck.ts) : il n'est montré qu'ensuite. */
   paintId?: number
+  /** Le menu ne montre d'abord que la photo du jeu, le temps que tout soit prêt dessous. Il n'entre qu'à `onOverlayEnter`. */
+  waits?: boolean
   /** Page à montrer tout de suite à la place du menu (absent : le menu). */
   view?: OverlayView
   /** Où en est l'enregistrement des clips (seulement en jeu, voir shared/clips.ts). */
@@ -715,6 +722,8 @@ export interface RunningState {
    * (Steam, lui, donne un pourcentage : voir InstallProgress). Voir StoreDownloadWatch (main/launchActivity.ts).
    */
   storeUpdating?: boolean
+  /** Le jeu est lancé tel quel, par son vrai .exe : la mise à jour que Steam garde pour lui ne le retient pas. */
+  asIs?: boolean
   /** Numéro à renvoyer une fois cet état dessiné à l'écran (voir main/paintAck.ts). */
   paintId?: number
   /**
@@ -1403,8 +1412,8 @@ export interface PartyToastContent {
 /** Ce qu'affiche la petite notification par-dessus le jeu (main/toastWindow.ts → components/ToastWindow.tsx). */
 export type ToastContent =
   | PartyToastContent
-  /** Un jeu vient de finir de s'installer (main/downloads/installedNotice.ts → downloads/InstalledToast.tsx) */
-  | { id: number; kind: 'installed'; game: Game; leaving?: boolean }
+  /** Un jeu vient de finir de s'installer, ou de se mettre à jour (main/downloads/installedNotice.ts → downloads/InstalledToast.tsx) */
+  | { id: number; kind: 'ready'; game: Game; update: boolean; leaving?: boolean }
 
 // --- Compte Gamer Room (main/account/, serveur : server/comptes) ---
 

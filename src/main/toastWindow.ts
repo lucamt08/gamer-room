@@ -68,6 +68,7 @@ function create(): BrowserWindow {
     }
   })
   created.setAlwaysOnTop(true, 'screen-saver')
+  created.setContentProtection(true) // pas sur la photo du jeu (gamePhoto.ts) : elle y resterait, une fois partie de l'écran
   ready = false
   created.on('closed', () => {
     if (window === created) {

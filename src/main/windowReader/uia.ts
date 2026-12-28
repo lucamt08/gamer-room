@@ -129,8 +129,9 @@ const PROPERTIES = [
   PROP_ROLE,
   PROP_DESCRIPTION
 ]
-/** Un bouton, parmi les sortes d'éléments (voir KINDS) */
+/** Un bouton, un texte, parmi les sortes d'éléments (voir KINDS) */
 const TYPE_BUTTON = 50000
+const TYPE_TEXT = 50020
 /** « Contient ce texte », au lieu de « est exactement ce texte » */
 const MATCH_SUBSTRING = 2
 
@@ -246,6 +247,10 @@ let headRequest: ComObject | null = null
 let dialogCondition: ComObject | null = null
 /** Pour CHERCHER un bouton d'après ce qu'il dit : seulement son texte */
 let labelRequest: ComObject | null = null
+/** Pareil, et où il est à l'écran */
+let placeRequest: ComObject | null = null
+let anyButton: ComObject | null = null
+let anyText: ComObject | null = null
 /** « Un bouton qui dit “… : …” » */
 let labelledButtons: ComObject | null = null
 let passwordCondition: ComObject | null = null
@@ -270,10 +275,11 @@ function start(): void {
   // « Une boîte de dialogue » : le rôle que les pages web donnent aux leurs, dans toutes les langues
   dialogCondition = textCondition(PROP_ROLE, 'dialog')
   labelRequest = newRequest([PROP_NAME], SCOPE_ELEMENT)
-  const button = callFor(automation, VT_CREATE_CONDITION, CreatePropertyCondition, PROP_TYPE, variant(VT_I4, TYPE_BUTTON))
+  placeRequest = newRequest([PROP_NAME, PROP_RECT], SCOPE_ELEMENT)
+  anyButton = callFor(automation, VT_CREATE_CONDITION, CreatePropertyCondition, PROP_TYPE, variant(VT_I4, TYPE_BUTTON))
+  anyText = callFor(automation, VT_CREATE_CONDITION, CreatePropertyCondition, PROP_TYPE, variant(VT_I4, TYPE_TEXT))
   const colon = textCondition(PROP_NAME, ': ', true)
-  labelledButtons = callFor(automation, VT_CREATE_AND, CreateBoth, button, colon)
-  release(button)
+  labelledButtons = callFor(automation, VT_CREATE_AND, CreateBoth, anyButton, colon)
   release(colon)
   passwordCondition = callFor(automation, VT_CREATE_CONDITION, CreatePropertyCondition, PROP_PASSWORD, variant(VT_BOOL, 0xffff))
 }
@@ -379,7 +385,10 @@ export function findInWindow(hwnd: string, search: NodeSearch): WindowReading | 
   const startedAt = performance.now()
   const root = windowElement(hwnd)
   if (!root) return null
-  const found = 'buttonOf' in search ? findButtonsOf(root, search.buttonOf) : findByClass(root, search.className)
+  const found =
+    'buttonOf' in search ? findButtonsOf(root, search.buttonOf)
+    : 'buttonSaying' in search ? findButtonsBeside(root, search.buttonSaying, search.beside)
+    : findByClass(root, search.className)
   release(root)
   return readElements(hwnd, found, startedAt)
 }
@@ -401,6 +410,29 @@ function findButtonsOf(root: ComObject, names: string[]): ComObject[] {
     const label = textOf(element, VT_CACHED_NAME)
     return wanted.includes(lettersOf(label.slice(label.indexOf(':') + 1)))
   })
+}
+
+/** Les boutons qui disent un de ces mots, un de ces noms écrit sur leur ligne, à leur droite (voir NodeSearch). Comparés ICI, pareil. */
+function findButtonsBeside(root: ComObject, words: string[], names: string[]): ComObject[] {
+  const says = (list: string[]) => {
+    const wanted = list.map(lettersOf)
+    return (element: ComObject) => wanted.includes(lettersOf(textOf(element, VT_CACHED_NAME)))
+  }
+  const buttons = findAll(root, anyButton, placeRequest, says(words))
+  if (buttons.length === 0) return []
+  const places = buttons.map(rectOf)
+  const isNamed = says(names)
+  const beside = new Set<number>()
+  findAll(root, anyText, placeRequest, (element) => {
+    const name = rectOf(element)
+    if (!name || !isNamed(element)) return false
+    const middle = (name.top + name.bottom) / 2
+    places.forEach((button, i) => {
+      if (button && name.left >= button.right && middle > button.top && middle < button.bottom) beside.add(i)
+    })
+    return false
+  })
+  return buttons.filter((button, i) => beside.has(i) || release(button))
 }
 
 /** Un nom sans majuscules, espaces ni signes : « Diablo® IV » = « Diablo IV » */

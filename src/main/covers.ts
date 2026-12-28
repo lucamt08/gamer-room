@@ -10,6 +10,7 @@
 // seulement montrer : le site de SteamGridDB ne le permet pas directement (pas d'en-tête CORS). Deux sortes, rien d'autre :
 //  - hero/<image>.webp : une image animée, à REGARDER (est-ce un extrait de vidéo ? components/animationCheck.ts) ;
 //  - logo/<image>.png : le logo d'un jeu, dont on découpe les lettres (animation « Le titre », film/letters.ts).
+// Et "cover://jeu/…" : la photo du jeu figé, sous le menu en jeu ou sous le rideau (gamePhoto.ts ; elle n'est jamais sur le disque).
 
 import { net, protocol } from 'electron'
 import { createReadStream } from 'node:fs'
@@ -19,6 +20,7 @@ import { basename, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { ensureDir, userDataPath } from './jsonStore'
 import { clipFilePath } from './clips/clipStore'
+import { serveGamePhoto } from './gamePhoto'
 import { t } from '@shared/i18n'
 
 export const COVER_SCHEME = 'cover'
@@ -47,6 +49,7 @@ export function handleCoverProtocol(): void {
     const address = new URL(request.url)
     if (address.host === 'sgdb') return relaySgdb(address.pathname, request.signal)
     if (address.host === 'clip') return serveClip(address.pathname, request)
+    if (address.host === 'jeu') return serveGamePhoto(address.pathname)
     const fileName = decodeURIComponent(address.pathname)
     const file = await net.fetch(pathToFileURL(coverPath(fileName)).toString())
     // On autorise l'interface à utiliser l'image comme texture WebGL (voir ShelfScene.ts).

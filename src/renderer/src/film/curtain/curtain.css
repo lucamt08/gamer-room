@@ -9,6 +9,20 @@ html.film-held .curtain-lava {
   visibility: hidden;
 }
 
+/* La photo du jeu figé (main/gamePhoto.ts), sous tout ce que dessine l'animation : là où elle est transparente, c'est elle qu'on voit */
+.film-shot {
+  position: fixed;
+  inset: 0;
+  z-index: -3;
+  overflow: hidden;
+  pointer-events: none;
+}
+.film-shot > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
 /* La boîte (ses photos), et le logo du jeu : en vrais pixels, comme dans le hub */
 .film-boxes.film-boxes {
   zoom: 1;

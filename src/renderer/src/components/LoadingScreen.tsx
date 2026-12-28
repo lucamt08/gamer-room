@@ -22,6 +22,11 @@ interface Props {
   waiting: RunningState['waiting']
   /** Steam met le jeu à jour avant de le lancer : avancement en % (undefined = pas de mise à jour). */
   downloadPercent: number | undefined
+  /** Une fenêtre du launcher est peut-être à montrer (CurtainApp.tsx) */
+  canShowLauncher: boolean
+  /** « Annuler », ou « Retour au hub » pendant une mise à jour ; et si le bouton « Retour » de la manette le fait */
+  cancelLabel: string
+  backCancels: boolean
   /** Epic / Battle.net / Riot télécharge (sûrement une mise à jour du jeu), voir RunningState.storeUpdating */
   storeUpdating?: boolean
   /**
@@ -58,7 +63,9 @@ export function phaseText(
 ): string {
   if (phase === 'closing') return t('Retour à Gamer Room…')
   if (waiting === 'login' && game) return t('Connecte-toi à {magasin} : le jeu démarrera ensuite', { magasin: storeName(game) })
-  if (downloadPercent !== undefined) return t('Steam met le jeu à jour… {downloadPercent} %', { downloadPercent })
+  if (downloadPercent !== undefined && game) {
+    return t('{storeName} met le jeu à jour… {downloadPercent} %', { storeName: storeName(game), downloadPercent })
+  }
   if (storeUpdating && game) return t('{storeName} met sûrement le jeu à jour…', { storeName: storeName(game) })
   if (waiting === 'slow') return t('Le jeu met longtemps à démarrer…')
   if (waiting === 'launcher') {
@@ -80,6 +87,9 @@ export default function LoadingScreen({
   phase,
   waiting,
   downloadPercent,
+  canShowLauncher,
+  cancelLabel,
+  backCancels,
   storeUpdating = false,
   still,
   onTop,
@@ -157,7 +167,7 @@ export default function LoadingScreen({
             {/* Les launchers s'ouvrent derrière l'écran de chargement (voir setShield dans gameLauncher.ts) :
                 ce bouton les montre, s'il faut cliquer sur « Jouer » ou se connecter. Mis en avant quand le
                 lancement semble attendre le joueur. */}
-            {phase !== 'flawless' && (
+            {canShowLauncher && (
               <button
                 className={`btn loading-cancel ${waiting === 'launcher' || waiting === 'login' ? 'btn-primary loading-attention' : 'btn-ghost'}`}
                 onClick={() => window.api.showLauncher()}
@@ -167,7 +177,8 @@ export default function LoadingScreen({
               </button>
             )}
             <button className="btn btn-ghost loading-cancel" onClick={onCancel}>
-              {t('Annuler')}
+              {backCancels && <ControlKey pad="face-right" keyName={t('Échap')} />}
+              {cancelLabel}
             </button>
           </div>
         )}

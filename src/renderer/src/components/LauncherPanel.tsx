@@ -80,10 +80,10 @@ export default function LauncherPanel({ panel, games, actionRef, onCancelLaunch 
   return (
     <div
       className={`launcher-panel${visible ? ' visible' : ''}${closing ? ' closing' : ''}`}
-      // Clic à côté de la fenêtre = Échap : on revient au hub (pas pour une question à laquelle il faut répondre).
+      // Clic à côté de la fenêtre = Échap : on revient au hub (pas quand ça annulerait le lancement : un clic à côté est vite arrivé).
       // Seulement si on VOIT une fenêtre : pendant l'attente, un 2e clic sur « Installer » (il tombe ici) annulait tout.
       onMouseDown={(e) => {
-        if (e.target !== e.currentTarget || closing || !state.canClose || (state.question && onCancelLaunch)) return
+        if (e.target !== e.currentTarget || closing || !state.canClose || state.quits || (state.question && onCancelLaunch)) return
         const early = performance.now() - openedAt.current < DOUBLE_CLICK_MS
         if (state.folder) void window.api.answerFolder(null) // (on revient à la fenêtre du programme)
         else if (state.framed || ((state.card || state.question) && !early)) void window.api.closeLauncherPanel()
@@ -195,7 +195,7 @@ function PanelCard({ state, out }: { state: LauncherPanelState; out: boolean }) 
       <div className="launcher-well" style={{ padding: `${top / ratio}px ${right / ratio}px ${bottom / ratio}px ${left / ratio}px` }}>
         {/* L'ombre que Windows met sous la vraie fenêtre, tant qu'elle n'est pas devant (sinon elle arrivait d'un coup) */}
         {state.shadow && <div className="launcher-shadow" style={{ top: top / ratio }} />}
-        <PanelHead title={state.title} icon={state.icon} canClose={state.canClose} height={header / ratio} />
+        <PanelHead title={state.title} icon={state.icon} canClose={state.canClose} quits={state.quits} height={header / ratio} />
         <div ref={slotRef} className="launcher-slot" style={{ width, height }}>
           {/* Sous la vraie fenêtre, là où le masque la laisse voir : sa photo (sinon le fond sombre d'un cadre vide) */}
           {snapshot ? (
@@ -236,6 +236,7 @@ function firstPad(state: LauncherPanelState): PanelPadState {
     buttons: [],
     selected: 0,
     canClose: state.canClose || state.summoned,
+    list: false,
     keyboard: false,
     choice: null
   }
@@ -248,6 +249,39 @@ function MailIcon() {
       <rect x="3" y="5" width="18" height="14" rx="3" />
       <path d="M4 8l8 6 8-6" />
     </svg>
+  )
+}
+
+/** L'aide de la manette dans la fenêtre d'un autre programme : viser, cliquer, écrire, partir */
+function PadHelp({ pad, state }: { pad: PanelPadState; state: LauncherPanelState }) {
+  return (
+    <p className="launcher-pad-help">
+      {/* (icônes de la manette, le bouton à presser allumé : PadGlyph.tsx) */}
+      <span className={pad.mode === 'mouse' ? 'active' : ''}>
+        {/* A ne clique qu'après avoir visé (voir main/panelGamepad.ts) */}
+        <PadGlyph name="stick-left" size={18} /> {pad.aimed ? t('Curseur') : t('Viser d’abord')}
+        <PadGlyph name="face-down" size={18} /> {t('Cliquer')}
+      </span>
+      <span className={pad.mode === 'buttons' ? 'active' : ''}>
+        <PadGlyph name="dpad" size={18} /> {pad.buttons.length > 0 ? t('Choisir un bouton') : t('Aller aux boutons')}
+      </span>
+      <span>
+        <PadGlyph name="face-left" size={18} /> {t('Clic droit')}
+        <PadGlyph name="stick-right" size={18} /> {t('Défiler')}
+      </span>
+      <span>
+        {/* Écrire dans la fenêtre (identifiant, code…) : cliquer dans la zone de texte, puis ce bouton */}
+        <PadGlyph name="face-up" size={18} /> {t('Clavier')}
+      </span>
+      <span>
+        {/* Un code reçu par mail : la boîte mail s'ouvre dans le panneau, B ramène ici */}
+        <PadGlyph name="menu" size={18} /> {t('Mes mails')}
+      </span>
+      <span>
+        <PadGlyph name="face-right" size={18} />{' '}
+        {state.summoned ? t('Revenir à {magasin}', { magasin: state.store }) : state.quits ? t('Annuler le lancement') : pad.canClose ? t('Fermer') : t('Annuler')}
+      </span>
+    </p>
   )
 }
 
@@ -349,33 +383,26 @@ function PadFooter({ pad, state }: { pad: PanelPadState | null; state: LauncherP
             <PadGlyph name="face-right" size={18} /> {t('Fermer le clavier pour viser à nouveau')}
           </span>
         </p>
+      ) : pad?.connected && pad.list ? (
+        // Une liste ouverte dans la fenêtre (« Langue ▾ ») : la croix y choisit, B ne referme qu'elle.
+        // (L'aide habituelle, invisible, garde sa place dessous : plus courte, celle-ci faisait bouger la fenêtre sous sa liste)
+        <div className="launcher-pad-list">
+          <PadHelp pad={pad} state={state} />
+          <p className="launcher-pad-help">
+            <span className="active">
+              <PadGlyph name="dpad" size={18} /> {t('Choisir')}
+              <PadGlyph name="face-down" size={18} /> {t('Valider')}
+            </span>
+            <span>
+              <PadGlyph name="stick-left" size={18} /> {t('Curseur')}
+            </span>
+            <span>
+              <PadGlyph name="face-right" size={18} /> {t('Fermer la liste')}
+            </span>
+          </p>
+        </div>
       ) : pad?.connected ? (
-        <p className="launcher-pad-help">
-          {/* (icônes de la manette, le bouton à presser allumé : PadGlyph.tsx) */}
-          <span className={pad.mode === 'mouse' ? 'active' : ''}>
-            {/* A ne clique qu'après avoir visé (voir main/panelGamepad.ts) */}
-            <PadGlyph name="stick-left" size={18} /> {pad.aimed ? t('Curseur') : t('Viser d’abord')}
-            <PadGlyph name="face-down" size={18} /> {t('Cliquer')}
-          </span>
-          <span className={choosing ? 'active' : ''}>
-            <PadGlyph name="dpad" size={18} /> {pad.buttons.length > 0 ? t('Choisir un bouton') : t('Aller aux boutons')}
-          </span>
-          <span>
-            <PadGlyph name="face-left" size={18} /> {t('Clic droit')}
-            <PadGlyph name="stick-right" size={18} /> {t('Défiler')}
-          </span>
-          <span>
-            {/* Écrire dans la fenêtre (identifiant, code…) : cliquer dans la zone de texte, puis ce bouton */}
-            <PadGlyph name="face-up" size={18} /> {t('Clavier')}
-          </span>
-          <span>
-            {/* Un code reçu par mail : la boîte mail s'ouvre dans le panneau, B ramène ici */}
-            <PadGlyph name="menu" size={18} /> {t('Mes mails')}
-          </span>
-          <span>
-            <PadGlyph name="face-right" size={18} /> {state.summoned ? t('Revenir à {magasin}', { magasin: state.store }) : pad.canClose ? t('Fermer') : t('Annuler')}
-          </span>
-        </p>
+        <PadHelp pad={pad} state={state} />
       ) : (
         <p className="launcher-pad-help">
           {state.summoned ? (

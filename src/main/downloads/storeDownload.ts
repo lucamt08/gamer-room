@@ -15,6 +15,8 @@ export interface StoreDownload {
   percent?: number | null
   /** Une mise à jour d'un jeu déjà installé */
   update: boolean
+  /** On peut jouer tout de suite, sans attendre la fin */
+  playable?: boolean
 }
 
 /** Une installation demandée depuis Gamer Room (son bouton « Installer »). */

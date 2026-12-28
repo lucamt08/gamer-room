@@ -27,7 +27,9 @@ import { useKeyboard } from '../input/useKeyboard'
 import ControlHints from './ControlHints'
 import { DEFAULT_SCROLL_SETTINGS } from '@shared/scroll'
 import { rich } from '../i18n/rich'
+import GameShot from '../gamemenu/GameShot'
 import { clockText, formatDuration } from '../gamemenu/time'
+import { readShot } from '../readShot'
 import { usePaintAck } from '../usePaintAck'
 import PartyPanel from '../party/PartyPanel'
 import { ICON_PARTY } from '../party/partyIcons'
@@ -163,6 +165,8 @@ export default function OverlayPanel() {
 
   /** Numéro de l'ouverture : le panneau est recréé à chaque fois, son animation d'arrivée rejoue. */
   const [openCount, setOpenCount] = useState(0)
+  /** La photo du jeu figé (null : pas de jeu, ou elle n'a pas pu être lue). */
+  const [shot, setShot] = useState<HTMLImageElement | null>(null)
 
   // Le main nous prévient à chaque ouverture : on repart du haut du menu
   useEffect(
@@ -195,15 +199,19 @@ export default function OverlayPanel() {
           .then(setVolume)
           .catch(() => setVolume(null))
         // La photo du jeu est décodée AVANT d'afficher le menu : sinon il apparaîtrait d'abord sans elle
+        setShot(null)
         if (!opened.background) return apply()
-        const image = new Image()
-        image.src = opened.background
-        image.decode().catch(() => {}).finally(apply)
+        void readShot(opened.background).then((image) => {
+          setShot(image)
+          apply()
+        })
       }),
     []
   )
   // Le main attend que le nouveau menu soit dessiné avant de rendre la fenêtre visible (voir gameOverlay.ts)
-  usePaintAck(info?.paintId)
+  usePaintAck(info?.paintId, undefined, !info?.background || shot !== null)
+  // La photo du jeu seule d'abord : le panneau entre quand tout est prêt dessous
+  useEffect(() => window.api.onOverlayEnter(() => setInfo((now) => now && { ...now, waits: false })), [])
   // Horloge et durée de la partie, mises à jour chaque seconde
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000)
@@ -395,8 +403,8 @@ export default function OverlayPanel() {
         break
     }
   }
-  useKeyboard(onAction, !closing)
-  useGamepad((action) => void onAction(action), !closing, {
+  useKeyboard(onAction, !closing && !info?.waits)
+  useGamepad((action) => void onAction(action), !closing && !info?.waits, {
     speed: DEFAULT_SCROLL_SETTINGS.gamepadSpeed,
     acceleration: DEFAULT_SCROLL_SETTINGS.gamepadAcceleration
   })
@@ -406,10 +414,12 @@ export default function OverlayPanel() {
   const clock = clockText(now)
 
   return (
-    <div className={`game-overlay${closing ? ' closing' : ''}${closing === 'photo' ? ' unfreezing' : ''}`}>
+    <div className={`game-overlay${info?.waits ? ' waits' : ''}${closing ? ' closing' : ''}${closing === 'photo' ? ' unfreezing' : ''}`}>
       {/* En fond : la dernière image du jeu (capturée juste avant l'ouverture), au cas où le jeu devient noir.
           À part, pour pouvoir s'effacer en fondu à la fermeture : on passe de l'image figée au jeu vivant. */}
-      {info?.background && <div className="game-overlay-shot" style={{ backgroundImage: `url("${info.background}")` }} />}
+      <div className="game-overlay-shot">
+        <GameShot image={shot} />
+      </div>
       {/* Partie gauche : le jeu reste visible, assombri. Un clic dessus ferme le menu. */}
       <div key={`fond-${openCount}`} className="game-overlay-backdrop" onClick={() => window.api.overlayAction('resume')} />
 

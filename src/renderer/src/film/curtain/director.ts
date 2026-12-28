@@ -2,7 +2,8 @@
 // image que lui, attend que le jeu soit prêt et s'ouvre dessus ; plus tard, il se referme et rend l'image au hub. Il fait ce
 // que le processus principal lui demande (main/film/), avec la valise que le hub a préparée (hub/kit.ts).
 //
-// Sa page est transparente : pendant qu'il s'ouvre ou se referme, c'est le vrai jeu qu'on voit au travers.
+// Sa page est transparente : pendant qu'il s'ouvre ou se referme, c'est le vrai jeu qu'on voit au travers. Au retour du hub, c'est la
+// photo du jeu, encore figé : il s'ouvre dessus, et elle s'efface une fois le jeu revenu dessous.
 import type { FilmAnswer, FilmCue, FilmKit, FilmShot, FilmText } from '@shared/film'
 import type { StageStyle } from '@shared/launchAnimations'
 import { loadBigArt, loadLetters } from '../art'
@@ -16,6 +17,7 @@ import { clamp, css, px, see } from '../paint'
 import { hub, scr, size } from '../places'
 import { checkEnd, liftNow, rest } from '../rest'
 import { film, givePlan, onFilmFrame, paintNow, playScene, poseState, stopFilm, takePlan } from '../run'
+import { fitShot, readShot } from '../../readShot'
 import { Score } from '../score'
 import { Veil, veilShown } from '../veil'
 import { drawn, until, wait } from '../waits'
@@ -48,11 +50,17 @@ interface Nodes {
   name: HTMLElement
   status: HTMLElement
   words: HTMLElement
+  /** La photo du jeu figé. */
+  shot: HTMLElement
 }
 
 const NO: FilmAnswer = { ok: false }
 /** La pose de la boîte pendant l'attente. */
 const WAITING_POSE: Record<StageStyle, FilmShot['pose']> = { line: 'slot', drape: 'poster', title: 'stage' }
+/** L'image s'éteint avant un jeu qui tient l'écran à lui tout seul (main/gameScreen.ts) (ms). */
+const TO_BLACK = 260
+/** La photo du jeu s'efface sur le vrai jeu, reparti dessous (ms). */
+const REVEAL = 180
 /** (Fenêtre cachée : rien ne se dessine, on n'attend pas pour rien.) */
 const shown = (): Promise<void> => Promise.race([drawn(), wait(300)])
 const part = (name: string): HTMLElement => document.querySelector<HTMLElement>(`[data-film-part="${name}"]`)!
@@ -76,7 +84,7 @@ class CurtainDirector {
   /** La page est là. `tell` : ce qu'elle doit montrer. Rend de quoi tout défaire. */
   mount(tell: (show: CurtainShow) => void): () => void {
     this.layer = findLayer()
-    this.nodes = { box: part('box'), name: part('name'), status: part('status'), words: part('words') }
+    this.nodes = { box: part('box'), name: part('name'), status: part('status'), words: part('words'), shot: part('shot') }
     this.tell = tell
     sizeLayer()
     // (la valise arrive presque toujours pendant que le rideau est rangé : elle est déballée sans perdre de temps)
@@ -193,8 +201,31 @@ class CurtainDirector {
     document.documentElement.classList.add('film-held')
     this.look({ held: true, waiting, text })
   }
+  private photo: { src: string; image: Promise<HTMLImageElement | null> } | null = null
+  /** Lit une photo du jeu (une seule fois : d'avance, ou au moment de la poser). */
+  private readPhoto(src: string): Promise<HTMLImageElement | null> {
+    if (this.photo?.src !== src) this.photo = { src, image: readShot(src) }
+    return this.photo.image
+  }
+  /** Pose la photo du jeu tout au fond (rien : l'enlève). Faux : il n'y en a pas. */
+  private async setPhoto(src?: string): Promise<boolean> {
+    const box = this.nodes?.shot
+    if (!src) {
+      this.photo = null
+      box?.replaceChildren()
+      return false
+    }
+    const image = await Promise.race([this.readPhoto(src), wait(1500).then(() => null)])
+    if (!box || !image) return false
+    fitShot(image)
+    box.style.opacity = '1'
+    box.replaceChildren(image)
+    return true
+  }
+
   /** Elle le rend : son contenu d'origine revient. */
   drop(): void {
+    void this.setPhoto()
     if (!this.show.held) return
     stopFilm()
     this.silent = true
@@ -302,6 +333,7 @@ class CurtainDirector {
     if (!this.layer) return NO
     if (cue.do === 'pose') {
       if (!(await this.wear(cue.gameId))) return NO
+      const photo = await this.setPhoto(cue.photo)
       this.silent = true
       this.hold(cue.state === 'load')
       const bigger = this.bigger !== 1
@@ -314,19 +346,26 @@ class CurtainDirector {
       paintNow()
       if (cue.state === 'load') this.startWaiting(filmNow() + (cue.lit ? 520 : 240))
       await shown()
-      return { ok: true, bigger }
+      return { ok: true, bigger, photo }
     }
     if (cue.do === 'empty' || cue.do === 'black') {
       // (« vide » : il va se refermer sur le jeu. Il lui faut sa valise.)
       if (cue.do === 'empty' && !(await this.wear(cue.gameId))) return NO
+      const photo = cue.do === 'empty' && (await this.setPhoto(cue.photo))
       this.silent = true
+      if (cue.do === 'black' && cue.slowly && film.on) {
+        plan('va', 1, filmNow(), TO_BLACK, FADE)
+        paintNow()
+        await wait(TO_BLACK + 20)
+      }
       this.hold(false)
       poseState(cue.do === 'empty' ? 'game' : 'black')
       paintNow()
+      if (cue.do === 'black') void this.setPhoto() // (cachée par le noir : elle ne sert plus)
       await shown()
       // (plus rien ne bouge : rien ne se redessine)
       if (film.state === (cue.do === 'empty' ? 'game' : 'black')) stopFilm()
-      return { ok: true }
+      return { ok: true, photo }
     }
     if (cue.do === 'play') {
       if (cue.gameId && !(await this.wear(cue.gameId))) return NO
@@ -355,6 +394,16 @@ class CurtainDirector {
       while (filmNow() < end) await wait(8)
       evaluate(filmNow())
       return { ok: true, state: film.state, plan: givePlan() }
+    }
+    if (cue.do === 'photo') return { ok: (await this.readPhoto(cue.src)) !== null }
+    if (cue.do === 'reveal') {
+      const box = this.nodes?.shot
+      if (!box) return NO
+      // (invisible pour de bon AVANT l'animation : à sa fin, rien ne revient le temps d'une image)
+      box.style.opacity = '0'
+      await box.animate([{ opacity: 1 }, { opacity: 0 }], { duration: REVEAL }).finished
+      void this.setPhoto()
+      return { ok: true }
     }
     if (cue.do === 'clear') {
       this.drop()

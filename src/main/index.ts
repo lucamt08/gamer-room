@@ -34,11 +34,19 @@ import { applyControllerPriority } from './controllerPriority'
 import { startTaskbarControl } from './taskbar'
 import { startSplashGuard } from './splashGuard'
 import { noteDownloads } from './launcherEmbed'
-import { noteGameUpdated, startDownloads } from './downloads/downloads'
-import { announceInstalled } from './downloads/installedNotice'
-import { closeOverlayOnStateChange, hideOverlay, isOverlayOpen, registerOverlayIpc, toggleOverlay } from './gameOverlay'
+import { noteGameUpdated, startDownloads, watchLaunch } from './downloads/downloads'
+import { announceReady } from './downloads/installedNotice'
+import {
+  closeOverlayOnStateChange,
+  hideOverlay,
+  isOverlayOpen,
+  menuTakesHand,
+  prepareOverlay,
+  registerOverlayIpc,
+  toggleOverlay
+} from './gameOverlay'
 import { initClips, onGameRunning } from './clips/clips'
-import { getPlayingGame, initGameLauncher, isGameRunning, openHubDuringGame, setGamePaused } from './gameLauncher'
+import { getPlayingGame, initGameLauncher, isGameRunning, onceGameIsBack, openHubDuringGame, setGamePaused } from './gameLauncher'
 import { stopNowPlaying } from './nowPlaying'
 import { closeWebPlayers } from './webPlayers'
 import { closeRadioPlayer, setOnRadioStart, stopRadio } from './radio'
@@ -66,6 +74,11 @@ app.commandLine.appendSwitch('force_high_performance_gpu')
 // son ancienne image. On coupe donc ce calcul. (Rien sur la carte graphique pour autant : le hub est caché
 // pendant la partie, et l'étagère 3D s'arrête quand il n'a pas la main.)
 app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion')
+
+// Chromium fait apparaître toute fenêtre transparente en fondu, un quart de seconde (menu en jeu, rideau…), même quand les animations
+// de Windows sont coupées. Nos fenêtres ont déjà leur propre entrée : le menu glissait, à moitié effacé, pendant ce fondu-là. Et le jeu
+// figé se voyait au travers (curtainBacking.ts : il ralentit alors tout l'écran). Elles sont donc là d'un coup, entières.
+app.commandLine.appendSwitch('wm-window-animations-disabled')
 
 // Gamer Room relancée (raccourci, menu Démarrer…) alors qu'elle tourne déjà : on ouvre le hub
 app.on('second-instance', () => showHub())
@@ -96,9 +109,11 @@ app.whenReady().then(async () => {
     sendToHub(IPC.runningState, state)
     sendToCurtain(IPC.runningState, state)
     closeOverlayOnStateChange(state.running) // jeu fermé (ou lancé, si le menu était ouvert hors jeu) : on ferme le menu
+    if (state.running && state.phase === 'playing') prepareOverlay() // (sa fenêtre, d'avance : il s'ouvrira tout de suite)
     onGameRunning(state.running) // clips : on filme la partie si le réglage est allumé (clips/clips.ts)
+    watchLaunch(state.running && state.phase !== 'playing' && state.phase !== 'closing' ? state.gameId : null) // (% de sa mise à jour)
     noteGameChanged() // les amis voient à quoi on joue (social/friends.ts)
-  })
+  }, menuTakesHand)
   initUpdater((status) => sendToHub(IPC.updateStatus, status))
   // Amis et partie vocale : identité, présence auprès des amis, invitations (social/friends.ts)
   startSocial()
@@ -142,7 +157,7 @@ app.whenReady().then(async () => {
       sendToHubAndMenu(IPC.steamInstallProgress, progress) // (menu en jeu ; mises à jour en attente, ligne « Ce PC » du hub)
       sendToCurtain(IPC.steamInstallProgress, progress) // (% de la mise à jour sur l'écran de chargement)
     },
-    onInstalled: announceInstalled
+    onReady: announceReady
   })
   applyBackgroundMode()
   // Barre des tâches cachée pendant qu'on utilise Gamer Room (touche Windows pour la revoir)
@@ -169,7 +184,7 @@ app.whenReady().then(async () => {
       } else if (getPlayingGame()) {
         // Le rideau couvre le jeu, le hub apparaît derrière, le rideau se lève (le jeu est figé, voir
         // openHubDuringGame). Il repart avec « Reprendre le jeu » (voir resumeGame).
-        openHubDuringGame()
+        onceGameIsBack(openHubDuringGame)
       } else if (!isGameRunning()) {
         openHubFullscreen()
       }
@@ -179,7 +194,7 @@ app.whenReady().then(async () => {
     // (Pendant l'écran de chargement, on ne fait rien.)
     onLongPress: () => {
       if (!getSettings().guideButton) return
-      if (getPlayingGame() || !isGameRunning()) toggleOverlay(hasPendingInvite() ? 'party' : undefined)
+      if (getPlayingGame() || !isGameRunning()) onceGameIsBack(() => toggleOverlay(hasPendingInvite() ? 'party' : undefined))
     }
   }
   startGuideButton(guideHandlers)

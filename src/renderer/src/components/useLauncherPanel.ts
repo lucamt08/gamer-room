@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import type { LauncherPanelState } from '@shared/types'
 
 /** Durée du départ du panneau (ms) : les deux tiers de --panel-time (styles.css), avec un peu de marge */
-const LEAVE_MS = 380
+export const LEAVE_MS = 380
 /** Toujours pas de fenêtre après ce temps (ms) : on le dit en grand. Avant, le bouton cliqué suffit (Steam ouvert : 1,5 s) */
 const SLOW_MS = 1_800
 /** … sauf si elle est ouverte derrière le hub et se prépare : elle a encore ce temps (ms), le message ne ferait que clignoter */
