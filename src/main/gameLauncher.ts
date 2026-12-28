@@ -29,6 +29,9 @@
 //  - sinon : la plus grande fenêtre du processus lancé ou de ses enfants (comme avant).
 //
 // Le raccourci global (Ctrl+Alt+F4 par défaut) appelle killRunningGame().
+//
+// Une animation de lancement est choisie dans les Paramètres : à chaque passage (lancement, retour, reprise, fermeture), on
+// la demande d'abord (film/filmCurtain.ts). Elle rend faux si elle ne peut pas se jouer : les fondus d'origine le font alors.
 
 import { spawn, execFile, type ChildProcess } from 'node:child_process'
 import { existsSync } from 'node:fs'
@@ -41,11 +44,15 @@ import * as wm from './windowManager'
 import { ensureLaunchInfo, updateGame } from './library'
 import { removeRunAsAdmin } from './compatFlags'
 import { fixNameIfFromLauncher, forgetAntiCheatExe, isInside, learnFromGameWindow, samePath } from './launchLearning'
-import { bringHubToFront, getHub, showHubFullscreen } from './hub'
+import { bringHubToFront, getHub, isHubFullscreen, showHubFullscreen } from './hub'
+import { redrawn } from './hubZoom'
 import { transferLava } from './lavaSync'
 import { bringCurtainToFront, coverScreen, getCurtainWindow, liftCurtain, onBackdropFocused, setCurtainTopmost, syncBackdrop } from './curtain'
 import { newPaintRequest } from './paintAck'
+import { filmStyle } from './film/filmChoice'
+import { filmArrive, filmCover, filmHome, filmLaunch, filmLeave, filmOpen, filmWatch, restHub } from './film/filmCurtain'
 import {
+  cancelPanelQuestion,
   closeLauncherPanel,
   closeLauncherPanelOn,
   isPanelOpen,
@@ -66,8 +73,9 @@ import {
   storeOfWindowExe
 } from './knownLaunchers'
 import { isShownDialog, releaseDialogs, resetDialogs, showNewDialogs } from './launchDialogs'
+import { LaunchQuestions } from './launchQuestions'
 import { LaunchActivity, StoreDownloadWatch } from './launchActivity'
-import { getSteamDownloadPercent } from './steamInstalls'
+import { getDownloadPercent as getSteamDownloadPercent } from './downloads/downloads'
 import { activeAccountIdAsync } from './steamPlaytime'
 import { isRiotLaunch, requestRiotLaunch } from './pcGames/riotLaunch'
 import { isSteamRunning } from './steamLibrary'
@@ -144,6 +152,12 @@ interface Session {
   processesBefore: Set<number>
   /** Signes de vie du lancement (filet de sécurité, voir launchActivity.ts). */
   activity: LaunchActivity
+  /** Les petites fenêtres du magasin qui attendent le joueur : une question, un mot de passe (voir launchQuestions.ts). */
+  questions: LaunchQuestions
+  /** Le magasin a refusé de lancer le jeu, et le joueur a vu pourquoi */
+  refusalShown: boolean
+  /** Jeu Riot : la demande de lancement est encore en train d'être répétée (voir askRiot) */
+  askingRiot: boolean
   /** Le lancement semble attendre le joueur (voir RunningState.waiting), et depuis quand. */
   waiting: RunningState['waiting']
   waitingSince: number
@@ -401,24 +415,31 @@ export async function launchGame(gameToLaunch: Game): Promise<void> {
   // couleurs de la jaquette et envahit l'écran, voir lava/). Sans cette pause, l'écran de chargement couvrait
   // tout en 0,2 s et on ne voyait rien.
   const hubShown = !!getHub()?.isVisible() && !getHub()?.isMinimized()
+  /** Le hub joue l'animation d'origine, jusqu'au noir. (Une autre est choisie : il joue la sienne, ou rien s'il n'est pas prêt.) */
+  const toBlack = hubShown && filmStyle() === null
   // La carte du jeu (image lourde) part tout de suite : le rideau la décode pendant que le hub joue son animation
-  if (hubShown) void transferLava(getHub(), getCurtainWindow(), true)
+  if (toBlack) void transferLava(getHub(), getCurtainWindow(), true)
   // RÈGLE : après CHAQUE attente, on regarde si le lancement a été annulé entre-temps (raccourci « fermer le jeu »,
   // bouton « Annuler »). Si oui on s'arrête là, sans plus toucher au hub ni au rideau : le retour au hub est déjà en
   // route (voir killRunningGame). Sinon ce lancement et ce retour se marchaient dessus : hub caché APRÈS être
   // revenu, bouclier laissé en place… on se retrouvait devant le bureau, Gamer Room invisible.
   // `preparing` reste en place jusqu'à ce que le programme soit démarré : « Annuler » n'est jamais perdu.
   try {
-    if (hubShown) await new Promise((resolve) => setTimeout(resolve, IGNITION_MS))
+    const filmed = hubShown && (await filmLaunch(gameToLaunch.id, () => !prep.cancelled))
     if (prep.cancelled) return
-    if (hubShown) await transferLava(getHub(), getCurtainWindow()) // la lave du rideau = celle du hub, au même point
-    if (prep.cancelled) return
-    await coverScreen({ mode: 'launch', game: gameToLaunch }, true, hubShown)
-    if (prep.cancelled) return
+    if (!filmed) {
+      if (toBlack) await new Promise((resolve) => setTimeout(resolve, IGNITION_MS))
+      if (prep.cancelled) return
+      if (toBlack) await transferLava(getHub(), getCurtainWindow()) // la lave du rideau = celle du hub, au même point
+      if (prep.cancelled) return
+      await coverScreen({ mode: 'launch', game: gameToLaunch }, true, toBlack)
+      if (prep.cancelled) return
+    }
     // Panneau du launcher ouvert (installation d'un autre jeu) : sa fenêtre est « collée » dans le hub, elle
     // disparaîtrait avec lui. On la rend au launcher, rangée derrière (sous le rideau, rien ne se voit).
     closeLauncherPanel(true, false, false)
     getHub()?.hide()
+    if (filmed) restHub()
     setShield(true)
     // Pendant la préparation (Flawless Widescreen, ouverture de Battle.net…), les launchers restent derrière
     const stopGuard = guardHubDuringPreparation()
@@ -470,9 +491,15 @@ export async function launchGame(gameToLaunch: Game): Promise<void> {
   if (session && isBattleNetLaunch(gameToLaunch)) scheduleBattleNetRetry(session)
   // Jeu Riot : Riot ne lance plus le jeu tout seul, on le lui demande (voir riotLaunch.ts)
   const s = session as Session | null
-  if (s && isRiotLaunch(gameToLaunch)) {
-    void requestRiotLaunch(gameToLaunch, () => session !== s || s.gameWindow !== null || gameProcessStarted(s, false))
-  }
+  if (s && isRiotLaunch(gameToLaunch)) askRiot(s)
+}
+
+function askRiot(s: Session): void {
+  if (s.askingRiot) return
+  s.askingRiot = true
+  void requestRiotLaunch(s.game, () => session !== s || s.gameWindow !== null || gameProcessStarted(s, false)).finally(() => {
+    s.askingRiot = false
+  })
 }
 
 /**
@@ -480,8 +507,13 @@ export async function launchGame(gameToLaunch: Game): Promise<void> {
  * (Battle.net encore en train de se connecter…), on renvoie la commande une fois.
  */
 function scheduleBattleNetRetry(s: Session): void {
-  const timer = setTimeout(() => {
-    if (session !== s || s.gameWindow || gameProcessStarted(s)) return
+  // (Le joueur se connecte : la demande est refaite après, voir askStoreAgain)
+  const useless = (): boolean => session !== s || !!s.gameWindow || gameProcessStarted(s) || s.questions.loggingIn
+  const timer = setTimeout(async () => {
+    if (useless()) return
+    // (Il n'a peut-être rien entendu parce qu'il s'est figé en se fermant : il est d'abord redémarré)
+    await ensureBattleNetReady(s.game, () => {}, () => session !== s)
+    if (useless()) return
     console.log("[battle.net] Le jeu n'a pas démarré : on renvoie la commande de lancement")
     startProcess(s.game.exePath, s.game.args, s.game.workingDir).once('error', (error) =>
       console.warn('[battle.net] Nouvel envoi impossible', error.message)
@@ -605,6 +637,9 @@ function startGame(gameToLaunch: Game, cancelled: () => boolean = () => false): 
         dialogsBeforeLaunch,
         processesBefore,
         activity: new LaunchActivity(),
+        questions: new LaunchQuestions(game, windowsBeforeLaunch, Date.now()),
+        refusalShown: false,
+        askingRiot: false,
         waiting: undefined,
         waitingSince: 0,
         storeDownload: newStoreDownloadWatch(game),
@@ -873,7 +908,7 @@ function revealLauncher(prefer?: (path: string | null) => boolean, window?: wm.H
   const targetPid = wm.getWindowPid(target)
   const belongs = (pid: number, path: string | null): boolean =>
     pid === targetPid || (s ? belongsToLaunch(s, pid) && !isGameProcess(s, pid) : isKnownLauncherExe(path))
-  if (showWindowOnLoadingScreen(target, { question: false, store, belongs })) {
+  if (showWindowOnLoadingScreen(target, { question: false, store, game: s?.game ?? null, belongs, onCancelled: launchEnder(s, target) })) {
     console.log(`[launcher] Afficher le launcher : ${store} dans le panneau de l'écran de chargement`)
     return
   }
@@ -881,6 +916,12 @@ function revealLauncher(prefer?: (path: string | null) => boolean, window?: wm.H
   setShield(false)
   launchersShownByUser = true // on ne les remet plus derrière pendant ce lancement
   wm.bringToFront(target)
+}
+
+/** « Annuler » dans une question du magasin de ce jeu : il ne le lancera pas. Le lancement s'arrête aussi. */
+function launchEnder(s: Session | null, window: wm.Hwnd): (() => void) | undefined {
+  const own = s && launchedByStore(s.game) && storeOfWindowExe(pathOf(s, wm.getWindowPid(window))) === storeName(s.game)
+  return own ? killRunningGame : undefined
 }
 
 /** Nom à afficher pour le programme d'une fenêtre : le magasin (« Steam », « Battle.net »…), sinon le titre de sa fenêtre. */
@@ -1039,7 +1080,7 @@ function watchForBlockers(s: Session, processes: Map<number, wm.ProcessInfo>): v
   // Jeu Steam bloqué : personne n'est connecté ? (pas dans les 20 premières secondes si Steam vient de
   // démarrer : il se connecte tout seul, ça prend un moment)
   const steamReady = s.steamWasRunning || Date.now() - s.startedAt > 20_000
-  if (s.game.launchKind === 'steam' && steamReady && s.waiting !== 'steam-login' && Date.now() - s.steamLoginCheckedAt > 5_000) {
+  if (s.game.launchKind === 'steam' && steamReady && s.waiting !== 'login' && Date.now() - s.steamLoginCheckedAt > 5_000) {
     void checkSteamLogin(s)
   }
 
@@ -1108,10 +1149,57 @@ function waitingWindow(s: Session): wm.WindowInfo | null {
 async function checkSteamLogin(s: Session): Promise<void> {
   s.steamLoginCheckedAt = Date.now()
   const account = await activeAccountIdAsync()
-  if (session !== s || s.gameWindow || account || s.waiting === 'steam-login' || !isSteamRunning()) return
+  if (session !== s || s.gameWindow || account || s.waiting === 'login' || !isSteamRunning()) return
   console.log("[launcher] Steam est ouvert mais personne n'est connecté : on affiche Steam")
-  setWaiting(s, 'steam-login')
+  setWaiting(s, 'login')
   revealLauncher(isSteamClientExe)
+}
+
+/**
+ * Le magasin attend le joueur : une petite question (« Ta manette n'est pas compatible… OK »), son mot de passe… Sa fenêtre est
+ * cachée derrière l'écran de chargement, et sans réponse le jeu ne démarre jamais : elle est montrée ici (launchQuestions.ts dit
+ * quand, launcherEmbed.ts comment : une question est posée par Gamer Room, un mot de passe se tape dans la vraie fenêtre).
+ */
+function showStoreNeeds(s: Session): void {
+  const { questions } = s
+  const open = isPanelOpen('curtain')
+  if (questions.takeLogin()) askStoreAgain(s)
+  // Connecté, et le jeu démarre : l'écran de chargement revient, à la place du magasin
+  if (open && questions.loginShown && gameProcessStarted(s, false)) {
+    questions.loginShown = false
+    return closeLauncherPanelOn('curtain')
+  }
+  // Le magasin a refusé de lancer le jeu, et le joueur a lu pourquoi : il n'y a plus rien à attendre
+  if (!open && s.refusalShown) return killRunningGame()
+  const need = open && !questions.loggingIn ? null : questions.look((pid) => pathOf(s, pid))
+  if (!need || open || !hubShielded || launchersShownByUser) return
+  console.log(`[launcher] ${need.store} attend le joueur (${need.why}) : montré sur l'écran de chargement`)
+  questions.noteShown(need)
+  s.refusalShown = questions.steam?.failed === true
+  s.activity.touch()
+  setWaiting(s, need.why === 'login' ? 'login' : undefined)
+  const pid = wm.getWindowPid(need.hwnd)
+  showWindowOnLoadingScreen(need.hwnd, {
+    question: need.why === 'question',
+    login: need.why === 'login',
+    store: need.store,
+    game: s.game,
+    belongs: (other) => other === pid || (belongsToLaunch(s, other) && !isGameProcess(s, other)),
+    onCancelled: launchEnder(s, need.hwnd)
+  })
+}
+
+/**
+ * Le joueur vient de se connecter au magasin : la demande de lancement, faite avant, s'est souvent perdue. On la refait, sauf si
+ * le magasin l'a bien reçue (Steam le dit dans son journal) ou si le jeu démarre déjà.
+ */
+function askStoreAgain(s: Session): void {
+  s.activity.touch()
+  if (s.questions.steam?.taken || gameProcessStarted(s, false)) return
+  console.log('[launcher] Le joueur est connecté : on redemande le jeu au magasin')
+  if (isRiotLaunch(s.game)) return askRiot(s)
+  startProcess(s.game.exePath, s.game.args, s.game.workingDir).once('error', (error) => console.warn('[launcher] Nouvelle demande impossible', error.message))
+  if (isBattleNetLaunch(s.game)) scheduleBattleNetRetry(s) // (il finit parfois de se connecter : elle se perd encore)
 }
 
 /**
@@ -1119,7 +1207,7 @@ async function checkSteamLogin(s: Session): Promise<void> {
  * message d'erreur…) : elle passe devant l'écran de chargement (voir launchDialogs.ts).
  */
 function showBlockingDialogs(s: Session): void {
-  const shown = showNewDialogs(s.dialogsBeforeLaunch, (pid) => belongsToLaunch(s, pid))
+  const shown = showNewDialogs(s.dialogsBeforeLaunch, (pid) => belongsToLaunch(s, pid), s.game)
   if (!shown) return
   s.activity.touch()
   // Windows refuse de la mettre « toujours au-dessus » (programme lancé en administrateur) : on retire le
@@ -1208,7 +1296,8 @@ async function revealGame(s: Session): Promise<void> {
   setGameTray(true)
   sendState(s)
   const info = game ? wm.getWindowInfo(game) : null
-  await liftCurtain(info && coversScreen(info) ? game : null)
+  const behind = info && coversScreen(info) ? game : null
+  if (!(await filmOpen(behind))) await liftCurtain(behind)
 }
 
 /**
@@ -1224,6 +1313,11 @@ async function returnToHub(state: RunningState, game: Game | null): Promise<void
   returning = true
   try {
     releaseShield()
+    const filmed = await filmHome(() => {
+      bringHubToFront()
+      notify(state)
+    })
+    if (filmed) return
     await coverScreen({ mode: 'return', game })
     await transferLava(getCurtainWindow(), getHub())
     bringHubToFront()
@@ -1252,10 +1346,17 @@ export function openHubDuringGame(): void {
   openingHub = true
   void (async () => {
     try {
-      await coverScreen({ mode: 'return', game: s.game })
+      const filmed = await filmCover(s.game.id, 'cover', s.gameWindow)
       if (session !== s) return
-      await transferLava(getCurtainWindow(), getHub()) // le hub arrive avec la lave du rideau, puis elle se calme
+      if (!filmed) {
+        await coverScreen({ mode: 'return', game: s.game })
+        if (session !== s) return
+        await transferLava(getCurtainWindow(), getHub()) // le hub arrive avec la lave du rideau, puis elle se calme
+      }
+      const small = !!hub && !isHubFullscreen(hub)
       showHubFullscreen(true)
+      // (il était dans une petite fenêtre : l'animation attend qu'il soit redessiné en grand)
+      if (filmed && small && hub) await redrawn(hub, 1_000)
       // Le jeu est figé sous le rideau, avant le retour des cartes du carrousel : sinon il tourne à pleine vitesse
       // et la carte graphique, partagée, fait ramer le hub. Mais SEULEMENT une fois passé derrière le hub : un jeu
       // en plein écran exclusif a une fenêtre « toujours au-dessus », qu'il range lui-même en apprenant qu'il n'a
@@ -1264,12 +1365,18 @@ export function openHubDuringGame(): void {
       const behind = await waitGameBehindHub(s)
       if (session !== s) return
       if (behind) setGamePaused(true)
-      else raiseHubOverGame() // (il ne se range pas : jamais figé, et c'est le hub qui passe au-dessus)
-      const painted = newPaintRequest(1_000)
-      sendState(s, { paintId: painted.id, covered: true })
-      await painted.done
-      await liftCurtain()
-      if (session === s) sendState(s, { covered: false }) // (rideau levé : les cartes reviennent, voir RunningState.covered)
+      else {
+        raiseHubOverGame() // (il ne se range pas : jamais figé, et c'est le hub qui passe au-dessus)
+        if (filmed) setCurtainTopmost(true) // (…sauf du rideau, qui montre encore l'image)
+      }
+      if (!filmed || !(await filmArrive())) {
+        if (session !== s) return
+        const painted = newPaintRequest(1_000)
+        sendState(s, { paintId: painted.id, covered: true })
+        await painted.done
+        await liftCurtain()
+        if (session === s) sendState(s, { covered: false }) // (rideau levé : les cartes reviennent, voir RunningState.covered)
+      }
       // Il reste figé tant que le hub est par-dessus : sinon certains jeux (ex. Densha Attack) reçoivent aussi les
       // boutons de la manette. Il repart avec « Reprendre le jeu » (voir resumeGame). Hub qui n'a pas pu prendre la
       // main : le jeu repart tout de suite (un jeu ne doit jamais rester figé sans raison).
@@ -1368,24 +1475,28 @@ const QUIT_WAIT_MAX = 45_000 // (Elden Ring met 20 s à se fermer, fenêtre fig�
  * on le remet devant pour que le joueur réponde.
  * Si le joueur redemande « Quitter le jeu » après ça, c'est que le jeu ne veut pas se fermer (il ignore la
  * demande) : cette fois, on le ferme de force.
+ * `onCovered` : le rideau cache tout, le menu en jeu (et sa photo du jeu) peut disparaître dessous.
  */
-export function quitGameFromMenu(): void {
+export function quitGameFromMenu(onCovered: () => void = () => {}): void {
   const s = session
-  if (!s) return
+  if (!s) return onCovered()
   const gameWindow = s.gameWindow
   if (!gameWindow || !wm.windowExists(gameWindow)) {
+    onCovered()
     killRunningGame() // fenêtre du jeu inconnue : seule solution, la fermeture forcée
     return
   }
   if (s.quitRefused) {
     console.log('[launcher] « Quitter le jeu » redemandé : le jeu a ignoré la 1re demande, fermeture forcée')
+    onCovered()
     killRunningGame()
     return
   }
   s.phase = 'closing'
   sendState(s)
   void (async () => {
-    await coverScreen({ mode: 'return', game: s.game })
+    if (!(await filmCover(s.game.id, 'close', gameWindow))) await coverScreen({ mode: 'return', game: s.game })
+    onCovered()
     if (session !== s) return
     const sent = wm.requestCloseWindow(gameWindow)
     console.log(`[launcher] Demande de fermeture envoyée au jeu : ${sent ? 'oui' : 'non'}`)
@@ -1466,8 +1577,9 @@ function startWindowSearch(s: Session): void {
       const found = findWindows(s)
 
       // Un launcher est ouvert (ex. le salon de League of Legends, où l'on attend une partie) :
-      // on continue d'attendre le jeu tant qu'il reste ouvert (le délai repart de zéro)
-      if (found.launcher && !found.game) s.launcherSeenAt = Date.now()
+      // on continue d'attendre le jeu tant qu'il reste ouvert (le délai repart de zéro). Pareil tant que le joueur répond à
+      // une question, se connecte… (panneau de l'écran de chargement)
+      if (!found.game && (found.launcher || isPanelOpen('curtain'))) s.launcherSeenAt = Date.now()
 
       // Fenêtre de launcher : on la retient (l'écran de chargement indique qu'il faut peut-être y cliquer sur « Jouer »)
       if (!found.game && found.launcher && found.launcher.hwnd !== s.launcherWindow) {
@@ -1486,6 +1598,9 @@ function startWindowSearch(s: Session): void {
 
       // Une boîte de dialogue attend le joueur : elle passe devant l'écran de chargement
       if (!found.game) showBlockingDialogs(s)
+      // Le magasin pose une question, ou demande de se connecter
+      if (!found.game) showStoreNeeds(s)
+      if (session !== s) return // (lancement arrêté : il a refusé de lancer le jeu)
       // Un launcher passe devant Gamer Room : on le remet derrière (il reste dans la barre des tâches)
       if (!found.game) keepHubInFront(s, found.launcher)
 
@@ -1707,6 +1822,7 @@ function startProcessWatch(s: Session): void {
     // Le rideau derrière le jeu : remis en marche dès que la fenêtre du jeu a disparu, sans attendre que ses
     // programmes soient fermés (sinon il restait figé quelques secondes, voir syncBackdrop)
     if (s.gameRevealed) syncBackdrop()
+    if (s.gameRevealed) filmWatch(alive) // (animation choisie dans les Paramètres : la même chose, à sa façon)
 
     // « Quitter le jeu » demandé mais le jeu semble encore là : on note pourquoi, toutes les 5 s (pour les logs)
     if (s.phase === 'closing' && alive && ++closingChecks % 5 === 0) {
@@ -1756,11 +1872,14 @@ export function resumeGame(): void {
   const hub = getHub()
   const fromHub = !!hub?.isVisible() && hub.isFocused()
   void (async () => {
-    if (fromHub) await new Promise((resolve) => setTimeout(resolve, RESUME_HANDOVER_MS))
+    const toBlack = fromHub && filmStyle() === null // (le hub joue l'animation d'origine, jusqu'au noir)
+    const filmed = fromHub && (await filmLeave(s.game.id, () => session === s))
+    if (toBlack) await new Promise((resolve) => setTimeout(resolve, RESUME_HANDOVER_MS))
     if (session !== s) return
     setGamePaused(false) // le jeu avait été figé pendant que le carrousel était par-dessus
     lowerRaisedHub()
-    await coverScreen({ mode: 'resume', game: s.game }, false, fromHub)
+    if (filmed) await waitGameBack(s)
+    else await coverScreen({ mode: 'resume', game: s.game }, false, toBlack)
     if (session !== s) return
     // Jeu en plein écran fenêtré forcé : il a pu reprendre sa taille en se réduisant, on le remet
     if (s.gameWindow && s.game.forceFullscreen && !wm.isBorderlessFullscreen(s.gameWindow)) {
@@ -1768,6 +1887,23 @@ export function resumeGame(): void {
     }
     if (session === s) await revealGame(s)
   })()
+}
+
+/** Temps laissé, au plus, à un jeu qui s'était réduit pour se rouvrir avant que le rideau s'ouvre sur lui (ms). */
+const RESTORE_MAX = 1_500
+/** Windows rouvre une fenêtre réduite avec sa propre animation (elle grandit) : le rideau reste ce temps devant elle (ms). */
+const RESTORE_HOLD = 260
+
+/** « Reprendre », sous le rideau : le jeu reprend la main, et sa place s'il s'était réduit. (Le rideau va s'ouvrir sur lui.) */
+async function waitGameBack(s: Session): Promise<void> {
+  const game = s.gameWindow
+  if (!game || !wm.windowExists(game)) return
+  const wasSmall = wm.isMinimized(game)
+  wm.bringToFront(game)
+  if (!wasSmall) return
+  const start = Date.now()
+  while (session === s && wm.isMinimized(game) && Date.now() - start < RESTORE_MAX) await new Promise((resolve) => setTimeout(resolve, 30))
+  await new Promise((resolve) => setTimeout(resolve, RESTORE_HOLD))
 }
 
 /** Termine la session : arrête les minuteurs et revient au hub sous le rideau (voir returnToHub). */
@@ -1816,7 +1952,9 @@ export function killRunningGame(): void {
     forceClosing = null
     if (session === s) forceClose(s)
   }
-  void coverScreen({ mode: 'return', game: s.game }).then(close, close)
+  void filmCover(s.game.id, 'close', s.gameWindow)
+    .then((filmed) => (filmed ? undefined : coverScreen({ mode: 'return', game: s.game })))
+    .then(close, close)
 }
 
 /** Fermeture forcée en cours (le rideau couvre l'écran avant, voir killRunningGame). */
@@ -1825,6 +1963,9 @@ let forceClosing: Session | null = null
 /** Ferme de force les programmes du jeu, puis termine la partie (voir killRunningGame pour les règles de sécurité). */
 function forceClose(s: Session): void {
   console.log(`[launcher] Fermeture forcée de "${s.game.name}"`)
+  // Une question du magasin attendait le joueur : elle est annulée aussi (sinon elle resterait ouverte, cachée)
+  cancelPanelQuestion()
+  s.questions.closeAsked()
   const processes = wm.snapshotProcesses()
   const roots = launchedByStore(s.game) ? s.gamePids : new Set([...s.knownPids, ...s.gamePids])
   // On ajoute les enfants apparus depuis la dernière vérification (même règles que getProcessTree)
@@ -1861,7 +2002,7 @@ function forceClose(s: Session): void {
     hub: hubAlone,
     refocusHub: bringHubToFront
   })
-  endSession(t('Jeu fermé de force'))
+  endSession(s.gameRevealed ? t('Jeu fermé de force') : t('Lancement annulé'))
 }
 
 /**

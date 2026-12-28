@@ -6,8 +6,9 @@
 //  - « Ajouter un ami » (code à 6 chiffres, ou code permanent) et « Mon profil » (pseudo).
 // A sur une personne ouvre sa fiche : l'inviter, rejoindre sa partie, régler son volume, la retirer.
 //
-// Navigation : comme les fenêtres du hub (input/focusNav.ts), l'élément choisi est celui qui a le focus. C'est
-// GameOverlay.tsx qui écoute la manette et le clavier, et nous passe les actions par `actionRef`.
+// Navigation : comme les fenêtres du hub (input/focusNav.ts), l'élément choisi est celui qui a le focus. C'est le menu
+// autour qui écoute la manette et le clavier (gamemenu/GameMenu.tsx, ou components/OverlayPanel.tsx dans les DA de test),
+// et nous passe les actions par `actionRef`.
 // Tout le travail (réseau, son) est fait par le main (main/social/) ; ici on ne fait qu'afficher et demander.
 
 import { useEffect, useRef, useState, type MutableRefObject, type ReactElement } from 'react'
@@ -53,10 +54,12 @@ interface Props {
   state: SocialState | null
   /** Notre bibliothèque : on y cherche la jaquette du jeu auquel joue un ami. */
   games: Game[]
-  /** GameOverlay.tsx y trouve notre fonction qui réagit à la manette et au clavier. */
+  /** Le menu y trouve notre fonction qui réagit à la manette et au clavier. */
   actionRef: MutableRefObject<((action: NavAction, key?: string) => boolean | void) | null>
   /** Retour au menu (B sur la première page). */
   onExit: () => void
+  /** S'ouvre directement sur la fiche de cette personne (menu « Un seul trait »). */
+  person?: string
 }
 
 /** Rond avec l'initiale du pseudo. Sa teinte (entre les deux couleurs de la palette) dépend de la personne. */
@@ -93,11 +96,11 @@ function formatLeft(ms: number): string {
   return t('{minutes} min {secondes}', { minutes: Math.floor(seconds / 60), secondes: String(seconds % 60).padStart(2, '0') })
 }
 
-export default function PartyPanel({ state, games, actionRef, onExit }: Props) {
-  const [view, setView] = useState<View>({ kind: 'home' })
+export default function PartyPanel({ state, games, actionRef, onExit, person }: Props) {
+  const [view, setView] = useState<View>(person ? { kind: 'person', id: person } : { kind: 'home' })
   const root = useRef<HTMLDivElement>(null)
   /** L'élément d'où on est partis (son `data-key`) : on y revient avec B. */
-  const cameFrom = useRef<string | null>(null)
+  const cameFrom = useRef<string | null>(person ? `m-${person}` : null)
   /** Petit message de la page (code copié, erreur…). */
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null)
   /** « Retirer des amis » demande une 2e pression. */
@@ -208,7 +211,7 @@ export default function PartyPanel({ state, games, actionRef, onExit }: Props) {
     return () => window.removeEventListener('keydown', onKey)
   }, [view.kind])
 
-  // ----- Manette et clavier (appelés par GameOverlay.tsx) -----
+  // ----- Manette et clavier (appelés par le menu) -----
   actionRef.current = (action, key) => {
     if (action === 'letter') return false // (chiffres tapés au clavier : voir ci-dessus)
     if (action === 'back') return goBack()
@@ -295,6 +298,7 @@ export default function PartyPanel({ state, games, actionRef, onExit }: Props) {
                 max={100}
                 step={5}
                 value={member.volume}
+                style={{ ['--at' as string]: member.volume / 100 }}
                 data-autofocus
                 aria-label={t('Volume de {personName}', { personName })}
                 onChange={(e) => void window.api.setVoiceVolume(id, Number(e.target.value))}

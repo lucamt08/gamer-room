@@ -4,7 +4,7 @@
 //  - un jeu de Gamer Room vient d'être installé dans Epic → il devient jouable (dossier, vrai .exe, taille) ;
 //  - un jeu a été désinstallé dans Epic → il repasse en « Non installé » (bouton « Installer ») ;
 //  - un jeu qu'Epic ne liste plus mais qui est toujours sur le disque reste « installé » (filet de sécurité).
-// (Epic n'écrit pas l'avancement du téléchargement : pas de pourcentage, contrairement à Steam.)
+// (L'avancement du téléchargement : downloads/epicDownloads.ts.)
 // Il corrige aussi les jeux Epic ajoutés avant que Gamer Room n'ouvre le lien Epic avec rundll32 (voir epicGames.ts).
 
 import { existsSync } from 'node:fs'
@@ -23,6 +23,12 @@ const CHECK_INTERVAL = 10_000
 const STARTER_EXE = /launch|bootstrap/i
 
 let timer: NodeJS.Timeout | null = null
+let checkNow: (() => void) | null = null
+
+/** Une vérification tout de suite, sans attendre les 10 s (un téléchargement vient de se terminer : downloads/downloads.ts). */
+export function checkEpicInstalls(): void {
+  checkNow?.()
+}
 
 /** Jeux gardés « installés » par le filet de sécurité (pour ne l'écrire qu'une fois dans le journal) */
 const keptAnyway = new Set<string>()
@@ -89,6 +95,7 @@ export function startEpicInstallWatcher(onGameUpdated: (game: Game) => void): vo
       console.error('[epic] Erreur pendant le suivi des installations', error)
     }
   }
+  checkNow = check
   check()
   timer = setInterval(check, CHECK_INTERVAL)
 }

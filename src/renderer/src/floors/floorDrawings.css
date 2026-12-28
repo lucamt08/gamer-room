@@ -1,0 +1,1077 @@
+/* LES DESSINS du menu sous le carrousel : chaque sujet a SA forme, faite avec ce qu'il contient vraiment (l'anneau des
+   succès, la pile des sauvegardes, les prénoms des amis…). C'est ce qui fait qu'aucune ligne ne ressemble à une autre.
+   Un dessin tient dans 12,8 % de la hauteur de l'écran ; son nom est dessous (PieceName.tsx).
+   Leurs composants : gameDrawings.tsx, friendDrawings.tsx, musicDrawings.tsx, libraryDrawings.tsx, pcDrawings.tsx. */
+
+/* ---------------------------------------------------------------------------------------------------------------
+   La ligne du jeu
+   --------------------------------------------------------------------------------------------------------------- */
+/* Les succès : un petit trait chacun, en rond. L'anneau se dessine quand on le choisit. */
+@property --floor-turn {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 360deg;
+}
+.floor-ring svg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 12.8vh;
+  height: 12.8vh;
+  overflow: visible;
+}
+.floor-ring :is(circle, path) {
+  fill: none;
+  stroke-width: 8.4;
+}
+.floor-ring-rest {
+  stroke: var(--floor-faint);
+}
+.floor-ring-done {
+  stroke: var(--accent);
+  filter: drop-shadow(0 0 0.5vh rgba(var(--accent-rgb), 0.45));
+}
+.floor-ring b {
+  position: absolute;
+  left: 0;
+  top: 3.15vh;
+  display: grid;
+  align-items: center;
+  width: 12.8vh;
+  height: 4.5vh;
+  text-align: center;
+  font: 300 4.5vh/1 var(--font-title);
+  letter-spacing: -0.07em;
+  text-indent: -0.05em;
+  text-shadow: var(--floor-shadow);
+}
+.floor-ring i {
+  position: absolute;
+  left: 0;
+  top: 7.85vh;
+  width: 12.8vh;
+  text-align: center;
+  font-size: 1.45vh;
+  color: var(--floor-dim);
+  text-shadow: var(--floor-shadow);
+}
+.floor-piece.is-on .floor-ring-done {
+  mask-image: conic-gradient(#000 var(--floor-turn), transparent 0);
+  animation: floor-ring-draw 0.9s var(--ease-soft) backwards;
+}
+@keyframes floor-ring-draw {
+  from {
+    --floor-turn: 0deg;
+  }
+  to {
+    --floor-turn: 360deg;
+  }
+}
+
+/* Les clips : trois photos étalées, le dernier devant (et il joue quand on est dessus) */
+.floor-photos > span {
+  position: absolute;
+  left: 2.6vh;
+  bottom: 0;
+  width: 19.6vh;
+  height: 11.03vh;
+  border-radius: 0.9vh;
+  overflow: hidden;
+  background: #15171c;
+  box-shadow:
+    0 0.9vh 2.2vh rgba(0, 0, 0, 0.45),
+    0 0 0 1px rgba(255, 255, 255, 0.1);
+  transform-origin: 50% 118%;
+  transition: transform 0.6s var(--ease-soft);
+}
+.floor-photos > span::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #07080a;
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+.floor-photos .is-1 {
+  transform: translateX(-1.5vh) rotate(-5deg) scale(0.95);
+}
+.floor-photos .is-2 {
+  transform: translateX(1.5vh) rotate(5deg) scale(0.95);
+}
+.floor-photos :is(.is-1, .is-2)::after {
+  opacity: 0.48;
+}
+.floor-piece.is-on .floor-photos > span {
+  transition: transform 0.7s var(--floor-ease-pop);
+}
+.floor-piece.is-on .floor-photos .is-1 {
+  transform: translateX(-2.9vh) rotate(-9deg) scale(0.95);
+}
+.floor-piece.is-on .floor-photos .is-2 {
+  transform: translateX(2.9vh) rotate(9deg) scale(0.95);
+}
+.floor-piece.is-on .floor-photos :is(.is-1, .is-2)::after {
+  opacity: 0.24;
+}
+.floor-photos em {
+  position: absolute;
+  right: 0.8vh;
+  bottom: 0.7vh;
+  z-index: 2;
+  padding: 0.1em 0.5em 0.14em;
+  border-radius: 0.4em;
+  background: rgba(8, 9, 11, 0.74);
+  color: #fff;
+  font-size: 1.35vh;
+  font-weight: 560;
+}
+.floor-film {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 0.35s;
+}
+.floor-film.is-playing {
+  opacity: 1;
+}
+
+/* Les copies de la partie, l'une derrière l'autre : plus c'est loin, plus c'est vieux (--n : son rang) */
+.floor-copies > span {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 18vh;
+  height: 10.12vh;
+  border-radius: 0.9vh;
+  overflow: hidden;
+  background: #15171c;
+  box-shadow:
+    0 -0.2vh 1.4vh rgba(0, 0, 0, 0.5),
+    0 0 0 1px rgba(255, 255, 255, 0.13);
+  transform-origin: 50% 0;
+  transform: translateY(calc(var(--n) * -1.3vh)) scale(calc(1 - var(--n) * 0.1));
+  transition: transform 0.65s var(--floor-ease);
+}
+.floor-copies > span::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #07080a;
+  opacity: calc(var(--n) * 0.23);
+}
+.floor-copies > span:last-child::after {
+  background: linear-gradient(transparent 30%, rgba(5, 6, 8, 0.78));
+  opacity: 1;
+}
+.floor-piece.is-on .floor-copies > span {
+  transform: translateY(calc(var(--n) * -1.72vh)) scale(calc(1 - var(--n) * 0.1));
+}
+.floor-copies b {
+  position: absolute;
+  z-index: 2;
+  left: 1.1vh;
+  bottom: 0.9vh;
+  font: 300 2.7vh/1 var(--font-title);
+  letter-spacing: -0.065em;
+  white-space: nowrap;
+  color: #fff;
+  text-shadow: var(--floor-shadow);
+}
+.floor-copies.is-none > span:last-child {
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.13);
+}
+
+/* Un avis : quelques lignes écrites, et les étoiles qui s'allument une par une */
+.floor-review q {
+  position: absolute;
+  left: 0;
+  right: 0.5vh;
+  top: 0;
+  height: 8.9vh;
+  display: flex;
+  align-items: flex-end;
+  font-size: 2.15vh;
+  font-weight: 420;
+  line-height: 1.26;
+  text-wrap: balance;
+  text-shadow: var(--floor-shadow);
+}
+.floor-review q > span {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.floor-review q.is-long {
+  font-size: 1.85vh;
+}
+.floor-review q.is-long > span {
+  -webkit-line-clamp: 4;
+}
+:is(.floor-review, .floor-quote, .floor-card) q::before,
+:is(.floor-review, .floor-quote, .floor-card) q::after {
+  content: none;
+}
+.floor-review > i {
+  position: absolute;
+  right: 0;
+  bottom: 0.5vh;
+  font-size: 1.5vh;
+  opacity: 0.75;
+  text-shadow: var(--floor-shadow);
+}
+.floor-stars {
+  position: absolute;
+  left: -0.2vh;
+  bottom: 0.1vh;
+  display: flex;
+  gap: 0.3vh;
+  height: 2.5vh;
+}
+.floor-stars svg {
+  height: 100%;
+  aspect-ratio: 1;
+  overflow: visible;
+}
+.floor-stars path {
+  fill: var(--floor-faint);
+}
+.floor-stars .floor-star-lit {
+  fill: var(--c-note);
+}
+.floor-review.is-alone .floor-stars {
+  bottom: 3.6vh;
+  gap: 0.5vh;
+  height: 3.9vh;
+}
+.floor-piece.is-on .floor-stars .is-lit {
+  animation: floor-star 0.42s var(--ease-soft) backwards;
+  animation-delay: calc(var(--k) * 55ms);
+  transform-origin: 50% 55%;
+}
+@keyframes floor-star {
+  0% {
+    transform: scale(0.3) rotate(-24deg);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.16);
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+  }
+}
+
+/* Les prénoms de ceux qui ont ce jeu */
+.floor-names {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: end;
+  gap: 0.1vh;
+}
+.floor-names > span {
+  display: flex;
+  align-items: baseline;
+  gap: 1vh;
+  line-height: 1.24;
+  white-space: nowrap;
+  color: var(--floor-dim);
+  text-shadow: var(--floor-shadow);
+}
+.floor-names b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font: 500 2.3vh/1.32 var(--font-title);
+  letter-spacing: -0.055em;
+}
+.floor-names i {
+  font-size: 1.45vh;
+  opacity: 0.8;
+}
+.floor-names .is-live {
+  color: var(--text);
+}
+.floor-names .is-live i {
+  color: var(--c-social);
+  opacity: 1;
+}
+
+/* La une : le dernier article sur ce jeu */
+.floor-headline > span {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 9.4vh;
+  height: 12.8vh;
+  border-radius: 0.9vh;
+  overflow: hidden;
+  background: #15171c;
+  box-shadow:
+    0 1vh 2.4vh rgba(0, 0, 0, 0.42),
+    0 0 0 1px rgba(255, 255, 255, 0.1);
+}
+.floor-headline i {
+  position: absolute;
+  left: 11.1vh;
+  right: 0;
+  top: 0.1vh;
+  font-size: 1.36vh;
+  white-space: nowrap;
+  color: var(--floor-dim);
+  text-shadow: var(--floor-shadow);
+}
+.floor-headline b {
+  position: absolute;
+  left: 11.1vh;
+  right: 0;
+  top: 2.35vh;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+  text-wrap: balance;
+  font-size: 2vh;
+  font-weight: 560;
+  line-height: 1.2;
+  letter-spacing: -0.012em;
+  text-shadow: var(--floor-shadow);
+}
+
+/* Les heures passées, en très grand */
+.floor-hours b {
+  position: absolute;
+  left: -0.04em;
+  bottom: 3.3vh;
+  font-family: var(--font-title);
+  font-weight: 200;
+  line-height: 0.86;
+  letter-spacing: -0.08em;
+  white-space: nowrap;
+  text-shadow: var(--floor-shadow);
+}
+.floor-hours i {
+  position: absolute;
+  left: 0.1vh;
+  bottom: 0.9vh;
+  font-size: 1.6vh;
+  color: color-mix(in srgb, var(--text) 80%, transparent);
+  text-shadow: var(--floor-shadow);
+}
+
+/* Les réglages du jeu, comme ils sont mis en ce moment */
+.floor-switches {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  gap: 1.5vh;
+}
+.floor-switches > span {
+  display: flex;
+  align-items: center;
+  gap: 1.2vh;
+  font-size: 1.7vh;
+  white-space: nowrap;
+  color: color-mix(in srgb, var(--text) 62%, transparent);
+  text-shadow: var(--floor-shadow);
+}
+.floor-switches u {
+  position: relative;
+  flex: none;
+  width: 5vh;
+  height: 2.8vh;
+  border-radius: 2vh;
+  background: rgba(8, 9, 12, 0.42);
+  box-shadow: inset 0 0 0 0.18vh color-mix(in srgb, var(--text) 50%, transparent);
+  transition:
+    background 0.25s,
+    box-shadow 0.25s;
+}
+.floor-switches s {
+  position: absolute;
+  left: 0.55vh;
+  top: 0.55vh;
+  width: 1.7vh;
+  height: 1.7vh;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--text) 70%, transparent);
+  transition:
+    transform 0.4s var(--floor-ease-pop),
+    background 0.25s;
+}
+.floor-switches .is-yes {
+  color: var(--text);
+}
+.floor-switches .is-yes u {
+  background: var(--c-on);
+  box-shadow: 0 0 1.2vh rgba(var(--c-on-rgb), 0.35);
+}
+.floor-switches .is-yes s {
+  transform: translateX(2.2vh);
+  background: var(--on-accent);
+}
+
+/* ---------------------------------------------------------------------------------------------------------------
+   Les amis
+   --------------------------------------------------------------------------------------------------------------- */
+/* Un ami : le jeu où il est, en panneau penché, comme quand on choisit son personnage */
+.floor-player > span {
+  position: absolute;
+  left: 1vh;
+  right: 1vh;
+  top: 0;
+  height: 13.4vh;
+  overflow: hidden;
+  border-radius: 1vh;
+  background: #14161b;
+  transform: skewX(-8deg);
+  box-shadow: 0 1.1vh 2.6vh rgba(0, 0, 0, 0.42);
+  transition: box-shadow 0.3s;
+}
+.floor-player > span::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(transparent 32%, rgba(5, 6, 8, 0.82));
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+.floor-player .floor-img {
+  left: -2vh;
+  right: -2vh;
+  width: calc(100% + 4vh);
+  scale: 1.02;
+  transform: skewX(8deg);
+  transition:
+    scale 0.9s var(--ease-soft),
+    filter 0.3s;
+}
+.floor-player .floor-letter {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font: 200 11vh/1 var(--font-title);
+  letter-spacing: -0.08em;
+  color: rgba(var(--accent-rgb), 0.5);
+  transform: skewX(8deg);
+}
+.floor-player svg {
+  position: absolute;
+  left: 50%;
+  top: 44%;
+  width: 5.4vh;
+  height: 5.4vh;
+  fill: none;
+  stroke: color-mix(in srgb, var(--text) 80%, transparent);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transform: translate(-50%, -50%) skewX(8deg);
+}
+.floor-piece.is-on .floor-player .floor-img {
+  scale: 1.12;
+}
+.floor-piece.is-on .floor-player > span {
+  box-shadow:
+    0 1.4vh 3.4vh rgba(0, 0, 0, 0.5),
+    0 0 4vh rgba(var(--accent-rgb), 0.38);
+}
+.floor-player.is-off .floor-img {
+  filter: grayscale(0.9) brightness(0.55);
+}
+.floor-player.is-off .floor-letter {
+  color: color-mix(in srgb, var(--text) 16%, transparent);
+}
+.floor-player > b {
+  position: absolute;
+  left: 1.7vh;
+  bottom: 0.4vh;
+  max-width: calc(100% - 3.6vh);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 0.06em 0;
+  font: 500 3.1vh/1 var(--font-title);
+  letter-spacing: -0.065em;
+  white-space: nowrap;
+  text-shadow: var(--floor-shadow);
+}
+.floor-player.is-off > b {
+  opacity: 0.66;
+}
+
+/* La partie vocale : une onde, qui bouge quand on se parle */
+.floor-wave {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 0.2vh;
+}
+.floor-wave i {
+  width: 0.42vh;
+  border-radius: 1vh;
+  background: color-mix(in srgb, var(--text) 42%, transparent);
+  transition: background 0.3s;
+}
+.floor-piece.is-on .floor-wave i,
+.floor-wave.is-live i {
+  background: var(--accent);
+}
+.floor-wave.is-live i {
+  animation: floor-wave 0.8s ease-in-out infinite alternate;
+}
+@keyframes floor-wave {
+  from {
+    transform: scaleY(0.28);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+
+/* L'avis d'un ami, à côté de la jaquette du jeu dont il parle */
+.floor-quote > span:first-child {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 8.53vh;
+  height: 12.8vh;
+  border-radius: 0.8vh;
+  overflow: hidden;
+  background: #15171c;
+  box-shadow:
+    0 1vh 2.4vh rgba(0, 0, 0, 0.42),
+    0 0 0 1px rgba(255, 255, 255, 0.1);
+}
+.floor-quote i {
+  position: absolute;
+  left: 10.5vh;
+  right: 0;
+  top: 0.1vh;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 500 1.7vh/1.3 var(--font-title);
+  letter-spacing: -0.05em;
+  text-shadow: var(--floor-shadow);
+}
+.floor-quote q {
+  position: absolute;
+  left: 10.5vh;
+  right: 0;
+  top: 2.9vh;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  font-size: 1.85vh;
+  font-weight: 420;
+  line-height: 1.27;
+  text-shadow: var(--floor-shadow);
+}
+.floor-quote .floor-stars {
+  left: 10.4vh;
+  height: 2.1vh;
+}
+
+/* ---------------------------------------------------------------------------------------------------------------
+   La musique : des pochettes, et leur disque qui sort quand on les choisit (ou quand on les écoute)
+   --------------------------------------------------------------------------------------------------------------- */
+.floor-disc {
+  position: absolute;
+  left: 0.4vh;
+  top: 0.4vh;
+  display: block;
+  width: 12vh;
+  height: 12vh;
+  border-radius: 50%;
+  box-shadow: 0 0.9vh 2vh rgba(0, 0, 0, 0.5);
+  transform: translateX(0.2vh) scale(0.98);
+  transition: transform 0.7s var(--floor-ease);
+}
+.floor-record.is-out .floor-disc {
+  transform: translateX(3.2vh);
+}
+.floor-disc-grooves {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, transparent 0 35%, #0b0b0e 35.6% 41%, #26262c 41.6% 43%, #131317 43.6% 79%, #2a2a31 79.6% 80.6%, #131317 81.2% 95%, #45454f 97% 98.4%, transparent 99.6%);
+}
+.floor-disc-grooves::before {
+  content: '';
+  position: absolute;
+  inset: 0.7vh;
+  border-radius: 50%;
+  background: repeating-radial-gradient(circle, rgba(255, 255, 255, 0.05) 0 0.07vh, transparent 0.1vh 0.27vh);
+  mask-image: radial-gradient(closest-side, transparent 0 46%, #000 47%);
+}
+.floor-disc-grooves i {
+  position: absolute;
+  inset: 32%;
+  border-radius: 50%;
+  background: rgba(var(--accent-rgb), 0.7) 50% 50% / cover;
+  box-shadow: inset 0 0 0 0.12vh rgba(0, 0, 0, 0.35);
+}
+.floor-disc-grooves i::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0.8vh;
+  height: 0.8vh;
+  margin: -0.4vh;
+  border-radius: 50%;
+  background: #0b0b0d;
+  box-shadow: 0 0 0 0.1vh rgba(255, 255, 255, 0.25);
+}
+.floor-disc-shine {
+  position: absolute;
+  inset: 0.2vh;
+  border-radius: 50%;
+  background: conic-gradient(from 18deg, transparent 0 3%, rgba(255, 255, 255, 0.27) 8%, transparent 14% 50%, rgba(255, 255, 255, 0.2) 57%, transparent 64%);
+  mask-image: radial-gradient(closest-side, transparent 0 37%, #000 38%);
+}
+.floor-disc.is-turning .floor-disc-grooves {
+  animation: floor-spin 3.6s linear infinite;
+}
+@keyframes floor-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+/* (le menu n'est pas à l'écran, ou on est sur une autre ligne : rien ne tourne pour rien) */
+.hub-floors:not(.is-open) :is(.floor-disc-grooves, .floor-wave i, .floor-card-notes i),
+.floor-line:is(.is-far, .is-above) :is(.floor-disc-grooves, .floor-wave i, .floor-card-notes i) {
+  animation-play-state: paused;
+}
+.floor-sleeve {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: block;
+  width: 12.8vh;
+  height: 12.8vh;
+  border-radius: 0.55vh;
+  overflow: hidden;
+  background: #15171c;
+  box-shadow: 0 1vh 2.4vh rgba(0, 0, 0, 0.5);
+}
+.floor-sleeve::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background:
+    linear-gradient(90deg, rgba(255, 255, 255, 0.13), transparent 3.5%),
+    linear-gradient(115deg, rgba(255, 255, 255, 0.11), transparent 42%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+}
+/* Une radio, une playlist sans image : son nom, sur la couleur de la palette */
+.floor-sleeve-plain {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-items: end;
+  padding: 1.1vh;
+  background:
+    linear-gradient(150deg, rgba(var(--accent-rgb), 0.5), rgba(var(--accent-2-rgb), 0.22)),
+    #15171c;
+}
+.floor-sleeve-plain b {
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font: 500 1.75vh/1.16 var(--font-title);
+  letter-spacing: -0.05em;
+  overflow-wrap: anywhere;
+  color: #fff;
+  text-shadow: var(--floor-shadow);
+}
+.floor-sleeve-plain svg {
+  position: absolute;
+  left: 1.1vh;
+  top: 1.1vh;
+  width: 2.6vh;
+  height: 2.6vh;
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* Une image à la place d'une autre (un autre morceau) : la nouvelle arrive en fondu par-dessus */
+.floor-img-swap {
+  animation: floor-appear 0.45s ease backwards;
+}
+.floor-img-swap.is-first {
+  animation: none;
+}
+
+/* Les applis : trois plaques, une couleur et un nom (jamais un logo) */
+.floor-plates > span {
+  position: absolute;
+  left: 2.2vh;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  width: 10.2vh;
+  height: 10.2vh;
+  border-radius: 1.7vh;
+  overflow: hidden;
+  box-shadow:
+    0 0.9vh 2.2vh rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  transform-origin: 50% 118%;
+  transition: transform 0.6s var(--ease-soft);
+}
+.floor-plates b {
+  padding: 0 0.5vh;
+  font: 600 1.5vh/1.1 var(--font-title);
+  letter-spacing: -0.05em;
+  text-align: center;
+}
+.floor-plates .is-1 {
+  transform: translateX(-0.9vh) rotate(-8deg) scale(0.93);
+  filter: brightness(0.62);
+}
+.floor-plates .is-2 {
+  transform: translateX(0.9vh) rotate(8deg) scale(0.93);
+  filter: brightness(0.62);
+}
+.floor-plates :is(.is-1, .is-2) b {
+  opacity: 0;
+}
+.floor-piece.is-on .floor-plates > span {
+  transition: transform 0.7s var(--floor-ease-pop);
+}
+.floor-piece.is-on .floor-plates .is-1 {
+  transform: translateX(-2.1vh) rotate(-14deg) scale(0.95);
+  filter: brightness(0.85);
+}
+.floor-piece.is-on .floor-plates .is-2 {
+  transform: translateX(2.1vh) rotate(14deg) scale(0.95);
+  filter: brightness(0.85);
+}
+
+/* ---------------------------------------------------------------------------------------------------------------
+   Les bibliothèques : l'éventail de jaquettes, qui s'ouvre quand on le choisit
+   (le dessin qu'aime Isaac, gardé tel quel ; seul le trait sous le nom est nouveau)
+   --------------------------------------------------------------------------------------------------------------- */
+.floor-fan-piece {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.3vh;
+  width: 22vh;
+  color: var(--text);
+}
+.floor-fan {
+  position: relative;
+  width: 100%;
+  height: 13.4vh;
+}
+.floor-fan-cover {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 8.6vh;
+  height: 12.9vh;
+  margin-left: -4.3vh;
+  border-radius: 1vh;
+  object-fit: cover;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 1.2vh 3vh rgba(0, 0, 0, 0.45);
+  transform-origin: 50% 115%;
+  transition:
+    transform 0.6s var(--ease-soft),
+    filter 0.45s var(--ease-soft),
+    box-shadow 0.45s var(--ease-soft);
+}
+/* (elles tournent autour d'un point sous leur bas : comme des cartes tenues en main) */
+.floor-fan-cover:nth-child(1) {
+  z-index: 3;
+}
+.floor-fan-cover:nth-child(2) {
+  z-index: 2;
+  transform: translateX(-3.2vh) rotate(-8deg) scale(0.9);
+  filter: brightness(0.6);
+}
+.floor-fan-cover:nth-child(3) {
+  z-index: 1;
+  transform: translateX(3.2vh) rotate(8deg) scale(0.9);
+  filter: brightness(0.6);
+}
+.floor-piece.is-on .floor-fan-cover {
+  transition-timing-function: var(--floor-ease-pop), var(--ease-soft), var(--ease-soft);
+  transition-duration: 0.7s, 0.45s, 0.45s;
+}
+.floor-piece.is-on .floor-fan-cover:nth-child(1) {
+  transform: scale(1.1);
+  box-shadow:
+    0 0 0 2px rgba(255, 255, 255, 0.85),
+    0 0 4.4vh rgba(var(--accent-rgb), 0.5),
+    0 1.8vh 4vh rgba(0, 0, 0, 0.5);
+}
+/* (on est descendu dans son tiroir : le cadre passe à la carte choisie dessous) */
+.floor-line.is-deep .floor-piece.is-on .floor-fan-cover:nth-child(1) {
+  box-shadow: 0 1.8vh 4vh rgba(0, 0, 0, 0.5);
+}
+.floor-piece.is-on .floor-fan-cover:nth-child(2) {
+  transform: translateX(-6vh) rotate(-14deg) scale(0.94);
+  filter: brightness(0.85);
+  transition-delay: 0.04s;
+}
+.floor-piece.is-on .floor-fan-cover:nth-child(3) {
+  transform: translateX(6vh) rotate(14deg) scale(0.94);
+  filter: brightness(0.85);
+  transition-delay: 0.08s;
+}
+.floor-label {
+  font-size: 1.85vh;
+  text-align: center;
+  white-space: nowrap;
+  color: var(--muted);
+  text-shadow: var(--floor-shadow);
+  transition:
+    color 0.3s var(--ease-soft),
+    transform 0.5s var(--floor-ease);
+}
+.floor-label .floor-underline {
+  display: inline-block;
+}
+.floor-piece.is-on .floor-label {
+  font-weight: 600;
+  color: var(--text);
+  transform: translateY(0.5vh);
+}
+/* (la petite phrase sous le nom : seulement pour l'éventail choisi) */
+.floor-sub {
+  position: absolute;
+  top: calc(100% + 1.1vh);
+  left: 50%;
+  transform: translate(-50%, -0.6vh);
+  font-size: 1.5vh;
+  white-space: nowrap;
+  color: var(--muted);
+  text-shadow: var(--floor-shadow);
+  opacity: 0;
+  transition:
+    opacity 0.3s var(--ease-soft),
+    transform 0.45s var(--floor-ease);
+}
+.floor-piece.is-on .floor-sub {
+  opacity: 1;
+  transform: translate(-50%, 0);
+  transition-delay: 0.12s;
+}
+/* Une jaquette qui manque, et « Ajouter des jeux » : des cartes vides */
+.floor-fan-blank {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  background: rgba(var(--glass-rgb), 0.86);
+  border: 0.16vh solid color-mix(in srgb, var(--text) 34%, transparent);
+  box-shadow: 0 1.2vh 3vh rgba(0, 0, 0, 0.3);
+}
+.floor-fan-blank:is(:nth-child(2), :nth-child(3)) {
+  background: rgba(var(--glass-rgb), 0.5);
+}
+.floor-fan-blank svg {
+  width: 4.4vh;
+  height: 4.4vh;
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ---------------------------------------------------------------------------------------------------------------
+   Ce PC
+   --------------------------------------------------------------------------------------------------------------- */
+/* Un téléchargement : l'image du jeu prend ses couleurs à mesure qu'il arrive (--part : ce qui est fait) */
+.floor-download-frame {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 1vh;
+  background: #111318;
+  box-shadow: 0 1.1vh 2.6vh rgba(0, 0, 0, 0.42);
+}
+.floor-download-frame > span {
+  position: absolute;
+  inset: 0;
+}
+.floor-download-grey {
+  filter: grayscale(1) brightness(0.42);
+}
+.floor-download-colour {
+  clip-path: inset(0 calc(100% - var(--part)) 0 0);
+  transition: clip-path 0.5s linear;
+}
+.floor-download-frame::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background:
+    linear-gradient(90deg, rgba(5, 6, 8, 0.58), transparent 52%),
+    linear-gradient(transparent 45%, rgba(5, 6, 8, 0.5));
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+}
+.floor-download-edge {
+  position: absolute;
+  z-index: 2;
+  left: var(--part);
+  top: 0;
+  bottom: 0;
+  width: 0.3vh;
+  margin-left: -0.15vh;
+  background: var(--accent);
+  box-shadow: 0 0 1.6vh 0.2vh rgba(var(--accent-rgb), 0.7);
+  transition: left 0.5s linear;
+}
+.floor-download > b {
+  position: absolute;
+  left: 1.5vh;
+  bottom: 1.2vh;
+  font: 300 4.1vh/1 var(--font-title);
+  letter-spacing: -0.07em;
+  white-space: nowrap;
+  color: #fff;
+  text-shadow: var(--floor-shadow);
+}
+
+/* Le disque dur, vu de face : chaque jeu y prend sa vraie place */
+.floor-disk-game {
+  position: absolute;
+  top: 1.4vh;
+  height: 11.4vh;
+  padding: 0;
+  border: 0;
+  border-radius: 0.55vh;
+  overflow: hidden;
+  background: #14161b;
+  cursor: pointer;
+  transform-origin: 50% 100%;
+  transition:
+    transform 0.45s var(--floor-ease-pop),
+    box-shadow 0.3s,
+    left 0.6s var(--ease-soft),
+    width 0.6s var(--ease-soft);
+}
+.floor-disk-game .floor-img {
+  filter: brightness(0.7) saturate(0.85);
+  transition: filter 0.3s;
+}
+.floor-disk-game::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+}
+.floor-piece.is-on .floor-disk-game.is-on {
+  z-index: 3;
+  transform: scaleY(1.115);
+  box-shadow:
+    0 0 0 0.18vh rgba(255, 255, 255, 0.85),
+    0 0 3.4vh rgba(var(--accent-rgb), 0.26);
+}
+.floor-piece.is-on .floor-disk-game.is-on .floor-img {
+  filter: none;
+}
+/* (les autres jeux, puis le reste du disque : presque rien) */
+.floor-disk-rest,
+.floor-disk-free {
+  position: absolute;
+  top: 1.4vh;
+  height: 11.4vh;
+  border-radius: 0.55vh;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--text) 10%, transparent), color-mix(in srgb, var(--text) 3.5%, transparent));
+  transition:
+    left 0.6s var(--ease-soft),
+    width 0.6s var(--ease-soft);
+}
+.floor-disk-rest {
+  background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--text) 16%, transparent) 0 0.5vh, transparent 0.5vh 0.84vh);
+}
+.floor-disk-free {
+  display: grid;
+  align-content: center;
+  padding-left: 1.7vh;
+  white-space: nowrap;
+  text-shadow: var(--floor-shadow);
+}
+.floor-disk-free b {
+  font: 200 5vh/1 var(--font-title);
+  letter-spacing: -0.075em;
+}
+.floor-disk-free i {
+  margin-top: 0.5vh;
+  font-size: 1.6vh;
+  color: color-mix(in srgb, var(--text) 80%, transparent);
+}
+
+/* Une manette branchée */
+.floor-pad > :first-child {
+  position: absolute;
+  left: 0.4vh;
+  top: 0.6vh;
+  width: 16vh;
+  height: auto;
+  max-height: 12.4vh;
+}
+
+/* Le son : les dix barres du volume */
+.floor-volume {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  gap: 0.42vh;
+}
+.floor-volume i {
+  width: 0.84vh;
+  border-radius: 0.3vh;
+  background: color-mix(in srgb, var(--text) 17%, transparent);
+}
+.floor-volume .is-lit {
+  background: color-mix(in srgb, var(--text) 62%, transparent);
+}
+.floor-volume.is-live .is-lit {
+  background: var(--c-on);
+  box-shadow: 0 0 1vh rgba(var(--c-on-rgb), 0.3);
+}
+
+/* Animations réduites (réglage de Windows) */
+@media (prefers-reduced-motion: reduce) {
+  .floor-disc-grooves,
+  .floor-wave i,
+  .floor-card-notes i,
+  .floor-stars svg,
+  .floor-ring-done,
+  .floor-img-swap {
+    animation: none !important;
+  }
+  .floor-fan-cover,
+  .floor-photos > span,
+  .floor-plates > span,
+  .floor-copies > span,
+  .floor-disc {
+    transition-duration: 0.01s !important;
+    transition-delay: 0s !important;
+  }
+}

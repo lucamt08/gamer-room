@@ -4,8 +4,11 @@
 // dans le panneau de Gamer Room et en repart : une seule fenêtre à la fois, jamais posée « à l'ancienne » par-dessus
 // le hub, jamais le bureau, la même chose à chaque fois (durée, taille), et plus rien devant une fois fermé.
 //
-// ⚠️ Le robot ne clique JAMAIS dans la fenêtre du magasin : il l'ouvre (comme le bouton « Installer »), la regarde,
-// et la ferme avec Échap (comme le joueur). Aucun téléchargement n'est lancé.
+// La fenêtre du magasin reste cachée derrière le hub, et c'est la CARTE « Installer » de Gamer Room qui se montre
+// (src/main/installCard/). Le robot attend l'une ou l'autre ; avec la carte, aucune fenêtre du magasin ne doit se voir.
+//
+// ⚠️ Le robot ne clique JAMAIS « Installer » dans la fenêtre du magasin, ni sur la carte : il ouvre (comme le bouton
+// « Installer »), regarde, et ferme avec Échap (comme le joueur). Aucun téléchargement n'est lancé.
 //
 //   scripts\robot\lancer-appli.cmd vrais                        (onglet Terminal : la vraie bibliothèque)
 //   node scripts/robot/robot.mjs installer "brawlhalla"         (tous les scénarios, avec ce jeu pas installé)
@@ -17,13 +20,22 @@ const CLOSE_TIMEOUT = 15_000
 const describe = (w) => `${w.exe} « ${w.titre || w.classe} »`
 const sizeOf = (w) => `${w.rect[2] - w.rect[0]} × ${w.rect[3] - w.rect[1]}`
 
-/** Clic sur « Installer », puis attente de la fenêtre du magasin dans le panneau. Renvoie le temps mis (ou null). */
+/** La fenêtre du magasin est dans le panneau, ou la carte de Gamer Room l'a lue et la remplace. */
+const isShown = (s) => s.panneau.hub && (s.panneau.montree || s.panneau.carte?.lue)
+
+/** À noter quand elle est là. (Avec la carte, un mot de plus : checkCycle n'attend alors aucune fenêtre du magasin.) */
+function noteShown(r, s, n) {
+  if (s.panneau.carte) r.step(`Carte de Gamer Room n°${n}`)
+  r.step(`Fenêtre montrée n°${n}`)
+}
+
+/** Clic sur « Installer », puis attente de la fenêtre du magasin dans le panneau, ou de la carte. Renvoie le temps mis (ou null). */
 async function open(r, n) {
   await r.install(`Installer n°${n}`)
   const start = Date.now()
-  const s = await r.until(`Fenêtre du magasin montrée (n°${n})`, (s) => s.panneau.hub && s.panneau.montree, OPEN_TIMEOUT)
+  const s = await r.until(`Fenêtre du magasin (ou carte) montrée (n°${n})`, isShown, OPEN_TIMEOUT)
   if (!s) return null
-  r.step(`Fenêtre montrée n°${n}`)
+  noteShown(r, s, n)
   return Date.now() - start
 }
 
@@ -40,7 +52,7 @@ async function close(r, n) {
 /**
  * Ce que l'espion a vu d'un cycle « Installer → Échap » : les fenêtres d'autres programmes posées au-dessus du hub.
  *  - avant que le panneau la montre : aucune (elle se prépare cachée) ;
- *  - pendant : une seule à la fois ;
+ *  - pendant : une seule à la fois, et aucune si c'est la carte de Gamer Room qui la remplace ;
  *  - après la fermeture : plus aucune, et c'est Gamer Room qui a la main.
  */
 export function checkCycle(r, seen, n, next) {
@@ -56,6 +68,11 @@ export function checkCycle(r, seen, n, next) {
       r.fail(`n°${n} : fenêtre posée par-dessus le hub AVANT d'être montrée dans le panneau, ${((early[0].t - clickAt) / 1000).toFixed(2)} s après « Installer » : ${list(early)}`)
     }
     const during = seen({ from: `Fenêtre montrée n°${n}`, to: `Échap n°${n}` }).dessus
+    const card = r.has(`Carte de Gamer Room n°${n}`)
+    const behindCard = card ? long(during.filter((e) => e.fenetres.length), 50) : []
+    if (behindCard.length) {
+      r.fail(`n°${n} : fenêtre du magasin visible alors que la carte de Gamer Room la remplace, pendant ${(behindCard.reduce((sum, e) => sum + e.fin - e.t, 0) / 1000).toFixed(2)} s : ${list(behindCard)}`)
+    }
     const several = long(during.filter((e) => e.fenetres.length > 1), 100)
     if (several.length) {
       const total = several.reduce((sum, e) => sum + e.fin - e.t, 0)
@@ -66,7 +83,7 @@ export function checkCycle(r, seen, n, next) {
     const sizes = new Set(during.flatMap((e) => e.fenetres.map(sizeOf)))
     if (sizes.size > 2) r.warn(`n°${n} : la fenêtre du panneau a changé ${sizes.size - 1} fois de taille (${[...sizes].join(' → ')})`)
     const empty = long(during.filter((e) => e.fenetres.length === 0 && e.t > shownAt + 400), 250)
-    if (empty.length) r.warn(`n°${n} : panneau ouvert sans fenêtre dedans pendant ${((empty[0].fin - empty[0].t) / 1000).toFixed(2)} s`)
+    if (empty.length && !card) r.warn(`n°${n} : panneau ouvert sans fenêtre dedans pendant ${((empty[0].fin - empty[0].t) / 1000).toFixed(2)} s`)
   }
   if (closedAt) {
     const after = seen({ from: `Panneau fermé n°${n}`, to: next, after: 500 })
@@ -128,7 +145,7 @@ export function installScenarios(game, { times = 3, cancelAt = null, maxClicks =
           cycles.forEach((n) => checkCycle(r, seen, n, n < times ? `Installer n°${n + 1}` : undefined))
           const sizes = cycles.map((n) => shownSize(r, seen, n))
           if (new Set(sizes.filter(Boolean)).size > 1) r.warn(`La fenêtre n'a pas la même taille à chaque fois : ${sizes.join(', ')}`)
-          else r.step(`Taille de la fenêtre montrée : ${sizes[0]} (pareil à chaque fois)`)
+          else r.step(sizes[0] ? `Taille de la fenêtre montrée : ${sizes[0]} (pareil à chaque fois)` : 'Carte de Gamer Room : aucune fenêtre du magasin à mesurer')
         })
       }
     },
@@ -216,8 +233,8 @@ export function installScenarios(game, { times = 3, cancelAt = null, maxClicks =
         await r.install('Installer n°1')
         await r.sleep(250)
         await r.install('Deuxième appui')
-        const s = await r.until('Fenêtre du magasin montrée', (s) => s.panneau.hub && s.panneau.montree, OPEN_TIMEOUT)
-        if (s) r.step('Fenêtre montrée n°1')
+        const s = await r.until('Fenêtre du magasin (ou carte) montrée', isShown, OPEN_TIMEOUT)
+        if (s) noteShown(r, s, 1)
         await r.sleep(4_000)
         await close(r, 1)
         await r.sleep(12_000)

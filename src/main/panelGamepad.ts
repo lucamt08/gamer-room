@@ -145,7 +145,7 @@ export async function pressPanelButton(index: number): Promise<void> {
   const button = buttons[index]
   if (!t || !button) return
   selected = index
-  console.log(`[manette-panneau] Bouton « ${button.name} » de la fenêtre`)
+  console.log(`[manette-panneau] Bouton ${index + 1} de la fenêtre`) // (jamais son nom : ce peut être le pseudo d'un ami)
   // (Une boîte de dialogue Windows doit avoir la main, sinon elle ignore parfois le clic)
   focusTarget(t)
   const result = await pressWindowButton(t.hwnd, button.key)
@@ -603,7 +603,7 @@ async function refreshButtons(hwnd: wm.Hwnd): Promise<void> {
     const selectedName = buttons[selected]?.name
     const names = list.map((b) => b.name).join(', ')
     if (names !== buttons.map((b) => b.name).join(', ')) {
-      console.log(`[manette-panneau] Boutons de la fenêtre : ${names || '(aucun lisible)'}`)
+      console.log(`[manette-panneau] Boutons de la fenêtre : ${list.length || 'aucun lisible'}`)
     }
     buttons = list
     const index = selectedName ? list.findIndex((b) => b.name === selectedName) : -1

@@ -13,12 +13,14 @@ articles, flux RSS, lecteur, WebContentsView, news, prix, monnaie
 [NewsPanel.tsx](../../src/renderer/src/components/NewsPanel.tsx) ·
 [NewsCards.tsx](../../src/renderer/src/components/NewsCards.tsx) ·
 [NewsReader.tsx](../../src/renderer/src/components/NewsReader.tsx) ·
+[newsLine.tsx](../../src/renderer/src/floors/newsLine.tsx) (la ligne « Nouveautés » du menu sous le carrousel) ·
 [TopBar.tsx](../../src/renderer/src/components/TopBar.tsx)
 
 ## En une phrase
 
-La tuile **Toutes les nouveautés** des [étages du hub](./etages-du-hub.md) (étage « Nouveautés », après ses tiroirs Jeux gratuits, Actus et Promos Steam, qui ouvrent chacun une carte directement) ouvre une fenêtre qui montre ce qui se passe en ce moment dans le
-jeu vidéo, sans quitter Gamer Room.
+**Toutes les nouveautés**, au bout de la ligne « Nouveautés » du [menu sous le carrousel](./etages-du-hub.md) (après les tiroirs
+Jeux gratuits, Promos Steam, Actus et Sorties, qui ouvrent chacun une carte directement), ouvre une fenêtre qui montre ce qui se
+passe en ce moment dans le jeu vidéo, sans quitter Gamer Room.
 
 ## Ce que voit le joueur
 

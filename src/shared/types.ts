@@ -4,6 +4,9 @@
 import type { LanguageChoice } from './i18n/languages'
 import type { ClassicBackground } from './backgrounds'
 import type { CarouselPlace, CarouselStyle, HubBackdrop } from './carousel'
+import type { InstallCard } from './install'
+import type { QuestionCard } from './question'
+import type { LaunchAnimation } from './launchAnimations'
 
 /** Un jeu (ou programme) de la bibliothèque. */
 export interface Game {
@@ -144,9 +147,11 @@ export type InstallProgress = Record<string, number>
  */
 export interface LauncherPanelState {
   open: boolean
+  /** Numéro de cette ouverture : un autre numéro = un autre panneau (l'ancien s'efface d'abord) */
+  id: number
   /** Titre du panneau, ex. « Steam · Shadow of War », « Steam · Téléchargements » */
   title: string
-  /** Nom du programme (Steam, Epic Games…), pour « C'est la vraie fenêtre de … » et « Ouverture de … » */
+  /** Nom du programme (Steam, Epic Games…), pour « C'est la vraie fenêtre de … » et « … redémarre » */
   store: string
   /** Bouton « Fermer » (Échap / B) proposé ? (Pas pour une question qui bloque un lancement : il faut y répondre) */
   canClose: boolean
@@ -157,29 +162,50 @@ export interface LauncherPanelState {
   /** Taille d'origine de la fenêtre du launcher, en pixels réels (0 tant qu'on attend) */
   width: number
   height: number
+  /** Le cadre autour de la fenêtre : exactement celui que le masque dessine par-dessus (null tant qu'on attend) */
+  frame: PanelFrame | null
   /**
-   * Place à laisser AU-DESSUS de la fenêtre (pixels réels) : la bande du masque, qui cache sa barre de titre,
-   * dépasse d'autant (voir main/panelMask.ts). 0 tant qu'on attend.
+   * Ce que le masque laisse voir de la fenêtre (pixels réels, depuis son coin en haut à gauche) : tout, sauf sa barre de
+   * titre, ou seulement la boîte « Installer » d'Epic. null tant qu'on attend.
    */
-  frameTop: number
-  /** Hauteur de la barre de titre de la fenêtre, cachée par la bande du masque (pixels réels, 0 si aucune) */
-  titleBar: number
+  hole: { x: number; y: number; width: number; height: number } | null
+  /** Icône du programme (image en data:…), ou null : la même que sur le masque */
+  icon: string | null
+  /** Une manette est branchée : sa légende est là dès le départ (sinon elle remplaçait un autre texte juste après) */
+  padConnected: boolean
   /**
-   * La fenêtre est-elle montrée ? Hub : elle se prépare d'abord CACHÉE derrière lui (le panneau affiche son
-   * attente), puis apparaît en fondu (main/launcherEmbed.ts, revealWindow).
+   * La fenêtre est-elle montrée ? Elle se prépare d'abord CACHÉE derrière le hub (ou l'écran de chargement), puis le
+   * panneau apparaît avec sa photo, et elle se pose dessus (main/launcherEmbed.ts, revealWindow).
    */
   shown: boolean
   /**
-   * Hub : la vitrine peut apparaître (la fenêtre est prête, derrière le hub). Avant, rien ne se voit : le bouton
-   * cliqué montre qu'on attend, puis la vitrine en naît, et la fenêtre y apparaît aussitôt. Pas d'attente visible.
+   * Le panneau se voit-il (fond flouté) ? Avant que la première fenêtre soit prête, rien ne se voit : dans le hub, le
+   * bouton cliqué montre qu'on attend.
    */
   ready: boolean
   /**
-   * Hub : une PHOTO de la fenêtre (son contenu, sous la barre de titre), affichée dans la vitrine pendant qu'elle
-   * naît du bouton et quand elle s'y rétracte. La vraie fenêtre prend sa place pile dessus : on ne voit pas le
-   * passage (sinon, un cadre vide et sombre apparaissait un instant, comme un petit flash noir). null sinon.
+   * Le CADRE se voit-il ? Non tant que sa fenêtre se prépare : il attend à sa place, invisible (le main y pose la
+   * fenêtre), et n'apparaît que complet, à sa taille finale.
+   */
+  framed: boolean
+  /**
+   * Numéro du cadre. Il change quand un cadre a fini de servir (fenêtre fermée, remplacée par une autre) : l'ancien
+   * s'efface tel quel, à sa place et à sa taille, et un nouveau est préparé pour la fenêtre suivante.
+   */
+  view: number
+  /**
+   * Une PHOTO de la fenêtre (son contenu, sous la barre de titre), dessinée dans le cadre, SOUS la vraie fenêtre : le
+   * panneau apparaît et disparaît avec elle. La vraie fenêtre se pose pile dessus : on ne voit pas le
+   * passage. null : pas de photo (le cadre est vide sous la fenêtre).
    */
   snapshot: PanelSnapshot | null
+  /**
+   * Le cadre dessine-t-il l'ombre que Windows met sous la vraie fenêtre ? Oui tant qu'elle n'est pas devant (avec sa
+   * photo) : cette ombre arrive et repart en douceur avec lui, au lieu d'arriver et de repartir d'un coup avec la fenêtre.
+   */
+  shadow: boolean
+  /** À confirmer au main une fois ce cadre VRAIMENT à l'écran : photo dessinée, mise au point finie (main/paintAck.ts) */
+  paintId?: number
   /**
    * La fenêtre montrée est celle d'un AUTRE programme, que le launcher a appelée (page de connexion dans le
    * navigateur…) : Gamer Room l'a empruntée et la rendra (main/summonedWindows.ts). B / Échap ramènent au launcher.
@@ -187,15 +213,58 @@ export interface LauncherPanelState {
   summoned: boolean
   /** Le launcher redémarre (il se met à jour) : le panneau attend sa nouvelle fenêtre */
   restarting: boolean
+  /** Le magasin était fermé au clic sur « Installer » : il démarre, sa bonne fenêtre n'est pas encore venue (main/storeStart.ts) */
+  starting: boolean
+  /** … parce qu'il était figé : Gamer Room vient de le redémarrer (main/frozenStore.ts) */
+  wasFrozen: boolean
+  /** Le joueur attend la vraie fenêtre du magasin (« Voir la fenêtre de… »), et elle n'est pas encore venue */
+  awaited: boolean
+  /** Le jeu qu'on installe (en attendant, son bouton dit « Ouverture de Steam… »), ou null */
+  game: { id: string; name: string } | null
+  /**
+   * La carte « Installer » de Gamer Room, à la place de la fenêtre du magasin : le joueur choisit chez nous, et
+   * Gamer Room répond dans la boîte du magasin, cachée derrière le hub (main/installCard/). null : la vraie fenêtre, comme d'habitude.
+   */
+  card: InstallCard | null
+  /**
+   * Une petite question du programme (« Ta manette n'est pas compatible… OK »), posée par Gamer Room à la place de sa fenêtre
+   * (components/QuestionCard.tsx, main/questionCard/). null : rien à demander, ou c'est la vraie fenêtre.
+   */
+  question: QuestionCard | null
+  /**
+   * Le programme montré demande un dossier (changer l'emplacement d'un jeu…) : la fenêtre de Windows reste cachée, et le
+   * joueur le choisit dans Gamer Room (components/FolderCard.tsx, main/folderWindow.ts).
+   */
+  folder: boolean
 }
 
-/** Photo de la fenêtre du panneau : où la poser dans le cadre (pixels réels, depuis son coin en haut à gauche) */
+/**
+ * Photo de la fenêtre du panneau : où la poser dans le cadre (pixels réels, depuis le coin en haut à gauche de la
+ * fenêtre). Les pixels sont envoyés TELS QUELS, sans en faire une image JPEG ou PNG : les couleurs et le texte sont
+ * exactement ceux de la vraie fenêtre, et ça ne prend presque pas de temps.
+ */
 export interface PanelSnapshot {
-  url: string
+  /** Numéro de la photo (une nouvelle photo = un nouveau numéro) */
+  id: number
+  /** 4 octets par pixel (bleu, vert, rouge, rien), lignes de haut en bas, comme Windows les donne */
+  pixels: Uint8Array
   x: number
   y: number
   width: number
   height: number
+}
+
+/**
+ * Le cadre autour de la fenêtre du panneau (pixels réels) : de combien il la dépasse de chaque côté, et la hauteur de sa
+ * bande du haut (elle cache la barre de titre de la fenêtre). Calculé une seule fois, dans main/panelMask.ts : le
+ * masque et le panneau dessous dessinent le même cadre, au même endroit.
+ */
+export interface PanelFrame {
+  left: number
+  top: number
+  right: number
+  bottom: number
+  header: number
 }
 
 /**
@@ -223,6 +292,8 @@ export interface PanelMaskState {
   radius: number
   /** Milieu PLEIN (couleur du cadre vide) : la fenêtre du dessous est cachée, le temps d'un fondu */
   cover: boolean
+  /** Numéro à renvoyer une fois le masque VRAIMENT à l'écran, ses fondus finis (main/paintAck.ts) */
+  paintId?: number
 }
 
 /**
@@ -454,10 +525,18 @@ export interface Settings {
    */
   classicWindowForm: 'side' | 'full'
   /**
-   * DA principale : l'allure du menu en jeu (appui long sur le bouton Xbox / PS), au choix. 'words' = pas de panneau,
-   * de grands mots sur un dégradé sombre ; 'rail' = une colonne d'icônes rondes à gauche, celle choisie déplie son nom.
+   * DA principale : le menu en jeu (appui long sur le bouton Xbox / PS), au choix. 'volet' = un panneau à gauche, de
+   * vrais boutons ; 'trait' = des mots et un seul trait, plus minimaliste. Voir shared/gameMenu.ts.
    */
-  classicOverlayLayout: 'words' | 'rail'
+  gameMenu: import('./gameMenu').GameMenuKind
+  /** Ce que le joueur a mis dans chacun des deux, dans l'ordre (« Personnaliser » du menu en jeu). */
+  gameMenuLayout: import('./gameMenu').GameMenuLayout
+  /**
+   * DA principale : l'animation de lancement (et de retour, de reprise, de fermeture…), au choix : 'line' = « Le trait »,
+   * 'drape' = « Lever de rideau », 'title' = « Le titre », 'classic' = celle d'origine.
+   * Voir shared/launchAnimations.ts et renderer/src/film/.
+   */
+  launchAnimation: LaunchAnimation
   cinemaBackground: 'poster' | 'blurred' | 'dark'
   popBackground: 'dark' | 'light' | 'color' | 'gradient'
 
@@ -488,10 +567,20 @@ export interface OverlayInfo {
   view?: OverlayView
   /** Où en est l'enregistrement des clips (seulement en jeu, voir shared/clips.ts). */
   clips?: import('./clips').ClipStatus
+  /** DA principale : le menu choisi, et ce que le joueur a mis dedans (shared/gameMenu.ts). */
+  menu: { kind: import('./gameMenu').GameMenuKind; layout: import('./gameMenu').GameMenuLayout }
 }
 
 /** Les pages du menu qu'on peut ouvrir directement : 'party' = la partie vocale (amis, invitations). */
 export type OverlayView = 'party'
+
+/** Un disque où il y a des jeux (main/diskSpace.ts). */
+export interface DiskSpace {
+  /** « C:\ » */
+  root: string
+  freeBytes: number
+  totalBytes: number
+}
 
 /** Une sortie du son de Windows (casque, enceintes, écran…), voir main/audioDevices.ts. */
 export interface AudioDevice {
@@ -511,8 +600,11 @@ export interface AudioVolume {
   muted: boolean
 }
 
-/** Les choix du menu en jeu. */
-export type OverlayAction = 'resume' | 'fullscreen' | 'quit'
+/** Les choix du menu en jeu ('hub' : revenir au hub, le jeu attend derrière, comme un appui court). */
+export type OverlayAction = 'resume' | 'fullscreen' | 'hub' | 'quit'
+
+/** La fermeture du menu en jeu, étape par étape : il sort, la photo du jeu s'efface, sa fenêtre est cachée. */
+export type OverlayClosingStep = 'panel' | 'photo' | 'hidden'
 
 /** Un résultat de recherche SteamGridDB (un jeu). */
 export interface SgdbGame {
@@ -613,11 +705,11 @@ export interface RunningState {
    * Le lancement semble attendre le joueur (voir launchActivity.ts) :
    *  - 'launcher'    : plus rien ne bouge depuis quelques secondes, une fenêtre attend sûrement une réponse
    *                    (connexion, mise à jour, question…) : « Afficher le launcher » est mis en avant ;
-   *  - 'steam-login' : Steam est ouvert mais personne n'y est connecté : sa fenêtre est affichée ;
+   *  - 'login'       : le magasin est ouvert mais personne n'y est connecté : sa fenêtre est affichée ;
    *  - 'slow'        : la recherche de la fenêtre du jeu a dépassé son délai, ses programmes tournent mais rien
    *                    n'est à montrer : l'écran de chargement reste (jamais le bureau), B peut annuler.
    */
-  waiting?: 'launcher' | 'steam-login' | 'slow'
+  waiting?: 'launcher' | 'login' | 'slow'
   /**
    * Jeu Epic / Battle.net / Riot : le magasin télécharge en ce moment, sûrement une mise à jour du jeu
    * (Steam, lui, donne un pourcentage : voir InstallProgress). Voir StoreDownloadWatch (main/launchActivity.ts).
@@ -1038,7 +1130,39 @@ export interface MusicPlaylist {
   image: string | null
   /** Nombre de titres, si Spotify le donne */
   count: number | null
+  /** Une phrase de l'appli sur cette playlist (« Les titres du moment »…), si elle en donne une */
+  about?: string | null
 }
+
+/** Un morceau dans une liste du lecteur (menu en jeu) : tous ceux d'une playlist, ou ceux d'« Ensuite ». */
+export interface MusicTrack {
+  /** Son numéro chez Apple Music */
+  id: string
+  title: string
+  artist: string
+  /** Petite pochette (adresse https), ou null */
+  image: string | null
+  durationMs: number
+}
+
+/**
+ * Les familles de playlists du lecteur (main/appleMusicLists.ts) : ce qu'Apple prépare pour le joueur, les siennes, les
+ * plus écoutées, les classements, par ambiance, et celles d'Apple pour jouer.
+ */
+export type MusicShelfId = 'forYou' | 'mine' | 'now' | 'tops' | 'moods' | 'games'
+export interface MusicShelf {
+  id: MusicShelfId
+  playlists: MusicPlaylist[]
+}
+
+/** Une centaine de morceaux d'une playlist. `next` : où commence la suite (null : on a tout). */
+export interface MusicTracksPage {
+  tracks: MusicTrack[]
+  next: number | null
+}
+
+/** Répéter : non, toute la liste, ou ce morceau. */
+export type MusicRepeat = 'off' | 'all' | 'one'
 
 /** Ce qui joue en ce moment : Spotify (lu par son API) ou Apple Music sur le web (lu dans la page). */
 export interface MusicPlayback {
@@ -1059,6 +1183,11 @@ export interface MusicPlayback {
   contextUri: string | null
   /** Le numéro du titre qui joue (Apple Music) : reconnaître LE bon résultat de recherche, même si deux ont le même nom */
   itemId?: string | null
+  /** Les morceaux d'après, dans l'ordre où ils vont passer (Apple Music) */
+  next?: MusicTrack[]
+  repeat?: MusicRepeat
+  /** Le joueur l'a aimé (null : Apple ne le dit pas, le cœur n'est pas montré ; undefined : pas encore su) */
+  liked?: boolean | null
   /**
    * Couleurs tirées de la pochette (« r, g, b ») : `accent` vive, `glass` sombre. La DA principale en teinte le
    * lecteur (maquette : « Couleur de la pochette »). null : pas de pochette.
@@ -1093,7 +1222,7 @@ export interface MusicSearchResult {
 }
 
 /** Les boutons du lecteur (Spotify : main/spotify/spotifyPlayer.ts ; Apple Music sur le web : main/appleMusicWeb.ts). */
-export type MusicControl = 'playPause' | 'next' | 'previous' | 'shuffle' | 'volume'
+export type MusicControl = 'playPause' | 'next' | 'previous' | 'shuffle' | 'repeat' | 'volume'
 
 /** Une radio en ligne (annuaire Radio Browser, main/radio.ts). */
 export interface RadioStation {
@@ -1260,7 +1389,7 @@ export type VoiceEvent =
   | { kind: 'speaking'; me: boolean; peers: string[] } // qui parle en ce moment (identités)
   | { kind: 'error'; reason: 'microphone' | 'other'; message: string; peer?: string }
 
-/** Ce qu'affiche la petite notification par-dessus le jeu (main/social/partyToast.ts → PartyToast.tsx). */
+/** Une nouvelle de la partie vocale (main/social/partyToast.ts → PartyToast.tsx). */
 export interface PartyToastContent {
   /** Numéro de la notification (change à chaque nouvelle : l'animation d'arrivée rejoue). */
   id: number
@@ -1270,6 +1399,12 @@ export interface PartyToastContent {
   /** Elle s'en va (animation de sortie). */
   leaving?: boolean
 }
+
+/** Ce qu'affiche la petite notification par-dessus le jeu (main/toastWindow.ts → components/ToastWindow.tsx). */
+export type ToastContent =
+  | PartyToastContent
+  /** Un jeu vient de finir de s'installer (main/downloads/installedNotice.ts → downloads/InstalledToast.tsx) */
+  | { id: number; kind: 'installed'; game: Game; leaving?: boolean }
 
 // --- Compte Gamer Room (main/account/, serveur : server/comptes) ---
 

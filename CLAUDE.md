@@ -35,14 +35,26 @@ src/main/          Processus principal (Node). Un fichier = une responsabilité.
   windowManager.ts   TOUT le code Win32 (processus, fenêtres, borderless). N'importe pas Electron.
   gameLauncher.ts    Lancement d'un jeu, recherche de sa fenêtre (30 s), suivi du processus, fin de partie
   curtain.ts         Rideau des transitions hub ↔ jeu (paintAck.ts : « c'est dessiné »)
+  film/              Animations de lancement au choix : passe l'image du hub au rideau, au jeu, et retour (filmCurtain.ts)
   hubZoom.ts         Passage du hub fenêtre ↔ plein écran (F11) : voile animé (dessin : renderer/src/hubZoom/)
   launcherEmbed.ts   Panneau qui montre la fenêtre d'un autre programme (panelGamepad.ts : la manette dedans ;
-                     panelMask.ts : le masque arrondi posé dessus)
+                     panelMask.ts : le masque arrondi posé dessus ; storeStart.ts : magasin fermé, demande refaite ;
+                     frozenStore.ts : Battle.net figé ; folderWindow.ts : le dossier choisi dans Gamer Room)
+  installCard/       Carte « Installer » : miroir de la boîte du magasin, cachée derrière (storeCard.ts ; ce qui change
+                     d'un magasin à l'autre : storeRules.ts)
+  questionCard/      Petites questions des magasins, posées par Gamer Room (pendant un lancement : launchQuestions.ts)
+  windowReader/      Petit programme à part qui lit une boîte et appuie sur ses boutons (UI Automation de Windows)
+  downloads/         Où en sont les téléchargements, un fichier par magasin ; jeu prêt : installedNotice.ts (textes, case du
+                     bandeau : renderer/src/downloads/)
+  toastWindow.ts     La fenêtre des notifications par-dessus un jeu (partie vocale, jeu installé)
+  gameOverlay.ts     Menu en jeu (appui long) : sa fenêtre, la photo du jeu, la fermeture (dessin : renderer/src/gamemenu/ ;
+                     toWindows.ts : les nouvelles envoyées au hub ET à ce menu)
   gamepads.ts        Manettes lues par le main : Xbox, PlayStation en HID (padRelay.ts : les PS envoyées à
                      l'interface ; padMotion.ts : leur gyroscope)
   audioDevices.ts    Son de Windows (COM via koffi) : volume, sorties (hub + menu en jeu)
   webPlayers.ts      Spotify / Apple Music sur le web : navigateur à part de Gamer Room (cdpPipe.ts : sa télécommande ;
-                     appleMusicWeb.ts : MusicKit dans la page ; spotify/ : l'API Spotify, inactive pour l'instant)
+                     appleMusicWeb.ts : MusicKit dans la page ; appleMusicLists.ts, appleMusicPage.ts : playlists et
+                     morceaux du lecteur en jeu ; spotify/ : l'API Spotify, inactive pour l'instant)
   cancelGuard.ts     Après « Annuler » : ferme le jeu si un magasin le démarre quand même (60 s)
   knownLaunchers.ts  Les .exe des launchers et des anti-triche (jamais « le jeu »)
   testProfile.ts, testBridge.ts  Robot testeur : profil à part et prise de test (seulement par lancer-appli.cmd)
@@ -58,14 +70,15 @@ src/main/          Processus principal (Node). Un fichier = une responsabilité.
   carnet/            « Carnet de jeux » (façon Letterboxd) : notes, avis, journal, clips publiés (carnetStore.ts) ; copie
                      du carnet de chaque ami, reçue en morceaux par les messages des amis (friendCarnets.ts)
   saves/             « Sauvegardes » (façon Ludusavi) : où sont les parties (manifest.ts, savePaths.ts), leurs copies
-                     (savePoints.ts), la copie à la fin de chaque partie (saves.ts)
+                     (savePoints.ts), la copie à la fin de chaque partie ou demandée à la main (saves.ts)
   account/           Compte Gamer Room (facultatif) : coffre de la clé des amis fermé sur le PC (accountCrypto.ts),
                      connexion de ce PC (accountStore.ts), coffre tenu à jour (accountSync.ts)
   pcHardware.ts      Le matériel du PC (écran, carte graphique, processeur, mémoire) pour le premier démarrage
+  diskSpace.ts       La place libre des disques où un jeu est installé (menu sous le carrousel)
   clips/             Clips des 30 dernières secondes d'une partie : fenêtre cachée qui filme (clipWindow.ts), chef
                      d'orchestre (clips.ts), fichiers rangés sur le PC (clipStore.ts)
 src/preload/       contextBridge → window.api (fonctions IPC explicites uniquement)
-src/renderer/      Interface React : App.tsx, components/, input/ (clavier + manette), shelf3d/ (étagère three.js), floors/ (le hub en croix : étages sous le carrousel, bandeau en haut), pages/ (Carnet ← Jeux → Magasin : pages en plein écran, aux gâchettes), firstRun/ (premier démarrage), carnet/ (le carnet, son fil, les clips), clips/ (l'enregistreur de la fenêtre cachée), lava/ (fond animé au choix : lampe à lave, bulles, ondes, encre, aurore, cosmos, lucioles, pénombre), theme/ (couleurs, DA)
+src/renderer/      Interface React : App.tsx, components/, input/ (clavier + manette), shelf3d/ (étagère three.js), floors/ (le hub en croix : menu sous le carrousel, un fichier par ligne, et bandeau en haut), pages/ (Carnet ← Jeux → Magasin : pages en plein écran, aux gâchettes), firstRun/ (premier démarrage), carnet/ (le carnet, son fil, les clips), clips/ (l'enregistreur de la fenêtre cachée), lava/ (fond animé au choix : lampe à lave, bulles, ondes, encre, aurore, cosmos, lucioles, pénombre), film/ (animations de lancement au choix : styles/, hub/, curtain/), theme/ (couleurs, DA)
 src/shared/        Types et règles communs au main et à l'interface (types.ts, ipc.ts, launch.ts, libraries.ts… ; i18n/ : langues)
 server/jaquettes/  Serveur des jaquettes (Worker Cloudflare, PAS dans l'installateur : mis en ligne à part,
                    docs/fonctionnalites/serveur-des-jaquettes.md) ; son adresse : shared/artServer.ts
@@ -97,8 +110,8 @@ exposition dans `preload/index.ts` → utilisation via `window.api.xxx()`.
   sans l'afficher). À la souris et au clavier, AUCUNE touche écrite, sauf là où on resterait bloqué (`ControlKey` :
   Échap dans le panneau d'un launcher, Entrée pour « Afficher le launcher ») et dans les Paramètres
   (`docs/decisions/0058-…`). Jamais de « A », « B », « Croix » écrits en texte. À la manette, le hub est une croix
-  (`floors/`) : bandeau en haut (stick vers le haut), étages en bas (stick vers le bas ou bouton Menu ☰),
-  `docs/decisions/0032-…` et `0035-…` ; plus trois pages côte à côte (`pages/` : Carnet ← Jeux → Magasin, gâchettes
+  (`floors/`) : bandeau en haut (stick vers le haut), menu (« les étages ») en bas (stick vers le bas ou bouton Menu ☰),
+  `docs/decisions/0032-…`, `0035-…` et `0068-…` ; plus trois pages côte à côte (`pages/` : Carnet ← Jeux → Magasin, gâchettes
   LT / RT, `docs/decisions/0043-…`).
 - **Couleurs** : jamais en dur. Deux réglages séparés (`shared/palettes.ts`, `docs/decisions/0060-…`) : boutons
   (`buttonColor` : « Normal » ou une teinte) et fond animé (`backgroundColor` : « Couleurs du jeu » ou un fond fixe) ; ne
@@ -111,7 +124,8 @@ exposition dans `preload/index.ts` → utilisation via `window.api.xxx()`.
 - **Tout suit la DA choisie** (`theme/look.ts` : classes `da-…` sur `<html>` de TOUTES les fenêtres de l'appli,
   menu en jeu, masque du panneau et notifications compris). Un nouvel élément d'interface a son allure Cinéma et Pop :
   fenêtres dans `theme/da-windows.css`, le reste dans `theme/da-surfaces.css` ; et celle de la DA principale (choisie
-  dans la maquette `maquettes/da-originale/`) dans `theme/da-classic.css`, versions au choix en classes `dav-…`. Dessiné par le main
+  dans la maquette `maquettes/da-originale/`) dans `theme/da-classic.css` (forme des fenêtres au choix : classes `dav-win-…` ;
+  menu en jeu : `gamemenu/`, à part). Dessiné par le main
   (`highlight.ts`) : lire `homeStyle` et `buttonColor` (par `paletteOf`) dans les réglages. `docs/fonctionnalites/da-cinema-et-pop.md`.
 - **Boutons de la DA principale** : un mot sans boîte et UN trait de la palette sous celui qui est choisi (`ActionRow.tsx`,
   `PlayButton.tsx`, `theme/action-row.css` ; pages : `theme/action-words.css`). Sous le jeu : « Jouer » seulement. Jamais
@@ -130,24 +144,34 @@ exposition dans `preload/index.ts` → utilisation via `window.api.xxx()`.
   sur la fenêtre d'un autre programme (Steam fermait Gamer Room). Détails : `docs/fonctionnalites/panneau-des-fenetres.md`.
   - Vitrine (`docs/decisions/0016-…`) : un masque (`panelMask.ts`) posé juste au-dessus cache la barre de titre et
     arrondit les coins ; jamais `setOpacity` sur lui (Electron ne le remontrait plus). Dans le hub : pas de rideau,
-    la fenêtre se prépare cachée derrière le hub, et une PHOTO d'elle (`snapshotOf`) remplit la vitrine pendant
-    qu'elle naît du bouton et s'y rétracte. La lave continue 3 s après la perte du focus (sinon image figée).
-  - Installer (`docs/decisions/0054-…`) : UNE seule fenêtre à l'écran, la bonne. Steam : sa petite fenêtre à part ; Epic :
-    seulement sa boîte « Installer », repérée sur une photo (`epicInstallBox.ts`), fenêtre rétrécie autour puis TOUJOURS
-    remise à sa taille (`giveSizeBack`) ; Battle.net, Riot : leur GRANDE fenêtre. Magasin fermé au clic : ses fenêtres
-    de passage restent cachées (`isAwaited`), jamais une attente fixe pour toutes (4 s de trop, refusé par Isaac).
-    Notifications des magasins : rangées derrière (`splashGuard.ts`). Riot lent à rouvrir : laissé comme ça (Isaac).
+    la fenêtre se prépare cachée derrière le hub, et une PHOTO d'elle (`snapshotOf`) remplit la vitrine pendant la « mise
+    au point » (`docs/decisions/0063-…`) : le hub devient flou, elle devient nette SUR PLACE, en 0,5 s. Seulement pour les
+    autres programmes et les cartes qui les remplacent, jamais pour une fenêtre de Gamer Room (`Modal.tsx`). La lave
+    continue 3 s après la perte du focus (sinon image figée).
+  - Installer (`installCard/`, `docs/decisions/0070-…`) : une CARTE de Gamer Room, MIROIR de la boîte du magasin cachée
+    derrière. Jamais de valeur générique : rien n'est proposé avant d'avoir été LU. Chaque clic est fait tout de suite dans
+    la boîte, puis relu ; refusé, la carte le dit. « Installer » n'y est appuyé qu'après le clic du joueur, et si elle dit
+    encore la même chose. Boîte pas comprise, contrat, clé, connexion → la VRAIE fenêtre, une SEULE à l'écran, la bonne
+    (`0054-…` ; celle d'Epic rétrécie est TOUJOURS remise à sa taille, `giveSizeBack`). Magasin fermé au clic : ses
+    fenêtres de passage restent cachées (`isAwaited`), jamais une attente fixe pour toutes (4 s de trop, refusé par Isaac) ;
+    il n'ouvre rien → redemandé, 3 fois au plus (`storeStart.ts`). La grande fenêtre de Steam doit DORMIR derrière le hub
+    (`wakeHidden`) : éveillée, il ouvre « Installer » dedans. Notifications des magasins : rangées derrière (`splashGuard.ts`).
+  - Lire une fenêtre (`windowReader/`, `panneau-des-fenetres.md`) : seulement une petite boîte d'un magasin (`isBox`), rien de
+    lu dans le journal, et jamais la fenêtre de CONNEXION de Battle.net (`loginTitles.ts`). ⚠️ Lire une fenêtre qui se ferme
+    FIGE son programme pour de bon : `whenReaderRests()` avant d'en fermer une, `keepReader()` tant qu'il y en a. Battle.net
+    figé : arrêté puis rouvert (`frozenStore.ts`), seule exception à « ne jamais arrêter un launcher ». Se connecter :
+    toujours la vraie fenêtre, jamais remplie par Gamer Room. Choisir un dossier : dans Gamer Room (`folderWindow.ts`).
   - Panneau fermé (Échap, ou clic sur la croix de la fenêtre) = fenêtres fermées ; le launcher reste près de
-    l'horloge, le téléchargement continue. Epic ignore la fermeture (et Échap) avec sa boîte « Installer » :
-    Gamer Room clique sur son « Annuler », repéré sur une photo (`epicCancelButton.ts` ; souris posée PUIS clic),
-    boîtes empilées comprises ; 2 clics sans effet → il n'insiste pas (le clavier est à Epic pendant ces clics) ;
-    sinon réduite après 1,5 s. Une fenêtre réduite est rouverte au « Installer »
+    l'horloge, le téléchargement continue. Epic ignore la fermeture (et Échap) avec sa boîte « Installer » : la carte
+    appuie sur son « Annuler » sans la souris ; sans carte, Gamer Room clique dessus, repéré sur une photo
+    (`epicCancelButton.ts` ; souris posée PUIS clic), boîtes empilées comprises ; 2 clics sans effet → il n'insiste pas (le
+    clavier est à Epic pendant ces clics) ; sinon réduite après 1,5 s. Une fenêtre réduite est rouverte au « Installer »
     suivant (réduite, elle est invisible pour le panneau : chargement infini), APRÈS l'ouverture du panneau (hub
     déjà « toujours au-dessus », sinon elle se voit un instant par-dessus lui).
   - Écrans d'accueil (« toujours au-dessus », sans barre de titre, ex. Riot) : jamais montrés ni devant le rideau
     (`splashGuard.ts` ; aussi celui du JEU lancé, s'il est petit). Fenêtre trop grande ou agrandie : rétrécie pour tenir. Hub « toujours au-dessus » pendant le panneau.
-- **Manette dans le panneau** (`panelGamepad.ts`) : la fenêtre « Installer » de Steam ignore le clavier et ne laisse
-  pas lire ses boutons, d'où le curseur au stick et la croix qui s'accroche (`snapTargets.ts`). Le curseur de Windows
+- **Manette dans le panneau** (`panelGamepad.ts`) : une vraie fenêtre de Steam ignore le clavier et montre rarement ses
+  boutons (`windowButtons.ts`), d'où le curseur au stick et la croix qui s'accroche (`snapTargets.ts`). Le curseur de Windows
   est remplacé pour tout le PC (`SetSystemCursor`) : **toujours le remettre** (`restoreSystemCursors`). Curseur
   transparent = masque à 1 (sinon carré noir). Le cadre (`highlight.ts`) est exclu des photos (`setContentProtection`).
   A ne clique qu'après avoir visé au stick (jamais de curseur posé tout seul au milieu) ; un bouton déjà enfoncé à
@@ -200,7 +224,8 @@ Chaque bug trouvé en testant devient un ticket (issue) sur GitHub, pour le corr
   `<launcher>Installs.ts` suit installé / non installé toutes les 10 s (démarré dans `index.ts`).
 - Branchement : `GameSource` (`shared/types.ts`), `findAll()` / `isAlreadyAdded()` / `addPcGames()` dans `pcGames.ts`,
   section `SECTIONS` de `PcImport.tsx`, `storeName()` (`shared/launch.ts`), `originLabel()` (`shared/duplicates.ts`),
-  `installGame()` (`steamInstalls.ts`).
+  `installGame()` (`steamInstalls.ts`). Sa carte « Installer » : `RULES` (`installCard/storeRules.ts`) et la lecture de sa boîte ;
+  ses téléchargements : `downloads/<launcher>Downloads.ts` (`READERS`, `downloads.ts`).
 - Jeu lancé par son launcher : `launchKind: 'store'`, `exePath`/`args` = commande du launcher, `gameFolder` = dossier
   du jeu (le jeu est reconnu à son dossier). Ajouter le .exe du launcher dans `knownLaunchers.ts`.
 - Installation qui passe par le launcher de l'éditeur (For Honor sur Epic → Ubisoft Connect) : rien à faire par jeu,
@@ -276,6 +301,15 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   Retour au hub : les cartes ne reviennent qu'au passage de `covered` de true à false (« rideau levé »), JAMAIS
   dès que le hub a la main (il l'a parfois avant de savoir qu'il est sous le rideau : deux jaquettes au fondu) ;
   sous le rideau, la lave du hub garde celle du rideau. Pas de flou CSS sur tout l'écran pendant une animation.
+- **Animations de lancement au choix** (`film/` et `main/film/`, `docs/fonctionnalites/animations-de-lancement.md`,
+  `docs/decisions/0065-…`) : réglage `launchAnimation`, DA principale seulement. L'originale (`classic`, au départ) = tout
+  ce qui est décrit au-dessus, et le FILET des autres : chaque fonction de `filmCurtain.ts` rend faux si elle ne peut pas
+  jouer, et `gameLauncher.ts` fait alors comme toujours. Un film, deux projecteurs : le hub et le rideau dessinent les
+  mêmes nombres (`engine.ts`) à la même heure, et s'échangent sur une image FIXE ; une scène finit donc EXACTEMENT sur
+  `rest()` (`checkEnd`, dans la console). Ce sont les VRAIS éléments du hub qui voyagent, jamais des copies, et jamais une
+  transition CSS sur eux. Leur rideau est transparent : refait caché par `refreshCurtain`, affiché en avance (Windows
+  le fait apparaître en 0,25 s), doublure noire toujours dessous. Changer la place du logo, de « Jouer » ou de la ligne
+  d'infos, le rideau ou l'avant-lancement : vérifier L'originale ET une des trois autres.
 - **Bouclier** : pendant un lancement, le rideau est « toujours au-dessus » via `wm.setTopmost` (`setShield`), JAMAIS
   `setAlwaysOnTop` d'Electron. Les launchers s'ouvrent derrière ; bouton « Afficher le launcher ». Sans bouclier, un
   launcher qui passe devant est remis derrière une fois par fenêtre (`keepHubInFront`). Fenêtres de Steam =
@@ -284,13 +318,16 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
 - **Fenêtres qui attendent le joueur** pendant un lancement (`watchForBlockers`, `docs/fonctionnalites/lancement-bloque.md`) :
   une boîte de dialogue (classe `#32770`, ou propriétaire ET barre de titre) d'un programme du lancement passe devant
   (`launchDialogs.ts`) seulement si elle pose une question (`wm.getDialogKind` : ouverte depuis 1 s, bouton / zone de
-  texte / liste, pas de barre d'avancement). Steam sans compte connecté (`ActiveUser` = 0) → Steam affiché. Mise à jour
-  Steam → % sur l'écran de chargement ; Epic / Battle.net (`Agent.exe`) / Riot : leur programme de téléchargement qui
-  écrit beaucoup = « met à jour » (`StoreDownloadWatch`, `launchActivity.ts`). Une fenêtre d'un programme du
-  lancement (pas le jeu, ni anti-triche, ni magasin, ni écran d'accueil) immobile 2 s sans jeu → montrée toute seule
-  (`showWaitingWindowSoon`, pas pour `launchKind: 'store'`). Sinon, 6 s sans signe de vie → « Afficher le launcher »
-  mis en avant. Gamer Room ne lit pas le contenu des fenêtres : seulement ces signes. B annule tant qu'un launcher
-  attend ; annuler ferme les fenêtres ouvertes pendant le lancement (`closeLaunchWindows`), jamais Steam, Epic…
+  texte / liste, pas de barre d'avancement). Steam sans compte connecté (`ActiveUser` = 0) → Steam affiché. Fenêtre d'un
+  MAGASIN (une page web, rien à y voir pour Windows) : lue (`launchQuestions.ts` ; celles de Steam seulement quand son journal
+  dit qu'il attend une réponse) → petite question posée par Gamer Room ; connexion, contrat → la vraie fenêtre ; une fois
+  connecté, le lancement est redemandé. Mise à jour → % sur l'écran de chargement (`downloads/`) ; % pas connu : le
+  programme de téléchargement du magasin qui écrit beaucoup = « met à jour » (`StoreDownloadWatch`, `launchActivity.ts`).
+  Une fenêtre d'un programme du lancement (pas le jeu, ni anti-triche, ni magasin, ni écran d'accueil) immobile 2 s sans
+  jeu → montrée toute seule (`showWaitingWindowSoon`, pas pour `launchKind: 'store'`). Sinon, 6 s sans signe de vie →
+  « Afficher le launcher » mis en avant. À part les petites fenêtres des magasins, Gamer Room n'en lit aucune : seulement
+  ces signes. B annule tant qu'un launcher attend ; annuler ferme les fenêtres ouvertes pendant le lancement
+  (`closeLaunchWindows`), jamais Steam, Epic…
 - **Annulé veut dire annulé** (`docs/fonctionnalites/lancement-d-un-jeu.md`) : `launchGame` regarde `cancelled`
   après CHAQUE attente (une annulation pendant l'animation ou au démarrage du .exe se perdait) ; puis
   `cancelGuard.ts` ferme pendant 60 s tout programme du jeu qu'un magasin / launcher démarre quand même (plus
@@ -318,7 +355,8 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   `curtain.ts`, `taskbar.ts`, `splashGuard.ts`. Fenêtre du hub : sa taille ne change pas après l'ouverture (place
   réservée pour ce qui arrive d'Internet, vérifié par `robot.mjs menus`). Vrais jeux : `lancer-appli.cmd vrais` puis
   `robot.mjs vrais "<jeu>"` (`--oublier` = comme un premier lancement) et `robot.mjs installer "<jeu>"` (ouvre et
-  ferme la fenêtre « Installer », ne clique JAMAIS dans le magasin). Plusieurs jeux de chaque magasin, magasin fermé :
+  ferme « Installer », ne clique JAMAIS dessus). ⚠️ À mettre à jour : `menus` (ancien menu ☰), et `tournee` pour les jeux pas
+  installés (elle ne connaît pas la carte « Installer »). Plusieurs jeux de chaque magasin, magasin fermé :
   `robot.mjs tournee` ; joueur parti pour des heures : `tournee-autonome.cmd` (onglet Terminal ; arrêt d'urgence
   Ctrl + Alt + S). Ne pas modifier `scripts/robot/` pendant une tournée.
 - **Launcher de l'éditeur** (jeu Steam, ex. REDlauncher, `SupportTool.exe` « LariLauncher » de Larian) : reconnu à
@@ -337,13 +375,28 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   (`openHubDuringGame` / `resumeGame`, toujours sous le rideau) ; appui long = menu sur le côté (jeu figé par
   `setGamePaused`, jamais pour Riot ; le menu ne prend la main au jeu qu'une fois VISIBLE, et rend le jeu sous sa
   photo avant de l'effacer : sinon « zoom / dézoom » ; panneau qui glisse, jamais de `scale` ; jeu figé DÈS l'appui, avant la photo ; animation de fenêtre de Windows coupée,
-  `disableWindowAnimations` ; choix ignoré juste après l'ouverture, `CHOICE_GRACE`). « Quitter » (`quitGameFromMenu`) : rideau « Retour à Gamer Room… » d'abord,
+  `disableWindowAnimations` ; choix ignoré juste après l'ouverture, `CHOICE_GRACE`). « Quitter » (`quitGameFromMenu`) : le menu sort, rideau « Retour à Gamer Room… »,
   puis WM_CLOSE ; la fin de partie (`returnToHub`) ramène le hub sous le rideau. Ce texte est identique dans le hub
   (App.tsx) et le rideau : le fondu ne se voit pas. Redonner la main au hub par-dessus un jeu = le cacher puis le
   réafficher (`showHubFullscreen`), sinon Windows refuse.
   `controllerPriority.ts` coupe ce bouton chez la Game Bar (`UseNexusForGameBarEnabled`, relu seulement à l'ouverture
   de session) et Steam (`Controller_CheckGuideButton`, `SteamController_Enable_Chord`, écrits seulement Steam fermé).
   Overlay Steam au bouton PS avec Steam Input : aucun réglage connu ne l'empêche.
+- **Menu en jeu de la DA principale** (`gamemenu/`, `docs/fonctionnalites/menu-en-jeu.md`, `docs/decisions/0067-…`) : deux
+  menus au choix (`gameMenu` : « Le volet » au départ, « Un seul trait »), jamais trois ; mêmes données pour les deux
+  (`data/`) : une nouvelle chose s'ajoute aux DEUX. Les DA de test gardent `OverlayPanel.tsx`. Reprendre et Quitter ne se
+  retirent jamais, ni la partie vocale tant qu'on parle ; ce qui n'a rien à montrer est caché. Le menu, ses lignes et
+  ses pages bougent par `motion.ts` (ressorts, une seule boucle d'images), jamais par une transition CSS. La sortie est en temps COMPTÉ et finit
+  avant `MENU_EXIT_MS` / `MENU_HUB_EXIT_MS` (`gameOverlay.ts`) : changer les deux ensemble, sinon un bout du menu reste au
+  bord. Pas de `backdrop-filter` dans le volet : la photo du jeu est floutée une fois, d'avance (`softPhoto.ts`). Une
+  nouvelle que ce menu doit connaître : `sendToHubAndMenu` (`toWindows.ts`), jamais `sendToHub` seul.
+- **Lecteur de musique en jeu** (`gamemenu/player/`, `docs/fonctionnalites/lecteur-en-jeu.md`, `docs/decisions/0069-…`) :
+  UN lecteur pour les deux menus, PETIT d'abord ; le plein écran (`full/`) n'est qu'une option, et on y est au même endroit
+  (`where.ts`). Une chose reste la même chose : jamais deux pochettes ni deux titres, rien n'arrive avant que sa place soit
+  libre. `setStyle` et React n'écrivent jamais la même propriété. JAMAIS démarrer Apple Music depuis un jeu (le hub
+  passerait devant). Ce qu'on demande à sa page = un texte de `appleMusicPage.ts`, numéros vérifiés (`APPLE_ID`), jamais
+  d'attente sans fin ; une famille refusée n'est pas montrée. Texte d'une ligne trop long : `overflow-x: clip`, jamais
+  `overflow: hidden` (accents des « É » rognés).
 - **Manettes** : avec Steam Input, Gamer Room ne voit souvent que la manette Xbox virtuelle de Steam. Dans l'interface,
   une manette peut apparaître deux fois : `useGamepad.ts` n'écoute que les manettes « standard » s'il y en a.
   L'interface lit les manettes par `readGamepads()` (`relayedPads.ts`), JAMAIS `navigator.getGamepads()` directement :
@@ -358,6 +411,11 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   sont lus à TOUS les endroits connus (`pcGames/epicSources.ts` : l'ancien et le nouveau launcher), et un jeu qu'Epic
   ne liste plus mais qui est toujours sur le disque reste « installé » (`stillOnDisk`, `epicInstalls.ts`). **Battle.net** : pas de liste des
   jeux achetés (d'où `CATALOG`).
+- **Téléchargements** (`main/downloads/`, `docs/fonctionnalites/installations.md`) : Gamer Room ne télécharge rien, il LIT les
+  fichiers et les journaux des magasins. Ces journaux contiennent des identifiants de compte : ne garder que les lignes utiles, ne
+  jamais rien en recopier. Epic : « pas fini » dans sa liste ne veut rien dire seul (son journal fait foi), et la DERNIÈRE ligne
+  d'un jeu dit vrai. Essayer sans rien installer : `GAMER_ROOM_SANS_INSTALLER=1` (profil de test seulement ; avec
+  `lancer-appli.cmd vrais`, « Installer » installe VRAIMENT).
 - **Serveur des jaquettes** (`server/jaquettes/`, `docs/fonctionnalites/serveur-des-jaquettes.md`, `docs/decisions/0049-…`) :
   sans clé du joueur, l'appli passe par lui (`canFetchArt()`, jamais « a-t-il une clé ? »). Il ne fait que LIRE 5 sortes
   d'adresses, tout le reste est refusé. Jamais garder une réponse vide ou illisible de SteamGridDB (gardée un jour, elle
@@ -374,14 +432,15 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   remplacé par un autre jeu. Faux jeux du robot : aucune jaquette (`GAMER_ROOM_NO_ART`), une vraie jaquette verte
   trompait l'espion.
 - **Fiches de jeux** : recherche Steam (`storesearch`) seulement avec un pays (`cc`), nom identique seulement
-  (`gameKey`). Wikidata : noms souvent en langue `mul`, numéro Steam (P1733) pas fiable. Garder l'adresse du projet
+  (`gameKey`), ™ ® © retirés AVANT (`withoutMarks` : sinon « ™ » devient « tm »). Wikidata : noms souvent en langue `mul`, numéro Steam (P1733) pas fiable. Garder l'adresse du projet
   dans le User-Agent (`httpJson.ts`) : Wikipédia limite très fort sans.
 - **Magasin** (`main/shop/`, `docs/fonctionnalites/magasin.md`, `docs/decisions/0042-…`) : Gamer Room n'achète JAMAIS
   rien (« Acheter ici » = Steam ou le navigateur du joueur, dans le panneau) ; l'interface ne reçoit qu'un numéro
   d'offre, jamais une adresse. Clés de DLCompare : le jeu lui-même seulement (ses DLC sont dans la même liste :
   `objectType`, `extraId`), clé PC, édition normale, valable dans le pays ; jamais de vente de compte ni de cadeau
   Steam. Un site = une ligne (`oneLinePerShop`). Navigation spatiale : toujours les places au repos (`restingRect`) :
-  une carte soulevée (`translateY`) envoyait « bas » à gauche.
+  une carte soulevée (`translateY`) envoyait « bas » à gauche. Carte sans numéro Steam (Instant Gaming, GOG) : sa grande
+  image est cherchée à l'avance par son nom (`steamPictures.ts`) ; ce numéro ne sert QU'À l'image.
   Jeux sexuels, trolls ou politiques (`gameFilter.ts`, `docs/decisions/0056-…`) : toute NOUVELLE liste de jeux passe par
   lui (`toListedGame` pour une liste, `toNewsGame` pour une recherche, `isUnwantedName` sans mots-clés). Jamais se fier
   à la seule étiquette « pour adultes » de Steam (cochée par le créateur du jeu) ; un jeu gênant de plus = `HIDDEN_NAMES`.
@@ -402,7 +461,9 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   (`MAX_SPRING_SPEED`), et dans le mur il ne défile pas (sinon position `NaN` → plus aucune boîte, `mur-de-jaquettes.md`).
   Lueur, ombre et trait clair (`shelf3d/cardAura.ts`, `docs/decisions/0059-…`) : SEULEMENT la carte choisie, à la couleur
   de SA jaquette, jamais celle du fond derrière elle ni une couleur de la palette ; éteinte pendant un lancement.
-  `FOCUS_SCALE` = `--focus-scale`. Étagère et lave ne partagent plus que l'horloge (`lava/lavaLink.ts`).
+  `FOCUS_SCALE` = `--focus-scale`. Étagère et lave ne partagent plus que l'horloge (`lava/lavaLink.ts`). « À plat », la carte
+  choisie ne penche pas sous la souris (Isaac). Jeu qui s'installe : une plaque en couleurs devant la carte grise
+  (`downloadFill.ts`), jamais la carte redessinée à chaque pourcentage.
   Lumière volontairement DOUCE (plus forte = « discothèque ») ; plus de grain par-dessus l'écran (retiré par Isaac) ;
   pas de lave DEVANT les cartes (essayée, refusée par Isaac).
 - **Fenêtres qui naissent de leur bouton ou montent du bas** (`morph.ts`, `apparence.md`) : les fenêtres ouvertes = une LISTE, jamais un
@@ -422,16 +483,20 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   que l'image s'efface. Image fixe = fixe (caméra qui glisse refusée par Isaac). « Image animée » qui est un extrait de
   vidéo (`animationCheck.ts`) : jamais montrée, l'image fixe reste ; la regarder EN ENTIER (un plan lent au début
   trompait), et changer cette façon de regarder = augmenter `CHECKS_VERSION`. Carrousel à une autre place : le
-  `transform-origin` de `.shelf-scroll` est posé TOUT le temps (pas seulement pendant les étages, sinon il saute en
-  haut à la remontée) ; hauteur des cartes égale dans `freeCardHeight` et `--free-card-h`.
-- **Étages du hub** (`floors/`, `docs/fonctionnalites/etages-du-hub.md`) : leur contenu vient des sections
-  (`home/sections.ts`, une seule liste pour les deux accueils) ; seul le carrousel remonte (jamais la lave) ; pas de
-  `backdrop-filter` sur les tuiles. Jamais deux fichiers au même nom à la casse près (Windows les confond).
-  Tuile = carte (image), éventail (jaquettes) ou rond, jamais un grand carré vide. La souris ne choisit une tuile que
-  si elle BOUGE (`movementX`) : sinon une souris immobile vole le choix de la manette. Bas va TOUJOURS à l'étage
-  suivant, jamais dans un tiroir (A y entre, `docs/decisions/0035-…`) ; un tiroir montre son contenu dessous dès
-  qu'on s'y arrête. A dans le tiroir Son du bandeau change la sortie du son du PC : jamais dans un test automatique. Voile sous les étages :
-  à côté de `.hub-floors` (`.hub-floors-veil`), jamais son `::before` (il rétrécit avec le hub : bande claire aux bords).
+  `transform-origin` de `.shelf-scroll` est posé TOUT le temps (pas seulement dans le menu sous le carrousel, sinon il
+  saute en haut à la remontée) ; hauteur des cartes égale dans `freeCardHeight` et `--free-card-h`.
+- **Menu sous le carrousel, « les étages »** (`floors/`, `docs/fonctionnalites/etages-du-hub.md`, `docs/decisions/0068-…`) :
+  une ligne = un fichier (`gameLine.tsx`, `newsLine.tsx`…), l'ordre dans `useFloorLines.tsx`. Chaque élément est DESSINÉ avec
+  ce qu'il contient vraiment : jamais un rond ou un carré avec une icône dedans, jamais une donnée inventée ; rien à montrer
+  = pas là (`null`). Logo du jeu seulement sur la ligne qui parle de lui (`aboutGame`). Bas va TOUJOURS à la ligne suivante,
+  jamais dans un tiroir (A y entre) ; un tiroir montre son contenu dessous dès qu'on s'y arrête. La souris ne choisit un
+  élément que si elle BOUGE (`movementX`) : sinon une souris immobile vole le choix de la manette. Tout ce qui bouge = des
+  ressorts dans UNE boucle (`motion.ts`), jamais une transition CSS sur une ligne ou un élément ; un texte n'arrive qu'une
+  fois l'ancien parti (`Swap.tsx`). Le carrousel se range en pile, toujours au même endroit (`shelf3d/pile.ts`) ; jamais la
+  lave. Pas de `backdrop-filter` sur les éléments. Voile : à côté de `.hub-floors` (`.hub-floors-veil`), jamais son
+  `::before` (il rétrécit avec le hub : bande claire aux bords). A y agit pour de vrai (pause de la musique du joueur, sortie
+  du son du PC ; pareil dans le tiroir Son du bandeau) : jamais dans un test automatique. Jamais deux fichiers au même nom
+  à la casse près (Windows les confond).
   Souris (`docs/decisions/0053-…`) : un tiroir du bandeau s'ouvre quand elle se POSE et attend 320 ms avant de se
   replier ; il se replie en accélérant, caché pile à la fin (sinon trait clair sous le bandeau) ; poignée « MENU » à
   côté de `.hub-floors` (dedans, la marge de `.details` la recouvre) ; clic sur le jeu du centre = `Entrée`.
@@ -445,9 +510,9 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   Carnet et Magasin sont posés sur le fond animé, NET (`docs/decisions/0046-…`) : jamais de voile, de grande surface
   sombre ou teintée, ni d'ombre en dégradé sur toute la largeur dans une page (elle glisse avec la page : bande
   verticale qui traverse l'écran, « flou bizarre » ; fond uni et fixe refusé par Isaac). Un fondu sur un bord = un
-  MASQUE (`mask-image`) ; texte lisible par `--page-text-shadow` (`.hub-page`) et par les ondes adoucies : un calque
-  FIXE hors des pages (`.hub-pages-calm`, couleur du fond de la palette, jamais teintée, `--pages-calm`), qui arrive
-  en fondu, jamais posé dans une page ; à 0 pour le fond « Pénombre ».
+  MASQUE (`mask-image`) ; texte lisible par `--page-text-shadow` (`.hub-page`) et par le fond, qui y prend
+  les couleurs de « Nuit » (`night`, `LavaBackground.tsx`, `docs/decisions/0064-…`), jamais par un calque ; avec une image
+  du jeu, il ne reprend les siennes qu'une fois l'image revenue par-dessus lui (sinon éclat de couleur).
 - **Avant-lancement** (`LaunchStage.tsx`, `docs/fonctionnalites/avant-lancement.md`, `docs/decisions/0033-…`) : dans
   l'accueil principal, A / Entrée sur le carrousel l'ouvre, un 2e A lance (pas avant 450 ms ; Entrée répétée ignorée).
   Pendant une partie, le hub revient sur lui À CHAQUE appui court (`openStageInGame`, « Reprendre le jeu »,
@@ -508,8 +573,8 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   en connaît le numéro (ami d'un ami) ; une INVITATION ne vient que d'un ami. Partie = maillage, 6 au plus, la plus
   petite clé publique écrit l'offre (`party.ts`, `docs/decisions/0023-…`). Code à 6 chiffres : ne pas alléger scrypt
   ni retirer la tranche de 10 min (`docs/decisions/0022-…`). Tout se règle dans le menu sur le côté (appui long, en
-  jeu ET dans le hub ; en mode hub il ne touche jamais à la pause d'un jeu). Notification en jeu (`partyToast.ts`) :
-  `focusable: false` + `showInactive()`, jamais la main prise au jeu.
+  jeu ET dans le hub ; en mode hub il ne touche jamais à la pause d'un jeu). Notification en jeu (`toastWindow.ts`, une
+  seule carte à la fois, jeu installé compris) : `focusable: false` + `showInactive()`, jamais la main prise au jeu.
 - **Carnet de jeux** (`main/carnet/`, `docs/fonctionnalites/carnet.md`, `docs/decisions/0041-…`) : un jeu = son nom
   normalisé (`carnetKey`), seul repère commun entre deux PC. Messages `carnet-…` acceptés seulement d'un ami ; tout
   ce qui arrive passe par `sanitizeEntry` ; un morceau ≤ 22 000 caractères (un message chiffré ≤ 64 Ko). La fiche

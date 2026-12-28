@@ -9,8 +9,10 @@
 // « coupure » entre deux images de la jaquette.
 
 import { useLayoutEffect, useState, type MouseEvent } from 'react'
+import type { Download } from '@shared/downloads'
 import type { Game } from '@shared/types'
 import { t } from '@shared/i18n'
+import { downloadStateText } from '../downloads/downloadTexts'
 import { stageRect } from '../shelf3d/stageRect'
 import ActionRow from './ActionRow'
 import PlayButton from './PlayButton'
@@ -33,8 +35,10 @@ interface Props {
   facts: GameFact[]
   /** « Jouer », « Installer », « Installation 42 % », ou « Reprendre le jeu » (partie en cours). */
   playLabel: string
-  /** Téléchargement en cours (0 à 100). */
-  progress?: number
+  /** Son téléchargement, s'il est en cours. */
+  download?: Download
+  /** « Installer » vient d'être cliqué : la fenêtre du magasin arrive. */
+  opening: boolean
   /** Ce jeu est en cours de partie (hub rouvert par le bouton Xbox / PS) : « Partie en cours » au lieu de « Prêt à jouer ». */
   playing: boolean
   /** Bouton choisi (numéro dans STAGE_BUTTONS). */
@@ -59,7 +63,8 @@ export default function LaunchStage({
   origin,
   facts,
   playLabel,
-  progress,
+  download,
+  opening,
   playing,
   focus,
   leaving,
@@ -82,7 +87,7 @@ export default function LaunchStage({
   }
   const buttonClass = (index: number, base: string): string => `${base}${focus === index ? ' is-focus' : ''}`
   const notInstalled = game.installed === false
-  const state = playing ? t('Partie en cours') : !notInstalled ? t('Prêt à jouer') : progress !== undefined ? t('Installation en cours') : t('À installer')
+  const state = playing ? t('Partie en cours') : !notInstalled ? t('Prêt à jouer') : download ? downloadStateText(download) : t('À installer')
 
   return (
     <div
@@ -109,7 +114,8 @@ export default function LaunchStage({
             className={buttonClass(0, 'launch-stage-play')}
             label={playLabel}
             install={notInstalled && !playing}
-            progress={notInstalled && !playing ? progress : undefined}
+            download={notInstalled && !playing ? download : undefined}
+            opening={opening}
             onMouseMove={hoverFocus(0)}
             onClick={() => onChoose('play')}
           />

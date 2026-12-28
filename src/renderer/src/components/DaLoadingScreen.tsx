@@ -97,10 +97,10 @@ export default function DaLoadingScreen({
             <div className="da-loading-actions">
               {phase !== 'flawless' && (
                 <button
-                  className={`btn ${waiting === 'launcher' ? 'btn-primary loading-attention' : 'btn-ghost'}`}
+                  className={`btn ${waiting === 'launcher' || waiting === 'login' ? 'btn-primary loading-attention' : 'btn-ghost'}`}
                   onClick={() => window.api.showLauncher()}
                 >
-                  {waiting === 'launcher' && <ControlKey pad="face-down" keyName={t('Entrée')} />}
+                  {(waiting === 'launcher' || waiting === 'login') && <ControlKey pad="face-down" keyName={t('Entrée')} />}
                   {t('Afficher le launcher')}
                 </button>
               )}

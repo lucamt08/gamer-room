@@ -35,13 +35,8 @@ export interface Tile {
   icon?: TileIconName
   /** Image (cartes des Nouveautés). Une tuile avec image est plus large. */
   image?: string | null
-  /** Quelques jaquettes (une bibliothèque, un jeu) : les étages du hub (floors/) les montrent en éventail. */
-  covers?: string[]
   /** Tuile éteinte (appli pas installée…) : elle marche quand même. */
   muted?: boolean
-  /** Famille de la tuile dans sa section (Nouveautés : 'free', 'articles', 'deals') : les étages du hub (floors/)
-   *  rangent chaque famille dans son propre tiroir. */
-  group?: string
   run: () => void
 }
 
@@ -51,10 +46,6 @@ export interface Section {
   tiles: Tile[]
   /** Texte à la place des tuiles quand il n'y en a pas (pas d'Internet…). */
   emptyText?: string
-  /** Résumé en quelques mots (« 2 jeux gratuits · 6 promos ») : à côté du titre de l'étage du hub (floors/). */
-  summary?: string
-  /** Encore plus court (« 2 gratuits ») : la pastille sur le raccourci du hub. */
-  badge?: string
 }
 
 /** Ce que les tuiles savent faire (fourni par App.tsx). */
@@ -90,7 +81,7 @@ export interface LibrarySummary {
   id: string
   label: string
   count: number
-  /** Ses premières jaquettes (adresses cover://), pour l'éventail des étages du hub. */
+  /** Ses premières jaquettes (adresses cover://), pour l'éventail du menu sous le carrousel (floors/libraryLine.tsx). */
   covers?: string[]
 }
 
@@ -109,16 +100,10 @@ export function freshFriendEntries(carnet: CarnetState | null): number {
   return carnet ? freshCount(carnet) : 0
 }
 
-/** La section Carnet : notre profil, le fil des amis, le journal, la pile « À jouer » (et leurs jaquettes en éventail). */
+/** La section Carnet : notre profil, le fil des amis, le journal, la pile « À jouer ». */
 function carnetSection(carnet: CarnetState | null, actions: MutableRefObject<SectionActions>): Section {
-  const covers = (list: (string | null)[]): string[] | undefined => {
-    const found = list.filter((cover): cover is string => !!cover).slice(0, 3)
-    return found.length ? found : undefined
-  }
   const mine = carnet?.mine ?? []
   const rated = mine.filter((e) => e.rating).length
-  const favorites = (carnet?.favorites ?? []).map((key) => mine.find((e) => e.key === key)?.cover ?? null)
-  const feed = (carnet?.friends ?? []).flatMap((f) => f.entries).sort((a, b) => b.updatedAt - a.updatedAt)
   const fresh = freshFriendEntries(carnet)
   const pile = mine.filter((e) => e.status === 'wishlist')
   const diary = carnet?.diary ?? []
@@ -131,7 +116,6 @@ function carnetSection(carnet: CarnetState | null, actions: MutableRefObject<Sec
         label: t('Mon carnet'),
         sub: rated ? tn(rated, '{n} jeu noté', '{n} jeux notés') : t('Note tes jeux'),
         icon: 'book',
-        covers: covers(favorites.length ? favorites : mine.map((e) => e.cover)),
         run: () => actions.current.openCarnet('profile')
       },
       {
@@ -139,7 +123,6 @@ function carnetSection(carnet: CarnetState | null, actions: MutableRefObject<Sec
         label: t('Fil des amis'),
         sub: fresh ? tn(fresh, '{n} nouveauté', '{n} nouveautés') : t('Notes, avis et conseils de tes amis'),
         icon: 'users',
-        covers: covers(feed.map((e) => e.cover)),
         run: () => actions.current.openCarnet('friends')
       },
       {
@@ -147,7 +130,6 @@ function carnetSection(carnet: CarnetState | null, actions: MutableRefObject<Sec
         label: t('Journal'),
         sub: diary[0] ? t('Dernier : {name}', { name: diary[0].name }) : t('Jour après jour'),
         icon: 'calendar',
-        covers: covers(diary.map((d) => d.cover)),
         run: () => actions.current.openCarnet('diary')
       },
       {
@@ -155,14 +137,9 @@ function carnetSection(carnet: CarnetState | null, actions: MutableRefObject<Sec
         label: t('À jouer'),
         sub: pile.length ? tn(pile.length, '{n} jeu dans ta pile', '{n} jeux dans ta pile') : t('Pioche un jeu'),
         icon: 'star',
-        covers: covers(pile.map((e) => e.cover)),
         run: () => actions.current.openCarnet('pile')
       }
-    ],
-    summary: [rated && tn(rated, '{n} jeu noté', '{n} jeux notés'), fresh && tn(fresh, '{n} nouveauté des amis', '{n} nouveautés des amis')]
-      .filter(Boolean)
-      .join(' · ') || undefined,
-    badge: fresh ? tn(fresh, '{n} nouveau', '{n} nouveaux') : undefined
+    ]
   }
 }
 
@@ -261,7 +238,6 @@ export function useHomeSections(
           label: game.name,
           sub: now ? t('Gratuit sur Epic') : t('Gratuit bientôt sur Epic'),
           image: game.image,
-          group: 'free',
           run: () => actions.current.openNews({ game })
         })
       }
@@ -271,7 +247,6 @@ export function useHomeSections(
           label: article.title,
           sub: article.source,
           image: article.image,
-          group: 'articles',
           run: () => actions.current.openNews({ article })
         })
       }
@@ -281,7 +256,6 @@ export function useHomeSections(
           label: game.name,
           sub: t('Promo Steam · {dealText}', { dealText: dealText(game) }),
           image: game.image,
-          group: 'deals',
           run: () => actions.current.openNews({ game })
         })
       }
@@ -289,21 +263,7 @@ export function useHomeSections(
     if (news || newsFailed) {
       newsTiles.push({ id: 'all-news', label: t('Toutes les nouveautés'), icon: 'news', run: () => actions.current.openNews() })
     }
-    // Résumé : les jeux gratuits tout de suite, puis les promos
-    const freeNow = news ? news.epicFree.filter((game) => game.startsAt === null || game.startsAt <= Date.now()).length : 0
-    const deals = news ? Math.min(NEWS_DEALS, news.steamDeals.length) : 0
-    sections.push({
-      id: 'news',
-      label: t('Nouveautés'),
-      tiles: newsTiles,
-      emptyText: t('Chargement des nouveautés…'),
-      summary: news
-        ? [freeNow && tn(freeNow, '{n} jeu gratuit', '{n} jeux gratuits'), deals && tn(deals, '{n} promo', '{n} promos')]
-            .filter(Boolean)
-            .join(' · ') || undefined
-        : undefined,
-      badge: freeNow ? tn(freeNow, '{n} gratuit', '{n} gratuits') : undefined
-    })
+    sections.push({ id: 'news', label: t('Nouveautés'), tiles: newsTiles, emptyText: t('Chargement des nouveautés…') })
 
     // Magasin : les meilleurs prix du moment, puis des clés en promo (une tuile = la fiche du jeu).
     // (Sous le nom : la promo et le site, ex. « -45 % · ≈ 22,05 € · GameBillet » ; le tiroir dit déjà de quoi il s'agit)
@@ -316,7 +276,6 @@ export function useHomeSections(
           label: game.name,
           sub: [dealText(game), game.store].filter(Boolean).join(' · '),
           image: game.image,
-          group,
           run: () => actions.current.openShop(game)
         })
       }
@@ -337,7 +296,6 @@ export function useHomeSections(
           label: library.label,
           sub: tn(library.count, '{n} jeu', '{n} jeux'),
           icon: libraryIcon(index, library.id),
-          covers: library.covers,
           run: () => actions.current.openLibraryPage(index)
         })),
         { id: 'search', label: t('Rechercher un jeu'), icon: 'search' as const, run: () => actions.current.openSearch() },

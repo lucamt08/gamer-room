@@ -77,7 +77,7 @@ nouvelle DA, voir [L'étagère 3D](./etagere-3d.md)).
   colonne des lettres, elles ne font rien). Hors du mur, une lettre sans rôle garde son effet normal.
 - Le nombre de colonnes dépend de la taille de l'écran : haut / bas dans la grille sautent d'une rangée entière
   (`gridColumns`). « Haut » sur la première rangée allume le bandeau du haut (Rechercher, Amis, Son…), au clavier
-  comme à la manette (voir [Les étages et le bandeau du hub](./etages-du-hub.md) ; [Navigation](./navigation.md)).
+  comme à la manette (voir [Le menu sous le carrousel et le bandeau](./etages-du-hub.md) ; [Navigation](./navigation.md)).
 - **Le carrousel caché ne doit pas « défiler » pendant le mur.** Bug vu sur un écran large (13 colonnes) : en
   tournant vite la molette dans le mur, les boîtes se tassaient en UNE colonne, puis tout disparaissait (sélection
   sur le dernier jeu, plus aucune boîte). Pourquoi : chaque cran saute une rangée (13 jeux), et `setSelected` prenait

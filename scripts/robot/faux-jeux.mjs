@@ -30,11 +30,13 @@ const page = (...more) => child('--page', '--titre', 'PageDeConnexion', '--place
 
 /** Faux launcher ouvert dans le panneau du HUB par la prise de test (voir Robot.openPanel), pas par un lancement. */
 export const SHOP_EXE = exe('Boutique', 'Boutique')
-/** Ses options : il ouvre la page après 5 s / il redémarre tout seul (comme pour se mettre à jour). */
+/** Ses options : il ouvre la page après 5 s / il redémarre tout seul (comme pour se mettre à jour) / il demande un dossier. */
 export const SHOP_ARGS = {
   page: ['--launcher', '--launcher-reste', '--titre', 'Boutique', '--journal', JOURNAL, '--detache', '--apres', '5000', '--lance', PAGE_EXE, '--lance-args', `--journal;${JOURNAL};${page()}`],
   pageAgrandie: ['--launcher', '--launcher-reste', '--titre', 'Boutique', '--journal', JOURNAL, '--detache', '--apres', '5000', '--lance', PAGE_EXE, '--lance-args', `--journal;${JOURNAL};${page('--agrandie')}`],
   redemarre: ['--launcher', '--launcher-reste', '--titre', 'Boutique', '--journal', JOURNAL, '--redemarre', '5000'],
+  // (il demande où installer le jeu, avec la fenêtre « Choisir un dossier » de Windows)
+  dossier: ['--launcher', '--launcher-reste', '--titre', 'Boutique', '--journal', JOURNAL, '--dossier', '3000'],
   // (il ne fait rien : il attend, comme un launcher qui demande un code reçu par mail)
   attend: ['--launcher', '--launcher-reste', '--titre', 'Boutique', '--journal', JOURNAL]
 }

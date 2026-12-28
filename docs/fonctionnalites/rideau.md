@@ -3,7 +3,7 @@
 **Mots-clés :** curtain, transition, fondu, écran de chargement, Retour à Gamer Room, flash, clignotement,
 bureau visible, vieille image, paintAck, c'est dessiné, écran d'accueil, splash, Riot, toujours au-dessus,
 animation de lancement, envol de la jaquette, dispersion de la lave, noir, fente, jaquette floutée, téléportation,
-Reprendre le jeu, plongée de la jaquette
+Reprendre le jeu, plongée de la jaquette, rideau transparent, refreshCurtain, curtainTools
 
 **Fichiers :**
 [curtain.ts](../../src/main/curtain.ts) ·
@@ -32,6 +32,13 @@ Reprendre le jeu, plongée de la jaquette
 Le rideau est une fenêtre plein écran, au-dessus de tout, qui **couvre l'écran en fondu** pendant chaque passage
 du hub au jeu (et inversement). Derrière lui, il peut se passer n'importe quoi ; il ne se lève qu'une fois la suite
 **prête et dessinée**. Comme sur une console : jamais de bureau, jamais de fenêtre qui clignote.
+
+::: tip Une autre animation est choisie ?
+Cette page raconte **L'originale**, l'animation du départ. Dans la DA principale, le joueur peut en choisir une autre (Le
+trait, Lever de rideau, Le titre) : c'est alors elle qui tient le rideau, et elle a sa page,
+[Les animations de lancement](./animations-de-lancement.md). Les règles d'or plus bas valent pour toutes, et L'originale
+prend le relais dès qu'une autre ne peut pas se jouer.
+:::
 
 ## Ce que voit le joueur
 
@@ -238,6 +245,16 @@ Ce qui ne change PAS : le hub passe la main au rideau sur le noir absolu, aux m�
 (`shared/launchTimeline.ts`), et le rideau reste noir derrière le jeu pendant la partie. Les sorties et retours du
 hub propres à chaque DA sont dans [da-transitions.css](../../src/renderer/src/theme/da-transitions.css) : ils se
 terminent tous avant l'heure du noir.
+
+### Quand une autre animation tient le rideau
+
+- La fenêtre du rideau est alors **transparente** : on voit le jeu à travers pendant qu'il s'ouvre et se referme. Ça se
+  décide à la création d'une fenêtre, jamais après : `refreshCurtain` la **refait**, pendant qu'elle est cachée, quand
+  l'animation ou la DA change dans les Paramètres.
+- C'est [filmCurtain.ts](../../src/main/film/filmCurtain.ts) qui la conduit, avec les outils `curtainTools` (en bas de
+  `curtain.ts`) : mêmes trois états, même file d'attente, une seule opération à la fois.
+- Pendant la partie, elle est **noire** derrière le jeu, comme dans L'originale. Elle n'est transparente que le temps de
+  s'ouvrir ou de se refermer, et la doublure noire reste alors sous elle : le bureau ne se voit jamais.
 
 ## Pièges et choses à savoir
 

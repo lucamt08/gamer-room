@@ -30,12 +30,19 @@
 //   POST /clips    { filmer } / { geler } / { reprendre } / { enregistrer: "nom du jeu" } → les clips sans vrai jeu :
 //                                  filme l'écran principal, gèle comme à l'ouverture du menu en jeu, enregistre
 //   POST /masque/photo, /masque/fini → le masque du panneau apparaît sur les photos de l'écran (jamais, d'habitude)
-//   POST /panneau  { titre, exe, args, reste } → ouvre le panneau sur ce programme, comme le menu « Musique »
-//                                  (`reste` : le panneau attend la fenêtre suivante, comme pour une installation)
+//   POST /telechargements { liste, fini, aller, annonce } → imite des téléchargements (`liste` : downloads/storeDownload.ts ;
+//                                  null = les vrais), sans rien télécharger ; `fini` : ce jeu devient « installé » ; `aller` :
+//                                  le hub va sur ce jeu ; `annonce` : sa notification, sans donner la main au hub
+//   POST /panneau  { titre, exe, args, reste, seul } → ouvre le panneau sur ce programme, comme le menu « Musique »
+//                                  (`reste` : le panneau attend la fenêtre suivante, comme pour une installation ; `seul` : il
+//                                  n'emprunte jamais une fenêtre d'un autre programme, comme le navigateur du joueur)
 
 import { app } from 'electron'
 import { createServer } from 'node:http'
-import { bringHubToFront, getHub, isHubFullscreen } from './hub'
+import { IPC } from '@shared/ipc'
+import { bringHubToFront, getHub, isHubFullscreen, sendToHub } from './hub'
+import { noteGameUpdated, simulateDownloads } from './downloads/downloads'
+import type { StoreDownload } from './downloads/storeDownload'
 import { getCurtainWindow, isCurtainCovering } from './curtain'
 import { isOverlayOpen, isOverlayReadyForChoice } from './gameOverlay'
 import { spawn } from 'node:child_process'
@@ -252,6 +259,33 @@ export function startTestBridge(guide: GuideHandlers): void {
         })
         return
       }
+      if (request.method === 'POST' && request.url === '/telechargements') {
+        let body = ''
+        request.on('data', (chunk) => (body += chunk))
+        request.on('end', () => {
+          try {
+            const { liste, fini, aller, annonce } = JSON.parse(body) as {
+              liste?: StoreDownload[] | null
+              fini?: string
+              aller?: string
+              annonce?: string
+            }
+            if (aller) sendToHub(IPC.goToGame, aller)
+            // (la notification du hub, sans lui donner la main)
+            if (annonce) sendToHub(IPC.gameInstalled, getGame(annonce))
+            if (fini && getGame(fini)) {
+              const game = updateGame(fini, { installed: true })
+              sendToHub(IPC.gameUpdated, game)
+              noteGameUpdated(game)
+            }
+            if (liste !== undefined) simulateDownloads(liste)
+            reply(200, { ok: true })
+          } catch (error) {
+            reply(500, { erreur: String(error) })
+          }
+        })
+        return
+      }
       if (request.method === 'POST' && request.url === '/clavier') {
         let body = ''
         request.on('data', (chunk) => (body += chunk))
@@ -276,14 +310,15 @@ export function startTestBridge(guide: GuideHandlers): void {
         request.on('data', (chunk) => (body += chunk))
         request.on('end', () => {
           try {
-            const { titre, exe, args, reste } = JSON.parse(body) as { titre: string; exe: string; args: string[]; reste?: boolean }
+            type Ask = { titre: string; exe: string; args: string[]; reste?: boolean; seul?: boolean }
+            const { titre, exe, args, reste, seul } = JSON.parse(body) as Ask
             void openAppPanel(
               titre,
               (path) => samePath(path, exe),
               async () => {
                 spawn(exe, args, { cwd: dirname(exe), detached: true, stdio: 'ignore' }).unref()
               },
-              { staysOpen: reste === true }
+              { staysOpen: reste === true, noSummons: seul === true }
             )
             reply(200, { ok: true })
           } catch (error) {

@@ -34,9 +34,10 @@ le jeu du centre, c'est [l'avant-lancement](./avant-lancement.md). Ce clic ouvra
 
 ## Ce que voit le joueur
 
-- Ouverture : touche `I`, bouton View / Share de la manette, ou la tuile « Fiche du
-  jeu » de l'étage du jeu (sous le carrousel, [Les étages du hub](./etages-du-hub.md)), ou « Infos » dans
-  [l'avant-lancement](./avant-lancement.md). La jaquette **monte** à sa place, puis le reste arrive en cascade.
+- Ouverture : touche `I`, bouton View / Share de la manette, « Infos » dans [l'avant-lancement](./avant-lancement.md), ou
+  « Fiche du jeu » sur la ligne du jeu ([Le menu sous le carrousel](./etages-du-hub.md)) : elle s'ouvre alors **par-dessus**
+  le menu, et on retrouve le menu où on l'avait laissé en la fermant. La jaquette **monte** à sa place, puis le reste arrive
+  en cascade.
 - Fermeture (B, `Échap`) : la jaquette redescend un peu en s'effaçant, le reste s'estompe.
 - **En fond** : la **bande-annonce** du jeu, avec le son (mode « cinéma » : la lave est cachée pour bien voir la
   vidéo). Sans bande-annonce : l'image du jeu sur la lave, comme avant.
@@ -159,6 +160,9 @@ en perspective).
 - **Fermeture en mode cinéma** : l'animation de fermeture travaille sur une **copie** de la fiche, et une copie de
   vidéo est vide (écran noir). On photographie donc l'image en cours de la vidéo juste avant de fermer
   (`grabTrailerFrame`), et le fond noir s'efface en même temps qu'elle.
+- **À la fermeture, tout s'efface en partant de l'opacité qu'il a** (`closeFlight`, `GameDetails.tsx`), jamais de 1 :
+  l'image de fond de la fiche est très pâle, et repartir de 1 faisait un **éclair de couleur** sur tout l'écran avant de
+  s'effacer (vu en refermant la fiche ouverte depuis le menu sous le carrousel, corrigé le 24/12/2026).
 - **hls.js sans « worker »** : `enableWorker: false`, car la sécurité de la page (CSP) interdit les workers.
 - L'ancienne adresse des avis (`appreviews`) renvoie maintenant vers l'accueil du magasin : d'où `GetItems`.
 - **Volume toujours entre 0 et 1** : Chromium refuse tout autre volume avec une erreur, et une erreur dans un

@@ -186,6 +186,16 @@ export class CardAuras {
     show(aura.line, lit)
   }
 
+  /** Animation de lancement (film/box.ts) : la force de sa lueur et de son ombre, et l'obscurité qui éteint tout. */
+  dim(aura: CardAura, glow: number, veil: number): void {
+    const weaken = (mesh: AuraMesh, by: number): void => {
+      if (by < 1) show(mesh, mesh.material.uniforms.uForce.value * by)
+    }
+    weaken(aura.shadow, glow)
+    weaken(aura.glow, glow * (1 - veil))
+    weaken(aura.line, 1 - veil)
+  }
+
   /** La carte n'est plus à l'écran : éteinte tout de suite (elle ne doit pas revenir encore allumée). */
   turnOff(aura: CardAura): void {
     aura.lit = aura.speed = 0

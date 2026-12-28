@@ -38,6 +38,9 @@ Les bibliothèques sont des **étagères qui ne montrent qu'une partie des jeux*
 - La rangée commence **là où est le carrousel** : au bord des jaquettes s'il est à gauche, au milieu sinon.
 - **Paramètres → Bibliothèques** : cocher celles à afficher, et changer leur ordre avec les flèches ↑ ↓.
 - La bibliothèque affichée est **retenue** d'une fois sur l'autre.
+- Le [menu sous le carrousel](./etages-du-hub.md) a sa ligne **Bibliothèques** : un éventail de jaquettes par bibliothèque
+  affichée (A y mène), puis « À reprendre » (la bibliothèque Oubliés) et « Jamais lancés », même si elles ne sont pas
+  cochées, et « Ajouter des jeux ».
 - Un onglet vide (ex. « Riot Games » sans aucun jeu Riot) n'est pas affiché.
 
 ## Les bibliothèques possibles

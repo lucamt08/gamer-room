@@ -115,9 +115,10 @@ Ensuite, les résultats sont triés du plus ressemblant au moins ressemblant. Si
 Pour la sécurité, l'interface n'a pas le droit de lire les fichiers du disque (`file://`). Le protocole
 `cover://` ne donne accès **qu'au** dossier des jaquettes. Il envoie aussi une autorisation spéciale
 (`Access-Control-Allow-Origin`) dont l'étagère 3D a besoin pour transformer l'image en texture.
-Deux exceptions : `cover://sgdb/…` relaie une image animée de SteamGridDB, pour que l'interface puisse voir si c'est
-un extrait de vidéo (voir [Le carrousel et le fond du hub](./carrousel-et-fond.md)) ; et `cover://clip/…` sert les
-vidéos et les images des [clips](./clips.md), seulement depuis leur dossier.
+Deux exceptions : `cover://sgdb/…` relaie les images de SteamGridDB que l'interface doit pouvoir **lire**, pas seulement
+montrer : une image animée (est-ce un extrait de vidéo ? voir [Le carrousel et le fond du hub](./carrousel-et-fond.md)) et
+le logo d'un jeu, dont une des [animations de lancement](./animations-de-lancement.md) découpe les lettres. Et
+`cover://clip/…` sert les vidéos et les images des [clips](./clips.md), seulement depuis leur dossier.
 :::
 
 ## Pièges et choses à savoir

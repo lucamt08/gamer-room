@@ -99,7 +99,7 @@ export default withMermaid(
             { text: 'Bibliothèques (onglets)', link: '/fonctionnalites/bibliotheques' },
             { text: 'Mur de jaquettes', link: '/fonctionnalites/mur-de-jaquettes' },
             { text: 'Navigation : clavier, souris, manette', link: '/fonctionnalites/navigation' },
-            { text: 'Les étages et le bandeau du hub', link: '/fonctionnalites/etages-du-hub' },
+            { text: 'Le menu sous le carrousel et le bandeau', link: '/fonctionnalites/etages-du-hub' },
             { text: 'Les pages du hub (Carnet, Jeux, Magasin)', link: '/fonctionnalites/pages-du-hub' },
             { text: 'Recherche et clavier virtuel', link: '/fonctionnalites/recherche-et-clavier-virtuel' },
             { text: "L'avant-lancement (A, puis A)", link: '/fonctionnalites/avant-lancement' },
@@ -118,6 +118,7 @@ export default withMermaid(
             { text: 'Quand le lancement attend le joueur', link: '/fonctionnalites/lancement-bloque' },
             { text: 'Plein écran sans bordure', link: '/fonctionnalites/plein-ecran-sans-bordure' },
             { text: 'Le rideau des transitions', link: '/fonctionnalites/rideau' },
+            { text: 'Les animations de lancement', link: '/fonctionnalites/animations-de-lancement' },
             { text: 'Panneau des fenêtres', link: '/fonctionnalites/panneau-des-fenetres' },
             { text: 'Nouveautés', link: '/fonctionnalites/nouveautes' },
             { text: 'Magasin', link: '/fonctionnalites/magasin' },
@@ -128,6 +129,8 @@ export default withMermaid(
             { text: 'Sauvegardes', link: '/fonctionnalites/sauvegardes' },
             { text: 'Clips (30 dernières secondes)', link: '/fonctionnalites/clips' },
             { text: 'Bouton Xbox / PS et menu en jeu', link: '/fonctionnalites/bouton-xbox-ps-et-menu-en-jeu' },
+            { text: 'Menu en jeu : volet ou trait', link: '/fonctionnalites/menu-en-jeu' },
+            { text: 'Lecteur de musique en jeu', link: '/fonctionnalites/lecteur-en-jeu' },
             { text: 'Son : volume et sortie', link: '/fonctionnalites/sortie-du-son' },
             { text: 'Flawless Widescreen', link: '/fonctionnalites/flawless-widescreen' }
           ]
@@ -211,6 +214,13 @@ export default withMermaid(
             { text: '0060 · Couleur des boutons et du fond', link: '/decisions/0060-couleur-des-boutons-et-du-fond' },
             { text: '0061 · Un voile pour le plein écran', link: '/decisions/0061-voile-du-plein-ecran' },
             { text: '0062 · Le français sert de clé', link: '/decisions/0062-le-francais-sert-de-cle' },
+            { text: '0063 · La mise au point', link: '/decisions/0063-mise-au-point-des-fenetres' },
+            { text: '0064 · Fond « Nuit » derrière les pages', link: '/decisions/0064-fond-nuit-derriere-les-pages' },
+            { text: '0065 · Animations de lancement au choix', link: '/decisions/0065-animations-de-lancement-au-choix' },
+            { text: '0067 · Deux menus en jeu au choix', link: '/decisions/0067-deux-menus-en-jeu-au-choix' },
+            { text: '0068 · Le menu sous le carrousel', link: '/decisions/0068-menu-sous-le-carrousel-en-lignes' },
+            { text: '0069 · Lecteur en jeu : petit d\'abord', link: '/decisions/0069-lecteur-en-jeu-petit-d-abord' },
+            { text: '0070 · La carte « Installer »', link: '/decisions/0070-carte-installer-miroir-du-magasin' },
             { text: 'Modèle de fiche', link: '/decisions/modele' }
           ]
         },

@@ -37,6 +37,9 @@ export type TileIconName =
   | 'book'
   | 'star'
   | 'globe'
+  | 'save'
+  | 'chat'
+  | 'disk'
 
 /** Le dessin de chaque icône (aussi utilisé par les étages du hub, floors/FloorIcon.tsx). */
 export const TILE_ICON_PATHS: Record<TileIconName, string> = {
@@ -73,6 +76,9 @@ export const TILE_ICON_PATHS: Record<TileIconName, string> = {
   book: 'M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11M9 8h6',
   globe: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c2.5 2.4 3.8 5.5 3.8 9s-1.3 6.6-3.8 9c-2.5-2.4-3.8-5.5-3.8-9s1.3-6.6 3.8-9z',
   star: 'M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.8l-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z',
+  save: 'M6 3h9l4 4v14H6zM9 3v5h6V3M9 14h7v7',
+  chat: 'M4 5h16v11H10l-5 4v-4H4z',
+  disk: 'M4 5h16v14H4zM4 12h16M7 15.5h.01M10 15.5h.01',
   spark: 'M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM18.5 15.5l.8 1.7 1.7.8-1.7.8-.8 1.7-.8-1.7-1.7-.8 1.7-.8z',
   users: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3 20a6 6 0 0 1 12 0M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14a5.5 5.5 0 0 1 3 6'
 }

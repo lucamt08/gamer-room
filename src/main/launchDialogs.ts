@@ -10,6 +10,8 @@
 // est montrée dans le panneau de Gamer Room, au milieu de l'écran de chargement (même rendu que la fenêtre
 // d'installation de Steam, voir launcherEmbed.ts), « toujours au-dessus ». On ne voit que la question, pas
 // tout le launcher. Le panneau se ferme tout seul quand on y a répondu.
+// Un simple message de Windows (« Erreur : fichier manquant… OK ») est même posé par Gamer Room lui-même (questionCard/).
+// (Les fenêtres des MAGASINS, dessinées comme des pages web : launchQuestions.ts.)
 //
 // Pas les fenêtres qui n'attendent rien (« Compilation des shaders… » de The Witcher 3, une barre de
 // chargement…) : elles passaient devant une fraction de seconde et cassaient l'écran de chargement. Une
@@ -20,9 +22,10 @@
 // Une fenêtre dessinée par le jeu lui-même (rien de reconnu) reste derrière : si elle bloque le lancement,
 // le filet de sécurité le voit (6 s sans signe de vie → « Afficher le launcher » mis en avant).
 
+import type { Game } from '@shared/types'
+import { t } from '@shared/i18n'
 import * as wm from './windowManager'
 import { showWindowOnLoadingScreen } from './launcherEmbed'
-import { t } from '@shared/i18n'
 
 /** Boîtes de dialogue qu'on a fait passer devant pendant ce lancement. */
 const shown = new Set<wm.Hwnd>()
@@ -43,13 +46,15 @@ export function isShownDialog(hwnd: wm.Hwnd): boolean {
  * et les fait passer devant l'écran de chargement.
  *  - `windowsBefore` : fenêtres déjà ouvertes avant le clic sur « Jouer » (jamais concernées) ;
  *  - `belongsToLaunch` : ce programme fait-il partie du lancement (jeu, launcher, anti-triche…) ?
+ *  - `game` : le jeu qui se lance (sa jaquette, si c'est Gamer Room qui pose la question).
  * Renvoie la boîte de dialogue mise devant (null s'il n'y en a pas de nouvelle) et si Windows a accepté de la
  * mettre « toujours au-dessus » (`onTop` : false = jeu lancé en administrateur, Windows refuse ; il faut
  * alors retirer le bouclier pour qu'elle soit visible).
  */
 export function showNewDialogs(
   windowsBefore: Set<wm.Hwnd>,
-  belongsToLaunch: (pid: number) => boolean
+  belongsToLaunch: (pid: number) => boolean,
+  game: Game
 ): { dialog: wm.WindowInfo; onTop: boolean } | null {
   for (const dialog of wm.listDialogWindows()) {
     if (dialog.pid === process.pid || windowsBefore.has(dialog.hwnd) || shown.has(dialog.hwnd)) continue
@@ -75,9 +80,9 @@ export function showNewDialogs(
     const onTop = showWindowOnLoadingScreen(dialog.hwnd, {
       question: true,
       store: dialog.title || t('Le jeu'),
+      game,
       belongs: (pid) => belongsToLaunch(pid)
     })
-    if (onTop) wm.bringToFront(dialog.hwnd)
     console.log(`[launcher] Boîte de dialogue qui attend le joueur : "${dialog.title}" (pid ${dialog.pid}) → panneau`)
     return { dialog, onTop }
   }

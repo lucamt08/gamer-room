@@ -3,8 +3,10 @@
 // Jeu sans jaquette : son nom écrit sur une carte de verre. Jeu pas installé : un peu éteint, avec ⬇.
 
 import type { Game } from '@shared/types'
-import { formatPercent, t } from '@shared/i18n'
+import type { Download } from '@shared/downloads'
+import { t } from '@shared/i18n'
 import { originLabel } from '@shared/duplicates'
+import { downloadBadge } from '../downloads/downloadTexts'
 import { coverUrl } from './useShowcase'
 
 interface Props {
@@ -12,12 +14,12 @@ interface Props {
   focused: boolean
   /** Le jeu en cours de partie (hub ouvert avec le bouton Xbox / PS). */
   playing?: boolean
-  /** Pourcentage d'installation en cours (Steam), ou absent. */
-  installPercent?: number
+  /** Son téléchargement, s'il est en cours. */
+  download?: Download
   onClick: () => void
 }
 
-export default function CoverCard({ game, focused, playing, installPercent, onClick }: Props) {
+export default function CoverCard({ game, focused, playing, download, onClick }: Props) {
   const url = coverUrl(game)
   const notInstalled = game.installed === false
   return (
@@ -37,7 +39,7 @@ export default function CoverCard({ game, focused, playing, installPercent, onCl
       <span className="cover-card-badge">{originLabel(game)}</span>
       {playing && <span className="cover-card-state">{t('En cours')}</span>}
       {!playing && notInstalled && (
-        <span className="cover-card-state">{installPercent !== undefined ? formatPercent(installPercent) : '⬇'}</span>
+        <span className="cover-card-state">{download ? downloadBadge(download) : '⬇'}</span>
       )}
     </button>
   )

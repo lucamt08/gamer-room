@@ -17,6 +17,8 @@ import {
   HUB_BACKDROPS,
   isOneOf
 } from '@shared/carousel'
+import { DEFAULT_LAYOUT, cleanLayout } from '@shared/gameMenu'
+import { DEFAULT_LAUNCH_ANIMATION, LAUNCH_ANIMATIONS } from '@shared/launchAnimations'
 import { isLanguage } from '@shared/i18n'
 import { readJson, writeJson } from './jsonStore'
 
@@ -49,7 +51,9 @@ export const DEFAULT_SETTINGS: Settings = {
   carouselPlace: DEFAULT_CAROUSEL_PLACE, // DA principale : place du carrousel (au milieu, en grand, au départ)
   hubBackdrop: DEFAULT_HUB_BACKDROP, // DA principale : fond derrière le carrousel (le fond animé, au départ)
   classicWindowForm: 'side', // DA principale : fenêtres en volet à droite ('side') ou en plein écran ('full')
-  classicOverlayLayout: 'words', // DA principale : menu en jeu en grands mots ('words') ou en rail d'icônes ('rail')
+  gameMenu: 'volet', // DA principale : menu en jeu « Le volet » ('volet') ou « Un seul trait » ('trait')
+  gameMenuLayout: DEFAULT_LAYOUT, // ce que le joueur a mis dedans (« Personnaliser », shared/gameMenu.ts)
+  launchAnimation: DEFAULT_LAUNCH_ANIMATION, // DA principale : animation de lancement (shared/launchAnimations.ts)
   consoleBackground: 'gradient', // fond de la « Nouvelle DA » : 'gradient' ou 'dark'
   cinemaBackground: 'poster', // fond de la DA « Cinéma » : 'poster', 'blurred' ou 'dark'
   popBackground: 'dark', // fond de la DA « Pop » : 'dark', 'light' (blanc), 'color' ou 'gradient'
@@ -64,11 +68,13 @@ let cache: Settings | null = null
 
 export function getSettings(): Settings {
   if (!cache) {
-    const stored = readJson<Partial<Settings> & { filmGrain?: unknown }>(FILE, {})
+    const stored = readJson<Partial<Settings> & { filmGrain?: unknown; classicOverlayLayout?: unknown }>(FILE, {})
     // Gamer Room déjà utilisée sur ce PC ? (regardé AVANT d'oublier quoi que ce soit dans le fichier)
     const usedBefore = Object.keys(stored).length > 0
     // (l'ancienne case « Grain », retirée : on l'oublie, elle disparaît du fichier au prochain enregistrement)
     delete stored.filmGrain
+    // (pareil pour les deux anciens menus en jeu, remplacés par « Le volet » et « Un seul trait »)
+    delete stored.classicOverlayLayout
     cache = { ...DEFAULT_SETTINGS, ...stored }
     // Un settings.json d'AVANT le premier démarrage (Gamer Room déjà utilisée) : on ne le montre pas tout seul
     // (il se revoit dans Paramètres › Général)
@@ -90,7 +96,10 @@ export function getSettings(): Settings {
     if (!isOneOf(HUB_BACKDROPS, cache.hubBackdrop)) cache.hubBackdrop = DEFAULT_HUB_BACKDROP
     // (même chose pour les deux versions au choix de la DA principale)
     if (cache.classicWindowForm !== 'side' && cache.classicWindowForm !== 'full') cache.classicWindowForm = 'side'
-    if (cache.classicOverlayLayout !== 'words' && cache.classicOverlayLayout !== 'rail') cache.classicOverlayLayout = 'words'
+    if (cache.gameMenu !== 'volet' && cache.gameMenu !== 'trait') cache.gameMenu = 'volet'
+    // (le menu rangé par une autre version de Gamer Room : seulement ce qu'on connaît, « Quitter » toujours là)
+    cache.gameMenuLayout = cleanLayout(cache.gameMenuLayout)
+    if (!isOneOf(LAUNCH_ANIMATIONS, cache.launchAnimation)) cache.launchAnimation = DEFAULT_LAUNCH_ANIMATION
     // (un nombre de copies gardées inconnu : celui du départ)
     if (!(SAVE_KEPT_CHOICES as readonly number[]).includes(cache.savesKept)) cache.savesKept = SAVE_POINTS_KEPT
   }

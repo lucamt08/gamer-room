@@ -1,0 +1,277 @@
+/* Petits aperçus des animations de lancement (LaunchAnimationSettings.tsx) : un écran miniature qui rejoue le lancement en
+   boucle, avec le jeu choisi dans le carrousel (launchPreviewArt.ts donne ses images). `i` = la jaquette, `b` = le jeu lancé,
+   `u` = ce qui fait l'animation (le trait, le rideau, le titre, la barre du chargement).
+   Une seule joue à la fois : celle qui est choisie, et celle sur laquelle on passe. Les autres sont arrêtées sur un moment qui
+   les raconte (`--still`, une part de la boucle). Rien ne bouge avec « Réduire les animations » de Windows. */
+
+.launch-preview {
+  --loop: 6.4s;
+  --still: 0.5;
+  --doux: cubic-bezier(0.6, 0, 0.15, 1);
+  /* (sans image du jeu : le même petit paysage que les aperçus de « Derrière le carrousel ») */
+  --landscape:
+    radial-gradient(5.5% 13% at 71% 30%, color-mix(in srgb, var(--accent-2) 60%, var(--text)) 70%, transparent 76%),
+    linear-gradient(160deg, transparent 55%, color-mix(in srgb, var(--accent) 12%, var(--bg)) 55.6%),
+    linear-gradient(20deg, transparent 47%, color-mix(in srgb, var(--accent) 38%, var(--bg)) 47.6%),
+    linear-gradient(180deg, color-mix(in srgb, var(--accent-2) 58%, var(--bg)), color-mix(in srgb, var(--accent) 80%, var(--text) 8%));
+  position: relative;
+  display: block;
+  aspect-ratio: 21 / 9;
+  border-radius: 12px;
+  overflow: hidden;
+  container-type: size;
+  background: var(--bg);
+}
+.launch-preview > *,
+.launch-preview::before,
+.launch-preview::after {
+  position: absolute;
+  z-index: 1;
+  display: block;
+  animation: none var(--loop) calc(var(--loop) * var(--still) * -1) infinite both paused;
+}
+.palette-card:is(:hover, :focus-visible, [aria-checked='true']) > .launch-preview > *,
+.palette-card:is(:hover, :focus-visible, [aria-checked='true']) > .launch-preview::before,
+.palette-card:is(:hover, :focus-visible, [aria-checked='true']) > .launch-preview::after {
+  animation-play-state: running;
+}
+@media (prefers-reduced-motion: reduce) {
+  .palette-card > .launch-preview > *,
+  .palette-card > .launch-preview::before,
+  .palette-card > .launch-preview::after {
+    animation-play-state: paused !important;
+  }
+}
+
+/* Le jeu : derrière tout le reste, allumé pendant qu'il est caché ; il s'éteint à la fin de la boucle */
+.launch-preview > b {
+  z-index: 0;
+  inset: 0;
+  background: var(--pv-game, var(--landscape));
+  animation-name: launch-preview-game;
+}
+@keyframes launch-preview-game {
+  0%, 56% { opacity: 0; }
+  56.1%, 92% { opacity: 1; }
+  98%, 100% { opacity: 0; }
+}
+/* La jaquette : à gauche, comme dans l'avant-lancement */
+.launch-preview > i {
+  z-index: 3;
+  left: 12%;
+  top: 21%;
+  width: 16%;
+  height: 56%;
+  border-radius: 3px;
+  background: var(--pv-cover, var(--accent));
+  box-shadow: 0 5px 14px rgba(0, 0, 0, 0.5);
+}
+
+/* ---------- Le trait : la jaquette s'y enfonce, puis l'écran s'ouvre le long de lui ---------- */
+.launch-preview-line {
+  --still: 0.605;
+}
+/* (les deux moitiés noires ; celle du bas cache ce qui s'est enfoncé) */
+.launch-preview-line::before,
+.launch-preview-line::after {
+  content: '';
+  left: 0;
+  right: 0;
+  height: 50.5%;
+  background: var(--bg);
+}
+.launch-preview-line::before {
+  top: 0;
+  animation-name: launch-preview-line-up;
+}
+.launch-preview-line::after {
+  z-index: 4;
+  bottom: 0;
+  animation-name: launch-preview-line-down;
+}
+/* (posée sur le trait) */
+.launch-preview-line > i {
+  top: 6%;
+  width: 12.6%;
+  height: 44%;
+  animation-name: launch-preview-line-box;
+}
+.launch-preview-line > u {
+  z-index: 5;
+  left: 0;
+  right: 0;
+  top: calc(50% - 1px);
+  height: 2px;
+  background: var(--accent);
+  box-shadow: 0 0 8px rgba(var(--accent-rgb), 0.7);
+  animation-name: launch-preview-line-line;
+}
+@keyframes launch-preview-line-box {
+  0% { opacity: 0; transform: none; }
+  6%, 12% { opacity: 1; transform: none; animation-timing-function: var(--doux); }
+  26% { transform: translate(252%, 0); animation-timing-function: var(--doux); }
+  40%, 57% { transform: translate(252%, 34%); animation-timing-function: cubic-bezier(0.5, 0, 0.8, 0.5); }
+  67% { opacity: 1; transform: translate(252%, 102%); }
+  67.1%, 100% { opacity: 0; transform: translate(252%, 102%); }
+}
+@keyframes launch-preview-line-line {
+  0% { opacity: 0; transform: translateX(-31.7%) scaleX(0.126); }
+  6%, 12% { opacity: 1; transform: translateX(-31.7%) scaleX(0.126); animation-timing-function: var(--doux); }
+  26%, 40% { opacity: 1; transform: scaleX(0.24); }
+  49% { opacity: 0.55; transform: scaleX(0.24); }
+  57% { opacity: 1; transform: scaleX(0.24); animation-timing-function: var(--doux); }
+  69% { opacity: 1; transform: none; }
+  76%, 100% { opacity: 0; transform: none; }
+}
+@keyframes launch-preview-line-up {
+  0%, 68% { transform: none; animation-timing-function: var(--doux); }
+  84%, 98.9% { transform: translateY(-101%); }
+  99%, 100% { transform: none; }
+}
+@keyframes launch-preview-line-down {
+  0%, 68% { transform: none; animation-timing-function: var(--doux); }
+  84%, 98.9% { transform: translateY(101%); }
+  99%, 100% { transform: none; }
+}
+
+/* ---------- Lever de rideau : la grande image tombe devant l'écran, puis se lève sur le jeu ---------- */
+.launch-preview-drape {
+  --still: 0.26;
+}
+.launch-preview-drape::before {
+  content: '';
+  inset: 0;
+  background: var(--bg);
+  animation-name: launch-preview-drape-hub;
+}
+.launch-preview-drape > u {
+  z-index: 2;
+  inset: 0;
+  background: var(--pv-picture, linear-gradient(180deg, color-mix(in srgb, var(--accent-2) 60%, var(--bg)), color-mix(in srgb, var(--accent) 60%, var(--bg))));
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.7);
+  animation-name: launch-preview-drape-fall;
+}
+/* (les plis) */
+.launch-preview-drape > u::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, transparent 86%, rgba(0, 0, 0, 0.6)),
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.46) 0, rgba(0, 0, 0, 0.08) 3.1%, rgba(0, 0, 0, 0.46) 6.25%);
+}
+.launch-preview-drape > i {
+  animation-name: launch-preview-drape-box;
+}
+@keyframes launch-preview-drape-hub {
+  0%, 40% { opacity: 1; }
+  40.1%, 98.9% { opacity: 0; }
+  99%, 100% { opacity: 1; }
+}
+@keyframes launch-preview-drape-fall {
+  0%, 11% { transform: translateY(-112%); animation-timing-function: cubic-bezier(0.55, 0, 0.2, 1); }
+  34%, 60% { transform: none; animation-timing-function: var(--doux); }
+  82%, 100% { transform: translateY(-112%); }
+}
+@keyframes launch-preview-drape-box {
+  0% { opacity: 0; transform: none; }
+  6%, 60% { opacity: 1; transform: none; animation-timing-function: var(--doux); }
+  82%, 90% { opacity: 1; transform: translateY(-200%); }
+  91%, 100% { opacity: 0; transform: translateY(-200%); }
+}
+
+/* ---------- Le titre : le nom du jeu, seul ; ses lettres deviennent des fenêtres, et on y entre ---------- */
+.launch-preview-title {
+  --still: 0.685;
+  /* Le nom, au milieu ; puis 40 fois plus grand, la lettre par où l'on entre (--pv-x, --pv-y) au milieu */
+  --small: calc(var(--pv-wide, 40) * 1cqw) calc(var(--pv-tall, 12) * 1cqw);
+  --large: calc(var(--pv-wide, 40) * 40cqw) calc(var(--pv-tall, 12) * 40cqw);
+  --entered: calc(50cqw - var(--pv-x, 0.5) * var(--pv-wide, 40) * 40cqw) calc(50cqh - var(--pv-y, 0.5) * var(--pv-tall, 12) * 40cqw);
+  --middle: calc(50cqw - var(--pv-wide, 40) * 0.5cqw) calc(50cqh - var(--pv-tall, 12) * 0.5cqw);
+}
+.launch-preview-title > i {
+  animation-name: launch-preview-title-box;
+}
+.launch-preview-title > b {
+  z-index: 1;
+  mask: var(--pv-name, linear-gradient(#000, #000)) no-repeat var(--middle) / var(--small);
+  animation-name: launch-preview-title-game;
+}
+.launch-preview-title > u {
+  z-index: 2;
+  inset: 0;
+  background: var(--pv-name, linear-gradient(var(--text), var(--text))) no-repeat var(--middle) / var(--small);
+  animation-name: launch-preview-title-name;
+}
+/* (on y est : le jeu entier, quelle que soit la forme des lettres) */
+.launch-preview-title::after {
+  content: '';
+  z-index: 3;
+  inset: 0;
+  background: var(--pv-game, var(--landscape));
+  animation-name: launch-preview-title-inside;
+}
+@keyframes launch-preview-title-box {
+  0% { opacity: 0; }
+  6%, 12% { opacity: 1; }
+  20%, 100% { opacity: 0; }
+}
+@keyframes launch-preview-title-name {
+  0% { opacity: 0; transform: translateX(8%) scale(0.72); }
+  6%, 14% { opacity: 1; transform: translateX(8%) scale(0.72); animation-timing-function: var(--doux); }
+  32%, 58% { opacity: 1; transform: none; }
+  66%, 100% { opacity: 0; transform: none; }
+}
+@keyframes launch-preview-title-game {
+  0%, 57.9% { opacity: 0; mask-size: var(--small); mask-position: var(--middle); }
+  58%, 64% { opacity: 1; mask-size: var(--small); mask-position: var(--middle); animation-timing-function: cubic-bezier(0.32, 0, 0.67, 0); }
+  84%, 86% { opacity: 1; mask-size: var(--large); mask-position: var(--entered); }
+  87%, 100% { opacity: 0; mask-size: var(--large); mask-position: var(--entered); }
+}
+@keyframes launch-preview-title-inside {
+  0%, 77% { opacity: 0; }
+  84%, 92% { opacity: 1; }
+  98%, 100% { opacity: 0; }
+}
+
+/* ---------- L'originale : la jaquette au milieu, le chargement, puis un fondu ---------- */
+.launch-preview-classic {
+  --still: 0.44;
+}
+.launch-preview-classic::before {
+  content: '';
+  inset: 0;
+  background: radial-gradient(60% 70% at 50% 45%, rgba(var(--accent-rgb), 0.3), transparent 75%), var(--bg);
+  animation-name: launch-preview-classic-screen;
+}
+.launch-preview-classic > i {
+  animation-name: launch-preview-classic-box;
+}
+.launch-preview-classic > u {
+  z-index: 3;
+  left: 41%;
+  right: 41%;
+  bottom: 11%;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+  transform-origin: 0 50%;
+  animation-name: launch-preview-classic-bar;
+}
+@keyframes launch-preview-classic-screen {
+  0%, 63% { opacity: 1; }
+  74%, 98.9% { opacity: 0; }
+  99%, 100% { opacity: 1; }
+}
+@keyframes launch-preview-classic-box {
+  0% { opacity: 0; transform: none; }
+  6%, 14% { opacity: 1; transform: none; animation-timing-function: var(--doux); }
+  30%, 56% { opacity: 1; transform: translate(188%, -10%) scale(1.04); }
+  63%, 100% { opacity: 0; transform: translate(188%, -10%) scale(1.04); }
+}
+@keyframes launch-preview-classic-bar {
+  0%, 28% { opacity: 0; transform: scaleX(0); }
+  34% { opacity: 1; transform: scaleX(0.1); }
+  54% { opacity: 1; transform: scaleX(1); }
+  60%, 100% { opacity: 0; transform: scaleX(1); }
+}

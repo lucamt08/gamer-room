@@ -4,8 +4,10 @@
 // sec ; les jeux déjà passés s'effacent à gauche.
 
 import { useLayoutEffect, useRef, useState } from 'react'
-import type { Game, InstallProgress } from '@shared/types'
-import { formatPercent, t } from '@shared/i18n'
+import type { Downloads } from '@shared/downloads'
+import type { Game } from '@shared/types'
+import { t } from '@shared/i18n'
+import { downloadBadge } from '../downloads/downloadTexts'
 import { coverUrl } from '../home/useShowcase'
 
 interface Props {
@@ -15,11 +17,11 @@ interface Props {
   /** Dernier jeu choisi : il garde sa grande vignette quand on descend dans les sections. */
   anchor: number
   playingId: string | null
-  installProgress: InstallProgress
+  downloads: Downloads
   onPick: (index: number) => void
 }
 
-export default function CinemaStrip({ games, focus, anchor, playingId, installProgress, onPick }: Props) {
+export default function CinemaStrip({ games, focus, anchor, playingId, downloads, onPick }: Props) {
   const track = useRef<HTMLDivElement>(null)
   // Une « règle » invisible, large comme une petite vignette (les vraies changent de taille en s'animant)
   const ruler = useRef<HTMLSpanElement>(null)
@@ -44,13 +46,13 @@ export default function CinemaStrip({ games, focus, anchor, playingId, installPr
       <div ref={track} className="cinema-strip-track" style={{ transform: `translateX(${-anchor * step}px)` }}>
         {games.map((game, index) => {
           const url = coverUrl(game)
-          const installPercent = installProgress[game.id]
+          const download = downloads[game.id]
           const state =
             game.id === playingId
               ? t('En cours')
               : game.installed === false
-                ? installPercent !== undefined
-                  ? formatPercent(installPercent)
+                ? download
+                  ? downloadBadge(download)
                   : '⬇'
                 : null
           return (

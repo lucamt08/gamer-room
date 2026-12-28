@@ -10,6 +10,8 @@ relais, WebRTC, STUN, clé publique, clé secrète, npub, chiffrement, NIP-44, p
 [party.ts](../../src/main/social/party.ts) ·
 [inviteCode.ts](../../src/main/social/inviteCode.ts) ·
 [partyToast.ts](../../src/main/social/partyToast.ts) ·
+[toastWindow.ts](../../src/main/toastWindow.ts) ·
+[ToastWindow.tsx](../../src/renderer/src/components/ToastWindow.tsx) ·
 [friendsStore.ts](../../src/main/social/friendsStore.ts) ·
 [identity.ts](../../src/main/social/identity.ts) ·
 [nostrLink.ts](../../src/main/social/nostrLink.ts) ·
@@ -22,9 +24,11 @@ relais, WebRTC, STUN, clé publique, clé secrète, npub, chiffrement, NIP-44, p
 [useSocialState.ts](../../src/renderer/src/social/useSocialState.ts) ·
 [PartyToast.tsx](../../src/renderer/src/components/PartyToast.tsx) ·
 [VoiceBadge.tsx](../../src/renderer/src/components/VoiceBadge.tsx) ·
-[GameOverlay.tsx](../../src/renderer/src/components/GameOverlay.tsx) ·
+[OverlayPanel.tsx](../../src/renderer/src/components/OverlayPanel.tsx) (le menu en jeu des DA de test) ·
+[party.css](../../src/renderer/src/gamemenu/party.css) (la page dans le menu de la DA principale) ·
 [gameOverlay.ts](../../src/main/gameOverlay.ts) ·
-[floorList.ts](../../src/renderer/src/floors/floorList.ts) ·
+[friendsLine.tsx](../../src/renderer/src/floors/friendsLine.tsx) (la ligne Amis du menu sous le carrousel) ·
+[friendCall.ts](../../src/renderer/src/floors/friendCall.ts) (rejoindre, inviter, voir son carnet) ·
 [TopBar.tsx](../../src/renderer/src/components/TopBar.tsx) ·
 [App.tsx](../../src/renderer/src/App.tsx) · [AppConsole.tsx](../../src/renderer/src/AppConsole.tsx) (les DA de test : tuile « Partie vocale » dans « Musique » et dans le menu de Pop, badge, bouton Menu ☰ pour répondre) ·
 [main.tsx](../../src/renderer/src/main.tsx)
@@ -46,7 +50,14 @@ et on se parle dans une **partie vocale** jusqu'à 6, façon console. Tout ça *
 - Dans le hub, la case **Amis** du [bandeau du haut](./etages-du-hub.md) (stick vers le haut) : son tiroir montre
   « Partie vocale » puis les amis en ligne (4 au plus, puis « N autres en ligne »), et un point de couleur s'allume sur
   la case quand un ami est en ligne ou qu'on est invité. Chaque ligne ouvre ce même menu, directement sur la page.
+- Dans le hub, la ligne **Amis** du [menu sous le carrousel](./etages-du-hub.md) (stick vers le bas) : un panneau par ami (8 au
+  plus, ceux qui jouent d'abord), avec l'image du jeu où il est. A le **rejoint** en vocal, l'**invite**, ou (pas en ligne) ouvre
+  son carnet. La ligne du jeu choisi montre aussi les amis qui y ont joué.
 - Si une invitation attend, l'appui long ouvre **directement** la page, pour répondre tout de suite.
+- Dans la DA principale, le joueur range son [menu en jeu](./menu-en-jeu.md) comme il veut : il peut aussi y mettre
+  **Amis** à part. Pendant une partie vocale, « Partie vocale » est toujours là, même retirée : X y coupe le micro sans
+  rien ouvrir. Avec **« Un seul trait »**, l'essentiel est posé sur le trait (son micro, ceux de la partie, les amis en
+  ligne à inviter ou à rejoindre), qui ondule sous ceux qui parlent ; le reste ouvre la page décrite ici.
 
 ### La page « Partie vocale »
 
@@ -121,10 +132,13 @@ et on se parle dans une **partie vocale** jusqu'à 6, façon console. Tout ça *
    l'autre, chiffrée, avec la suppression du bruit et de l'écho de Chromium. Le volume de chaque ami est gardé
    (`friendsStore.ts`).
 7. **Les messages au joueur** (`notice()` dans `friends.ts`) vont à UN seul endroit : le menu sur le côté s'il est
-   ouvert, sinon le hub s'il est à l'écran, sinon la **notification** (`partyToast.ts`, page `#toast`) : une petite
-   fenêtre transparente, « toujours au-dessus », qui **ne peut pas recevoir le clavier** (le jeu garde la main),
-   créée quand il y a quelque chose à dire et détruite après.
-8. **Le menu sur le côté** (`gameOverlay.ts`, `GameOverlay.tsx`) accueille la page (`PartyPanel.tsx`). Ouvert
+   ouvert, sinon le hub s'il est à l'écran, sinon la **notification** (`partyToast.ts`). Sa petite fenêtre
+   ([toastWindow.ts](../../src/main/toastWindow.ts), page `#toast`) est transparente, « toujours au-dessus », et **ne peut
+   pas recevoir le clavier** (le jeu garde la main). Elle est créée quand il y a quelque chose à dire et détruite après.
+   Elle sert aussi à « Installé, prêt à jouer » ([Installations](./installations.md)) : **une seule carte à la fois**, la
+   partie vocale passe devant, et le jeu installé attend son tour.
+8. **Le menu sur le côté** (`gameOverlay.ts` ; `gamemenu/` dans la DA principale, `OverlayPanel.tsx` dans les DA de
+   test) accueille la page (`PartyPanel.tsx`), la même partout : seule son allure change (`party.css`). Ouvert
    alors que le hub est à l'écran, c'est le « menu du hub » : il ne fige aucun jeu et rend la main au hub.
 
 ## Pièges et choses à savoir
@@ -151,6 +165,8 @@ et on se parle dans une **partie vocale** jusqu'à 6, façon console. Tout ça *
   y compris celle de l'ami d'un ami.
 - **La notification ne se montre jamais d'un coup ni ne prend la main** : `focusable: false` et `showInactive()`.
   Sinon un jeu en plein écran serait réduit à chaque message.
+- **« La page est chargée » ne veut pas dire « elle écoute »** : envoyée trop tôt, la carte se perdait et rien ne
+  s'affichait. La page prévient donc elle-même qu'elle est prête (`toastReady`), et la carte part à ce moment-là.
 - **La notification et la page « Partie vocale » du menu en jeu suivent la DA choisie** (Cinéma, Pop ou celle
   d'origine) : leurs fenêtres reçoivent les mêmes classes que le hub (`theme/look.ts`), habillées par
   [da-surfaces.css](../../src/renderer/src/theme/da-surfaces.css). Voir [Les DA Cinéma et Pop](./da-cinema-et-pop.md).

@@ -1,0 +1,293 @@
+/* ==========================================================================
+   Le LECTEUR en PLEIN ÉCRAN (Full.tsx) : une page par-dessus le menu en jeu, la même pour ses deux allures.
+   Pas de boîtes : des pochettes, des mots, et le fond animé du joueur aux couleurs de la musique. Un mot choisi s'éclaire, avec UN
+   trait dessous ; une ligne choisie s'éclaire sur place.
+   Où se trouve chaque chose, sa taille et de combien on la voit sont écrits à chaque image par le code : measures.ts, Fan.tsx.
+   Ses pièces communes avec le petit lecteur (.mp-…) : ../player.css et ../lists.css.
+   ========================================================================== */
+.mf {
+  z-index: 5;
+  font-size: 2.1cqh;
+}
+.mf > * {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+/* (les légendes et le petit mot du bas restent au-dessus de lui. Le coin d'ombre des légendes, c'est pour le jeu) */
+.gm.gm > :is(.control-hints-corner, .gm-notice) {
+  z-index: 6;
+}
+.gm .control-hints-corner::before {
+  transition: opacity 0.25s;
+}
+.gm:has(> .mf:not(.is-off)) .control-hints-corner::before {
+  opacity: 0;
+}
+
+/* ---------- Le fond ---------- */
+.mf-back {
+  width: 100%;
+  height: 100%;
+  background: rgb(var(--gm-dark));
+}
+.mf-back > * {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+/* (un voile sur tout : ce qu'on lit est posé dessus ; plus sombre en bas, sous les noms, ce qui joue et sa barre) */
+.mf-back > i {
+  background: rgb(var(--gm-night));
+}
+.mf-back::after {
+  content: '';
+  position: absolute;
+  inset: 70% 0 0;
+  background: linear-gradient(transparent, rgb(var(--gm-night) / 0.4) 62%, rgb(var(--gm-night) / 0.62));
+}
+
+/* ---------- La rangée de pochettes ---------- */
+.mf-fan {
+  width: 100%;
+  height: 100%;
+}
+.mf-card {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 31cqh;
+  height: 31cqh;
+  pointer-events: auto;
+  touch-action: none;
+}
+.mf.is-off .mf-card {
+  pointer-events: none;
+}
+/* (elle change de taille sans jamais se recharger : c'est toujours la grande image, plus ou moins réduite) */
+.mf-picture {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--round, 1.5cqh);
+  background: var(--gm-deep) center / cover;
+  box-shadow:
+    0 0 0 calc(0.32cqh / var(--z, 1)) color-mix(in srgb, var(--gm-deep) calc(var(--halo, 0) * 100%), transparent),
+    0 0 0 calc(0.8cqh / var(--z, 1)) color-mix(in srgb, var(--plate) calc(var(--halo, 0) * 100%), transparent),
+    0 1.2cqh 3cqh rgba(0, 0, 0, calc(0.45 * var(--shadow, 1)));
+  transform: scale(var(--z, 1));
+  transform-origin: 0 100%;
+}
+.mf-picture > * {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
+/* Celles qui attendent sont un peu dans l'ombre ; la grande a un fin bord clair */
+.mf-picture::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: rgb(var(--mp-shade) / calc(0.26 * (1 - var(--lit, 0))));
+  box-shadow: inset 0 0 0 calc(0.12cqh / var(--z, 1)) rgba(255, 255, 255, calc((0.12 + 0.2 * var(--lit, 0)) * var(--ring, 1)));
+}
+.with-mouse .mf-card:hover > .mf-picture::after {
+  background: transparent;
+}
+.mf-name {
+  position: absolute;
+  top: calc(100% + 1.4cqh);
+  left: 0;
+  width: 19.4cqh;
+  overflow-x: clip;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 1.68cqh;
+  line-height: 1.3;
+  opacity: calc(var(--name, 0) * 0.84);
+}
+.mf-card.is-now > .mf-name {
+  color: var(--c-on);
+}
+
+/* ---------- Le nom de la playlist, et ce qu'on peut en faire ---------- */
+.mf-head {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+.mf-head h2 {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  /* (de la place pour les accents et les jambages : la boîte les couperait) */
+  margin: -0.18em 0 -0.14em -0.04em;
+  padding: 0.18em 0.06em 0.14em 0;
+  font: 500 6.4cqh / 1.04 var(--font-title);
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+}
+.mf-about,
+.mf-facts {
+  max-width: 34em;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+.gm .mf-about {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  margin-top: 1.5cqh;
+  font-size: 2.05cqh;
+  opacity: 0.84;
+}
+/* (sa ligne est toujours là : rien ne saute quand on sait combien il y a de titres) */
+.gm .mf-facts {
+  min-height: 1.4em;
+  margin-top: 1.1cqh;
+  font-size: 1.75cqh;
+  opacity: 0.68;
+}
+
+/* ---------- Des mots, et UN trait (Words.tsx) ---------- */
+.mf-words {
+  position: relative;
+  width: max-content;
+}
+.mf > .mf-words {
+  position: absolute;
+}
+.mf-row {
+  display: flex;
+  align-items: baseline;
+  gap: 3.2cqh;
+}
+.mf-word {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+  line-height: 1.35;
+  white-space: nowrap;
+  color: color-mix(in srgb, var(--gm-text) 62%, transparent);
+  transition: color 0.2s;
+}
+.mf-word > .gm-svg {
+  width: 1.15em;
+  height: 1.15em;
+}
+.mf-word.is-on,
+.with-mouse .mf-word:hover {
+  color: var(--gm-text);
+}
+.mf-trait {
+  position: absolute;
+  left: 0;
+  bottom: -0.75cqh;
+  height: 0.3cqh;
+  border-radius: 9cqh;
+  background: var(--accent);
+  box-shadow: 0 0 1.4cqh rgba(var(--accent-rgb), 0.6);
+  opacity: 0;
+  transition:
+    transform 0.36s var(--glide),
+    width 0.36s var(--glide),
+    opacity 0.12s;
+}
+.mf-trait.is-on {
+  opacity: 1;
+  transition:
+    transform 0.36s var(--glide),
+    width 0.36s var(--glide),
+    opacity 0.24s;
+}
+.mf-families {
+  font-size: 2.05cqh;
+}
+.mf-corner {
+  font-size: 1.9cqh;
+}
+.mf-corner .mf-row {
+  gap: 2.8cqh;
+}
+.mf-acts {
+  margin-top: 2.6cqh;
+  font-size: 2.1cqh;
+}
+.mf-acts .mf-word:first-child {
+  gap: 0.4em;
+  font: 500 2.8cqh / 1.35 var(--font-title);
+  letter-spacing: -0.035em;
+  color: color-mix(in srgb, var(--gm-text) 86%, transparent);
+}
+.mf-acts .mf-word:first-child > .gm-svg {
+  width: 0.9em;
+  height: 0.9em;
+}
+.mf .mf-acts .mf-word.is-on {
+  color: var(--gm-text);
+}
+.mf > .mp-back {
+  font-size: 2.05cqh;
+}
+
+/* ---------- Ce qui joue, tout en bas : on le choisit comme une ligne ---------- */
+.mf-hit {
+  width: 56cqh;
+  height: 6.8cqh;
+}
+:is(.mf-hit, .mf-next)::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 1.2cqh;
+  background: linear-gradient(90deg, rgba(var(--accent-rgb), 0.3), rgba(var(--accent-rgb), 0.16) 55%, rgba(var(--accent-rgb), 0));
+  opacity: 0;
+  transition: opacity 0.16s;
+}
+:is(.mf-hit, .mf-next).is-on::before {
+  opacity: 1;
+}
+
+/* ---------- « En écoute » ---------- */
+.mf-label {
+  font-size: 2cqh;
+  line-height: 1.35;
+  white-space: nowrap;
+  color: color-mix(in srgb, var(--gm-text) 74%, transparent);
+}
+.mf-label b {
+  margin-right: 0.7em;
+  font-weight: 500;
+  color: var(--c-on);
+}
+.mf-next > .gm-swap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 1.5cqh;
+  max-width: 100cqh;
+  height: 6cqh;
+  font-size: 2cqh;
+  white-space: nowrap;
+}
+.mf-next::before {
+  inset: 0 -1.4cqh;
+}
+.mf-next span,
+.mf-next small {
+  font-size: 1em;
+  opacity: 0.68;
+}
+.mf-next b {
+  font-weight: 500;
+}
+.mf-next img {
+  width: 4cqh;
+  height: 4cqh;
+  border-radius: 0.6cqh;
+  object-fit: cover;
+}

@@ -4,7 +4,9 @@
 // C'est un fichier BINAIRE au format "protobuf" (format de Google). Ce qui nous intéresse :
 //   champ 1 (répété) = un jeu installé :
 //      champ 1 = uid (ex. "hs_beta"), champ 2 = code produit (ex. "hsb"),
-//      champ 3 = réglages → champ 1 = dossier d'installation (ex. "D:/Hearthstone").
+//      champ 3 = réglages → champ 1 = dossier d'installation (ex. "D:/Hearthstone"),
+//      champ 4 = où il en est → 1 : installé (1), déjà jouable (2) ; 2 : téléchargement en pause (3) ;
+//                4 : octets à télécharger (4) et qui restent (5). Voir downloads/battleNetDownloads.ts.
 // Les entrées "agent" et "battle.net" sont Battle.net lui-même (pas des jeux).
 //
 // Lancement : Battle.net.exe --exec="launch <code>" lance directement le jeu par Battle.net.
@@ -70,6 +72,15 @@ const CATALOG: { uid: string; code: string; name: string; free: boolean }[] = [
   { uid: 'osi', code: 'osi', name: 'Diablo II: Resurrected', free: false },
   { uid: 'w3', code: 'w3', name: 'Warcraft III: Reforged', free: false }
 ]
+
+/** Battle.net change parfois le nom d'un jeu : ceux qu'il a aussi portés. */
+const OTHER_NAMES: Record<string, string[]> = { prometheus: ['Overwatch'], s1: ['StarCraft Remastered'] } // pas-a-traduire
+
+/** Les noms de ce jeu chez Battle.net (uid). (Ils servent à reconnaître son bouton « Installer ».) */
+export function battleNetNames(uid: string): string[] {
+  const name = CATALOG.find((c) => c.uid === uid)?.name
+  return [...(name ? [name] : []), ...(OTHER_NAMES[uid] ?? [])]
+}
 
 /** Entrées de product.db qui ne sont pas des jeux. */
 const NOT_GAMES = new Set(['agent', 'battle.net', 'bna'])
@@ -147,7 +158,7 @@ function decode(buf: Buffer): Field[] {
       ;[length, pos] = readVarint(buf, pos)
       fields.push({ field, bytes: buf.subarray(pos, pos + length) })
       pos += length
-    } else if (wire === 1) pos += 8
+    } else if (wire === 1) pos += 8 // (un nombre à virgule : aucun ne nous sert)
     else if (wire === 5) pos += 4
     else throw new Error(`type protobuf inconnu (${wire})`)
   }
@@ -161,8 +172,46 @@ function text(fields: Field[], number: number): string {
 
 // ----------------------------------------------------------------------------
 
+/** Un nombre d'un champ, ou 0. */
+function number(fields: Field[], field: number): number {
+  return fields.find((f) => f.field === field)?.value ?? 0
+}
+
+/** Où en est l'installation (ou la mise à jour) d'un jeu Battle.net. */
+export interface BattleNetState {
+  /** Installé, ou déjà jouable (Battle.net laisse jouer avant la fin du téléchargement) */
+  ready: boolean
+  paused: boolean
+  /** Octets à télécharger, et ce qu'il en reste */
+  total: number
+  left: number
+}
+
+/** Le champ 4 d'un jeu (null : Battle.net ne l'a pas écrit). */
+function readState(install: Field[]): BattleNetState | null {
+  const bytes = install.find((f) => f.field === 4)?.bytes
+  if (!bytes) return null
+  const part = (field: number): Field[] => decode(decode(bytes).find((f) => f.field === field)?.bytes ?? Buffer.alloc(0))
+  const base = part(1)
+  const update = part(4)
+  return {
+    ready: number(base, 1) === 1 || number(base, 2) === 1,
+    paused: number(part(2), 3) === 1,
+    total: number(update, 4),
+    left: number(update, 5)
+  }
+}
+
+/** Une entrée de product.db. */
+interface BattleNetInstall {
+  uid: string
+  code: string
+  folder: string
+  state: BattleNetState | null
+}
+
 /** Les entrées de product.db (jeux installés + Battle.net lui-même), ou null si Battle.net n'est pas installé. */
-function readInstalls(): { uid: string; code: string; folder: string }[] | null {
+function readInstalls(): BattleNetInstall[] | null {
   const file = join(process.env['ProgramData'] ?? 'C:\\ProgramData', 'Battle.net', 'Agent', 'product.db')
   try {
     return decode(readFileSync(file))
@@ -173,12 +222,31 @@ function readInstalls(): { uid: string; code: string; folder: string }[] | null 
         return {
           uid: text(install, 1),
           code: text(install, 2).toLowerCase(),
-          folder: settings ? normalize(text(decode(settings), 1)) : ''
+          folder: settings ? normalize(text(decode(settings), 1)) : '',
+          state: readState(install)
         }
       })
   } catch {
     return null // Battle.net pas installé, ou fichier illisible
   }
+}
+
+/** Où en est chaque jeu Battle.net de ce PC (uid → état). */
+export function readBattleNetStates(): Map<string, BattleNetState> {
+  return new Map((readInstalls() ?? []).flatMap((i) => (i.state && !NOT_GAMES.has(i.uid) ? [[i.uid, i.state] as const] : [])))
+}
+
+/** Son installation est-elle en route ? (« Installer » vient d'être validé : installCard/.) */
+export function battleNetHasStarted(uid: string): boolean {
+  const state = readBattleNetStates().get(uid)
+  return !!state && (!state.ready || state.left > 0)
+}
+
+/** Le dossier où Battle.net propose d'installer (dans ses réglages, null s'il n'y est pas), et ceux de ses jeux installés. */
+export function readBattleNetFolders(): { own: string | null; games: string[] } {
+  const games = (readInstalls() ?? []).filter((i) => !NOT_GAMES.has(i.uid) && i.folder && existsSync(i.folder)).map((i) => i.folder)
+  const path = readConfig().Client?.Install?.DefaultInstallPath
+  return { own: typeof path === 'string' && /^[a-z]:/i.test(path) ? normalize(path) : null, games }
 }
 
 /** Battle.net.exe (dans le dossier de l'entrée "battle.net" de product.db), ou null. */
@@ -203,6 +271,7 @@ export function listBattleNetGames(): BattleNetGame[] {
   const games: BattleNetGame[] = []
   for (const install of installs) {
     if (NOT_GAMES.has(install.uid) || NOT_GAMES.has(install.code) || !install.folder || !existsSync(install.folder)) continue
+    if (install.state && !install.state.ready) continue // (en cours de téléchargement : son .exe est peut-être déjà là, pas le reste)
     const exePath = findMainExe(install.folder)
     if (!exePath) continue
     const launchCode = LAUNCH_CODES[install.code]
@@ -224,15 +293,18 @@ export function listBattleNetGames(): BattleNetGame[] {
   return games
 }
 
-/** uid des jeux déjà installés un jour sur ce PC (section "Games" de %APPDATA%\Battle.net\Battle.net.config). */
-function previouslyInstalled(): Set<string> {
+/** Les réglages de Battle.net (%APPDATA%\Battle.net\Battle.net.config) : seulement ce dont on a besoin, rien du compte. */
+function readConfig(): { Games?: Record<string, unknown>; Client?: { Install?: { DefaultInstallPath?: unknown } } } {
   try {
-    const file = join(process.env['APPDATA'] ?? '', 'Battle.net', 'Battle.net.config')
-    const config = JSON.parse(readFileSync(file, 'utf8')) as { Games?: Record<string, unknown> }
-    return new Set(Object.keys(config.Games ?? {}))
+    return JSON.parse(readFileSync(join(process.env['APPDATA'] ?? '', 'Battle.net', 'Battle.net.config'), 'utf8')) as ReturnType<typeof readConfig>
   } catch {
-    return new Set()
+    return {}
   }
+}
+
+/** uid des jeux déjà installés un jour sur ce PC. */
+function previouslyInstalled(): Set<string> {
+  return new Set(Object.keys(readConfig().Games ?? {}))
 }
 
 /**

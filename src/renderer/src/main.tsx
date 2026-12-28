@@ -5,7 +5,7 @@
 //  - le rideau des transitions (« #curtain », voir main/curtain.ts) ;
 //  - le masque posé sur la fenêtre du panneau des fenêtres (« #panel-mask », voir main/panelMask.ts) ;
 //  - la fenêtre cachée de la partie vocale (« #voice », voir main/social/voiceWindow.ts) : aucun affichage, juste le son ;
-//  - la notification de la partie vocale par-dessus le jeu (« #toast », voir main/social/partyToast.ts) ;
+//  - la notification par-dessus le jeu : partie vocale, jeu installé (« #toast », voir main/toastWindow.ts) ;
 //  - le clavier virtuel de la manette pour la fenêtre du panneau (« #panel-keyboard », voir main/panelKeyboard.ts).
 import { useLanguage } from './i18n/language' // (en premier : la langue et ses textes, avant tout affichage)
 import { StrictMode } from 'react'
@@ -16,7 +16,7 @@ import type { HubVariant } from './home/homeProps'
 import GameOverlay from './components/GameOverlay'
 import CurtainApp from './components/CurtainApp'
 import PanelMask from './components/PanelMask'
-import PartyToast from './components/PartyToast'
+import ToastWindow from './components/ToastWindow'
 import PanelKeyboard from './components/PanelKeyboard'
 import '@fontsource-variable/outfit' // police de l'interface, rangée dans l'appli (marche sans Internet)
 import './theme/theme' // pose tout de suite les couleurs de la dernière palette choisie
@@ -114,7 +114,7 @@ function Root({ style }: { style: 'classic' | HubVariant }) {
   if (isOverlay) return <GameOverlay />
   if (isCurtain) return <CurtainApp />
   if (isPanelMask) return <PanelMask />
-  if (isToast) return <PartyToast />
+  if (isToast) return <ToastWindow />
   if (isPanelKeyboard) return <PanelKeyboard />
   return style === 'classic' ? <App /> : <AppConsole variant={style} />
 }

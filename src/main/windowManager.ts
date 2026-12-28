@@ -169,6 +169,7 @@ const GWL_STYLE = -16 // index pour lire/écrire le "style" d'une fenêtre
 const GWL_EXSTYLE = -20 // index pour le "style étendu"
 const GW_OWNER = 4 // GetWindow : récupérer la fenêtre propriétaire
 const GW_HWNDPREV = 3 // GetWindow : la fenêtre juste AU-DESSUS dans la pile des fenêtres
+const DWMWA_NCRENDERING_ENABLED = 1 // DwmGetWindowAttribute : Windows dessine-t-il le contour de la fenêtre (donc son ombre) ?
 const DWMWA_TRANSITIONS_FORCEDISABLED = 3 // DwmSetWindowAttribute : pas d'animation d'apparition / de disparition
 const DWMWA_CLOAKED = 14 // DwmGetWindowAttribute : la fenêtre est-elle « masquée » par Windows ?
 const DWMWA_WINDOW_CORNER_PREFERENCE = 33 // Windows 11 : coins arrondis ou non
@@ -433,7 +434,7 @@ function getExStyle(hwnd: Hwnd): number {
   return Number(GetWindowLongPtrW(hwnd, GWL_EXSTYLE)) >>> 0
 }
 
-function getWindowTitle(hwnd: Hwnd): string {
+export function getWindowTitle(hwnd: Hwnd): string {
   const buffer = Buffer.alloc(512) // 256 caractères UTF-16
   const length = GetWindowTextW(hwnd, buffer, 256)
   return buffer.toString('utf16le', 0, length * 2)
@@ -487,15 +488,24 @@ const TITLE_BAR_HITS = new Set([
  * le haut, au niveau de sa croix puis au milieu. Marche aussi pour les fenêtres qui dessinent elles-mêmes leur
  * barre (Steam, Epic, le Bloc-notes de Windows 11…), tant qu'elles répondent « barre » ou « croix » à cet endroit.
  * `max` : on ne cherche pas plus bas (une fenêtre qui répondrait « barre » partout).
+ * null : son programme est trop occupé pour répondre (un magasin qui démarre…), à redemander plus tard. Surtout pas « pas de
+ * barre » : le panneau le retenait, et la barre de titre restait visible pour de bon.
  */
-export function getTitleBarHeight(hwnd: Hwnd, max: number): number {
+export function getTitleBarHeight(hwnd: Hwnd, max: number): number | null {
+  if (isSlowToAnswer(hwnd)) return null
   const visible = getVisibleWindowRect(hwnd)
+  let busy = false
   const scan = (x: number): number => {
     let last = -1
     for (let y = visible.top; y < visible.top + max; y++) {
       const out = [0n]
       const lParam = ((y & 0xffff) << 16) | (x & 0xffff)
-      if (!SendMessageTimeoutW(hwnd, WM_NCHITTEST, 0, lParam, SMTO_ABORTIFHUNG, 50, out)) return 0
+      const from = performance.now()
+      if (!SendMessageTimeoutW(hwnd, WM_NCHITTEST, 0, lParam, SMTO_ABORTIFHUNG, ANSWER_WAIT_MS, out)) {
+        // (Refusé tout de suite : programme lancé en administrateur, Windows interdit de l'interroger. Il ne dira jamais rien.)
+        busy = performance.now() - from > ANSWER_WAIT_MS / 2
+        return 0
+      }
       const hit = Number(BigInt.asIntN(32, BigInt(out[0])))
       if (TITLE_BAR_HITS.has(hit)) last = y
       else if (last >= 0 || y > visible.top + 8) break // (fin de la barre, ou pas de barre du tout)
@@ -503,7 +513,9 @@ export function getTitleBarHeight(hwnd: Hwnd, max: number): number {
     return last < 0 ? 0 : last - visible.top + 1
   }
   // (La croix est en haut à droite : sa colonne dit le mieux où finit la barre)
-  return scan(visible.right - 20) || scan(Math.round((visible.left + visible.right) / 2))
+  const height = scan(visible.right - 20) || (busy ? 0 : scan(Math.round((visible.left + visible.right) / 2)))
+  if (busy) slowWindows.set(BigInt(hwnd), Date.now() + SLOW_MEMORY_MS)
+  return busy ? null : height
 }
 
 // ---------- Fenêtres qui ne répondent pas : ne jamais les attendre ----------
@@ -694,6 +706,11 @@ export function listDialogWindows(): WindowInfo[] {
   return dialogs
 }
 
+/** Cette fenêtre est-elle une boîte de message standard de Windows (« Erreur : fichier manquant », « Oui / Non »…) ? */
+export function isMessageBox(hwnd: Hwnd): boolean {
+  return getWindowClass(hwnd) === '#32770'
+}
+
 /** Rectangle complet du moniteur sur lequel se trouve (majoritairement) la fenêtre. */
 export function getMonitorRectForWindow(hwnd: Hwnd): Rect | null {
   const monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST)
@@ -751,6 +768,28 @@ export function isWindowHung(hwnd: Hwnd): boolean {
   return Boolean(IsHungAppWindow(hwnd))
 }
 
+/**
+ * Ceux de ces programmes qui sont FIGÉS, sans rien à l'écran : Windows n'a plus de réponse de leurs fenêtres (toutes cachées) depuis
+ * 5 s. Rangé près de l'horloge, un programme répond toujours. Aucun si l'un d'eux répond, ou se voit : ils ne sont pas figés, ils
+ * travaillent. (On ne regarde que le fil qui a le plus de fenêtres : c'est le programme lui-même, les autres s'occupent du son…
+ * Rien ne leur est demandé : ça ne bloque jamais.)
+ */
+export function frozenOutOfSight(pids: ReadonlySet<number>): number[] {
+  const threads = new Map<number, { pid: number; windows: number; hung: boolean }>()
+  for (const hwnd of pids.size > 0 ? listAllWindowHandles() : []) {
+    const owner = [0]
+    const id = GetWindowThreadProcessId(hwnd, owner)
+    const pid = owner[0]
+    if (!pids.has(pid)) continue
+    if (IsWindowVisible(hwnd)) return []
+    const thread = threads.get(id) ?? { pid, windows: 0, hung: true }
+    threads.set(id, { pid, windows: thread.windows + 1, hung: thread.hung && Boolean(IsHungAppWindow(hwnd)) })
+  }
+  const programs = new Map<number, { windows: number; hung: boolean }>()
+  for (const { pid, windows, hung } of threads.values()) if (windows > (programs.get(pid)?.windows ?? 0)) programs.set(pid, { windows, hung })
+  return [...programs.values()].every((program) => program.hung) ? [...programs.keys()] : []
+}
+
 /** La fenêtre est-elle affichée ? (pas « devant » : simplement pas cachée par son programme) */
 export function isWindowVisible(hwnd: Hwnd): boolean {
   return Boolean(IsWindowVisible(hwnd))
@@ -777,16 +816,20 @@ export function getProcessWriteBytes(pid: number): number | null {
   }
 }
 
-/** Le pid d'un programme en cours d'exécution d'après le nom de son .exe (ex. « steam.exe »), ou null. */
-export function findProcessByName(exeName: string): number | null {
-  const wanted = exeName.toLowerCase()
-  for (const p of snapshotProcesses().values()) if (p.exeName.toLowerCase() === wanted) return p.pid
-  return null
-}
-
 /** La fenêtre existe-t-elle ET est-elle affichée ? (Certains launchers cachent une fenêtre au lieu de la fermer.) */
 export function isWindowShown(hwnd: Hwnd): boolean {
   return Boolean(IsWindow(hwnd)) && Boolean(IsWindowVisible(hwnd))
+}
+
+/**
+ * Windows dessine-t-il une OMBRE sous cette fenêtre ? Oui pour une fenêtre normale (même quand elle dessine elle-même sa
+ * barre de titre, comme Steam) ; non pour une fenêtre nue, ou si le joueur a coupé les ombres dans Windows.
+ */
+export function hasWindowShadow(hwnd: Hwnd): boolean {
+  const framed = [0]
+  if (DwmGetWindowAttribute(hwnd, DWMWA_NCRENDERING_ENABLED, framed, 4) !== 0 || !framed[0]) return false
+  const enabled = Buffer.alloc(4)
+  return !SystemParametersInfoW(SPI_GETDROPSHADOW, 0, enabled, 0) || enabled.readInt32LE(0) !== 0
 }
 
 /** La fenêtre actuellement au premier plan (celle qui a le focus), ou null. */
@@ -886,9 +929,16 @@ export function windowShape(hwnd: Hwnd): string {
 /**
  * Coupe l'animation que Windows joue quand une fenêtre apparaît ou disparaît (elle grandit / rétrécit en fondu).
  * Pour le menu en jeu : cette animation jouait sur la photo du jeu, qui semblait « zoomer » par-dessus le vrai jeu.
+ * Marche aussi sur la fenêtre d'un AUTRE programme (celle du panneau, launcherEmbed.ts) : il faut alors la lui rendre
+ * ensuite (restoreWindowAnimations).
  */
 export function disableWindowAnimations(hwnd: Hwnd): void {
   DwmSetWindowAttribute(hwnd, DWMWA_TRANSITIONS_FORCEDISABLED, [1], 4)
+}
+
+/** L'inverse de disableWindowAnimations : la fenêtre retrouve l'animation normale de Windows. */
+export function restoreWindowAnimations(hwnd: Hwnd): void {
+  if (IsWindow(hwnd)) DwmSetWindowAttribute(hwnd, DWMWA_TRANSITIONS_FORCEDISABLED, [0], 4)
 }
 
 /**
@@ -1055,6 +1105,16 @@ export function placeBehind(hwnd: Hwnd, reference: Hwnd): boolean {
 }
 
 /**
+ * Le joueur est parti dans un AUTRE programme : range cette fenêtre derrière la sienne, sans « toujours au-dessus ».
+ * placeBehind seul ne suffit pas quand la sienne est elle-même « toujours au-dessus » (l'écran d'Alt+Tab, le menu Démarrer,
+ * la barre des tâches) : Windows laisse alors la nôtre à cet étage, et elle cachait ensuite le programme choisi.
+ */
+export function stepBehind(hwnd: Hwnd, reference: Hwnd): void {
+  if (isTopmost(reference)) setTopmost(hwnd, false) // (en haut des fenêtres normales : déjà derrière la sienne)
+  else placeBehind(hwnd, reference)
+}
+
+/**
  * Range une de NOS fenêtres juste AU-DESSUS d'une autre (ex. le masque du panneau sur la fenêtre de Steam),
  * sans toucher à l'autre : ni « toujours au-dessus » de tout, ni en dessous. Si l'autre passe derrière un
  * programme, notre fenêtre suivra au prochain appel. Rien n'est fait si elle y est déjà.
@@ -1211,6 +1271,17 @@ export function moveWindowOnTop(hwnd: Hwnd, left: number, top: number): void {
   SetWindowPos(hwnd, null /* HWND_TOP */, left, top, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE)
 }
 
+/**
+ * Pareil, mais JUSTE DERRIÈRE une de nos fenêtres (le hub ou l'écran de chargement) : pour une fenêtre qui se prépare
+ * sans être vue. « Au-dessus des autres » ne suffit pas : si un autre programme a la main, Windows la laisse derrière
+ * lui. Cachée par une fenêtre agrandie (un navigateur…), elle s'endort (voir keepAwakeBehind) : sa photo était vide.
+ */
+export function moveWindowBehind(hwnd: Hwnd, left: number, top: number, ours: Hwnd): void {
+  SetWindowPos(hwnd, ours, left, top, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE)
+  // (Derrière une fenêtre « toujours au-dessus », elle le devient aussi : on le lui retire, elle reste juste derrière)
+  setTopmost(hwnd, false)
+}
+
 /** La fenêtre est-elle agrandie (maximisée) ? */
 export function isMaximized(hwnd: Hwnd): boolean {
   return Boolean(IsZoomed(hwnd))
@@ -1266,6 +1337,12 @@ export function setWindowInvisible(hwnd: Hwnd): { clickThrough: (on: boolean) =>
       SetWindowLongPtrW(hwnd, GWL_EXSTYLE, exStyle)
     }
   }
+}
+
+/** Cette fenêtre est-elle toujours invisible, comme setWindowInvisible l'a mise ? */
+export function isWindowInvisible(hwnd: Hwnd): boolean {
+  const alpha = [255]
+  return (getExStyle(hwnd) & WS_EX_LAYERED) !== 0 && Boolean(GetLayeredWindowAttributes(hwnd, [0], alpha, [0])) && alpha[0] <= 1
 }
 
 /**
@@ -2145,6 +2222,132 @@ export function hwndFromBuffer(buffer: Buffer): Hwnd {
 }
 
 // ----------------------------------------------------------------------------
+//  11 bis. La fenêtre « Choisir un dossier » de Windows (voir folderWindow.ts)
+// ----------------------------------------------------------------------------
+//
+//  Beaucoup de programmes l'ouvrent pour demander où installer un jeu : c'est toujours la même, celle de Windows. On y
+//  écrit le dossier, puis on appuie sur son bouton « Sélectionner un dossier ». Ses éléments se reconnaissent à leur
+//  numéro, le même dans toutes les langues.
+
+const GetDlgCtrlID = user32.func('int __stdcall GetDlgCtrlID(void *hwnd)')
+/** (Même fonction que plus haut, pour envoyer un texte. Dans un autre fil : le programme peut mettre du temps à répondre.) */
+const SendTextTimeoutW = user32.func(
+  'intptr_t __stdcall SendMessageTimeoutW(void *hwnd, uint32 msg, uintptr_t wParam, str16 lParam, uint32 flags, uint32 timeout, _Out_ uintptr_t *result)'
+)
+const WM_SETTEXT = 0x000c
+const FOLDER_FIELD_ID = 1152 // la zone « Dossier : »
+const OK_BUTTON_ID = 1
+const CANCEL_BUTTON_ID = 2
+const TEXT_TIMEOUT_MS = 1_500
+
+/** La zone de texte et les deux boutons d'une fenêtre « Choisir un dossier », ou null si ce n'en est pas une. */
+function folderWindowParts(hwnd: Hwnd): { field: Hwnd; ok: Hwnd; cancel: Hwnd } | null {
+  if (getWindowClass(hwnd) !== '#32770') return null
+  const parts = new Map<number, Hwnd>()
+  EnumChildWindows(
+    hwnd,
+    (child: Hwnd) => {
+      const id = GetDlgCtrlID(child) as number
+      const kind = id === FOLDER_FIELD_ID ? 'edit' : id === OK_BUTTON_ID || id === CANCEL_BUTTON_ID ? 'button' : ''
+      if (kind && !parts.has(id) && getWindowClass(child).toLowerCase() === kind) parts.set(id, child)
+      return true
+    },
+    0
+  )
+  const field = parts.get(FOLDER_FIELD_ID)
+  const ok = parts.get(OK_BUTTON_ID)
+  const cancel = parts.get(CANCEL_BUTTON_ID)
+  return field && ok && cancel ? { field, ok, cancel } : null
+}
+
+/** Cette fenêtre est-elle celle de Windows pour choisir un dossier ? */
+export function isFolderWindow(hwnd: Hwnd): boolean {
+  return folderWindowParts(hwnd) !== null
+}
+
+const FindWindowExW = user32.func('void * __stdcall FindWindowExW(void *parent, void *after, str16 className, str16 title)')
+
+/**
+ * Les fenêtres « Choisir un dossier » ouvertes par ces programmes. `soon` : aussi celles que Windows prépare encore, cachées (il
+ * lui faut souvent une demi-seconde) : on peut les prendre avant que le joueur les voie.
+ * Presque gratuit (0,03 ms) : Windows ne donne que les boîtes de dialogue, il y en a deux ou trois sur tout le PC.
+ */
+export function listFolderWindows(belongs: (pid: number) => boolean, soon = false): Hwnd[] {
+  const found: Hwnd[] = []
+  let hwnd: Hwnd | null = null
+  // (500 : jamais sans fin, si des fenêtres changent de place pendant qu'on les lit)
+  for (let i = 0; i < 500 && (hwnd = FindWindowExW(null, hwnd, '#32770', null)); i++) {
+    if ((soon || IsWindowVisible(hwnd)) && belongs(getWindowPid(hwnd)) && isFolderWindow(hwnd)) found.push(hwnd)
+  }
+  return found
+}
+
+/** Écrit ce dossier dans la fenêtre, puis valide. Faux : elle ne répond pas, ou n'est plus là. */
+export async function answerFolderWindow(hwnd: Hwnd, folder: string): Promise<boolean> {
+  const parts = folderWindowParts(hwnd)
+  if (!parts) return false
+  const done = await new Promise<boolean>((resolve) =>
+    SendTextTimeoutW.async(parts.field, WM_SETTEXT, 0, folder, SMTO_ABORTIFHUNG, TEXT_TIMEOUT_MS, [0], (error: unknown, result: unknown) =>
+      resolve(!error && Number(result) !== 0)
+    )
+  )
+  return done && Boolean(PostMessageW(parts.ok, BM_CLICK, 0, 0))
+}
+
+/** Appuie sur son bouton « Annuler ». */
+export function cancelFolderWindow(hwnd: Hwnd): boolean {
+  const parts = folderWindowParts(hwnd)
+  return !!parts && Boolean(PostMessageW(parts.cancel, BM_CLICK, 0, 0))
+}
+
+// ----------------------------------------------------------------------------
+//  11 ter. Les disques du PC (voir installCard/places.ts)
+// ----------------------------------------------------------------------------
+
+const GetLogicalDrives = kernel32.func('uint32 __stdcall GetLogicalDrives()')
+const GetDriveTypeW = kernel32.func('uint32 __stdcall GetDriveTypeW(str16 root)')
+const GetVolumeInformationW = kernel32.func(
+  'bool __stdcall GetVolumeInformationW(str16 root, _Out_ uint8_t *name, uint32 nameSize, void *serial, void *maxLength, void *flags, void *system, uint32 systemSize)'
+)
+const DRIVE_REMOVABLE = 2
+const DRIVE_FIXED = 3
+const DRIVE_REMOTE = 4
+
+/** Les disques du PC (« C: », « D: »…). `fixed` : disque du PC, pas une clé USB ni un dossier du réseau. */
+export function listDrives(): { letter: string; fixed: boolean }[] {
+  const mask = GetLogicalDrives() as number
+  const drives: { letter: string; fixed: boolean }[] = []
+  for (let i = 0; i < 26; i++) {
+    if (!(mask & (1 << i))) continue
+    const letter = `${String.fromCharCode(65 + i)}:`
+    const type = GetDriveTypeW(`${letter}\\`) as number
+    if (type === DRIVE_FIXED || type === DRIVE_REMOVABLE || type === DRIVE_REMOTE) drives.push({ letter, fixed: type === DRIVE_FIXED })
+  }
+  return drives
+}
+
+const GetFileAttributesW = kernel32.func('uint32 __stdcall GetFileAttributesW(str16 path)')
+const FILE_ATTRIBUTE_HIDDEN = 0x2
+const FILE_ATTRIBUTE_SYSTEM = 0x4
+const INVALID_FILE_ATTRIBUTES = 0xffffffff
+
+/** Fichier ou dossier caché, ou réservé à Windows (la corbeille…) ? */
+export function isHiddenPath(path: string): boolean {
+  const attributes = GetFileAttributesW(path) as number
+  return attributes === INVALID_FILE_ATTRIBUTES || (attributes & (FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM)) !== 0
+}
+
+/** Le nom que le joueur a donné à ce disque, ou null. (Dans un autre fil : un disque endormi met des secondes à répondre.) */
+export function getDriveName(letter: string): Promise<string | null> {
+  return new Promise((resolve) => {
+    const name = Buffer.alloc(522)
+    GetVolumeInformationW.async(`${letter}\\`, name, 261, null, null, null, null, 0, (error: unknown, ok: boolean) => {
+      resolve((!error && ok && name.toString('utf16le').split('\0')[0].trim()) || null)
+    })
+  })
+}
+
+// ----------------------------------------------------------------------------
 //  12. Curseur de la souris façon console (voir padCursor.ts)
 // ----------------------------------------------------------------------------
 //
@@ -2172,6 +2375,7 @@ const SystemParametersInfoW = user32.func('bool __stdcall SystemParametersInfoW(
 void ICONINFO // (utilisé par son nom dans la signature de CreateIconIndirect)
 
 const SPI_SETCURSORS = 0x0057
+const SPI_GETDROPSHADOW = 0x1024 // réglage de Windows « Afficher une ombre sous les fenêtres » (hasWindowShadow)
 /** Les curseurs de Windows qu'on remplace : flèche, main (lien / bouton), barre de texte */
 export const SYSTEM_CURSOR = { arrow: 32512, hand: 32649, text: 32513 } as const
 
@@ -2438,6 +2642,63 @@ export function restoreFramedWindow(hwnd: Hwnd, style: number): void {
   SetWindowPos(hwnd, null, 0, 0, 0, 0, SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOACTIVATE)
 }
 
+// ---------- Fenêtres « endormies » derrière le hub ou l'écran de chargement (voir hub.ts, keepBehindHubAwake) ----------
+//
+//  Steam, Epic… sont faits avec Chromium (le moteur de Chrome). Pour économiser la carte graphique, une fenêtre de
+//  Chromium ENTIÈREMENT cachée par une fenêtre pleine arrête de se dessiner : elle « s'endort ». Une fenêtre qui se
+//  prépare derrière le hub n'avait donc encore rien dessiné au moment de la montrer : cadre vide, puis fenêtre toute
+//  noire un quart de seconde.
+//  Mais Chromium ne compte pas comme « fenêtre pleine » celle qui a une forme compliquée (découpée). On donne donc au
+//  hub une forme qui ne coupe RIEN : un rectangle bien plus grand que lui, plus un point très loin, hors de la
+//  fenêtre. À l'écran, rien ne change (vérifié image par image) ; et les fenêtres derrière lui se dessinent.
+//  Elles s'endorment et se réveillent en moins d'un dixième de seconde (mesuré), et le programme le sait : il croit alors que
+//  sa fenêtre se voit, ou non (voir wakeHidden, launcherEmbed.ts : Steam en dépend).
+
+const CreateRectRgn = gdi32.func('void * __stdcall CreateRectRgn(int left, int top, int right, int bottom)')
+const CombineRgn = gdi32.func('int __stdcall CombineRgn(void *into, void *a, void *b, int mode)')
+const SetWindowRgn = user32.func('int __stdcall SetWindowRgn(void *hwnd, void *region, bool redraw)')
+const GetWindowRgnBox = user32.func('int __stdcall GetWindowRgnBox(void *hwnd, _Out_ RECT *box)')
+const RGN_OR = 2 // CombineRgn : les deux formes ensemble
+const COMPLEXREGION = 3 // GetWindowRgnBox : forme faite de plusieurs rectangles
+/** Plus grand que n'importe quel écran (le hub peut changer de taille sans être coupé) */
+const HUGE = 30_000
+
+/**
+ * Une de NOS fenêtres, sans bords : les fenêtres cachées derrière elle continuent-elles de se dessiner (`on`) ?
+ * Ne change rien à ce qu'on voit d'elle. ⚠️ Jamais sur une fenêtre avec une barre de titre : Windows la dessinerait
+ * à l'ancienne, coins carrés.
+ */
+export function keepAwakeBehind(hwnd: Hwnd, on: boolean): void {
+  const already = GetWindowRgnBox(hwnd, {}) === COMPLEXREGION
+  if (already === on) return
+  if (!on) {
+    SetWindowRgn(hwnd, null, false)
+    return
+  }
+  const shape = CreateRectRgn(0, 0, HUGE, HUGE)
+  const farPoint = CreateRectRgn(HUGE + 100, HUGE + 100, HUGE + 101, HUGE + 101)
+  CombineRgn(shape, shape, farPoint, RGN_OR)
+  DeleteObject(farPoint)
+  // (Acceptée, la forme appartient à Windows, qui la supprimera lui-même)
+  if (!SetWindowRgn(hwnd, shape, false)) DeleteObject(shape)
+}
+
+/**
+ * Pareil pour une de NOS fenêtres AVEC une barre de titre (le hub en fenêtre), à qui une forme ferait perdre ses coins ronds :
+ * elle devient transparente à 1/255. Ça ne se voit pas, et Chromium ne la compte plus comme une fenêtre pleine.
+ */
+export function keepAwakeBehindFramed(hwnd: Hwnd, on: boolean): void {
+  const exStyle = getExStyle(hwnd)
+  const layered = (exStyle & WS_EX_LAYERED) !== 0
+  if (on) {
+    if (!layered) SetWindowLongPtrW(hwnd, GWL_EXSTYLE, exStyle | WS_EX_LAYERED)
+    SetLayeredWindowAttributes(hwnd, 0, 254, LWA_ALPHA)
+  } else if (layered) {
+    SetLayeredWindowAttributes(hwnd, 0, 255, LWA_ALPHA)
+    SetWindowLongPtrW(hwnd, GWL_EXSTYLE, exStyle & ~WS_EX_LAYERED)
+  }
+}
+
 // ----------------------------------------------------------------------------
 //  Touches multimédia (menu « Musique et vocal », main/mediaApps.ts)
 // ----------------------------------------------------------------------------
@@ -2453,6 +2714,15 @@ export function sendMediaKey(key: MediaKey): void {
   const vk = MEDIA_KEYS[key]
   keybd_event(vk, 0, KEYEVENTF_EXTENDEDKEY, 0)
   keybd_event(vk, 0, KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP, 0)
+}
+
+/**
+ * Cette fenêtre est-elle une boîte ouverte par une autre, à l'écran elle aussi (son « propriétaire ») ? Un propriétaire caché ne compte
+ * pas : des programmes en donnent un à leur fenêtre principale, pour lui retirer son bouton de la barre des tâches.
+ */
+export function hasOwner(hwnd: Hwnd): boolean {
+  const owner = GetWindow(hwnd, GW_OWNER)
+  return owner !== null && Boolean(IsWindowVisible(owner))
 }
 
 /**

@@ -16,13 +16,17 @@
 //  - la bande du haut ARRÊTE les clics : on ne peut plus attraper la barre ni cliquer sur sa croix sans la voir ;
 //  - n'apparaît pas sur les photos de l'écran (setContentProtection) : la croix de la manette (snapTargets.ts)
 //    et le bouton « Annuler » d'Epic (epicCancelButton.ts) regardent la VRAIE fenêtre ;
-//  - suit la fenêtre dans la pile des fenêtres (wm.placeJustAbove) : jamais par-dessus un autre programme.
+//  - suit la fenêtre dans la pile des fenêtres (wm.placeJustAbove) : jamais par-dessus un autre programme ;
+//  - est déjà affiché, vide, dès que le panneau s'ouvre (preparePanelMask) : Chromium fait « grandir » toute fenêtre
+//    sans bords au moment où elle s'affiche (de 95 % à 100 %, en fondu). La bande du haut arrivait décalée de quelques
+//    pixels, puis glissait à sa place : on voyait le titre en double, qui bougeait.
 // L'interface du masque est components/PanelMask.tsx (même interface que le hub, adresse « #panel-mask »).
 
 import { app, BrowserWindow, screen } from 'electron'
 import { join } from 'path'
 import { IPC } from '@shared/ipc'
-import type { PanelMaskState } from '@shared/types'
+import type { PanelFrame, PanelMaskState } from '@shared/types'
+import { newPaintRequest, onPainted } from './paintAck'
 import * as wm from './windowManager'
 
 // Tailles en pixels « à 100 % » (agrandies selon l'échelle de Windows)
@@ -36,11 +40,21 @@ const INSET = 2
 const RADIUS = 14
 /** Une « barre de titre » plus haute que ça n'en est pas une (une fenêtre qui répondrait « barre » partout) */
 const MAX_TITLE_BAR = 80
-/** Durée du fondu de sortie (ms), comme dans PanelMask.tsx */
+/** Durée du fondu de sortie (ms), comme dans styles.css (.panel-mask) */
 const FADE_MS = 220
-/** Durées (ms) des fondus de PanelMask.tsx, avec un peu de marge : apparition du masque, milieu qui s'efface */
-const APPEAR_MS = 220
-const UNCOVER_MS = 320
+/** Temps laissé au masque pour être à l'écran, ses fondus finis, au plus (ms) : un magasin qui démarre occupe tout le PC */
+const PAINT_MAX_MS = 1_500
+/** Durée de l'animation de Chromium quand la fenêtre du masque s'affiche, avec un peu de marge (ms) : jouée à vide */
+const SHOW_ANIMATION_MS = 280
+/**
+ * Rien à montrer : la fenêtre du masque est affichée, mais réduite à deux points transparents. DEUX, pas un seul : Chromium
+ * croit pleine une fenêtre d'un seul morceau, et la fenêtre de Steam rangée dessous « s'endormait » (elle ne se dessinait plus,
+ * et la carte « Installer » ne pouvait plus la lire ; voir wm.keepAwakeBehind)
+ */
+const EMPTY = [
+  { x: 0, y: 0, width: 1, height: 1 },
+  { x: 2, y: 2, width: 1, height: 1 }
+]
 
 /** Ce qu'il faut savoir de la fenêtre habillée */
 export interface MaskTarget {
@@ -56,12 +70,17 @@ export interface MaskTarget {
 let win: BrowserWindow | null = null
 let loaded = false
 let pending: PanelMaskState | null = null
+/** On attend que le masque confirme qu'il est à l'écran : le numéro à renvoyer (gardé dans les états qui suivent) */
+let paintId: number | undefined
 let hideTimer: NodeJS.Timeout | null = null
+/** Un panneau est ouvert : la fenêtre du masque reste affichée, même vide (depuis `shownAt`) */
+let needed = false
+let shownAt = 0
 /** La fenêtre habillée, et où était tout à la dernière mise à jour (pour ne rien refaire si rien n'a bougé) */
 let current: { hwnd: bigint; visible: wm.Rect; bar: number; bounds: wm.Rect; key: string; cover: boolean; area: wm.Rect | null } | null = null
 /**
  * Milieu du masque PLEIN (de la couleur du cadre vide du panneau) : la fenêtre du dessous est cachée. Sert à la
- * faire apparaître et disparaître en fondu (voir revealWindow et recover dans launcherEmbed.ts), au lieu d'un
+ * faire apparaître en fondu quand on n'a pas de photo d'elle (voir revealWindow dans launcherEmbed.ts), au lieu d'un
  * coup : une fenêtre d'un autre programme ne sait pas faire de fondu, le masque le fait pour elle.
  */
 let cover = false
@@ -115,6 +134,31 @@ function getWindow(): BrowserWindow {
 }
 
 /**
+ * Le panneau s'ouvre : la fenêtre du masque s'affiche, vide, et on attend qu'elle soit prête (déjà prête : tout de
+ * suite ; `maxMs` au plus pour la charger). Sans ça, la PREMIÈRE fenêtre montrée depuis le démarrage de l'appli arrivait
+ * avant lui : on voyait sa vraie barre de titre. À la fermeture du panneau : restPanelMask.
+ */
+export async function preparePanelMask(maxMs = 1_500): Promise<void> {
+  needed = true
+  const until = Date.now() + maxMs
+  const w = getWindow()
+  if (!w.isVisible()) {
+    w.setShape(EMPTY)
+    w.showInactive()
+    shownAt = Date.now()
+  }
+  while (!loaded && Date.now() < until) await wait(30)
+  const animated = shownAt + SHOW_ANIMATION_MS - Date.now()
+  if (animated > 0) await wait(animated)
+}
+
+/** Le panneau est fermé : la fenêtre du masque se cache (une fois effacée, voir hidePanelMask). */
+export function restPanelMask(): void {
+  needed = false
+  if (!hideTimer && !current && win && !win.isDestroyed()) win.hide()
+}
+
+/**
  * Robot testeur seulement (testBridge.ts) : le masque apparaît sur les photos de l'écran, le temps d'une photo. Sans
  * ça, elles montrent ce qu'il cache (la bibliothèque d'Epic derrière « Installer ») : pas ce que voit le joueur.
  */
@@ -123,12 +167,32 @@ export function showMaskOnPhotos(on: boolean): void {
 }
 
 function send(state: PanelMaskState): void {
-  pending = state
-  if (win && !win.isDestroyed() && loaded) win.webContents.send(IPC.panelMaskState, state)
+  pending = { ...state, paintId }
+  if (win && !win.isDestroyed() && loaded) win.webContents.send(IPC.panelMaskState, pending)
 }
 
-/** L'icône du programme, lue en arrière-plan (la première fois, le masque s'affiche sans, puis avec). */
-function iconOf(exePath: string | null): string | null {
+/**
+ * Change le masque, et attend que ce soit VRAIMENT à l'écran, fondus finis (« c'est dessiné », paintAck.ts). Un temps fixe ne
+ * suffisait pas : PC très occupé (un magasin qui démarre), le masque arrivait après la fenêtre, et on voyait sa barre de titre.
+ */
+async function untilPainted(change: () => void): Promise<void> {
+  const request = newPaintRequest(PAINT_MAX_MS)
+  paintId = request.id
+  change()
+  await request.done
+}
+
+/** Le masque s'en va, ou n'a pas pu être posé : on n'attend plus rien de lui. */
+function stopWaiting(): void {
+  if (paintId !== undefined) onPainted(paintId)
+  paintId = undefined
+}
+
+/**
+ * L'icône du programme, lue en arrière-plan (la première fois, le masque s'affiche sans, puis avec). Le panneau dessous
+ * montre la même (LauncherPanelState.icon).
+ */
+export function maskIcon(exePath: string | null): string | null {
   if (!exePath) return null
   if (icons.has(exePath)) return icons.get(exePath) ?? null
   icons.set(exePath, null)
@@ -143,18 +207,37 @@ function iconOf(exePath: string | null): string | null {
 }
 
 /**
- * Place à laisser au-dessus de la fenêtre (pixels réels) pour la bande du masque : le panneau la réserve
- * (LauncherPanelState.frameTop). Mesure la barre de titre si besoin.
+ * Le cadre que le masque dessine autour de cette fenêtre (pixels réels, depuis les bords de la fenêtre) : le panneau
+ * dessine LE MÊME dessous (LauncherPanel.tsx). Quand le masque se pose ou s'en va, rien ne bouge d'un pixel.
+ * (Windows donne à certaines fenêtres des bords invisibles : le cadre part de leurs bords VISIBLES.)
  */
-export function maskFrameTop(hwnd: wm.Hwnd): number {
+export function maskFrame(hwnd: wm.Hwnd): PanelFrame {
   const { visible, bar, scale } = measure(hwnd)
   const rect = wm.getWindowScreenRect(hwnd)
-  return Math.round(headerAbove(bar, scale) * scale) + (visible.top - rect.top)
+  const bounds = outerBounds(visible, bar, scale)
+  return {
+    left: Math.max(0, rect.left - bounds.left),
+    top: Math.max(0, rect.top - bounds.top),
+    right: Math.max(0, bounds.right - rect.right),
+    bottom: Math.max(0, bounds.bottom - rect.bottom),
+    header: Math.round(headerHeight(bar, scale) * scale)
+  }
 }
 
-/** Hauteur de la barre de titre de la fenêtre (pixels réels), que la bande du masque cache */
-export function maskTitleBar(hwnd: wm.Hwnd): number {
-  return measure(hwnd).bar
+/** La fenêtre du masque (pixels réels de l'écran) : la fenêtre + le cadre autour + la bande au-dessus */
+function outerBounds(visible: wm.Rect, bar: number, scale: number): wm.Rect {
+  const bezel = Math.round(BEZEL * scale)
+  return {
+    left: visible.left - bezel,
+    top: visible.top - Math.round(headerAbove(bar, scale) * scale),
+    right: visible.right + bezel,
+    bottom: visible.bottom + bezel
+  }
+}
+
+/** Hauteur de la bande du haut (pixels « à 100 % ») : elle va jusqu'au bas de la barre de titre de la fenêtre */
+function headerHeight(bar: number, scale: number): number {
+  return Math.round(headerAbove(bar, scale) + bar / scale)
 }
 
 /**
@@ -176,17 +259,24 @@ function headerAbove(bar: number, scale: number): number {
   return Math.max(BEZEL, HEADER - bar / scale)
 }
 
-/** Bords visibles, hauteur de la barre de titre (mesurée une fois par fenêtre et par taille), échelle */
-function measure(hwnd: wm.Hwnd): { visible: wm.Rect; bar: number; scale: number } {
+/** Bords visibles, hauteur de la barre de titre (mesurée une fois par fenêtre et par taille ; `known` : elle l'est), échelle */
+function measure(hwnd: wm.Hwnd): { visible: wm.Rect; bar: number; scale: number; known: boolean } {
   const visible = wm.getVisibleWindowRect(hwnd)
   const scale = screen.getDisplayNearestPoint(screen.screenToDipPoint({ x: visible.left, y: visible.top })).scaleFactor || 1
   const width = visible.right - visible.left
   const height = visible.bottom - visible.top
-  const c = barCache
-  if (c && c.hwnd === BigInt(hwnd) && c.width === width && c.height === height) return { visible, bar: c.bar, scale }
+  const c = barCache && barCache.hwnd === BigInt(hwnd) ? barCache : null
+  if (c && c.width === width && c.height === height) return { visible, bar: c.bar, scale, known: true }
   const bar = wm.getTitleBarHeight(hwnd, Math.round(MAX_TITLE_BAR * scale))
+  // (Pas de réponse : on ne retient rien, ce sera redemandé. En attendant, celle qu'elle avait avant de changer de taille)
+  if (bar === null) return { visible, bar: c?.bar ?? 0, scale, known: false }
   barCache = { hwnd: BigInt(hwnd), width, height, bar }
-  return { visible, bar, scale }
+  return { visible, bar, scale, known: true }
+}
+
+/** Sait-on où finit la barre de titre de cette fenêtre ? Non tant que son programme est trop occupé pour le dire. */
+export function isMeasured(hwnd: wm.Hwnd): boolean {
+  return measure(hwnd).known
 }
 
 /**
@@ -203,15 +293,8 @@ export function showPanelMask(target: MaskTarget, reference: wm.Hwnd = target.hw
     }
     const w = getWindow()
     const { visible, bar, scale } = measure(target.hwnd)
-    const above = headerAbove(bar, scale)
-    // La fenêtre du masque (pixels réels) : la fenêtre + le cadre autour + la bande au-dessus
-    const bounds = {
-      left: visible.left - Math.round(BEZEL * scale),
-      top: visible.top - Math.round(above * scale),
-      right: visible.right + Math.round(BEZEL * scale),
-      bottom: visible.bottom + Math.round(BEZEL * scale)
-    }
-    const icon = iconOf(target.exePath)
+    const bounds = outerBounds(visible, bar, scale)
+    const icon = maskIcon(target.exePath)
     const key = `${target.title}|${target.canClose}|${icon ? icon.length : 0}`
     const moved =
       !current ||
@@ -221,7 +304,7 @@ export function showPanelMask(target: MaskTarget, reference: wm.Hwnd = target.hw
       current.bounds.right !== bounds.right ||
       current.bounds.bottom !== bounds.bottom ||
       !sameArea(current.area, target.area)
-    const header = Math.round(above + bar / scale)
+    const header = headerHeight(bar, scale)
     const hole = holeIn(bounds, target, header, scale)
     if (moved) {
       const dip = screen.screenToDipRect(null, {
@@ -271,6 +354,7 @@ export function showPanelMask(target: MaskTarget, reference: wm.Hwnd = target.hw
     wm.placeJustAbove(maskHwnd(w), reference)
   } catch (error) {
     console.warn('[masque] Impossible de poser le masque', error)
+    stopWaiting()
   }
 }
 
@@ -303,13 +387,25 @@ function maskHwnd(w: BrowserWindow): wm.Hwnd {
 const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
 /**
- * Apparition, étape 1 : le masque se pose, milieu PLEIN, par-dessus `reference` (le hub : la fenêtre est encore
- * cachée derrière lui). Il a l'air du cadre vide du panneau : rien ne change à l'écran.
+ * Apparition, étape 1 : le masque se pose par-dessus `reference` (le hub : la fenêtre est encore cachée derrière lui), et
+ * on attend qu'il soit à l'écran. Rien ne change pour le joueur : le panneau dessine déjà le même cadre dessous.
+ * `covering` : milieu PLEIN, comme le cadre vide du panneau (on n'a pas de photo de la fenêtre).
  */
-export async function showPanelMaskCovering(target: MaskTarget, reference: wm.Hwnd): Promise<void> {
-  cover = true
-  showPanelMask(target, reference)
-  await wait(APPEAR_MS)
+export async function posePanelMask(target: MaskTarget, reference: wm.Hwnd, covering: boolean): Promise<void> {
+  cover = covering
+  if (current) current.key = '' // (déjà posé : redessiné quand même, pour qu'il réponde)
+  await untilPainted(() => showPanelMask(target, reference))
+}
+
+/**
+ * Le programme ouvre une boîte de dialogue, ou le joueur vient de cliquer dedans : Windows remonte sa fenêtre, parfois par-dessus
+ * le masque, et on voyait sa vraie barre de titre jusqu'à la vérification suivante (un tiers de seconde). Appelé très souvent :
+ * quand tout va bien, ce n'est qu'une question à Windows.
+ */
+export function keepMaskAbove(): void {
+  if (!win || win.isDestroyed() || !current || !last || !win.isVisible()) return
+  const mask = maskHwnd(win)
+  if (!wm.isShownAbove(mask, current.hwnd)) wm.placeJustAbove(mask, last.reference)
 }
 
 /** Apparition, étape 2 : la fenêtre passe devant le hub, juste SOUS le masque (encore invisible). */
@@ -327,44 +423,35 @@ export function raiseUnderMask(hwnd: wm.Hwnd): void {
 /** Apparition, étape 3 : le milieu du masque s'efface en fondu, la fenêtre apparaît. */
 export async function uncoverPanelWindow(): Promise<void> {
   if (!current || !pending) return
+  const covered = pending
   cover = false
-  send({ ...pending, cover: false })
-  await wait(UNCOVER_MS)
+  await untilPainted(() => send({ ...covered, cover: false }))
   // Puis le masque se réduit à ses bords : les clics vont de nouveau à la fenêtre
   if (current && last && !cover) showPanelMask(last.target, last.target.hwnd)
 }
 
-/** L'inverse : le milieu du masque se remplit en fondu (la fenêtre va être cachée ou fermée). */
-export async function coverPanelWindow(): Promise<void> {
-  if (!current || !pending || !win || win.isDestroyed()) return
-  cover = true
-  const w = win
-  const { width, height } = w.getBounds()
-  w.setShape([{ x: 0, y: 0, width, height }])
-  current.cover = true
-  send({ ...pending, cover: true })
-  await wait(APPEAR_MS)
-}
-
 /**
- * Retire le masque (fondu court). `instant` : tout de suite, sans fondu (à la fermeture du panneau, la vitrine
- * se rétracte dans son bouton : un masque qui s'effacerait sur place, à côté, se verrait).
+ * Retire le masque (fondu court). `instant` : tout de suite, sans fondu, quand le panneau dessous montre exactement la
+ * même chose (même cadre, photo de la fenêtre) : c'est lui qui s'efface ensuite.
  */
 export function hidePanelMask(instant = false): void {
   cover = false
+  stopWaiting()
   if (!win || win.isDestroyed() || !current) return
   const w = win
   current = null
   if (pending) send({ ...pending, visible: false })
   if (hideTimer) clearTimeout(hideTimer)
-  // Tout de suite : la fenêtre du masque est réduite à 1 pixel (transparent) le temps que la page s'efface, puis
-  // cachée. Pas setOpacity : sur une fenêtre transparente, Electron ne la remontrait plus ensuite (le masque
-  // avait disparu, on voyait la vraie barre de titre de Steam). Pas hide() tout de suite non plus : Windows
-  // remontre la DERNIÈRE image d'une fenêtre qui réapparaît, il faut qu'elle soit vide.
-  if (instant) w.setShape([{ x: 0, y: 0, width: 1, height: 1 }])
+  // Tout de suite : la fenêtre du masque est réduite à un pixel (transparent) pendant que la page s'efface. Pas
+  // setOpacity : sur une fenêtre transparente, Electron ne la remontrait plus ensuite (le masque avait disparu, on
+  // voyait la vraie barre de titre de Steam). Cachée pour de bon seulement panneau fermé (restPanelMask), et jamais
+  // avant la fin du fondu : Windows remontre la DERNIÈRE image d'une fenêtre qui réapparaît, il faut qu'elle soit vide.
+  if (instant) w.setShape(EMPTY)
   hideTimer = setTimeout(() => {
     hideTimer = null
-    if (!current && !w.isDestroyed()) w.hide()
+    if (current || w.isDestroyed()) return
+    if (needed) w.setShape(EMPTY)
+    else w.hide()
   }, FADE_MS)
 }
 

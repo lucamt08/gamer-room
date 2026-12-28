@@ -2,189 +2,243 @@
 // pendant un lancement) est montrée au milieu de ce panneau. Affiché par le hub (App.tsx) ou par l'écran de
 // chargement (CurtainApp.tsx) : toujours le même rendu, partout.
 //
-// Le panneau est une « vitrine de verre » : la fenêtre au milieu, dans un cadre ; ses boutons en grosses tuiles
-// dessous. Par-dessus la fenêtre, le main pose un masque (main/panelMask.ts, components/PanelMask.tsx) : sa
-// bande cache la barre de titre de la fenêtre et son cadre arrondit les coins.
+// La fenêtre est au milieu, dans un cadre ; ses boutons en grosses tuiles dessous. Par-dessus la fenêtre, le main pose
+// un masque (main/panelMask.ts, components/PanelMask.tsx) : sa bande cache la barre de titre de la fenêtre et son
+// cadre arrondit les coins. Le panneau dessine EXACTEMENT le même cadre dessous.
 //
-// Le cadre du milieu (.launcher-slot) est une place vide : le main y pose la fenêtre de l'autre programme
-// (voir main/launcherEmbed.ts). On lui envoie donc la position et la taille de ce cadre dès qu'elles changent.
+// Il apparaît comme une « mise au point » (choix d'Isaac, docs/decisions/0063-…) : sur place, à sa taille finale, avec une
+// photo de la fenêtre dedans, il passe de flou à net pendant que le hub se floute derrière (styles.css). Rien ne grandit,
+// ne glisse ni ne recule. Un cadre ne change jamais de fenêtre : il s'efface, et un autre apparaît (LauncherPanelState.view).
+//
+// Installer un jeu : à la place de la fenêtre du magasin, la CARTE de Gamer Room (InstallCard.tsx). Le cadre de la
+// fenêtre est déjà prêt derrière, invisible, au cas où le magasin demanderait autre chose. Pareil quand le programme montré
+// ouvre la fenêtre « Choisir un dossier » de Windows : le dossier se choisit dans une carte de Gamer Room (FolderCard.tsx). Et
+// une petite question (« Ta manette n'est pas compatible… OK ») est posée par Gamer Room, avec ses mots (QuestionCard.tsx).
+//
+// Au milieu du cadre (.launcher-slot), une place vide : le main y pose la fenêtre de l'autre programme
+// (voir main/launcherEmbed.ts). On lui envoie donc la position et la taille de cette place dès qu'elles changent.
 // Gamer Room ne voit pas ce qui est tapé dans la fenêtre (mot de passe…) : c'est celle de l'autre programme.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { claimTrigger, morphIn, morphOut } from './morph'
-import type { LauncherPanelState, PanelPadState } from '@shared/types'
+import { breathe, claimTrigger } from './morph'
+import type { Game, LauncherPanelState, PanelPadState } from '@shared/types'
 import { t } from '@shared/i18n'
-import { ControlKey } from './ControlHints'
+import ControlHints, { ControlKey } from './ControlHints'
+import FolderCard from './FolderCard'
+import InstallCard, { type PanelActionRef } from './InstallCard'
 import PadGlyph from './PadGlyph'
+import PanelHead from './PanelHead'
+import PanelPhoto from './PanelPhoto'
+import PanelWaiting from './PanelWaiting'
+import QuestionCard from './QuestionCard'
+import type { ShownPanel } from './useLauncherPanel'
 
-/**
- * L'état du panneau, envoyé par le processus principal. Fermé : il est retiré tout de suite, et se rétracte
- * dans le bouton qui l'a ouvert (morphOut), comme les autres fenêtres du hub.
- */
-export function useLauncherPanel(): { state: LauncherPanelState; closing: boolean } | null {
-  const [panel, setPanel] = useState<{ state: LauncherPanelState; closing: boolean } | null>(null)
-  useEffect(() => window.api.onLauncherPanel((state) => setPanel(state.open ? { state, closing: false } : null)), [])
-  return panel
-}
-
-/**
- * Place et taille d'un élément SANS les animations en cours : la vitrine naît du bouton en grandissant
- * (morphIn, une mise à l'échelle) ; getBoundingClientRect donnerait sa taille d'un instant, toute petite.
- */
-function layoutRect(el: HTMLElement): { x: number; y: number; width: number; height: number } {
-  let x = 0
-  let y = 0
-  for (let node: HTMLElement | null = el; node; node = node.offsetParent as HTMLElement | null) {
-    x += node.offsetLeft
-    y += node.offsetTop
-  }
-  return { x, y, width: el.offsetWidth, height: el.offsetHeight }
-}
+/** Un clic à côté, moins de … ms après l'ouverture, ne ferme rien : c'est la fin d'un double-clic sur « Installer » */
+const DOUBLE_CLICK_MS = 600
 
 interface Props {
-  state: LauncherPanelState
-  /** En train de se fermer (fondu) */
-  closing?: boolean
+  panel: ShownPanel
+  /** Les cartes de Gamer Room : les jeux (pour la jaquette), et de quoi leur passer les touches et la manette */
+  games?: Game[]
+  actionRef?: PanelActionRef
+  /** Écran de chargement : ne pas répondre à une question annule le lancement */
+  onCancelLaunch?: () => void
 }
 
-export default function LauncherPanel({ state, closing = false }: Props) {
-  const slotRef = useRef<HTMLDivElement>(null)
-  const rootRef = useRef<HTMLDivElement>(null)
-  const cardRef = useRef<HTMLDivElement>(null)
+export default function LauncherPanel({ panel, games, actionRef, onCancelLaunch }: Props) {
+  const { state, closing, leaving, waiting } = panel
+  const openedAt = useRef(performance.now())
 
-  // Hub : tant que la fenêtre n'est pas prête (elle se prépare derrière le hub), la vitrine est INVISIBLE
-  // (mais à sa place : le main y pose la fenêtre). Le bouton cliqué (« Installer »…) est retenu tout de suite
-  // et montre qu'on attend ; quand c'est prêt, la vitrine en naît, comme les Paramètres, et s'y rétracte à la
-  // fermeture. La fenêtre apparaît dans la vitrine juste après (main/launcherEmbed.ts, revealWindow).
+  // Tant que la fenêtre n'est pas prête (elle se prépare derrière le hub), le panneau ne se voit pas : le bouton
+  // cliqué (« Installer »…) montre qu'on attend, il « respire ». Si ça dure, un message prend la suite (PanelWaiting.tsx).
+  const seen = state.ready || waiting
   const triggerRef = useRef<HTMLElement | null | undefined>(undefined)
   useLayoutEffect(() => {
     if (triggerRef.current === undefined) triggerRef.current = claimTrigger()
-    const trigger = triggerRef.current
-    if (!state.ready) trigger?.classList.add('panel-trigger-waiting')
-    return () => trigger?.classList.remove('panel-trigger-waiting')
-  }, [state.ready])
-  useLayoutEffect(() => {
-    if (!state.ready) return
-    const root = rootRef.current!
-    const card = cardRef.current!
-    morphIn(card, false, triggerRef.current ?? null)
-    return () => morphOut(root, card)
-  }, [state.ready])
-  // La manette dans le panneau (aide + boutons de la fenêtre), envoyée par main/panelGamepad.ts
-  const [pad, setPad] = useState<PanelPadState | null>(null)
-  useEffect(() => window.api.onLauncherPanelPad(setPad), [])
+    if (triggerRef.current && !seen) return breathe(triggerRef.current)
+  }, [seen])
 
-  // Taille du cadre : celle de la fenêtre (pixels réels → pixels CSS), sans dépasser l'écran
-  const ratio = window.devicePixelRatio || 1
-  const width = state.width ? state.width / ratio : 960
-  const height = state.height ? state.height / ratio : 600
-
-  // Envoie la place du cadre au main (à l'ouverture, quand la fenêtre change de taille, quand le cadre bouge)
-  useEffect(() => {
-    const slot = slotRef.current
-    if (!slot || closing) return
-    const send = (): void => void window.api.setLauncherPanelSlot(layoutRect(slot))
-    send()
-    const observer = new ResizeObserver(send)
-    observer.observe(slot)
-    window.addEventListener('resize', send)
-    // (Le cadre change de taille en douceur, transition CSS : sa place finale est renvoyée à la fin)
-    const settled = setTimeout(send, 450)
-    return () => {
-      observer.disconnect()
-      window.removeEventListener('resize', send)
-      clearTimeout(settled)
-    }
-  }, [state.phase, width, height, closing])
-
-  // Tant que la fenêtre n'est pas montrée (elle se prépare derrière le hub), le cadre affiche l'attente
-  const waiting = !state.shown
-  const snapshot = state.snapshot
-
-  // Place au-dessus de la fenêtre pour la bande du masque (main/panelMask.ts) ; pendant l'attente, la même
-  // place à peu près, où le panneau écrit lui-même le titre
-  const frameTop = state.frameTop ? state.frameTop / ratio : WAITING_HEADER_CSS
-
+  const visible = seen && !closing
+  // La carte « Installer ». Partie, elle s'efface telle qu'elle était
+  const lastCard = useRef<LauncherPanelState | null>(null)
+  if (state.card) lastCard.current = state
+  const withCard = lastCard.current
+  // Le choix d'un dossier : pareil. (Chaque demande a sa propre carte : elle repart de la liste des disques)
+  const folderAsks = useRef({ count: 0, open: false, state })
+  const asks = folderAsks.current
+  if (state.folder) {
+    if (!asks.open) asks.count++
+    asks.state = state
+  }
+  asks.open = state.folder
+  // Une question du programme : pareil
+  const lastQuestion = useRef<LauncherPanelState | null>(null)
+  if (state.question) lastQuestion.current = state
+  const withQuestion = lastQuestion.current
+  const ourCard = !!state.card || !!state.question || state.folder
+  // (Écran de chargement : un seul jeu, celui qui se lance)
+  const gameOf = (from: LauncherPanelState): Game | undefined => (onCancelLaunch ? games?.[0] : games?.find((game) => game.id === from.game?.id))
   return (
     <div
-      ref={rootRef}
-      className={`launcher-panel${closing ? ' closing' : ''}${state.ready ? '' : ' pending'}`}
-      // Clic à côté de la vitrine = Échap : on revient au hub (pas pour une question à laquelle il faut répondre)
-      onMouseDown={(e) => e.target === e.currentTarget && state.canClose && void window.api.closeLauncherPanel()}
+      className={`launcher-panel${visible ? ' visible' : ''}${closing ? ' closing' : ''}`}
+      // Clic à côté de la fenêtre = Échap : on revient au hub (pas pour une question à laquelle il faut répondre).
+      // Seulement si on VOIT une fenêtre : pendant l'attente, un 2e clic sur « Installer » (il tombe ici) annulait tout.
+      onMouseDown={(e) => {
+        if (e.target !== e.currentTarget || closing || !state.canClose || (state.question && onCancelLaunch)) return
+        const early = performance.now() - openedAt.current < DOUBLE_CLICK_MS
+        if (state.folder) void window.api.answerFolder(null) // (on revient à la fenêtre du programme)
+        else if (state.framed || ((state.card || state.question) && !early)) void window.api.closeLauncherPanel()
+      }}
     >
-      <div ref={cardRef} className="launcher-card glass">
-        {/* Le cadre autour de la fenêtre : de la même couleur que le masque posé sur elle (--panel-bezel) */}
-        <div className="launcher-well" style={{ paddingTop: frameTop }}>
-          {waiting && (
-            // (Même place que la bande du masque, qui la remplacera : par-dessus la barre de titre de la fenêtre)
-            <header className="launcher-well-head" style={{ height: frameTop + state.titleBar / ratio }}>
-              <StoreIcon />
-              <span>{state.title}</span>
-              {state.canClose && (
-                <button className="panel-mask-close" onClick={() => window.api.closeLauncherPanel()}>
-                  <ControlKey pad="face-right" keyName={t('Échap')} /> {t('Fermer')}
-                </button>
-              )}
-            </header>
-          )}
-          <div
-            ref={slotRef}
-            className={`launcher-slot${snapshot ? ' with-photo' : ''}`}
-            style={{ width: `min(${width}px, 94vw)`, height: `min(${height}px, calc(100vh - ${SLOT_MARGIN_CSS}px))` }}
-          >
-            {/* La photo de la fenêtre, pile à sa place : la vitrine naît du bouton et s'y rétracte avec Steam
-                dedans, et la vraie fenêtre se pose dessus sans que ça se voie (main/launcherEmbed.ts, snapshotOf) */}
-            {snapshot && (
-              <img
-                className="launcher-slot-photo"
-                src={snapshot.url}
-                alt=""
-                draggable={false}
-                style={{
-                  left: snapshot.x / ratio,
-                  top: snapshot.y / ratio,
-                  width: snapshot.width / ratio,
-                  height: snapshot.height / ratio
-                }}
-              />
-            )}
-            {/* Visible seulement tant que la fenêtre n'est pas posée par-dessus */}
-            {waiting && !closing && !snapshot && (
-              <div className="launcher-slot-waiting">
-                <span className="launcher-waiting-icon">
-                  <StoreIcon />
-                </span>
-                {/* Le launcher s'est fermé pour se mettre à jour : on attend sa nouvelle fenêtre (launcherEmbed.ts) */}
-                <p className="hint">
-                  {state.restarting ? t('{store} redémarre (une mise à jour, sûrement)…', { store: state.store }) : t('Ouverture de {store}…', { store: state.store })}
-                </p>
-              </div>
-            )}
-          </div>
-        </div>
-
-        <PadFooter pad={closing ? null : pad} state={state} />
-      </div>
+      {/* Sous les cadres : celui qui apparaît le recouvre */}
+      <PanelWaiting state={state} visible={visible && !state.framed && !ourCard} />
+      {withCard && (
+        <InstallCard
+          state={withCard}
+          card={withCard.card!}
+          game={gameOf(withCard)}
+          visible={visible && !!state.card}
+          actionRef={actionRef}
+        />
+      )}
+      {asks.count > 0 && <FolderCard key={`folder-${asks.count}`} game={gameOf(asks.state)} visible={visible && state.folder} actionRef={actionRef} />}
+      {withQuestion && (
+        <QuestionCard
+          question={withQuestion.question!}
+          game={gameOf(withQuestion)}
+          visible={visible && !!state.question}
+          actionRef={actionRef}
+          onBack={onCancelLaunch ?? (() => void window.api.closeLauncherPanel())}
+        />
+      )}
+      {visible && ourCard && (
+        <ControlHints
+          hints={[
+            { pad: 'dpad', keys: ['↑↓←→'], label: t('Choisir') },
+            { pad: 'face-down', keys: [t('Entrée')], label: t('Valider') },
+            { pad: 'face-right', keys: [t('Échap')], label: state.question ? t('Annuler') : t('Retour') }
+          ]}
+        />
+      )}
+      {leaving && <PanelCard key={leaving.view} state={leaving} out />}
+      <PanelCard key={state.view} state={state} out={closing} />
     </div>
   )
 }
 
-/** Place laissée au-dessus du cadre pendant l'attente (pixels CSS), à peu près celle de la bande du masque */
-const WAITING_HEADER_CSS = 50
+/** Taille et cadre d'une fenêtre qu'on ne connaît pas encore (rien ne se voit : seule sa place compte) */
+const UNKNOWN = { width: 960, height: 600, frame: { left: 10, top: 50, right: 10, bottom: 10, header: 50 } }
+
 /**
- * Hauteur de l'écran gardée pour le reste du panneau (pixels CSS) : bande du haut, gros boutons, aide, marges.
- * La même que SLOT_HEADER_CSS dans main/launcherEmbed.ts.
+ * Une fenêtre dans son cadre, avec ses boutons et la légende dessous. `out` : elle s'efface, telle qu'elle est (plus
+ * rien ne change dedans, le main n'y pose plus de fenêtre).
  */
-const SLOT_MARGIN_CSS = 300
+function PanelCard({ state, out }: { state: LauncherPanelState; out: boolean }) {
+  const cardRef = useRef<HTMLDivElement>(null)
+  const slotRef = useRef<HTMLDivElement>(null)
 
+  // La manette dans le panneau (aide + boutons de la fenêtre), envoyée par main/panelGamepad.ts
+  const [pad, setPad] = useState<PanelPadState | null>(null)
+  useEffect(() => {
+    if (out) return
+    // (null : plus de fenêtre à piloter. La légende reste : elle s'effacera avec le cadre. Seulement plus de question)
+    return window.api.onLauncherPanelPad((next) =>
+      setPad((last) => next ?? (last?.choice ? { ...last, choice: null, buttons: [] } : last))
+    )
+  }, [out])
 
-/** L'icône « magasin » quand on n'a pas celle du programme */
-function StoreIcon() {
+  // Les tailles viennent du main en pixels de l'écran → pixels CSS
+  const ratio = window.devicePixelRatio || 1
+  const known = state.frame && state.width ? { width: state.width, height: state.height, frame: state.frame } : UNKNOWN
+  const width = known.width / ratio
+  const height = known.height / ratio
+  const { left, top, right, bottom, header } = known.frame
+  const { hole, snapshot } = state
+
+  // Envoie la place de la fenêtre au main (à l'ouverture, quand elle change de taille, quand le cadre bouge)
+  useLayoutEffect(() => {
+    if (out) return
+    const card = cardRef.current!
+    const slot = slotRef.current!
+    const send = (): void => {
+      alignToPixels(card, slot, ratio)
+      const place = slot.getBoundingClientRect()
+      void window.api.setLauncherPanelSlot({ x: place.x, y: place.y, width: place.width, height: place.height })
+    }
+    send()
+    const observer = new ResizeObserver(send)
+    observer.observe(card)
+    window.addEventListener('resize', send)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', send)
+    }
+  }, [out, ratio, width, height, left, top, right, bottom])
+
+  // Le main attend que ce cadre soit VRAIMENT à l'écran (sa photo dessinée, sa mise au point finie : net) pour poser la
+  // vraie fenêtre dessus, ou pour l'enlever (main/paintAck.ts)
+  const { paintId } = state
+  useEffect(() => {
+    if (paintId === undefined || out) return
+    let stopped = false
+    const fades = cardRef.current!.getAnimations().map((fade) => fade.finished)
+    void Promise.allSettled(fades).then(() =>
+      requestAnimationFrame(() => requestAnimationFrame(() => stopped || void window.api.painted(paintId)))
+    )
+    return () => {
+      stopped = true
+    }
+  }, [paintId, out])
+
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M4 7h16l-1.2 11.2a2 2 0 0 1-2 1.8H7.2a2 2 0 0 1-2-1.8L4 7z" />
-      <path d="M9 7V5.5a3 3 0 0 1 6 0V7" />
-    </svg>
+    <div ref={cardRef} className={`launcher-card glass${state.framed && !out ? ' visible' : ''}`}>
+      {/* Le cadre : même couleur (--panel-bezel), mêmes bords et même bande que le masque posé sur la fenêtre */}
+      <div className="launcher-well" style={{ padding: `${top / ratio}px ${right / ratio}px ${bottom / ratio}px ${left / ratio}px` }}>
+        {/* L'ombre que Windows met sous la vraie fenêtre, tant qu'elle n'est pas devant (sinon elle arrivait d'un coup) */}
+        {state.shadow && <div className="launcher-shadow" style={{ top: top / ratio }} />}
+        <PanelHead title={state.title} icon={state.icon} canClose={state.canClose} height={header / ratio} />
+        <div ref={slotRef} className="launcher-slot" style={{ width, height }}>
+          {/* Sous la vraie fenêtre, là où le masque la laisse voir : sa photo (sinon le fond sombre d'un cadre vide) */}
+          {snapshot ? (
+            <PanelPhoto photo={snapshot} ratio={ratio} />
+          ) : (
+            hole && (
+              <div
+                className="launcher-hole"
+                style={{ left: hole.x / ratio, top: hole.y / ratio, width: hole.width / ratio, height: hole.height / ratio }}
+              />
+            )
+          )}
+        </div>
+      </div>
+
+      <PadFooter pad={pad ?? (state.padConnected ? firstPad(state) : null)} state={state} />
+    </div>
   )
+}
+
+/**
+ * Cale la fenêtre sur les pixels de l'écran : au milieu de l'écran, elle tombe souvent ENTRE deux pixels. La vraie
+ * fenêtre de l'autre programme, elle, est toujours sur un pixel entier : sans ça, il y aurait un décalage entre les deux.
+ */
+function alignToPixels(card: HTMLElement, slot: HTMLElement, ratio: number): void {
+  card.style.left = card.style.top = '0px'
+  const place = slot.getBoundingClientRect()
+  card.style.left = `${Math.round(place.left * ratio) / ratio - place.left}px`
+  card.style.top = `${Math.round(place.top * ratio) / ratio - place.top}px`
+}
+
+/** La légende de la manette avant le premier message du main : la même que celle qui va arriver (elle ne clignote pas) */
+function firstPad(state: LauncherPanelState): PanelPadState {
+  return {
+    connected: true,
+    mode: 'mouse',
+    aimed: false,
+    buttons: [],
+    selected: 0,
+    canClose: state.canClose || state.summoned,
+    keyboard: false,
+    choice: null
+  }
 }
 
 /** L'enveloppe de « Mes mails » */
@@ -245,7 +299,7 @@ function PadFooter({ pad, state }: { pad: PanelPadState | null; state: LauncherP
         ))}
         {/* « Mes mails » : un code reçu par mail pendant une connexion se lit ici, sans quitter Gamer Room
             (main/panelMail.ts). La boîte mail s'ouvre dans le navigateur du joueur, montrée dans ce panneau. */}
-        {!asking && state.shown && (
+        {!asking && state.phase === 'embedded' && (
           <button
             className="launcher-tile launcher-tile-mail"
             onClick={() => window.api.openLauncherPanelMail()}

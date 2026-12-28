@@ -2,11 +2,14 @@
 
 **Mots-clés :** bloqué sur l'écran de chargement, rien ne se passe, connexion, se connecter, mise à jour avant
 de jouer, question, boîte de dialogue, DirectX 11 ou 12, Afficher le launcher, Steam pas connecté, signe de vie,
-6 secondes, pourcentage de mise à jour, fenêtre immobile, launcher montré tout seul, annuler avec B
+6 secondes, pourcentage de mise à jour, fenêtre immobile, launcher montré tout seul, annuler avec B, petite question de
+Steam, manette pas compatible, mode sans échec, contrat, mot de passe, connecte-toi, demande refaite, journal de Steam
 
 **Fichiers :**
 [gameLauncher.ts](../../src/main/gameLauncher.ts) (`watchForBlockers`) ·
 [launchDialogs.ts](../../src/main/launchDialogs.ts) ·
+[launchQuestions.ts](../../src/main/launchQuestions.ts) ·
+[steamLaunchLog.ts](../../src/main/steamLaunchLog.ts) ·
 [launchActivity.ts](../../src/main/launchActivity.ts) ·
 [steamPlaytime.ts](../../src/main/steamPlaytime.ts) ·
 [steamInstalls.ts](../../src/main/steamInstalls.ts) ·
@@ -17,17 +20,18 @@ de jouer, question, boîte de dialogue, DirectX 11 ou 12, Afficher le launcher, 
 ## En une phrase
 
 Pendant un lancement, tout ce qui s'ouvre est caché derrière l'écran de chargement. Mais si une fenêtre **attend
-une réponse** du joueur (connexion, question, mise à jour), le jeu ne démarrera jamais : Gamer Room a trois
+une réponse** du joueur (connexion, question, mise à jour), le jeu ne démarrera jamais : Gamer Room a cinq
 parades pour la montrer.
 
 ## Le problème
 
 L'écran de chargement est « toujours au-dessus » (le **bouclier**) : c'est voulu, pour que les launchers ne
-clignotent pas devant. Mais Gamer Room **ne sait pas lire** le contenu des fenêtres des autres programmes (la langue
-change, Steam et Epic sont des pages web). Impossible de reconnaître « ceci est une fenêtre de connexion ».
-On regarde donc seulement des **signes**.
+clignotent pas devant. Il faut donc deviner quelle fenêtre cachée attend le joueur. Gamer Room ne lit pas tout ce qui
+s'ouvre : c'est privé, et lire une fenêtre qui se ferme peut
+[figer son programme](./panneau-des-fenetres.md#lire-une-petite-fenetre). Il regarde surtout des **signes**, et ne lit que
+les petites fenêtres des magasins.
 
-## Les quatre parades
+## Les cinq parades
 
 ### 1. Une boîte de dialogue qui pose une question passe devant ([launchDialogs.ts](../../src/main/launchDialogs.ts))
 
@@ -47,16 +51,41 @@ Elle est montrée dans le [panneau des fenêtres](./panneau-des-fenetres.md), au
 cassait l'écran de chargement. Maintenant elle reste derrière.
 :::
 
-### 2. Les cas que l'on sait reconnaître
+Un simple message de Windows (« Erreur : fichier manquant… OK ») est même posé par Gamer Room lui-même, dans l'allure de ses
+cartes.
+
+### 2. Le magasin pose une question, ou demande de se connecter ([launchQuestions.ts](../../src/main/launchQuestions.ts))
+
+« Ta manette n'est pas compatible avec ce jeu… OK », « Lancer le jeu, ou son mode sans échec ? », un contrat, un mot de
+passe. Un magasin dessine ses fenêtres comme des pages web : Windows n'y voit pas une boîte de dialogue, et la première
+parade les ratait. Elles sont donc **lues** :
+
+| Dans la fenêtre | Sur l'écran de chargement |
+| --- | --- |
+| Une petite question | Posée par Gamer Room ([comment](./panneau-des-fenetres.md#les-petites-questions-des-magasins)) |
+| De quoi se connecter | [La vraie fenêtre](./panneau-des-fenetres.md#se-connecter-a-un-magasin), et « Connecte-toi à Steam : le jeu démarrera ensuite » |
+| Un contrat, un formulaire (là depuis 2 s) | La vraie fenêtre |
+| Rien de lisible, alors que Steam dit attendre depuis 4 s | La vraie fenêtre |
+| Autre chose | Rien : elle reste derrière, les autres parades veillent |
+
+- **Steam** ouvre aussi des fenêtres sans rapport (promotions, amis…). Les siennes ne sont lues que quand son **journal** dit
+  qu'il attend une réponse ([steamLaunchLog.ts](../../src/main/steamLaunchLog.ts), lignes `GameAction`).
+- **Le joueur s'est connecté** : la demande de lancement, faite avant, s'est souvent perdue. Gamer Room la **refait** tout seul,
+  sauf si le jeu démarre déjà.
+- **« Annuler »** dans la question annule aussi le lancement. Le magasin a **refusé** (« fichier manquant ») et le joueur l'a
+  lu : retour au hub.
+
+### 3. Les cas que l'on sait reconnaître
 
 - **Steam ouvert, mais personne n'est connecté** (le registre dit `ActiveUser = 0`) : le jeu ne démarrera pas.
   Gamer Room affiche Steam tout de suite.
 - **Steam met le jeu à jour** avant de le lancer : l'écran de chargement montre le **pourcentage**.
-- **Epic, Battle.net ou Riot met le jeu à jour** : ils ne disent pas où ils en sont. Mais leur programme de
-  téléchargement qui **écrit beaucoup sur le disque** (plus de 1 Mo/s pendant 6 s) veut dire « met le jeu à jour »
-  (`StoreDownloadWatch`, [launchActivity.ts](../../src/main/launchActivity.ts)).
+- **Epic, Battle.net ou Riot met le jeu à jour** : leur programme de téléchargement qui **écrit beaucoup sur le
+  disque** (plus de 1 Mo/s pendant 6 s) veut dire « met le jeu à jour » (`StoreDownloadWatch`,
+  [launchActivity.ts](../../src/main/launchActivity.ts)). Le pourcentage s'affiche aussi quand le magasin le note
+  ([Où en est le téléchargement](./installations.md)).
 
-### 3. Une fenêtre du lancement, immobile, alors que le jeu n'arrive pas (`showWaitingWindowSoon`)
+### 4. Une fenêtre du lancement, immobile, alors que le jeu n'arrive pas (`showWaitingWindowSoon`)
 
 La **règle générale**, sans rien de propre à un jeu : une fenêtre d'un programme du lancement, apparue depuis le
 lancement, qui reste **affichée et immobile pendant 2 s** alors que le jeu n'est pas là, attend sûrement le joueur.
@@ -75,7 +104,7 @@ Jamais montrées ainsi : le jeu, un anti-triche (il avance tout seul), un écran
 (Steam, Epic… : ils ont leurs propres règles, plus haut). Et pas pour les jeux lancés par **Epic, Battle.net ou Riot** :
 leur launcher est souvent le salon du jeu (League of Legends), où l'on attend une partie.
 
-### 4. Le filet de sécurité : 6 secondes sans signe de vie
+### 5. Le filet de sécurité : 6 secondes sans signe de vie
 
 [launchActivity.ts](../../src/main/launchActivity.ts) compte les **signes de vie** du lancement : un nouveau
 programme, une nouvelle fenêtre, un téléchargement qui avance, le jeu qui charge…
@@ -97,10 +126,12 @@ montré la première fois (`messageBoxOf` dans [gameLauncher.ts](../../src/main/
 flowchart TD
     A["Le jeu n'est pas encore là"] --> B{"Boîte de dialogue<br/>qui pose une question ?"}
     B -- oui --> C["Elle passe devant<br/>(dans le panneau)"]
-    B -- non --> D{"Steam sans compte ?"}
-    D -- oui --> E["Steam affiché"]
+    B -- non --> Q{"Le magasin pose<br/>une question ?"}
+    Q -- oui --> R["Gamer Room la pose,<br/>ou montre sa fenêtre"]
+    Q -- non --> D{"Magasin sans compte<br/>connecté ?"}
+    D -- oui --> E["Sa fenêtre, puis<br/>la demande est refaite"]
     D -- non --> F{"Mise à jour<br/>en cours ?"}
-    F -- oui --> G["On attend<br/>(% pour Steam)"]
+    F -- oui --> G["On attend (avec le<br/>pourcentage, s'il est connu)"]
     F -- non --> W{"Fenêtre du lancement<br/>immobile depuis 2 s ?"}
     W -- oui --> X["Montrée toute seule<br/>(dans le panneau)"]
     W -- non --> H{"6 s sans<br/>signe de vie ?"}
@@ -127,9 +158,15 @@ Détails : [Panneau des fenêtres](./panneau-des-fenetres.md) (« Une fenêtre a
 - Le programme d'une fenêtre de launcher repérée n'est **pas** « le jeu qui charge », même rangé dans le dossier du
   jeu : sinon il comptait comme signe de vie et le filet de sécurité ne se déclenchait jamais (launcher Larian).
 - **B (ou Échap) annule** le lancement, mais seulement tant qu'un launcher attend le joueur (le jeu n'a pas démarré :
-  rien à perdre), ou quand le jeu « met longtemps à démarrer » (délai de recherche dépassé sans aucune fenêtre). Une fois le jeu en train de charger, B ne fait rien (un appui par erreur le fermerait). Annuler
+  rien à perdre), qu'il doit se connecter, ou quand le jeu « met longtemps à démarrer » (délai de recherche dépassé sans
+  aucune fenêtre). Une fois le jeu en train de charger, B ne fait rien (un appui par erreur le fermerait). Annuler
   ferme aussi les fenêtres ouvertes pendant ce lancement (le launcher), jamais Steam, Epic…
+- **Un magasin qui démarre montre souvent sa fenêtre de connexion, puis se connecte tout seul.** On attend donc un peu avant
+  de la montrer (`loginWait`), et trois secondes sans la voir pour dire que le joueur est connecté.
+- Les questions des magasins pendant un lancement (parade 2) ont été essayées avec de **faux** magasins seulement.
 
 ## Pour aller plus loin
 
 - [Lancement d'un jeu](./lancement-d-un-jeu.md) · [Panneau des fenêtres](./panneau-des-fenetres.md)
+- Pourquoi les petites questions sont posées par Gamer Room :
+  [0070 · La carte « Installer », miroir du magasin](../decisions/0070-carte-installer-miroir-du-magasin.md)

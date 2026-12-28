@@ -4,7 +4,7 @@
 trouver la fenêtre du jeu, vrai .exe, sauter le launcher, REDlauncher, anti-triche, BattlEye, EasyAntiCheat,
 fin de partie, retour au hub, fermeture forcée, bouclier, installateur, .NET, Larian, LariLauncher, deviner le jeu,
 annuler un lancement, garde d'après annulation, jeu qui plante au démarrage, jeu qui ne démarre pas, numéro de
-programme repris, pid réutilisé, Retour à Gamer Room figé, programme resté en arrière-plan
+programme repris, pid réutilisé, Retour à Gamer Room figé, programme resté en arrière-plan, animation de lancement
 
 **Fichiers :**
 [gameLauncher.ts](../../src/main/gameLauncher.ts) ·
@@ -28,7 +28,8 @@ sur le jeu. Quand le jeu se ferme, il fait le chemin inverse.
 
 1. « Jouer » → la lave s'embrase, la jaquette frémit puis s'envole, la lave se disperse jusqu'au noir ; une fente
    s'ouvre alors sur l'écran de chargement, avec la jaquette du jeu floutée en fond (détails :
-   [Le rideau](./rideau.md#l-animation-de-lancement-du-hub-au-rideau-sur-du-noir)).
+   [Le rideau](./rideau.md#l-animation-de-lancement-du-hub-au-rideau-sur-du-noir)). C'est « L'originale » : trois autres
+   sont au choix dans les Paramètres (voir [Les animations de lancement](./animations-de-lancement.md)).
 2. Le jeu apparaît en fondu, en plein écran. Jamais le bureau, jamais un launcher qui clignote.
 3. S'il faut cliquer dans un launcher (se connecter, « Jouer »…) : le bouton **« Afficher le launcher »**
    (bouton A, ou Entrée).
@@ -125,7 +126,9 @@ le nom du `.exe`), ou au **titre de sa fenêtre** (« LariLauncher », dessinée
 
 - **Battle.net** ([battleNetLaunch.ts](../../src/main/pcGames/battleNetLaunch.ts)) : la commande de lancement ne
   marche que si Battle.net est déjà ouvert et connecté. Sinon, Gamer Room l'ouvre d'abord, attend sa fenêtre et
-  6 s de connexion, envoie la commande, et la renvoie une fois si le jeu n'a pas démarré après 20 s.
+  6 s de connexion, envoie la commande, et la renvoie une fois si le jeu n'a pas démarré après 20 s. Il demande le mot de
+  passe ? Sa fenêtre est montrée, et la commande renvoyée une fois le joueur connecté. Il est **figé** ? Il est arrêté
+  puis rouvert ([pourquoi](./panneau-des-fenetres.md#un-magasin-qui-ne-repond-plus)).
 - **Riot** ([riotLaunch.ts](../../src/main/pcGames/riotLaunch.ts)) : Riot a désactivé le lancement automatique.
   Gamer Room demande au Riot Client de lancer le jeu par sa « porte » locale, celle qu'utilise son propre bouton
   « Jouer » (voir [la décision](../decisions/0005-riot-par-le-lockfile.md)).
@@ -177,6 +180,9 @@ Deux parades :
 
 La garde ne ferme **jamais** Steam, Epic, un autre magasin, ni un programme qui tournait avant le lancement. Elle
 s'arrête dès que le joueur relance un jeu (sinon elle fermerait celui qu'il vient de demander).
+
+« Annuler » dans une [question du magasin](./lancement-bloque.md) annule aussi le lancement, et une question restée ouverte
+est refermée avec lui.
 
 Quatre détails, trouvés en annulant de **vrais** jeux (Elden Ring, Divinity: Original Sin 2, Hearthstone) :
 

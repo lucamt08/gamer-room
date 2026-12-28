@@ -1,7 +1,8 @@
 # 0036. Dans la DA principale, les fenêtres montent du bas (elles ne naissent plus de leur bouton)
 
 - **Date :** 17/12/2026
-- **Statut :** Acceptée
+- **Statut :** Acceptée. Sauf pour les fenêtres des **autres programmes** (Steam, Epic…), qui apparaissent sur place : voir la
+  [0063](./0063-mise-au-point-des-fenetres.md).
 - **Qui :** Isaac
 
 ## Contexte

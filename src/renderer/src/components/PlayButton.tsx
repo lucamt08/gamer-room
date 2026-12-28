@@ -4,7 +4,11 @@
 // Ses deux dessins (le triangle, la flèche du téléchargement) sont de vrais dessins, plus des caractères ▶ et ⬇ : ils
 // changeaient d'allure selon la police.
 
-import type { ButtonHTMLAttributes, CSSProperties } from 'react'
+import { useLayoutEffect, useRef, type ButtonHTMLAttributes, type CSSProperties } from 'react'
+import type { Download } from '@shared/downloads'
+import { downloadGauge, isDownloadWaiting } from '../downloads/downloadTexts'
+import { breathe } from './morph'
+import SwapText from './SwapText'
 
 /** Le triangle « jouer », aux coins adoucis. Il prend la taille et la couleur du texte. */
 export function PlayIcon() {
@@ -28,21 +32,29 @@ interface Props extends ButtonHTMLAttributes<HTMLButtonElement> {
   label: string
   /** Le jeu n'est pas sur le PC : la flèche au lieu du triangle. */
   install?: boolean
-  /** Téléchargement en cours (0 à 100) : une ligne grise sous le bouton, qui se remplit de la couleur de la palette.
+  /** Son téléchargement, s'il est en cours : une ligne grise sous le bouton, qui se remplit de la couleur de la palette.
       C'est le seul moment où il y a une ligne grise : elle montre ce qui reste. */
-  progress?: number
+  download?: Download
+  /** « Installer » vient d'être cliqué, la fenêtre du magasin arrive (useInstall.ts) : le trait sous le bouton respire.
+      (Il respire aussi quand le magasin prépare le téléchargement, ou range les fichiers à la fin.) */
+  opening?: boolean
 }
 
-export default function PlayButton({ label, install = false, progress, className, ...rest }: Props) {
+export default function PlayButton({ label, install = false, download, opening = false, className, ...rest }: Props) {
+  const ref = useRef<HTMLButtonElement>(null)
+  const progress = downloadGauge(download)
+  const waiting = opening || isDownloadWaiting(download)
+  useLayoutEffect(() => (waiting ? breathe(ref.current!) : undefined), [waiting])
   return (
     <button
+      ref={ref}
       type="button"
-      className={`play-btn${progress !== undefined ? ' has-progress' : ''}${className ? ` ${className}` : ''}`}
+      className={`play-btn${progress !== undefined ? ' has-progress' : ''}${download?.state === 'paused' ? ' is-paused' : ''}${className ? ` ${className}` : ''}`}
       style={progress !== undefined ? ({ '--progress': `${progress}%` } as CSSProperties) : undefined}
       {...rest}
     >
       <span className="play-btn-icon">{install ? <InstallIcon /> : <PlayIcon />}</span>
-      <span className="play-btn-label">{label}</span>
+      <SwapText className="play-btn-label" text={label} sense={opening ? 'opening' : 'ready'} />
       {progress !== undefined && <i className="action-gauge" aria-hidden="true" />}
     </button>
   )

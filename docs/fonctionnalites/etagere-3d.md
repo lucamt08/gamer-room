@@ -4,15 +4,17 @@
 > sections, page « Tous les jeux »). Cette page décrit l'ancienne version.
 
 **Mots-clés :** carrousel, boîtes, cartes, jaquettes, shelf, WebGL, three.js, 3D, reflet, lueur, lueur jaune, lueur coupée, jaquette
-choisie, ombre, trait clair, voile, badges, nouveau, animation,
-performances, ça rame, FPS, F3, carte graphique, son du défilement, clic
+choisie, ombre, trait clair, voile, badges, nouveau, animation, jeu qui s'installe, carte grise, couleurs qui montent,
+pourcentage sur la jaquette, performances, ça rame, FPS, F3, carte graphique, son du défilement, clic
 
 **Fichiers :**
 [Shelf.tsx](../../src/renderer/src/components/Shelf.tsx) ·
 [ShelfScene.ts](../../src/renderer/src/shelf3d/ShelfScene.ts) ·
+[pile.ts](../../src/renderer/src/shelf3d/pile.ts) (la petite pile de jaquettes) ·
 [handoffMeasure.ts](../../src/renderer/src/shelf3d/handoffMeasure.ts) ·
 [textures.ts](../../src/renderer/src/shelf3d/textures.ts) ·
 [cardAura.ts](../../src/renderer/src/shelf3d/cardAura.ts) ·
+[downloadFill.ts](../../src/renderer/src/shelf3d/downloadFill.ts) ·
 [lavaLink.ts](../../src/renderer/src/lava/lavaLink.ts) ·
 [tween.ts](../../src/renderer/src/shelf3d/tween.ts) ·
 [sound.ts](../../src/renderer/src/sound.ts) ·
@@ -31,7 +33,8 @@ du hub (la lampe à lave, ou une image du jeu). Seule la jaquette choisie est é
 - Chaque jeu est une **carte** : sa jaquette, aux coins arrondis, avec un contour neutre à peine visible. Pas de
   boîtier, pas de tranche, et plus de bord en verre depuis le 22/12/2026.
 - La carte du centre **flotte au rythme de la lave** (plus lentement en « Ralenti »), les autres ondulent à peine ;
-  un éclat de lumière la balaie, elle pivote un peu pour suivre la souris.
+  un éclat de lumière la balaie. En 3D, elle pivote un peu pour suivre la souris ; **à plat**, elle ne bouge pas (demande
+  d'Isaac).
 - **Seule la carte choisie est éclairée** : une **lueur** courte aux couleurs de sa jaquette, la même des quatre côtés,
   un **trait clair** très fin sur son contour, et une **ombre** qui la détache du fond. D'un jeu à l'autre, la lueur
   s'éteint et s'allume en douceur ; en défilant vite, elle n'a pas le temps de s'allumer sur les jeux traversés.
@@ -40,6 +43,10 @@ du hub (la lampe à lave, ou une image du jeu). Seule la jaquette choisie est é
 - Les ombres sont teintées par la palette, plus noires. Plus de sol ni de reflet depuis la nouvelle DA.
 - Derrière l'étagère (son fond est transparent), la [lampe à lave](./apparence.md).
 - Des **badges** sur les cartes (ex. « Nouveau » pendant 24 h après l'ajout, « Non installé »).
+- **Un jeu qui s'installe reprend ses couleurs.** Pas installé, sa carte est grise. Pendant le téléchargement, les couleurs
+  **montent de bas en haut**, avec un trait fin au-dessus, et « 42 % » remplace « NON INSTALLÉ ». En pause ou en attente, le
+  trait s'éteint. Annulé : la carte redevient grise. Voir
+  [Installer un jeu et suivre les téléchargements](./installations.md).
 - Un petit **« clic »** à chaque jeu qui passe au centre, comme un menu de console.
 - **F3** affiche le nombre d'images par seconde (FPS) de l'interface, pour voir si ça rame.
 - Les mêmes cartes peuvent se ranger en grille : voir [Mur de jaquettes](./mur-de-jaquettes.md). Au-dessus de
@@ -55,6 +62,7 @@ du hub (la lampe à lave, ou une image du jeu). Seule la jaquette choisie est é
 | [ShelfScene.ts](../../src/renderer/src/shelf3d/ShelfScene.ts) | La scène 3D : caméra, boîtes, animations, détection de la boîte sous la souris |
 | [textures.ts](../../src/renderer/src/shelf3d/textures.ts) | Dessine **une fois** les images de chaque carte (la jaquette et ses badges, son ombre) dans des `<canvas>` |
 | [cardAura.ts](../../src/renderer/src/shelf3d/cardAura.ts) | Ce qui entoure la carte choisie, et elle seule : son ombre, sa lueur, son trait clair |
+| [downloadFill.ts](../../src/renderer/src/shelf3d/downloadFill.ts) | Les couleurs qui montent sur la carte d'un jeu qui s'installe |
 | [lavaLink.ts](../../src/renderer/src/lava/lavaLink.ts) | L'horloge du fond animé, que l'étagère suit |
 | [tween.ts](../../src/renderer/src/shelf3d/tween.ts) | Petites animations « de A vers B » avec les mêmes courbes que le CSS |
 | [sound.ts](../../src/renderer/src/sound.ts) | Le « clic », fabriqué à la volée (aucun fichier audio) |
@@ -97,6 +105,15 @@ La taille est celle de la proposition « En avant » de la maquette ; les quatre
 
 Le pourquoi : [décision 0059](../decisions/0059-lueur-de-la-jaquette-choisie.md).
 
+### Les couleurs qui montent pendant un téléchargement
+
+La carte grise reste dessous. [downloadFill.ts](../../src/renderer/src/shelf3d/downloadFill.ts) pose juste devant elle une
+« plaque » : la même jaquette, en couleurs, montrée seulement jusqu'au niveau déjà arrivé.
+
+- **Le niveau glisse** vers le vrai pourcentage au lieu de sauter d'un cran à chaque seconde.
+- **Le pourcentage est une petite image à part** : lui seul est redessiné quand il change, pas toute la jaquette.
+- **À la fin**, la plaque arrive en haut, puis s'efface. Dessous, la carte est déjà en couleurs : rien ne saute.
+
 ### L'étagère suit l'horloge du fond
 
 Le fond animé et l'étagère sont deux dessins séparés, posés l'un sur l'autre. Le fond écrit son **horloge** dans un petit
@@ -107,13 +124,19 @@ Jusqu'au 22/12/2026, ils échangeaient aussi de la lumière ([décision 0026](..
 
 ### Ce que l'étagère fait pour les autres écrans
 
-- **Étages du hub** ([Les étages du hub](./etages-du-hub.md)) : quand on descend sous le carrousel, son cadre
-  remonte et rapetisse en CSS. `setDimmed` prévient l'étagère : elle replie ses cartes derrière celle du centre
-  (`fold`, une « vague » : chaque carte part de là où elle en est, une après l'autre en partant du centre, d'un seul
-  mouvement qui ralentit). La lueur, accrochée à la carte choisie, monte avec elle. Animations réduites (réglage de
-  Windows) : pas de repli.
+- **Menu sous le carrousel** ([Le menu sous le carrousel](./etages-du-hub.md)) : quand on y descend, le cadre de l'étagère
+  rapetisse et va en haut à gauche, en CSS ([pile.ts](../../src/renderer/src/shelf3d/pile.ts) calcule de combien). `setDimmed`
+  prévient l'étagère : elle range ses cartes en une petite pile derrière celle du jeu choisi (`fold`, une « vague » : chaque
+  carte part de là où elle en est, une après l'autre en partant de la carte choisie, d'un seul mouvement qui ralentit). La
+  lueur, accrochée à la carte choisie, la suit. `restCard` donne la place de la carte du jeu choisi **au repos**, même quand
+  elle est en pile ou en chemin.
 - **Avant-lancement** ([L'avant-lancement](./avant-lancement.md)) : `setStaged` décale la boîte du centre à gauche
   (un peu plus haut, plus grande, tournée vers ses infos) et écarte les autres cartes, avec la même sorte de vague.
+- **Animations de lancement au choix** ([Les animations de lancement](./animations-de-lancement.md)) : `setFilmed` leur
+  donne les cartes. À chaque image, c'est [box.ts](../../src/renderer/src/film/box.ts) qui dit où va chacune
+  (`stageCard`) ; à la fin, l'étagère les reprend là où elles sont. Le canvas couvre alors **tout l'écran**, même
+  carrousel au milieu (`wholeScreen`, `Shelf.tsx`) : la boîte voyage loin de sa zone. `photo` rend la boîte seule, pour le
+  rideau, avec ses bords posés pile sur des pixels de l'écran : une photo décalée d'un demi-pixel serait un peu floue.
 - **La boîte devient la jaquette de la fiche** ([Panneau de détails](./panneau-de-details.md)) : `snapshotSelected`
   prend une photo de la boîte du centre telle qu'elle est dessinée (la scène redessinée avec elle seule, recopiée,
   puis redessinée normalement), `setHandoffHidden` la cache sans arrêter de calculer sa place (sa photo vole, puis

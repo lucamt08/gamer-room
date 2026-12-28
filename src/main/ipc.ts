@@ -5,11 +5,28 @@ import { app, BrowserWindow, dialog, ipcMain, shell, type IpcMainInvokeEvent } f
 import type { AccountAction, AnimatedHeroCandidate, LauncherId, GameArt, GameExtras, GameInfo, GamePatch, NewsFeed, PanelSlot, RadioStation, Settings } from '@shared/types'
 import { t } from '@shared/i18n'
 import type { CarnetEntryInput } from '@shared/carnet'
+import { isQuestionAnswer } from '@shared/question'
 import { getNews } from './news/news'
 import { buyShopOffer, getShopHome, getShopPage, searchShop } from './shop/shop'
 import { shopMore } from './shop/shopMore'
+import { steamPictures } from './shop/steamPictures'
 import { closeNewsReader, newsReaderBack, openNewsReader, scrollNewsReader, setNewsReaderSlot } from './news/newsReader'
-import { closeLauncherPanel, dismissLauncherPanel, openAppPanel, openInstallPanel, openStorePagePanel, setLauncherPanelSlot } from './launcherEmbed'
+import {
+  answerFolder,
+  answerQuestion,
+  closeLauncherPanel,
+  dismissLauncherPanel,
+  chooseInstall,
+  giveInstallOrder,
+  leaveInstallCard,
+  openAppPanel,
+  openInstallPanel,
+  openStorePagePanel,
+  setLauncherPanelSlot,
+  showFolderWindow,
+  showQuestionWindow
+} from './launcherEmbed'
+import { isFolderPath, listFolders } from './installCard/folders'
 import {
   findMediaApp,
   forgetStartApps,
@@ -27,7 +44,9 @@ import { getAccountStatus } from './account/accountStatus'
 import { refreshAccountSoon } from './account/accountSync'
 import { hideYtMusic, openYtMusic, setYtMusicSlot } from './ytMusic'
 import { getMusicVolume, setMusicVolume, setTrailerAudible } from './musicVolume'
+import { getAppleWebShelves, getAppleWebTracks, hopAppleWeb, likeAppleWeb, playAppleWebFrom, seekAppleWeb } from './appleMusicLists'
 import { watchNowPlaying } from './nowPlaying'
+import { sharedWatch } from './toWindows'
 import { openWebPlayer } from './webPlayers'
 import {
   controlAppleWeb,
@@ -52,8 +71,13 @@ import * as library from './library'
 import * as sgdb from './steamgriddb'
 import { getPlayingGame, launchGame, killRunningGame, resumeGame, showLauncher } from './gameLauncher'
 import { onPainted } from './paintAck'
+import { refreshCurtain, sendToCurtain } from './curtain'
+import { keepKit } from './film/filmKit'
+import type { FilmKit } from '@shared/film'
 import { getPadMode, setPadMode } from './padMode'
-import { getInstallProgress, installGame } from './steamInstalls'
+import { getDownloads, getInstallProgress } from './downloads/downloads'
+import { openStoreDownloads } from './downloads/openStoreDownloads'
+import { installGame } from './steamInstalls'
 import { addPcGames, listPcGames } from './pcGames/pcGames'
 import { updateGameSizes } from './gameSizes'
 import { getSettings, saveSettings } from './settings'
@@ -67,7 +91,7 @@ import { applyLanguage } from './appLanguage'
 import { applyControllerPriority } from './controllerPriority'
 import * as fws from './flawless'
 import { fillMissingCovers } from './coverCatchUp'
-import { sendToHub } from './hub'
+import { getHub, sendToHub } from './hub'
 import type { HubMark } from '@shared/hubZoom'
 import { onHubRedrawn, switchHubFullscreen, toggleHubFullscreen } from './hubZoom'
 import { isAlreadyInLibrary } from '@shared/duplicates'
@@ -75,6 +99,7 @@ import { getAudioVolume, listAudioOutputs, setAudioMuted, setAudioOutput, setAud
 import * as social from './social/friends'
 import * as carnet from './carnet/carnet'
 import * as saves from './saves/saves'
+import { diskSpaces } from './diskSpace'
 import * as clips from './clips/clips'
 
 /** La fenêtre qui a fait la demande (le hub). */
@@ -179,6 +204,12 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(IPC.resumeGame, () => resumeGame())
   ipcMain.handle(IPC.showLauncher, () => showLauncher())
   ipcMain.handle(IPC.painted, (_event, id: number) => onPainted(id))
+  // Animations de lancement : le hub prépare de quoi continuer son image dans le rideau (film/filmKit.ts)
+  ipcMain.on(IPC.filmKit, (event, kit: FilmKit) => {
+    if (event.sender !== getHub()?.webContents) return
+    keepKit(kit)
+    sendToCurtain(IPC.filmKit, kit)
+  })
   ipcMain.handle(IPC.hubRedrawn, (_event, id: number, marks: HubMark[]) => onHubRedrawn(id, marks))
   ipcMain.on(IPC.padMode, (_event, on: boolean) => setPadMode(on === true))
   ipcMain.handle(IPC.getPadMode, () => getPadMode())
@@ -191,26 +222,24 @@ export function registerIpcHandlers(): void {
       return []
     }
   })
-  // Jeu Steam, Epic ou Riot pas installé : ouvre la fenêtre d'installation du magasin
-  // Puis la vraie fenêtre du launcher s'affiche dans un panneau de Gamer Room (voir launcherEmbed.ts)
-  // Le rideau couvre l'écran pendant que le launcher se met en place (on ne voit rien bouger derrière)
+  // Jeu pas installé (Steam, Epic, Riot, Battle.net) : la carte « Installer » de Gamer Room s'ouvre, et la fenêtre du
+  // magasin se prépare derrière le hub, cachée (voir launcherEmbed.ts et installCard/)
   ipcMain.handle(IPC.installGame, async (_event, id: string) => {
     const game = library.getGame(id)
-    // Le panneau d'abord : il surveille les fenêtres du launcher (et lève le rideau quoi qu'il arrive)
-    if (game) await openInstallPanel(game)
     try {
-      await installGame(id)
+      // (Le panneau s'ouvre d'abord : il surveille les fenêtres du launcher. Puis il fait la demande, et peut la refaire)
+      if (game) await openInstallPanel(game, () => installGame(id))
+      else await installGame(id)
     } catch (error) {
       closeLauncherPanel()
       throw error
     }
   })
   ipcMain.handle(IPC.getInstallProgress, () => getInstallProgress())
-  // Bouton « Installation… 42 % » : la page des téléchargements de Steam (seul magasin dont on suit
-  // l'avancement), dans le panneau comme toute fenêtre d'un autre programme
-  ipcMain.handle(IPC.openDownloads, () =>
-    openStorePagePanel(t('Steam · Téléchargements'), () => shell.openExternal('steam://open/downloads'))
-  )
+  ipcMain.handle(IPC.getDownloads, () => getDownloads())
+  // Bouton « Installation 42 % » : là où le magasin montre ses téléchargements, dans le panneau comme toute fenêtre d'un autre
+  // programme (downloads/openStoreDownloads.ts)
+  ipcMain.handle(IPC.openDownloads, (_event, id: unknown) => openStoreDownloads(typeof id === 'string' ? library.getGame(id) : undefined))
   ipcMain.handle(IPC.launcherPanelSlot, (_event, slot: PanelSlot) => {
     const ok = [slot?.x, slot?.y, slot?.width, slot?.height].every((n) => typeof n === 'number' && Number.isFinite(n))
     if (ok && slot.width > 0 && slot.height > 0) setLauncherPanelSlot(slot)
@@ -220,6 +249,26 @@ export function registerIpcHandlers(): void {
     if (Number.isInteger(index)) void pressPanelButton(index)
   })
   ipcMain.handle(IPC.launcherPanelMail, () => openPanelMail())
+  // Carte « Installer » de Gamer Room : chaque choix du joueur (un disque, un dossier, une case), puis « Installer »
+  ipcMain.handle(IPC.installChoose, (_event, choice: unknown) => {
+    const { drive, folder, option, checked } = (choice ?? {}) as Record<string, unknown>
+    if (typeof drive === 'string') chooseInstall({ drive })
+    else if (isFolderPath(folder)) chooseInstall({ folder })
+    else if (typeof option === 'string' && typeof checked === 'boolean') chooseInstall({ option, checked })
+  })
+  ipcMain.handle(IPC.installOrder, () => giveInstallOrder())
+  ipcMain.handle(IPC.installShowStore, () => leaveInstallCard())
+  ipcMain.handle(IPC.listFolders, (_event, path: unknown) => listFolders(isFolderPath(path) ? path : null))
+  // Le programme du panneau demande un dossier (changer l'emplacement d'un jeu…), choisi dans Gamer Room
+  ipcMain.handle(IPC.folderAnswer, (_event, path: unknown) => {
+    if (path === null || isFolderPath(path)) return answerFolder(path)
+  })
+  ipcMain.handle(IPC.folderShowReal, () => showFolderWindow())
+  // Il pose une petite question, et Gamer Room la montre avec ses propres boutons (questionCard/)
+  ipcMain.handle(IPC.questionAnswer, (_event, answer: unknown) => {
+    if (isQuestionAnswer(answer)) return answerQuestion(answer)
+  })
+  ipcMain.handle(IPC.questionShowReal, () => showQuestionWindow())
 
   // Panneau de détails : fiche du jeu (page Steam ou Wikipédia, en cache) + succès Steam (voir gameInfo.ts)
   ipcMain.handle(IPC.gameInfo, async (_event, id: string): Promise<GameInfo> => {
@@ -286,6 +335,8 @@ export function registerIpcHandlers(): void {
     if (patch.trackOutsideApp !== undefined) applyBackgroundMode()
     // Bouton Xbox / PS : on (re)donne la priorité à Gamer Room, ou on remet les réglages de Windows / Steam
     if (patch.guideButton !== undefined || patch.guideButtonPriority !== undefined) applyControllerPriority()
+    // Animation de lancement ou DA changée : le rideau n'a pas la même fenêtre pour toutes (curtain.ts)
+    if (patch.launchAnimation !== undefined || patch.homeStyle !== undefined) refreshCurtain()
     // Touches des manettes changées : toutes les fenêtres (hub, menu en jeu, rideau) les prennent tout de suite
     if (patch.padRemap !== undefined) {
       for (const win of BrowserWindow.getAllWindows()) {
@@ -358,6 +409,10 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(IPC.shopMore, (_event, section: unknown, from: unknown) => {
     if (typeof section !== 'string' || typeof from !== 'number' || !Number.isInteger(from) || from < 0) throw new Error('Liste inconnue')
     return shopMore(section, from)
+  })
+  ipcMain.handle(IPC.shopPictures, (_event, names: unknown) => {
+    if (!Array.isArray(names)) return {}
+    return steamPictures(names.filter((name): name is string => typeof name === 'string' && name.length <= 200).slice(0, 20))
   })
   ipcMain.handle(IPC.shopSearch, (_event, query: unknown) => (typeof query === 'string' ? searchShop(query) : []))
   ipcMain.handle(IPC.shopPage, (_event, request: unknown) => {
@@ -437,8 +492,9 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(IPC.appleWebWatch, (_event, on: boolean) => watchAppleWebPlayback(on === true))
   ipcMain.handle(IPC.appleWebPlaylists, () => getAppleWebPlaylists())
   ipcMain.handle(IPC.appleWebControl, (_event, control: string) => {
-    if (control === 'playPause' || control === 'next' || control === 'previous' || control === 'shuffle') return controlAppleWeb(control)
-    return { ok: false, message: t('Bouton inconnu.') }
+    const known = ['playPause', 'next', 'previous', 'shuffle', 'repeat'] as const
+    const button = known.find((one) => one === control)
+    return button ? controlAppleWeb(button) : { ok: false, message: t('Bouton inconnu.') }
   })
   ipcMain.handle(IPC.appleWebPlay, (_event, uri: unknown) =>
     typeof uri === 'string' ? playAppleWeb(uri) : { ok: false, message: t('Playlist inconnue.') }
@@ -453,11 +509,24 @@ export function registerIpcHandlers(): void {
     const rest = Array.isArray(next) ? next.filter((n): n is string => typeof n === 'string') : []
     return playAppleWebItem(kind, id, rest)
   })
+  // Le lecteur du menu en jeu (appleMusicLists.ts)
+  /** Un rang dans une liste : un nombre entier, jamais négatif (0 sinon). */
+  const rank = (value: unknown): number => (typeof value === 'number' && Number.isInteger(value) && value > 0 ? Math.min(value, 100_000) : 0)
+  ipcMain.handle(IPC.appleWebShelves, () => getAppleWebShelves())
+  ipcMain.handle(IPC.appleWebTracks, (_event, uri: unknown, offset: unknown) => getAppleWebTracks(String(uri), rank(offset)))
+  ipcMain.handle(IPC.appleWebPlayFrom, (_event, uri: unknown, from: unknown, mix: unknown) =>
+    playAppleWebFrom(String(uri), rank(from), typeof mix === 'boolean' ? mix : null)
+  )
+  ipcMain.handle(IPC.appleWebHop, (_event, steps: unknown) => hopAppleWeb(Math.max(1, rank(steps))))
+  ipcMain.handle(IPC.appleWebSeek, (_event, ms: unknown) => seekAppleWeb(typeof ms === 'number' && Number.isFinite(ms) ? Math.max(0, ms) : 0))
+  ipcMain.handle(IPC.appleWebLike, (_event, id: unknown, on: unknown) => likeAppleWeb(String(id), on === true))
   ipcMain.handle(IPC.mediaKey, (_event, key: string) => {
     if (key === 'playPause' || key === 'next' || key === 'previous') sendMediaKey(key)
   })
-  ipcMain.handle(IPC.mediaWatch, (_event, on: boolean) => {
-    watchNowPlaying(on === true ? (state) => sendToHub(IPC.mediaNowPlaying, state) : null)
+  // (partagé : le hub et le menu en jeu peuvent en avoir besoin en même temps)
+  const watchMedia = sharedWatch(IPC.mediaNowPlaying, watchNowPlaying)
+  ipcMain.handle(IPC.mediaWatch, (event, on: boolean) => {
+    watchMedia(event.sender, on === true)
   })
   // --- Compte Gamer Room (account/) : mots de passe et codes jamais écrits dans le journal ---
   ipcMain.handle(IPC.accountGetStatus, () => {
@@ -592,7 +661,10 @@ export function registerIpcHandlers(): void {
 
   // --- Sauvegardes : des copies seulement (saves/saves.ts) ---
   ipcMain.handle(IPC.savesAll, () => saves.makeAllPoints())
+  ipcMain.handle(IPC.savesOne, (_event, gameId: unknown) => (typeof gameId === 'string' ? saves.makeOnePoint(gameId) : 'nothing'))
   ipcMain.handle(IPC.savesInfo, () => saves.savesInfo())
+  ipcMain.handle(IPC.savesOfGame, (_event, gameId: string) => saves.gameSaves(gameId))
+  ipcMain.handle(IPC.diskSpaces, () => diskSpaces())
 
   ipcMain.handle(IPC.getVersion, () => app.getVersion())
 }

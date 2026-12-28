@@ -138,23 +138,43 @@ function setHubReceded(): void {
 }
 
 /**
- * Retient TOUT DE SUITE le bouton qui vient d'être activé, pour une fenêtre qui s'ouvrira plus tard que
- * d'habitude (la vitrine du panneau des fenêtres attend que la fenêtre de Steam soit prête, LauncherPanel.tsx).
+ * Le bouton qui vient d'être activé, pour montrer qu'on attend (il « respire ») pendant que la fenêtre d'un autre
+ * programme se prépare (LauncherPanel.tsx). Ce panneau-là n'est pas animé ici : il apparaît sur place (styles.css).
  */
 export function claimTrigger(): HTMLElement | null {
   return takeTrigger()
 }
 
+/** Durée d'une respiration (ms) : celle de `panel-trigger-wait` (styles.css) et d'`action-line-wait` (action-row.css) */
+const BREATH_MS = 1_100
+/** Les boutons qui respirent : depuis quand, et de quoi annuler leur arrêt */
+const breathing = new Map<HTMLElement, { since: number; stop?: number }>()
+
 /**
- * Ouverture d'une fenêtre (`el` = la boîte de la fenêtre, déjà à sa place finale). `from` : le bouton
- * d'origine, retenu avant (claimTrigger) ; null = pas de bouton (la fenêtre grandit au centre).
+ * Ce bouton « respire » pendant qu'on attend. Renvoie de quoi l'arrêter : il finit d'abord sa respiration, sinon il se
+ * rallume d'un coup, pile quand la fenêtre apparaît.
  */
-export function morphIn(el: HTMLElement, plain = false, from?: HTMLElement | null): void {
+export function breathe(button: HTMLElement): () => void {
+  const breath = breathing.get(button) ?? { since: performance.now() }
+  window.clearTimeout(breath.stop) // (il allait s'arrêter : il continue)
+  breathing.set(button, breath)
+  button.classList.add('panel-trigger-waiting')
+  return () => {
+    const left = BREATH_MS - ((performance.now() - breath.since) % BREATH_MS)
+    breath.stop = window.setTimeout(() => {
+      button.classList.remove('panel-trigger-waiting')
+      breathing.delete(button)
+    }, left)
+  }
+}
+
+/** Ouverture d'une fenêtre (`el` = la boîte de la fenêtre, déjà à sa place finale), depuis le bouton qui vient d'être activé. */
+export function morphIn(el: HTMLElement, plain = false): void {
   openWindows.add(el)
   setHubReceded()
   // Déjà en train de s'ouvrir : React (mode développement) refait l'ouverture une 2e fois pour tester, on ignore
   if (el.getAnimations().length > 0) return
-  const trigger = from !== undefined ? (from && from.isConnected && from.offsetWidth > 0 ? from : null) : takeTrigger()
+  const trigger = takeTrigger()
   // `plain` : la fenêtre gère elle-même son apparition (ex. la fiche d'un jeu, avec sa cascade : GameDetails.tsx)
   if (plain) return
   if (reducedMotion()) return
@@ -273,8 +293,6 @@ function playClose(
   if (ghost !== ghostEl) {
     const fade = { duration: 500, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' } as const
     ghost.animate([{}, clearBackdrop], fade)
-    // (Fond posé à part, sur ::before, ex. le panneau des fenêtres : il s'estompe aussi)
-    ghost.animate([{ opacity: 1 }, { opacity: 0 }], { ...fade, pseudoElement: '::before' })
   }
   // Le contenu s'estompe PENDANT que la bulle rétrécit (il rapetisse avec elle, de plus en plus flou) :
   // avant, il disparaissait en 0,14 s et on voyait une bulle vide se refermer

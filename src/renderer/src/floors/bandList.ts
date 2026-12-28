@@ -1,7 +1,8 @@
 // Le BANDEAU du hub (DA principale) : en haut à droite de l'écran, « toi et l'appli ». Le hub est une croix :
 //  - au milieu, le carrousel des jeux (gauche / droite) ;
-//  - en bas, les ÉTAGES (floorList.ts) : ce qu'il y a à voir et à jouer ;
-//  - en haut, ce BANDEAU : Rechercher, Amis, Son, Paramètres, Plein écran.
+//  - en bas, le MENU (HubFloors.tsx) : ce qu'il y a à voir et à jouer ;
+//  - en haut, ce BANDEAU : Rechercher, Amis, Son, Paramètres, Plein écran ; et devant eux, tant que des jeux
+//    s'installent, où en sont les téléchargements (downloads/downloadsBand.ts).
 // Un coup de stick vers le haut depuis le carrousel et le bandeau s'allume : gauche / droite passent d'une case à
 // l'autre, et la case choisie DÉROULE SON TIROIR dessous tout de suite, sans rien valider (ses amis en ligne, ses
 // sorties du son, les onglets des Paramètres…). Bas entre dans le tiroir et le descend ; tout en bas, on retombe sur
@@ -17,7 +18,7 @@ import { useLanguage } from '../i18n/language'
 import type { TileIconName } from '../home/TileIcon'
 import { freshFriendEntries, type Section } from '../home/sections'
 import { useCarnet } from '../carnet/useCarnet'
-import type { FloorActions, FloorTile } from './floorList'
+import type { FloorActions, FloorTile } from './floorTypes'
 
 /** Une case du bandeau. */
 export interface BandEntry {
@@ -26,17 +27,15 @@ export interface BandEntry {
   icon: TileIconName
   /** Petite pastille (« 2 en ligne », « Invitation »). */
   badge?: string
+  /** Un anneau autour de son icône, qui se remplit (téléchargements en cours, 0 à 100). */
+  ring?: { progress: number; waiting: boolean; paused: boolean }
+  /** Elle s'en va (tout est téléchargé) : elle s'efface. */
+  leaving?: boolean
   /** Son tiroir (une liste qui se déroule dessous) ; sans tiroir, A fait `run`. */
   items?: FloorTile[]
   /** Texte du tiroir quand il est vide (liste des sorties du son en cours de lecture…). */
   emptyText?: string
   run?: () => void
-}
-
-/** Ce que le bandeau sait faire en plus des tuiles des étages. */
-export interface BandActions extends FloorActions {
-  /** Fait sortir le son par cet appareil (casque, enceintes…). */
-  setAudioOutput: (device: AudioDevice) => Promise<void>
 }
 
 /** Nombre d'amis en ligne montrés dans le tiroir « Amis » (les autres : dans la partie vocale). */
@@ -54,7 +53,8 @@ export function useHubBand(
   sections: Section[],
   friends: Friend[],
   invited: boolean,
-  actions: MutableRefObject<BandActions>
+  downloads: BandEntry | null,
+  actions: MutableRefObject<FloorActions>
 ): BandEntry[] {
   const [outputs, setOutputs] = useState<AudioDevice[] | null>(null)
   const [volume, setVolume] = useState<AudioVolume | null>(null)
@@ -136,6 +136,7 @@ export function useHubBand(
     const settingsTiles = (settings?.tiles ?? []).filter((tile) => !SETTINGS_ELSEWHERE.has(tile.id))
 
     return [
+      ...(downloads ? [downloads] : []),
       { id: 'search', label: t('Rechercher'), icon: 'search', run: () => actions.current.openSearch() },
       {
         id: 'friends',
@@ -155,5 +156,5 @@ export function useHubBand(
       { id: 'fullscreen', label: t('Plein écran'), icon: 'fullscreen', run: () => actions.current.toggleFullscreen() }
     ]
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sections, friends, invited, outputs, volume, carnet, lang])
+  }, [sections, friends, invited, downloads, outputs, volume, carnet, lang])
 }

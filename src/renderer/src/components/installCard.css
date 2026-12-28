@@ -1,0 +1,537 @@
+/* La carte « Installer » de Gamer Room (InstallCard.tsx, FolderPicker.tsx), au milieu du panneau des fenêtres.
+   Elle apparaît et part comme les fenêtres des magasins qu'elle remplace (.launcher-card, styles.css : la « mise au point »).
+   DA principale : sans boîte, posée sur le hub flouté, comme « Steam démarre… » (theme/da-classic.css). Les autres DA lui
+   donnent leur boîte à elles (theme/da-surfaces.css : .launcher-card).
+   Une LIGNE s'allume sur place, elle ne grossit jamais (theme/in-panel.css). */
+
+.launcher-card.install-card {
+  flex-direction: row;
+  align-items: center;
+  gap: clamp(30px, 5vh, 96px);
+  padding: clamp(28px, 4.6vh, 80px);
+  max-width: 92vw;
+}
+
+/* --- La jaquette --- */
+.install-cover {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: clamp(180px, 30vh, 540px);
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+  border-radius: clamp(10px, 1.4vh, 24px);
+  background: rgba(var(--glass-rgb), 0.7);
+  box-shadow: 0 3.4vh 8vh rgba(0, 0, 0, 0.5);
+  font-family: var(--font-title, inherit);
+  font-size: clamp(60px, 11vh, 200px);
+  color: color-mix(in srgb, var(--text) 40%, transparent);
+}
+.install-cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* --- La page (ses choix), et celle du choix d'un dossier : l'une à la place de l'autre, à la même taille --- */
+.install-pages {
+  position: relative;
+  display: grid;
+  align-items: center;
+  width: clamp(440px, 60vh, 1080px);
+  max-width: 56vw;
+  min-height: clamp(270px, 45vh, 810px); /* (la hauteur de la jaquette) */
+}
+.install-page {
+  grid-area: 1 / 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  transition:
+    opacity 0.3s cubic-bezier(0.37, 0, 0.63, 1) 0.1s,
+    visibility 0s;
+}
+.install-page.is-away {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.14s cubic-bezier(0.37, 0, 0.63, 1),
+    visibility 0s 0.14s;
+}
+
+.install-title {
+  margin: 0;
+  font-size: clamp(28px, 4.6vh, 80px);
+  font-weight: 600;
+  line-height: 1.12;
+  text-wrap: balance;
+}
+/* Un nom très long : plus petit, et trois lignes au plus */
+.install-title.is-long {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  font-size: clamp(20px, 3.1vh, 54px);
+}
+/* Sous le nom, une seule ligne : une phrase (ce qu'on attend, une case refusée), ou les tailles que dit le magasin (sa place est gardée) */
+.install-under {
+  display: grid;
+  margin-top: clamp(6px, 0.9vh, 16px);
+  font-size: clamp(14px, 1.7vh, 30px);
+  line-height: 1.5;
+}
+.install-under > p {
+  grid-area: 1 / 1;
+  min-width: 0;
+  min-height: 1.5em;
+  margin: 0;
+}
+.install-says {
+  color: color-mix(in srgb, var(--text) 88%, transparent);
+}
+.install-says.is-refusal {
+  color: var(--danger);
+}
+.install-sizes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2em 1.5em;
+  font-variant-numeric: tabular-nums;
+  color: color-mix(in srgb, var(--text) 74%, transparent);
+}
+
+/* --- En attendant que le magasin ouvre sa boîte : une phrase, et la place des choix, vide. Puis l'un s'efface, et l'autre arrive --- */
+.install-says,
+.install-sizes,
+.install-choices {
+  transition:
+    opacity 0.4s cubic-bezier(0.37, 0, 0.63, 1) 0.12s,
+    visibility 0s;
+}
+.install-under:not(.is-saying) > .install-says,
+.install-under.is-saying > .install-sizes,
+.install-page.is-waiting .install-choices {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.16s cubic-bezier(0.37, 0, 0.63, 1),
+    visibility 0s 0.16s;
+}
+/* Une valeur que le magasin (ou le disque) donne plus tard : en fondu, elle aussi */
+.install-sizes > span,
+.install-row-free,
+.install-row-folder > .install-row-name {
+  animation: install-arrive 0.35s ease-out backwards;
+}
+@keyframes install-arrive {
+  from {
+    opacity: 0;
+  }
+}
+
+/* --- Une ligne : un disque, un dossier --- */
+.install-places {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: clamp(18px, 2.8vh, 50px);
+}
+.install-row {
+  --row-pad: clamp(10px, 1.3vh, 24px);
+  display: flex;
+  align-items: center;
+  gap: 0.75em;
+  /* (le texte reste aligné sur le titre : seule la lumière de la ligne dépasse) */
+  width: calc(100% + 2 * var(--row-pad));
+  min-height: 2.7em;
+  margin: 0 calc(-1 * var(--row-pad));
+  padding: 0.45em var(--row-pad);
+  border: 0;
+  border-radius: 0.8em;
+  background: none;
+  font: inherit;
+  font-size: clamp(15px, 1.95vh, 34px);
+  line-height: 1.3;
+  text-align: left;
+  text-shadow: inherit;
+  color: color-mix(in srgb, var(--text) 78%, transparent);
+  cursor: pointer;
+  transition:
+    background-color 0.22s var(--ease-soft),
+    box-shadow 0.22s var(--ease-soft),
+    color 0.22s var(--ease-soft),
+    opacity 0.35s ease;
+}
+.install-row.is-alone {
+  width: auto;
+  margin: 0;
+  padding: 0.45em 0;
+  cursor: default;
+}
+.install-row[aria-checked='true'],
+.install-row:hover:not(.is-alone) {
+  color: var(--text);
+}
+.install-row:hover:not(.is-alone) {
+  background-color: color-mix(in srgb, var(--text) 8%, transparent);
+}
+.install-row:focus-visible {
+  outline: none;
+  color: var(--text);
+  background-color: rgba(var(--accent-rgb), 0.28);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--text) 26%, transparent),
+    inset 0 1px 0 color-mix(in srgb, var(--text) 14%, transparent);
+}
+.install-row > svg {
+  flex-shrink: 0;
+  width: 1.3em;
+  height: 1.3em;
+  opacity: 0.8;
+}
+.install-row-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+.install-row-note {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: color-mix(in srgb, currentColor 72%, transparent);
+}
+.install-row-free {
+  margin-left: auto;
+  padding-left: 1em;
+  flex-shrink: 0;
+  font-size: 0.86em;
+  font-variant-numeric: tabular-nums;
+  color: color-mix(in srgb, currentColor 76%, transparent);
+}
+.install-row-free.is-short {
+  color: var(--danger);
+}
+/* (sur la ligne choisie, plus claire : tout doit rester lisible) */
+.install-row:focus-visible :is(.install-row-note, .install-row-free) {
+  color: color-mix(in srgb, currentColor 92%, transparent);
+}
+.install-row:focus-visible .install-row-free.is-short {
+  color: color-mix(in srgb, var(--danger) 42%, var(--text));
+}
+/* Le dossier, et « Autre dossier… » : aligné sur les disques (il n'a pas de point) */
+.install-row-folder {
+  padding-left: calc(var(--row-pad) + 0.72em + 0.75em);
+}
+.install-row-folder > .install-row-name {
+  font-weight: 400;
+}
+.install-path {
+  display: flex;
+  white-space: pre;
+}
+.install-path > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.install-path > span:first-child {
+  min-width: 0;
+}
+.install-path > span:last-child {
+  flex-shrink: 0; /* (c'est le début qui se coupe) */
+  max-width: 100%;
+}
+
+/* Le point : l'endroit choisi */
+.install-dot {
+  flex-shrink: 0;
+  width: 0.72em;
+  height: 0.72em;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--text) 46%, transparent);
+  transition:
+    background-color 0.25s var(--ease-soft),
+    box-shadow 0.25s var(--ease-soft);
+}
+[aria-checked='true'] > .install-dot {
+  background: var(--accent);
+  box-shadow: 0 0 14px rgba(var(--accent-rgb), 0.7);
+}
+/* Un choix en train d'être fait chez le magasin : il respire… s'il dure (d'habitude, on n'a pas le temps de le voir) */
+.is-changing > :is(.install-dot, i),
+.install-row-folder.is-changing > .install-row-name {
+  animation: install-changing 1.1s ease-in-out 0.3s infinite;
+}
+@keyframes install-changing {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+/* --- Les raccourcis --- */
+.install-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2em 1.4em;
+  margin-top: clamp(10px, 1.5vh, 28px);
+}
+.install-check {
+  --check-pad: 0.5em;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6em;
+  margin: 0 calc(-1 * var(--check-pad));
+  padding: 0.4em var(--check-pad);
+  border: 0;
+  border-radius: 0.7em;
+  background: none;
+  font: inherit;
+  font-size: clamp(14px, 1.65vh, 29px);
+  text-shadow: inherit;
+  color: color-mix(in srgb, var(--text) 78%, transparent);
+  cursor: pointer;
+  transition:
+    background-color 0.22s var(--ease-soft),
+    box-shadow 0.22s var(--ease-soft),
+    color 0.22s var(--ease-soft),
+    opacity 0.35s ease;
+}
+.install-check:hover {
+  color: var(--text);
+}
+.install-check:focus-visible {
+  outline: none;
+  color: var(--text);
+  background-color: rgba(var(--accent-rgb), 0.28);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 26%, transparent);
+}
+.install-check i {
+  display: grid;
+  place-items: center;
+  width: 1.15em;
+  height: 1.15em;
+  border-radius: 0.34em;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--text) 46%, transparent);
+  color: var(--on-accent);
+  transition:
+    background-color 0.2s var(--ease-soft),
+    box-shadow 0.2s var(--ease-soft);
+}
+.install-check svg {
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 0.16s ease;
+}
+.install-check[aria-checked='true'] i {
+  background: var(--accent);
+  box-shadow: none;
+}
+.install-check[aria-checked='true'] svg {
+  opacity: 1;
+}
+
+/* --- Ce que le magasin tient à dire : sa place s'ouvre en douceur, avec le reste --- */
+.install-notes {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 0.45s cubic-bezier(0.37, 0, 0.63, 1),
+    opacity 0.4s cubic-bezier(0.37, 0, 0.63, 1) 0.12s;
+}
+.install-notes.is-open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.install-notes > div {
+  min-height: 0;
+  overflow: clip;
+  overflow-clip-margin: 20px; /* (l'ombre des lettres) */
+}
+
+/* --- Les boutons --- */
+.install-actions.action-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  margin-top: clamp(22px, 3.4vh, 62px);
+}
+/* « Voir la fenêtre de Steam » : rarement utile, donc à l'écart et plus pâle */
+.install-actions .install-real {
+  margin-left: auto;
+  /* (sur plusieurs lignes dans les DA à boutons, et pas toujours autant : la carte ne change pas de hauteur pour ça) */
+  margin-block: -1em;
+}
+
+/* --- Une question d'un magasin (QuestionCard.tsx) : ses phrases, ses choix. Le reste est celui de la carte « Installer » --- */
+.question-lines {
+  margin-top: clamp(12px, 1.9vh, 34px);
+  font-size: clamp(15px, 1.95vh, 34px);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+  color: color-mix(in srgb, var(--text) 82%, transparent);
+}
+.question-lines p {
+  margin: 0;
+}
+.question-lines p + p {
+  margin-top: 0.55em;
+}
+.question-lines.is-note {
+  margin-top: clamp(10px, 1.5vh, 28px);
+  font-size: clamp(14px, 1.65vh, 29px);
+  color: color-mix(in srgb, var(--text) 66%, transparent);
+}
+.question-choice {
+  min-width: 0;
+  font-weight: 500;
+}
+/* (des boutons aux longs mots : sur deux lignes, plutôt que coupés) */
+.question-card .install-actions.action-row {
+  flex-wrap: wrap;
+  row-gap: clamp(10px, 1.4vh, 24px);
+}
+.question-card .install-actions > button {
+  max-width: 100%;
+  white-space: normal;
+  text-align: start;
+}
+
+/* « Installer » est validé, le magasin s'exécute : les choix s'éteignent (« Annuler » reste) */
+.is-sending :is(.install-row, .install-check, .install-real),
+.question-card.is-sending .install-actions > button:not(.is-pressed) {
+  opacity: 0.38;
+  pointer-events: none;
+}
+.is-sending .play-btn {
+  pointer-events: none;
+}
+
+/* --- Choisir un dossier --- */
+.install-picker {
+  position: absolute;
+  inset: 0;
+}
+.install-picker-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  padding: 0.2em 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: clamp(18px, 2.6vh, 46px);
+  text-align: left;
+  text-shadow: inherit;
+  color: var(--text);
+  cursor: pointer;
+}
+.install-picker-head:focus-visible {
+  outline: none;
+  color: var(--accent);
+}
+.install-picker-head svg {
+  flex-shrink: 0;
+  width: 1em;
+  height: 1em;
+  margin-left: -0.2em;
+  opacity: 0.7;
+  transition:
+    opacity 0.2s,
+    translate 0.3s var(--ease-soft);
+}
+.install-picker-head:hover svg {
+  opacity: 1;
+  translate: -0.12em 0;
+}
+.install-picker-path {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+.install-picker-head .install-row-free {
+  font-size: clamp(14px, 1.65vh, 29px);
+}
+/* (la place du cadre de la ligne choisie : --ring-room, theme/in-panel.css)
+   Les dossiers s'effacent vers le haut et le bas de la liste, sauf tout au début et tout à la fin : le fondu suit le défilement
+   (animation-timeline). La ligne choisie s'arrête avant lui (scroll-padding). */
+@property --fade-top {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@property --fade-bottom {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@keyframes install-folders-top {
+  from {
+    --fade-top: 0px;
+  }
+  to {
+    --fade-top: 40px;
+  }
+}
+@keyframes install-folders-bottom {
+  from {
+    --fade-bottom: 40px;
+  }
+  to {
+    --fade-bottom: 0px;
+  }
+}
+.install-folders {
+  flex: 1;
+  min-height: 0;
+  margin: clamp(8px, 1.4vh, 26px) calc(-1 * var(--ring-room)) calc(-1 * var(--ring-room));
+  padding: 4px var(--ring-room) var(--ring-room);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 40px;
+  mask-image: linear-gradient(to bottom, transparent, #000 var(--fade-top), #000 calc(100% - var(--fade-bottom)), transparent);
+  animation:
+    install-folders-top linear both,
+    install-folders-bottom linear both;
+  animation-timeline: scroll(self);
+  animation-range:
+    0 60px,
+    calc(100% - 60px) 100%;
+}
+.install-row-pick {
+  font-weight: 500;
+  color: var(--accent);
+}
+.install-row-pick > svg {
+  opacity: 1;
+}
+/* « Voir la fenêtre de Windows » (FolderCard.tsx), sous la liste */
+.install-picker > .install-actions {
+  margin-top: clamp(14px, 2.2vh, 40px);
+}
+.install-folders-empty {
+  margin: 0.8em 0 0;
+  padding: 0 var(--ring-room);
+  color: color-mix(in srgb, var(--text) 60%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .install-page,
+  .install-page :is(.install-says, .install-sizes, .install-choices),
+  .install-notes {
+    transition: none;
+  }
+  .install-page * {
+    animation: none;
+  }
+}

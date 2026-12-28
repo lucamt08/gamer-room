@@ -11,7 +11,7 @@ import { IPC } from '@shared/ipc'
 import { t } from '@shared/i18n'
 import type { SpotifyStatus } from '@shared/types'
 import { spotifyClientId } from '@shared/spotify'
-import { sendToHub } from '../hub'
+import { sendToHubAndMenu } from '../toWindows'
 import { closeLauncherPanel, getPanelTarget, isPanelOpen, openBrowserPagePanel } from '../launcherEmbed'
 import { cancelLogin, forgetConnection, hasConnection, prepareLogin } from './spotifyAuth'
 import { SpotifyError, spotifyRequest } from './spotifyApi'
@@ -38,7 +38,7 @@ export function getSpotifyStatus(): SpotifyStatus {
 
 /** Prévient l'interface (Paramètres → Comptes, Musique et vocal) que la connexion a changé. */
 export function announceSpotifyStatus(): void {
-  sendToHub(IPC.spotifyStatus, getSpotifyStatus())
+  sendToHubAndMenu(IPC.spotifyStatus, getSpotifyStatus())
 }
 
 let readingProfile = false

@@ -2,8 +2,9 @@
 //  - Elle est posée en classes sur <html> : « da-pop », « bg-light »… Tous les styles d'une DA sont écrits sous sa
 //    classe (cinema/cinema.css, pop/pop.css, theme/da-windows.css, theme/da-surfaces.css, theme/da-curtain.css,
 //    theme/da-classic.css pour la DA principale).
-//  - La DA principale a aussi deux « versions au choix » (Paramètres → Apparence) : la forme des fenêtres et
-//    l'allure du menu en jeu. Elles sont posées pareil, en classes « dav-… » (« dav-win-side », « dav-ov-rail »…).
+//  - La DA principale a aussi deux « versions au choix » (Paramètres → Apparence) : la forme des fenêtres et l'animation
+//    de lancement (film/). Elles sont posées pareil, en classes « dav-… » (« dav-win-side », « dav-la-line »…). (Le menu
+//    en jeu a aussi deux versions, mais ce sont deux menus différents, pas deux habillages : gamemenu/GameMenu.tsx.)
 //  - Elle est retenue dans le localStorage, comme les couleurs (theme.ts) : au démarrage elle est appliquée tout de
 //    suite, sans attendre settings.json.
 //  - Le RIDEAU (CurtainApp.tsx) est une autre fenêtre de la même appli, qui ne se recharge jamais : il est prévenu
@@ -13,6 +14,8 @@
 import { useEffect, useState } from 'react'
 import type { Settings } from '@shared/types'
 import { DEFAULT_CLASSIC_BACKGROUND } from '@shared/backgrounds'
+import { isOneOf } from '@shared/carousel'
+import { DEFAULT_LAUNCH_ANIMATION, LAUNCH_ANIMATIONS, type LaunchAnimation } from '@shared/launchAnimations'
 
 const STORAGE_KEY = 'look'
 
@@ -23,11 +26,11 @@ export interface Look {
   background: string
   /** DA principale : la forme des fenêtres ('side' = volet à droite, 'full' = plein écran). Absent pour les autres. */
   windowForm?: Settings['classicWindowForm']
-  /** DA principale : le menu en jeu ('words' = grands mots, 'rail' = rail d'icônes). Absent pour les autres. */
-  overlayLayout?: Settings['classicOverlayLayout']
+  /** DA principale : l'animation de lancement (film/). Absent pour les autres : elles ont celle d'origine. */
+  launchAnimation?: LaunchAnimation
 }
 
-const DEFAULT_LOOK: Look = { style: 'classic', background: DEFAULT_CLASSIC_BACKGROUND, windowForm: 'side', overlayLayout: 'words' }
+const DEFAULT_LOOK: Look = { style: 'classic', background: DEFAULT_CLASSIC_BACKGROUND, windowForm: 'side', launchAnimation: DEFAULT_LAUNCH_ANIMATION }
 
 /** L'allure que donnent ces réglages. */
 export function lookOf(
@@ -36,7 +39,7 @@ export function lookOf(
     | 'homeStyle'
     | 'classicBackground'
     | 'classicWindowForm'
-    | 'classicOverlayLayout'
+    | 'launchAnimation'
     | 'consoleBackground'
     | 'cinemaBackground'
     | 'popBackground'
@@ -54,7 +57,7 @@ export function lookOf(
         style: 'classic',
         background: settings.classicBackground,
         windowForm: settings.classicWindowForm ?? 'side',
-        overlayLayout: settings.classicOverlayLayout ?? 'words'
+        launchAnimation: settings.launchAnimation ?? DEFAULT_LAUNCH_ANIMATION
       }
   }
 }
@@ -66,7 +69,7 @@ function readStored(): Look {
       const look: Look = { style: stored.style, background: String(stored.background ?? '') }
       if (stored.style === 'classic') {
         look.windowForm = stored.windowForm === 'full' ? 'full' : 'side'
-        look.overlayLayout = stored.overlayLayout === 'rail' ? 'rail' : 'words'
+        look.launchAnimation = isOneOf(LAUNCH_ANIMATIONS, stored.launchAnimation) ? stored.launchAnimation : DEFAULT_LAUNCH_ANIMATION
       }
       return look
     }
@@ -96,7 +99,7 @@ function writeClasses(look: Look): void {
   root.classList.add(`da-${look.style}`)
   if (look.background) root.classList.add(`bg-${look.background}`)
   if (look.windowForm) root.classList.add(`dav-win-${look.windowForm}`)
-  if (look.overlayLayout) root.classList.add(`dav-ov-${look.overlayLayout}`)
+  if (look.launchAnimation) root.classList.add(`dav-la-${look.launchAnimation}`)
 }
 
 function setCurrent(look: Look): void {
@@ -104,7 +107,7 @@ function setCurrent(look: Look): void {
     look.style === current.style &&
     look.background === current.background &&
     look.windowForm === current.windowForm &&
-    look.overlayLayout === current.overlayLayout
+    look.launchAnimation === current.launchAnimation
   ) {
     return
   }

@@ -57,7 +57,7 @@ export function phaseText(
   storeUpdating: boolean
 ): string {
   if (phase === 'closing') return t('Retour à Gamer Room…')
-  if (waiting === 'steam-login') return t('Connecte-toi à Steam : le jeu démarrera ensuite')
+  if (waiting === 'login' && game) return t('Connecte-toi à {magasin} : le jeu démarrera ensuite', { magasin: storeName(game) })
   if (downloadPercent !== undefined) return t('Steam met le jeu à jour… {downloadPercent} %', { downloadPercent })
   if (storeUpdating && game) return t('{storeName} met sûrement le jeu à jour…', { storeName: storeName(game) })
   if (waiting === 'slow') return t('Le jeu met longtemps à démarrer…')
@@ -159,10 +159,10 @@ export default function LoadingScreen({
                 lancement semble attendre le joueur. */}
             {phase !== 'flawless' && (
               <button
-                className={`btn loading-cancel ${waiting === 'launcher' ? 'btn-primary loading-attention' : 'btn-ghost'}`}
+                className={`btn loading-cancel ${waiting === 'launcher' || waiting === 'login' ? 'btn-primary loading-attention' : 'btn-ghost'}`}
                 onClick={() => window.api.showLauncher()}
               >
-                {waiting === 'launcher' && <ControlKey pad="face-down" keyName={t('Entrée')} />}
+                {(waiting === 'launcher' || waiting === 'login') && <ControlKey pad="face-down" keyName={t('Entrée')} />}
                 {t('Afficher le launcher')}
               </button>
             )}

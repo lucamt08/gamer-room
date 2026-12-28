@@ -47,9 +47,9 @@ La **recherche** (en haut, ou `Ctrl + K`) trouve une page avec un mot incomplet,
 - [Bibliothèques](./fonctionnalites/bibliotheques.md) : les onglets (Joués récemment, Steam, Installés…).
 - [Mur de jaquettes](./fonctionnalites/mur-de-jaquettes.md) : la vue d'ensemble en grille, de A à Z.
 - [Navigation : clavier, souris, manette](./fonctionnalites/navigation.md) : touches, molette, élan.
-- [Les étages et le bandeau du hub](./fonctionnalites/etages-du-hub.md) : le hub en croix, comme le menu d'une
-  console. En bas des rangées de tuiles (Ce jeu, Nouveautés, Bibliothèques, Musique) avec des tiroirs, en haut un
-  bandeau (Rechercher, Amis, Son, Paramètres).
+- [Le menu sous le carrousel et le bandeau](./fonctionnalites/etages-du-hub.md) : le hub en croix, comme le menu d'une
+  console. En bas des lignes qui tournent, chacune avec sa forme (Ce jeu, Nouveautés, Amis, Musique, Bibliothèques, Ce PC),
+  en haut un bandeau (Rechercher, Amis, Son, Paramètres).
 - [Les pages du hub](./fonctionnalites/pages-du-hub.md) : Carnet ← Jeux → Magasin, trois écrans côte à côte qu'on
   fait glisser avec les gâchettes.
 - [Recherche et clavier virtuel](./fonctionnalites/recherche-et-clavier-virtuel.md) : chercher un jeu (même mal
@@ -68,6 +68,8 @@ La **recherche** (en haut, ou `Ctrl + K`) trouve une page avec un mot incomplet,
 - [Quand le lancement attend le joueur](./fonctionnalites/lancement-bloque.md) : connexion, question, mise à jour.
 - [Plein écran sans bordure](./fonctionnalites/plein-ecran-sans-bordure.md) : la fonction clé.
 - [Le rideau des transitions](./fonctionnalites/rideau.md) : jamais de flash ni de bureau.
+- [Les animations de lancement](./fonctionnalites/animations-de-lancement.md) : Le trait, Lever de rideau, Le titre ou
+  L'originale, au choix dans les Paramètres.
 - [Panneau des fenêtres](./fonctionnalites/panneau-des-fenetres.md) : Steam, Epic… dans Gamer Room.
 - [Nouveautés](./fonctionnalites/nouveautes.md) : promos, jeux gratuits, sorties et actus du jeu vidéo.
 - [Magasin](./fonctionnalites/magasin.md) : acheter un jeu au meilleur prix (launchers et sites de clés).
@@ -77,12 +79,18 @@ La **recherche** (en haut, ou `Ctrl + K`) trouve une page avec un mot incomplet,
 - [Carnet de jeux](./fonctionnalites/carnet.md) : noter ses jeux, écrire ses avis, réagir, conseiller un jeu à un ami, et le carnet public (façon réseau social).
 - [Sauvegardes](./fonctionnalites/sauvegardes.md) : une copie des parties de chaque jeu à la fin de chaque partie, au cas où (façon Ludusavi).
 - [Les clips](./fonctionnalites/clips.md) : garder les 30 dernières secondes d'une partie, et les publier dans son carnet.
-- [Bouton Xbox / PS et menu en jeu](./fonctionnalites/bouton-xbox-ps-et-menu-en-jeu.md)
+- [Bouton Xbox / PS et menu en jeu](./fonctionnalites/bouton-xbox-ps-et-menu-en-jeu.md) : appui court, appui long, et la
+  mécanique du menu (jeu figé, photo, fermeture).
+- [Le menu en jeu](./fonctionnalites/menu-en-jeu.md) : « Le volet » ou « Un seul trait », ce qu'on y met,
+  « Personnaliser ».
+- [Le lecteur de musique en jeu](./fonctionnalites/lecteur-en-jeu.md) : ses playlists, celles qu'Apple Music propose, et tous
+  leurs morceaux, sans quitter la partie.
 - [Son : volume et sortie](./fonctionnalites/sortie-du-son.md) : volume, casque, enceintes… depuis le hub ou en jeu.
 - [Flawless Widescreen](./fonctionnalites/flawless-widescreen.md) : correctifs ultrawide activés tout seuls.
 
 ### Installations et temps de jeu
-- [Installer un jeu et suivre les téléchargements](./fonctionnalites/installations.md)
+- [Installer un jeu et suivre les téléchargements](./fonctionnalites/installations.md) : la carte « Installer », où en est le
+  téléchargement, « Installé, prêt à jouer ».
 - [Temps de jeu (et mode arrière-plan)](./fonctionnalites/temps-de-jeu.md)
 
 ### Coulisses

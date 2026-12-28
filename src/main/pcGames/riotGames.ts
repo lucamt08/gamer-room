@@ -48,6 +48,20 @@ const RIOT_PRODUCTS: Record<string, string> = {
   lion: '2XKO'
 }
 
+/** Le dossier de ces jeux ne porte pas leur nom. */
+const RIOT_FOLDERS: Record<string, string> = { bacon: 'LoR' }
+
+/** Les noms de ce jeu chez Riot (« valorant.live ») : le sien, et celui de son dossier. (Ils servent à reconnaître sa boîte « Installer ».) */
+export function riotNames(riotId: string): string[] {
+  const [product] = riotId.split('.')
+  return [RIOT_PRODUCTS[product], RIOT_FOLDERS[product]].filter((name) => name !== undefined)
+}
+
+/** Ce texte contient-il le nom d'un jeu Riot (en anglais) ? */
+export function namesRiotGame(text: string): boolean {
+  return Object.values(RIOT_PRODUCTS).some((name) => text.toLowerCase().includes(name.toLowerCase()))
+}
+
 /** Dossier des informations de Riot : C:\ProgramData\Riot Games. */
 function riotDataFolder(): string {
   return join(process.env['ProgramData'] ?? 'C:\\ProgramData', 'Riot Games')
@@ -126,9 +140,12 @@ function prettyName(product: string): string {
   return product.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
 }
 
-/** Les jeux notés dans le dossier Metadata de Riot : "<produit>.<version>" → dossier d'installation. */
-function readProductSettings(): Map<string, string> {
-  const products = new Map<string, string>()
+/**
+ * Les jeux notés dans le dossier Metadata de Riot : "<produit>.<version>" → son dossier (null : jamais installé), et celui où Riot
+ * l'installe (« D:\Riot Games », noté même pour un jeu jamais installé).
+ */
+function readProducts(): Map<string, { folder: string | null; root: string | null }> {
+  const products = new Map<string, { folder: string | null; root: string | null }>()
   const metadata = join(riotDataFolder(), 'Metadata')
   let folders: string[]
   try {
@@ -141,13 +158,23 @@ function readProductSettings(): Map<string, string> {
     if (!/^[a-z0-9_]+\.[a-z0-9_]+$/i.test(folder)) continue
     try {
       const yaml = readFileSync(join(metadata, folder, `${folder}.product_settings.yaml`), 'utf8')
-      const path = /^product_install_full_path:\s*"?([^"\r\n]+?)"?\s*$/m.exec(yaml)?.[1]
-      if (path) products.set(folder.toLowerCase(), normalize(path))
+      const pathOf = (line: string): string | null => {
+        const path = new RegExp(`^${line}:\\s*"?([^"\\r\\n]+?)"?\\s*$`, 'm').exec(yaml)?.[1]
+        return path ? normalize(path) : null
+      }
+      products.set(folder.toLowerCase(), { folder: pathOf('product_install_full_path'), root: pathOf('product_install_root') })
     } catch {
       // pas de fichier de réglages : ce jeu n'a jamais été installé
     }
   }
   return products
+}
+
+/** Le dossier où Riot propose d'installer ce jeu (null : il ne l'a jamais noté), et ceux des jeux Riot déjà installés. */
+export function readRiotRoots(riotId: string): { own: string | null; used: string[] } {
+  const products = readProducts()
+  const used = [...products.values()].flatMap(({ folder, root }) => (folder && root && existsSync(folder) ? [root] : []))
+  return { own: products.get(riotId.toLowerCase())?.root ?? null, used }
 }
 
 /**
@@ -158,9 +185,9 @@ export function listRiotGames(uninstall: RiotUninstallEntries = readUninstallEnt
   const client = findRiotClient(uninstall)
   if (!client) return []
   const games: RiotGame[] = []
-  for (const [riotId, folder] of readProductSettings()) {
+  for (const [riotId, { folder }] of readProducts()) {
     // Le dossier noté par Riot peut ne plus exister (jeu désinstallé, serveur de test jamais téléchargé…)
-    if (!existsSync(folder)) continue
+    if (!folder || !existsSync(folder)) continue
     const exePath = findMainExe(folder)
     if (!exePath) continue // téléchargement pas encore commencé
     const [product, patchline] = riotId.split('.')

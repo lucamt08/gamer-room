@@ -154,6 +154,21 @@ html.da-classic .action-line.is-on {
   opacity: 1;
 }
 
+/* On a cliqué sur « Installer », et la fenêtre du magasin se prépare (LauncherPanel.tsx) : le trait respire. Pas de cadre
+   autour du mot, comme sur les boutons des autres endroits (.panel-trigger-waiting, styles.css) */
+html.da-classic .action-row .panel-trigger-waiting {
+  animation: none;
+}
+html.da-classic .action-row:has(.panel-trigger-waiting) .action-line.is-on,
+html.da-classic .action-row .panel-trigger-waiting .action-gauge {
+  animation: action-line-wait 1.1s ease-in-out infinite;
+}
+@keyframes action-line-wait {
+  50% {
+    opacity: 0.25;
+  }
+}
+
 /* Téléchargement : la ligne grise, et ce qui est déjà arrivé, dans la couleur de la palette */
 html.da-classic .action-row .play-btn.has-progress::after,
 html.da-classic .action-gauge {
@@ -173,6 +188,11 @@ html.da-classic .action-gauge {
   background: var(--accent);
   box-shadow: 0 0 14px rgba(var(--accent-rgb), 0.5);
   transition: width 0.8s linear;
+}
+/* En pause dans le magasin : ce qui est arrivé reste là, sans la couleur ni la lueur de ce qui avance */
+html.da-classic .play-btn.is-paused .action-gauge {
+  background: color-mix(in srgb, var(--text) 60%, transparent);
+  box-shadow: none;
 }
 /* (seul sous le jeu : une ligne assez longue pour qu'on la voie avancer) */
 html.da-classic .details .play-btn.has-progress {

@@ -148,7 +148,7 @@ const SettingsPanel = forwardRef<HTMLDivElement, Props>(function SettingsPanel(
     if (!background || !savedStyle.current) return
     previewLook(background.style === savedStyle.current ? background : null)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [background?.style, background?.background, background?.windowForm, background?.overlayLayout])
+  }, [background?.style, background?.background, background?.windowForm])
 
   // Le focus demandé (ouverture, page ouverte ou refermée…), une fois le nouveau contenu affiché.
   // (useEffect et pas useLayoutEffect : à l'ouverture, il passe APRÈS celui de Modal.tsx, qui choisit le 1er bouton)

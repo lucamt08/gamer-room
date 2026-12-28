@@ -14,6 +14,12 @@
 //  Catalogue (la bibliothèque du compte : nom, jeu ou logiciel, identifiants)
 //   1. ancien : …\EpicGamesLauncher\Data\Catalog\catcache.bin (du JSON en Base64)
 //   2. nouveau : …\com.epicgames.eglv2\cache\prod\catalog-cache.json
+//  Dossier où Epic installe d'habitude (carte « Installer », installCard/places.ts)
+//   1. nouveau : …\com.epicgames.eglv2\settings\app-settings.json (defaultInstallDir)
+//   2. ancien : %LOCALAPPDATA%\EpicGamesLauncher\Saved\Config\Windows*\GameUserSettings.ini (DefaultAppInstallLocation)
+//  Téléchargement en cours (downloads/epicDownloads.ts), nouveau launcher seulement :
+//   …\com.epicgames.eglv2\download\queue.json (sa file d'attente), logs\EpicGamesLauncher_<date>.log (ce qu'il en fait),
+//   cache\prod\whole-build-size-cache.json (la place que prendra chaque jeu)
 //  Jamais lus : les fichiers du COMPTE du nouveau launcher (dossier auth).
 
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
@@ -36,6 +42,8 @@ export interface EpicInstall {
   /** Téléchargement terminé ? */
   complete: boolean
   sizeBytes: number | null
+  /** Quand Epic a écrit cette ligne, à la seconde près (ms ; 0 = pas indiqué). Nouveau launcher seulement */
+  writtenAt?: number
 }
 
 /** Un produit de la bibliothèque du compte Epic. */
@@ -46,6 +54,8 @@ export interface EpicCatalogItem {
   /** AppName de sa version Windows */
   appName: string
   isGame: boolean
+  /** Epic le confie au launcher de son éditeur (« UbisoftConnect »…) : c'est lui qui l'installe. null = Epic s'en occupe */
+  managedBy: string | null
 }
 
 const programData = (): string => process.env['ProgramData'] ?? 'C:\\ProgramData'
@@ -90,23 +100,31 @@ function fromManifests(): EpicInstall[] {
   return found
 }
 
-/** Nouveau launcher : une ligne de JSON par jeu (la première ligne est un en-tête, sans dossier). */
+/**
+ * Nouveau launcher : une ligne de JSON par jeu (la première ligne est un en-tête). Il ne corrige jamais une ligne : il en ajoute
+ * une à chaque étape (« complete: false » quand une installation ou une mise à jour commence, puis « true »), et une ligne sans
+ * dossier quand le jeu est désinstallé. La DERNIÈRE ligne d'un jeu dit donc vrai.
+ */
 function fromInstallations(): EpicInstall[] {
-  const found: EpicInstall[] = []
-  if (!newData()) return found
+  const found = new Map<string, EpicInstall>()
+  if (!newData()) return []
   let lines: string[] = []
   try {
     lines = readFileSync(join(newData(), 'installations.jsonl'), 'utf8').split(/\r?\n/)
   } catch {
-    return found
+    return []
   }
   for (const line of lines) {
     if (!line.trim()) continue
     try {
       const item = JSON.parse(line) as Record<string, unknown>
-      if (!str(item['dir'])) continue // (l'en-tête)
+      const id = str(item['installationId']) || str(item['artifactId'])
+      if (!str(item['dir'])) {
+        found.delete(id) // (désinstallé ; l'en-tête, lui, n'a pas de numéro)
+        continue
+      }
       if (str(item['platform']) && str(item['platform']) !== 'Windows') continue
-      found.push({
+      found.set(id, {
         appName: str(item['artifactId']),
         namespace: str(item['namespace']),
         itemId: str(item['itemId']),
@@ -115,18 +133,20 @@ function fromInstallations(): EpicInstall[] {
         name: '',
         isGame: null,
         complete: item['complete'] !== false,
-        sizeBytes: null
+        sizeBytes: null,
+        writtenAt: Date.parse(str(item['writtenAt'])) || 0
       })
     } catch {
       // ligne illisible (fichier en cours d'écriture) : on passe à la suivante
     }
   }
-  return found
+  return [...found.values()]
 }
 
 /**
  * Tout ce qu'Epic dit avoir installé, tous endroits réunis (un jeu noté aux deux endroits n'est rendu qu'une fois,
- * ses renseignements complétés l'un par l'autre). Dossiers au format de Windows.
+ * ses renseignements complétés l'un par l'autre ; pour son dossier et « fini ou pas », c'est le nouveau launcher qui sait).
+ * Dossiers au format de Windows.
  */
 export function readEpicInstalls(): EpicInstall[] {
   const byApp = new Map<string, EpicInstall>()
@@ -145,11 +165,112 @@ export function readEpicInstalls(): EpicInstall[] {
       exe: known.exe || entry.exe,
       name: known.name || entry.name,
       isGame: known.isGame ?? entry.isGame,
-      complete: known.complete && entry.complete,
+      folder: entry.folder,
+      complete: entry.complete,
       sizeBytes: known.sizeBytes ?? entry.sizeBytes
     })
   }
-  return [...byApp.values()]
+  // (Le nouveau launcher ne note pas la taille dans sa liste, mais il l'a calculée en ouvrant sa boîte « Installer »)
+  return [...byApp.values()].map((i) => (i.sizeBytes ? i : { ...i, sizeBytes: readEpicInstallSize(i.appName) }))
+}
+
+/**
+ * Quand Epic a-t-il commencé à installer ce jeu (ms, à la seconde près) ? null : pas depuis `since`, ou il a fini. (Le nouveau
+ * launcher ajoute une ligne à sa liste dès le début, avec « complete: false ».)
+ * ⚠️ C'est la date de SA ligne qui compte, jamais celle du fichier : World War Z, abandonné trois semaines plus tôt et resté « pas
+ * fini », « se téléchargeait » dès que Control ajoutait sa ligne (Isaac, le 24/12/2026).
+ */
+export function epicStartedAt(appName: string, since: number): number | null {
+  if (!newData() || !appName) return null
+  try {
+    if (statSync(join(newData(), 'installations.jsonl')).mtimeMs < since) return null // (rien de neuf : inutile de tout relire)
+  } catch {
+    return null
+  }
+  const install = fromInstallations().find((i) => i.appName === appName)
+  const at = install?.writtenAt ?? 0
+  return install && !install.complete && at >= since - 1_000 ? at : null
+}
+
+/** Le dossier où Epic installe ce jeu (ou a commencé à l'installer), ou null. */
+export function epicFolderOf(appName: string): string | null {
+  return fromInstallations().find((i) => i.appName === appName)?.folder ?? null
+}
+
+// --- Téléchargement en cours -------------------------------------------------------------------------------
+
+/** Les jeux dans la file d'attente d'Epic (téléchargement en cours, en attente ou en pause) : leur AppName → en pause ? */
+export function readEpicQueue(appNames: string[]): Map<string, boolean> {
+  const queued = new Map<string, boolean>()
+  try {
+    const queue = JSON.parse(readFileSync(join(newData(), 'download', 'queue.json'), 'utf8')) as { operations?: unknown }
+    for (const operation of Array.isArray(queue.operations) ? (queue.operations as unknown[]) : []) {
+      // (On ne connaît pas toutes ses cases : on y cherche le jeu, et le mot « paused »)
+      const text = JSON.stringify(operation)
+      const name = appNames.find((n) => text.includes(`"${n}"`) || text.includes(`:${n}"`))
+      if (name) queued.set(name, /"paused(ByUser)?":true|:"paused"/i.test(text))
+    }
+  } catch {
+    // (pas le nouveau launcher, ou file en cours d'écriture)
+  }
+  return queued
+}
+
+/** La place que prendra ce jeu, en octets, si Epic l'a déjà calculée (il le fait en ouvrant sa boîte « Installer »). */
+export function readEpicInstallSize(appName: string): number | null {
+  try {
+    const sizes = JSON.parse(readFileSync(join(newData(), 'cache', 'prod', 'whole-build-size-cache.json'), 'utf8')) as {
+      entries?: Record<string, { installSize?: unknown }>
+    }
+    const entry = Object.entries(sizes.entries ?? {}).find(([id]) => id.endsWith(`:${appName}`))
+    return Number(entry?.[1]?.installSize) || null
+  } catch {
+    return null
+  }
+}
+
+/** Le journal du nouveau launcher (le plus récent), ou null. */
+export function findEpicLog(): string | null {
+  if (!newData()) return null
+  const folder = join(newData(), 'logs')
+  try {
+    // (leur nom contient la date : le dernier par ordre alphabétique est le plus récent)
+    const name = readdirSync(folder)
+      .filter((f) => /^EpicGamesLauncher_.+\.log$/i.test(f))
+      .sort()
+      .at(-1)
+    return name ? join(folder, name) : null
+  } catch {
+    return null
+  }
+}
+
+/** Le launcher à qui Epic confie ce jeu (« UbisoftConnect », « Origin »…), ou null : Epic s'en occupe lui-même. */
+export function epicGameManager(appName: string): string | null {
+  return readEpicCatalog().find((item) => item.appName === appName)?.managedBy ?? null
+}
+
+/** Le dossier où Epic installe ses jeux d'habitude (réglé dans Epic), ou null s'il ne l'a noté nulle part. */
+export function readEpicDefaultFolder(): string | null {
+  const isFolder = (path: string): boolean => /^[a-z]:[\\/]/i.test(path)
+  try {
+    const settings = JSON.parse(readFileSync(join(newData(), 'settings', 'app-settings.json'), 'utf8')) as Record<string, unknown>
+    const folder = str(settings['defaultInstallDir'])
+    if (isFolder(folder)) return normalize(folder)
+  } catch {
+    // (pas le nouveau launcher)
+  }
+  const config = join(process.env['LOCALAPPDATA'] ?? '', 'EpicGamesLauncher', 'Saved', 'Config')
+  for (const edition of ['Windows', 'WindowsEditor']) {
+    try {
+      const text = readFileSync(join(config, edition, 'GameUserSettings.ini'), 'utf8')
+      const folder = /^DefaultAppInstallLocation=(.+)$/m.exec(text)?.[1].trim() ?? ''
+      if (isFolder(folder)) return normalize(folder)
+    } catch {
+      // (pas l'ancien non plus)
+    }
+  }
+  return null
 }
 
 /** Le launcher Epic est-il sur ce PC (l'ancien ou le nouveau : leurs dossiers de données) ? */
@@ -168,7 +289,15 @@ function catalogItem(raw: unknown): EpicCatalogItem | null {
   const release = releases.find((r) => r?.appId && (!Array.isArray(r.platform) || r.platform.includes('Windows')))
   const title = str(item['title']).replace(/[®™©]/g, '').trim()
   if (!title || !release?.appId || !str(item['namespace']) || !str(item['id'])) return null
-  return { title, namespace: str(item['namespace']), itemId: str(item['id']), appName: release.appId, isGame: categories.includes('games') }
+  const attributes = (item['customAttributes'] ?? {}) as Record<string, { value?: unknown } | undefined>
+  return {
+    title,
+    namespace: str(item['namespace']),
+    itemId: str(item['id']),
+    appName: release.appId,
+    isGame: categories.includes('games'),
+    managedBy: str(attributes['ThirdPartyManagedProvider']?.value) || str(attributes['ThirdPartyManagedApp']?.value) || null
+  }
 }
 
 /** Ancien catalogue : une liste de produits, en JSON encodé en Base64. */

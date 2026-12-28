@@ -54,6 +54,9 @@ html.da-pop.bg-light .pop {
 .cover-card-state,
 .cinema-thumb-state,
 .pop-tile-state,
+.band-ring,
+.band-item-gauge,
+.installed-toast,
 .shop-owned,
 .shop-owned-inline,
 .shp-owned,
@@ -67,7 +70,10 @@ html.da-pop.bg-light .pop {
 .party-pill.primary:focus,
 .update-banner,
 .loading-bar-fill,
-.da-loading-bar-fill {
+.launch-preview,
+.film,
+.da-loading-bar-fill,
+.floor-role-act {
   --accent: var(--c-act);
   --accent-rgb: var(--c-act-rgb);
   --accent-2: var(--c-act-2);
@@ -93,6 +99,7 @@ input:is([type='range'], [type='checkbox']):not(.media-tinted *),
 .audio-choice-mark,
 .audio-volume-value,
 .band-check,
+.install-check > i,
 .fr-success,
 .fr-scan.is-done,
 .fr-game-check,
@@ -116,7 +123,8 @@ input:is([type='range'], [type='checkbox']):not(.media-tinted *),
 .shop-best-label,
 .shop-offer-tag,
 .shop-offer-best:not(:hover, :focus-visible, :focus),
-.shop-offer-best .shop-offer-amount {
+.shop-offer-best .shop-offer-amount,
+.floor-role-price {
   --accent: var(--c-price);
   --accent-rgb: var(--c-price-rgb);
   --accent-2: var(--c-price-2);
@@ -135,7 +143,7 @@ input:is([type='range'], [type='checkbox']):not(.media-tinted *),
 .gd-reviews,
 .radio-fav-on,
 .page-tab-dot,
-.floor-badge {
+.floor-role-note {
   --accent: var(--c-note);
   --accent-rgb: var(--c-note-rgb);
   --accent-2: var(--c-note-2);
@@ -177,7 +185,8 @@ input:is([type='range'], [type='checkbox']):not(.media-tinted *),
 .fr-profile-avatar,
 .fr-profile-badge,
 .fr-ready-avatar,
-.account-avatar-icon {
+.account-avatar-icon,
+.floor-role-social {
   --accent: var(--c-social);
   --accent-rgb: var(--c-social-rgb);
   --accent-2: var(--c-social-2);
@@ -189,13 +198,9 @@ input:is([type='range'], [type='checkbox']):not(.media-tinted *),
 .band-badge {
   --accent-2: var(--c-social);
 }
-.floor-badge {
-  --accent-2: var(--c-note);
-}
 
 /* ---------- Texte et dessins posés SUR une couleur ---------- */
 .band-badge,
-.floor-badge,
 .cover-card-state,
 .cinema-thumb-state,
 html:not(.bg-color, .bg-gradient) .pop-tile-state,
@@ -209,7 +214,6 @@ html:not(.da-classic) :is(.btn-primary, .party-pill.primary),
 html:not(.da-classic) .play-btn:is(:hover, :focus-visible) .play-btn-icon,
 html:not(.da-classic) .gd-watch-icon,
 html:not(.da-classic) .game-overlay-item.selected:not(.danger) .game-overlay-icon,
-html.da-classic.dav-ov-rail .game-overlay-panel:not(.with-party) .game-overlay-item.selected:not(.danger) .game-overlay-icon,
 html.da-classic .party-pill.primary,
 html.da-pop :is(.tab-active, .tab-active:hover, .settings-nav-item.is-current, .quick-menu-item.pad-focus, .music-play, .cm-row-pressed),
 html.da-pop .vkb-key-active,
