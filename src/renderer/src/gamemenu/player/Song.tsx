@@ -7,6 +7,7 @@
 import { useRef, type MutableRefObject, type ReactElement } from 'react'
 import { t } from '@shared/i18n'
 import { formatTime } from '../../components/useSpotify'
+import Cover from '../../floors/Picture'
 import { Icon, type IconName } from '../icons'
 import { clamp, ease, mix, setStyle, Spring, useFrame } from '../motion'
 import { Picture, Range } from '../parts'
@@ -60,6 +61,9 @@ interface Props {
   dragged: MutableRefObject<number | null>
   onCover: () => void
   onKey: (key: Key) => void
+  /** Ce que fait un clic sur la pochette, en mots et en dessin. */
+  coverName?: string
+  sign?: IconName
 }
 
 interface Card {
@@ -68,13 +72,20 @@ interface Card {
   o: Spring
 }
 
-export function Song({ handle, queue, keys, focus, onLine, dragged, onCover, onKey }: Props): ReactElement {
+export function Song({ handle, queue, keys, focus, onLine, dragged, onCover, onKey, coverName, sign }: Props): ReactElement {
   const { music, sound } = useMenuData()
   const { track } = music
   const image = artwork(track?.image, pixels())
+  const nothing = (
+    <span className="mp-nothing">
+      <Icon name="music" />
+    </span>
+  )
   const words = track?.title
     ? { title: track.title, artist: track.artist }
-    : { title: t('Rien ne joue'), artist: music.connected ? t('Choisis une playlist') : t('Lance ta musique : elle arrive ici') }
+    : music.connected
+      ? { title: t('Rien ne joue'), artist: t('Choisis une playlist') }
+      : { title: t('Ta musique'), artist: t('Spotify, Apple Music, la radio…') }
   const following = queue.list.filter((one) => one.rank > queue.at)
 
   const root = useRef<HTMLDivElement>(null)
@@ -96,6 +107,8 @@ export function Song({ handle, queue, keys, focus, onLine, dragged, onCover, onK
     part: new Spring(music.progress() ?? 0, 11),
     timed: new Spring(music.progress() === null ? 0 : 1, 12),
     say: new Spring(1, 11),
+    /** Le petit mot sous le titre, tout seul. */
+    below: new Spring(1, 11),
     /** Ce qui est écrit en ce moment, et sa largeur à la taille 1. */
     wrote: '',
     wide: 7,
@@ -191,7 +204,17 @@ export function Song({ handle, queue, keys, focus, onLine, dragged, onCover, onK
       }
 
       // --- Le titre : l'ancien s'en va d'abord, le nouveau arrive quand la place est libre ---
-      if (move.wrote !== now) {
+      if (move.wrote !== now && move.wrote.split('\n')[0] === words.title && move.say.target > 0) {
+        // (la même radio qui se connecte, ou en pause : son nom ne bouge pas, seul le petit mot dessous change)
+        move.below.speed = 30
+        move.below.to(0)
+        if (move.below.value < 0.04) {
+          write()
+          move.below.jump(0).to(1)
+          move.below.speed = 11
+        }
+      } else if (move.wrote !== now) {
+        move.below.to(1)
         move.say.speed = 30
         move.say.to(0)
         if (move.say.value < 0.04 && free) {
@@ -200,6 +223,7 @@ export function Song({ handle, queue, keys, focus, onLine, dragged, onCover, onK
           move.say.speed = 11
         }
       }
+      const below = move.below.step(dt)
       const say = move.say.step(dt)
       const rise = (1 - say) * (move.say.target > 0 ? 1.2 : 0) + over
       const fit = (space: number, least: number, most: number): number => clamp(space / move.wide, least, most)
@@ -218,7 +242,7 @@ export function Song({ handle, queue, keys, focus, onLine, dragged, onCover, onK
       put(artist.current, mix(x0 + start + 0.1, stand?.artist.x ?? 0, wide), mix(LINE_Y - 5.56, stand?.artist.y ?? 0, tall) + rise, ` scale(${(small / ARTIST).toFixed(4)})`)
       // (son nom ne dépasse pas la place du titre)
       setStyle(artist.current, 'max-width', `${(((space || 1) * ARTIST) / small).toFixed(1)}cqh`)
-      see(artist.current, seenWords * 0.86, false)
+      see(artist.current, seenWords * 0.86 * below, false)
 
       // --- La grande pochette, quand le lecteur lui prête une place ---
       if (stand && away > 0.002) {
@@ -281,18 +305,17 @@ export function Song({ handle, queue, keys, focus, onLine, dragged, onCover, onK
               aria-label={one.rank === queue.at ? t('Ouvrir le lecteur') : one.track.title}
               onClick={() => (one.rank > queue.at ? music.hop(one.rank - queue.at) : onCover())}
             >
-              {one.track.image && <img src={artwork(one.track.image, pixels()) ?? ''} alt="" draggable={false} />}
+              <Cover src={artwork(one.track.image, pixels())} className="" />
             </button>
           ))}
-      <button ref={box} type="button" tabIndex={-1} className="mp-cover" aria-label={t('En écoute')} onClick={onCover}>
-        {image ? (
-          <Picture src={image} />
-        ) : (
-          <span className="mp-nothing">
-            <Icon name="music" />
-          </span>
-        )}
+      <button ref={box} type="button" tabIndex={-1} className="mp-cover" aria-label={coverName ?? t('En écoute')} onClick={onCover}>
+        {image ? <Picture src={image} instead={nothing} /> : nothing}
         <i className="mp-dark" />
+        {sign && (
+          <i className="mp-sign">
+            <Icon name={sign} />
+          </i>
+        )}
       </button>
       <h2 ref={title} className="mp-title" />
       <span ref={artist} className="mp-artist" />
@@ -354,7 +377,9 @@ function text(node: HTMLElement | null, value: string): void {
 const pixels = (): number => Math.min(1500, Math.ceil((56 * stage.unit * window.devicePixelRatio) / 100) * 100)
 
 /** Les commandes que ce service comprend. */
-export function keysFor(music: { apple: boolean; track: { controlled: boolean; liked: boolean | null | undefined } | null }): Key[] {
+export function keysFor(music: { apple: boolean; connected: boolean; track: { controlled: boolean; liked: boolean | null | undefined } | null }): Key[] {
+  // (aucun service relié : rien à commander)
+  if (!music.track && !music.connected) return []
   return KEYS.filter((key) => {
     if (key === 'shuffle') return !!music.track?.controlled
     if (key === 'repeat') return music.apple && !!music.track?.controlled

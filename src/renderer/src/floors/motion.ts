@@ -1,4 +1,4 @@
-// Le MOTEUR DES MOUVEMENTS du menu sous le carrousel (HubFloors.tsx, FloorLine.tsx, Rail.tsx).
+// Le MOTEUR DES MOUVEMENTS du menu sous le hub (HubFloors.tsx, MenuLine.tsx, Rail.tsx).
 //
 // Tout y bouge avec des RESSORTS : un ressort repart toujours de là où il est, avec sa vitesse. On peut donc changer
 // d'avis en plein mouvement (bas, bas, haut…) sans aucun à-coup. (C'est la même formule que components/wordTabs/
@@ -91,6 +91,14 @@ export class BouncySpring extends Spring {
  * sur tous les écrans. `u` : cette unité en pixels ; `W` : la largeur de l'écran dans cette unité (178 en 16/9, 239 en 21/9).
  */
 export const stage = { u: innerHeight / 100, W: (innerWidth / innerHeight) * 100 }
+/** À gauche, tout est aligné sur le carrousel, les bibliothèques et les infos du jeu (6 % de la largeur). */
+export const lineLeft = (): number => stage.W * 0.06
+/** À droite, les lignes s'effacent avant les repères (FloorMarks.tsx). */
+export const LINE_RIGHT = 13.5
+/** La largeur qu'a une ligne. */
+export const lineRoom = (): number => stage.W - lineLeft() - LINE_RIGHT
+/** Un écran étroit : la même ligne, plus serrée (hubMenu.css). */
+export const lineSize = (): string => (lineRoom() < 90 ? ' is-small' : lineRoom() < 140 ? ' is-medium' : '')
 function measureStage(): void {
   stage.u = Math.max(1, innerHeight / 100)
   stage.W = innerWidth / stage.u

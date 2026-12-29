@@ -163,12 +163,19 @@ export function Hours({ big, unit }: { big: string; unit: string }) {
   )
 }
 
-/** Les réglages du jeu, comme ils sont mis en ce moment. */
-export function Switches({ items }: { items: { id: string; label: string; yes: boolean }[] }) {
+/** Les réglages du jeu, comme ils sont mis en ce moment. À la souris, chaque interrupteur se bascule d'un clic. */
+export function Switches({ items }: { items: { id: string; label: string; yes: boolean; flip: () => void }[] }) {
   return (
     <span className="floor-switches">
       {items.map((item) => (
-        <span key={item.id} className={item.yes ? 'is-yes' : undefined}>
+        <span
+          key={item.id}
+          className={item.yes ? 'is-yes' : undefined}
+          onClick={(event) => {
+            event.stopPropagation()
+            item.flip()
+          }}
+        >
           <u>
             <s />
           </u>

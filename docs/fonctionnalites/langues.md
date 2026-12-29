@@ -11,8 +11,11 @@ alphabet, dates, nombres
 [locales/](../../src/shared/i18n/locales/en.json) (en, es, de, it, pt, nl, pl, tr, ru, ja, zh) ·
 [appLanguage.ts](../../src/main/appLanguage.ts) ·
 [language.ts](../../src/renderer/src/i18n/language.ts) ·
+[languageBefore.ts](../../src/renderer/src/i18n/languageBefore.ts) (« Revenir au français ») ·
 [rich.tsx](../../src/renderer/src/i18n/rich.tsx) ·
-[LanguageSettings.tsx](../../src/renderer/src/components/LanguageSettings.tsx) ·
+[inside.tsx](../../src/renderer/src/panels/settings/inside.tsx) (la page de la langue, dans les Paramètres) ·
+[LanguageSettings.tsx](../../src/renderer/src/components/LanguageSettings.tsx) (la même liste, au premier démarrage et dans les DA
+de test) ·
 [languageSettings.css](../../src/renderer/src/components/languageSettings.css) ·
 [fonts-by-language.css](../../src/renderer/src/theme/fonts-by-language.css) ·
 [accountServerTexts.ts](../../src/main/account/accountServerTexts.ts) ·
@@ -22,7 +25,7 @@ alphabet, dates, nombres
 
 ## En une phrase
 
-Gamer Room parle **12 langues**, au choix dans Paramètres › Langue, et tout change tout de suite, sans redémarrer.
+Gamer Room parle **12 langues**, au choix dans Paramètres → Appli → « Langue », et tout change tout de suite, sans redémarrer.
 
 ## Ce que voit le joueur
 
@@ -34,11 +37,14 @@ l'anglais.
 
 C'est la règle la plus importante : une erreur de langue doit se réparer sans rien comprendre à l'écran.
 
-- **« Language » et un globe**, toujours en anglais : tout en bas des rubriques des Paramètres, dans le tiroir
-  « Paramètres » du bandeau du haut, sur l'accueil du premier démarrage, et dans le menu de l'icône près de l'horloge.
+- **« Language »**, toujours en anglais : avec un globe, sur l'accueil du [premier démarrage](./premier-demarrage.md) et tout en
+  bas de la fenêtre Paramètres des [DA de test](./da-cinema-et-pop.md) ; et dans le menu de l'icône près de l'horloge, quand
+  elle y est.
+- **La recherche** : dans la page Paramètres, écrire « language », « english » ou « deutsch » dans « Chercher un réglage » trouve
+  la langue, quelle que soit celle de l'écran.
 - **Chaque langue est écrite dans sa langue** (« Deutsch », « 日本語 »), jamais traduite : on reconnaît la sienne.
 - **« Revenir au français »** (dans la langue d'avant) reste en haut de la liste après un changement, même si on a
-  fermé la fenêtre. Plusieurs langues essayées de suite : le bouton ramène à la première.
+  quitté la page entre-temps. Plusieurs langues essayées de suite : le bouton ramène à la première.
 
 ### Ce qui change avec la langue
 

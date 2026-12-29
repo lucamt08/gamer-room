@@ -1,4 +1,4 @@
-// La LIGNE D'INFOS sous un tiroir du menu sous le carrousel : le nom de la carte choisie, ce que fait A (avec le trait de
+// La LIGNE D'INFOS sous un tiroir du menu sous le hub : le nom de la carte choisie, ce que fait A (avec le trait de
 // couleur), et quelques mots. Quand on change de carte, l'ancien texte s'en va d'abord (vite), le nouveau arrive ensuite :
 // jamais l'un sur l'autre.
 import { useEffect, useRef, useState } from 'react'
@@ -6,7 +6,6 @@ import { ControlKey } from '../components/ControlHints'
 import { useInputMode } from '../input/inputMode'
 import { t } from '@shared/i18n'
 import { stage } from './motion'
-import { PlayMark } from './PieceName'
 import type { FloorCardItem } from './floorTypes'
 
 /** Le temps que l'ancien texte met à partir. */
@@ -28,7 +27,7 @@ export function Caption({ card, id, onRun }: { card: FloorCardItem; id: string; 
     <div className={`floor-caption-text floor-role-${now.role}${same ? ' is-in' : ''}`} key={same ? id : shown.id}>
       <b className="floor-caption-title">{now.label}</b>
       <button type="button" tabIndex={-1} className="floor-caption-verb" onClick={onRun}>
-        {pad ? <ControlKey pad="face-down" keyName={t('Entrée')} size={Math.round(stage.u * 1.9)} /> : now.play ? <PlayMark /> : null}
+        {pad && <ControlKey pad="face-down" keyName={t('Entrée')} size={Math.round(stage.u * 1.9)} />}
         <span>{now.verb}</span>
       </button>
       <span className="floor-caption-facts">

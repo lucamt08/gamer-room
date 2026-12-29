@@ -1,7 +1,7 @@
 # 0069. Le lecteur de musique en jeu : petit d'abord, le même dans les deux menus
 
 - **Date :** 24/12/2026
-- **Statut :** Acceptée
+- **Statut :** Acceptée · complétée par [0075](./0075-un-volet-et-des-pages.md) (le même lecteur est aussi la page « Musique » du hub)
 - **Qui :** Isaac
 
 ## Contexte

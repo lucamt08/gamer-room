@@ -1,6 +1,7 @@
 // Choix de la jaquette via SteamGridDB, en 2 étapes :
 //  1. choisir le bon jeu dans les résultats de recherche ;
 //  2. choisir la jaquette parmi celles proposées.
+// Un seul jeu trouvé : ses jaquettes sont montrées tout de suite.
 // Si le nom tapé ne donne rien (faute de frappe, nom de fichier, abréviation...), l'appli
 // essaie toute seule des orthographes corrigées et propose le nom officiel le plus probable.
 import { forwardRef, useEffect, useState } from 'react'
@@ -51,6 +52,10 @@ const CoverPicker = forwardRef<HTMLDivElement, Props>(function CoverPicker(
       const found = await window.api.sgdbSearch(term)
       setResults(found.results)
       setCorrection(found.correctedTerm ? { typed: term, corrected: found.correctedTerm } : null)
+      const only = found.results.length === 1 && !found.correctedTerm ? found.results[0] : null
+      if (!only) return
+      setChosen(only)
+      setGrids(await window.api.sgdbGrids(only.id))
     })
 
   const choose = (result: SgdbGame): Promise<void> =>
@@ -79,7 +84,7 @@ const CoverPicker = forwardRef<HTMLDivElement, Props>(function CoverPicker(
   const nameDiffers = chosen !== null && chosen.name.toLowerCase() !== game.name.toLowerCase()
 
   return (
-    <Modal title={t('Jaquette — {name}', { name: game.name })} onClose={onClose} ref={ref}>
+    <Modal title={t('Changer la jaquette')} onClose={onClose} ref={ref}>
       <form
         className="search-row"
         onSubmit={(e) => {
@@ -87,7 +92,7 @@ const CoverPicker = forwardRef<HTMLDivElement, Props>(function CoverPicker(
           search()
         }}
       >
-        <input value={term} onChange={(e) => setTerm(e.target.value)} placeholder={t('Nom du jeu')} />
+        <input value={term} onChange={(e) => setTerm(e.target.value)} placeholder={t('Nom du jeu')} data-vk-submit />
         <button type="submit" className="btn">
           {t('Rechercher')}
         </button>

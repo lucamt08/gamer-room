@@ -22,12 +22,14 @@ orthographes.
 
 - **Automatiquement** : après l'ajout d'un jeu, la jaquette arrive toute seule, et le jeu est renommé avec son nom
   officiel (« HorizonForbiddenWest_x64 » devient « Horizon Forbidden West »).
-- **À la main** : bouton « Jaquette » (touche `C`, bouton X / Carré). Étape 1 : choisir le bon jeu dans les
-  résultats. Étape 2 : choisir l'image parmi celles proposées.
+- **À la main** : touche `C` (X / Carré) sur l'étagère, « Jaquette » dans la fiche du jeu, ou « Changer la jaquette » dans ses
+  [réglages](./gerer-la-bibliotheque.md). La fenêtre « Changer la jaquette » a deux étapes : choisir le bon jeu dans les
+  résultats, puis l'image parmi celles proposées. (Un seul jeu trouvé : ses images sont montrées tout de suite.)
 - **Sans clé SteamGridDB** : les jaquettes arrivent quand même, par le
   [serveur des jaquettes](./serveur-des-jaquettes.md). Sans clé ET sans serveur (en panne, pas d'Internet), les
   boîtes restent d'une couleur unie (calculée à partir du nom du jeu).
-- **Après « + Jeux de ce PC »**, les jaquettes sont cherchées 4 à la fois (`COVER_SEARCHES_AT_ONCE`).
+- **Après « [Ajouter un jeu](./detection-des-jeux-du-pc.md) »**, les jaquettes sont cherchées 4 à la fois
+  (`COVER_SEARCHES_AT_ONCE`).
 - **Clé ajoutée après les jeux** : dès qu'on enregistre la clé, les jaquettes des jeux qui n'en ont pas arrivent
   toutes seules, sans rien relancer. Que la clé soit mise avant ou après l'ajout des jeux, le résultat est le même.
 
@@ -35,9 +37,9 @@ orthographes.
 
 ### La clé API
 
-Un joueur peut mettre **sa propre clé** SteamGridDB (gratuite : steamgriddb.com → Préférences → API) dans les
-Paramètres. Elle est rangée dans `settings.json` sur le PC, **jamais** dans le code ni dans Git. Elle est
-**facultative** : sans elle, Gamer Room passe par le [serveur des jaquettes](./serveur-des-jaquettes.md), qui a la clé
+Un joueur peut mettre **sa propre clé** SteamGridDB (gratuite : steamgriddb.com → Préférences → API) dans Paramètres → Appli →
+« Pour les curieux » → « Ma clé SteamGridDB ». Elle est rangée dans `settings.json` sur le PC, **jamais** dans le code ni dans
+Git. Elle est **facultative** : sans elle, Gamer Room passe par le [serveur des jaquettes](./serveur-des-jaquettes.md), qui a la clé
 de Gamer Room (`canFetchArt()` : clé du joueur OU serveur). Avec elle, le joueur ne dépend que de lui.
 
 ### La recherche automatique (`autoCover`)
@@ -89,7 +91,7 @@ Maintenant, `fillMissingCovers` repasse sur tous les jeux **sans jaquette**, un 
 
 Chaque jaquette trouvée est envoyée tout de suite à l'interface (`gameUpdated`). Si plusieurs jeux SteamGridDB
 correspondent, on ne demande rien (sinon une fenêtre par jeu !) : la boîte reste unie, et le joueur choisit avec
-le bouton « Jaquette ». Si la clé est refusée (401) ou si le serveur des jaquettes est en panne, on s'arrête
+« Changer la jaquette ». Si la clé est refusée (401) ou si le serveur des jaquettes est en panne, on s'arrête
 (`isFatalArtError`) : inutile d'essayer les autres jeux.
 
 ### Retrouver le bon nom ([gameNames.ts](../../src/main/gameNames.ts))
@@ -131,11 +133,11 @@ Trois exceptions :
 - **Clé refusée (erreur 401)** : la clé du joueur est fausse ou a été changée sur le site.
 - **Jeu sans jaquette après un import** : normal si SteamGridDB ne le connaît pas (*Magic: Legends*), si c'est un
   contenu en plus et pas un jeu (*ARK Valguero*), ou si plusieurs jeux ont un nom proche (*Auto Chess*, *CRSED*) :
-  Gamer Room ne devine pas. Le joueur choisit avec le bouton « Jaquette ».
+  Gamer Room ne devine pas. Le joueur choisit avec « Changer la jaquette ».
 - Un jeu qui porte le nom de son **launcher** (« Longshot ») est recherché avec les noms du vrai jeu d'abord.
 - Le nom officiel n'est appliqué que si le résultat est **sûr**. Sinon, c'est le joueur qui choisit.
 - **Un jeu a déjà une mauvaise jaquette** (reçue avant le 22/12/2026) : elle reste, l'appli ne revient pas sur un jeu qui a
-  une jaquette. Choisir la bonne avec le bouton « Jaquette ».
+  une jaquette. Choisir la bonne avec « Changer la jaquette ».
 - **Les faux jeux du [robot testeur](../robot-testeur.md)** n'ont jamais de jaquette (`GAMER_ROOM_NO_ART`).
 - **Jaquettes carrées** : la DA « Pop » a des tuiles carrées. Pour elles, `squareCover.ts` télécharge EN PLUS une
   jaquette carrée du même jeu SteamGridDB, si elle existe (détails : [DA Cinéma et Pop](./da-cinema-et-pop.md)).

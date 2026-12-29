@@ -18,7 +18,7 @@ serveur** (chez Cloudflare), qui ajoute la clé de Gamer Room et transmet la dem
 
 ## Ce que voit le joueur
 
-- **Rien à configurer.** Sur un PC tout neuf, il ajoute ses jeux (« + Jeux de ce PC ») et les jaquettes arrivent
+- **Rien à configurer.** Sur un PC tout neuf, il ajoute ses jeux (« Ajouter un jeu ») et les jaquettes arrivent
   toutes seules, 4 à la fois. Pour une bibliothèque de 186 jeux, il faut environ une minute.
 - Dans les Paramètres, la clé SteamGridDB est marquée **« Facultative »**. Un joueur qui met **sa** clé ne passe plus
   par le serveur : il ne dépend que de lui.

@@ -324,7 +324,7 @@ async function copyChecked(file: SaveFile, work: string): Promise<PointFile> {
 // ─────────────────────────── Ménage ───────────────────────────
 
 /**
- * Garde les `keep` copies les plus récentes (Paramètres › Sauvegardes) ; les épinglées et celles « gardées jusqu'à »
+ * Garde les `keep` copies les plus récentes (Paramètres › Jeux) ; les épinglées et celles « gardées jusqu'à »
  * une date pas encore passée (des copies d'avant) restent en plus. La copie `keepId` (celle qui vient d'être faite)
  * n'est jamais effacée. Seulement dans le dossier des copies : jamais un fichier du jeu.
  */

@@ -1,4 +1,4 @@
-// « Comment ça marche ? » (Paramètres › Sauvegardes, SavesSettings.tsx) : les copies des sauvegardes expliquées en deux
+// « Comment ça marche ? » (Paramètres › Jeux, SavesSettings.tsx) : les copies des sauvegardes expliquées en deux
 // pages courtes, chacune avec un petit dessin, l'une sous l'autre.
 
 import type { ReactNode } from 'react'
@@ -15,7 +15,7 @@ interface HelpPage {
 /** Le mot important d'une ligne. */
 const b = (children: ReactNode): ReactNode => <b>{children}</b>
 
-/** Les pages ; `kept` : copies gardées par jeu (Paramètres › Sauvegardes). */
+/** Les pages ; `kept` : copies gardées par jeu (Paramètres › Jeux). */
 function pages(kept: number): HelpPage[] {
   return [
     {
@@ -78,7 +78,7 @@ export default function SavesHelp({ kept }: { kept: number }) {
   return (
     <div className="saves-help">
       {pages(kept).map((page) => (
-        <section key={page.id} className="saves-help-page">
+        <section key={page.id} className="saves-help-page" tabIndex={0}>
           <div className="saves-help-art" aria-hidden="true">
             {page.art}
           </div>

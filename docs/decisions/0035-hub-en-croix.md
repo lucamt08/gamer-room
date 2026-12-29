@@ -2,7 +2,7 @@
 
 - **Date :** 17/12/2026
 - **Statut :** Acceptée · complétée par [0068](./0068-menu-sous-le-carrousel-en-lignes.md) (ce qu'il y a dans les étages, et leur
-  allure)
+  allure) et par [0075](./0075-un-volet-et-des-pages.md) (le bandeau n'a plus de tiroirs : chaque mot ouvre sa page)
 - **Qui :** Isaac
 
 ## Contexte

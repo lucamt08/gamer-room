@@ -30,7 +30,7 @@ function Icon({ size = 22, children, filled = false }: IconProps & { children: R
 export function PlayIcon({ size }: IconProps): ReactElement {
   return (
     <Icon size={size} filled>
-      <path d="M8.5 5.6v12.8a1 1 0 0 0 1.5.86l10.1-6.4a1 1 0 0 0 0-1.72L10 4.74a1 1 0 0 0-1.5.86Z" />
+      <path d="M6.8 5.6v12.8a1 1 0 0 0 1.5.86l10.1-6.4a1 1 0 0 0 0-1.72L8.3 4.74a1 1 0 0 0-1.5.86Z" />
     </Icon>
   )
 }

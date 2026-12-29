@@ -1,4 +1,4 @@
-// Comment remplir une pastille de couleur (Paramètres → Apparence → « Couleurs », premier démarrage).
+// Comment remplir une pastille de couleur (Paramètres › Allure, premier démarrage).
 
 /** Un fond animé en petit : ses 4 couleurs, éclairées du bas comme dans une lampe à lave. */
 export function backgroundFill([dark, deep, light, bright]: string[]): string {

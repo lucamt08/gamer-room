@@ -1,10 +1,11 @@
-// Fenêtre "Jeux de ce PC" : TOUS les jeux trouvés sur le PC, pas encore dans Gamer Room, rangés par launcher.
+// Fenêtre « Ajouter un jeu » : TOUS les jeux trouvés sur le PC, pas encore dans Gamer Room, rangés par launcher.
 // Un seul bouton pour tout ajouter d'un coup, quel que soit le launcher :
 //  - Steam : toute la bibliothèque, installée ou non (voir steamAppInfo.ts) ;
 //  - Epic Games, Battle.net, GOG, Riot Games : lus dans leurs launchers (sûrs, cochés) ;
 //  - « Autres jeux détectés » : la détection générale des .exe (voir pcGameDetect.ts). Les plus sûrs sont
 //    cochés, les autres sont « à vérifier » (décochés), avec la raison de la détection.
 // On peut ajouter un dossier où chercher (ex. E:\MesJeux) : la recherche est relancée.
+// Rien de nouveau : elle le dit en grand, avec les deux autres façons d'ajouter un jeu (un programme, un dossier).
 // Les jeux déjà présents sont mis à jour tout seuls (installé ou non, taille) : voir steamInstalls.ts.
 import { forwardRef, useEffect, useRef, useState } from 'react'
 import type { DetectedGame, Game, GameSource, SteamGameEntry } from '@shared/types'
@@ -18,6 +19,8 @@ interface Props {
   onClose: () => void
   /** Appelé avec les jeux ajoutés (l'appli cherche ensuite leurs jaquettes). */
   onAdded: (games: Game[]) => void
+  /** « Un jeu que Gamer Room n'a pas trouvé » : montrer son programme (.exe). Absent : c'est ailleurs dans le hub (DA de test). */
+  onPickExe?: () => void
 }
 
 type Result = { games: DetectedGame[]; alreadyAdded: number }
@@ -79,7 +82,7 @@ function pcRow(game: DetectedGame): Row {
   }
 }
 
-const PcImport = forwardRef<HTMLDivElement, Props>(function PcImport({ onClose, onAdded }, ref) {
+const PcImport = forwardRef<HTMLDivElement, Props>(function PcImport({ onClose, onAdded, onPickExe }, ref) {
   // null = encore en cours de lecture
   const [steam, setSteam] = useState<SteamGameEntry[] | null>(null)
   const [pc, setPc] = useState<Result | null>(null)
@@ -176,67 +179,83 @@ const PcImport = forwardRef<HTMLDivElement, Props>(function PcImport({ onClose, 
     )
 
   return (
-    <Modal title={t('Jeux de ce PC')} onClose={onClose} ref={ref} className="pc-modal">
+    <Modal title={t('Ajouter un jeu')} onClose={onClose} ref={ref} className="pc-modal">
       {loading && !error && <p className="hint pc-loading">{t('Recherche des jeux sur ton PC (Steam, Epic, Battle.net…)…')}</p>}
 
-      {!loading && (
+      {!loading && total === 0 && (
+        <div className="pc-empty">
+          <b>{t('Tous tes jeux sont déjà là')}</b>
+          <p>{t('Gamer Room vient de regarder dans Steam, Epic, Battle.net, Riot, GOG, et sur tes disques.')}</p>
+          {onPickExe && (
+            <button type="button" className="big-word" onClick={onPickExe} disabled={busy}>
+              <b>{t('Montrer un programme (.exe)')}</b>
+            </button>
+          )}
+          <button type="button" className="big-word" onClick={addFolder} disabled={busy}>
+            <b>{t('Chercher dans un dossier')}</b>
+          </button>
+        </div>
+      )}
+
+      {!loading && total > 0 && (
         <>
           <div className="steam-tools">
             <span className="hint">
-              {total === 0
-                ? t('Tout est à jour : aucun nouveau jeu trouvé.')
-                : tn(total, '{n} nouveau jeu', '{n} nouveaux jeux')}
+              {tn(total, '{n} nouveau jeu', '{n} nouveaux jeux')}
               {alreadyAdded > 0 && ` · ${tn(alreadyAdded, '{n} déjà dans Gamer Room', '{n} déjà dans Gamer Room¦plusieurs')}`}
             </span>
             <span className="spacer" />
-            {total > 0 && (
-              <>
-                <button className="btn btn-ghost" onClick={() => setChecked(new Set(allKeys))}>
-                  {t('Tout cocher')}
-                </button>
-                <button className="btn btn-ghost" onClick={() => setChecked(new Set())}>
-                  {t('Tout décocher')}
-                </button>
-              </>
-            )}
+            <button className="btn btn-ghost" onClick={() => setChecked(new Set(allKeys))}>
+              {t('Tout cocher')}
+            </button>
+            <button className="btn btn-ghost" onClick={() => setChecked(new Set())}>
+              {t('Tout décocher')}
+            </button>
             <button className="btn btn-ghost" onClick={addFolder} disabled={busy} title={t('Chercher aussi dans un dossier où tu ranges tes jeux')}>
               {t('+ Dossier de jeux…')}
             </button>
+            {onPickExe && (
+              <button className="btn btn-ghost" onClick={onPickExe} disabled={busy} title={t('Un jeu que Gamer Room n’a pas trouvé : montre-lui son programme')}>
+                {t('+ Un programme (.exe)…')}
+              </button>
+            )}
           </div>
 
-          {SECTIONS.map(({ source, title }) => {
-            const rows = rowsOf(source)
-            if (rows.length === 0) return null
-            return (
-              <div key={source}>
-                <h3 className="form-section">
-                  {title} ({rows.length})
-                </h3>
-                <ul className="steam-list">
-                  {rows.map((row) => (
-                    <li key={row.key}>
-                      <label className="checkbox" title={row.title}>
-                        <input type="checkbox" checked={checked.has(row.key)} onChange={() => toggle(row.key)} />
-                        <span className="steam-name">{row.name}</span>
-                        <span className="hint">{row.details}</span>
-                      </label>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )
-          })}
+          <div className="pc-list">
+            {SECTIONS.map(({ source, title }) => {
+              const rows = rowsOf(source)
+              if (rows.length === 0) return null
+              return (
+                <div key={source}>
+                  <h3 className="form-section">
+                    {title} ({rows.length})
+                  </h3>
+                  <ul className="steam-list">
+                    {rows.map((row) => (
+                      <li key={row.key}>
+                        <label className="checkbox" title={row.title}>
+                          <input type="checkbox" checked={checked.has(row.key)} onChange={() => toggle(row.key)} />
+                          <span className="steam-name">{row.name}</span>
+                          <span className="hint">{row.details}</span>
+                        </label>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )
+            })}
 
-          {total > 0 && [...steamFresh, ...pcGames].some((g) => g.installed === false) && (
-            <p className="hint">
-              {t("Les jeux non installés apparaissent grisés : le bouton « Installer » ouvre l'installation dans leur launcher.")}
-            </p>
-          )}
-          {pcGames.some((g) => g.source === 'pc') && (
-            <p className="hint">
-              {t("« Autres jeux détectés » : Gamer Room devine que ce sont des jeux (moteur de jeu, liste de jeux de Windows…). Vérifie avant d'ajouter. Tu pourras corriger le nom dans « Modifier ».")}
-            </p>
-          )}
+            {[...steamFresh, ...pcGames].some((g) => g.installed === false) && (
+              <p className="hint">
+                {t("Les jeux non installés apparaissent grisés : le bouton « Installer » ouvre l'installation dans leur launcher.")}
+              </p>
+            )}
+            {pcGames.some((g) => g.source === 'pc') && (
+              <p className="hint">
+                {t("« Autres jeux détectés » : Gamer Room devine que ce sont des jeux (moteur de jeu, liste de jeux de Windows…). Vérifie avant d'ajouter. Tu pourras corriger le nom dans les réglages du jeu.")}
+              </p>
+            )}
+          </div>
         </>
       )}
 

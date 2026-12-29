@@ -1,7 +1,8 @@
 # Le hub et la barre des tâches
 
-**Mots-clés :** fenêtre principale, plein écran du hub, F11, barre des tâches cachée, touche Windows, menu
-Démarrer, 1 pixel en bas, bande, masquage automatique, façon console, une seule instance, passer en plein écran, mettre en fenêtre, voile, transition, lag, saccade
+**Mots-clés :** fenêtre principale, plein écran du hub, F11, Commencer en plein écran, barre des tâches cachée, touche
+Windows, menu Démarrer, 1 pixel en bas, bande, masquage automatique, façon console, une seule instance, passer en plein
+écran, mettre en fenêtre, voile, transition, lag, saccade
 
 **Fichiers :**
 [hub.ts](../../src/main/hub.ts) ·
@@ -24,7 +25,9 @@ Gamer Room, comme sur une console. Seule la touche Windows la fait revenir.
 
 ## Ce que voit le joueur
 
-- Le hub en plein écran (ou en fenêtre, au choix : `F11`, ou « Plein écran » dans le bandeau du haut).
+- Le hub en plein écran (ou en fenêtre, au choix : `F11`, ou « Plein écran » dans [Paramètres](./parametres.md) → Appli et
+  dans les [réglages à la volée](./menu-en-jeu.md#les-reglages-a-la-volee) du menu sur le côté). « Commencer en plein écran »,
+  dans Appli aussi, choisit comment il s'ouvre.
   Le passage de l'un à l'autre est un mouvement : la fenêtre grandit jusqu'aux bords de l'écran, ou y rétrécit.
 - Pas de barre des tâches en bas pendant qu'on utilise Gamer Room (hub ou partie en cours).
 - **Touche Windows** : la barre des tâches revient (menu Démarrer, recherche, notifications). Elle reste visible
@@ -42,7 +45,7 @@ Gamer Room, comme sur une console. Seule la touche Windows la fait revenir.
 - Son plein écran est **« fait maison »** (`setHubFullscreen`) : la fenêtre perd ses bords (barre de titre,
   bordure) et prend exactement la taille de son écran. Ce n'est **pas** le plein écran d'Electron (`setFullScreen`) :
   voir le piège plus bas et [la décision](../decisions/0017-plein-ecran-du-hub-fait-maison.md). Gamer Room retient
-  ses bords et sa place d'avant pour le remettre en fenêtre (`F11`, « Plein écran » du bandeau).
+  ses bords et sa place d'avant pour le remettre en fenêtre.
 
 ### Le passage en plein écran, et retour ([hubZoom.ts](../../src/main/hubZoom.ts))
 

@@ -41,7 +41,7 @@ function createVoiceWindow(): BrowserWindow {
   const window = new BrowserWindow({
     show: false,
     skipTaskbar: true,
-    title: 'Gamer Room · Vocal',
+    title: 'Gamer Room · Vocal', // pas-a-traduire (fenêtre cachée)
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,

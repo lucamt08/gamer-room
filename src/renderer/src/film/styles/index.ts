@@ -1,4 +1,4 @@
-// Les trois animations de lancement (Paramètres → Apparence → « Animation de lancement »), et comment en jouer une scène.
+// Les trois animations de lancement (Paramètres › Allure › « Quand un jeu se lance »), et comment en jouer une scène.
 import type { FilmScene as SceneName } from '@shared/film'
 import type { StageStyle } from '@shared/launchAnimations'
 import { pre, preOut } from '../passage'

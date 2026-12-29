@@ -52,6 +52,20 @@ export async function photographScreen(display: Display, rect: wm.Rect | null, w
   }
 }
 
+/**
+ * L'écran en tout petit (« data: »), pour le verre du menu posé sur le hub. Rien n'est gardé : la photo d'un jeu en pause
+ * derrière le hub, elle, sert encore (« Reprendre » s'ouvre dessus). null : impossible.
+ */
+export async function photographSmall(display: Display, rect: wm.Rect | null): Promise<string | null> {
+  try {
+    const picture = (rect && copyScreen(rect)) || (await captureByElectron(display))
+    return picture && shrink(picture)
+  } catch (error) {
+    console.warn("[photo du hub] Capture de l'écran impossible", error)
+    return null
+  }
+}
+
 /** Photo de l'écran de ce jeu, pour le retour du hub (sans la petite, qui ne sert qu'au menu). null : impossible. */
 export async function photographGame(game: wm.Hwnd): Promise<GamePhoto | null> {
   const rect = wm.getMonitorRectForWindow(game)

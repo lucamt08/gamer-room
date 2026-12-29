@@ -10,7 +10,8 @@ let lastStatus: AppleWebStatus | null = null
 let lastPlayback: { state: MusicPlayback | null; at: number } | null = null
 let lastPlaylists: MusicPlaylist[] | null = null
 
-export function useAppleWeb(): MusicView & { state: AppleWebStatus['state'] | null } {
+/** `live` : on suit ce qui joue (faux : on garde la dernière réponse). */
+export function useAppleWeb(live = true): MusicView & { state: AppleWebStatus['state'] | null } {
   const [status, setStatus] = useState<AppleWebStatus | null>(lastStatus)
   const [playback, setPlayback] = useState(lastPlayback)
   const [playlists, setPlaylists] = useState<MusicPlaylist[] | string | null>(lastPlaylists)
@@ -28,7 +29,7 @@ export function useAppleWeb(): MusicView & { state: AppleWebStatus['state'] | nu
   // Fenêtre ouverte : on suit ce qui joue (le main regarde aussi si le joueur s'est connecté) ; connecté : playlists
   const open = status !== null && status.state !== 'closed'
   useEffect(() => {
-    if (!open) return
+    if (!open || !live) return
     const stop = window.api.onAppleWebPlayback((state) => {
       lastPlayback = { state, at: Date.now() }
       setPlayback(lastPlayback)
@@ -38,7 +39,7 @@ export function useAppleWeb(): MusicView & { state: AppleWebStatus['state'] | nu
       stop()
       void window.api.watchAppleWeb(false)
     }
-  }, [open])
+  }, [open, live])
 
   useEffect(() => {
     if (!connected) return
@@ -53,6 +54,7 @@ export function useAppleWeb(): MusicView & { state: AppleWebStatus['state'] | nu
     name: 'Apple Music',
     state: status?.state ?? null,
     connected,
+    known: status !== null,
     offerWeb: !connected,
     playback: connected ? (playback?.state ?? null) : null,
     playbackAt: playback?.at ?? 0,

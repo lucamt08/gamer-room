@@ -295,7 +295,7 @@ function TileIcon({ name }: { name: string }) {
       : /oui|yes|ok\b|accepter|accept|continuer|confirmer|j.accepte/.test(n)
         ? 'M5 12.5l4.5 4.5L19 7.5'
         : /jouer|play|lancer/.test(n)
-          ? 'M8 5l11 7-11 7z'
+          ? 'M7.2 5l11 7-11 7z'
           : 'M5 12h14M13 6l6 6-6 6'
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -374,7 +374,7 @@ function PadFooter({ pad, state }: { pad: PanelPadState | null; state: LauncherP
           ) : (
             <span>{t('Clique sur ta messagerie')}</span>
           )}
-          <span>{t('Ça se change dans Paramètres → Général. Gamer Room ne lit jamais tes mails.')}</span>
+          <span>{t('Ça se change dans les Paramètres. Gamer Room ne lit jamais tes mails.')}</span>
         </p>
       ) : pad?.connected && pad.keyboard ? (
         // Clavier virtuel ouvert (main/panelKeyboard.ts) : la manette écrit, elle ne vise plus ; il a sa propre aide

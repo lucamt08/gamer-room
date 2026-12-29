@@ -2,7 +2,8 @@
 
 - **Date :** 17/12/2026
 - **Statut :** Acceptée. Sauf pour les fenêtres des **autres programmes** (Steam, Epic…), qui apparaissent sur place : voir la
-  [0063](./0063-mise-au-point-des-fenetres.md).
+  [0063](./0063-mise-au-point-des-fenetres.md). Complétée par [0075](./0075-un-volet-et-des-pages.md) : elles prennent maintenant
+  tout l'écran.
 - **Qui :** Isaac
 
 ## Contexte

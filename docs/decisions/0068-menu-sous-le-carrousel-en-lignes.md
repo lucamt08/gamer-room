@@ -2,7 +2,8 @@
 
 - **Date :** 24/12/2026
 - **Statut :** Acceptée · complète [0032](./0032-hub-en-etages.md) et [0035](./0035-hub-en-croix.md) (la croix, les tiroirs et
-  « bas va toujours à la ligne suivante » restent)
+  « bas va toujours à la ligne suivante » restent) · complétée par [0075](./0075-un-volet-et-des-pages.md) (trois lignes au
+  départ, les autres au choix)
 - **Qui :** Isaac
 
 ## Contexte

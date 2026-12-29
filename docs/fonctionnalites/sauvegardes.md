@@ -15,12 +15,14 @@ les Paramètres) ·
 [renameRetry.ts](../../src/main/saves/renameRetry.ts) ·
 [playtimeTracker.ts](../../src/main/playtimeTracker.ts) (fin de partie) ·
 [ipc.ts](../../src/main/ipc.ts) · [preload/index.ts](../../src/preload/index.ts) · [ipc.ts (shared)](../../src/shared/ipc.ts) ·
-[SavesSettings.tsx](../../src/renderer/src/components/saves/SavesSettings.tsx) (Paramètres › Sauvegardes) ·
+[groups.tsx](../../src/renderer/src/panels/settings/groups.tsx) · [inside.tsx](../../src/renderer/src/panels/settings/inside.tsx) ·
+[live.tsx](../../src/renderer/src/panels/settings/live.tsx) (dans la page Paramètres) ·
+[SavesSettings.tsx](../../src/renderer/src/components/saves/SavesSettings.tsx) ·
+[SettingsPanel.tsx](../../src/renderer/src/components/SettingsPanel.tsx) (la rubrique « Sauvegardes » des DA de test) ·
 [SavesHelp.tsx](../../src/renderer/src/components/saves/SavesHelp.tsx) (« Comment ça marche ? ») ·
-[savesSettings.css](../../src/renderer/src/components/saves/savesSettings.css) ·
-[SettingsPanel.tsx](../../src/renderer/src/components/SettingsPanel.tsx) · [settings.ts](../../src/main/settings.ts) ·
-[gameLine.tsx](../../src/renderer/src/floors/gameLine.tsx) ·
-[playingLine.tsx](../../src/renderer/src/floors/playingLine.tsx) (les copies d'un jeu, dans le menu sous le carrousel) ·
+[savesSettings.css](../../src/renderer/src/components/saves/savesSettings.css) · [settings.ts](../../src/main/settings.ts) ·
+[gameLine.tsx](../../src/renderer/src/floors/gameLine.tsx) (les copies d'un jeu, dans le menu sous le hub) ·
+[GameSettings.tsx](../../src/renderer/src/panels/GameSettings.tsx) (« Copier mes sauvegardes », dans les réglages d'un jeu) ·
 [useGameThings.ts](../../src/renderer/src/gamemenu/data/useGameThings.ts) (« Copier maintenant » du menu en jeu) ·
 [testProfile.ts](../../src/main/testProfile.ts) (les copies d'une copie de test restent dans son profil)
 
@@ -32,28 +34,35 @@ LIRE les fichiers du jeu : il n'y écrit, n'y remplace et n'y efface jamais rien
 
 ## Ce que voit le joueur
 
-### Dans le menu sous le carrousel, un jeu à la fois
+### Dans le menu sous le hub, un jeu à la fois
 
-Sur la ligne du jeu choisi ([Le menu sous le carrousel](./etages-du-hub.md)), **« Sauvegardes »** montre ses copies en pile,
+Sur la ligne « Ce jeu » ([Le menu sous le hub](./etages-du-hub.md)), **« Sauvegardes »** montre ses copies en pile,
 avec l'heure de la dernière. Son tiroir : **« Faire une copie maintenant »** (seulement si quelque chose a changé ; un petit
 message dit ce qui s'est passé : « Ta partie de Cyberpunk 2077 est copiée. », « Rien n'a changé depuis ta dernière copie. »),
-puis chaque copie, avec sa date. Pendant une partie, « Copier la sauvegarde » est aussi sur la ligne « Jeu en cours ». Un jeu
-dont Gamer Room ne trouve pas les sauvegardes n'a pas cet élément.
+puis chaque copie, avec sa date. Un jeu dont Gamer Room ne trouve pas les sauvegardes n'a pas cet élément.
+
+La même copie se demande aussi dans les [réglages du jeu](./gerer-la-bibliotheque.md) : « Copier mes sauvegardes ».
 
 ### Dans les Paramètres, pour tous les jeux
 
-Dans **Paramètres › Sauvegardes** :
+Dans **Paramètres → Jeux** :
 
-- **Copie automatique** (oui / non, `savesAuto`) : une copie à la fin de chaque partie, seulement si les sauvegardes
+- **Copier mes sauvegardes** (oui / non, `savesAuto`) : une copie à la fin de chaque partie, seulement si les sauvegardes
   ont changé.
 - **Copies gardées par jeu** : 5, 10, 20 ou 50 (`savesKept`, 10 au départ). Les plus vieilles s'effacent toutes
   seules, seulement dans le dossier des copies.
-- **Copier tous les jeux maintenant** : une copie de chaque jeu dont les sauvegardes ont changé ; la ligne dit
+- **Tout copier maintenant** : une copie de chaque jeu dont les sauvegardes ont changé ; la ligne dit
   ensuite « 11 jeux copiés », ou « Aucune nouvelle copie · 11 n'avaient pas changé ».
+
+Et sous « Pour les curieux » :
+
 - **Où sont rangées les copies** : le chemin du dossier, et la liste des jeux copiés (combien de copies, la date de
-  la dernière, la place prise). La ligne elle-même le résume : « 11 jeux · dernière le 21 décembre ».
+  la dernière, la place prise).
 - **Où chaque jeu range ses sauvegardes** : la liste de Ludusavi (combien de jeux de la bibliothèque y sont).
-- **Comment ça marche ?** : deux pages, « Une copie de tes sauvegardes, au cas où » et « Ta partie ne risque rien ».
+- **Les sauvegardes, comment ça marche ?** : « Une copie de tes sauvegardes, au cas où » et « Ta partie ne risque rien ».
+
+(Dans les [trois DA de test](./da-cinema-et-pop.md), les mêmes réglages ont leur rubrique « Sauvegardes », sous d'autres noms :
+« Copie automatique », « Copier tous les jeux maintenant »…)
 
 Et **en jeu**, le [menu en jeu](./menu-en-jeu.md) peut avoir **« Sauvegarde »** : copier tout de suite les parties de ce
 jeu, avant un combat risqué par exemple. Elle n'y est pas au départ (« Personnaliser » → « À ajouter »). Elle répond
@@ -122,8 +131,8 @@ Pourquoi, et ce qui restait à régler : [fiche 0052](../decisions/0052-sauvegar
 
 Ce qui reste de cette époque sur le disque n'est jamais effacé : les copies des autres joueurs (`compte-2`…) ne sont
 pas touchées par le ménage des vieilles copies (il ne regarde que `compte-1`), les vieilles copies épinglées restent
-toujours, et celles « Avant le retour » au moins leurs 30 jours. Les fichiers `sauvegardes-joueurs.json`, `sauvegardes-en-place.json` et
-`sauvegardes-retours.json` de `userData` ne sont plus lus.
+toujours, et celles « Avant le retour » au moins leurs 30 jours. Les fichiers `sauvegardes-joueurs.json`,
+`sauvegardes-en-place.json` et `sauvegardes-retours.json` de `userData` ne sont plus lus.
 
 ## Pièges et choses à savoir
 
@@ -132,8 +141,8 @@ toujours, et celles « Avant le retour » au moins leurs 30 jours. Les fichiers 
 - **Effacer** : seulement à l'intérieur du dossier des copies (`insideRoot`), et d'abord renommé en `.efface-…` (un
   dossier à moitié effacé n'est jamais pris pour une copie).
 - **Une page de Paramètres sans bouton** (« Où sont rangées les copies », une simple liste) : ses lignes ont
-  `tabIndex={0}` pour que la manette et les flèches puissent la faire défiler ; `SettingsPanel.tsx` leur donne le focus
-  en entrant dans la page.
+  `tabIndex={0}` pour que la manette et les flèches puissent la faire défiler (`Row`, `panels/bricks.tsx`, s'en charge ; dans
+  les DA de test, `SettingsPanel.tsx` leur donne le focus en entrant dans la page).
 - **Copie de test** (profil `.robot`) : les Documents sont ceux du profil (`testProfile.ts`) : les essais ne touchent
   jamais aux vraies copies.
 - **Idée pour plus tard** : retrouver ses copies sur un autre PC (par un Drive, OneDrive…). Rien n'est fait pour

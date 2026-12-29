@@ -14,7 +14,7 @@ import { locale } from '@shared/i18n'
 import type { RadioState, RadioStation } from '@shared/types'
 import { IPC } from '@shared/ipc'
 import { getJson } from './httpJson'
-import { sendToHub } from './hub'
+import { sendToHubAndMenu } from './toWindows'
 
 /**
  * Serveurs de Radio Browser, essayés dans l'ordre. « all » choisit un serveur au hasard parmi ceux qui marchent
@@ -107,7 +107,7 @@ export function setOnRadioStart(listener: () => void): void {
 }
 
 function sendState(): void {
-  sendToHub(IPC.radioState, state)
+  sendToHubAndMenu(IPC.radioState, state) // (le lecteur du menu en jeu la montre aussi)
 }
 
 /** La page du lecteur : juste un <audio>. Il prévient (titre de la page) quand il joue ou s'arrête. */

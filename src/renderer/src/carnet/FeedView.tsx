@@ -17,6 +17,7 @@ import type { Game } from '@shared/types'
 import type { CarnetBook } from './useCarnetBook'
 import { buildFeed, friendHasNews, publicItem } from './feed'
 import { PublicInvite } from './PublicBits'
+import { openPage } from '../panels/openPage'
 import { friendCover } from '../party/friendCover'
 import { StarPicker, Stars } from './Stars'
 import Cover from './Cover'
@@ -136,8 +137,11 @@ export default function FeedView({ book }: { book: CarnetBook }) {
                 <>
                   <p className="ck-empty-title">{t("Pas encore d'amis ici")}</p>
                   <p>
-                    {t('Ajoute un ami (en haut du hub : Amis → Partie vocale → « Ajouter un ami ») : tu verras ses notes, ses avis et ses clips ici, et lui les tiens. En attendant, regarde ce que pensent les autres joueurs.')}
+                    {t('Les notes, les avis et les clips de tes amis arriveront ici, et les tiens chez eux. En attendant, regarde ce que pensent les autres joueurs.')}
                   </p>
+                  <button type="button" className="ck-btn-soft ck-empty-btn" onClick={() => openPage('friends', { add: true })}>
+                    {t('Ajouter un ami')}
+                  </button>
                 </>
               ) : (
                 <>

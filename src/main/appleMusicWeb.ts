@@ -214,6 +214,11 @@ async function poll(): Promise<void> {
 /** Un lecteur s'affiche (true) ou disparaît (false) : on lit ce qui joue seulement tant qu'il y en a un. */
 export function watchAppleWebPlayback(on: boolean): void {
   watchers = Math.max(0, watchers + (on ? 1 : -1))
+  if (on) {
+    // (un lecteur de plus : il ne sait encore rien. Un morceau en pause, déjà dit au hub, ne lui arrivait jamais : « Rien ne joue »)
+    lastText = ''
+    if (pollTimer) void poll()
+  }
   if (watchers > 0 && !pollTimer) {
     void readStatus()
     void poll()
@@ -373,6 +378,13 @@ export async function playAppleWebItem(kind: MusicSearchKind, id: string, next: 
 }
 
 /** Un bouton du lecteur (le volume, lui, passe par le curseur Musique). */
+/** Autre chose va jouer (une radio, YouTube Music) : elle se met en pause. */
+export async function pauseAppleWeb(): Promise<void> {
+  if (status.state !== 'connected') return
+  await inPage(`(() => { const m = MusicKit.getInstance(); if (m.isPlaying) m.pause(); return true })()`).catch(() => {})
+  refreshAppleWebSoon()
+}
+
 export async function controlAppleWeb(control: MusicControl): Promise<MusicPlayResult> {
   const actions: Partial<Record<MusicControl, string>> = {
     playPause: 'm.isPlaying ? m.pause() : m.play()',

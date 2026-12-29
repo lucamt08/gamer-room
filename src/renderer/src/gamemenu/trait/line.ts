@@ -1,6 +1,8 @@
 // « Un seul trait » : ce que la chose choisie dit au trait. Chaque contenu (lines.tsx) se range ici avec useLine ;
 // Trait.tsx le relit à chaque image (jusqu'où allumer le trait) et à chaque touche (que faire de gauche, de « Valider »…).
 import { createContext, useContext, useEffect, useLayoutEffect, type MutableRefObject } from 'react'
+import type { PageDetail } from '@shared/pages'
+import type { PanelId } from '../../panels/PanelPage'
 import type { PlayerHandle } from '../player/Player'
 
 export interface Line {
@@ -47,8 +49,8 @@ export interface LineTools {
   unit: () => number
   /** Le lecteur de musique, posé sur sa ligne. */
   player: MutableRefObject<PlayerHandle | null>
-  /** Ouvre la page complète de la partie vocale (`person` : directement sur quelqu'un). */
-  openParty: (person?: string) => void
+  /** Ouvre une page à la place du trait : les amis, les paramètres, le choix du service de musique (panels/). */
+  open: (page: PanelId, detail?: PageDetail) => void
 }
 
 export const LineContext = createContext<LineTools | null>(null)

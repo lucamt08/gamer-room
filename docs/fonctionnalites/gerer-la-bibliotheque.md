@@ -1,45 +1,60 @@
-# Gérer la bibliothèque (Modifier, supprimer, doublons)
+# Gérer la bibliothèque (réglages d'un jeu, retirer des jeux, doublons)
 
-**Mots-clés :** modifier un jeu, renommer, arguments, supprimer, retirer, suppression en masse, cases à cocher,
-Maj+clic, groupes, non installés, sans jaquette, doublons, même jeu sur Steam et Epic, « Aussi sur »,
-library.json, temps de jeu de départ
+**Mots-clés :** réglages du jeu, modifier un jeu, renommer, options de lancement, arguments, passer le launcher, plein écran,
+retirer, supprimer, « Retirer des jeux », suppression en masse, cases à cocher, Maj+clic, groupes, non installés, sans jaquette,
+doublons, même jeu sur Steam et Epic, « Aussi sur », library.json, temps de jeu déjà joué
 
 **Fichiers :**
 [library.ts](../../src/main/library.ts) ·
 [jsonStore.ts](../../src/main/jsonStore.ts) ·
-[GameEditor.tsx](../../src/renderer/src/components/GameEditor.tsx) ·
-[LibraryManager.tsx](../../src/renderer/src/components/LibraryManager.tsx) ·
+[GameSettings.tsx](../../src/renderer/src/panels/GameSettings.tsx) (ce qui se règle) ·
+[GamePage.tsx](../../src/renderer/src/fullpage/GamePage.tsx) (la page « Réglages du jeu ») ·
+[GameEditor.tsx](../../src/renderer/src/components/GameEditor.tsx) (la fenêtre des DA de test) ·
+[LibraryManager.tsx](../../src/renderer/src/components/LibraryManager.tsx) (« Retirer des jeux ») ·
 [libraryGroups.ts](../../src/shared/libraryGroups.ts) ·
 [duplicates.ts](../../src/shared/duplicates.ts) ·
 [App.tsx](../../src/renderer/src/App.tsx)
 
 ## En une phrase
 
-La bibliothèque est un simple fichier `library.json`. On peut modifier un jeu (« Modifier »), en supprimer plusieurs
-d'un coup (« Gérer »), et quand un même jeu est présent plusieurs fois, l'étagère n'en montre qu'une boîte.
+La bibliothèque est un simple fichier `library.json`. Chaque jeu a sa page de réglages (« Réglages du jeu »), on peut en retirer
+plusieurs d'un coup (« Retirer des jeux »), et quand un même jeu est présent plusieurs fois, l'étagère n'en montre qu'une boîte.
 
 ## Ce que voit le joueur
 
-### « Modifier » (touche `E`, bouton Y / Triangle)
+### « Réglages du jeu » (touche `E`, bouton Y / Triangle)
 
-- le **nom** du jeu et ses **arguments** de lancement ;
-- l'option **plein écran forcé** (à décocher pour un jeu qui le supporte mal) ;
-- « **Sauter le launcher** » (seulement si Gamer Room connaît le vrai `.exe` du jeu) ;
-- le **temps de jeu de départ** (pour reprendre un compteur d'ailleurs) ;
-- le correctif **Flawless Widescreen** (voir [Flawless Widescreen](./flawless-widescreen.md)) ;
-- **supprimer** le jeu de Gamer Room.
+Une [page en plein écran](./pages-en-plein-ecran.md) : la jaquette et le nom à gauche, ce qui se règle à droite. On y va depuis
+l'étagère, par **Réglages** dans la fiche du jeu, ou dans la [ligne du jeu](./etages-du-hub.md). Le
+[volet](./menu-en-jeu.md) montre les mêmes en pleine partie (« Réglages de ce jeu »). **Chaque changement s'enregistre tout de suite.**
 
-### « Gérer » (bouton en haut du hub)
+- **« Plein écran »** : le jeu va jusqu'aux bords, sans cadre de fenêtre (à éteindre pour un jeu qui le supporte mal, voir
+  [Plein écran sans bordure](./plein-ecran-sans-bordure.md)) ;
+- **« Passer le launcher »** : on arrive droit dans le jeu, sans la fenêtre de l'éditeur (seulement si Gamer Room connaît le
+  vrai `.exe` du jeu) ;
+- **« Son nom »** et **« Changer la jaquette »** ([Jaquettes](./jaquettes.md)) ;
+- **« Copier mes sauvegardes »** : tout de suite, dans Documents ([Sauvegardes](./sauvegardes.md)) ;
+- **« Pour les curieux »**, refermé au départ : « Options de lancement » (des mots que le jeu comprend, comme `-windowed`),
+  « Temps de jeu déjà joué » (en heures ; le compteur continue à partir de là ; pas pour un jeu dont le temps vient de Steam), le
+  « Correctif Flawless Widescreen » (voir [Flawless Widescreen](./flawless-widescreen.md)), et où est le programme du jeu ;
+- **« Retirer de Gamer Room »**, tout en bas, qui demande d'abord : « Non, on garde » est le choix de départ.
 
-- Des **groupes** en haut : *Non installés*, *Ajoutés aujourd'hui / cette semaine*, *Sans jaquette*,
+(Les trois DA de test gardent leur fenêtre « Modifier le jeu », avec son bouton « Enregistrer ».)
+
+### « Retirer des jeux » (Paramètres → Jeux)
+
+- **« Cocher un groupe »**, en haut : *Non installés*, *Ajoutés aujourd'hui*, *Ajoutés cette semaine*, *Sans jaquette*,
   *Doublons cachés*, et un groupe par origine (Steam, Epic…). Un clic coche tout le groupe, un 2e clic le décoche.
 - La liste de **tous** les jeux (doublons compris), avec une recherche par nom.
 - **Maj + clic** sur une case coche toute la plage depuis la case précédente.
-- « **Choisir sur l'étagère** » : un mode sélection directement sur l'étagère 3D.
-- « **Supprimer** » demande une confirmation.
+- « **Choisir sur l'étagère** » : on coche les jeux directement sur l'étagère 3D (A coche, Y passe à la suite, B termine).
+- « **Retirer** » demande une confirmation.
 
-::: warning Supprimer ≠ désinstaller
-Les jeux sont seulement **retirés de Gamer Room**. Ils restent installés sur le PC.
+On y arrive aussi par la place libre, dans la ligne « Ce PC » du [menu sous le hub](./etages-du-hub.md).
+
+::: warning Retirer ≠ désinstaller
+Les jeux sont seulement **retirés de Gamer Room**. Ils restent installés sur le PC. Mais le temps compté par Gamer Room, la
+jaquette et les réglages de ces jeux sont perdus. On peut les remettre avec [« Ajouter un jeu »](./detection-des-jeux-du-pc.md).
 :::
 
 ## Comment ça marche
@@ -79,9 +94,12 @@ plante pendant l'écriture, l'ancien fichier reste intact : on ne perd jamais to
 
 ## Pièges et choses à savoir
 
-- Deux jeux **différents** avec le même nom seraient regroupés. C'est rare, et rien n'est perdu (voir « Gérer »).
-- Les imports (« + Jeux de ce PC ») ne reproposent pas un jeu déjà présent sous le même nom, **sauf** un exemplaire
+- Deux jeux **différents** avec le même nom seraient regroupés. C'est rare, et rien n'est perdu : « Retirer des jeux » les
+  montre tous, même les « doublons cachés ».
+- « Ajouter un jeu » ne repropose pas un jeu déjà présent sous le même nom, **sauf** un exemplaire
   installé quand ceux de Gamer Room ne le sont pas.
+- **Deux fenêtres montrent les mêmes réglages** (la page du hub, et le volet) : `updateGame` et `removeGame` préviennent les
+  deux (`sendToHubAndMenu`, [ipc.ts](../../src/main/ipc.ts)). Sans cela, un nom changé pendant la partie restait l'ancien dans le hub.
 
 ## Pour aller plus loin
 

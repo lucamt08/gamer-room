@@ -18,7 +18,7 @@ import { film, onFilmStart, tick } from '../film/run'
 
 type Rgb = [number, number, number]
 
-/** Vitesse du fond (Paramètres → Apparence) : normal, ralenti, ou fixe (une seule image). */
+/** Vitesse du fond (Paramètres › Allure) : normal, ralenti, ou fixe (une seule image). */
 export type LavaMotion = 'normal' | 'slow' | 'still'
 
 /**
@@ -145,7 +145,7 @@ export class LavaRenderer {
     this.uniforms = entry.uniforms
   }
 
-  /** Change de fond (Paramètres → Apparence). Tout le reste continue : temps, couleurs, lancement en cours. */
+  /** Change de fond (Paramètres › Allure). Tout le reste continue : temps, couleurs, lancement en cours. */
   setStyle(style: BackgroundStyle): void {
     if (style === this.style) return
     this.style = style

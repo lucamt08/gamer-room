@@ -1,7 +1,8 @@
 # Détection des jeux du PC
 
-**Mots-clés :** + Jeux de ce PC, importer, scanner, trouver mes jeux, bibliothèque Steam, Epic, Battle.net, GOG,
-Riot, jeux sans launcher, .exe, détective, note, à vérifier, dossier de jeux
+**Mots-clés :** Ajouter un jeu, + Ajouter un jeu, « + Jeux de ce PC » (son ancien nom), importer, scanner, trouver mes jeux,
+« Tous tes jeux sont déjà là », bibliothèque Steam, Epic, Battle.net, GOG, Riot, jeux sans launcher, .exe, détective, note, à
+vérifier, dossier de jeux
 
 **Fichiers :**
 [pcGames.ts](../../src/main/pcGames/pcGames.ts) ·
@@ -22,19 +23,26 @@ Riot, jeux sans launcher, .exe, détective, note, à vérifier, dossier de jeux
 
 ## En une phrase
 
-Quand tu cliques sur **« + Jeux de ce PC »**, Gamer Room demande à chaque launcher la liste de ses jeux
-(en lisant ses fichiers sur le disque), puis fouille le PC à la recherche des jeux sans launcher, et te propose
-tout ce qui n'est pas encore dans ta bibliothèque.
+Quand on ouvre **« Ajouter un jeu »**, Gamer Room demande à chaque launcher la liste de ses jeux
+(en lisant ses fichiers sur le disque), puis fouille le PC à la recherche des jeux sans launcher, et propose
+tout ce qui n'est pas encore dans la bibliothèque.
 
 ## Ce que voit le joueur
 
-1. Il clique sur « + Jeux de ce PC ».
-2. Une fenêtre s'ouvre avec les jeux trouvés, **rangés par launcher** : Steam, Epic Games, Battle.net, GOG,
+1. **« Ajouter un jeu »** s'ouvre de plusieurs endroits : « + Ajouter un jeu », au bout des [bibliothèques](./bibliotheques.md) (à
+   la souris) ; Paramètres → Jeux ; la ligne « Bibliothèques » du [menu sous le hub](./etages-du-hub.md) ;
+   [« Rechercher »](./recherche-et-clavier-virtuel.md), sous les résultats (« Il manque un jeu ? ») ; et le milieu du hub, tant
+   que la bibliothèque est vide (« Chercher les jeux de ce PC »).
+2. La fenêtre montre les jeux trouvés, **rangés par launcher** : Steam, Epic Games, Battle.net, GOG,
    Riot Games, puis « Autres jeux détectés ».
 3. Les jeux sûrs sont **déjà cochés**. Les jeux « à vérifier » sont décochés, avec la raison de leur détection
    (ex. « moteur Unity · dans un dossier de jeux »).
-4. Il peut ajouter un dossier où chercher (ex. `E:\MesJeux`) : la recherche est relancée.
-5. Il clique sur « Ajouter » : les jeux arrivent sur l'étagère, puis leurs jaquettes sont téléchargées.
+4. **« + Dossier de jeux… »** ajoute un dossier où chercher (ex. `E:\MesJeux`) : la recherche est relancée. **« + Un programme
+   (.exe)… »** sert pour [un jeu que Gamer Room n'a pas trouvé](./ajouter-un-jeu-a-la-main.md).
+5. **« Ajouter (12) »** : on se retrouve sur l'étagère, avec les nouveaux jeux, et leurs jaquettes arrivent l'une après l'autre.
+
+Rien de nouveau ? La fenêtre le dit en grand, **« Tous tes jeux sont déjà là »**, avec les deux mêmes issues : « Montrer un programme
+(.exe) » et « Chercher dans un dossier ». Une liste vide, sans rien dire, faisait croire à une panne.
 
 ## Comment ça marche
 
@@ -47,7 +55,7 @@ sequenceDiagram
     participant C as Cerveau<br/>ipc.ts
     participant D as Disque<br/>(launchers)
 
-    J->>UI: « + Jeux de ce PC »
+    J->>UI: « Ajouter un jeu »
     par En même temps
         UI->>C: steamListGames()
         C->>D: lit Steam

@@ -5,13 +5,14 @@
 // Gamer Room ne lit JAMAIS les mails et ne se connecte à rien : il ouvre une page, c'est tout. Le navigateur du
 // joueur est en général déjà connecté à sa boîte.
 //
-// La messagerie est choisie une fois (réglage `mailUrl`) : dans Paramètres → Général, ou au premier appui sur le
+// La messagerie est choisie une fois (réglage `mailUrl`) : dans Paramètres › Compte, ou au premier appui sur le
 // bouton, parmi quelques grosses tuiles sous la fenêtre (startPanelChoice de panelGamepad.ts).
 
 import { shell } from 'electron'
 import { isMailUrl, MAIL_PROVIDERS, mailName } from '@shared/mailProviders'
 import { t } from '@shared/i18n'
-import { getSettings, saveSettings } from './settings'
+import { getSettings } from './settings'
+import { saveAndTell } from './toWindows'
 import { expectSummon } from './summonedWindows'
 import { isPanelOpen } from './launcherEmbed'
 import { startPanelChoice } from './panelGamepad'
@@ -44,7 +45,7 @@ export function openPanelMail(): void {
   startPanelChoice(t('Où sont tes mails ?'), MAIL_PROVIDERS.map((p) => p.name), (index) => {
     const provider = MAIL_PROVIDERS[index]
     if (!provider) return
-    saveSettings({ mailUrl: provider.url }) // (retenue : la prochaine fois, la boîte s'ouvre directement)
+    saveAndTell({ mailUrl: provider.url }) // (retenue : la prochaine fois, la boîte s'ouvre directement)
     open(provider.url)
   })
 }

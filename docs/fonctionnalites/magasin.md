@@ -259,7 +259,7 @@ qu'on paie, avec son compte : **Gamer Room n'achète rien et ne voit aucun paiem
 ## Pour aller plus loin
 
 - [Nouveautés](./nouveautes.md) (mêmes listes Steam) · [Panneau des fenêtres](./panneau-des-fenetres.md) ·
-  [Étages du hub](./etages-du-hub.md) ·
+  [Les pages du hub](./pages-du-hub.md) (Carnet ← Jeux → Magasin) ·
   [Décision 0042 : les prix par des comparateurs](../decisions/0042-magasin-prix-par-des-comparateurs.md) ·
   [Décision 0056 : les jeux qu'on ne propose pas](../decisions/0056-tri-des-jeux-proposes.md) ·
   [Décision 0057 : les lignes et « Tout voir »](../decisions/0057-magasin-lignes-et-tout-voir.md)

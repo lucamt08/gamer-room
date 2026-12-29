@@ -1,5 +1,5 @@
 // Premier démarrage, étape « Compte » : créer son compte Gamer Room, retrouver le sien, ou « Plus tard » (le compte
-// est facultatif). Tout passe par le main (main/account/, comme Paramètres › Comptes : GamerRoomAccount.tsx).
+// est facultatif). Tout passe par le main (main/account/, comme Paramètres › Compte : GamerRoomAccount.tsx).
 //   Créer : e-mail + mot de passe → code reçu par mail → pseudo → code de secours (montré une seule fois)
 //   Retrouver : e-mail + mot de passe (ou « mot de passe oublié ») ; si le compte a une autre identité d'amis que ce
 //   PC, Gamer Room redémarre pour la prendre, et le premier démarrage reprend à l'étape suivante.
@@ -9,6 +9,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactElement } from '
 import type { AccountAction, AccountReply, AccountStatus } from '@shared/types'
 import { t } from '@shared/i18n'
 import { rich } from '../i18n/rich'
+import { changeSettings, saveNow } from '../settingsStore'
 import type { StepProps } from './FirstRun'
 import ProfileCard from './ProfileCard'
 
@@ -131,7 +132,8 @@ export default function AccountStep({ next, nextScreen, backRef, focusFirst }: S
     if (r.next === 'replace') return go('replace')
     if (r.next === 'restart') {
       // Gamer Room redémarre dans un instant : le premier démarrage reprendra à l'étape suivante
-      void window.api.saveSettings({ firstRunStep: nextScreen })
+      changeSettings({ firstRunStep: nextScreen })
+      void saveNow()
       return go('restart')
     }
     if (r.next === 'rescue' && r.rescueCode) {
@@ -431,7 +433,7 @@ export default function AccountStep({ next, nextScreen, backRef, focusFirst }: S
               {t('Plus tard')}
             </button>
           </div>
-          <p className="fr-note fr-center">{t('Plus tard : tu pourras le créer dans Paramètres › Comptes.')}</p>
+          <p className="fr-note fr-center">{t('Plus tard : tu pourras le créer dans Paramètres › Compte.')}</p>
         </div>
       )
   }

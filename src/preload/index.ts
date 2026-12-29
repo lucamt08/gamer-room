@@ -13,6 +13,7 @@ import type { ClipCommand, ClipEvent, ClipSaved, ClipStatus } from '@shared/clip
 import type { FolderListing, InstallChoice } from '@shared/install'
 import type { QuestionAnswer } from '@shared/question'
 import type { DownloadOrder, Downloads, ReadyNotice } from '@shared/downloads'
+import type { HubOrder, PageRequest } from '@shared/pages'
 import type {
   AppleWebStart,
   AppleWebStatus,
@@ -98,7 +99,7 @@ const api = {
    * elle, chaque fenêtre s'afficherait d'abord en français, puis changerait.
    */
   getLanguage: (): LanguagePack => ipcRenderer.sendSync(IPC.getLanguage) as LanguagePack,
-  /** La langue vient de changer (Paramètres › Langue) : voici les nouveaux textes. */
+  /** La langue vient de changer (Paramètres › Appli) : voici les nouveaux textes. */
   onLanguageChanged: (cb: (pack: LanguagePack) => void) => listen(IPC.languageChanged, cb),
   /** La langue de Windows, parmi celles de Gamer Room. */
   systemLanguage: (): Promise<LanguageId> => ipcRenderer.invoke(IPC.getSystemLanguage),
@@ -113,6 +114,8 @@ const api = {
   removeGames: (ids: string[]): Promise<number> => ipcRenderer.invoke(IPC.removeGames, ids),
   /** Un jeu a été corrigé en arrière-plan (vrai nom, jaquette…). */
   onGameUpdated: (cb: (game: Game) => void) => listen(IPC.gameUpdated, cb),
+  /** Un jeu vient d'être retiré de Gamer Room (peut-être depuis l'autre fenêtre) : son numéro. */
+  onGameRemoved: (cb: (id: string) => void) => listen(IPC.gameRemoved, cb),
   /** Jeux de la bibliothèque Steam (installés ou non). */
   steamListGames: (): Promise<SteamGameEntry[]> => ipcRenderer.invoke(IPC.steamListGames),
   /** Ajoute les jeux Steam choisis (par leur numéro Steam). */
@@ -240,9 +243,13 @@ const api = {
   // --- Paramètres ---
   getSettings: (): Promise<Settings> => ipcRenderer.invoke(IPC.getSettings),
   saveSettings: (patch: Partial<Settings>): Promise<Settings> => ipcRenderer.invoke(IPC.saveSettings, patch),
+  /** Une AUTRE fenêtre de Gamer Room vient de changer un réglage (le menu sur le côté, pour le hub). */
+  onSettingsChanged: (cb: (settings: Settings) => void) => listen(IPC.settingsChanged, cb),
 
   // --- Fenêtre ---
   toggleFullscreen: (): Promise<void> => ipcRenderer.invoke(IPC.toggleFullscreen),
+  /** Le hub est-il en plein écran ? (demandé du hub, ou du menu sur le côté) */
+  isHubFullscreen: (): Promise<boolean> => ipcRenderer.invoke(IPC.hubFullscreen),
   setFullscreen: (value: boolean): Promise<void> => ipcRenderer.invoke(IPC.setFullscreen, value),
   /** Le voile du passage en plein écran : ce qu'il doit dessiner (voir main/hubZoom.ts). */
   onHubZoom: (cb: (message: ZoomMessage) => void) => listen(IPC.hubZoom, cb),
@@ -272,8 +279,17 @@ const api = {
   /** Il se ferme : le panneau sort, puis la photo du jeu s'efface, puis plus rien n'est à l'écran. */
   onOverlayClosing: (cb: (step: OverlayClosingStep) => void) => listen(IPC.overlayClosing, cb),
   overlayAction: (action: OverlayAction): Promise<void> => ipcRenderer.invoke(IPC.overlayAction, action),
-  /** Depuis le hub : ouvre ce menu sur le côté, directement sur la partie vocale. */
-  openPartyMenu: (): Promise<void> => ipcRenderer.invoke(IPC.overlayOpenParty),
+  /** Depuis le hub : ouvre ce menu sur le côté, sur sa liste ou droit sur une page. Déjà ouvert : il se ferme. */
+  openSideMenu: (page?: PageRequest): Promise<void> => ipcRenderer.invoke(IPC.overlayOpen, page),
+  /** Depuis ce menu : il se ferme, et le hub fait ça (en pleine partie, il revient d'abord ; le jeu attend derrière). */
+  askHub: (order: HubOrder): Promise<void> => ipcRenderer.invoke(IPC.overlayAskHub, order),
+  onHubOrder: (cb: (order: HubOrder) => void) => listen(IPC.hubOrder, cb),
+  /** Ce que ce menu a demandé pendant que le hub était fermé (une seule fois ; null : rien). */
+  waitingHubOrder: (): Promise<HubOrder | null> => ipcRenderer.invoke(IPC.hubOrderWaiting),
+  /** Le menu est posé sur le hub, ou vient de s'en aller. */
+  onMenuOverHub: (cb: (open: boolean) => void) => listen(IPC.overlayOverHub, cb),
+  /** Une photo toute petite du hub, sans le menu : son verre, refait quand une couleur change. */
+  hubGlass: (): Promise<string | null> => ipcRenderer.invoke(IPC.overlayGlass),
 
   // --- Menu « Nouveautés » ---
   /** Promos, jeux gratuits, sorties et actus (gardés 15 min ; `refresh` : retélécharger). */
@@ -505,12 +521,12 @@ const api = {
   makeAllSavePoints: (): Promise<SavesAllResult> => ipcRenderer.invoke(IPC.savesAll),
   /** Menu en jeu : une copie des sauvegardes de ce jeu, tout de suite (si elles ont changé). */
   makeSavePoint: (gameId: string): Promise<SaveOneResult> => ipcRenderer.invoke(IPC.savesOne, gameId),
-  /** Le dossier des copies, les jeux copiés, la liste de Ludusavi (Paramètres › Sauvegardes). */
+  /** Le dossier des copies, les jeux copiés, la liste de Ludusavi (Paramètres › Jeux). */
   savesInfo: (): Promise<SavesInfo> => ipcRenderer.invoke(IPC.savesInfo),
-  /** Menu sous le carrousel : les copies d'un jeu, et si Gamer Room sait en faire une (par makeSavePoint). */
+  /** Menu sous le hub : les copies d'un jeu, et si Gamer Room sait en faire une (par makeSavePoint). */
   gameSaves: (gameId: string): Promise<GameSaves> => ipcRenderer.invoke(IPC.savesOfGame, gameId),
 
-  /** La place libre sur les disques où il y a des jeux (menu sous le carrousel, « Ce PC »). */
+  /** La place libre sur les disques où il y a des jeux (menu sous le hub, « Ce PC »). */
   diskSpaces: (): Promise<DiskSpace[]> => ipcRenderer.invoke(IPC.diskSpaces),
 
   getVersion: (): Promise<string> => ipcRenderer.invoke(IPC.getVersion)

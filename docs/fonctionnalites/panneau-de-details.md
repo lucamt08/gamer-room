@@ -35,14 +35,14 @@ le jeu du centre, c'est [l'avant-lancement](./avant-lancement.md). Ce clic ouvra
 ## Ce que voit le joueur
 
 - Ouverture : touche `I`, bouton View / Share de la manette, « Infos » dans [l'avant-lancement](./avant-lancement.md), ou
-  « Fiche du jeu » sur la ligne du jeu ([Le menu sous le carrousel](./etages-du-hub.md)) : elle s'ouvre alors **par-dessus**
+  « Fiche du jeu » sur la ligne « Ce jeu » ([Le menu sous le hub](./etages-du-hub.md)) : elle s'ouvre alors **par-dessus**
   le menu, et on retrouve le menu où on l'avait laissé en la fermant. La jaquette **monte** à sa place, puis le reste arrive
   en cascade.
 - Fermeture (B, `Échap`) : la jaquette redescend un peu en s'effaçant, le reste s'estompe.
 - **En fond** : la **bande-annonce** du jeu, avec le son (mode « cinéma » : la lave est cachée pour bien voir la
   vidéo). Sans bande-annonce : l'image du jeu sur la lave, comme avant.
-- **À gauche** : la jaquette, « Jouer », puis « Modifier » et « Jaquette » dessous ([boutons sans boîte](./apparence.md)),
-  et la **barre de volume** de la bande-annonce.
+- **À gauche** : la jaquette, « Jouer », puis « Réglages » (les [réglages du jeu](./gerer-la-bibliotheque.md)) et « Jaquette »
+  dessous ([boutons sans boîte](./apparence.md#les-boutons-sans-boite)), et la **barre de volume** de la bande-annonce.
 - **À droite** :
   - pour tous les jeux : d'où il vient (Steam, Epic…), temps de jeu, dernière partie, taille ;
   - le bouton **« Voir l'extrait »** et l'interrupteur **« Bande-annonce »** ;
@@ -55,7 +55,8 @@ le jeu du centre, c'est [l'avant-lancement](./avant-lancement.md). Ce clic ouvra
 - **« Voir l'extrait »** : les infos glissent et s'effacent, la vidéo prend tout l'écran. En bas : une barre de
   lecture (pause, temps, avancer / reculer) et le volume. La flèche en haut ramène les infos.
 - **Interrupteur « Bande-annonce »** : coupé, plus aucune vidéo dans les fiches (image et lave à la place). Le choix
-  vaut pour toutes les fiches et est gardé dans les paramètres (`showTrailers`). Le volume aussi (`trailerVolume`).
+  vaut pour toutes les fiches et est gardé dans les paramètres (`showTrailers`). Le volume aussi (`trailerVolume`) : c'est le
+  même que Paramètres → Son → « Bandes-annonces ».
 - **Manette / flèches** : dans la fiche, les directions se déplacent entre les boutons, la barre de volume
   (gauche / droite = volume), « Voir l'extrait », l'interrupteur et les infos. Elles **ne changent plus de jeu** : on
   change de jeu depuis l'étagère. En mode « Voir l'extrait » : A = pause, gauche / droite = reculer / avancer de 5 s,
@@ -162,7 +163,7 @@ en perspective).
   (`grabTrailerFrame`), et le fond noir s'efface en même temps qu'elle.
 - **À la fermeture, tout s'efface en partant de l'opacité qu'il a** (`closeFlight`, `GameDetails.tsx`), jamais de 1 :
   l'image de fond de la fiche est très pâle, et repartir de 1 faisait un **éclair de couleur** sur tout l'écran avant de
-  s'effacer (vu en refermant la fiche ouverte depuis le menu sous le carrousel, corrigé le 24/12/2026).
+  s'effacer (vu en refermant la fiche ouverte depuis le menu sous le hub, corrigé le 24/12/2026).
 - **hls.js sans « worker »** : `enableWorker: false`, car la sécurité de la page (CSP) interdit les workers.
 - L'ancienne adresse des avis (`appreviews`) renvoie maintenant vers l'accueil du magasin : d'où `GetItems`.
 - **Volume toujours entre 0 et 1** : Chromium refuse tout autre volume avec une erreur, et une erreur dans un
@@ -178,5 +179,5 @@ en perspective).
 
 - [L'avant-lancement](./avant-lancement.md) : le résumé du jeu avant de jouer (A, puis A).
 - [Temps de jeu](./temps-de-jeu.md) : d'où vient le chiffre affiché.
-- [Gérer la bibliothèque](./gerer-la-bibliotheque.md) : le bouton Modifier.
+- [Gérer la bibliothèque](./gerer-la-bibliotheque.md) : les réglages d'un jeu.
 - [Paramètres](./parametres.md) : les autres réglages.

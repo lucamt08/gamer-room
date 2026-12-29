@@ -133,7 +133,7 @@ du jeu. Passer une fois par le launcher ne peut pas se tromper. Voir [la décisi
 :::
 
 Si le jeu refuse de démarrer sans son launcher, Gamer Room repasse par le launcher et s'en souvient. Le joueur peut
-aussi forcer son choix dans « Modifier ».
+aussi choisir lui-même : « Passer le launcher », dans les [réglages du jeu](./gerer-la-bibliotheque.md).
 
 Un launcher est reconnu à son nom (liste de [knownLaunchers.ts](../../src/main/knownLaunchers.ts), ou « launch » dans
 le nom du `.exe`), ou au **titre de sa fenêtre** (« LariLauncher », dessinée par `SupportTool.exe` chez Larian).
@@ -180,7 +180,8 @@ qui ne s'en sert pas ne les regarde même pas. À quoi ça sert :
 - **De force** : le raccourci `Ctrl+Alt+F4` (voir [Paramètres](./parametres.md)). Si le jeu est à l'écran, le
   rideau couvre **d'abord** l'écran, **puis** le jeu est fermé derrière lui (comme « Quitter le jeu »). Avant, le jeu
   était fermé tout de suite : le rideau, rangé derrière lui, repartait de transparent pour son fondu, et on voyait
-  le bureau un quart de seconde.
+  le bureau un quart de seconde. « Fermer le jeu », sur la ligne « Ta partie » du [menu sous le hub](./etages-du-hub.md),
+  ferme de force aussi : ce qui n'est pas sauvegardé est perdu.
 
 ### Annuler un lancement : annulé veut dire annulé ([cancelGuard.ts](../../src/main/cancelGuard.ts))
 

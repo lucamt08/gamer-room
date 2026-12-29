@@ -23,7 +23,7 @@ La **recherche** (en haut, ou `Ctrl + K`) trouve une page avec un mot incomplet,
 ## Les fonctionnalités expliquées
 
 ### Ajouter des jeux
-- [Détection des jeux du PC](./fonctionnalites/detection-des-jeux-du-pc.md) : « + Jeux de ce PC » (Steam, Epic,
+- [Détection des jeux du PC](./fonctionnalites/detection-des-jeux-du-pc.md) : « Ajouter un jeu » (Steam, Epic,
   Battle.net, GOG, Riot, jeux sans launcher).
 - [Ajouter un jeu à la main](./fonctionnalites/ajouter-un-jeu-a-la-main.md) : glisser un `.exe`, jeu ou launcher ?
 - [Jaquettes (SteamGridDB)](./fonctionnalites/jaquettes.md) : trouver l'image et le vrai nom du jeu.
@@ -47,9 +47,11 @@ La **recherche** (en haut, ou `Ctrl + K`) trouve une page avec un mot incomplet,
 - [Bibliothèques](./fonctionnalites/bibliotheques.md) : les onglets (Joués récemment, Steam, Installés…).
 - [Mur de jaquettes](./fonctionnalites/mur-de-jaquettes.md) : la vue d'ensemble en grille, de A à Z.
 - [Navigation : clavier, souris, manette](./fonctionnalites/navigation.md) : touches, molette, élan.
-- [Le menu sous le carrousel et le bandeau](./fonctionnalites/etages-du-hub.md) : le hub en croix, comme le menu d'une
-  console. En bas des lignes qui tournent, chacune avec sa forme (Ce jeu, Nouveautés, Amis, Musique, Bibliothèques, Ce PC),
-  en haut un bandeau (Rechercher, Amis, Son, Paramètres).
+- [Le menu sous le hub et le bandeau](./fonctionnalites/etages-du-hub.md) : le hub en croix, comme le menu d'une
+  console. En bas des lignes qui tournent, chacune avec sa forme (Ce jeu, Musique, Amis, et celles qu'on ajoute), en haut un
+  bandeau (Rechercher, Musique, Amis, Son, Paramètres).
+- [Les pages en plein écran](./fonctionnalites/pages-en-plein-ecran.md) : chaque mot du haut ouvre sa page (Musique, Amis, Son,
+  Paramètres) ; où trouver quoi.
 - [Les pages du hub](./fonctionnalites/pages-du-hub.md) : Carnet ← Jeux → Magasin, trois écrans côte à côte qu'on
   fait glisser avec les gâchettes.
 - [Recherche et clavier virtuel](./fonctionnalites/recherche-et-clavier-virtuel.md) : chercher un jeu (même mal
@@ -58,8 +60,8 @@ La **recherche** (en haut, ou `Ctrl + K`) trouve une page avec un mot incomplet,
 - [Mes manettes](./fonctionnalites/mes-manettes.md) : la manette dessinée (le bon modèle), ses boutons en direct,
   changer ses touches.
 - [Panneau de détails](./fonctionnalites/panneau-de-details.md) : fiche du jeu, succès Steam.
-- [Gérer la bibliothèque](./fonctionnalites/gerer-la-bibliotheque.md) : Modifier, supprimer, doublons.
-- [Paramètres](./fonctionnalites/parametres.md)
+- [Gérer la bibliothèque](./fonctionnalites/gerer-la-bibliotheque.md) : les réglages d'un jeu, en retirer, doublons.
+- [Paramètres](./fonctionnalites/parametres.md) : les rubriques, « Chercher un réglage », et comment en ajouter un.
 - [Les langues](./fonctionnalites/langues.md) : 12 langues, et comment traduire un nouveau texte.
 - [Le hub et la barre des tâches](./fonctionnalites/hub-et-barre-des-taches.md)
 
@@ -81,10 +83,10 @@ La **recherche** (en haut, ou `Ctrl + K`) trouve une page avec un mot incomplet,
 - [Les clips](./fonctionnalites/clips.md) : garder les 30 dernières secondes d'une partie, et les publier dans son carnet.
 - [Bouton Xbox / PS et menu en jeu](./fonctionnalites/bouton-xbox-ps-et-menu-en-jeu.md) : appui court, appui long, et la
   mécanique du menu (jeu figé, photo, fermeture).
-- [Le menu en jeu](./fonctionnalites/menu-en-jeu.md) : « Le volet » ou « Un seul trait », ce qu'on y met,
-  « Personnaliser ».
-- [Le lecteur de musique en jeu](./fonctionnalites/lecteur-en-jeu.md) : ses playlists, celles qu'Apple Music propose, et tous
-  leurs morceaux, sans quitter la partie.
+- [Le menu en jeu, et le volet du hub](./fonctionnalites/menu-en-jeu.md) : le même menu, à gauche, pour tout ce qui se fait à la
+  volée ; en jeu, « Le volet » ou « Un seul trait », et « Personnaliser ».
+- [Le lecteur de musique](./fonctionnalites/lecteur-en-jeu.md) : ses playlists, celles qu'Apple Music propose, et tous
+  leurs morceaux, dans le hub ou sans quitter la partie.
 - [Son : volume et sortie](./fonctionnalites/sortie-du-son.md) : volume, casque, enceintes… depuis le hub ou en jeu.
 - [Flawless Widescreen](./fonctionnalites/flawless-widescreen.md) : correctifs ultrawide activés tout seuls.
 

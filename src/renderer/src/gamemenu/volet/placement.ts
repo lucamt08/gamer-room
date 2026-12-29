@@ -14,14 +14,13 @@ export const MINI = 9.6
 export const GAP = 0.8
 /** La colonne d'icônes, quand une page est ouverte : d'une icône à la suivante. */
 export const PITCH = ROW + GAP
-/** Le milieu : il commence sous le jeu et finit au-dessus de « Quitter » (par-dessus le hub, sans rangée du bas : tout en bas). */
+/** Le milieu : il commence sous le jeu et finit au-dessus de « Quitter ». */
 export const TOP = 21.6
 const BOTTOM = 11.4
 /** Hauteur des grandes cartes. */
 const TALL: Partial<Record<MenuItemId, number>> = {
   music: 16.6,
   playlists: 17.6,
-  voice: 18.4,
   friends: 18.4,
   output: 15.6,
   trophies: 13.6,
@@ -65,16 +64,16 @@ function place(id: MenuItemId, kind: Kind, x: number, y: number, w: number, h: n
 }
 
 /**
- * Range la liste. `inGame` : un jeu tourne, il y a donc sa jaquette à gauche de « Reprendre », et le bouton
- * « Personnaliser » en bas. Par-dessus le hub : ni l'une, ni l'autre.
+ * Range la liste. `inGame` : un jeu tourne juste derrière, il y a donc le bouton « Personnaliser » en bas (pas dans le hub).
+ * `jacket` : la jaquette du jeu est à gauche de « Reprendre » (aussi dans le hub, s'il attend en pause).
  */
-export function arrange(list: MenuItemId[], formOf: (id: MenuItemId) => MenuForm, inGame: boolean): Placement {
+export function arrange(list: MenuItemId[], formOf: (id: MenuItemId) => MenuForm, inGame: boolean, jacket: boolean): Placement {
   const places = new Map<MenuItemId, Place>()
   const put = (one: Place): void => void places.set(one.id, one)
   const lines: Cell[][] = []
   const flow = list.filter((id) => !isFixed(id))
   if (list.includes('resume')) {
-    const x = inGame ? 15.8 : PAD
+    const x = jacket ? 15.8 : PAD
     put(place('resume', 'half', x, 12.6, PANEL - PAD - x, 6.6))
     lines.push(['resume'])
   }
@@ -109,7 +108,7 @@ export function arrange(list: MenuItemId[], formOf: (id: MenuItemId) => MenuForm
   const quit = list.includes('quit')
   if (quit) put(place('quit', 'half', PAD, 90.4, inGame ? WIDTH - 20.8 : WIDTH, 6.6))
   if (quit || inGame) lines.push([...(quit ? (['quit'] as const) : []), ...(inGame ? ([TOOL] as const) : [])])
-  return { places, lines, flow, total: Math.max(0, y - GAP), area: 100 - TOP - (inGame ? BOTTOM : PAD) }
+  return { places, lines, flow, total: Math.max(0, y - GAP), area: 100 - TOP - (inGame || quit ? BOTTOM : PAD) }
 }
 
 /** Où est un bouton sur sa ligne, et sa largeur (pour monter et descendre vers celui qui est en face). */

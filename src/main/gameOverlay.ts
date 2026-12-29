@@ -1,8 +1,10 @@
 // Menu en jeu : un menu sur le côté de l'écran, par-dessus le jeu. Dans la DA principale, « Le volet » ou « Un seul
 // trait » (au choix, voir shared/gameMenu.ts) ; dans les DA de test, leur panneau.
 // Il s'ouvre avec un appui long sur le bouton Guide / PS (voir guideButton.ts).
-// Le même menu s'ouvre par-dessus le hub (appui long hors jeu, ou tuile « Partie vocale » du hub) : il n'a
-// alors que la partie vocale et le son, et rend la main au hub en se fermant.
+// Le même menu s'ouvre par-dessus le hub (appui long ; dans la DA principale, aussi le bouton ☰ du hub, celui de la
+// manette et la touche M) : il rend la main au hub en se fermant. Son verre est alors une petite photo du hub.
+// Ce qu'il ne sait pas faire lui-même (ouvrir une fenêtre du hub, reprendre la partie en pause…), il le demande au hub
+// (shared/pages.ts, HubOrder) : il se ferme d'abord, et en pleine partie le hub revient avant.
 //
 // C'est une 2e fenêtre Electron, transparente, sans bordure et « toujours au-dessus », qui couvre
 // l'écran du jeu : le jeu reste visible (assombri) à côté du menu. Elle charge la même
@@ -22,10 +24,11 @@ import { app, BrowserWindow, ipcMain, screen } from 'electron'
 import { join } from 'node:path'
 import { IPC } from '@shared/ipc'
 import type { OverlayAction, OverlayClosingStep, OverlayInfo, OverlayView } from '@shared/types'
+import { cleanHubOrder, cleanPageRequest, type HubOrder } from '@shared/pages'
 import * as wm from './windowManager'
 import { getCurtainWindow } from './curtain'
 import { shadeGame, unshadeGame } from './curtainBacking'
-import { bringHubToFront, getHub } from './hub'
+import { bringHubToFront, getHub, onHubClosed, sendToHub, showHubFullscreen } from './hub'
 import { watchRenderer } from './rendererWatch'
 import { newPaintRequest } from './paintAck'
 import {
@@ -46,7 +49,7 @@ import {
 import { filmReady } from './film/filmCurtain'
 import { clipStatus, freezeClips, resumeClips } from './clips/clips'
 import { buttonsReleased } from './gamepads'
-import { forgetPhoto, photographScreen, type GamePhoto } from './gamePhoto'
+import { forgetPhoto, photographScreen, photographSmall, type GamePhoto } from './gamePhoto'
 import { gameHasHand, holdOf } from './gameScreen'
 import { getSettings } from './settings'
 import { setMenuSender } from './toWindows'
@@ -242,15 +245,14 @@ export function onOverlayShown(listener: () => void): void {
 /** Le menu est en train de s'ouvrir (capture en cours) : on ignore un 2e appui. */
 let opening = false
 
-/** Le menu ouvert est celui d'une partie (sinon : menu du hub, seulement la partie vocale et le son). */
+/** Le menu ouvert est celui d'une partie (sinon : celui du hub). */
 let inGameMode = true
 /** Un jeu tournait-il à l'ouverture du menu ? (s'il se lance ou se ferme ensuite, le menu se ferme) */
 let openedWhileRunning = false
 
 /**
- * Ouvre le menu : par-dessus le jeu en cours, ou par-dessus le hub (la partie vocale, le volume et la sortie du
- * son). `view` : la page à montrer tout de suite ('party' = la partie vocale). Ne fait rien pendant un lancement
- * (écran de chargement).
+ * Ouvre le menu : par-dessus le jeu en cours, ou par-dessus le hub. `view` : la page à montrer tout de suite. Ne fait
+ * rien pendant un lancement (écran de chargement).
  */
 export async function showOverlay(view?: OverlayView): Promise<void> {
   if (isOverlayOpen() || opening || isGameComingBack()) return
@@ -259,7 +261,7 @@ export async function showOverlay(view?: OverlayView): Promise<void> {
   const hub = getHub()
   const overHub = !!hub && hub.isVisible() && !hub.isMinimized() && hub.isFocused()
   const playing = overHub ? null : getPlayingGame()
-  if (!playing && !overHub && isGameRunning()) return
+  if (isGameRunning() && !getPlayingGame()) return // (écran de chargement, ou un jeu en train de se fermer)
   opening = true
 
   // On couvre l'écran où se trouve le jeu (Windows compte en pixels réels, Electron en pixels « logiques »).
@@ -284,9 +286,14 @@ export async function showOverlay(view?: OverlayView): Promise<void> {
   if (playing) pauseAtPress()
   // Les clips s'arrêtent de filmer ICI : « les 30 dernières secondes » finissent avant le menu (clips/clips.ts)
   if (playing) freezeClips()
-  // Sa photo (hors jeu : rien à photographier, le hub reste visible derrière le menu)
+  // Sa photo. Hors jeu, une toute petite suffit : ce qui est derrière le menu reste visible, elle n'est que pour son verre
+  // (les DA de test ont un panneau sans verre)
   forgetPhoto(photo)
   photo = playing ? await photographScreen(display, monitor) : null
+  const classic = getSettings().homeStyle === 'classic'
+  const glass = playing || !classic ? null : ((overHub && (await photographHub())) || (await photographSmall(display, pixelsOf(display))))
+  /** Une partie attend, en pause, derrière le hub : le menu la montre, et la reprend. */
+  const paused = overHub && classic ? getPlayingGame() : null
   held = hold !== null
   const capturedAt = Date.now()
   unpark()
@@ -299,7 +306,7 @@ export async function showOverlay(view?: OverlayView): Promise<void> {
     resumeClips()
     return setGamePaused(false)
   }
-  if (!playing && !overHub && isGameRunning()) return // un jeu s'est lancé pendant ce temps
+  if (!playing && isGameRunning() && !(overHub && getPlayingGame())) return // (un jeu s'est lancé pendant ce temps)
   inGameMode = !!playing
   openedWhileRunning = isGameRunning()
 
@@ -312,9 +319,10 @@ export async function showOverlay(view?: OverlayView): Promise<void> {
   const mine = ++turn
   const info: OverlayInfo = {
     waits: held || photo !== null,
-    game: playing?.game,
-    startedAt: playing?.startedAt,
-    small: photo?.small,
+    game: (playing ?? paused)?.game,
+    startedAt: (playing ?? paused)?.startedAt,
+    overHub: !playing,
+    small: photo?.small ?? glass ?? undefined,
     background: photo?.src,
     paintId: painted.id,
     view,
@@ -334,6 +342,7 @@ export async function showOverlay(view?: OverlayView): Promise<void> {
   // (envoyé une fois la fenêtre affichée : cachée, elle ne dessinerait rien et ne pourrait pas confirmer)
   if (ready) window.webContents.send(IPC.overlayOpened, info)
   else pendingInfo = info
+  if (!playing) sendToHub(IPC.overlayOverHub, true) // (il n'a plus la main, mais on le voit : il continue de bouger)
   for (const listener of shownListeners) listener()
   const complete = await painted.done
   if (window.isDestroyed() || !window.isVisible()) return setGamePaused(false)
@@ -376,6 +385,32 @@ async function enterWhenReady(window: BrowserWindow, mine: number, onShot: boole
   }
   openedAt = Date.now()
   sendToOverlay(IPC.overlayEnter, null)
+}
+
+/** Cet écran, en pixels réels (Electron compte en pixels « logiques »). */
+function pixelsOf(display: Electron.Display): wm.Rect {
+  const { x, y, width, height } = screen.dipToScreenRect(null, display.bounds)
+  return { left: x, top: y, right: x + width, bottom: y + height }
+}
+
+/** Le hub ne répond pas (il charge) : au bout de ce temps, on copie l'écran à la place (ms). Le menu ne l'attend jamais sans fin. */
+const HUB_PHOTO_MS = 400
+
+/**
+ * Le hub en tout petit (« data: »), sans le menu posé dessus : c'est le verre du menu, à l'ouverture, puis chaque fois qu'une couleur
+ * change. Demandé au hub lui-même, les deux fois : les deux photos ont ainsi exactement les mêmes couleurs. null : impossible.
+ */
+async function photographHub(): Promise<string | null> {
+  const hub = getHub()
+  if (!hub) return null
+  try {
+    const late = new Promise<null>((resolve) => setTimeout(() => resolve(null), HUB_PHOTO_MS))
+    const image = await Promise.race([hub.webContents.capturePage(), late])
+    if (!image || image.isEmpty()) return null
+    return `data:image/jpeg;base64,${image.resize({ width: 640 }).toJPEG(90).toString('base64')}`
+  } catch {
+    return null
+  }
 }
 
 /** Le jeu va se réveiller, ou le menu disparaître : le fond noir n'est plus devant lui (il retourne derrière le rideau, s'il y en a un). */
@@ -448,6 +483,7 @@ function closeNow(refocusGame: boolean, toHub = false): void {
   if (held && refocusGame && game && gameHasHand(game) && holdOf(game)) park(game)
   else overlay!.hide()
   sendClosing('hidden') // (plus rien à l'écran : la page arrête ce qu'elle écoutait, la musique surtout)
+  if (!inGameMode) sendToHub(IPC.overlayOverHub, false)
   resumeClips() // (le menu est parti : les clips refilment le jeu)
   if (toHub) return
   if (givenBack) setGamePaused(false) // (au cas où l'animation a été coupée avant : un jeu ne reste jamais figé)
@@ -469,9 +505,9 @@ function exitMs(): number {
 }
 
 /**
- * « Quitter », « Retour au hub » : le menu sort d'abord, puis `next` prend l'écran avec le rideau. Coupé d'un coup, un
- * menu qui couvre la moitié de l'écran disparaîtrait d'une image à l'autre. (DA de test : leur panneau se ferme
- * tout de suite, comme avant.) `toHub` : voir closeNow.
+ * « Quitter », « Retour au hub », une demande au hub : le menu sort d'abord, puis `next` prend l'écran (avec le rideau, en
+ * jeu). Coupé d'un coup, un menu qui couvre la moitié de l'écran disparaîtrait d'une image à l'autre. (DA de test : leur
+ * panneau se ferme tout de suite, comme avant.) `toHub` : voir closeNow.
  */
 function leaveMenuThen(next: () => void, toHub = false): void {
   if (!isOverlayOpen() || closing || getSettings().homeStyle !== 'classic') {
@@ -485,7 +521,7 @@ function leaveMenuThen(next: () => void, toHub = false): void {
       closing = false // (le jeu n'a pas repris la main : closeNow s'en occupe)
       closeNow(false, toHub)
       next()
-    }, MENU_EXIT_MS)
+    }, exitMs())
   ]
 }
 
@@ -532,12 +568,17 @@ function leaveUnderCurtain(go: (covered: () => void) => void, toHub = false): vo
   go(covered)
 }
 
-/** « Retour au hub » : comme un appui court. Le jeu reste figé, et sa photo le suit (« Reprendre » s'ouvrira dessus). */
-function goToHub(gameId: string): void {
+/**
+ * « Retour au hub » : comme un appui court. Le jeu reste figé, et sa photo le suit (« Reprendre » s'ouvrira dessus).
+ * `onShown` : le hub est là, le rideau levé.
+ */
+function goToHub(gameId: string, onShown?: () => void): void {
   const from = photo
   const open = (menu: boolean, onCovered?: () => void): void => {
-    // (le hub ne peut pas s'ouvrir maintenant : jamais un jeu figé pour rien)
-    if (!openHubDuringGame({ photo: from, menu, onCovered })) onCovered ? hideOverlay(false) : setGamePaused(false)
+    if (openHubDuringGame({ photo: from, menu, onCovered, onShown })) return
+    // (le hub ne peut pas s'ouvrir maintenant : jamais un jeu figé pour rien, et il ne fera pas plus tard ce qu'on lui demandait)
+    waitingOrder = null
+    onCovered ? hideOverlay(false) : setGamePaused(false)
   }
   if (filmReady(gameId)) leaveUnderCurtain((covered) => open(true, covered), true)
   else leaveMenuThen(() => open(false), true)
@@ -548,19 +589,69 @@ export function toggleOverlay(view?: OverlayView): void {
   else void showOverlay(view)
 }
 
+/** Demandé pendant que le hub était fermé : il vient le chercher une fois ouvert (App.tsx). */
+let waitingOrder: HubOrder | null = null
+
+/**
+ * Le menu demande quelque chose au hub : il se ferme d'abord. En pleine partie, le hub revient, le jeu attend derrière. Hub fermé
+ * (Gamer Room près de l'horloge) : il s'ouvre, comme avec un appui court.
+ */
+function askHub(order: HubOrder): void {
+  if (closing) return
+  if (!inGameMode) {
+    return leaveMenuThen(() => {
+      if (getHub()) return sendToHub(IPC.hubOrder, order)
+      waitingOrder = order
+      showHubFullscreen()
+    })
+  }
+  const playing = getPlayingGame()
+  if (!playing) return
+  if (getHub()) return goToHub(playing.game.id, () => sendToHub(IPC.hubOrder, order))
+  // (il se rouvre sous le rideau : quand celui-ci se lève, il n'écoute peut-être pas encore)
+  waitingOrder = order
+  goToHub(playing.game.id)
+}
+
+/** Ce que le menu demande compte-t-il ? Pas s'il vient d'une autre fenêtre, ni juste après l'ouverture (CHOICE_GRACE). */
+function accepts(event: Electron.IpcMainInvokeEvent, what: string): boolean {
+  if (!overlay || event.sender !== overlay.webContents) return false
+  if (Date.now() - openedAt < CHOICE_GRACE) {
+    console.log(`[menu en jeu] Choix ignoré, trop tôt après l'ouverture : ${what}`)
+    return false
+  }
+  console.log(`[menu en jeu] Choix : ${what}`)
+  return true
+}
+
 /** Branche les choix du menu. Seule la fenêtre du menu a le droit de les envoyer. */
 export function registerOverlayIpc(): void {
   setMenuSender(sendToOverlay)
-  // « Partie vocale » du hub (tuile des étages, carte en haut à droite) : le menu s'ouvre directement dessus
-  ipcMain.handle(IPC.overlayOpenParty, () => showOverlay('party'))
+  // Le hub se ferme (barre des tâches) : son menu ne reste pas tout seul à l'écran
+  onHubClosed(() => {
+    waitingOrder = null
+    if (!inGameMode) hideOverlay(false)
+  })
+  ipcMain.handle(IPC.hubOrderWaiting, (event) => {
+    if (event.sender !== getHub()?.webContents) return null
+    const order = waitingOrder
+    waitingOrder = null
+    return order
+  })
+  // Le hub l'ouvre par-dessus lui : son bouton ☰, quelqu'un qui appelle, une fenêtre refermée qui en venait
+  ipcMain.handle(IPC.overlayOpen, (event, view: unknown) => {
+    if (event.sender === getHub()?.webContents) toggleOverlay(cleanPageRequest(view) ?? undefined)
+  })
+  ipcMain.handle(IPC.overlayAskHub, (event, value: unknown) => {
+    const order = cleanHubOrder(value)
+    if (order && accepts(event, `au hub, « ${order.do === 'window' ? order.window : order.do} »`)) askHub(order) // pas-a-traduire (journal)
+  })
+  // (une couleur vient de changer : le verre du menu doit la prendre)
+  ipcMain.handle(IPC.overlayGlass, (event) => (overlay && event.sender === overlay.webContents && isOverlayOpen() && !inGameMode ? photographHub() : null))
   ipcMain.handle(IPC.overlayAction, (event, action: OverlayAction) => {
-    if (!overlay || event.sender !== overlay.webContents) return
-    if (Date.now() - openedAt < CHOICE_GRACE) {
-      console.log(`[menu en jeu] Choix ignoré, trop tôt après l'ouverture : ${action}`)
-      return
-    }
-    console.log(`[menu en jeu] Choix : ${action}`)
-    if (!inGameMode && action !== 'resume') return // (menu du hub : pas de jeu à remettre en plein écran ni à quitter)
+    if (!accepts(event, action)) return
+    // (menu du hub : pas de jeu à remettre en plein écran ni à quitter)
+    if (!inGameMode && action !== 'resume' && action !== 'quit-app') return
     const playing = getPlayingGame()
     switch (action) {
       case 'resume':
@@ -581,6 +672,11 @@ export function registerOverlayIpc(): void {
       case 'hub':
         // Comme un appui court : le hub revient sous le rideau, le jeu attend derrière (« Reprendre le jeu »)
         if (playing) goToHub(playing.game.id)
+        break
+      case 'quit-app':
+        // « Quitter Gamer Room », comme dans le menu de son icône près de l'horloge. (Un jeu en pause repart tout seul,
+        // voir will-quit dans index.ts.)
+        if (!inGameMode) leaveMenuThen(() => app.quit())
         break
     }
   })

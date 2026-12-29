@@ -1,5 +1,5 @@
-// Où va chaque carte du carrousel, selon les réglages « Carrousel » et « Place du carrousel » (Paramètres →
-// Apparence, shared/carousel.ts). Repris de la maquette qui a servi à choisir (maquettes/carrousel-fond, maquette.js).
+// Où va chaque carte du carrousel, selon les réglages « Les jaquettes » et « Leur place à l’écran » (Paramètres ›
+// Allure, shared/carousel.ts). Repris de la maquette qui a servi à choisir (maquettes/carrousel-fond, maquette.js).
 //
 // - « Au milieu, en grand » en 3D : le carrousel du début. Il n'est pas ici : ShelfScene.render le dessine comme
 //   toujours, dans son canvas d'origine (la zone des cartes au milieu de l'écran).

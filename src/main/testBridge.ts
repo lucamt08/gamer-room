@@ -56,7 +56,8 @@ import { openPanelList } from './panelPopups'
 import { sendMotionForTests } from './padRelay'
 import { closePanelKeyboard, describePanelKeyboard, openPanelKeyboard, testPanelKeyboard } from './panelKeyboard'
 import { openPanelMail, setMailOpenerForTests } from './panelMail'
-import { getSettings, saveSettings } from './settings'
+import { getSettings } from './settings'
+import { saveAndTell } from './toWindows'
 import { getPlayingGame, isGameRunning } from './gameLauncher'
 import { clipStatus, freezeClips, resumeClips, saveClip, startClipsForTests } from './clips/clips'
 import { clipAdded } from './carnet/carnet'
@@ -209,7 +210,7 @@ export function startTestBridge(guide: GuideHandlers): void {
               reel?: boolean
               ouvrir?: boolean
             }
-            if (url !== undefined) saveSettings({ mailUrl: url })
+            if (url !== undefined) saveAndTell({ mailUrl: url })
             if (reel) setMailOpenerForTests(null) // (le vrai navigateur du joueur, pour « mes-mails-navigateur-reel »)
             if (exe) {
               setMailOpenerForTests(() => {

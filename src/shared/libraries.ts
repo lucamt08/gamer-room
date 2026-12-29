@@ -1,6 +1,6 @@
 // Les BIBLIOTHÈQUES : des étagères qui ne montrent qu'une partie des jeux (« Joués récemment », « Steam »…).
 // On passe de l'une à l'autre avec LB / RB à la manette, Tab / Maj+Tab au clavier, ou en cliquant sur leur nom.
-// Le joueur choisit lesquelles afficher (et leur ordre) dans Paramètres → Bibliothèques (`Settings.libraries`).
+// Le joueur choisit lesquelles afficher (et leur ordre) dans Paramètres › Menus (`Settings.libraries`).
 //
 // Toutes se remplissent toutes seules, à partir de ce que Gamer Room sait déjà sur chaque jeu.
 // Deux sortes de bibliothèques :

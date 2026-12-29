@@ -5,12 +5,13 @@ Reprendre le jeu, Quitter le jeu, Remettre en plein écran, retour au hub, pause
 Steam Input, DualSense, XInput, HID, priorité de la manette, clip des 30 dernières secondes, avant-lancement en
 partie, Partie en cours, Retour à Gamer Room figé, animation de lancement, leaveUnderCurtain, photo du jeu, saccade,
 plein écran exclusif, toujours au-dessus, le jeu tient l'écran, résolution bizarre, 640 × 480, menu invisible, écran noir au
-retour, Baldur's Gate 3, SDL
+retour, Baldur's Gate 3, SDL, bouton ☰, touche M, volet du hub, Revenir au hub, demande au hub, HubOrder, Quitter Gamer Room
 
 **Fichiers :**
 [guideButton.ts](../../src/main/guideButton.ts) ·
 [gamepads.ts](../../src/main/gamepads.ts) ·
 [gameOverlay.ts](../../src/main/gameOverlay.ts) ·
+[pages.ts](../../src/shared/pages.ts) (ce que le menu peut demander au hub) ·
 [gamePhoto.ts](../../src/main/gamePhoto.ts) (la photo du jeu) ·
 [gameScreen.ts](../../src/main/gameScreen.ts) (les jeux qui tiennent l'écran) ·
 [gameEnvironment.ts](../../src/main/gameEnvironment.ts) ·
@@ -24,12 +25,12 @@ retour, Baldur's Gate 3, SDL
 [gameLauncher.ts](../../src/main/gameLauncher.ts) ·
 [windowManager.ts](../../src/main/windowManager.ts) ·
 [hub.ts](../../src/main/hub.ts) ·
-[PartyPanel.tsx](../../src/renderer/src/party/PartyPanel.tsx)
+[PartyPanel.tsx](../../src/renderer/src/party/PartyPanel.tsx) (la partie vocale, dans les DA de test)
 
 ## En une phrase
 
 Le bouton « maison » de la manette (logo Xbox ou PS) est surveillé en permanence, même quand le hub est caché :
-**appui court** = ouvrir Gamer Room, **appui long** en jeu = un menu sur le côté de l'écran, par-dessus le jeu.
+**appui court** = ouvrir Gamer Room, **appui long** = un menu sur le côté de l'écran, par-dessus le jeu (ou le hub).
 
 ## Ce que voit le joueur
 
@@ -47,21 +48,30 @@ le carrousel le rouvre, et Retour sur le carrousel ramène directement au jeu
 **Appui long en jeu** : le menu s'ouvre à côté du jeu, assombri et **figé** pendant ce temps-là. Ce qu'il y a dedans
 dépend de la DA :
 
-- **DA principale** : « Le volet » ou « Un seul trait », au choix (Paramètres → Apparence → « Menu en jeu »), à gauche.
-  Musique, amis, son, succès, clip… : le joueur choisit ce qu'il y met. Tout est dans
-  [Le menu en jeu](./menu-en-jeu.md).
+- **DA principale** : « Le volet » ou « Un seul trait », au choix (Paramètres → Menus → « Le menu pendant une partie »), à gauche.
+  Musique, amis, son, succès, clip, paramètres… : le joueur choisit ce qu'il y met. Tout est dans
+  [Le menu en jeu, et le volet du hub](./menu-en-jeu.md).
 - **DA de test** : un panneau de **verre** à droite (il floute l'image du jeu derrière lui), avec Reprendre le jeu, Clip
   des 30 dernières secondes ([Les clips](./clips.md)), Remettre en plein écran, Partie vocale, Volume, Sortie du son
   ([Son](./sortie-du-son.md)) et Quitter le jeu.
 
-Si une invitation à une partie vocale attend, l'appui long ouvre directement la page
-[Partie vocale](./amis-et-partie-vocale.md).
+Un ami appelle ? L'appui long ouvre directement la page [Amis](./amis-et-partie-vocale.md), pour répondre (« Partie vocale » dans
+une DA de test).
 
-**Dans le hub**, le même menu s'ouvre par-dessus le hub, sans rien de ce qui parle d'un jeu : la partie vocale, le son
-(et, dans la DA principale, la musique, les amis et les téléchargements), **Fermer le menu**. Rien n'est figé. C'est aussi vrai quand le hub a
-été ouvert PENDANT un jeu (appui court) : tant que le hub est à l'écran, c'est le menu du hub, et il ne touche pas
-au jeu ([décision 0023](../decisions/0023-parties-vocales-en-maillage.md)).
+**Dans le hub**, le même appui long ouvre ce menu par-dessus le hub, sans rien de ce qui parle d'un jeu. Rien n'est figé.
+
+- **DA principale** : toujours « Le volet », avec sa propre liste ([Dans le hub](./menu-en-jeu.md#dans-le-hub)). Le bouton ☰ de la
+  manette, celui en haut à gauche de l'écran et la touche `M` l'ouvrent aussi, d'un simple appui.
+- **DA de test** : la partie vocale, le volume, la sortie du son, **Fermer le menu**. (☰ y lance le jeu choisi : il n'ouvre ce menu
+  que si un ami appelle.)
+
+C'est aussi vrai quand le hub a été ouvert PENDANT un jeu (appui court) : tant que le hub est à l'écran, c'est le menu du
+hub, et il ne touche pas au jeu ([décision 0023](../decisions/0023-parties-vocales-en-maillage.md)). Dans « Le volet », la première
+ligne est alors « Reprendre ».
+
 Pendant l'écran de chargement d'un jeu, l'appui long ne fait rien ; si un jeu se lance ou se ferme, le menu se ferme.
+
+(Pour éteindre tout ça : Paramètres → Manette → « Le bouton Xbox ou PS ouvre le menu ».)
 
 ## Comment ça marche
 
@@ -167,14 +177,16 @@ calmait lentement : ça traînait ~4 s.
 - C'est une **2e fenêtre** Electron, transparente, sans bordure, « toujours au-dessus », qui couvre l'écran du jeu.
 - Elle charge la même interface que le hub, avec `#overlay` à la fin de l'adresse.
   [GameOverlay.tsx](../../src/renderer/src/components/GameOverlay.tsx) y montre le menu de la DA : `gamemenu/` pour la DA
-  principale ([Le menu en jeu](./menu-en-jeu.md)), `OverlayPanel.tsx` pour les DA de test.
+  principale ([Le menu en jeu](./menu-en-jeu.md)), `OverlayPanel.tsx` pour les DA de test. La même fenêtre sert en jeu et
+  par-dessus le hub.
 - Créée **d'avance**, cachée, 2,5 s après l'arrivée du jeu à l'écran (`prepareOverlay`), puis gardée : la réafficher est
   instantané. Avant, la première ouverture d'une partie prenait une seconde de plus.
 - **Les clips s'arrêtent de filmer** dès que le menu s'ouvre (`freezeClips`), et reprennent quand il se referme : un
   clip finit juste avant le menu, jamais sur lui. Voir [Les clips](./clips.md).
 - Le fond est la **photo du jeu figé** ([GameShot.tsx](../../src/renderer/src/gamemenu/GameShot.tsx)). Le verre du panneau
   des DA de test la floute (`backdrop-filter`), comme celui du hub floute la lave ; « Le volet » reçoit en plus une
-  **petite** photo, floutée d'avance (moins de travail pour la carte graphique).
+  **petite** photo, floutée d'avance (moins de travail pour la carte graphique). Par-dessus le hub, seulement cette petite-là :
+  le hub reste visible, et vivant, derrière ([Le verre du volet](./menu-en-jeu.md#le-verre-du-volet)).
 - **L'ouverture, dans l'ordre** : la fenêtre est affichée **invisible** (opacité 0), la photo et le menu s'y dessinent
   (`paintAck.ts`, comme le rideau), elle devient visible, et **alors seulement** elle prend la main au jeu. À ce moment-là,
   elle ne montre encore que la photo : rien n'a changé à l'écran. Un fond noir se glisse devant le vrai jeu
@@ -189,13 +201,59 @@ calmait lentement : ça traînait ~4 s.
 - **La durée de la sortie dépend du menu** (`exitMs`) : `EXIT_MS` pour les DA de test, `MENU_EXIT_MS` en jeu et
   `MENU_HUB_EXIT_MS` par-dessus le hub pour la DA principale. L'interface a ses propres durées, un peu plus courtes
   (`motion.ts`) : changer l'une = changer l'autre.
-- **« Quitter » et « Gamer Room »** (revenir au hub) : dans la DA principale, le menu sort d'abord, puis le rideau couvre
+- **« Quitter le jeu » et « Revenir au hub »** : dans la DA principale, le menu sort d'abord, puis le rideau couvre
   l'écran (`leaveMenuThen`). Coupé d'un coup, un menu qui prend la moitié de l'écran disparaîtrait d'une image à l'autre.
   Les autres fermetures (Alt+Tab, jeu fermé) restent immédiates : autre chose prend l'écran.
-- **« Gamer Room »** fait comme un appui court (`openHubDuringGame`) : le hub revient sous le rideau, le jeu attend.
+- **« Revenir au hub »** fait comme un appui court (`openHubDuringGame`) : le hub revient sous le rideau, le jeu attend.
+- **« Quitter Gamer Room »** n'existe que par-dessus le hub (`quit-app`) : le menu sort, puis l'appli se ferme, comme depuis son
+  icône près de l'horloge. Un jeu en pause derrière le hub repart tout seul (`will-quit`, [index.ts](../../src/main/index.ts)) :
+  jamais un jeu laissé figé.
 - **Il suit la DA choisie** : sa fenêtre reçoit les mêmes classes que le hub (`theme/look.ts`). Le panneau des DA de test
   (Cinéma : sobre, choix clair ; Pop : plein, cadre de couleur ; sinon le verre d'origine) est habillé par
   [da-surfaces.css](../../src/renderer/src/theme/da-surfaces.css), voir [Les DA Cinéma et Pop](./da-cinema-et-pop.md).
+
+### Ce que le menu demande au hub (`askHub`)
+
+Le menu et le hub sont **deux fenêtres**. Certaines choses, seul le hub sait les faire : montrer la fenêtre où l'on se connecte à
+Spotify, « Voir et changer les touches », le carnet d'un ami… Le menu les lui **demande**
+([la liste](./menu-en-jeu.md#ce-que-le-menu-demande-au-hub)), en passant par le main :
+
+```mermaid
+sequenceDiagram
+    participant M as Le menu
+    participant G as gameOverlay.ts
+    participant H as Le hub
+    M->>G: que le hub fasse ça
+    G-->>M: ferme-toi
+    Note over G,H: En pleine partie, le hub revient d'abord,<br/>comme après un appui court
+    G->>H: fais-le
+    Note over H: runOrder (App.tsx)
+```
+
+**En pleine partie, le hub revient avant** : le menu sort, le rideau couvre le jeu, le hub apparaît, le rideau se lève
+(`goToHub`), et la demande ne part qu'à ce moment-là (`onShown`) : plus tôt, la page s'ouvrirait cachée sous le rideau. Le jeu, lui,
+attend en pause derrière : « Reprendre » le retrouve où il était. Le hub ne peut pas revenir ? Rien n'est demandé, et le jeu repart.
+
+Le hub, lui, garde la demande (`asked`, App.tsx) et ne la fait qu'**après** s'être aperçu qu'il est revenu. En revenant, il se remet
+sur le jeu en cours et referme ce qui était ouvert ; sur un PC très chargé, la demande arrivait avant : la page s'ouvrait, et ce retour
+la refermait aussitôt. (Reproduit le 29/12/2026 en ralentissant sa fenêtre vingt fois.) Hub **fermé** pendant la partie : la demande
+l'attend dans le main (`waitingOrder`), et il vient la chercher une fois ouvert.
+
+Les messages entre les trois ([ipc.ts](../../src/shared/ipc.ts)) :
+
+| Message | De → vers | Ce qu'il dit |
+| --- | --- | --- |
+| `overlay:open` | hub → main | Ouvre le menu par-dessus moi (☰, `M`, un ami qui appelle), sur sa liste ou sur une page |
+| `overlay:opened` | main → menu | Dessine-toi : le jeu, sa photo, le menu choisi, la page demandée |
+| `overlay:enter` | main → menu | (en jeu) Tout est prêt dessous, tu peux entrer |
+| `overlay:action` | menu → main | Reprendre, remettre en plein écran, revenir au hub, quitter |
+| `overlay:ask-hub`, puis `overlay:hub-order` | menu → main → hub | Une demande au hub |
+| `overlay:hub-order-waiting` | hub → main | Je viens de m'ouvrir : le menu m'avait demandé quelque chose pendant que j'étais fermé ? |
+| `overlay:over-hub` | main → hub | Le menu est posé sur toi : tu n'as plus la main, mais on te voit, continue de bouger |
+| `overlay:glass` | menu → main | Une nouvelle photo du hub, pour mon verre : une couleur vient de changer |
+| `overlay:closing` | main → menu | Où en est la fermeture |
+
+Seule la fenêtre du menu a le droit de choisir (`accepts`), et seulement ce qui est connu (`cleanHubOrder`).
 
 ### Les jeux qui tiennent l'écran à eux tout seuls ([gameScreen.ts](../../src/main/gameScreen.ts))
 
@@ -266,16 +324,16 @@ L'animation choisie dans les Paramètres (voir [Les animations de lancement](./a
   qu'ensuite, et la photo s'efface sur lui (`filmReveal`).
 - **Le menu en jeu** arrive et repart toujours de la même façon, quelle que soit l'animation choisie : la sienne
   ([Le menu en jeu](./menu-en-jeu.md)).
-- **« Quitter le jeu »** et **« Gamer Room »** (revenir au hub) : le rideau se referme **par-dessus le menu**
+- **« Quitter le jeu »** et **« Revenir au hub »** : le rideau se referme **par-dessus le menu**
   (`leaveUnderCurtain`, `gameOverlay.ts`). Le menu sort, la photo du jeu, toujours figé, reste jusqu'à ce que le rideau
-  cache tout : 4 s au plus (`CURTAIN_MAX_MS`). Pour « Gamer Room », le hub garde cette même photo : « Reprendre » s'ouvrira
-  dessus.
+  cache tout : 4 s au plus (`CURTAIN_MAX_MS`). Pour « Revenir au hub », le hub garde cette même photo : « Reprendre »
+  s'ouvrira dessus.
 
 ### La priorité du bouton ([controllerPriority.ts](../../src/main/controllerPriority.ts))
 
 Windows ne laisse pas une appli « réserver » un bouton. Gamer Room, Steam et la Xbox Game Bar réagissent tous au
-même bouton : trois menus qui s'ouvrent en même temps. Avec l'option « Priorité à Gamer Room », on **coupe ce bouton
-chez les autres** :
+même bouton : trois menus qui s'ouvrent en même temps. Avec l'option « Seulement Gamer Room » (Paramètres → Manette ; dans une DA
+de test, « Priorité à Gamer Room »), on **coupe ce bouton chez les autres** :
 
 | Chez qui | Réglage changé | Quand ça agit |
 | --- | --- | --- |
@@ -353,5 +411,6 @@ après un plantage.
 
 - Pourquoi le jeu est figé dès l'appui, et tout ce qui a été essayé avant :
   [décision 0073](../decisions/0073-jeu-fige-des-l-appui.md).
-- [Le menu en jeu : « Le volet » et « Un seul trait »](./menu-en-jeu.md) : ce qu'on y met, « Personnaliser ».
+- [Le menu en jeu, et le volet du hub](./menu-en-jeu.md) : ce qu'on y met, « Personnaliser », ce qu'il montre dans le hub.
+- Pourquoi le même menu dans le hub : [décision 0075](../decisions/0075-un-volet-et-des-pages.md).
 - [Navigation](./navigation.md) · [Plein écran sans bordure](./plein-ecran-sans-bordure.md)

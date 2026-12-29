@@ -51,7 +51,7 @@ export function manifestFor(game: Game): ManifestGame | null | 'loading' {
   return 'loading'
 }
 
-/** La dernière fois que la liste a été regardée sur Internet (Paramètres › Sauvegardes), ou null. */
+/** La dernière fois que la liste a été regardée sur Internet (Paramètres › Jeux), ou null. */
 export function manifestCheckedAt(): string | null {
   const info = readJson<ManifestInfo>(INFO_FILE, { etag: null, checkedAt: 0 })
   return info.checkedAt ? new Date(info.checkedAt).toISOString() : null

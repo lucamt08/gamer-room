@@ -7,7 +7,7 @@ import type { SaveOneResult } from '@shared/saves'
 import { carnetKey } from '@shared/carnet'
 import { totalPlaytimeSeconds } from '@shared/playtime'
 import { applyCarnetState, useCarnet } from '../../carnet/useCarnet'
-import { downloadBadge, downloadGauge } from '../../downloads/downloadTexts'
+import { downloadBadge, downloadFacts, downloadGauge, downloadLabel, updateText } from '../../downloads/downloadTexts'
 import { withoutQuiet } from '../../downloads/useDownloads'
 
 /** Les succès déjà lus, par jeu : le menu les montre tout de suite, puis les relit (on vient peut-être d'en gagner un). */
@@ -142,6 +142,8 @@ export interface Download {
   counted: boolean
   /** « 42 % », « En pause », « Préparation… ». */
   text: string
+  /** Tout ce qu'on en sait : « Installation 42 % · 21 Go sur 50 Go · Encore 14 min ». */
+  facts: string
   /** Une mise à jour d'un jeu déjà installé. */
   update: boolean
 }
@@ -152,20 +154,27 @@ let lastDownloads: Downloads = {}
 export function useDownloads(games: Game[]): Download[] {
   const [downloads, setDownloads] = useState(lastDownloads)
   useEffect(() => {
-    const read = (): void => void window.api.getDownloads().then((next) => setDownloads((lastDownloads = withoutQuiet(next))))
+    const keep = (next: Downloads): void => setDownloads((lastDownloads = withoutQuiet(next)))
+    const read = (): void => void window.api.getDownloads().then(keep)
     read()
-    // (la liste elle-même n'est envoyée qu'au hub, et seulement quand il se voit : main/downloads/downloads.ts)
-    return window.api.onInstallProgress(read)
+    // La liste elle-même n'est envoyée qu'au hub (sa page « Téléchargements »), et seulement quand il se voit (main/downloads/downloads.ts) :
+    // le menu en jeu, lui, la redemande chaque fois que ça avance
+    const stops = [window.api.onDownloads(keep), window.api.onInstallProgress(read)]
+    return () => stops.forEach((stop) => stop())
   }, [])
   return Object.entries(downloads)
-    .map(([id, one]) => ({
-      id,
-      name: games.find((game) => game.id === id)?.name ?? '',
-      percent: downloadGauge(one) ?? 0,
-      counted: one.percent !== null,
-      text: downloadBadge(one),
-      update: one.update
-    }))
-    .filter((one) => one.name)
+    .flatMap(([id, one]) => {
+      const game = games.find((other) => other.id === id)
+      if (!game) return []
+      return {
+        id,
+        name: game.name,
+        percent: downloadGauge(one) ?? 0,
+        counted: one.percent !== null,
+        text: downloadBadge(one),
+        facts: [one.update ? updateText(one) : downloadLabel(one), ...downloadFacts(game, one)].join(' · '),
+        update: one.update
+      }
+    })
     .sort((a, b) => b.percent - a.percent)
 }

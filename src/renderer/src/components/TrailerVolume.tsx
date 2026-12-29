@@ -3,8 +3,9 @@
 // À la manette (ou aux flèches) : descendre jusqu'à la barre, puis gauche / droite ; A coupe / remet le son.
 // Le volume est retenu dans les paramètres (settings.json, « trailerVolume ») : il sert pour toutes les fiches,
 // et au prochain démarrage de Gamer Room. Pareil pour l'interrupteur « Bande-annonce » de la fiche (« showTrailers »).
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useRef, type CSSProperties } from 'react'
 import { t } from '@shared/i18n'
+import { changeSettings, useSetting } from '../settingsStore'
 
 /** Volume quand les paramètres ne sont pas encore lus (le même que dans main/settings.ts). */
 const DEFAULT_VOLUME = 40
@@ -27,45 +28,19 @@ export interface TrailerVolumeControl {
 
 /** Le volume des bandes-annonces : lu puis enregistré dans les paramètres. */
 export function useTrailerVolume(): TrailerVolumeControl {
-  const [volume, setVolume] = useState(DEFAULT_VOLUME)
-  const [enabled, setEnabled] = useState<boolean | null>(null)
-  const saveTimer = useRef(0)
+  const volume = useSetting('trailerVolume') ?? DEFAULT_VOLUME
+  const enabled = useSetting('showTrailers') ?? null
   /** Volume avant de couper le son (remis au clic suivant sur le haut-parleur). */
   const beforeMute = useRef(DEFAULT_VOLUME)
 
-  useEffect(() => {
-    let cancelled = false
-    window.api
-      .getSettings()
-      .then((s) => {
-        if (cancelled) return
-        if (typeof s.trailerVolume === 'number') setVolume(s.trailerVolume)
-        setEnabled(s.showTrailers !== false)
-      })
-      .catch(() => !cancelled && setEnabled(true))
-    return () => {
-      cancelled = true
-    }
-  }, [])
-
-  const change = (next: number): void => {
-    const value = Math.max(0, Math.min(100, Math.round(next)))
-    setVolume(value)
-    // Enregistré un peu après le dernier mouvement (pas à chaque pixel pendant qu'on fait glisser)
-    window.clearTimeout(saveTimer.current)
-    saveTimer.current = window.setTimeout(() => void window.api.saveSettings({ trailerVolume: value }), 400)
-  }
+  const change = (next: number): void => changeSettings({ trailerVolume: Math.max(0, Math.min(100, Math.round(next))) })
   const toggleMute = (): void => {
     if (volume > 0) {
       beforeMute.current = volume
       change(0)
     } else change(beforeMute.current || DEFAULT_VOLUME)
   }
-  const changeEnabled = (next: boolean): void => {
-    setEnabled(next)
-    void window.api.saveSettings({ showTrailers: next })
-  }
-  return { volume, setVolume: change, toggleMute, enabled, setEnabled: changeEnabled }
+  return { volume, setVolume: change, toggleMute, enabled, setEnabled: (next) => changeSettings({ showTrailers: next }, 'now') }
 }
 
 /** Haut-parleur : barré si coupé, avec 1 ou 2 ondes selon le volume. */

@@ -1,5 +1,6 @@
-// Une image du menu sous le carrousel. Si elle n'arrive pas (plus d'Internet, adresse qui n'existe plus), on montre autre
-// chose à sa place, ou rien : jamais le petit dessin « image cassée » du navigateur.
+// Une image qui peut manquer (menu sous le carrousel, bandeau, lecteur de musique). Si elle n'arrive pas (plus d'Internet,
+// adresse qui n'existe plus : les logos des radios changent souvent de place), on montre autre chose, ou rien : jamais le
+// petit dessin « image cassée » du navigateur.
 import { useState, type ReactNode } from 'react'
 
 interface Props {

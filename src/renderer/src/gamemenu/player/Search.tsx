@@ -7,6 +7,7 @@ import type { MusicPlaylist, MusicSearchItem } from '@shared/types'
 import { t } from '@shared/i18n'
 import type { ControlHint } from '../../components/ControlHints'
 import { MIN_SEARCH_LENGTH, useMusicSearch } from '../../components/useMusicSearch'
+import Cover from '../../floors/Picture'
 import type { NavAction } from '../../input/actions'
 import { getInputMode } from '../../input/inputMode'
 import { keyboardTarget, onKeyboardChange, openVirtualKeyboard } from '../../input/virtualKeyboard'
@@ -142,6 +143,7 @@ export function Search({ handle, open, onClose, onOpenList }: Props): ReactEleme
       ? []
       : [
           { pad: 'face-down', label: zone === 'field' ? t('Écrire') : zone === 'tracks' ? t('Écouter') : t('Ouvrir') },
+          { pad: 'face-left', label: music.track?.playing ? t('Pause') : t('Lecture') },
           { pad: 'face-right', label: t('Fermer') }
         ],
     frame: (_dt, shown, { x, y, width, height }) => {
@@ -215,13 +217,15 @@ export function Search({ handle, open, onClose, onOpenList }: Props): ReactEleme
           const image = artwork(one.image, clamp(Math.ceil((12 * stage.unit * window.devicePixelRatio) / 60) * 60, 120, 600))
           return (
             <button key={one.id} type="button" tabIndex={-1} className={`mp-card${zone === 'cards' && at === i ? ' is-on' : ''}`} data-found="cards" data-at={i} onClick={() => pick(one)}>
-              {image ? (
-                <img src={image} alt="" draggable={false} />
-              ) : (
-                <i className="mp-blank">
-                  <Icon name="music" />
-                </i>
-              )}
+              <Cover
+                src={image}
+                className=""
+                instead={
+                  <i className="mp-blank">
+                    <Icon name="music" />
+                  </i>
+                }
+              />
               <span>{one.title}</span>
             </button>
           )

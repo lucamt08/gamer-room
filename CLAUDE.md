@@ -51,8 +51,9 @@ src/main/          Processus principal (Node). Un fichier = une responsabilité.
   downloads/         Où en sont les téléchargements, un fichier par magasin ; jeu prêt : installedNotice.ts ; mettre à jour, en
                      pause : steamButton.ts (textes, case du bandeau, carte « Mise à jour » : renderer/src/downloads/)
   toastWindow.ts     La fenêtre des notifications par-dessus un jeu (partie vocale, jeu installé)
-  gameOverlay.ts     Menu en jeu (appui long) : sa fenêtre, la photo du jeu, la fermeture (dessin : renderer/src/gamemenu/ ;
-                     toWindows.ts : les nouvelles envoyées au hub ET à ce menu)
+  gameOverlay.ts     Menu sur le côté, en jeu (appui long) et par-dessus le hub (☰, touche M) : sa fenêtre, la photo du jeu ou
+                     du hub, la fermeture, ce qu'il demande au hub (dessin : renderer/src/gamemenu/ ; toWindows.ts : les
+                     nouvelles envoyées au hub ET à ce menu)
   gamepads.ts        Manettes lues par le main : Xbox, PlayStation en HID (padRelay.ts : les PS envoyées à
                      l'interface ; padMotion.ts : leur gyroscope)
   audioDevices.ts    Son de Windows (COM via koffi) : volume, sorties (hub + menu en jeu)
@@ -82,7 +83,7 @@ src/main/          Processus principal (Node). Un fichier = une responsabilité.
   clips/             Clips des 30 dernières secondes d'une partie : fenêtre cachée qui filme (clipWindow.ts), chef
                      d'orchestre (clips.ts), fichiers rangés sur le PC (clipStore.ts)
 src/preload/       contextBridge → window.api (fonctions IPC explicites uniquement)
-src/renderer/      Interface React : App.tsx, components/, input/ (clavier + manette), shelf3d/ (étagère three.js), floors/ (le hub en croix : menu sous le carrousel, un fichier par ligne, et bandeau en haut), pages/ (Carnet ← Jeux → Magasin : pages en plein écran, aux gâchettes), firstRun/ (premier démarrage), carnet/ (le carnet, son fil, les clips), clips/ (l'enregistreur de la fenêtre cachée), lava/ (fond animé au choix : lampe à lave, bulles, ondes, encre, aurore, cosmos, lucioles, pénombre), film/ (animations de lancement au choix : styles/, hub/, curtain/), theme/ (couleurs, DA)
+src/renderer/      Interface React : App.tsx, components/, input/ (clavier + manette), shelf3d/ (étagère three.js), floors/ (le hub en croix : menu sous le hub, un fichier par ligne, et bandeau en haut), pages/ (Carnet ← Jeux → Magasin : pages côte à côte, aux gâchettes), fullpage/ (Musique, Amis, Son, Paramètres, réglages d'un jeu : pages en plein écran), panels/ (leur contenu, commun avec le menu sur le côté), gamemenu/ (ce menu, et le lecteur de musique), firstRun/ (premier démarrage), carnet/ (le carnet, son fil, les clips), clips/ (l'enregistreur de la fenêtre cachée), lava/ (fond animé au choix : lampe à lave, bulles, ondes, encre, aurore, cosmos, lucioles, pénombre), film/ (animations de lancement au choix : styles/, hub/, curtain/), theme/ (couleurs, DA)
 src/shared/        Types et règles communs au main et à l'interface (types.ts, ipc.ts, launch.ts, libraries.ts… ; i18n/ : langues)
 server/jaquettes/  Serveur des jaquettes (Worker Cloudflare, PAS dans l'installateur : mis en ligne à part,
                    docs/fonctionnalites/serveur-des-jaquettes.md) ; son adresse : shared/artServer.ts
@@ -114,22 +115,25 @@ exposition dans `preload/index.ts` → utilisation via `window.api.xxx()`.
   sans l'afficher). À la souris et au clavier, AUCUNE touche écrite, sauf là où on resterait bloqué (`ControlKey` :
   Échap dans le panneau d'un launcher, Entrée pour « Afficher le launcher ») et dans les Paramètres
   (`docs/decisions/0058-…`). Jamais de « A », « B », « Croix » écrits en texte. À la manette, le hub est une croix
-  (`floors/`) : bandeau en haut (stick vers le haut), menu (« les étages ») en bas (stick vers le bas ou bouton Menu ☰),
+  (`floors/`) : bandeau en haut (stick vers le haut), menu sous le hub (« les étages ») en bas (stick vers le bas),
   `docs/decisions/0032-…`, `0035-…` et `0068-…` ; plus trois pages côte à côte (`pages/` : Carnet ← Jeux → Magasin, gâchettes
-  LT / RT, `docs/decisions/0043-…`).
+  LT / RT, `docs/decisions/0043-…`). Bouton Menu ☰ et touche M : TOUJOURS le menu sur le côté.
+- **Un volet et des pages** (`docs/decisions/0075-…`, DA principale) : le menu sur le côté = ce qui se fait À LA VOLÉE, le même en
+  jeu et dans le hub ; chaque mot du bandeau = SA page en plein écran (`fullpage/`). Ce qui est dans le volet y reste.
+  Une chose n'est jamais accessible que par un sous-menu d'une autre, et deux lignes ne mènent jamais au même endroit.
 - **Couleurs** : jamais en dur. Deux réglages séparés (`shared/palettes.ts`, `docs/decisions/0060-…`) : boutons
   (`buttonColor` : « Normal » ou une teinte) et fond animé (`backgroundColor` : « Couleurs du jeu » ou un fond fixe) ; ne
   jamais changer un `id`. Dans les styles : `var(--accent)`, `rgba(var(--accent-rgb), …)`, `rgba(var(--glass-rgb), …)`.
   Un bouton a un RÔLE (jouer, prix, note, ami…) : un élément coloré qui ne sert pas à se repérer s'ajoute à la liste de
   son rôle dans `theme/roles.css` (chargé en dernier), sinon il est blanc avec « Normal ». Texte posé SUR une couleur :
-  `var(--on-accent)`. Toujours vérifier avec « Normal ». Fenêtre ou menu = verre (`.glass`), animée par `morph.ts`
-  (déjà fait par `Modal.tsx`) : elle monte du bas dans la DA principale, naît de son bouton dans les DA de test
-  (`docs/decisions/0036-…`). Détails : `docs/fonctionnalites/apparence.md`.
+  `var(--on-accent)`. Toujours vérifier avec « Normal ». Une fenêtre (`Modal.tsx`, animée par `morph.ts`) : dans la DA
+  principale elle prend tout l'écran comme une page, sans verre (`fullpage/windows.css`) ; dans les DA de test, elle est en
+  verre (`.glass`) et naît de son bouton (`docs/decisions/0036-…`). Détails : `docs/fonctionnalites/apparence.md`.
 - **Tout suit la DA choisie** (`theme/look.ts` : classes `da-…` sur `<html>` de TOUTES les fenêtres de l'appli,
   menu en jeu, masque du panneau et notifications compris). Un nouvel élément d'interface a son allure Cinéma et Pop :
   fenêtres dans `theme/da-windows.css`, le reste dans `theme/da-surfaces.css` ; et celle de la DA principale (choisie
-  dans la maquette `maquettes/da-originale/`) dans `theme/da-classic.css` (forme des fenêtres au choix : classes `dav-win-…` ;
-  menu en jeu : `gamemenu/`, à part). Dessiné par le main
+  dans la maquette `maquettes/da-originale/`) dans `theme/da-classic.css` (fenêtres : `fullpage/windows.css` ; menu en jeu :
+  `gamemenu/`, à part). Dessiné par le main
   (`highlight.ts`) : lire `homeStyle` et `buttonColor` (par `paletteOf`) dans les réglages. `docs/fonctionnalites/da-cinema-et-pop.md`.
 - **Boutons de la DA principale** : un mot sans boîte et UN trait de la palette sous celui qui est choisi (`ActionRow.tsx`,
   `PlayButton.tsx`, `theme/action-row.css` ; pages : `theme/action-words.css`). Sous le jeu : « Jouer » seulement. Jamais
@@ -310,7 +314,7 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   jamais en synchronisant deux laves (`docs/decisions/0015-…`). Rideau : `thickFrame: false` (sinon ligne d'1 px en
   haut) ; ne pas le « recaler » en pixels (les 8 px en trop sont des bordures invisibles). Clés React distinctes
   entre éléments voisins de `CurtainApp.tsx` (sinon l'ancien écran reste affiché).
-  Retour au hub : les cartes ne reviennent qu'au passage de `covered` de true à false (« rideau levé »), JAMAIS
+  Retour au hub : les cartes ne reviennent qu'à l'arrivée de `covered: false` (« rideau levé », compté : `lifts`), JAMAIS
   dès que le hub a la main (il l'a parfois avant de savoir qu'il est sous le rideau : deux jaquettes au fondu) ;
   sous le rideau, la lave du hub garde celle du rideau. Pas de flou CSS sur tout l'écran pendant une animation.
 - **Animations de lancement au choix** (`film/` et `main/film/`, `docs/fonctionnalites/animations-de-lancement.md`,
@@ -372,8 +376,8 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   `curtain.ts`, `taskbar.ts`, `splashGuard.ts`. Fenêtre du hub : sa taille ne change pas après l'ouverture (place
   réservée pour ce qui arrive d'Internet, vérifié par `robot.mjs menus`). Vrais jeux : `lancer-appli.cmd vrais` puis
   `robot.mjs vrais "<jeu>"` (`--oublier` = comme un premier lancement) et `robot.mjs installer "<jeu>"` (ouvre et
-  ferme « Installer », ne clique JAMAIS dessus). ⚠️ À mettre à jour : `menus` (ancien menu ☰), et `tournee` pour les jeux pas
-  installés (elle ne connaît pas la carte « Installer »). Plusieurs jeux de chaque magasin, magasin fermé :
+  ferme « Installer », ne clique JAMAIS dessus). ⚠️ À mettre à jour : `tournee` pour les jeux pas installés (elle ne
+  connaît pas la carte « Installer »). Plusieurs jeux de chaque magasin, magasin fermé :
   `robot.mjs tournee` ; joueur parti pour des heures : `tournee-autonome.cmd` (onglet Terminal ; arrêt d'urgence
   Ctrl + Alt + S). Ne pas modifier `scripts/robot/` pendant une tournée.
 - **Launcher de l'éditeur** (jeu Steam, ex. REDlauncher, `SupportTool.exe` « LariLauncher » de Larian) : reconnu à
@@ -409,19 +413,23 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   `controllerPriority.ts` coupe ce bouton chez la Game Bar (`UseNexusForGameBarEnabled`, relu seulement à l'ouverture
   de session) et Steam (`Controller_CheckGuideButton`, `SteamController_Enable_Chord`, écrits seulement Steam fermé).
   Overlay Steam au bouton PS avec Steam Input : aucun réglage connu ne l'empêche.
-- **Menu en jeu de la DA principale** (`gamemenu/`, `docs/fonctionnalites/menu-en-jeu.md`, `docs/decisions/0067-…`) : deux
-  menus au choix (`gameMenu` : « Le volet » au départ, « Un seul trait »), jamais trois ; mêmes données pour les deux
-  (`data/`) : une nouvelle chose s'ajoute aux DEUX. Les DA de test gardent `OverlayPanel.tsx`. Reprendre et Quitter ne se
+- **Menu sur le côté de la DA principale** (`gamemenu/`, `docs/fonctionnalites/menu-en-jeu.md`, `docs/decisions/0067-…`) : deux
+  menus au choix en jeu (`gameMenu` : « Le volet » au départ, « Un seul trait »), jamais trois ; dans le hub, toujours « Le
+  volet » ; mêmes données (`data/`) et mêmes pages (`panels/`) pour tous : une nouvelle chose s'ajoute PARTOUT. C'est une autre
+  fenêtre que le hub : ce que lui seul sait faire, il le lui demande (`askHub`, `HubOrder`), jamais une fenêtre du hub ouverte dedans. Les DA de test gardent `OverlayPanel.tsx`. Reprendre et Quitter ne se
   retirent jamais, ni la partie vocale tant qu'on parle ; ce qui n'a rien à montrer est caché. Le menu, ses lignes et
   ses pages bougent par `motion.ts` (ressorts, une seule boucle d'images), jamais par une transition CSS. La sortie est en temps COMPTÉ et finit
   avant `MENU_EXIT_MS` / `MENU_HUB_EXIT_MS` (`gameOverlay.ts`) : changer les deux ensemble, sinon un bout du menu reste au
-  bord. Pas de `backdrop-filter` dans le volet : la photo du jeu est floutée une fois, d'avance (`softPhoto.ts`). Une
+  bord. Pas de `backdrop-filter` dans le volet : la photo du jeu (ou du hub, `useHubGlass.ts`) est floutée une fois, d'avance
+  (`softPhoto.ts`), jamais une couleur unie (« bleu nuit », refusé par Isaac). Une
   nouvelle que ce menu doit connaître : `sendToHubAndMenu` (`toWindows.ts`), jamais `sendToHub` seul.
-- **Lecteur de musique en jeu** (`gamemenu/player/`, `docs/fonctionnalites/lecteur-en-jeu.md`, `docs/decisions/0069-…`) :
-  UN lecteur pour les deux menus, PETIT d'abord ; le plein écran (`full/`) n'est qu'une option, et on y est au même endroit
-  (`where.ts`). Une chose reste la même chose : jamais deux pochettes ni deux titres, rien n'arrive avant que sa place soit
-  libre. `setStyle` et React n'écrivent jamais la même propriété. JAMAIS démarrer Apple Music depuis un jeu (le hub
-  passerait devant). Ce qu'on demande à sa page = un texte de `appleMusicPage.ts`, numéros vérifiés (`APPLE_ID`), jamais
+- **Lecteur de musique** (`gamemenu/player/`, `docs/fonctionnalites/lecteur-en-jeu.md`, `docs/decisions/0069-…`) :
+  UN lecteur pour les deux menus ET la page « Musique » du hub (`PlayerBox.tsx`), PETIT d'abord ; le plein écran (`full/`) n'est
+  qu'une option, et on y est au même endroit (`where.ts`). L'ancien « Lecteur audio » (`MediaPanel.tsx`) : DA de test seulement.
+  Page « Musique » : ce qui joue reste un petit bloc en haut à gauche, jamais à la place des playlists et de leurs morceaux ;
+  en arrivant à la manette, on est sur « Pause ». Une chose reste la même chose : jamais deux pochettes ni deux titres, rien n'arrive avant que sa place soit
+  libre. `setStyle` et React n'écrivent jamais la même propriété. JAMAIS démarrer Apple Music PENDANT un jeu : se connecter
+  depuis une partie ramène d'abord au hub, le jeu en pause. Ce qu'on demande à sa page = un texte de `appleMusicPage.ts`, numéros vérifiés (`APPLE_ID`), jamais
   d'attente sans fin ; une famille refusée n'est pas montrée. Texte d'une ligne trop long : `overflow-x: clip`, jamais
   `overflow: hidden` (accents des « É » rognés).
 - **Manettes** : avec Steam Input, Gamer Room ne voit souvent que la manette Xbox virtuelle de Steam. Dans l'interface,
@@ -500,14 +508,22 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
 - **Fenêtres qui naissent de leur bouton ou montent du bas** (`morph.ts`, `apparence.md`) : les fenêtres ouvertes = une LISTE, jamais un
   compteur (en développement, StrictMode ouvre chaque fenêtre deux fois : hub resté assombri après la fermeture). Verre
   (`backdrop-filter`) : JAMAIS `opacity` < 1, `filter`, `mask`, `clip-path`, `will-change` sur un de ses PARENTS, ni de
-  long fondu sur lui (fond net visible : « transparent, puis flouté », `apparence.md`). La barre du haut contient du
-  verre (tiroirs du bandeau) : assombrie par `--hub-dim`, jamais par un `filter` ; ses tiroirs se déroulent en hauteur
-  (grille `0fr` → `1fr`), jamais par `clip-path`. En développement, `theme/glassGuard.ts` écrit « [verre] » dans la
+  long fondu sur lui (fond net visible : « transparent, puis flouté », `apparence.md`). En développement, `theme/glassGuard.ts` écrit « [verre] » dans la
   console quand un verre ne floute plus.
-- **Paramètres** (`SettingsPanel.tsx`, `parametres.md`, `docs/decisions/0038-…`) : pas de bouton « Enregistrer »,
-  chaque changement part seul par `update(morceau)` → `saveSettings(morceau)`, JAMAIS tout l'objet (le main relancerait
-  la priorité du bouton Xbox / PS, le suivi hors appli, les jaquettes). Nouveau réglage = une ligne `SettingsItem`
-  (`settingsItems.tsx`) dans sa rubrique ; B recule d'un cran ; les boutons passent d'abord par la fenêtre (`actionRef`).
+- **Paramètres** (`panels/settings/`, `parametres.md`, `docs/decisions/0038-…`) : pas de bouton « Enregistrer »,
+  chaque changement part seul par `changeSettings(morceau)` (`settingsStore.ts`), JAMAIS tout l'objet (le main relancerait
+  la priorité du bouton Xbox / PS, le suivi hors appli, les jaquettes) ; l'autre fenêtre le reçoit (`settings:changed`).
+  Nouveau réglage = un morceau de plus dans sa rubrique (`groups.tsx`) : il est alors dans la page, dans le volet et dans
+  « Chercher un réglage ». La fenêtre des DA de test est un autre fichier (`SettingsPanel.tsx`) : l'y ajouter s'il compte pour elles.
+- **Pages en plein écran** (`fullpage/`, `panels/`, `docs/fonctionnalites/pages-en-plein-ecran.md`) : une page n'est écrite qu'UNE
+  fois (`panels/`), et tient dans deux largeurs : tout changement se vérifie dans le volet ET en grand, à la souris ET à la
+  manette. On l'ouvre par son nom (`openPage`), avec d'où l'on part : « Retour » y ramène, sur la même ligne. Le hub s'efface
+  d'abord, puis elle arrive (classes `fp-…`, `pageState.ts`) : jamais l'un sur l'autre. Pas de voile, comme le Carnet. Ouverte
+  d'un clic, rien n'est allumé d'avance. Un ancien `.btn` réutilisé dedans : nos règles avec `.gm` deux fois (`panels.css`),
+  sinon celle de la DA principale gagne sous la souris (mots noirs sur fond noir). Ouverte EN PLEINE PARTIE, « Reprendre le jeu »
+  reste dessous, effacé : il ne doit prendre ni les clics ni la barre du haut (à vérifier avec les 4 animations de lancement). Ce que
+  le volet demande au hub se fait APRÈS son retour (`asked`, App.tsx) ; un message du main se compte à son arrivée, jamais par le
+  passage d'un état à l'autre (PC chargé : deux états arrivent d'un coup, le premier n'est jamais vu).
 - **Fond derrière le carrousel** (`HubBackdrop.tsx`, `carrousel-et-fond.md`, `docs/decisions/0039-…`) : en défilant,
   TOUJOURS le retrait pour une image (elle ne change qu'à l'arrêt, sinon tout clignote), JAMAIS pour le fond animé
   (il reste tel quel, ses couleurs glissent) ; lave en pause seulement après le fondu de l'image, et elle repart dès
@@ -517,21 +533,23 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   `transform-origin` de `.shelf-scroll` est posé TOUT le temps (pas seulement dans le menu sous le carrousel, sinon il
   saute en haut à la remontée) ; taille des jaquettes de chaque place : seulement dans `CARD_HEIGHT` (`carouselLayout.ts`,
   choisies par Isaac), la page la reçoit de `Shelf.tsx` (`--free-card-h`, `--logo-room`), jamais écrite dans le CSS.
-- **Menu sous le carrousel, « les étages »** (`floors/`, `docs/fonctionnalites/etages-du-hub.md`, `docs/decisions/0068-…`) :
-  une ligne = un fichier (`gameLine.tsx`, `newsLine.tsx`…), l'ordre dans `useFloorLines.tsx`. Chaque élément est DESSINÉ avec
+- **Menu sous le hub, « les étages »** (`floors/`, `docs/fonctionnalites/etages-du-hub.md`, `docs/decisions/0068-…`) : le
+  joueur choisit ses lignes et leur ordre (« Personnaliser », réglage `hubMenu`, `shared/hubMenu.ts`) ; au départ Ce jeu,
+  Musique, Amis, et rien qui répète ce qu'on voit déjà. Une ligne = un fichier (`GameRow.tsx`, `MusicRow.tsx`…). Chaque élément est DESSINÉ avec
   ce qu'il contient vraiment : jamais un rond ou un carré avec une icône dedans, jamais une donnée inventée ; rien à montrer
-  = pas là (`null`). Logo du jeu seulement sur la ligne qui parle de lui (`aboutGame`). Bas va TOUJOURS à la ligne suivante,
+  = pas là (`null`). Logo du jeu seulement sur la ligne qui parle de lui. Bas va TOUJOURS à la ligne suivante,
   jamais dans un tiroir (A y entre) ; un tiroir montre son contenu dessous dès qu'on s'y arrête. La souris ne choisit un
-  élément que si elle BOUGE (`movementX`) : sinon une souris immobile vole le choix de la manette. Tout ce qui bouge = des
+  élément que si elle BOUGE (`movementX`) : sinon une souris immobile vole le choix de la manette ; et elle ne fait JAMAIS défiler le
+  menu (molette ou clic seulement, Isaac). Tout ce qui bouge = des
   ressorts dans UNE boucle (`motion.ts`), jamais une transition CSS sur une ligne ou un élément ; un texte n'arrive qu'une
   fois l'ancien parti (`Swap.tsx`). Le carrousel se range en pile, toujours au même endroit (`shelf3d/pile.ts`) ; jamais la
   lave. Pas de `backdrop-filter` sur les éléments. Voile : à côté de `.hub-floors` (`.hub-floors-veil`), jamais son
   `::before` (il rétrécit avec le hub : bande claire aux bords). A y agit pour de vrai (pause de la musique du joueur, sortie
-  du son du PC ; pareil dans le tiroir Son du bandeau) : jamais dans un test automatique. Jamais deux fichiers au même nom
+  du son du PC ; pareil dans la page « Son ») : jamais dans un test automatique. Jamais deux fichiers au même nom
   à la casse près (Windows les confond).
-  Souris (`docs/decisions/0053-…`) : un tiroir du bandeau s'ouvre quand elle se POSE et attend 320 ms avant de se
-  replier ; il se replie en accélérant, caché pile à la fin (sinon trait clair sous le bandeau) ; poignée « MENU » à
-  côté de `.hub-floors` (dedans, la marge de `.details` la recouvre) ; clic sur le jeu du centre = `Entrée`.
+  Bandeau (`HubBand.tsx`) : plus de tiroirs, un mot = une page ; jamais un mot coupé (il ne garde que son icône).
+  Souris (`docs/decisions/0053-…`) : poignée du bas (elle écrit les lignes du menu) à côté de `.hub-floors` (dedans, la marge
+  de `.details` la recouvre) ; clic sur le jeu du centre = `Entrée`.
 - **Pages du hub** (`pages/`, `docs/fonctionnalites/pages-du-hub.md`, `docs/decisions/0043-…`) : Carnet ← Jeux →
   Magasin, DA principale seulement ; glissement 100 % CSS (`--page-at`, `translate`). Rien ne défile jamais sur le
   côté : `overflow: clip` sur `#root` (pas sur `.app`, des voiles en dépassent exprès). `pages.css` RECOPIE les
@@ -604,8 +622,8 @@ Les règles seulement. Le pourquoi et les exemples (quel jeu, quel bug) sont dan
   n'écoute que les amis, sauf : « bonjour » (demande d'ami), code à 6 chiffres, et les messages d'une partie de qui
   en connaît le numéro (ami d'un ami) ; une INVITATION ne vient que d'un ami. Partie = maillage, 6 au plus, la plus
   petite clé publique écrit l'offre (`party.ts`, `docs/decisions/0023-…`). Code à 6 chiffres : ne pas alléger scrypt
-  ni retirer la tranche de 10 min (`docs/decisions/0022-…`). Tout se règle dans le menu sur le côté (appui long, en
-  jeu ET dans le hub ; en mode hub il ne touche jamais à la pause d'un jeu). Notification en jeu (`toastWindow.ts`, une
+  ni retirer la tranche de 10 min (`docs/decisions/0022-…`). Une seule page « Amis » (`panels/friends/`), vocal compris et
+  « Ajouter un ami » en tête : dans le menu sur le côté (qui, dans le hub, ne touche jamais à la pause d'un jeu) et en grand. Notification en jeu (`toastWindow.ts`, une
   seule carte à la fois, jeu installé compris) : `focusable: false` + `showInactive()`, jamais la main prise au jeu.
 - **Carnet de jeux** (`main/carnet/`, `docs/fonctionnalites/carnet.md`, `docs/decisions/0041-…`) : un jeu = son nom
   normalisé (`carnetKey`), seul repère commun entre deux PC. Messages `carnet-…` acceptés seulement d'un ami ; tout

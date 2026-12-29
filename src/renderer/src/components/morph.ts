@@ -7,8 +7,8 @@
 // déjà retiré la fenêtre : morphOut() en fait une copie « fantôme » (inerte) qui joue l'animation, puis disparaît.
 // Sans bouton connu (raccourci clavier), la fenêtre apparaît simplement en grandissant au centre.
 //
-// DA principale (« html.da-classic ») : les fenêtres GLISSENT au lieu de naître de leur bouton (choix d'Isaac,
-// docs/decisions/0036-…). Le volet arrive par la droite, le côté où il est collé ; le reste monte du bas.
+// DA principale (« html.da-classic ») : une fenêtre prend tout l'écran et arrive comme une PAGE (fullpage/) au lieu de
+// naître de son bouton : ce qui était là s'efface d'abord, elle monte à peine en apparaissant (docs/decisions/0075-…).
 
 /** Durée max entre l'appui sur un bouton et l'ouverture de sa fenêtre pour les relier (ms). */
 const TRIGGER_MAX_AGE = 700
@@ -29,40 +29,12 @@ const openWindows = new Set<HTMLElement>()
 
 const reducedMotion = (): boolean => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
-/** Durée de la glissade d'ouverture et de fermeture (DA principale). */
-const SLIDE_IN_MS = 500
-const SLIDE_OUT_MS = 300
-/** Fondu d'apparition des fenêtres qui glissent sur place : court, pour que le verre soit flouté presque tout de suite. */
-const FADE_IN_MS = 160
-
 /**
- * Glissade de la DA principale : d'où la fenêtre arrive, et si elle apparaît en fondu.
- * Un verre (backdrop-filter) en fondu laisse voir le hub NET à travers lui : l'opacité mélange l'image floutée et
- * l'image nette. Avec un fondu de 0,5 s, la fenêtre paraissait « très transparente, puis floutée ». D'où :
- *  - le volet collé au bord droit sort de DERRIÈRE le bord de l'écran, sans fondu : flouté dès son 1er pixel ;
- *  - les autres fenêtres apparaissent sur place : un fondu, mais court (FADE_IN_MS), la glissade continue ensuite.
+ * DA principale : une fenêtre arrive et repart comme une page (mêmes mesures que fullpage/fullPage.css). Elle attend que le
+ * hub se soit effacé, sauf si une page vient de lui laisser la place (« fp-next », pageState.ts : elle est déjà libre).
  */
-interface Slide {
-  /** La place d'où elle arrive (et où elle repart), en transform CSS. */
-  from: string
-  fade: boolean
-}
-
-/**
- * DA principale : de combien la fenêtre glisse (la place d'où elle arrive), ou null si elle doit naître de son
- * bouton (les autres DA). Une même fenêtre s'ouvre de plusieurs endroits (Paramètres : bandeau, étages, raccourci),
- * et la bulle partait parfois d'un bouton inattendu : une glissade est toujours la même.
- */
-function slideFrom(el: HTMLElement): Slide | null {
-  const root = document.documentElement
-  if (!root.classList.contains('da-classic')) return null
-  // (le petit lecteur de Musique et vocal, en haut à droite, glisse aussi depuis la droite)
-  if (el.classList.contains('media-widget')) return { from: 'translateX(80px)', fade: true }
-  const sidePanel =
-    root.classList.contains('dav-win-side') && el.classList.contains('modal') && !el.classList.contains('search-modal')
-  // (volet : 100 % de sa largeur = juste derrière le bord droit de l'écran, auquel il est collé)
-  return sidePanel ? { from: 'translateX(100%)', fade: false } : { from: 'translateY(70px)', fade: true }
-}
+const PAGE = { from: 'translateY(1.4vh)', wait: 130, move: 620, appear: 420, leave: 150 }
+const likeAPage = (): boolean => document.documentElement.classList.contains('da-classic')
 
 /** À appeler une fois au démarrage : retient les boutons activés à la souris et au clavier. */
 export function watchMorphTriggers(): void {
@@ -178,14 +150,10 @@ export function morphIn(el: HTMLElement, plain = false): void {
   // `plain` : la fenêtre gère elle-même son apparition (ex. la fiche d'un jeu, avec sa cascade : GameDetails.tsx)
   if (plain) return
   if (reducedMotion()) return
-  // DA principale : la fenêtre glisse jusqu'à sa place, en apparaissant (le bouton reste où il est)
-  const slide = slideFrom(el)
-  if (slide) {
-    el.animate([{ transform: slide.from }, { transform: 'none' }], {
-      duration: SLIDE_IN_MS,
-      easing: 'cubic-bezier(0.22, 1, 0.36, 1)'
-    })
-    if (slide.fade) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: FADE_IN_MS, easing: 'ease-out' })
+  if (likeAPage()) {
+    const delay = document.documentElement.classList.contains('fp-next') ? 0 : PAGE.wait
+    el.animate([{ transform: PAGE.from }, { transform: 'none' }], { duration: PAGE.move, delay, fill: 'backwards', easing: 'cubic-bezier(0.22, 1, 0.36, 1)' })
+    el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: PAGE.appear, delay, fill: 'backwards', easing: 'ease-out' })
     return
   }
   const content = Array.from(el.children) as HTMLElement[]
@@ -309,16 +277,12 @@ function playClose(
     }
   }
 
-  // DA principale : la fenêtre repart par où elle est arrivée (en s'effaçant, sauf le volet : derrière le bord)
-  const slide = slideFrom(el)
-  if (slide) {
+  // DA principale : elle s'efface vite, le hub revient sur une place libre
+  if (likeAPage()) {
     restoreTrigger()
-    const frames = slide.fade
-      ? [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: slide.from }]
-      : [{ transform: 'none' }, { transform: slide.from }]
     ghostEl
-      .animate(frames, {
-        duration: SLIDE_OUT_MS,
+      .animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: PAGE.from }], {
+        duration: PAGE.leave,
         easing: 'cubic-bezier(0.4, 0, 1, 1)',
         fill: 'forwards'
       })

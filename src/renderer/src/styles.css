@@ -35,7 +35,9 @@
   /* Mouvements : courbe douce « qui se pose » (comme iOS) */
   --ease-soft: cubic-bezier(0.22, 1, 0.36, 1);
 
-  --box-width: clamp(130px, 27vh, 380px); /* largeur d'une boîte : grande, elle s'adapte à la hauteur de la fenêtre */
+  /* largeur d'une boîte : grande, elle s'adapte à la hauteur de la fenêtre. (Écran bas, moins de 950 points de haut : la barre du haut et
+     le nom du jeu ne rétrécissent presque plus ; la carte leur laisse la place, sinon le nom mordait sur la jaquette) */
+  --box-width: clamp(130px, min(27vh, 36.5vh - 90px), 380px);
   --box-height: calc(var(--box-width) * 1.5); /* format jaquette 600x900 */
   --box-depth: calc(var(--box-width) * 0.14); /* épaisseur du boîtier */
   --focus-scale: 1.36; /* agrandissement de la boîte du centre (comme FOCUS_SCALE dans shelf3d/ShelfScene.ts) */
@@ -364,6 +366,30 @@ html.launching .app > :not(.lava-background):not(.shelf-scroll):not(.hub-backdro
 .shelf-empty-title {
   font-size: 26px;
   color: var(--text);
+}
+/* Un grand mot à presser, avec son trait (bibliothèque vide, « Tous tes jeux sont déjà là ») */
+.big-word {
+  margin: 20px 0 10px;
+  padding: 6px 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--text);
+  font: 400 24px / 1.4 var(--font-title);
+  letter-spacing: -0.055em;
+  cursor: pointer;
+}
+.big-word > b,
+.search-add > b {
+  padding-bottom: 3px;
+  font-weight: inherit;
+  background: linear-gradient(var(--c-act), var(--c-act)) no-repeat 0 100% / 0 2px;
+  transition: background-size 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.shelf-empty .big-word > b,
+.big-word:is(:hover, :focus) > b,
+.search-add:is(:hover, :focus) > b {
+  background-size: 100% 2px;
 }
 
 /* ---------- Infos du jeu sélectionné (sous le carrousel, par-dessus le reflet) ---------- */
@@ -1417,8 +1443,15 @@ input[type='range']:focus-visible {
   display: flex;
   flex-direction: column;
 }
-.pc-modal .modal-body > * {
+.pc-modal :is(.modal-body, .pc-list) > * {
   flex-shrink: 0;
+}
+.pc-modal .form-section {
+  margin: 14px 0 8px;
+}
+/* (DA de test : c'est toute la fenêtre qui défile. DA principale : seulement ses listes, fullpage/windows.css) */
+.pc-list {
+  display: contents;
 }
 .pc-modal .pc-loading {
   margin: auto;
@@ -2746,6 +2779,25 @@ html.overlay-window body {
   background: var(--panel);
 }
 
+/* « Ajouter un jeu », quand il n'y a rien de nouveau */
+.pc-empty {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  padding: 10px 0 20px;
+}
+.pc-empty > b {
+  font: 500 21px / 1.35 var(--font-title);
+}
+.pc-empty > p {
+  margin: 0 0 10px;
+  color: var(--muted);
+}
+.pc-empty > .big-word {
+  margin: 0;
+  font-size: 19px;
+}
+
 .lib-empty {
   padding: 12px;
 }
@@ -3713,9 +3765,8 @@ html.overlay-window body {
    Menus à la manette : barre du haut, fenêtres, recherche, clavier virtuel
    ========================================================================== */
 
-/* Bouton choisi à la manette / au clavier dans la barre du haut (« haut » depuis l'étagère).
-   (Pas les lignes d'un tiroir du bandeau : dans un panneau, rien ne grossit, voir theme/in-panel.css) */
-.topbar .pad-focus:not(.band-item) {
+/* Bouton choisi à la manette / au clavier dans la barre du haut (« haut » depuis l'étagère) */
+.topbar .pad-focus {
   outline: none;
   transform: scale(1.06);
   box-shadow:
@@ -3723,7 +3774,7 @@ html.overlay-window body {
     0 0 34px rgba(var(--accent-rgb), 0.55);
 }
 
-/* Bouton « Menu » (descend dans le menu sous le carrousel, floors/) : tout à gauche de la barre du haut */
+/* Bouton « Menu » (le menu sur le côté) : tout à gauche de la barre du haut */
 .topbar .btn {
   white-space: nowrap;
 }
@@ -3749,7 +3800,7 @@ html.overlay-window body {
   transform: scale(1.05);
 }
 
-/* Ses trois barres. Menu ouvert : celles du haut et du bas se rejoignent au milieu et se croisent, celle du milieu s'efface */
+/* Ses trois barres */
 .topbar-menu-bars {
   position: relative;
   display: inline-block;
@@ -3766,25 +3817,12 @@ html.overlay-window body {
   height: 1.6px;
   border-radius: 2px;
   background: currentColor;
-  transition:
-    transform 0.5s var(--floor-ease-pop, var(--ease-soft)),
-    opacity 0.2s;
 }
 .topbar-menu-bars i:first-child {
   transform: translateY(-5.4px);
 }
 .topbar-menu-bars i:last-child {
   transform: translateY(5.4px);
-}
-.topbar-menu.is-open .topbar-menu-bars i:first-child {
-  transform: rotate(45deg);
-}
-.topbar-menu.is-open .topbar-menu-bars i:nth-child(2) {
-  opacity: 0;
-  transform: scaleX(0.2);
-}
-.topbar-menu.is-open .topbar-menu-bars i:last-child {
-  transform: rotate(-45deg);
 }
 
 /* Dans une fenêtre, à la manette (.pad-mode, voir pointerVisibility.ts) : l'élément choisi bien visible */
@@ -3835,6 +3873,26 @@ html.overlay-window body {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+/* (la jaquette en grand à côté de la liste : DA principale seulement, fullpage/windows.css) */
+.search-body {
+  display: contents;
+}
+.search-add {
+  align-self: flex-start;
+  margin: 14px 0 4px;
+  padding: 6px 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+.search-add > b {
+  color: var(--text);
+  font-weight: 500;
 }
 
 .search-result {
@@ -4185,11 +4243,8 @@ html.vkb-open .modal {
 
 /* Tant qu'une fenêtre est ouverte, le hub recule un peu et s'assombrit derrière (profondeur, comme sur iPhone).
    Assombri par un filter… mais JAMAIS sur un PARENT d'un verre : le verre ne pourrait plus flouter ce qu'il y a
-   derrière lui (theme/glassGuard.ts). La barre du haut contient les tiroirs du bandeau (du verre) : avec un filter
-   sur elle, en revenant des Paramètres, le tiroir était « transparent, puis flouté » le temps que l'assombrissement
-   s'en aille. Elle ne fait donc que TRANSMETTRE l'assombrissement (--hub-dim, qui glisse de 1 à 0,75) : ce sont ses
-   morceaux qui l'appliquent (les cases du bandeau, et le tiroir lui-même : un filter sur le verre LUI-MÊME ne
-   l'empêche pas de flouter, il assombrit le tout). */
+   derrière lui (theme/glassGuard.ts). La barre du haut ne fait donc que TRANSMETTRE l'assombrissement (--hub-dim, qui
+   glisse de 1 à 0,75) : ce sont ses morceaux qui l'appliquent. */
 @property --hub-dim {
   syntax: '<number>';
   inherits: true;
@@ -4224,9 +4279,7 @@ html.window-open .topbar {
   --hub-dim: 0.75;
 }
 /* (saturate : de 1 à 0,9 en même temps que la luminosité va de 1 à 0,75) */
-.topbar > :not(.hub-band),
-.band-pill,
-.band-drawer {
+.topbar > * {
   filter: brightness(var(--hub-dim)) saturate(calc(0.6 + 0.4 * var(--hub-dim)));
 }
 

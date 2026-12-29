@@ -19,6 +19,7 @@ import { formatPercent, t, tn } from '@shared/i18n'
 import type { CarnetState } from '@shared/carnet'
 import { useLanguage } from '../i18n/language'
 import type { TileIconName } from './TileIcon'
+import type { NewsTab } from '../components/NewsPanel'
 import type { SettingsTab } from '../components/SettingsPanel'
 import type { MediaView } from '../components/MediaPanel'
 import type { CarnetTab } from '../carnet/carnetView'
@@ -49,6 +50,13 @@ export interface Section {
 }
 
 /** Ce que les tuiles savent faire (fourni par App.tsx). */
+/** Ce que la fenêtre Nouveautés montre en s'ouvrant (rien : l'onglet « Promos Steam »). */
+export interface NewsFirst {
+  game?: NewsGame
+  article?: NewsArticle
+  tab?: NewsTab
+}
+
 export interface SectionActions {
   /** Page « Tous les jeux », sur cette bibliothèque (index dans `libraries`). */
   openLibraryPage: (libraryIndex: number) => void
@@ -56,8 +64,8 @@ export interface SectionActions {
   addGame: () => void
   openPcImport: () => void
   openManage: () => void
-  /** Fenêtre Nouveautés ; `first` : la carte à ouvrir tout de suite. */
-  openNews: (first?: { game?: NewsGame; article?: NewsArticle }) => void
+  /** Fenêtre Nouveautés ; `first` : la carte à ouvrir tout de suite, ou l'onglet à montrer. */
+  openNews: (first?: NewsFirst) => void
   /** Fenêtre Magasin ; `first` : le jeu dont la fiche s'ouvre tout de suite. */
   openShop: (first?: ShopGame) => void
   openMedia: (view: MediaView) => void
@@ -81,7 +89,7 @@ export interface LibrarySummary {
   id: string
   label: string
   count: number
-  /** Ses premières jaquettes (adresses cover://), pour l'éventail du menu sous le carrousel (floors/libraryLine.tsx). */
+  /** Ses premières jaquettes (adresses cover://), pour l'éventail du menu sous le hub (floors/LibrariesRow.tsx). */
   covers?: string[]
 }
 
@@ -299,9 +307,9 @@ export function useHomeSections(
           run: () => actions.current.openLibraryPage(index)
         })),
         { id: 'search', label: t('Rechercher un jeu'), icon: 'search' as const, run: () => actions.current.openSearch() },
-        { id: 'pc', label: t('Jeux de ce PC'), icon: 'pc' as const, run: () => actions.current.openPcImport() },
+        { id: 'pc', label: t('Ajouter un jeu'), icon: 'pc' as const, run: () => actions.current.openPcImport() },
         { id: 'add', label: t('Ajouter un jeu (.exe)'), icon: 'plus' as const, run: () => actions.current.addGame() },
-        { id: 'manage', label: t('Gérer la bibliothèque'), icon: 'list' as const, run: () => actions.current.openManage() }
+        { id: 'manage', label: t('Retirer des jeux'), icon: 'list' as const, run: () => actions.current.openManage() }
       ]
     })
 

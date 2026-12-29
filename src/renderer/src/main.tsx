@@ -80,7 +80,7 @@ if (isHub) answerHubSizeRequests()
 const CONSOLE_STYLES: readonly HubVariant[] = ['console', 'cinema', 'pop']
 
 /**
- * Le hub existe en plusieurs styles (Paramètres → Apparence → Style du hub) : App.tsx = la DA d'origine (étagère
+ * Le hub existe en plusieurs styles (Paramètres › Allure › « Les trois autres styles ») : App.tsx = la DA d'origine (étagère
  * 3D) ; AppConsole.tsx = les DA de test : la « Nouvelle DA » (accueil en sections), « Cinéma » et « Pop ».
  * Le choix est lu avant d'afficher quoi que ce soit.
  */

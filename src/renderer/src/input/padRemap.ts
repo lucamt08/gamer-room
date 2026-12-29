@@ -25,7 +25,7 @@ export const DEFAULT_BUTTON_ACTIONS: Partial<Record<number, NavAction>> = {
   6: 'pagePrev', // LT / L2 : page de gauche du hub (Carnet ← Jeux → Magasin : pages/hubPages.ts)
   7: 'pageNext', // RT / R2 : page de droite du hub
   8: 'details', // View / Share : panneau de détails
-  9: 'menu', // Menu ☰ (Start / Options) : étages du hub (floors/)
+  9: 'menu', // Menu ☰ (Start / Options) : le menu sur le côté (gamemenu/), comme l'appui long sur Xbox / PS
   10: 'search', // clic du stick gauche (L3) : Rechercher un jeu
   12: 'up',
   13: 'down',
@@ -48,11 +48,11 @@ export const ASSIGNABLE_ACTIONS: { action: NavAction | 'none'; label: string }[]
   { action: 'down', get label() { return t('Bas') } },
   { action: 'left', get label() { return t('Gauche') } },
   { action: 'right', get label() { return t('Droite') } },
-  { action: 'menu', get label() { return t('Menu (étages du hub)') } },
+  { action: 'menu', get label() { return t('Le menu à gauche de l’écran') } },
   { action: 'details', get label() { return t('Fiche du jeu') } },
   { action: 'search', get label() { return t('Rechercher un jeu') } },
   { action: 'cover', get label() { return t('Changer la jaquette') } },
-  { action: 'edit', get label() { return t('Modifier le jeu') } },
+  { action: 'edit', get label() { return t('Réglages du jeu') } },
   { action: 'prevLibrary', get label() { return t('Bibliothèque précédente') } },
   { action: 'nextLibrary', get label() { return t('Bibliothèque suivante') } },
   { action: 'pagePrev', get label() { return t('Page de gauche (Carnet)') } },

@@ -1,10 +1,9 @@
 // Barre du haut du hub : un bouton « Menu » (☰) tout à gauche, le logo, les onglets des PAGES (Carnet · Jeux ·
 // Magasin : pages/PageTabs.tsx), le nombre de jeux, et à droite le BANDEAU
-// (floors/HubBand.tsx : Rechercher, Amis, Son, Paramètres, Plein écran), le haut de la croix du hub.
-// Le bouton Menu descend dans le menu sous le carrousel (floors/) ; ses trois barres se croisent alors (✕), et un 2e clic
-// remonte sur le carrousel.
+// (floors/HubBand.tsx : Rechercher, Musique, Amis, Son, Paramètres), le haut de la croix du hub.
+// Le bouton Menu ouvre le menu sur le côté, le même qu'en jeu (gamemenu/, main/gameOverlay.ts) : ce qui se fait à la volée.
 // Le bandeau, lui, s'allume avec « haut » depuis le carrousel (clavier et manette, voir App.tsx, onAction).
-// À la manette, le bouton Menu s'efface : le stick vers le bas, ou le bouton Menu ☰ de la manette, font la même chose.
+// À la manette, le bouton Menu s'efface : celui de la manette (☰) fait la même chose. Au clavier, c'est la touche M.
 // Barre « discrète » (DA de la maquette, theme/da-classic.css) : le bouton Menu n'est plus que ses trois barres, le logo
 // est empilé (GAMER au-dessus de ROOM), le nombre de jeux s'efface, et l'heure est tout à droite.
 
@@ -29,11 +28,9 @@ function Clock() {
 interface Props {
   /** Nombre de jeux de la bibliothèque affichée. */
   count: number
-  /** On joue à la manette : le bouton Menu s'efface (le stick vers le bas fait la même chose). */
+  /** On joue à la manette : le bouton Menu s'efface (le sien fait la même chose). */
   padUi: boolean
-  /** On est descendu dans le menu : le bouton devient ✕. */
-  menuOpen: boolean
-  /** Clic : descend dans le menu (ou remonte sur le carrousel). */
+  /** Clic : le menu sur le côté. */
   onOpenMenu: () => void
   /** Le bandeau, à droite (HubBand.tsx). */
   band: ReactNode
@@ -41,13 +38,13 @@ interface Props {
   pages?: ReactNode
 }
 
-export default function TopBar({ count, padUi, menuOpen, onOpenMenu, band, pages }: Props) {
+export default function TopBar({ count, padUi, onOpenMenu, band, pages }: Props) {
   return (
     <header className={`topbar${padUi ? ' topbar-pad' : ''}`}>
       <button
-        className={`btn topbar-menu${menuOpen ? ' is-open' : ''}`}
+        className="btn topbar-menu"
         onClick={onOpenMenu}
-        title={menuOpen ? t('Revenir aux jeux') : t('Menu : ce jeu, nouveautés, bibliothèques, musique')}
+        title={t('Menu')}
       >
         <span className="topbar-menu-bars" aria-hidden="true">
           <i />

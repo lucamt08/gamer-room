@@ -24,6 +24,7 @@ import { generalItems } from './GeneralSettings'
 import { gamepadItems, mouseItems } from './InputSettings'
 import { savesItems, useSavesSettings } from './saves/SavesSettings'
 import { SettingsAction, SettingsRow, SettingsSwitch, type SettingsContext, type SettingsItem } from './settingsItems'
+import { noteSaved } from '../settingsStore'
 import { lookOf, previewLook } from '../theme/look'
 import { focusElement, handleModalNav, moveFocus } from '../input/focusNav'
 import { cleanError } from '../utils'
@@ -108,6 +109,7 @@ const SettingsPanel = forwardRef<HTMLDivElement, Props>(function SettingsPanel(
     if (Object.keys(patch).length === 0) return
     try {
       const saved = await window.api.saveSettings(patch)
+      noteSaved(saved)
       onSavedRef.current(saved)
       window.clearTimeout(statusTimer.current)
       setStatus({ text: t('✓ Enregistré') })
@@ -148,7 +150,7 @@ const SettingsPanel = forwardRef<HTMLDivElement, Props>(function SettingsPanel(
     if (!background || !savedStyle.current) return
     previewLook(background.style === savedStyle.current ? background : null)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [background?.style, background?.background, background?.windowForm])
+  }, [background?.style, background?.background])
 
   // Le focus demandé (ouverture, page ouverte ou refermée…), une fois le nouveau contenu affiché.
   // (useEffect et pas useLayoutEffect : à l'ouverture, il passe APRÈS celui de Modal.tsx, qui choisit le 1er bouton)

@@ -1,15 +1,19 @@
-// Le LECTEUR du menu en jeu : les petits mots en haut à droite (« Rechercher », « Plein écran »), et « Retour » à gauche, à la
-// souris seulement (la manette a son bouton).
+// Le LECTEUR du menu en jeu : les petits mots en haut à droite (« Rechercher », « Service », « Plein écran »), et « Retour » à gauche,
+// à la souris seulement (la manette a son bouton).
 import type { ReactElement, Ref } from 'react'
 import { t } from '@shared/i18n'
+import { openPage } from '../../panels/openPage'
 import { Icon, type IconName } from '../icons'
 
 export interface Word {
-  id: 'search' | 'full'
+  id: 'search' | 'service' | 'full'
   label: string
   icon: IconName
   go: () => void
 }
+
+/** Changer de service de musique, ou en relier un : la page « Ta musique », qui ramène ici. */
+export const serviceWord = (): Word => ({ id: 'service', label: t('Service¦de musique'), icon: 'sliders', go: () => openPage('service', {}, { id: 'music' }) })
 
 /** `chosen` : le mot choisi à la manette ou au clavier (-1 : aucun). */
 export function Corner({ ref, words, chosen }: { ref: Ref<HTMLDivElement>; words: Word[]; chosen: number }): ReactElement {

@@ -1,7 +1,7 @@
 # 0053. La souris dans le hub : se poser, tirer, cliquer comme Entrée
 
 - **Date :** 22/12/2026
-- **Statut :** Acceptée
+- **Statut :** Acceptée · remplacée en partie par [0075](./0075-un-volet-et-des-pages.md) (les tiroirs du bandeau n'existent plus)
 - **Qui :** Isaac
 
 ## Contexte

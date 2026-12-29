@@ -6,7 +6,8 @@ cadre vide, viser d'abord, A clique tout seul, programme qui lit la manette, Epi
 fenêtre réduite, masque, coins arrondis, barre de titre cachée, vitrine de verre, photo de la fenêtre,
 flash noir, connexion Epic, page de connexion, navigateur, fenêtre appelée, fenêtre empruntée, clignote dans la
 barre des tâches, launcher qui redémarre, mise à jour du launcher, clavier virtuel dans une fenêtre, écrire à la manette,
-boîte Installer d'Epic, magasin fermé, notification de Steam, plusieurs fenêtres à la suite, code reçu par mail, Mes mails, boîte mail, messagerie, code de vérification, double authentification,
+boîte Installer d'Epic, magasin fermé, notification de Steam, plusieurs fenêtres à la suite, code reçu par mail, Mes mails,
+Ma boîte mail, messagerie, code de vérification, double authentification,
 mise au point, hub flouté, Steam démarre…, Ouverture de Steam…, rien ne s'ouvre, redemander, choisir un dossier, Parcourir,
 petite question, se connecter, mot de passe, Battle.net bloqué, launcher figé, ne répond plus, lire une fenêtre, UI Automation,
 liste déroulante, menu qui se referme tout seul, langue, résolution, réglages avant de jouer, Attack on Titan
@@ -76,8 +77,8 @@ bouger). Un clic à côté de la vitrine = Échap.
 
 Elle arrive comme une **mise au point** d'appareil photo : en une demi-seconde, le hub devient flou pendant que la
 fenêtre devient nette, sur place. En partant, l'inverse, un peu plus vite. C'est réservé à ce qui vient d'un **autre
-programme** : les fenêtres de Gamer Room (Paramètres, Rechercher…) glissent, elles
-([décision 0063](../decisions/0063-mise-au-point-des-fenetres.md)).
+programme** : [les fenêtres du hub](./pages-en-plein-ecran.md#les-fenetres-du-hub) (Rechercher, Mes manettes…) arrivent comme
+une page, sans flou ([décision 0063](../decisions/0063-mise-au-point-des-fenetres.md)).
 
 La fenêtre met du temps à venir ? Le hub se floute quand même et un message le dit : « Steam démarre… » (il était fermé)
 ou « Ouverture de Steam… », avec « Annuler ».
@@ -102,7 +103,7 @@ de titre, et il faut bien les cacher. Il sert dans plusieurs cas :
 | Une page que Gamer Room ouvre dans le navigateur du joueur (Magasin, Spotify…) : empruntée, jamais fermée | Hub | `openBrowserPagePanel` |
 | « Afficher le launcher » pendant un lancement | Écran de chargement | `showWindowOnLoadingScreen` |
 | Magasin sans compte connecté, question qui bloque le lancement | Écran de chargement | `showWindowOnLoadingScreen` |
-| Spotify, Deezer, Apple Music, Discord… (menu [Musique et vocal](./musique-et-vocal.md)) : l'appli reste ouverte quand le panneau se ferme | Hub | `openAppPanel` |
+| Spotify, Deezer, Apple Music… (page [Musique](./musique-et-vocal.md)), Discord (page [Amis](./amis-et-partie-vocale.md)) : l'appli reste ouverte quand le panneau se ferme | Hub | `openAppPanel` |
 | Le launcher ouvre la fenêtre d'un **autre** programme (page de connexion dans le navigateur…) | Les deux | `watchSummons`, `showSummonedOnLoadingScreen` |
 
 **Échap / B** ferme le panneau (sauf une question à laquelle il faut répondre).
@@ -421,7 +422,7 @@ journal. Les lettres sont envoyées telles quelles (« Unicode ») : pas besoin 
 du joueur, et les accents marchent.
 :::
 
-### Lire un code reçu par mail (« Mes mails »)
+### Lire un code reçu par mail
 
 Pendant une connexion, un launcher envoie parfois un **code par mail**. Sans quitter Gamer Room :
 
@@ -432,7 +433,7 @@ Pendant une connexion, un launcher envoie parfois un **code par mail**. Sans qui
 
 La première fois, Gamer Room demande **où sont les mails** : les tuiles sous la fenêtre deviennent Gmail, Outlook,
 Yahoo Mail, iCloud Mail, Proton Mail (croix + A, ou un clic ; B ou Échap annule la question, le panneau reste
-ouvert). Le choix est retenu (réglage `mailUrl`) et se change dans **Paramètres → Général → Messagerie**, où l'on
+ouvert). Le choix est retenu (réglage `mailUrl`) et se change dans **Paramètres → Compte → « Ma boîte mail »**, où l'on
 peut aussi donner une autre adresse (la liste est dans [mailProviders.ts](../../src/shared/mailProviders.ts)).
 
 [panelMail.ts](../../src/main/panelMail.ts) ne fait qu'**ouvrir une page** (`shell.openExternal`), puis prévient

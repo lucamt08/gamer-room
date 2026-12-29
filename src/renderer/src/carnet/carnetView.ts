@@ -34,10 +34,11 @@ export interface CarnetGameRef {
   playtimeMinutes: number | null
 }
 
-/** Ce qui s'ouvre dans la fenêtre du carnet (App.tsx) : un onglet, ou directement la fiche d'un jeu. */
+/** Ce qui s'ouvre dans le carnet (App.tsx) : un onglet, ou directement la fiche d'un jeu, ou le profil d'un ami (son numéro). */
 export interface CarnetOpen {
   tab?: CarnetTab
   game?: CarnetGameRef
+  friend?: string
 }
 
 export function coverOf(game: Game): string | null {
@@ -88,16 +89,6 @@ export function hoursText(minutes: number | null): string {
   if (minutes < 60) return t('{minutes} min', { minutes })
   return t('{heures} h', { heures: formatNumber(Math.round(minutes / 60)) })
 }
-
-/** « à l'instant », « il y a 12 min », « il y a 3 h », puis comme relativeDay : pour le fil, où l'heure compte. */
-export function relativeTime(at: number): string {
-  const minutes = Math.floor((Date.now() - at) / 60_000)
-  if (minutes < 2) return t("à l'instant")
-  if (minutes < 60) return t('il y a {minutes} min', { minutes })
-  if (minutes < 24 * 60) return t('il y a {heures} h', { heures: Math.floor(minutes / 60) })
-  return relativeDay(at)
-}
-
 
 /** Le moment, en très court, comme sur les réseaux sociaux : « 12 min », « 3 h », « hier », « 4 j », « 12 déc. ». */
 export function when(at: number): string {

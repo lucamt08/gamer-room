@@ -18,6 +18,7 @@ import {
   isOneOf
 } from '@shared/carousel'
 import { DEFAULT_LAYOUT, cleanLayout } from '@shared/gameMenu'
+import { DEFAULT_HUB_MENU, cleanHubMenu } from '@shared/hubMenu'
 import { DEFAULT_LAUNCH_ANIMATION, LAUNCH_ANIMATIONS } from '@shared/launchAnimations'
 import { isLanguage } from '@shared/i18n'
 import { readJson, writeJson } from './jsonStore'
@@ -50,9 +51,9 @@ export const DEFAULT_SETTINGS: Settings = {
   carouselStyle: DEFAULT_CAROUSEL_STYLE, // DA principale : carrousel en 3D ou à plat (shared/carousel.ts)
   carouselPlace: DEFAULT_CAROUSEL_PLACE, // DA principale : place du carrousel (au milieu, en grand, au départ)
   hubBackdrop: DEFAULT_HUB_BACKDROP, // DA principale : fond derrière le carrousel (le fond animé, au départ)
-  classicWindowForm: 'side', // DA principale : fenêtres en volet à droite ('side') ou en plein écran ('full')
   gameMenu: 'volet', // DA principale : menu en jeu « Le volet » ('volet') ou « Un seul trait » ('trait')
   gameMenuLayout: DEFAULT_LAYOUT, // ce que le joueur a mis dedans (« Personnaliser », shared/gameMenu.ts)
+  hubMenu: DEFAULT_HUB_MENU, // DA principale : les lignes du menu sous le hub, dans l'ordre (shared/hubMenu.ts)
   launchAnimation: DEFAULT_LAUNCH_ANIMATION, // DA principale : animation de lancement (shared/launchAnimations.ts)
   consoleBackground: 'gradient', // fond de la « Nouvelle DA » : 'gradient' ou 'dark'
   cinemaBackground: 'poster', // fond de la DA « Cinéma » : 'poster', 'blurred' ou 'dark'
@@ -68,16 +69,18 @@ let cache: Settings | null = null
 
 export function getSettings(): Settings {
   if (!cache) {
-    const stored = readJson<Partial<Settings> & { filmGrain?: unknown; classicOverlayLayout?: unknown }>(FILE, {})
+    const stored = readJson<Partial<Settings> & { filmGrain?: unknown; classicOverlayLayout?: unknown; classicWindowForm?: unknown }>(FILE, {})
     // Gamer Room déjà utilisée sur ce PC ? (regardé AVANT d'oublier quoi que ce soit dans le fichier)
     const usedBefore = Object.keys(stored).length > 0
     // (l'ancienne case « Grain », retirée : on l'oublie, elle disparaît du fichier au prochain enregistrement)
     delete stored.filmGrain
     // (pareil pour les deux anciens menus en jeu, remplacés par « Le volet » et « Un seul trait »)
     delete stored.classicOverlayLayout
+    // (et pour la forme des fenêtres : elles prennent toutes l'écran, comme les pages)
+    delete stored.classicWindowForm
     cache = { ...DEFAULT_SETTINGS, ...stored }
     // Un settings.json d'AVANT le premier démarrage (Gamer Room déjà utilisée) : on ne le montre pas tout seul
-    // (il se revoit dans Paramètres › Général)
+    // (il se revoit dans Paramètres › Appli)
     if (usedBefore && stored.firstRunDone === undefined) cache.firstRunDone = true
     // Une langue inconnue (retirée un jour, faute de frappe) : celle de Windows
     if (!isLanguage(cache.language)) cache.language = 'auto'
@@ -88,17 +91,17 @@ export function getSettings(): Settings {
     if (!isButtonColor(cache.buttonColor)) cache.buttonColor = DEFAULT_COLORS.buttonColor
     if (!isBackgroundColor(cache.backgroundColor)) cache.backgroundColor = DEFAULT_COLORS.backgroundColor
     // Un fond animé inconnu (fond retiré un jour, faute de frappe) : on prend celui du départ, sinon aucune carte
-    // ne serait choisie dans Paramètres → Apparence
+    // ne serait choisie dans Paramètres › Allure
     if (!isClassicBackground(cache.classicBackground)) cache.classicBackground = DEFAULT_CLASSIC_BACKGROUND
     // (pareil pour le carrousel et son fond : une valeur inconnue = celle du départ)
     if (!isOneOf(CAROUSEL_STYLES, cache.carouselStyle)) cache.carouselStyle = DEFAULT_CAROUSEL_STYLE
     if (!isOneOf(CAROUSEL_PLACES, cache.carouselPlace)) cache.carouselPlace = DEFAULT_CAROUSEL_PLACE
     if (!isOneOf(HUB_BACKDROPS, cache.hubBackdrop)) cache.hubBackdrop = DEFAULT_HUB_BACKDROP
-    // (même chose pour les deux versions au choix de la DA principale)
-    if (cache.classicWindowForm !== 'side' && cache.classicWindowForm !== 'full') cache.classicWindowForm = 'side'
+    // (même chose pour son menu en jeu)
     if (cache.gameMenu !== 'volet' && cache.gameMenu !== 'trait') cache.gameMenu = 'volet'
     // (le menu rangé par une autre version de Gamer Room : seulement ce qu'on connaît, « Quitter » toujours là)
     cache.gameMenuLayout = cleanLayout(cache.gameMenuLayout)
+    cache.hubMenu = cleanHubMenu(cache.hubMenu)
     if (!isOneOf(LAUNCH_ANIMATIONS, cache.launchAnimation)) cache.launchAnimation = DEFAULT_LAUNCH_ANIMATION
     // (un nombre de copies gardées inconnu : celui du départ)
     if (!(SAVE_KEPT_CHOICES as readonly number[]).includes(cache.savesKept)) cache.savesKept = SAVE_POINTS_KEPT

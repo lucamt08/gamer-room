@@ -1,4 +1,4 @@
-/* Les places du carrousel (Paramètres → Apparence, shared/carousel.ts), classes posées sur .app par App.tsx :
+/* Les places du carrousel (Paramètres › Allure, shared/carousel.ts), classes posées sur .app par App.tsx :
    cp-<place> (cp-center = au milieu, en grand : la place du début, rien ne change ici), cp-free pour les autres,
    cs-3d / cs-flat pour le style. Les cartes elles-mêmes sont posées par shelf3d/carouselLayout.ts. C'est aussi lui qui
    calcule (`shareHeight`) les deux hauteurs dont les infos du jeu ont besoin, posées sur .app par Shelf.tsx :

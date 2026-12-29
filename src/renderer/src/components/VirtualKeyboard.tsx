@@ -110,7 +110,7 @@ export default function VirtualKeyboard() {
     closeVirtualKeyboard()
     if (!field) return
     if (field.dataset.vkSubmit !== undefined) field.form?.requestSubmit()
-    if (field.dataset.vkNext !== undefined) moveFocus(field.closest<HTMLElement>('.modal') ?? document.body, field, 'down')
+    if (field.dataset.vkNext !== undefined) moveFocus(field.closest<HTMLElement>('.modal, .fp-main, .gm-pg') ?? document.body, field, 'down')
   }
 
   /** Appui sur une touche (A à la manette, ou clic). */

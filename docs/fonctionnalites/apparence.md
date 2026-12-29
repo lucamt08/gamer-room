@@ -2,11 +2,12 @@
 
 **Mots-clés :** direction artistique, DA, thème, couleurs, palette, fond, lampe à lave, lave, gouttes, shader,
 raymarching, verre, flou, glass, blur, frosted, police, Outfit, Unbounded, boutons, animations, menus qui grandissent, ressort,
-fond animé, ralenti, fixe, performances, couleurs du jeu, fond aux couleurs de la jaquette, carte graphique, bulles, ondes, rubans, fils, encre, fluide, aurore,
-aurore boréale, cosmos, étoiles, nébuleuse, espace, lucioles, bokeh, pénombre, fond noir, presque noir, sobre, changer de fond, maquette, volet, plein écran,
-versions au choix, fenêtres qui montent, horloge, boutons sans boîte, bouton Jouer, trait, soulignement, ligne grise,
-bouton qui grossit, bouton qui dépasse, jauge de téléchargement, bouton qui respire, mot qui change, couleur des boutons,
-Normal, rôle, couleur par rôle, Turquoise, Orange, pastille, --accent, roles.css, texte illisible, bouton blanc
+fond animé, ralenti, fixe, performances, couleurs du jeu, fond aux couleurs de la jaquette, carte graphique, bulles, ondes,
+rubans, fils, encre, fluide, aurore, aurore boréale, cosmos, étoiles, nébuleuse, espace, lucioles, bokeh, pénombre, fond noir,
+presque noir, sobre, changer de fond, Allure, maquette, fenêtre en plein écran, fenêtre qui naît de son bouton, horloge,
+boutons sans boîte, bouton Jouer, trait, soulignement, ligne grise, bouton qui grossit, bouton qui dépasse, jauge de
+téléchargement, bouton qui respire, mot qui change, couleur des boutons, Normal, rôle, couleur par rôle, Turquoise, Orange,
+pastille, --accent, roles.css, texte illisible, bouton blanc
 
 **Fichiers :**
 [palettes.ts](../../src/shared/palettes.ts) ·
@@ -36,6 +37,7 @@ Normal, rôle, couleur par rôle, Turquoise, Orange, pastille, --accent, roles.c
 [coverPalette.ts](../../src/renderer/src/lava/coverPalette.ts) ·
 [lavaLink.ts](../../src/renderer/src/lava/lavaLink.ts) ·
 [morph.ts](../../src/renderer/src/components/morph.ts) ·
+[windows.css](../../src/renderer/src/fullpage/windows.css) ·
 [da-classic.css](../../src/renderer/src/theme/da-classic.css) ·
 [action-row.css](../../src/renderer/src/theme/action-row.css) ·
 [action-words.css](../../src/renderer/src/theme/action-words.css) ·
@@ -54,14 +56,15 @@ Normal, rôle, couleur par rôle, Turquoise, Orange, pastille, --accent, roles.c
 [main.tsx](../../src/renderer/src/main.tsx)
 
 (Le fond, les fenêtres et le rideau des DA de test ont leurs fichiers à eux : voir
-[Les DA « Cinéma » et « Pop »](./da-cinema-et-pop.md).)
+[Les DA « Cinéma » et « Pop »](./da-cinema-et-pop.md). Les pages Musique, Amis, Son et Paramètres :
+[Les pages en plein écran](./pages-en-plein-ecran.md).)
 
 ## En une phrase
 
 Gamer Room a une direction artistique **minimaliste et premium** : un fond sombre où flottent des **gouttes de
-lave en 3D**, des fenêtres et des menus en **verre** à travers lesquels on voit la lave floutée, et des fenêtres qui
-**montent du bas** de l'écran. Toutes les couleurs viennent de **deux choix** faits dans les Paramètres : celle des
-boutons et celle du fond animé.
+lave en 3D**, des pages, des fenêtres et des boutons **posés dessus, sans boîte**, et du **verre** pour ce qui s'ouvre
+par-dessus le reste (la fiche d'un jeu, le volet) : on y voit la lave, floutée. Toutes les couleurs viennent de **deux
+choix** faits dans les Paramètres : celle des boutons et celle du fond animé.
 
 ## Ce que voit le joueur
 
@@ -78,8 +81,8 @@ boutons et celle du fond animé.
   en bas, comme un vrai vase). Elle reflète l'intérieur de la lampe (l'amas incandescent en bas, l'amas froid en
   haut, et les gouttes), plus fort sur les côtés où on la voit de biais. Tout le reste est presque noir, pour que ce
   qui est lumineux (la lave, ses reflets, les particules) brille davantage. La lueur de l'ampoule éclaire à peine
-  le bas de la paroi, et dehors, à travers le verre, on devine quelques lumières floues très faibles. Le liquide est doucement éclairé par l'ampoule, et de minuscules
-  particules y montent.
+  le bas de la paroi, et dehors, à travers le verre, on devine quelques lumières floues très faibles. Le liquide est
+  doucement éclairé par l'ampoule, et de minuscules particules y montent.
 - **La lave réagit doucement**, sans jamais casser le calme :
   - avec « **Couleurs du jeu** » (le choix du départ), elle prend **les couleurs de la jaquette du jeu choisi** (une fois
     arrêté dessus, en glissant doucement, voir
@@ -91,12 +94,13 @@ boutons et celle du fond animé.
 - **Les jeux de l'étagère sont de simples cartes** (la jaquette, aux coins arrondis) ; seule celle du jeu choisi a une
   lueur, aux couleurs de sa jaquette. Le fond ne l'éclaire pas (voir
   [L'étagère 3D](./etagere-3d.md#la-lueur-de-la-carte-choisie)).
-- **Les fenêtres et les menus** (Paramètres, Rechercher, Modifier, fiche d'un jeu…) sont en verre teinté et
-  légèrement granuleux. On voit la lave floue à travers.
-- **Ouvrir une fenêtre** : elle **monte du bas** de l'écran en fondu, et y redescend à la fermeture
-  ([décision 0036](../decisions/0036-fenetres-qui-montent-du-bas.md)). En forme « Volet sur le côté », elle arrive
-  par la droite. (Dans les trois DA de test, elle naît encore du bouton cliqué : sa « bulle » grandit jusqu'à
-  devenir la fenêtre.) Le hub recule un peu derrière, comme sur un iPhone.
+- **Les fenêtres** (Rechercher, Ajouter un jeu, Retirer des jeux, Mes manettes, Nouveautés, choisir une jaquette) prennent
+  **tout l'écran**, sous la barre du haut, comme les [pages](./pages-en-plein-ecran.md) (Musique, Amis, Son, Paramètres) : le
+  même grand titre, la même flèche « retour », et ni cadre ni voile. Le hub s'efface d'abord, vite ; la fenêtre arrive ensuite
+  sur une place libre, en montant à peine ([décision 0075](../decisions/0075-un-volet-et-des-pages.md)).
+- **Le verre**, teinté et légèrement granuleux, laisse voir la lave floue : la fiche d'un jeu (le hub recule un peu derrière
+  elle, comme sur un iPhone), le [volet](./menu-en-jeu.md), une invitation, le clavier virtuel. Dans les trois DA de test, les
+  fenêtres sont en verre elles aussi, et chacune **naît du bouton cliqué** : sa « bulle » grandit jusqu'à devenir la fenêtre.
 - **La fenêtre d'un autre programme** (Steam, Epic, une page web) et la [carte « Installer »](./installations.md) ne montent
   pas : le hub devient flou, et elles deviennent nettes **sur place**, comme un appareil photo qui fait la mise au point
   ([décision 0063](../decisions/0063-mise-au-point-des-fenetres.md)). C'est pareil dans toutes les DA.
@@ -107,32 +111,27 @@ boutons et celle du fond animé.
   - les **boutons en texte seul** (sans boîte), avec un trait de la couleur de la palette sous celui qui est choisi
     (voir [Les boutons sans boîte](#les-boutons-sans-boite)) ; les onglets des bibliothèques aussi, avec un trait qui
     glisse sous celui affiché (voir [Bibliothèques](./bibliotheques.md)) ;
-  - à la manette, un élément choisi posé sur le fond **grandit** un peu (au lieu d'un anneau) ; une **ligne** dans une
-    fenêtre ou un tiroir s'allume sur place, sans grandir ;
+  - à la manette, un élément choisi posé sur le fond **grandit** un peu (au lieu d'un anneau) ; une **ligne** (dans une page,
+    une fenêtre, un menu) s'allume sur place, sans grandir ;
   - les **légendes de la manette** petites et pâles ; à la souris et au clavier, aucune touche écrite ;
-  - les **fenêtres** : une flèche « retour » à gauche, le titre au milieu, les rubriques en **colonne** à gauche
-    (celle ouverte éclairée de la palette), une ligne par réglage (voir [Paramètres](./parametres.md)) ; les cases à
-    cocher deviennent des **interrupteurs en relief**, les curseurs se remplissent de la couleur de la palette.
-- **Paramètres → Apparence** :
-  - le **style du hub** : « Gamer Room (original) » (étagère 3D, lampe à lave), « Nouvelle DA (test) » (accueil
-    de console, fond dégradé sans lave, voir [L'accueil](./accueil.md)), « Cinéma (test) » ou « Pop (test) » (voir
-    [Les DA « Cinéma » et « Pop »](./da-cinema-et-pop.md)). Le hub se recharge quand on ferme les Paramètres ;
-  - avec la DA d'origine, le **carrousel** (en 3D ou à plat, sa place) et ce qu'il y a **derrière lui** : voir
+  - dans les **fenêtres** : une flèche « retour » à gauche du titre ; les cases à cocher deviennent des **interrupteurs en
+    relief**, les curseurs se remplissent de la couleur de la palette.
+- **Paramètres → Allure** (voir [Paramètres](./parametres.md)), dans l'ordre de la page :
+  - les **couleurs** (voir [Les couleurs](#les-couleurs)) : « Couleur des boutons » (« Normal » ou une teinte) et « Couleur du
+    fond » (« Couleurs du jeu » ou un fond fixe) ;
+  - le « **Fond animé** », en cartes avec un aperçu : « Lampe à lave » (celui du départ), « Bulles », « Ondes », « Encre »,
+    « Aurore », « Cosmos », « Lucioles » ou « Pénombre » (voir [Plusieurs fonds animés](#plusieurs-fonds-animes)), réglage
+    `classicBackground` ;
+  - « **Il bouge** » : normalement, lentement, ou pas du tout (une image immobile, pour les PC moins puissants), réglage
+    `backgroundMotion` ;
+  - « **Derrière les jeux** », « **Les jaquettes** » (en relief ou à plat) et « **Leur place à l'écran** » : voir
     [Le carrousel et le fond du hub](./carrousel-et-fond.md) ;
-  - avec la DA d'origine, l'**animation de lancement** : Le trait, Lever de rideau, Le titre ou L'originale, réglage
-    `launchAnimation` (voir [Les animations de lancement](./animations-de-lancement.md)) ;
-  - les **couleurs**, sur une page à deux lignes (voir [Les couleurs](#les-couleurs)) : celle des **boutons**
-    (« Normal » ou une teinte) et, avec la DA d'origine, celle du **fond animé** (« Couleurs du jeu » ou un fond fixe) ;
-  - avec la DA d'origine, le **fond animé**, en cartes avec un aperçu : « Lampe à lave » (celui du départ),
-    « Bulles », « Ondes », « Encre », « Aurore », « Cosmos », « Lucioles » ou « Pénombre » (voir
-    [Plusieurs fonds animés](#plusieurs-fonds-animes)), réglage `classicBackground` ;
-  - le **mouvement du fond** : Animé, Ralenti, ou Fixe (une image immobile, pour les PC moins puissants). Dans la
-    DA « Cinéma », ce réglage règle les poussières de lumière ;
-  - avec la DA d'origine, les **versions au choix** (Isaac en a gardé deux pour certaines parties dans les
-    maquettes) : « **Forme des fenêtres** » = Volet sur le côté (toute la hauteur, à droite) ou Plein écran (comme
-    les réglages d'une console), réglage `classicWindowForm` ; « **Menu en jeu** » = Le volet (un panneau à gauche, de
-    vrais boutons) ou Un seul trait (plus minimaliste), réglage `gameMenu`, voir [Le menu en jeu](./menu-en-jeu.md) ;
-  - Tout se voit **tout de suite** et s'enregistre tout seul (sauf le style du hub, qui attend la fermeture).
+  - « **Quand un jeu se lance** » : L'originale, Le trait, Lever de rideau ou Le titre, réglage `launchAnimation` (voir
+    [Les animations de lancement](./animations-de-lancement.md)) ;
+  - « **Les trois autres styles** » : « Nouvelle DA » (un accueil de console, sans lave, voir [L'accueil](./accueil.md)),
+    « Cinéma » et « Pop » (voir [Les DA « Cinéma » et « Pop »](./da-cinema-et-pop.md)). Le hub se recharge tout de suite.
+- Tout se voit **tout de suite** et s'enregistre tout seul. Dans les trois DA de test, ces réglages sont dans la rubrique
+  « Apparence » de leur fenêtre : le style du hub, leur fond et la couleur des boutons.
 - Les polices **Outfit** et **Unbounded** sont rangées dans l'appli (elles marchent sans Internet).
 
 ## Comment ça marche
@@ -144,8 +143,8 @@ boutons et celle du fond animé.
 | [palettes.ts](../../src/shared/palettes.ts) | **La liste des couleurs** : les teintes des boutons, les couleurs de « Normal » (une par rôle), les fonds fixes ; `paletteOf()` réunit les deux choix en une « palette » |
 | [theme.ts](../../src/renderer/src/theme/theme.ts) | Applique les deux choix : variables CSS (`--accent`, `--c-price`, `--glass-rgb`…), et prévient le fond animé, l'étagère et les autres fenêtres |
 | [roles.css](../../src/renderer/src/theme/roles.css) | **Quelle couleur va où** : la liste des endroits de chaque rôle |
-| [ColorChoice.tsx](../../src/renderer/src/components/ColorChoice.tsx) | Les deux lignes de couleurs et la ligne d'exemples (Paramètres et premier démarrage) |
-| [ColorDots.tsx](../../src/renderer/src/components/ColorDots.tsx) | Une rangée de pastilles et son anneau, qui glisse jusqu'au choix |
+| [ColorChoice.tsx](../../src/renderer/src/components/ColorChoice.tsx) | Les deux lignes de couleurs et la ligne d'exemples : premier démarrage, et Paramètres des DA de test (dans la page Paramètres, les pastilles sont dans [OneSetting.tsx](../../src/renderer/src/panels/settings/OneSetting.tsx)) |
+| [ColorDots.tsx](../../src/renderer/src/components/ColorDots.tsx) | Une rangée de pastilles et son anneau, qui glisse jusqu'au choix (pour `ColorChoice`) |
 | [GameColorsSwatch.tsx](../../src/renderer/src/components/GameColorsSwatch.tsx) | La pastille « Couleurs du jeu » : une bande de jaquettes |
 | [LavaBackground.tsx](../../src/renderer/src/lava/LavaBackground.tsx) | Le composant React du fond : reçoit le jeu choisi et le lancement, et donne ses couleurs au moteur |
 | [lavaColors.ts](../../src/renderer/src/lava/lavaColors.ts) | Les couleurs du fond animé : celles du fond choisi ou du jeu, jamais trop claires |
@@ -165,15 +164,16 @@ boutons et celle du fond animé.
 | [coverColor.ts](../../src/renderer/src/lava/coverColor.ts) | La couleur dominante d'une jaquette (teinte du fond, lancement) |
 | [coverPalette.ts](../../src/renderer/src/lava/coverPalette.ts) | Les 4 couleurs principales d'une jaquette : le fond animé prend celles du jeu choisi (ou d'une pochette d'album, derrière le [lecteur de musique en plein écran](./lecteur-en-jeu.md)) |
 | [lavaLink.ts](../../src/renderer/src/lava/lavaLink.ts) | L'horloge du fond, que l'étagère suit : la carte du jeu choisi flotte au même rythme |
-| [morph.ts](../../src/renderer/src/components/morph.ts) | Les fenêtres qui montent du bas (DA principale) ou naissent de leur bouton (DA de test) |
-| [da-classic.css](../../src/renderer/src/theme/da-classic.css) | L'allure de la maquette pour la DA principale : titres, boutons, fenêtres en volet ou plein écran, vitrine |
+| [morph.ts](../../src/renderer/src/components/morph.ts) | L'arrivée et le départ des fenêtres : comme une page (DA principale), ou depuis leur bouton (DA de test) |
+| [windows.css](../../src/renderer/src/fullpage/windows.css) | Les fenêtres de la DA principale, en plein écran, au même format que les pages |
+| [da-classic.css](../../src/renderer/src/theme/da-classic.css) | L'allure de la maquette pour la DA principale : titres, barre du haut, boutons, ce qu'il y a dans les fenêtres, vitrine |
 | [styles.css](../../src/renderer/src/styles.css) | Le verre (`.glass`), les boutons, la police, les réglages communs (flou, rayons, courbe d'animation) |
 | [glassGuard.ts](../../src/renderer/src/theme/glassGuard.ts) | Le garde-fou du verre, en développement seulement : il écrit « [verre] » dans la console dès qu'un verre ne peut plus flouter |
 
 ### Plusieurs fonds animés
 
 La DA d'origine est la **DA principale** de Gamer Room. Son fond n'est plus forcément la lampe à lave : on en choisit
-un dans Paramètres → Apparence → « Fond animé ».
+un dans Paramètres → Allure → « Fond animé ».
 
 | Fond | Ce qu'on voit | Pourquoi il existe |
 | --- | --- | --- |
@@ -214,7 +214,8 @@ commencent par `SHADER_HEAD` et finissent par `finish()`), ajouter son identifia
 doit envahir l'écran) et à la fin du lancement (`D` à 1 : noir absolu).
 
 **Le rideau suit.** Le rideau est une autre fenêtre : il apprend le fond choisi comme il apprend la DA,
-par `theme/look.ts` (le fond est noté dans le `localStorage`), et les couleurs par `theme/theme.ts`, de la même façon. Le hub et le rideau ont donc toujours le même dessin.
+par `theme/look.ts` (le fond est noté dans le `localStorage`), et les couleurs par `theme/theme.ts`, de la même façon. Le
+hub et le rideau ont donc toujours le même dessin.
 
 Dans le code, « lave » (`LavaBackground`, `lavaLink`…) veut maintenant dire « le fond animé », quel qu'il soit : les
 noms n'ont pas été changés pour ne pas toucher à tout ce qui s'en sert.
@@ -303,9 +304,9 @@ prix. Partout ailleurs, elle vaut celle de « se repérer ».
 
 **La pastille « Couleurs du jeu »** est une petite bande de jaquettes de la bibliothèque, chacune posée sur ses couleurs :
 on comprend, même sans lire, que le fond vient du jeu et change avec lui. Elle choisit, parmi les 14 derniers jeux joués,
-les 5 jaquettes aux couleurs les plus différentes, et avance toutes les 4 secondes environ. Mouvement du fond sur « Fixe » :
-elle ne bouge pas. Pas encore de jaquette : elle en montre des dessinées. Avant, c'était un rond de la couleur du jeu du
-moment ; il était vert ce jour-là, et Isaac a cru choisir du vert.
+les 5 jaquettes aux couleurs les plus différentes. Au premier démarrage, elle avance toutes les 4 secondes environ (sauf si le
+fond animé est arrêté) ; dans la page Paramètres, elle ne bouge pas. Pas encore de jaquette : elle en montre des dessinées.
+Avant, c'était un rond de la couleur du jeu du moment ; il était vert ce jour-là, et Isaac a cru choisir du vert.
 
 **Dès le démarrage.** Les deux choix sont aussi retenus dans le `localStorage` : ils sont posés avant même la lecture de
 `settings.json`, et les autres fenêtres (rideau, menu en jeu, notifications) sont prévenues quand ils changent.
@@ -313,22 +314,23 @@ moment ; il était vert ce jour-là, et Isaac a cru choisir du vert.
 **L'ancien réglage** (`palette` : une seule palette pour tout) est repris une fois par `settings.ts` : Braise → Orange,
 Ambre → Or, Aurore → Violet, Ardoise → Turquoise, et le fond suit le jeu, comme avant. Il reste dans le fichier, tel quel.
 
-### Les fenêtres qui grandissent
+### Les fenêtres qui s'ouvrent et se ferment
 
 (Le panneau des fenêtres des autres programmes n'est pas animé ici : `morph.ts` lui donne seulement le bouton cliqué, qui
 « respire » en attendant. Voir [Panneau des fenêtres](./panneau-des-fenetres.md).)
 
-Dans la **DA principale**, plus de bouton de départ : `slideFrom` (dans `morph.ts`) renvoie un simple glissement
-(70 px vers le haut, ou 120 px vers la gauche pour le volet), joué en 0,5 s à l'ouverture et 0,3 s à la fermeture
-([décision 0036](../decisions/0036-fenetres-qui-montent-du-bas.md)). Le reste (le fantôme à la fermeture, la liste
-des fenêtres ouvertes) est le même pour toutes les DA. Ce qui suit décrit les DA de test.
+Toutes les fenêtres ([Modal.tsx](../../src/renderer/src/components/Modal.tsx)) passent par `morph.ts`, qui a deux façons de faire :
 
-`morph.ts` se souvient du dernier bouton activé : un clic, la touche Entrée, ou le bouton choisi à la manette
-(`.pad-focus`). Quand une fenêtre s'ouvre ([Modal.tsx](../../src/renderer/src/components/Modal.tsx), et la fiche
-d'un jeu), elle est animée depuis la place et la taille de ce bouton, avec un ressort comme sur iOS.
+- **Dans la DA principale, comme une page** (`likeAPage`). La classe `fp-window`, posée sur `<html>`, fait partir le hub
+  ([Comment une page arrive](./pages-en-plein-ecran.md#comment-une-page-arrive)) ; 0,13 s plus tard, la place est libre et la
+  fenêtre apparaît en montant d'un rien (1,4 % de la hauteur de l'écran). En se fermant, elle s'efface en 0,15 s, puis le hub
+  revient. Si une page vient de lui laisser la place, elle arrive sans attendre.
+- **Dans les DA de test, depuis son bouton.** `morph.ts` se souvient du dernier bouton activé : un clic, la touche Entrée, ou
+  celui choisi à la manette (`.pad-focus`). La fenêtre est animée depuis la place et la taille de ce bouton, avec un ressort
+  comme sur iOS, et y retourne en se fermant. Sans bouton (un raccourci du clavier), elle grandit au milieu de l'écran.
 
-À la fermeture, React retire tout de suite la fenêtre de la page. `morph.ts` en garde donc une **copie inerte**
-(« fantôme ») qui joue l'animation de retour, puis disparaît. Aucun composant n'a besoin d'attendre la fin de
+À la fermeture, React retire tout de suite la fenêtre de l'écran. `morph.ts` en garde donc une **copie inerte**
+(« fantôme ») qui joue l'animation de départ, puis disparaît. Aucun composant n'a besoin d'attendre la fin de
 l'animation pour se fermer.
 
 ### La DA de la maquette
@@ -339,24 +341,20 @@ Isaac a choisi l'allure de la DA principale dans une **maquette** qu'on ouvre da
 donc les trois DA de test ne voient rien. Le fichier est chargé **en dernier** (`main.tsx`) : à force égale, il
 gagne sur `styles.css`.
 
-Quand Isaac a gardé **deux versions** d'une partie, c'est un réglage (Paramètres → Apparence → Versions au choix).
-[look.ts](../../src/renderer/src/theme/look.ts) pose la version choisie en classe sur `<html>`, dans TOUTES les
-fenêtres de l'appli :
+**Une partie en plusieurs versions**, au choix du joueur, c'est un réglage. [look.ts](../../src/renderer/src/theme/look.ts)
+pose la version choisie en classe sur `<html>`, dans TOUTES les fenêtres de l'appli :
 
 | Réglage | Classes | Versions |
 | --- | --- | --- |
-| `classicWindowForm` | `dav-win-side` · `dav-win-full` | Volet sur le côté · Plein écran |
-| `launchAnimation` | `dav-la-line` · `dav-la-drape` · `dav-la-title` · `dav-la-classic` | Le trait · Lever de rideau · Le titre · L'originale ([sa page](./animations-de-lancement.md)) |
+| `launchAnimation` (Paramètres → Allure → « Quand un jeu se lance ») | `dav-la-classic` · `dav-la-line` · `dav-la-drape` · `dav-la-title` | L'originale · Le trait · Lever de rideau · Le titre ([sa page](./animations-de-lancement.md)) |
 
-Le **menu en jeu** n'a pas de classe : ses deux versions sont deux menus différents, pas deux habillages du même
-([Le menu en jeu](./menu-en-jeu.md)).
+Le **menu en jeu** (Paramètres → Menus → « Le menu pendant une partie ») n'a pas de classe : ses deux versions sont deux menus
+différents, pas deux habillages du même ([Le menu en jeu](./menu-en-jeu.md)).
 
-Quelques éléments ont été ajoutés pour cette allure, cachés dans les autres DA : l'horloge et le mot « Menu »
-séparé de ☰ (`TopBar.tsx`), la flèche « retour » des fenêtres (`Modal.tsx`), le remplissage des curseurs
-(`--fill`, `SettingSlider.tsx`), le **Lecteur** de musique en panneau en haut à droite (`.media-widget`), teinté
-par les couleurs de la pochette qui joue (`.media-tinted` change `--accent` et `--glass-rgb` pour lui seul,
-couleurs calculées par `coverTint.ts`, voir [Musique et vocal](./musique-et-vocal.md)). La police **Unbounded** (licence libre OFL, voir `unbounded-OFL.txt` à côté
-d'elle) est une police « variable » : un seul fichier pour toutes les épaisseurs.
+Quelques éléments ont été ajoutés pour cette allure, cachés dans les autres DA : l'horloge (`TopBar.tsx`), la flèche
+« retour » des fenêtres (`Modal.tsx`), le remplissage des curseurs (`--fill`, `SettingSlider.tsx`). La police **Unbounded**
+(licence libre OFL, voir `unbounded-OFL.txt` à côté d'elle) est une police « variable » : un seul fichier pour toutes les
+épaisseurs.
 
 ### Les boutons sans boîte
 
@@ -371,11 +369,11 @@ il n'y a que « Jouer ». Pourquoi : [décision 0055](../decisions/0055-boutons-
 | [GameFooter.tsx](../../src/renderer/src/components/GameFooter.tsx) | Le jeu choisi, à côté du carrousel : nom ou logo, « Jouer », ligne d'infos |
 | [action-row.css](../../src/renderer/src/theme/action-row.css) | L'allure de tout ça (DA principale), et de la fiche |
 | [action-words.css](../../src/renderer/src/theme/action-words.css) | Le même dessin pour les boutons des pages, qui ne sont pas dans une rangée : premier démarrage, Carnet, Magasin |
-| [in-panel.css](../../src/renderer/src/theme/in-panel.css) | L'élément choisi **dans un panneau** (tiroir, liste, onglets), dans les quatre DA : il s'allume sur place, son cadre est dessiné à l'intérieur de lui |
+| [in-panel.css](../../src/renderer/src/theme/in-panel.css) | L'élément choisi **dans une fenêtre** (liste à cocher, onglets, réglages), dans les quatre DA : il s'allume sur place, son cadre est dessiné à l'intérieur de lui |
 
 Un nouveau bouton d'action : le mettre dans un `ActionRow` (et `PlayButton` pour « Jouer »), pas de nouveau style.
-Une rangée d'**onglets** (choisir ce qu'on regarde) : [WordTabs.tsx](../../src/renderer/src/components/wordTabs/WordTabs.tsx), le même dessin, expliqué dans
-[Bibliothèques](./bibliotheques.md).
+Une rangée d'**onglets** (choisir ce qu'on regarde) : [WordTabs.tsx](../../src/renderer/src/components/wordTabs/WordTabs.tsx), le
+même dessin, expliqué dans [Bibliothèques](./bibliotheques.md).
 
 ## Pièges et choses à savoir
 
@@ -385,9 +383,11 @@ Une rangée d'**onglets** (choisir ce qu'on regarde) : [WordTabs.tsx](../../src/
   [in-panel.css](../../src/renderer/src/theme/in-panel.css).
 - **Une fenêtre ne change pas de taille après son ouverture.** Quand une partie du contenu arrive plus tard (liste
   venue d'Internet, recherche sur le disque, réglage lu dans le processus principal), la place est **réservée** dès
-  le début : hauteur fixe pour la liste des radios (`.radio-list`) et pour « Jeux de ce PC » (`.pc-modal`) ; la
-  fenêtre des paramètres attend d'avoir tout lu avant de s'ouvrir. Sinon la fenêtre s'ouvre petite puis grandit
-  d'un coup, ce qui fait « pas fini ». Le [robot testeur](../robot-testeur.md) le vérifie (`robot.mjs menus`).
+  le début : dans les DA de test, hauteur fixe pour la liste des radios (`.radio-list`) et pour « Ajouter un jeu »
+  (`.pc-modal`), et la fenêtre des Paramètres attend d'avoir tout lu avant de s'ouvrir. Sinon la fenêtre s'ouvre petite puis
+  grandit d'un coup, ce qui fait « pas fini ». Dans la DA principale, une fenêtre a toujours la taille de l'écran : c'est ce qui
+  est **dedans** qui ne doit pas sauter. Le [robot testeur](../robot-testeur.md) vérifie la taille (`robot.mjs menus`), pas ce
+  qu'il y a dedans.
 - **`palettes.ts` est dans `src/shared/`** : le processus principal la lit aussi, pour la couleur du cadre de la
   manette dans une fenêtre d'un autre programme (`highlight.ts`) et pour le fond du hub et du rideau avant leur
   première image. Avant, ce cadre était d'un bleu écrit en dur, quelles que soient les couleurs choisies.
@@ -411,8 +411,8 @@ Une rangée d'**onglets** (choisir ce qu'on regarde) : [WordTabs.tsx](../../src/
 - **Les couleurs de lave doivent être vives** : ce sont elles qui éclairent tout l'écran (et, à travers le verre,
   les fenêtres). Une couleur sombre ou grise donne une lave terne.
 - **Ne jamais écrire une couleur en dur** dans `styles.css` ou un composant. Il faut utiliser `var(--accent)`,
-  `rgba(var(--accent-rgb), …)`, `rgba(var(--accent-2-rgb), …)` ou `rgba(var(--glass-rgb), …)`, sinon la couleur ne suit pas le choix du joueur.
-  Exceptions : les couleurs des marques (étiquettes Steam, Epic…) et le rouge / vert des erreurs et réussites.
+  `rgba(var(--accent-rgb), …)`, `rgba(var(--accent-2-rgb), …)` ou `rgba(var(--glass-rgb), …)`, sinon la couleur ne suit pas
+  le choix du joueur. Exceptions : les couleurs des marques (étiquettes Steam, Epic…) et le rouge / vert des erreurs et réussites.
 - **La lave coûte de la carte graphique.** Elle est dessinée au plus 60 fois par seconde (`MAX_FPS`), même sur un
   écran 144 / 174 Hz : elle bouge lentement, la différence ne se voit pas, et la carte graphique travaille ~3 fois
   moins dans le hub (l'étagère, elle, suit l'écran). Pendant une partie, elle ne coûte rien (arrêtée). Elle est
@@ -428,37 +428,29 @@ Une rangée d'**onglets** (choisir ce qu'on regarde) : [WordTabs.tsx](../../src/
   moins d'un quart de pixel de la surface ; autour, la part du pixel couverte par la goutte est calculée d'après la
   distance où le rayon l'a frôlée, sur 1 pixel de large. Avant, le seuil faisait plus de 2 pixels et l'image était
   calculée à 75 % puis agrandie : bords en escalier quand on regardait de près.
-- **Le verre (`backdrop-filter`) floute ce qui est derrière dans la même fenêtre.** Le menu en jeu (une autre fenêtre,
-  transparente, par-dessus le jeu) ne peut pas flouter le vrai jeu, mais il affiche en fond une **capture** du jeu
-  prise à l'ouverture : son verre floute cette capture. « Le volet » de la DA principale va plus loin : sa capture est
+- **Le verre (`backdrop-filter`) floute ce qui est derrière dans la même fenêtre.** Le menu sur le côté est une **autre**
+  fenêtre, transparente, par-dessus le jeu ou le hub : il ne peut pas les flouter. Il en affiche donc une **photo**, prise à
+  l'ouverture. Dans les DA de test, son verre floute cette photo ; « Le volet » de la DA principale va plus loin : la sienne est
   floutée une seule fois, d'avance ([Le menu en jeu](./menu-en-jeu.md#le-verre-du-volet)).
 - ⚠️ **Un verre ne floute que si AUCUN de ses parents n'a `opacity` < 1, `filter`, `mask`, `clip-path`,
   `will-change` ni de `backdrop-filter` animé.** Sinon Chromium ne lui laisse voir que l'intérieur de ce parent : il
-  floute du vide, et on voit le fond NET. Vu deux fois (17-18/12/2026) : le tiroir du bandeau et le volet des
-  Paramètres paraissaient « très transparents, puis floutés ». De même, un verre **en fondu** laisse voir le fond net
-  à travers lui (l'opacité mélange l'image floutée et l'image nette). D'où, dans `morph.ts` :
-  - le volet collé au bord droit (Paramètres) sort de **derrière le bord de l'écran**, sans fondu : flouté dès son
-    premier pixel ;
-  - les autres fenêtres de la DA principale glissent sur place avec un fondu très court (`FADE_IN_MS`, 160 ms) ;
-  - le fantôme de fermeture n'anime son `backdrop-filter` que s'il en a un (`clearBackdrop`).
-
-  Vu une troisième fois (19/12/2026), dans les **tiroirs du bandeau** :
-  - **le hub assombri derrière une fenêtre** : il l'était par un `filter` sur la barre du haut… qui contient les
-    tiroirs (du verre). En revenant des Paramètres, le tiroir était « transparent, puis flouté » le temps que
-    l'assombrissement s'en aille. La barre du haut ne fait plus que **transmettre** l'assombrissement (la variable
-    `--hub-dim`, qui glisse de 1 à 0,75, `styles.css`) : ce sont ses morceaux qui l'appliquent (les cases du bandeau,
-    et le tiroir lui-même). Un `filter` posé sur le verre LUI-MÊME ne l'empêche pas de flouter ;
-  - **le tiroir qui se déroule** : il était découpé par un `clip-path`. Le verre et son ombre étaient coupés en
-    rectangle, et en passant vite d'une case à l'autre, ces morceaux carrés restaient à l'écran (« des bouts de
-    fenêtre bizarres »). Maintenant sa **vraie hauteur** grandit (une grille qui passe de `0fr` à `1fr`, `band.css`) :
-    à chaque image, c'est un petit verre entier, avec ses coins et son ombre. Et quand on change de case, l'ancien
-    tiroir s'efface **d'un coup** : seul le nouveau se déroule.
+  floute du vide, et on voit le fond NET. Vu trois fois (17 au 19/12/2026), sur des panneaux qui n'existent plus : ils
+  paraissaient « très transparents, puis floutés ». De même, un verre **en fondu** laisse voir le fond net à travers lui
+  (l'opacité mélange l'image floutée et l'image nette). D'où :
+  - les fenêtres de la DA principale, qui arrivent en fondu, ne sont **pas** en verre : elles sont posées sur le fond ;
+  - dans les DA de test, la bulle d'un bouton devient la fenêtre **sans** fondu : seul ce qu'il y a dedans en a un ;
+  - le fantôme de fermeture n'anime son `backdrop-filter` que s'il en a un (`clearBackdrop`, `morph.ts`) ;
+  - derrière la fiche d'un jeu, le hub s'assombrit par ses **morceaux** : la barre du haut ne fait que leur transmettre
+    l'assombrissement (la variable `--hub-dim`, qui glisse de 1 à 0,75, `styles.css`). Un `filter` posé sur le verre
+    LUI-MÊME, lui, ne l'empêche pas de flouter ;
+  - un verre qui se **déroule** ne se découpe pas (`clip-path` coupe aussi son ombre, et laisse des morceaux carrés à l'écran) :
+    c'est sa vraie hauteur qui doit grandir (une grille qui passe de `0fr` à `1fr`).
 - **Le garde-fou du verre** ([glassGuard.ts](../../src/renderer/src/theme/glassGuard.ts)) : ce piège est revenu trois
-  fois, alors en développement (`npm run dev`) l'appli se surveille elle-même. Dès qu'un verre (fenêtre, menu ou
-  tiroir d'au moins 100 pixels) a un parent avec `opacity` < 1, `filter`, `clip-path`, `mask` ou `mix-blend-mode`, ou
-  qu'un verre part dans un fondu de plus de 200 ms, la console l'écrit : « [verre] tel élément ne floute pas : son
-  parent a tel réglage ». Rien n'est surveillé dans l'appli installée. Seule exception : le cadre d'une fenêtre d'un autre
-  programme peut apparaître en fondu, car derrière lui le hub est déjà flou.
+  fois, alors en développement (`npm run dev`) l'appli se surveille elle-même. Dès qu'un verre (d'au moins 100 pixels) a un
+  parent avec `opacity` < 1, `filter`, `clip-path`, `mask` ou `mix-blend-mode`, ou qu'un verre part dans un fondu de plus
+  de 200 ms, la console l'écrit : « [verre] tel élément ne floute pas : son parent a tel réglage ». Rien n'est surveillé dans
+  l'appli installée. Seule exception : le cadre d'une fenêtre d'un autre programme peut apparaître en fondu, car derrière lui
+  le hub est déjà flou.
 - **Un bouton qui respire finit sa respiration avant de s'arrêter** (`breathe`, `morph.ts`) : arrêté net, il se rallumait
   d'un coup, pile quand la fenêtre apparaissait.
 - **Le rideau a sa propre lave**, qui ne se dessine que quand il est visible (pas figé derrière le jeu, pas sous le
@@ -492,6 +484,8 @@ Une rangée d'**onglets** (choisir ce qu'on regarde) : [WordTabs.tsx](../../src/
 
 - Les décisions : [0013 · La lave en vraie 3D](../decisions/0013-lave-en-vraie-3d.md),
   [0060 · La couleur des boutons et celle du fond](../decisions/0060-couleur-des-boutons-et-du-fond.md).
-- Revoir l'ancienne apparence (avant la refonte) : étiquette Git `ancienne-da`, voir [0014 · Nouvelle direction artistique par défaut](../decisions/0014-nouvelle-direction-artistique-par-defaut.md).
-- [L'étagère 3D](./etagere-3d.md) : son halo prend la couleur de la palette, et elle n'a plus de sol.
-- [Paramètres](./parametres.md) : l'onglet Apparence.
+- Revoir l'ancienne apparence (avant la refonte) : étiquette Git `ancienne-da`, voir
+  [0014 · Nouvelle direction artistique par défaut](../decisions/0014-nouvelle-direction-artistique-par-defaut.md).
+- [L'étagère 3D](./etagere-3d.md) : la lueur de la carte choisie vient de sa jaquette ; les ombres, elles, suivent la palette.
+- [Paramètres](./parametres.md) : la rubrique Allure. [Les pages en plein écran](./pages-en-plein-ecran.md) : le format commun aux
+  pages et aux fenêtres.

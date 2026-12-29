@@ -1,4 +1,4 @@
-// Une CARTE d'un tiroir du menu sous le carrousel (floorTypes.ts : `look`). Tout y est compté en part de la hauteur de la
+// Une CARTE d'un tiroir du menu sous le hub (floorTypes.ts : `look`). Tout y est compté en part de la hauteur de la
 // carte (l'unité `cqh` du CSS) : la même carte est juste à toutes les tailles. Allure : floorCards.css.
 import { TILE_ICON_PATHS } from '../home/TileIcon'
 import type { FloorCardItem } from './floorTypes'
@@ -25,18 +25,6 @@ export default function FloorCard({ card, on, named }: Props) {
         </span>
       )}
       {card.tag && <span className="floor-card-tag">{card.tag}</span>}
-      {card.notes && (
-        <span className="floor-card-notes" aria-hidden="true">
-          <i />
-          <i />
-          <i />
-        </span>
-      )}
-      {card.bar !== undefined && (
-        <span className="floor-card-bar">
-          <i style={{ width: `${Math.round(Math.min(1, Math.max(0, card.bar)) * 1000) / 10}%` }} />
-        </span>
-      )}
     </span>
   )
 }
@@ -72,12 +60,6 @@ function Face({ card }: { card: FloorCardItem }) {
           <Picture src={card.image} className="floor-badge-icon" lazy instead={<TrophyIcon />} />
           <i>{card.small}</i>
           <b>{card.label}</b>
-        </span>
-      )
-    case 'plate':
-      return (
-        <span className="floor-card-plate" style={card.plate && { background: card.plate.back, color: card.plate.ink }}>
-          <b>{big || card.label}</b>
         </span>
       )
     default:

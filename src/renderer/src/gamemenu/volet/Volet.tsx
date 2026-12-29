@@ -3,15 +3,19 @@
 // « Reprendre » est toujours en haut, « Quitter » toujours en bas ; le milieu défile s'il y a trop de choses.
 //
 //  - placement.ts : où va chaque bouton ;     - Card.tsx : ce qu'il montre ;
-//  - Pages.tsx : sa page ;                    - behaviour.ts : ce que fait « Valider » ;
+//  - Pages.tsx et panels/ : sa page ;         - behaviour.ts : ce que fait « Valider » ;
 //  - ../player/ : le lecteur, la page de « Musique ». Il sort de son bouton, et y rentre.
 // Ce fichier : choisir, les touches, et les mouvements (« Chaque image »).
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type ReactElement, type WheelEvent } from 'react'
-import { formOf, isFixed, type MenuForm, type MenuItemId } from '@shared/gameMenu'
+import { formOf, isFixed, ITEM_FORMS, type MenuForm, type MenuItemId } from '@shared/gameMenu'
 import { t } from '@shared/i18n'
+import type { PageDetail } from '@shared/pages'
 import ControlHints, { type ControlHint } from '../../components/ControlHints'
 import type { NavAction } from '../../input/actions'
 import { focusOptions, handleModalNav } from '../../input/focusNav'
+import { isTextField } from '../../input/virtualKeyboard'
+import { needsService } from '../../panels/names'
+import { cameFrom, forgetTrail, goBackPage } from '../../panels/openPage'
 import type { MenuAction, MenuViewProps } from '../GameMenu'
 import { clamp, Door, ease, EXIT_SECONDS, HUB_EXIT_SECONDS, mix, setStyle, Spring, useFrame } from '../motion'
 import { Icon } from '../icons'
@@ -20,7 +24,7 @@ import { LiveIcon } from '../LiveIcon'
 import { useMenuData } from '../data/menuData'
 import { Swap } from '../parts'
 import { Player, type PlayerHandle } from '../player/Player'
-import { adjusts, hasPage, opens } from './behaviour'
+import { adjusts, hasPage, itemOfPage, opens, type VoletPage } from './behaviour'
 import { CardBody } from './Card'
 import GameHeader from './GameHeader'
 import { PageBody } from './Pages'
@@ -35,13 +39,24 @@ interface Body {
   wait: number
 }
 
+/** Ce qui est ouvert, et ce qu'on y montre. `turn` : la même page redemandée autrement (un autre ami) est une nouvelle page. */
+interface Shown {
+  page: VoletPage
+  detail: PageDetail
+  turn: number
+}
+
 export default function Volet(props: MenuViewProps): ReactElement {
-  const { items, layout, open, selected, onSelect, customizing, moving, onCustomize, firstPage, byMouse, actionRef } = props
+  const { items, layout, open, selected, onSelect, customizing, moving, onCustomize, firstPage, byMouse, actionRef, showRef } = props
   const data = useMenuData()
-  /** La page ouverte (null : la liste). */
-  const [page, setPage] = useState<MenuItemId | null>(firstPage)
+  const [shown, setShown] = useState<Shown | null>(firstPage ? { page: firstPage.id, detail: firstPage.detail ?? {}, turn: 0 } : null)
+  /** La page ouverte (null : la liste), et sa ligne dans le menu. */
+  const page = shown?.page ?? null
+  const here = page && itemOfPage(page, items)
   /** Celle dont la plaque se replie en icône (ou se déplie), le temps du passage. */
-  const [hero, setHero] = useState<MenuItemId | null>(firstPage)
+  const [hero, setHero] = useState<MenuItemId | null>(here)
+  /** Ouvert tout droit sur une page, depuis le hub : « Retour » y ramène, pas à une liste qu'on n'a pas vue. */
+  const direct = useRef(!!firstPage && data.overHub && !firstPage.detail?.fromList)
   /** Le bouton « Personnaliser » est choisi. */
   const [onTool, setOnTool] = useState(false)
   /** La playlist visée dans sa rangée. */
@@ -49,12 +64,13 @@ export default function Volet(props: MenuViewProps): ReactElement {
   /** La colonne d'où l'on vient (petites tuiles côte à côte) : on y revient en remontant. */
   const wish = useRef<number | null>(null)
 
-  const form = (id: MenuItemId): MenuForm => formOf(layout, id)
+  // (sur le hub, la liste est la même pour tous : les tailles de départ, et « Revenir au hub » est une ligne comme les autres)
+  const form = (id: MenuItemId): MenuForm => (!data.overHub ? formOf(layout, id) : id === 'hub' ? 'row' : ITEM_FORMS[id][0])
   const forms = items.map((id) => form(id)).join()
   const placement = useMemo(
-    () => arrange(items, (id) => formOf(layout, id), !!onCustomize),
+    () => arrange(items, form, !!onCustomize, !!data.game),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [items.join(), forms, !!onCustomize]
+    [items.join(), forms, !!onCustomize, !!data.game]
   )
 
   /** La hauteur du milieu, qu'on voit d'un coup. */
@@ -70,11 +86,12 @@ export default function Volet(props: MenuViewProps): ReactElement {
   const nodes = useRef(new Map<MenuItemId, HTMLDivElement>())
   const bodies = useRef(new Map<MenuItemId, Body>())
   const before = useRef<Placement | null>(null)
-  const partyAction = useRef<MenuAction | null>(null)
+  /** Ce que fait la page ouverte d'une touche (panels/PanelPage.tsx). */
+  const pageAction = useRef<MenuAction | null>(null)
   const player = useRef<PlayerHandle | null>(null)
   const [s] = useState(() => ({
     /** Le volet entier (0 : dehors, 1 : là), et le passage de la liste à une page (0 → 1). */
-    open: new Door(10.5, data.game ? EXIT_SECONDS : HUB_EXIT_SECONDS),
+    open: new Door(10.5, data.overHub ? HUB_EXIT_SECONDS : EXIT_SECONDS),
     rail: new Spring(firstPage ? 1 : 0, 19),
     /** Ce qui défile : la liste, la colonne d'icônes, la page. */
     list: new Spring(0, 14),
@@ -128,21 +145,50 @@ export default function Volet(props: MenuViewProps): ReactElement {
   }, [placement])
 
   // ----- Ouvrir une page, revenir à la liste -----
-  const expand = (id: MenuItemId): void => {
-    if (page === id || customizing) return
+  /** (« Musique », sans service relié et sans rien qui joue : c'est d'abord le choix du service) */
+  const reached = (asked: VoletPage): VoletPage => (asked === 'music' && needsService(data) ? 'service' : asked)
+  const show = (asked: VoletPage, detail: PageDetail): void => {
+    const next = reached(asked)
+    const item = itemOfPage(next, items)
     // (la colonne d'icônes arrive avec celle-ci à la hauteur où elle est déjà)
     if (!page && s.rail.value < 0.02) {
       s.icons.jump(0)
-      reveal(id)
+      reveal(item)
       s.icons.jump(s.icons.target)
     }
-    setHero(id)
-    setPage(id)
+    setHero(item)
+    setShown({ page: next, detail, turn: (shown?.turn ?? 0) + 1 })
+  }
+  /** D'un bouton du menu : un nouveau départ, « Retour » ramènera à la liste. */
+  const expand = (id: MenuItemId): void => {
+    if (page === reached(id) || customizing) return
+    forgetTrail()
+    show(id, {})
   }
   const fold = (): void => {
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
-    setPage(null)
+    direct.current = false // (la liste est là, maintenant : c'est à elle que « Retour » ramènera)
+    setShown(null)
   }
+  /** « Retour », tout en haut d'une page : celle d'où l'on vient, sinon la liste (ou le hub). */
+  const leave = (): void => {
+    // (de « Ta musique », tant qu'aucun service n'est choisi, « Musique » y ramènerait aussitôt)
+    if (!(page === 'service' && needsService(data) && cameFrom() === 'music') && goBackPage()) return
+    forgetTrail()
+    if (direct.current) return void window.api.overlayAction('resume')
+    fold()
+  }
+  // Une page en demande une autre, ou « Retour » y ramène (panels/openPage.ts)
+  showRef.current = ({ id, detail = {} }) => {
+    select(itemOfPage(id, items))
+    show(id, detail)
+  }
+  // (plus rien ne joue et plus aucun service relié pendant qu'on regarde sa musique : le choix du service prend sa place)
+  const lost = page === 'music' && needsService(data)
+  useEffect(() => {
+    if (lost) show('service', {})
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lost])
   useEffect(() => {
     if (!customizing) return
     if (page) fold()
@@ -198,7 +244,7 @@ export default function Volet(props: MenuViewProps): ReactElement {
       select(id)
       return press(id)
     }
-    if (page === id) return fold()
+    if (here === id) return fold()
     select(id)
     if (hasPage(id, data)) expand(id)
     else quickAction(id, data)
@@ -207,7 +253,7 @@ export default function Volet(props: MenuViewProps): ReactElement {
   const hop = (step: 1 | -1): void => {
     const all = placement.flow.filter((id) => hasPage(id, data))
     if (all.length === 0) return
-    const at = all.indexOf(page ?? selected)
+    const at = all.indexOf(here ?? selected)
     // (« Quitter » n'est pas dans la colonne : de sa page, on va à la première, ou à la dernière)
     const next = at < 0 ? all[step > 0 ? 0 : all.length - 1] : all[(at + step + all.length) % all.length]
     select(next)
@@ -250,10 +296,14 @@ export default function Volet(props: MenuViewProps): ReactElement {
     if (page) {
       if (page === 'music') return player.current?.act(action, key)
       if (action === 'prevLibrary' || action === 'nextLibrary') return hop(action === 'nextLibrary' ? 1 : -1)
-      // « Partie vocale » a sa propre navigation (party/PartyPanel.tsx) : B y recule d'une page, puis revient ici
-      if ((page === 'voice' || page === 'friends') && partyAction.current) return partyAction.current(action, key)
-      if (action === 'back') return fold()
-      if (action === 'cover') return void quickAction(page, data)
+      // (les pages de panels/ ont leur propre navigation : B y recule d'un niveau, puis revient ici)
+      if (pageAction.current) {
+        const taken = pageAction.current(action, key)
+        if (taken !== false) requestAnimationFrame(follow)
+        return taken
+      }
+      if (action === 'back') return leave()
+      if (action === 'cover') return here ? void quickAction(here, data) : undefined
       if (action === 'letter') return false
       if (handleModalNav(sheet.current?.querySelector<HTMLElement>('.gm-pn') ?? null, action)) follow()
       return
@@ -285,8 +335,9 @@ export default function Volet(props: MenuViewProps): ReactElement {
     byMouse.current = true
     const target = event.target as HTMLElement
     if (page) {
-      const one = sheet.current?.contains(target) ? target.closest<HTMLElement>('button:not(.gm-back), input, [tabindex="0"]') : null
-      if (one && page !== 'voice' && page !== 'friends' && document.activeElement !== one) one.focus({ preventScroll: true })
+      // (sauf pendant qu'on écrit : passer sur autre chose ne doit pas refermer la ligne ; et passer sur un champ ne fait pas écrire dedans)
+      const one = !isTextField(document.activeElement) && sheet.current?.contains(target) ? target.closest<HTMLElement>('button:not(.gm-back), input, [tabindex="0"]') : null
+      if (one && document.activeElement !== one && !isTextField(one)) one.focus({ preventScroll: true })
       return
     }
     if (tool.current?.contains(target)) return setOnTool(true)
@@ -350,11 +401,11 @@ export default function Volet(props: MenuViewProps): ReactElement {
     // (la musique prend un peu plus son temps : sa pochette traverse)
     s.rail.speed = hero === 'music' ? 13 : 19
     const r = s.rail.to(page ? 1 : 0).step(dt)
-    const shown = ease(0.72, 0.985, r)
-    setStyle(box.current, 'opacity', shown.toFixed(3))
-    setStyle(box.current, 'transform', `translate3d(${((1 - shown) * 1.6).toFixed(3)}cqh,0,0)`)
+    const there = ease(0.72, 0.985, r)
+    setStyle(box.current, 'opacity', there.toFixed(3))
+    setStyle(box.current, 'transform', `translate3d(${((1 - there) * 1.6).toFixed(3)}cqh,0,0)`)
     // (pas « visibility: hidden » : dans une page cachée, aucun bouton ne peut prendre le focus d'avance)
-    setStyle(box.current, 'pointer-events', shown > 0.5 ? 'auto' : 'none')
+    setStyle(box.current, 'pointer-events', there > 0.5 ? 'auto' : 'none')
     const list = s.list.step(dt)
     const icons = s.icons.step(dt)
     for (const [id, body] of bodies.current) {
@@ -384,7 +435,7 @@ export default function Volet(props: MenuViewProps): ReactElement {
     if (lend(dt, list, icons, r, o)) setStyle(panel.current, 'visibility', 'hidden')
     setStyle(tool.current, 'transform', `translate3d(${(-(1 - late(placement.lines.length - 1)) * 5).toFixed(2)}cqh,0,0)`)
     fade(middle.current, mix(list, icons, r), mix(placement.total, placement.flow.length * PITCH - GAP, r), area)
-    if (page || shown > 0) {
+    if (page || there > 0) {
       const max = beyond()
       if (s.page.target > max) s.page.to(max)
       const at = s.page.step(dt)
@@ -432,7 +483,7 @@ export default function Volet(props: MenuViewProps): ReactElement {
         if (node) nodes.current.set(id, node)
         else nodes.current.delete(id)
       }}
-      className={`gm-i gm-i-${id}${id === selected && !onTool && !page ? ' is-on' : ''}${id === page ? ' is-here' : ''}${id === hero ? ' is-hero' : ''}${id === moving ? ' is-drag' : ''}`}
+      className={`gm-i gm-i-${id}${id === selected && !onTool && !page ? ' is-on' : ''}${id === here ? ' is-here' : ''}${id === hero ? ' is-hero' : ''}${id === moving ? ' is-drag' : ''}`}
       role="button"
       tabIndex={-1}
       data-mod={id}
@@ -456,16 +507,12 @@ export default function Volet(props: MenuViewProps): ReactElement {
   const custom: ControlHint | false = !!onCustomize && { pad: 'face-up', label: t('Personnaliser') }
   let hints: (ControlHint | false)[]
   if (page === 'music') hints = [] // (le lecteur dit les siens)
-  else if (page === 'voice' || page === 'friends') {
+  else if (page && here) {
+    // (« Ta musique » : rien à mettre en pause d'ici)
+    const quick = page === 'service' || page === 'game' ? '' : quickLabel(here, data)
     hints = [
       { pad: 'face-down', label: t('Valider') },
-      !!quickLabel('voice', data) && { pad: 'face-left', label: quickLabel('voice', data) },
-      { pad: 'face-right', label: t('Retour') }
-    ]
-  } else if (page) {
-    hints = [
-      { pad: 'face-down', label: t('Valider') },
-      !!quickLabel(page, data) && { pad: 'face-left', label: quickLabel(page, data) },
+      !!quick && { pad: 'face-left', label: quick },
       { pad: 'lb-rb', label: t('Autre page') },
       { pad: 'face-right', label: t('Retour') }
     ]
@@ -480,7 +527,8 @@ export default function Volet(props: MenuViewProps): ReactElement {
       open && !!quickLabel(selected, data) && { pad: 'face-left', label: quickLabel(selected, data) },
       adjusts(selected, form(selected)) && { pad: 'dpad-h', label: turnLabel(selected) },
       custom,
-      selected !== 'resume' && closeHint(data)
+      // (sur le hub, « Revenir au hub » et « Fermer » ne font pas la même chose : on peut rester où l'on était)
+      (selected !== 'resume' || data.overHub) && closeHint(data)
     ]
   }
 
@@ -502,9 +550,9 @@ export default function Volet(props: MenuViewProps): ReactElement {
         </div>
         <div ref={box} className="gm-page">
           <div ref={sheet} className="gm-sheet">
-            {page && (
-              <Swap id={page} out={110}>
-                <PageBody id={page} onBack={fold} onShown={onPageShown} partyAction={partyAction} />
+            {shown && (
+              <Swap id={`${shown.page} ${shown.turn}`} out={110}>
+                <PageBody id={shown.page} detail={shown.detail} onBack={leave} onShown={onPageShown} pageAction={pageAction} byMouse={byMouse} />
               </Swap>
             )}
           </div>
@@ -518,7 +566,7 @@ export default function Volet(props: MenuViewProps): ReactElement {
             mine={page === 'music' || (!page && hero === 'music')}
             byMouse={byMouse}
             onOpen={() => expand('music')}
-            onClose={fold}
+            onClose={leave}
             onHop={hop}
           />
         )}

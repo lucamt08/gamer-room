@@ -1,4 +1,4 @@
-// L'animation de lancement d'un jeu, dans la DA principale (Paramètres → Apparence → « Animation de lancement »).
+// L'animation de lancement d'un jeu, dans la DA principale (Paramètres › Allure › « Quand un jeu se lance »).
 // Elle règle TOUT le voyage entre le hub et le jeu : l'avant-lancement, le lancement, l'ouverture sur le jeu, le retour
 // au hub, « Reprendre » et la fermeture du jeu.
 //  - `line` (« Le trait ») : la jaquette s'enfonce dans le trait de « Jouer », et l'écran s'ouvre le long de lui ;

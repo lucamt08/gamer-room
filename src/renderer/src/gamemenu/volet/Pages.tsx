@@ -1,52 +1,56 @@
 // Les PAGES du volet : ce qu'on voit quand on ouvre une chose. Ici, tout est de vrais boutons et de vraies jauges : celui
 // qui est choisi est celui qui a le focus (input/focusNav.ts), comme dans les fenêtres du hub.
 //
-// Seuls les morceaux de cette page-ci sont dans ce fichier ; leur allure est dans volet.css (« Une page »).
+// Les amis, le son, les paramètres et « Ta musique » sont les mêmes que dans les pages du hub : panels/PanelPage.tsx. Les
+// petites pages du jeu (playlists, succès, note, clip…) sont dans ce fichier ; leur allure est dans volet.css (« Une page »).
 import { useLayoutEffect, useRef, type MutableRefObject, type ReactElement, type ReactNode } from 'react'
 import type { SteamAchievement } from '@shared/types'
 import type { MenuItemId } from '@shared/gameMenu'
 import { formatPercent, t } from '@shared/i18n'
-import PartyPanel from '../../party/PartyPanel'
+import type { PageDetail } from '@shared/pages'
+import { Word } from '../../panels/bricks'
+import { isPanel, PanelPage } from '../../panels/PanelPage'
 import { Icon } from '../icons'
 import type { MenuAction } from '../GameMenu'
 import { ITEM_ROLES, itemName, noteText } from '../menuItems'
-import { Line, PlaylistCover, Range, Ring, Stars } from '../parts'
+import { Line, PlaylistCover, Ring, Stars } from '../parts'
 import { useMenuData } from '../data/menuData'
-import { outputIcon, outputName } from '../data/useSound'
+import type { VoletPage } from './behaviour'
 
 interface Props {
-  id: MenuItemId
+  id: VoletPage
+  detail: PageDetail
   onBack: () => void
   /** La page est posée : Volet.tsx y prend le premier choix (à la manette et au clavier). null : elle s'en charge. */
   onShown: (root: HTMLElement | null) => void
-  /** « Partie vocale » a sa propre navigation : elle la range ici. */
-  partyAction: MutableRefObject<MenuAction | null>
+  /** Les pages de panels/ ont leur propre navigation : elles la rangent ici. */
+  pageAction: MutableRefObject<MenuAction | null>
+  byMouse: MutableRefObject<boolean>
 }
 
-export function PageBody({ id, onBack, onShown, partyAction }: Props): ReactElement | null {
-  const { social, games } = useMenuData()
+export function PageBody({ id, detail, onBack, onShown, pageAction, byMouse }: Props): ReactElement | null {
+  // La musique : c'est le lecteur (player/), posé par-dessus par Volet.tsx
+  if (id === 'music') return null
+  if (isPanel(id)) return <PanelPage id={id} detail={detail} onBack={onBack} onShown={onShown} actionRef={pageAction} byMouse={byMouse} />
+  return <SmallPage id={id as SmallPageId} onBack={onBack} onShown={onShown} />
+}
+
+type SmallPageId = Exclude<MenuItemId, 'music' | 'friends' | 'volume' | 'output' | 'settings'>
+
+function SmallPage({ id, onBack, onShown }: { id: SmallPageId } & Pick<Props, 'onBack' | 'onShown'>): ReactElement {
+  const data = useMenuData()
   const content = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     onShown(content.current)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
-  // La musique : c'est le lecteur (player/), posé par-dessus par Volet.tsx
-  if (id === 'music') return null
-  // La partie vocale et les amis : la même page que partout ailleurs (party/PartyPanel.tsx), avec son propre titre
-  if (id === 'voice' || id === 'friends') {
-    return (
-      <div className="gm-pg gm-pg-party" data-role="social">
-        <PartyPanel state={social} games={games} actionRef={partyAction} onExit={onBack} />
-      </div>
-    )
-  }
   return (
     <div className={`gm-pg gm-pg-${id}`} data-role={ITEM_ROLES[id]}>
       <h2 className="gm-h" onClick={onBack}>
         <button type="button" className="gm-back" tabIndex={-1} aria-label={t('Retour')}>
           <Icon name="left" />
         </button>
-        {itemName(id)}
+        {itemName(id, data)}
       </h2>
       <div ref={content} className="gm-pn">
         <Content id={id} />
@@ -55,14 +59,10 @@ export function PageBody({ id, onBack, onShown, partyAction }: Props): ReactElem
   )
 }
 
-function Content({ id }: { id: MenuItemId }): ReactElement | null {
+function Content({ id }: { id: SmallPageId }): ReactElement | null {
   switch (id) {
     case 'playlists':
       return <Playlists />
-    case 'volume':
-      return <VolumePage />
-    case 'output':
-      return <Outputs />
     case 'trophies':
       return <TrophiesPage />
     case 'note':
@@ -117,26 +117,6 @@ function Row({ picture, title, sub, end, lit, first, onPress }: RowProps): React
   )
 }
 
-/** Une jauge avec son nom et sa valeur. */
-function Slide({ label, name, value, text, onChange }: { label: string; name?: string; value: number | null; text?: string; onChange: (value: number) => void }): ReactElement {
-  return (
-    <label className="gm-slide">
-      <span>{label}</span>
-      <Range value={value ?? 0} label={name ?? label} onChange={onChange} disabled={value === null} />
-      <b>{text ?? (value === null ? '' : formatPercent(value))}</b>
-    </label>
-  )
-}
-
-/** Le bouton d'une question (« Quitter le jeu », « Rester »). */
-function Word({ children, first, danger, onPress }: { children: ReactNode; first?: boolean; danger?: boolean; onPress: () => void }): ReactElement {
-  return (
-    <button type="button" className={`gm-word${first ? ' is-first' : ''}${danger ? ' is-danger' : ''}`} onClick={onPress}>
-      {children}
-    </button>
-  )
-}
-
 // ---------- Les pages ----------
 
 function Playlists(): ReactElement {
@@ -150,60 +130,6 @@ function Playlists(): ReactElement {
             <PlaylistCover playlist={one} />
             <span>{one.name}</span>
           </button>
-        )
-      })}
-    </div>
-  )
-}
-
-function VolumePage(): ReactElement {
-  const { sound } = useMenuData()
-  const { volume } = sound
-  return (
-    <>
-      <div className="gm-list">
-        <Slide
-          label={t('Tout le PC')}
-          value={volume ? (volume.muted ? 0 : volume.level) : null}
-          text={volume?.muted ? t('Coupé') : undefined}
-          onChange={sound.setLevel}
-        />
-        <Slide label={t('La musique')} value={sound.music} onChange={sound.setMusic} />
-        <Row
-          picture={<Icon name={volume?.muted ? 'volume' : 'muted'} />}
-          title={volume?.muted ? t('Remettre le son') : t('Couper le son')}
-          onPress={sound.toggleMute}
-        />
-      </div>
-      {sound.outputs.length > 1 && (
-        <>
-          <h3 className="gm-h3">{t('Sortie du son')}</h3>
-          <Outputs under />
-        </>
-      )}
-    </>
-  )
-}
-
-/** `under` : sous les jauges de la page « Volume » (le premier choix de la page reste alors la jauge). */
-function Outputs({ under = false }: { under?: boolean }): ReactElement {
-  const { sound } = useMenuData()
-  if (sound.outputs.length === 0) return <p className="gm-say">{t('Aucune sortie du son trouvée.')}</p>
-  return (
-    <div className="gm-list">
-      {sound.outputs.map((one) => {
-        const name = outputName(one)
-        return (
-          <Row
-            key={one.id}
-            first={one.isDefault && !under}
-            lit={one.isDefault}
-            picture={<Icon name={outputIcon(one)} />}
-            title={name.title}
-            sub={name.detail}
-            end={one.isDefault && <Icon name="check" />}
-            onPress={() => sound.pickOutput(one)}
-          />
         )
       })}
     </div>
@@ -317,7 +243,22 @@ function DownloadPage(): ReactElement {
 }
 
 function QuitPage(): ReactElement {
-  const { game } = useMenuData()
+  const { game, overHub } = useMenuData()
+  if (overHub) {
+    return (
+      <>
+        <p className="gm-say">{t('Gamer Room se ferme. Ce qui se télécharge continue dans Steam et les autres.')}</p>
+        <div className="gm-words">
+          <Word first onPress={() => void window.api.overlayAction('resume')}>
+            {t('Rester')}
+          </Word>
+          <Word danger onPress={() => void window.api.overlayAction('quit-app')}>
+            {t('Quitter Gamer Room')}
+          </Word>
+        </div>
+      </>
+    )
+  }
   return (
     <>
       <p className="gm-say">{t('Pense à sauvegarder dans {jeu} d’abord. Gamer Room ferme sa fenêtre, comme avec sa croix.', { jeu: game?.name ?? t('le jeu') })}</p>

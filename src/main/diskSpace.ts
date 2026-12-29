@@ -1,5 +1,5 @@
-// La place libre sur les disques où il y a des jeux : le menu sous le carrousel dessine le disque dur, avec chaque jeu à sa
-// vraie taille (renderer/src/floors/pcLine.tsx). On ne regarde que les disques où un jeu est installé (dossier noté dans
+// La place libre sur les disques où il y a des jeux, pour la ligne « Ce PC » du menu sous le hub
+// (renderer/src/floors/PcRow.tsx). On ne regarde que les disques où un jeu est installé (dossier noté dans
 // la bibliothèque), et sans bloquer l'appli : un disque qui dort met du temps à répondre.
 import { statfs } from 'node:fs/promises'
 import { parse } from 'node:path'

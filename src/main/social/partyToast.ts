@@ -12,7 +12,7 @@ const INVITE_MS = 35_000
 
 /** Montre un message par-dessus tout (il remplace celui d'avant). */
 export function showPartyToast(text: string, kind: PartyToastContent['kind']): void {
-  showToast({ text, kind }, kind === 'invite' ? INVITE_MS : INFO_MS, { onClick: () => void showOverlay('party') })
+  showToast({ text, kind }, kind === 'invite' ? INVITE_MS : INFO_MS, { onClick: () => void showOverlay({ id: 'friends', detail: { voice: true } }) })
 }
 
 /** Fait partir la notification. `onlyInvite` : seulement si c'est une invitation. */

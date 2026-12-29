@@ -1,9 +1,9 @@
-// Le fond de Gamer Room, tout derrière l'interface : un fond animé au choix (Paramètres → Apparence), la lampe à lave
+// Le fond de Gamer Room, tout derrière l'interface : un fond animé au choix (Paramètres › Allure), la lampe à lave
 // en 3D ou un autre (la liste : backgroundStyles.ts ; le moteur commun : LavaRenderer.ts). Dans ce fichier et les
 // voisins, « lave » veut dire « le fond animé », quel qu'il soit.
 // Il réagit doucement à ce que fait le joueur :
 //  - le jeu choisi → le fond prend TOUTES les couleurs de sa jaquette (`gameColors` : coverPalette.ts), sauf si le
-//    joueur a choisi un fond fixe (Paramètres → Apparence → « Couleurs ») ;
+//    joueur a choisi un fond fixe (Paramètres › Allure › « Couleur du fond ») ;
 //  - on va sur le Carnet ou le Magasin → le même fond, aux couleurs de « Nuit » (`night`), puis il reprend les siennes ;
 //  - on lance un jeu → la lave prend les couleurs de sa jaquette, s'illumine, accélère et grossit jusqu'à tout
 //    envahir, pendant le fondu au noir.

@@ -1,8 +1,8 @@
 # Les clips : garder les 30 dernières secondes d'une partie
 
 **Mots-clés :** clip, clips, 30 dernières secondes, enregistrer, filmer, capture d'écran, vidéo, bouton Partager,
-menu en jeu, publier, publication, Mes clips, brouillon, fil, WebM, MediaRecorder, fenêtre cachée, partition,
-display-capture, son du PC, loopback, gel, freeze, vignette, cover://clip, Range, durée Infinity
+menu en jeu, garder mes meilleurs moments, publier, publication, Mes clips, brouillon, fil, WebM, MediaRecorder, fenêtre
+cachée, partition, display-capture, son du PC, loopback, gel, freeze, vignette, cover://clip, Range, durée Infinity
 
 **Fichiers :**
 [clips.ts (shared)](../../src/shared/clips.ts) (types communs) ·
@@ -19,8 +19,10 @@ display-capture, son du PC, loopback, gel, freeze, vignette, cover://clip, Range
 [ClipPlayer.tsx](../../src/renderer/src/carnet/ClipPlayer.tsx) ·
 [Post.tsx](../../src/renderer/src/carnet/Post.tsx) (le clip dans le fil) ·
 [feed.ts](../../src/renderer/src/carnet/feed.ts) ·
-[gameDrawings.tsx](../../src/renderer/src/floors/gameDrawings.tsx) (les clips du jeu, dans le menu sous le carrousel) ·
-[GeneralSettings.tsx](../../src/renderer/src/components/GeneralSettings.tsx) (l'interrupteur) ·
+[gameLine.tsx](../../src/renderer/src/floors/gameLine.tsx) · [gameDrawings.tsx](../../src/renderer/src/floors/gameDrawings.tsx)
+(les clips du jeu, dans le menu sous le hub) ·
+[groups.tsx](../../src/renderer/src/panels/settings/groups.tsx) (l'interrupteur, dans les Paramètres) ·
+[GeneralSettings.tsx](../../src/renderer/src/components/GeneralSettings.tsx) (le même, dans les DA de test) ·
 [index.html](../../src/renderer/index.html) (la permission de lire `cover:` en vidéo) ·
 [testBridge.ts](../../src/main/testBridge.ts) (`POST /clips`)
 
@@ -39,22 +41,24 @@ bouton « Partager » d'une console).
    - « Ça filme… encore quelques secondes » : pas encore assez d'images (il en faut 3 secondes) ;
    - « 30 dernières secondes » : prêt.
 2. **Valider** enregistre le clip (30 secondes, ou moins si la partie vient de commencer). Le menu montre alors
-   l'image du clip et demande quoi en faire :
+   l'image du clip et demande quoi en faire (dans « Un seul trait », en plus court : « Publier », « Garder pour moi »,
+   « Effacer ») :
    - **Publier dans mon carnet** (choisi d'avance : un seul appui suffit) ;
    - **Garder sans publier** (aussi le bouton Retour) : il attend dans le carnet ;
    - **Effacer ce clip**.
 3. **Dans le [carnet](./carnet.md)**, écran **Fil** : nos clips pas encore publiés sont dans la colonne de droite
    (« un geste pour les publier »), et les clips publiés (les nôtres et ceux des amis) sont mêlés au fil, image en
    grand. Un clip ne part jamais en public : seulement chez les amis.
-   Dans le [menu sous le carrousel](./etages-du-hub.md), la ligne du jeu choisi montre aussi ses clips : le dernier joue dans
-   sa petite photo quand on est dessus (sans le son), et A mène au carnet.
+   Dans le [menu sous le hub](./etages-du-hub.md), la ligne du jeu choisi montre aussi ses clips : le dernier joue dans
+   sa petite photo quand on est dessus (sans le son). A entre dans son tiroir, puis A sur un clip mène au carnet.
 4. **Un clip en grand** : la vidéo joue toute seule, en boucle. À côté : de qui il est, de quel jeu, ses quelques
    mots. **Haut / bas passent au clip voisin**, comme on fait défiler des vidéos sur un téléphone.
    - notre clip pas publié : « Publier dans mon carnet », avec quelques mots si on veut (200 caractères au plus) ;
    - notre clip publié : combien d'amis l'ont aimé, changer les quelques mots, le retirer du carnet, l'effacer ;
    - le clip d'un ami : « J'aime », réagir (« GG »…), et mettre le jeu dans notre pile.
-5. **L'interrupteur** est aussi dans Paramètres → Général : « Clips des 30 dernières secondes ». Il est **éteint au
-   départ** : filmer demande un peu de travail à la carte graphique.
+5. **L'interrupteur** est aussi dans Paramètres → Jeux : **« Garder mes meilleurs moments »**, et dans les
+   [réglages à la volée](./parametres.md#a-la-volee-dans-le-volet) du menu sur le côté. (DA de test : Paramètres → Général →
+   « Clips des 30 dernières secondes ».) Il est **éteint au départ** : filmer demande un peu de travail à la carte graphique.
 
 ::: warning Ce que reçoivent les amis
 Les amis reçoivent **l'image** du clip et ses quelques mots, **pas la vidéo** : elle est bien trop lourde pour les
@@ -175,4 +179,4 @@ Un « J'aime » sur un clip est un « J'aime » comme les autres : sa clé est `
   la durée, couper le son du micro ou de la musique, un raccourci clavier pour enregistrer sans ouvrir le menu.
 - Pourquoi ces choix : [décision 0044](../decisions/0044-clips-des-30-dernieres-secondes.md).
 - [Carnet de jeux](./carnet.md) : le fil, les publications, les « J'aime ».
-- [Bouton Xbox / PS et menu en jeu](./bouton-xbox-ps-et-menu-en-jeu.md) : le menu où se trouve la ligne.
+- [Le menu en jeu, et le volet du hub](./menu-en-jeu.md) : le menu où se trouve la ligne.

@@ -1,10 +1,10 @@
-// L'« allure » du hub : quelle DA est choisie (Paramètres → Apparence → Style du hub) et quel fond pour cette DA.
+// L'« allure » du hub : quelle DA est choisie (Paramètres › Allure › « Les trois autres styles ») et quel fond pour cette DA.
 //  - Elle est posée en classes sur <html> : « da-pop », « bg-light »… Tous les styles d'une DA sont écrits sous sa
 //    classe (cinema/cinema.css, pop/pop.css, theme/da-windows.css, theme/da-surfaces.css, theme/da-curtain.css,
 //    theme/da-classic.css pour la DA principale).
-//  - La DA principale a aussi deux « versions au choix » (Paramètres → Apparence) : la forme des fenêtres et l'animation
-//    de lancement (film/). Elles sont posées pareil, en classes « dav-… » (« dav-win-side », « dav-la-line »…). (Le menu
-//    en jeu a aussi deux versions, mais ce sont deux menus différents, pas deux habillages : gamemenu/GameMenu.tsx.)
+//  - La DA principale a aussi une « version au choix » : l'animation de lancement (film/), posée pareil, en classe « dav-… »
+//    (« dav-la-line »…). (Le menu en jeu a deux versions, mais ce sont deux menus différents, pas deux habillages :
+//    gamemenu/GameMenu.tsx.)
 //  - Elle est retenue dans le localStorage, comme les couleurs (theme.ts) : au démarrage elle est appliquée tout de
 //    suite, sans attendre settings.json.
 //  - Le RIDEAU (CurtainApp.tsx) est une autre fenêtre de la même appli, qui ne se recharge jamais : il est prévenu
@@ -24,13 +24,11 @@ export interface Look {
   style: Settings['homeStyle']
   /** Le fond choisi pour cette DA (ex. 'light' pour Pop ; pour la DA d'origine, son fond animé : 'lava', 'waves'…). */
   background: string
-  /** DA principale : la forme des fenêtres ('side' = volet à droite, 'full' = plein écran). Absent pour les autres. */
-  windowForm?: Settings['classicWindowForm']
   /** DA principale : l'animation de lancement (film/). Absent pour les autres : elles ont celle d'origine. */
   launchAnimation?: LaunchAnimation
 }
 
-const DEFAULT_LOOK: Look = { style: 'classic', background: DEFAULT_CLASSIC_BACKGROUND, windowForm: 'side', launchAnimation: DEFAULT_LAUNCH_ANIMATION }
+const DEFAULT_LOOK: Look = { style: 'classic', background: DEFAULT_CLASSIC_BACKGROUND, launchAnimation: DEFAULT_LAUNCH_ANIMATION }
 
 /** L'allure que donnent ces réglages. */
 export function lookOf(
@@ -38,7 +36,6 @@ export function lookOf(
     Settings,
     | 'homeStyle'
     | 'classicBackground'
-    | 'classicWindowForm'
     | 'launchAnimation'
     | 'consoleBackground'
     | 'cinemaBackground'
@@ -56,7 +53,6 @@ export function lookOf(
       return {
         style: 'classic',
         background: settings.classicBackground,
-        windowForm: settings.classicWindowForm ?? 'side',
         launchAnimation: settings.launchAnimation ?? DEFAULT_LAUNCH_ANIMATION
       }
   }
@@ -68,7 +64,6 @@ function readStored(): Look {
     if (stored && typeof stored.style === 'string') {
       const look: Look = { style: stored.style, background: String(stored.background ?? '') }
       if (stored.style === 'classic') {
-        look.windowForm = stored.windowForm === 'full' ? 'full' : 'side'
         look.launchAnimation = isOneOf(LAUNCH_ANIMATIONS, stored.launchAnimation) ? stored.launchAnimation : DEFAULT_LAUNCH_ANIMATION
       }
       return look
@@ -98,7 +93,6 @@ function writeClasses(look: Look): void {
   }
   root.classList.add(`da-${look.style}`)
   if (look.background) root.classList.add(`bg-${look.background}`)
-  if (look.windowForm) root.classList.add(`dav-win-${look.windowForm}`)
   if (look.launchAnimation) root.classList.add(`dav-la-${look.launchAnimation}`)
 }
 
@@ -106,7 +100,6 @@ function setCurrent(look: Look): void {
   if (
     look.style === current.style &&
     look.background === current.background &&
-    look.windowForm === current.windowForm &&
     look.launchAnimation === current.launchAnimation
   ) {
     return

@@ -3,9 +3,14 @@
 //
 // Et partager une écoute (ce que dit Windows de la musique) entre ces deux fenêtres : elle tourne tant que l'une des
 // deux en a besoin. Avant, le menu qui se fermait l'arrêtait aussi pour le hub.
+//
+// Et dire qu'un réglage vient de changer : ce qu'une fenêtre (ou le processus principal) change, toutes le montrent.
 
-import type { WebContents } from 'electron'
+import { BrowserWindow, type WebContents } from 'electron'
+import { IPC } from '@shared/ipc'
+import type { Settings } from '@shared/types'
 import { sendToHub } from './hub'
+import { saveSettings } from './settings'
 
 type Send = (channel: string, payload: unknown) => void
 
@@ -19,6 +24,20 @@ export function setMenuSender(send: Send): void {
 export function sendToHubAndMenu(channel: string, payload: unknown): void {
   sendToHub(channel, payload)
   sendToMenu?.(channel, payload)
+}
+
+/** Un réglage vient de changer. `except` : la fenêtre qui l'a changé, elle le sait déjà. */
+export function tellSettings(saved: Settings, except?: WebContents): void {
+  for (const win of BrowserWindow.getAllWindows()) {
+    if (!win.isDestroyed() && win.webContents !== except) win.webContents.send(IPC.settingsChanged, saved)
+  }
+}
+
+/** Un réglage changé hors des Paramètres (les clips allumés dans le menu en jeu, la langue près de l'horloge, un dossier choisi…). */
+export function saveAndTell(patch: Partial<Settings>): Settings {
+  const saved = saveSettings(patch)
+  tellSettings(saved)
+  return saved
 }
 
 /**

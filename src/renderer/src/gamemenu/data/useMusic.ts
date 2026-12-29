@@ -1,14 +1,34 @@
 // Menu en jeu : la MUSIQUE. Ce qui joue (Apple Music ou Spotify s'ils sont reliés, sinon ce que Windows en dit), ses
-// boutons, et les playlists. Mêmes sources que le Lecteur du hub (components/MediaPanel.tsx, MusicNow.tsx).
-import { useEffect, useRef, useState } from 'react'
+// boutons, et les playlists. Mêmes sources que le lecteur des DA de test (components/MediaPanel.tsx).
+import { useEffect, useRef, useSyncExternalStore } from 'react'
 import type { MusicPlayResult, MusicPlaylist, MusicRepeat, MusicSearchItem, MusicTrack, NowPlaying } from '@shared/types'
 import { t } from '@shared/i18n'
 import { currentTrack, type Track } from '../../components/MusicNow'
 import { useAppleWeb } from '../../components/useAppleWeb'
 import { useSpotify, type MusicView } from '../../components/useSpotify'
+import { isRadio, isRadioItself, radioTrack, useRadio, type Radio } from './useRadio'
 
-/** Windows met une seconde à répondre à la première ouverture : ensuite, on repart de ce qu'on savait. */
-let lastNowPlaying: NowPlaying | null = null
+/** Une valeur commune à tous ceux qui montrent la musique dans cette fenêtre (le bandeau du hub, le menu dessous, une page). */
+function shared<T>(first: T): { use: () => T; set: (next: T | ((old: T) => T)) => void } {
+  let value = first
+  const listeners = new Set<() => void>()
+  const subscribe = (listener: () => void): (() => void) => {
+    listeners.add(listener)
+    return () => void listeners.delete(listener)
+  }
+  return {
+    use: () => useSyncExternalStore(subscribe, () => value),
+    set: (next) => {
+      value = typeof next === 'function' ? (next as (old: T) => T)(value) : next
+      for (const listener of [...listeners]) listener()
+    }
+  }
+}
+
+/** Ce que Windows en dit (il met une seconde à répondre la première fois : ensuite, on repart de ce qu'on savait). */
+const windowsMusic = shared<NowPlaying | null>(null)
+/** Combien l'écoutent dans cette fenêtre : le dernier parti l'arrête. */
+let listening = 0
 
 type Button = 'playPause' | 'next' | 'previous' | 'shuffle' | 'repeat'
 
@@ -17,10 +37,14 @@ export interface MenuMusic {
   track: Track | null
   /** Un service est relié (Apple Music, Spotify) : ses playlists sont là, et ses boutons marchent à coup sûr. */
   connected: boolean
+  /** On sait si un service est relié (faux : on vient de le demander). */
+  known: boolean
   /** C'est Apple Music : playlists proposées, tous les morceaux, « Ensuite », répéter, recherche (lecteur, player/). */
   apple: boolean
   service: MusicView
   playlists: MusicPlaylist[]
+  /** Les radios : sans compte, dans le même lecteur (useRadio.ts). */
+  radio: Radio
   press: (button: Button) => void
   play: (playlist: MusicPlaylist) => void
   /** Joue une playlist à partir d'un de ses morceaux. `mix` : mélangé, dans l'ordre, ou (null) comme c'était réglé. */
@@ -54,6 +78,8 @@ interface Guess {
   /** Jusqu'à quand on y croit, si le service ne confirme pas (null : il n'a pas encore répondu à la demande). */
   until: number | null
 }
+/** (demandé dans le bandeau ou dans une page : les deux le montrent) */
+const asked = shared<Guess | null>(null)
 /** Le service a dit oui : il lui reste ce temps-là pour le montrer. Ensuite, c'est lui qui a raison. */
 const CONFIRM_MS = 2_500
 /** Il répond à une seconde ou deux près : au-delà, sa réponse date d'avant la demande. */
@@ -100,22 +126,26 @@ function confirmed({ change, ms, at }: Guess, service: MusicView): boolean {
   return Math.abs(now.progressMs - expected) < NEAR_MS
 }
 
-export function useMusic(say: (text: string) => void): MenuMusic {
-  const spotify = useSpotify()
-  const apple = useAppleWeb()
+/** `live` : on regarde ce qui joue (faux : le hub est caché derrière une partie, on garde ce qu'on savait). */
+export function useMusic(say: (text: string) => void, live = true): MenuMusic {
+  const spotify = useSpotify(live)
+  const apple = useAppleWeb(live)
   const service: MusicView = apple.connected && (!spotify.connected || apple.playback?.playing) ? apple : spotify
   const isApple = service.service === 'applemusic' && service.connected
-  const [nowPlaying, setNowPlaying] = useState(lastNowPlaying)
+  const nowPlaying = windowsMusic.use()
   useEffect(() => {
-    const stop = window.api.onNowPlaying((state) => setNowPlaying((lastNowPlaying = state)))
+    if (!live) return
+    const stop = window.api.onNowPlaying(windowsMusic.set)
+    listening++
     void window.api.watchNowPlaying(true)
     return () => {
       stop()
-      void window.api.watchNowPlaying(false)
+      if (--listening === 0) void window.api.watchNowPlaying(false)
     }
-  }, [])
+  }, [live])
 
-  const [guess, setGuess] = useState<Guess | null>(null)
+  const guess = asked.use()
+  const setGuess = asked.set
   useEffect(() => {
     if (!guess) return
     if (confirmed(guess, service)) return setGuess(null)
@@ -124,8 +154,17 @@ export function useMusic(say: (text: string) => void): MenuMusic {
     return () => clearTimeout(timer)
   }, [guess, service.playbackAt, service.playback])
 
-  const known = currentTrack(service, nowPlaying, () => null)
-  const track = guess ? { ...(known?.controlled ? known : NOTHING), ...guess.change } : known
+  const radio = useRadio()
+  const known = currentTrack(service, isRadioItself(nowPlaying, radio) ? null : nowPlaying, () => null)
+  // (autre chose joue, lancé d'ailleurs : elle n'est plus « ce qui joue », même une fois cette chose en pause)
+  const replaced = !radio.state.station && !!radio.last && !!known?.playing
+  useEffect(() => {
+    if (replaced) radio.leave()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [replaced])
+  // (arrêtée, elle reste « ce qui joue » : on la relance d'ici, tant qu'on n'a rien mis d'autre)
+  const station = radio.state.station ?? (known?.playing || guess ? null : radio.last)
+  const track = station ? radioTrack(station, radio) : guess ? { ...(known?.controlled ? known : NOTHING), ...guess.change } : known
 
   /** Où on en est, compté depuis la dernière réponse du service (il répond toutes les 1 ou 2 s, la barre avance entre deux). */
   const place = useRef<() => number | null>(() => null)
@@ -151,9 +190,10 @@ export function useMusic(say: (text: string) => void): MenuMusic {
   }
 
   const press = (button: Button): void => {
+    if (station) return button === 'shuffle' || button === 'repeat' ? undefined : radio.press(button)
     if (!track?.controlled) {
       if (button === 'shuffle' || button === 'repeat') return
-      if (button === 'playPause' && nowPlaying) setNowPlaying((lastNowPlaying = { ...nowPlaying, playing: !nowPlaying.playing }))
+      if (button === 'playPause' && nowPlaying) windowsMusic.set({ ...nowPlaying, playing: !nowPlaying.playing })
       return void window.api.mediaKey(button)
     }
     if (button === 'repeat' && !isApple) return
@@ -176,6 +216,11 @@ export function useMusic(say: (text: string) => void): MenuMusic {
   }
 
   const play = (playlist: MusicPlaylist): void => {
+    if (isRadio(playlist.uri)) {
+      setGuess(null)
+      return radio.play(playlist.uri)
+    }
+    radio.leave()
     if (service.service === 'applemusic') {
       void window.api.appleWebPlay(playlist.uri).then((result) => !result.ok && say(result.message))
       return
@@ -189,12 +234,15 @@ export function useMusic(say: (text: string) => void): MenuMusic {
   return {
     track,
     connected: service.connected,
+    known: spotify.known && apple.known,
     apple: isApple,
     service,
     playlists: Array.isArray(service.playlists) ? service.playlists : [],
+    radio,
     press,
     play,
     playFrom: (uri, tracks, from, mix) => {
+      radio.leave()
       const start = tracks[from]
       const request = window.api.appleWebPlayFrom(uri, from, mix)
       // (ses morceaux ne sont pas encore lus : on ne sait pas lequel montrer d'avance)
@@ -204,6 +252,7 @@ export function useMusic(say: (text: string) => void): MenuMusic {
       ask(change, 0, request)
     },
     playFound: (item, after) => {
+      radio.leave()
       const songs = item.kind === 'song' ? after.filter((one) => one.kind === 'song') : []
       const request = window.api.appleWebPlayItem(item.kind, item.id, songs.map((one) => one.id))
       // (un album ou une playlist : on ne connaît pas encore son premier morceau)
@@ -217,7 +266,7 @@ export function useMusic(say: (text: string) => void): MenuMusic {
       ask({ ...asChange(to), playing: true, next: track.next.slice(steps) }, 0, window.api.appleWebHop(steps))
     },
     seek: (part) => {
-      if (!track?.controlled || !track.durationMs || !isApple) return
+      if (station || !track?.controlled || !track.durationMs || !isApple) return
       const ms = Math.round(Math.max(0, Math.min(1, part)) * track.durationMs)
       ask({}, ms, window.api.appleWebSeek(ms))
     },

@@ -24,9 +24,9 @@ changer ce que fait chaque bouton **dans Gamer Room**.
 
 ## Ce que voit le joueur
 
-- **Où la trouver** : ligne « Mes manettes » de la case Paramètres du bandeau (DA d'origine : stick vers le haut,
-  voir [Le menu sous le carrousel et le bandeau](./etages-du-hub.md)) ou tuile de l'accueil (Nouvelle DA, Cinéma, Pop), ou le
-  bouton en haut de Paramètres › Manette. Aussi : la manette dessinée sur la ligne « Ce PC » du menu sous le carrousel.
+- **Où la trouver** : [Paramètres](./parametres.md) → Manette → « Voir et changer les touches ». Aussi : le nombre de manettes, sur
+  la ligne « Ce PC » du [menu sous le hub](./etages-du-hub.md) (si on l'a ajoutée). Dans les
+  [trois DA de test](./da-cinema-et-pop.md) : une tuile de l'accueil, et le bouton en haut de Paramètres → Manette.
 - **Le dessin** : celui de la famille de la manette. Une manette d'une autre marque qui a les boutons d'une
   manette Xbox (ex. GameSir G7 Pro) est dessinée façon Xbox, avec son vrai nom écrit dessous et son type de
   connexion (USB ou Bluetooth).
@@ -34,8 +34,9 @@ changer ce que fait chaque bouton **dans Gamer Room**.
   et la ligne du bouton s'allume dans la liste.
 - **Plusieurs manettes** : un onglet par manette (LB / RB pour passer de l'une à l'autre).
 - **Changer une touche** : dans la liste, chaque bouton a une liste déroulante (gauche / droite à la manette) :
-  Valider, Retour, Menu (le menu sous le carrousel), Rechercher, Fiche du jeu, Page de gauche (Carnet), Page de droite (Magasin),
-  Vue d'ensemble (le mur de jaquettes, qui n'a plus de bouton d'origine)… ou Rien. Le bouton choisi est mis en avant sur le dessin.
+  Valider, Retour / fermer, Le menu à gauche de l'écran (le [volet](./menu-en-jeu.md)), Rechercher un jeu, Fiche du jeu, Page de
+  gauche (Carnet), Page de droite (Magasin), Vue d'ensemble (le mur de jaquettes, qui n'a plus de bouton d'origine)… ou Rien. Le
+  bouton choisi est mis en avant sur le dessin.
   Un petit point devant son nom = il ne fait plus son rôle d'origine. « Remettre les touches d'origine » annule tout.
 - **Les légendes suivent** : si « Valider » est passé sur un autre bouton, les légendes en bas de l'écran
   dessinent CE bouton.
@@ -82,9 +83,9 @@ flowchart LR
 - **Plusieurs manettes XInput** : XInput ne dit pas quel appareil est derrière chaque emplacement. Avec une seule
   manette façon Xbox, le nom est forcément le bon ; avec plusieurs, l'ordre des noms peut être faux.
 - **Les logos** : les boutons centraux portent les vrais logos (Xbox, PS, la maison du Home de Nintendo), avec leurs
-  tracés exacts (repris des fichiers vectoriels de Wikimedia Commons ; la maison est dessinée à la main). C'est la SEULE exception à la règle « pas de logo » des DA
-  ([fiche 0024](../decisions/0024-da-inspirees-des-consoles.md)) : ils servent à reconnaître la manette, pas à
-  décorer l'appli.
+  tracés exacts (repris des fichiers vectoriels de Wikimedia Commons ; la maison est dessinée à la main). C'est la SEULE
+  exception à la règle « pas de logo » des DA ([fiche 0024](../decisions/0024-da-inspirees-des-consoles.md)) : ils servent à
+  reconnaître la manette, pas à décorer l'appli.
 
 ## Les dessins
 
@@ -101,9 +102,9 @@ de son fichier dans `controllers/art/`) :
 4. La place de chaque bouton est lue sur une grille posée sur la photo.
 
 Le style « illustration » (contour épais à l'encre autour de la manette et de chaque pièce, couleurs franches)
-vient d'une image montrée par Isaac ; l'encre est `--ca-ink` (`controllerArt.css`). Sur le fond sombre des
-fenêtres, la manette est posée, immobile (choix d'Isaac), sur une « scène » éclairée (`.cm-stage`), sinon son contour noir ne
-se voit pas. Contour volontairement fin : trop épais, il déformait les manettes.
+vient d'une image montrée par Isaac ; l'encre est `--ca-ink` (`controllerArt.css`). Derrière la manette, immobile (choix
+d'Isaac), une lumière douce (`.cm-spot` ; dans les DA de test, tout un cadre éclairé, `.cm-stage`) : sur un fond sombre, son
+contour noir ne se verrait pas. Contour volontairement fin : trop épais, il déformait les manettes.
 
 ## Pour aller plus loin
 

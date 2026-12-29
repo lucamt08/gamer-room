@@ -16,7 +16,8 @@ import { CLIP_SECONDS, type Clip, type ClipEvent, type ClipSaved, type ClipStatu
 import { carnetKey } from '@shared/carnet'
 import * as wm from '../windowManager'
 import { getPlayingGame } from '../gameLauncher'
-import { getSettings, saveSettings } from '../settings'
+import { getSettings } from '../settings'
+import { saveAndTell } from '../toWindows'
 import { initClipWindow, screenSourceId, sendClipCommand } from './clipWindow'
 import { addClip, clipView } from './clipStore'
 
@@ -116,7 +117,7 @@ export function clipStatus(): ClipStatus {
 
 /** Allume ou coupe les clips (menu en jeu, Paramètres). Allumés pendant une partie : le film commence tout de suite. */
 export function setClipsEnabled(on: boolean): ClipStatus {
-  if (getSettings().clips !== on) saveSettings({ clips: on })
+  if (getSettings().clips !== on) saveAndTell({ clips: on })
   watch()
   return clipStatus()
 }

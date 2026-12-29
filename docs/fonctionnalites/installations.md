@@ -52,6 +52,8 @@ steam://install, appmanifest, queue.json, product.db, Riot, Battle.net, Epic, ta
 [useUpdateCard.ts](../../src/renderer/src/downloads/useUpdateCard.ts) ·
 [useDownloads.ts](../../src/renderer/src/downloads/useDownloads.ts) ·
 [downloadTexts.ts](../../src/renderer/src/downloads/downloadTexts.ts) ·
+[downloadsBand.ts](../../src/renderer/src/downloads/downloadsBand.ts) (le pourcentage, dans le bandeau) ·
+[DownloadsPage.tsx](../../src/renderer/src/fullpage/DownloadsPage.tsx) (la page « Téléchargements ») ·
 [HubNotices.tsx](../../src/renderer/src/downloads/HubNotices.tsx) ·
 [InstalledToast.tsx](../../src/renderer/src/downloads/InstalledToast.tsx) ·
 [installedToast.css](../../src/renderer/src/downloads/installedToast.css) ·
@@ -89,12 +91,11 @@ comme à la souris.
 | Le bouton du jeu | « Ouverture de Steam… », « Préparation… », « En attente », « En pause à 42 % », « Installation 42 % », « Finalisation… » |
 | Sous le jeu | « 33,6 Go sur 78,2 Go » et « Encore 12 min » |
 | La boîte sur l'étagère | Ses couleurs **montent** avec le téléchargement, avec le pourcentage ([L'étagère](./etagere-3d.md)) |
-| Le bandeau du haut | Une case « Téléchargements », là seulement quand un jeu arrive ([Étages du hub](./etages-du-hub.md)) |
-| Le menu sous le carrousel | La ligne « Ce PC » ([Étages du hub](./etages-du-hub.md)) |
-| Le [menu en jeu](./menu-en-jeu.md) | « Téléchargements », à ajouter avec « Personnaliser » |
+| Le [bandeau](./etages-du-hub.md) du haut | « 42 % », avec une flèche dans un anneau qui se remplit ; là seulement quand un jeu arrive. Un clic ouvre la page **« Téléchargements »** : chaque jeu, sa jauge, le temps qui reste |
+| Le [volet](./menu-en-jeu.md), à gauche | « Téléchargements ». Dans le hub, là tout seul dès qu'un jeu arrive ; en jeu, à ajouter avec « Personnaliser » |
 
-Un clic sur « Installation 42 % » : pour un jeu **Steam**, une petite carte de Gamer Room, avec « Mettre en pause » (ou
-« Reprendre »). Pour les autres magasins, leur fenêtre s'ouvre dans le [panneau](./panneau-des-fenetres.md) : Gamer Room ne sait
+Un clic sur « Installation 42 % », ou sur un jeu de la page « Téléchargements » : pour un jeu **Steam**, une petite carte de
+Gamer Room, avec « Mettre en pause » (ou « Reprendre »). Pour les autres magasins, leur fenêtre s'ouvre dans le [panneau](./panneau-des-fenetres.md) : Gamer Room ne sait
 pas les commander.
 
 **À la fin.** Une petite notification, « Installé, prêt à jouer », glisse en haut à droite. Dans le hub, ou par-dessus le
@@ -278,8 +279,8 @@ Steam garde souvent une dizaine de jeux « à mettre à jour, 0 % » pour plus t
 rempliraient le hub de jauges vides. Chaque téléchargement porte donc deux indications
 ([types](../../src/shared/downloads.ts)) :
 
-- `quiet` : elle attend, et le joueur n'a rien demandé. Elle est dite **sous son jeu** (et dans « Mises à jour » de la ligne
-  « Ce PC »), jamais dans les listes de téléchargements ni dans le bandeau ;
+- `quiet` : elle attend, et le joueur n'a rien demandé. Elle est dite **sous son jeu**, jamais dans les listes de
+  téléchargements ni dans le bandeau ;
 - `playable` : on peut jouer tout de suite, tel quel. Vrai pour un jeu Steam que Gamer Room lance **directement** par son
   `.exe` ; pour les autres, c'est Steam qui le lance, et il fait toujours la mise à jour d'abord.
 

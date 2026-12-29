@@ -19,9 +19,10 @@ plutôt le chiffre de Steam.
 ## Ce que voit le joueur
 
 - Sur la boîte et dans les détails : « 12 h de jeu · Joué hier ».
-- Avec l'option **« Compter le temps de jeu même quand le jeu n'est pas lancé depuis Gamer Room »** (activée par défaut) :
+- Avec le réglage **« Compter aussi sans Gamer Room »** (Paramètres → Jeux ; allumé au départ) :
   - Gamer Room **démarre avec Windows**, sans ouvrir de fenêtre ;
-  - une **icône près de l'horloge** : clic = ouvrir le hub, clic droit → « Language » (changer de [langue](./langues.md)) et « Quitter Gamer Room » ;
+  - une **icône près de l'horloge** : clic = ouvrir le hub, clic droit → « Language » (changer de [langue](./langues.md)) et
+    « Quitter Gamer Room » ;
   - la **croix** du hub ferme la fenêtre, mais Gamer Room continue de compter.
 
 ## Comment ça marche
@@ -68,7 +69,9 @@ On **n'additionne jamais** les deux : sinon les parties seraient comptées deux 
 - **Steam note « dernière partie : maintenant » en INSTALLANT un jeu** : à peine installé, il disait « Joué aujourd'hui ».
   Gamer Room regarde donc aussi le fichier du jeu (`appmanifest`), qui ne se trompe pas, et si le temps de jeu a bougé
   (`isRealPlay`, [playtimeTracker.ts](../../src/main/playtimeTracker.ts)).
-- On peut régler un **temps de départ** dans « Modifier » (pour reprendre un compteur d'ailleurs).
+- On peut régler un **temps de départ**, en heures, pour reprendre un compteur d'ailleurs :
+  [Réglages du jeu](./gerer-la-bibliotheque.md) → Pour les curieux → « Temps de jeu déjà joué ». (Pas pour un jeu dont le temps
+  vient de Steam.)
 
 ## Pour aller plus loin
 

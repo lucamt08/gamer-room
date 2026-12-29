@@ -1,11 +1,11 @@
-// Fenêtre « Gérer la bibliothèque » : supprimer plusieurs jeux d'un coup.
+// Fenêtre « Retirer des jeux » : en retirer plusieurs d'un coup.
 //
 //  - Groupes « intelligents » en haut (Non installés, Sans jaquette, Doublons, par origine…) :
 //    un clic coche tous les jeux du groupe, un 2e clic les décoche (voir shared/libraryGroups.ts) ;
 //  - liste de TOUS les jeux (doublons cachés compris) avec cases à cocher et recherche par nom ;
 //    Maj + clic sur une case coche (ou décoche) toute la plage depuis la case précédente ;
 //  - « Choisir sur l'étagère » : mode sélection directement sur l'étagère 3D (voir App.tsx) ;
-//  - « Supprimer » demande une confirmation avant de supprimer.
+//  - « Retirer » demande une confirmation avant de le faire.
 // Les jeux sont seulement retirés de Gamer Room : ils ne sont PAS désinstallés du PC.
 import { forwardRef, useMemo, useRef, useState, type MouseEvent } from 'react'
 import type { Game } from '@shared/types'
@@ -108,7 +108,7 @@ const LibraryManager = forwardRef<HTMLDivElement, Props>(function LibraryManager
   const count = checked.size
 
   return (
-    <Modal title={t('Gérer la bibliothèque')} onClose={onClose} ref={ref}>
+    <Modal title={t('Retirer des jeux')} onClose={onClose} ref={ref}>
       {/* Regroupements : un clic coche tout le groupe, un 2e clic le décoche */}
       <h3 className="form-section">{t('Cocher un groupe')}</h3>
       <div className="lib-groups">
@@ -184,7 +184,7 @@ const LibraryManager = forwardRef<HTMLDivElement, Props>(function LibraryManager
             {tn(count, 'Retirer {n} jeu de Gamer Room ?', 'Retirer {n} jeux de Gamer Room ?')}
           </strong>
           <p className="hint">
-            {rich('Les jeux ne sont <b>pas désinstallés</b> du PC. Leur temps de jeu compté par Gamer Room, leur jaquette et leurs réglages seront perdus. Tu pourras les réajouter avec « + Jeux de ce PC ».', {
+            {rich('Les jeux ne sont <b>pas désinstallés</b> du PC. Leur temps de jeu compté par Gamer Room, leur jaquette et leurs réglages seront perdus. Tu pourras les remettre avec « Ajouter un jeu ».', {
               b: (children) => <strong>{children}</strong>
             })}
           </p>
@@ -217,7 +217,7 @@ const LibraryManager = forwardRef<HTMLDivElement, Props>(function LibraryManager
               {t('Fermer')}
             </button>
             <button className="btn btn-danger" onClick={() => setConfirming(true)} disabled={count === 0}>
-              {t('Supprimer ({count})', { count })}
+              {t('Retirer ({count})', { count })}
             </button>
           </>
         )}

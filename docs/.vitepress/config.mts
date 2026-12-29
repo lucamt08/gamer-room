@@ -99,7 +99,8 @@ export default withMermaid(
             { text: 'Bibliothèques (onglets)', link: '/fonctionnalites/bibliotheques' },
             { text: 'Mur de jaquettes', link: '/fonctionnalites/mur-de-jaquettes' },
             { text: 'Navigation : clavier, souris, manette', link: '/fonctionnalites/navigation' },
-            { text: 'Le menu sous le carrousel et le bandeau', link: '/fonctionnalites/etages-du-hub' },
+            { text: 'Le menu sous le hub et le bandeau', link: '/fonctionnalites/etages-du-hub' },
+            { text: 'Les pages en plein écran (Musique, Amis…)', link: '/fonctionnalites/pages-en-plein-ecran' },
             { text: 'Les pages du hub (Carnet, Jeux, Magasin)', link: '/fonctionnalites/pages-du-hub' },
             { text: 'Recherche et clavier virtuel', link: '/fonctionnalites/recherche-et-clavier-virtuel' },
             { text: "L'avant-lancement (A, puis A)", link: '/fonctionnalites/avant-lancement' },
@@ -129,8 +130,8 @@ export default withMermaid(
             { text: 'Sauvegardes', link: '/fonctionnalites/sauvegardes' },
             { text: 'Clips (30 dernières secondes)', link: '/fonctionnalites/clips' },
             { text: 'Bouton Xbox / PS et menu en jeu', link: '/fonctionnalites/bouton-xbox-ps-et-menu-en-jeu' },
-            { text: 'Menu en jeu : volet ou trait', link: '/fonctionnalites/menu-en-jeu' },
-            { text: 'Lecteur de musique en jeu', link: '/fonctionnalites/lecteur-en-jeu' },
+            { text: 'Le menu en jeu, et le volet du hub', link: '/fonctionnalites/menu-en-jeu' },
+            { text: 'Le lecteur de musique', link: '/fonctionnalites/lecteur-en-jeu' },
             { text: 'Son : volume et sortie', link: '/fonctionnalites/sortie-du-son' },
             { text: 'Flawless Widescreen', link: '/fonctionnalites/flawless-widescreen' }
           ]
@@ -225,6 +226,7 @@ export default withMermaid(
             { text: '0072 · Le jeu déjà vu par Windows', link: '/decisions/0072-vrai-jeu-deja-vu-par-windows' },
             { text: '0073 · Jeu figé dès l\'appui', link: '/decisions/0073-jeu-fige-des-l-appui' },
             { text: '0074 · Les places du carrousel', link: '/decisions/0074-places-du-carrousel' },
+            { text: '0075 · Un volet et des pages', link: '/decisions/0075-un-volet-et-des-pages' },
             { text: 'Modèle de fiche', link: '/decisions/modele' }
           ]
         },

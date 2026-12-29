@@ -1,10 +1,12 @@
-// Radios en ligne (fenêtre « Musique et vocal » → Radios) : gratuites, sans compte, sans rien installer.
+// Radios en ligne (page « Toutes les radios » ; DA de test : fenêtre « Musique et vocal ») : gratuites, sans compte,
+// sans rien installer.
 // En haut, des choix rapides (les plus écoutées du pays, des genres, les favoris) et une recherche par nom ;
 // dessous, la liste. Un clic (ou A) joue la radio ; ★ l'ajoute aux favoris (gardés dans l'interface,
 // localStorage). La radio continue quand on ferme la fenêtre (elle est jouée par main/radio.ts).
 import { useEffect, useState } from 'react'
 import type { RadioState, RadioStation } from '@shared/types'
 import { later, t } from '@shared/i18n'
+import Picture from '../floors/Picture'
 import { rich } from '../i18n/rich'
 
 /** Les choix rapides : 'top' = les plus écoutées du pays du joueur (main/radio.ts), 'tag' = un genre de l'annuaire. */
@@ -23,7 +25,7 @@ const CHOICES: { label: string; kind: 'top' | 'tag' | 'favorites'; text: string 
 
 const FAVORITES_KEY = 'radioFavorites'
 
-function readFavorites(): RadioStation[] {
+export function readFavorites(): RadioStation[] {
   try {
     const parsed = JSON.parse(localStorage.getItem(FAVORITES_KEY) ?? '[]') as unknown
     return Array.isArray(parsed) ? (parsed as RadioStation[]) : []
@@ -124,7 +126,7 @@ export default function RadioBrowser() {
             <div key={station.id} className={`radio-row${playing ? ' radio-row-on' : ''}`}>
               <button className="btn radio-station" onClick={() => void window.api.playRadio(station)}>
                 <span className="radio-logo" aria-hidden="true">
-                  {station.logo ? <img src={station.logo} alt="" loading="lazy" /> : '📻'}
+                  <Picture src={station.logo} className="" lazy instead="📻" />
                 </span>
                 <span className="radio-name">{station.name}</span>
                 <span className="radio-tags">{[...station.tags, station.country].filter(Boolean).join(' · ')}</span>

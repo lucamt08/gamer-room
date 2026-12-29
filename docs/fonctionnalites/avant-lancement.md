@@ -37,8 +37,8 @@ lancé par erreur.
     **dernière partie**, la **taille** (« 33,6 Go sur 78,2 Go » pendant un téléchargement, avec le **temps restant**), puis
     trois boutons en texte seul, avec un trait sous celui qui est choisi : **Jouer** (ou « Installer »,
     « Installation 42 % »), **Infos**, **Retour**.
-- C'est l'**inverse des étages du hub** : eux arrivent par le bas (on descend), l'avant-lancement arrive par le haut
-  (on monte vers le jeu).
+- C'est l'**inverse du [menu sous le hub](./etages-du-hub.md)** : lui arrive par le bas (on descend), l'avant-lancement arrive
+  par le haut (on monte vers le jeu).
 
 | Pour… | Clavier / souris | Manette |
 | --- | --- | --- |
@@ -71,7 +71,7 @@ jeu en cours**, à chaque fois ([décision 0045](../decisions/0045-avant-lanceme
 
 ### Avec une autre animation de lancement
 
-Paramètres → Apparence → « Animation de lancement » : avec **Le trait**, **Lever de rideau** ou **Le titre**,
+Paramètres → Allure → « Quand un jeu se lance » : avec **Le trait**, **Lever de rideau** ou **Le titre**,
 l'avant-lancement garde les mêmes boutons et les mêmes touches, mais pas la même allure. Ce sont le logo du jeu, « Jouer »,
 son trait et la ligne d'infos **du hub** qui voyagent jusqu'à côté de la boîte, sans jamais la croiser
 ([qui passe d'abord](./animations-de-lancement.md#qui-passe-d-abord)) ; seuls « Prêt à jouer », « Infos » et « Retour »
@@ -132,7 +132,7 @@ moment où la copie laissait la place à la boîte 3D, ça se voyait (deux image
 - Leur place vient de l'étagère : [stageRect.ts](../../src/renderer/src/shelf3d/stageRect.ts) donne où se posera la
   boîte, et les infos se mettent juste à sa droite, quelle que soit la taille de l'écran.
 - L'arrivée en cascade et le départ vers le haut sont en CSS
-  ([launchStage.css](../../src/renderer/src/components/launchStage.css)), avec la courbe « ressort » des étages.
+  ([launchStage.css](../../src/renderer/src/components/launchStage.css)), avec la courbe « ressort » du menu sous le hub.
 - La classe `staging` sur `.app` fait descendre et s'effacer la barre du haut, les onglets et le nom du jeu.
 
 ### Les états (App.tsx)
@@ -171,17 +171,18 @@ Pendant une partie, deux choses le mettent dans l'état `launch` (`openStageInGa
   seulement quand une image est derrière le carrousel. Le trait coloré qui était sous le nom du jeu a été retiré le
   22/12/2026 : un trait de couleur veut maintenant dire « bouton choisi ».
 - Tant qu'il est ouvert, la manette et le clavier ne servent qu'à lui (pas de changement de jeu ni de bibliothèque).
-  Il se referme tout seul si le jeu choisi disparaît ou change (bibliothèque mise à jour…) ou si une fenêtre s'ouvre
-  (une fenêtre ouverte depuis la grande fiche, ex. « Modifier », ne le referme pas : il attend dessous).
+  Il se referme tout seul si le jeu choisi disparaît ou change (bibliothèque mise à jour…) ou si une page ou une fenêtre s'ouvre
+  (ouverte depuis la grande fiche, ex. « Modifier », elle ne le referme pas : il attend dessous).
   Un lancement qui n'a pas lieu (refusé…) le referme au bout de 4 s.
 - La souris ne choisit un bouton que si elle **bouge** : sinon une souris immobile sur un bouton volerait le choix
   de la manette.
-- Seulement dans l'accueil principal : les DA de test (`AppConsole.tsx`) lancent toujours au premier A.
+- Seulement dans l'accueil principal. Dans les DA de test (`AppConsole.tsx`), A ouvre la fiche du jeu, où « Jouer » est déjà
+  choisi ; le bouton Menu ☰, lui, lance tout de suite ([leurs commandes](./accueil.md#les-commandes)).
 - Animations réduites (réglage de Windows) : la boîte et les cartes vont directement à leur place.
 
 ## Pour aller plus loin
 
 - [L'étagère 3D](./etagere-3d.md) : comment les boîtes sont dessinées.
-- [Les étages du hub](./etages-du-hub.md) : ce qui arrive par le bas.
+- [Le menu sous le hub et le bandeau](./etages-du-hub.md) : ce qui arrive par le bas.
 - [Panneau de détails](./panneau-de-details.md) : la grande fiche du jeu (bouton Infos).
 - [Le rideau](./rideau.md) : l'animation de lancement.

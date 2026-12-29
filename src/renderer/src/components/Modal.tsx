@@ -1,6 +1,6 @@
 // Fenêtre modale générique : une fenêtre de verre centrée, sur un fond légèrement assombri.
-// Elle naît du bouton qui l'a ouverte et s'y rétracte à la fermeture (voir morph.ts). Dans la DA principale, elle
-// glisse à la place, en volet à droite ou en plein écran, avec une flèche « retour » à gauche du titre au lieu de
+// Elle naît du bouton qui l'a ouverte et s'y rétracte à la fermeture (voir morph.ts). Dans la DA principale, elle prend
+// tout l'écran et arrive comme une page (fullpage/windows.css), avec une flèche « retour » à gauche du titre au lieu de
 // la croix (theme/da-classic.css : le bouton porte les deux dessins, la DA choisit lequel se voit).
 import { forwardRef, useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 import { morphIn, morphOut } from './morph'

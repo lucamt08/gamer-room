@@ -19,6 +19,7 @@ import ControllerArt from '../controllers/ControllerArt'
 import { BUTTON_COUNT, FAMILY_LABEL, buttonName, hasButton, type ControllerFamily } from '../controllers/controllerFamily'
 import { describeControllers, type ConnectedController } from '../controllers/identify'
 import { usablePads } from '../input/useGamepad'
+import { changeSettings } from '../settingsStore'
 import {
   ASSIGNABLE_ACTIONS,
   DEFAULT_BUTTON_ACTIONS,
@@ -140,7 +141,7 @@ const ControllerMenu = forwardRef<HTMLDivElement, Props>(function ControllerMenu
     setMessage('')
     if (Object.keys(familyMap).length > 0) remap[family] = familyMap
     else delete remap[family]
-    void window.api.saveSettings({ padRemap: remap })
+    changeSettings({ padRemap: remap }, 'now')
   }
 
   /** Remet tous les boutons de cette famille comme à l'origine. */
@@ -148,7 +149,7 @@ const ControllerMenu = forwardRef<HTMLDivElement, Props>(function ControllerMenu
     const remap: PadRemap = { ...getPadRemap() }
     delete remap[family]
     setMessage('')
-    void window.api.saveSettings({ padRemap: remap })
+    changeSettings({ padRemap: remap }, 'now')
   }
 
   const changed = Object.keys(getPadRemap()[family] ?? {}).length > 0

@@ -5,6 +5,7 @@
 //  - « Le volet » : il prend la place d'une page, à droite de la colonne d'icônes (LEFT). Pas de verre à lui.
 // Tout est compté en cqh : 1 cqh = 1 % de la HAUTEUR de l'écran. Le lecteur est donc le même en 1080p et en 4K.
 import { mix, setStyle } from '../motion'
+import { stageSize } from './stageSize'
 
 /** La hauteur du trait, dans « Un seul trait » (la même que LINE_Y, trait/Trait.tsx). */
 export const LINE_Y = 54
@@ -151,8 +152,9 @@ export interface Bar {
 /** L'écran du menu : 1 cqh en pixels, et sa largeur en cqh. (Le menu couvre toute sa fenêtre.) */
 export const stage = { unit: 10, width: 178 }
 export function measureStage(): void {
-  stage.unit = Math.max(1, window.innerHeight) / 100
-  stage.width = window.innerWidth / stage.unit
+  const [width, height] = stageSize()
+  stage.unit = Math.max(1, height) / 100
+  stage.width = width / stage.unit
 }
 /** La largeur d'un élément, en cqh. */
 export const widthOf = (node: HTMLElement | null): number => (node ? node.offsetWidth / stage.unit : 0)

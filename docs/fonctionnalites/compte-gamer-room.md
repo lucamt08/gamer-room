@@ -16,7 +16,9 @@ scrypt, preuve, HKDF, AES-GCM, safeStorage, jeton, Plus tard, facultatif
 [identity.ts](../../src/main/social/identity.ts) ·
 [friendsStore.ts](../../src/main/social/friendsStore.ts) ·
 [GamerRoomAccount.tsx](../../src/renderer/src/components/GamerRoomAccount.tsx) ·
-[AccountsSettings.tsx](../../src/renderer/src/components/AccountsSettings.tsx) ·
+[inside.tsx](../../src/renderer/src/panels/settings/inside.tsx) · [live.tsx](../../src/renderer/src/panels/settings/live.tsx)
+(dans la page Paramètres) ·
+[AccountsSettings.tsx](../../src/renderer/src/components/AccountsSettings.tsx) (dans les DA de test) ·
 [accountServer.ts](../../src/shared/accountServer.ts) ·
 [index.js](../../server/comptes/src/index.js) ·
 [inscription.js](../../server/comptes/src/inscription.js) ·
@@ -45,8 +47,9 @@ liste d'amis : sur un autre PC, ou après avoir réinstallé Gamer Room, on se c
 - **Au premier démarrage**, l'étape « Compte » propose de créer son compte, de retrouver le sien, ou **« Plus tard »**
   (voir [Le premier démarrage](./premier-demarrage.md)). Sans compte, tout marche comme avant : les amis, la voix et
   le Carnet n'en ont pas besoin.
-- **Dans Paramètres › Comptes**, la carte « Compte Gamer Room » fait la même chose, et une fois connecté : changer de
-  mot de passe, faire un nouveau code de secours, se déconnecter, effacer le compte.
+- **Dans Paramètres → Compte**, la ligne « Compte Gamer Room » dit si ce PC est connecté, et ouvre une page qui fait la même
+  chose. Une fois connecté, on peut y changer de mot de passe, faire un nouveau code de secours, se déconnecter, effacer le
+  compte. (Dans les [DA de test](./da-cinema-et-pop.md) : la rubrique « Comptes ».)
 - **Créer un compte** : l'e-mail et un mot de passe (deux fois) → un **code à 6 chiffres** arrive par mail (expéditeur
   `compte@mail.gamer-room.com`) → le pseudo → le **code de secours** (20 caractères, montré UNE seule fois : à noter).
 - **Se connecter sur un autre PC** : e-mail + mot de passe. Si ce PC avait une autre identité d'amis, Gamer Room
@@ -82,7 +85,7 @@ flowchart LR
    peut les relire). Le mot de passe et le code de secours ne sont jamais gardés.
 4. **Le coffre reste à jour tout seul** ([accountSync.ts](../../src/main/account/accountSync.ts)) : un ami ajouté ou
    un pseudo changé → coffre refermé et renvoyé 5 s plus tard ; au démarrage, toutes les 30 min et à l'ouverture de
-   Paramètres › Comptes, on regarde si un autre PC du compte l'a changé.
+   Paramètres → Compte, on regarde si un autre PC du compte l'a changé.
 5. **Prendre l'identité du compte** ([identity.ts](../../src/main/social/identity.ts),
    [friendsStore.ts](../../src/main/social/friendsStore.ts)) : l'ancienne identité et l'ancienne liste sont gardées à
    côté (`*.avant-compte.json`), puis Gamer Room redémarre (les amis, la voix et le Carnet ont démarré avec l'ancienne).
@@ -96,9 +99,10 @@ le coffre **fermé**, qu'il ne peut pas ouvrir. Pour le reste, seulement des emp
 
 - **Les adresses** : `/inscription` (+ `/code`), `/connexion`, `/deconnexion`, `/mot-de-passe`, `/moi` (lire,
   changer, effacer), `/oubli` (+ `/code`, `/nouveau`). Tout est décrit en tête d'[index.js](../../server/comptes/src/index.js).
-- **Les mails** partent par **Resend**, depuis notre nom de domaine `gamer-room.com` ([mails.js](../../server/comptes/src/mails.js)),
-  dans la langue de l'appli ([langues.js](../../server/comptes/src/langues.js)) : elle l'annonce dans l'en-tête
-  `Accept-Language`. Sans elle (vieille version de l'appli) : en français.
+- **Les mails** partent par **Resend**, depuis notre nom de domaine `gamer-room.com`
+  ([mails.js](../../server/comptes/src/mails.js)), dans la langue de l'appli
+  ([langues.js](../../server/comptes/src/langues.js)) : elle l'annonce dans l'en-tête `Accept-Language`. Sans elle (vieille
+  version de l'appli) : en français.
 - **Les messages d'erreur** partent toujours en français : l'appli les reconnaît et les traduit elle-même
   ([accountServerTexts.ts](../../src/main/account/accountServerTexts.ts)). Un nouveau message du serveur s'ajoute là
   aussi ; `npm run langues` le réclame.
@@ -131,7 +135,7 @@ d'[index.js](../../server/comptes/src/index.js) et d'[accountCrypto.ts](../../sr
 
 - **Rien de personnel dans le journal** : ni l'adresse e-mail, ni le mot de passe, ni un code, ni un jeton, ni le
   coffre ([accountApi.ts](../../src/main/account/accountApi.ts) n'écrit rien de ce qui part ou arrive).
-- **Le code de secours n'est montré qu'une fois.** Perdu, on en refait un dans Paramètres › Comptes (il faut être
+- **Le code de secours n'est montré qu'une fois.** Perdu, on en refait un dans Paramètres → Compte (il faut être
   connecté). Mot de passe ET code de secours perdus : le compte se récupère par mail, mais les amis du coffre non.
 - **Champ e-mail en `type="text"`** : le [clavier virtuel](./recherche-et-clavier-virtuel.md) ne s'ouvre pas sur
   `type="email"`. Jamais de bouton grisé : la manette ne peut pas l'atteindre (pendant une demande, le bouton dit « … »).

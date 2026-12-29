@@ -128,6 +128,27 @@
   border-radius: inherit;
   object-fit: cover;
 }
+/* (cliquer sur la pochette d'une playlist ouverte la range : toutes les autres reviennent) */
+.mp-head-cover.is-back {
+  cursor: pointer;
+}
+.mp-head-cover.is-back > .mp-sign {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  background: rgb(var(--gm-night) / 0.5);
+  opacity: 0;
+  transition: opacity 0.16s;
+}
+.with-mouse .mp-head-cover.is-back:hover > .mp-sign {
+  opacity: 1;
+}
+.mp-sign > .gm-svg {
+  width: 5cqh;
+  height: 5cqh;
+}
 .mp-low > .mp-fly {
   object-fit: cover;
   pointer-events: none;

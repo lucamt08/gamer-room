@@ -1,93 +1,143 @@
 # Amis et partie vocale : des amis et des parties vocales à plusieurs, sans serveur
 
-**Mots-clés :** amis, liste d'amis, code à 6 chiffres, code d'invitation, code permanent, code ami, demande d'ami,
-en ligne, joue à, partie vocale, party, vocal, appel, invitation, inviter, rejoindre, groupe, à plusieurs, maillage,
-micro, couper le micro, volume d'un ami, quitter la partie, notification, menu sur le côté, bouton Xbox / PS, Nostr,
-relais, WebRTC, STUN, clé publique, clé secrète, npub, chiffrement, NIP-44, pair à pair, scrypt
+**Mots-clés :** amis, page Amis, liste d'amis, ajouter un ami, code à 6 chiffres, code d'invitation, code permanent, code ami,
+demande d'ami, Toi, mon nom, pseudo, en ligne, joue à, partie vocale, party, vocal, appel, appeler, répondre, raccrocher,
+invitation, inviter, rejoindre, groupe, à plusieurs, maillage, micro, couper le micro, volume d'un ami, voir son carnet, avec
+une autre appli, Discord, notification, menu sur le côté, bouton Xbox / PS, Nostr, relais, WebRTC, STUN, clé publique, clé
+secrète, npub, chiffrement, NIP-44, pair à pair, scrypt
 
 **Fichiers :**
-[friends.ts](../../src/main/social/friends.ts) ·
-[party.ts](../../src/main/social/party.ts) ·
+**les amis et leurs messages** : [friends.ts](../../src/main/social/friends.ts) ·
+[friendsStore.ts](../../src/main/social/friendsStore.ts) (la liste, sur le PC) ·
+[identity.ts](../../src/main/social/identity.ts) ·
 [inviteCode.ts](../../src/main/social/inviteCode.ts) ·
+[nostrLink.ts](../../src/main/social/nostrLink.ts) ·
+**la partie vocale** : [party.ts](../../src/main/social/party.ts) ·
+[voiceWindow.ts](../../src/main/social/voiceWindow.ts) ·
+[voiceEngine.ts](../../src/renderer/src/voice/voiceEngine.ts) ·
+**la page « Amis »** : [FriendsPage.tsx](../../src/renderer/src/fullpage/FriendsPage.tsx) (en plein écran) ·
+[Friends.tsx](../../src/renderer/src/panels/friends/Friends.tsx) (dans le menu sur le côté) ·
+[FriendList.tsx](../../src/renderer/src/panels/friends/FriendList.tsx) (la liste, un appel, ceux qui se parlent) ·
+[FriendCard.tsx](../../src/renderer/src/panels/friends/FriendCard.tsx) (un ami, et ce qu'on peut faire ensemble) ·
+[AddFriend.tsx](../../src/renderer/src/panels/friends/AddFriend.tsx) (« Ajouter un ami ») ·
+[PartyCircle.tsx](../../src/renderer/src/panels/friends/PartyCircle.tsx) (la partie vocale en grand) ·
+[Profile.tsx](../../src/renderer/src/panels/friends/Profile.tsx) (« Toi ») ·
+[friendsKit.ts](../../src/renderer/src/panels/friends/friendsKit.ts) (ce que fait chacun, ce qu'on peut lui proposer) ·
+[pages.ts](../../src/shared/pages.ts) (où arriver dans la page) ·
+**ailleurs dans le hub et en jeu** :
+[FriendsRow.tsx](../../src/renderer/src/floors/FriendsRow.tsx) (la ligne Amis du menu sous le hub) ·
+[friendCall.ts](../../src/renderer/src/floors/friendCall.ts) (« Amis sur ce jeu » : rejoindre, inviter, voir son carnet) ·
+[VoiceBadge.tsx](../../src/renderer/src/components/VoiceBadge.tsx) (la petite carte d'un appel) ·
 [partyToast.ts](../../src/main/social/partyToast.ts) ·
 [toastWindow.ts](../../src/main/toastWindow.ts) ·
 [ToastWindow.tsx](../../src/renderer/src/components/ToastWindow.tsx) ·
-[friendsStore.ts](../../src/main/social/friendsStore.ts) ·
-[identity.ts](../../src/main/social/identity.ts) ·
-[nostrLink.ts](../../src/main/social/nostrLink.ts) ·
-[voiceWindow.ts](../../src/main/social/voiceWindow.ts) ·
-[voiceEngine.ts](../../src/renderer/src/voice/voiceEngine.ts) ·
-[PartyPanel.tsx](../../src/renderer/src/party/PartyPanel.tsx) ·
-[partyIcons.tsx](../../src/renderer/src/party/partyIcons.tsx) ·
-[friendCover.ts](../../src/renderer/src/party/friendCover.ts) ·
-[chime.ts](../../src/renderer/src/party/chime.ts) ·
+[PartyToast.tsx](../../src/renderer/src/components/PartyToast.tsx) (la notification par-dessus le jeu) ·
+[chime.ts](../../src/renderer/src/party/chime.ts) (la sonnerie d'un appel) ·
 [useSocialState.ts](../../src/renderer/src/social/useSocialState.ts) ·
-[PartyToast.tsx](../../src/renderer/src/components/PartyToast.tsx) ·
-[VoiceBadge.tsx](../../src/renderer/src/components/VoiceBadge.tsx) ·
-[OverlayPanel.tsx](../../src/renderer/src/components/OverlayPanel.tsx) (le menu en jeu des DA de test) ·
-[party.css](../../src/renderer/src/gamemenu/party.css) (la page dans le menu de la DA principale) ·
+[friendCover.ts](../../src/renderer/src/party/friendCover.ts) (la jaquette du jeu d'un ami) ·
+[partyIcons.tsx](../../src/renderer/src/party/partyIcons.tsx) ·
 [gameOverlay.ts](../../src/main/gameOverlay.ts) ·
-[friendsLine.tsx](../../src/renderer/src/floors/friendsLine.tsx) (la ligne Amis du menu sous le carrousel) ·
-[friendCall.ts](../../src/renderer/src/floors/friendCall.ts) (rejoindre, inviter, voir son carnet) ·
-[TopBar.tsx](../../src/renderer/src/components/TopBar.tsx) ·
-[App.tsx](../../src/renderer/src/App.tsx) · [AppConsole.tsx](../../src/renderer/src/AppConsole.tsx) (les DA de test : tuile « Partie vocale » dans « Musique » et dans le menu de Pop, badge, bouton Menu ☰ pour répondre) ·
-[main.tsx](../../src/renderer/src/main.tsx)
+[App.tsx](../../src/renderer/src/App.tsx) ·
+[main.tsx](../../src/renderer/src/main.tsx) ·
+**les DA de test** : [PartyPanel.tsx](../../src/renderer/src/party/PartyPanel.tsx) (leur page « Partie vocale ») ·
+[OverlayPanel.tsx](../../src/renderer/src/components/OverlayPanel.tsx) (leur menu en jeu) ·
+[AppConsole.tsx](../../src/renderer/src/AppConsole.tsx)
 
 ## En une phrase
 
-La ligne **🎧 Partie vocale** du menu sur le côté (appui long sur le bouton Xbox / PS, **en jeu comme dans le
-hub**) réunit tout : on s'ajoute en amis avec un **code à 6 chiffres**, on voit qui est en ligne et à quoi il joue,
-et on se parle dans une **partie vocale** jusqu'à 6, façon console. Tout ça **sans serveur à nous** et sans compte
-(le [compte Gamer Room](./compte-gamer-room.md), facultatif, sert seulement à retrouver ses amis sur un autre PC).
+On s'ajoute en amis avec un **code à 6 chiffres**, on voit qui est en ligne et à quoi joue chacun, et on se parle dans une
+**partie vocale** jusqu'à 6, façon console. Tout est au même endroit : la page **Amis**, en plein écran dans le hub, ou dans le
+menu sur le côté, même en pleine partie. Et tout ça **sans serveur à nous** et sans compte (le
+[compte Gamer Room](./compte-gamer-room.md), facultatif, sert seulement à retrouver ses amis sur un autre PC).
 
 ## Ce que voit le joueur
 
 ### Où ça se trouve
 
-- **Appui long sur le bouton Xbox / PS** → menu sur le côté → **Partie vocale**. Pareil en jeu et dans le hub
-  (voir [Bouton Xbox / PS et menu en jeu](./bouton-xbox-ps-et-menu-en-jeu.md)). Sous le nom de la ligne : « Avec
-  Luca, Tom », « Luca t'invite », « 2 amis en ligne »…
-- Dans le hub, la case **Amis** du [bandeau du haut](./etages-du-hub.md) (stick vers le haut) : son tiroir montre
-  « Partie vocale » puis les amis en ligne (4 au plus, puis « N autres en ligne »), et un point de couleur s'allume sur
-  la case quand un ami est en ligne ou qu'on est invité. Chaque ligne ouvre ce même menu, directement sur la page.
-- Dans le hub, la ligne **Amis** du [menu sous le carrousel](./etages-du-hub.md) (stick vers le bas) : un panneau par ami (8 au
-  plus, ceux qui jouent d'abord), avec l'image du jeu où il est. A le **rejoint** en vocal, l'**invite**, ou (pas en ligne) ouvre
-  son carnet. La ligne du jeu choisi montre aussi les amis qui y ont joué.
-- Si une invitation attend, l'appui long ouvre **directement** la page, pour répondre tout de suite.
-- Dans la DA principale, le joueur range son [menu en jeu](./menu-en-jeu.md) comme il veut : il peut aussi y mettre
-  **Amis** à part. Pendant une partie vocale, « Partie vocale » est toujours là, même retirée : X y coupe le micro sans
-  rien ouvrir. Avec **« Un seul trait »**, l'essentiel est posé sur le trait (son micro, ceux de la partie, les amis en
-  ligne à inviter ou à rejoindre), qui ondule sous ceux qui parlent ; le reste ouvre la page décrite ici.
+- **Dans le hub** : le mot **Amis** du [bandeau du haut](./etages-du-hub.md#en-haut-le-bandeau) ouvre la page en plein écran. À
+  côté du mot : « 2 en ligne », ou « Invitation » quand on nous appelle. Pendant qu'on se parle, ce sont les visages et les noms.
+- **À la volée** : la ligne **Amis** du [menu sur le côté](./menu-en-jeu.md) (☰, `M`, ou un appui long sur le bouton Xbox / PS),
+  dans le hub comme en pleine partie. Elle dit où on en est : « Avec Luca et Tom », « Tom veut t'ajouter », « 2 en ligne »…
+  Pendant qu'on se parle, X y coupe le micro sans rien ouvrir.
+- **Un ami appelle ?** ☰, `M` ou l'appui long ouvrent ce menu **directement** sur la page « Amis », pour répondre tout de
+  suite.
+- La ligne **Amis** du [menu sous le hub](./etages-du-hub.md#amis) : un panneau par ami, avec l'image de son jeu. Un clic ouvre
+  la même page, sur cet ami.
 
-### La page « Partie vocale »
+Avec l'autre menu en jeu, **« Un seul trait »**, l'essentiel est posé sur le trait (son micro, ceux avec qui on parle, les amis
+en ligne à appeler ou à rejoindre), et il ondule sous ceux qui parlent. Le reste ouvre la même page.
 
-- **Ma partie** (quand on est en partie) : les membres (« 3 / 6 »), un **halo vert** autour de celui qui parle,
-  « Micro coupé », « Connexion… », « Injoignable ». Deux boutons : **Couper mon micro** et **Quitter**.
-  Le micro se coupe aussi d'une touche, sans chercher le bouton (à la manette : voir la légende en bas du menu).
-- **Un membre** (on valide sur son nom) : régler **son volume** pour soi, et « Demander en ami » si c'est l'ami d'un ami.
-- **Amis** : un rond de couleur avec l'initiale, « En ligne », « Joue à Hades » (avec la jaquette du jeu),
-  « En partie vocale (2) », « Hors ligne ». On valide sur un ami pour : **Inviter en partie vocale**,
-  **Rejoindre sa partie** (sans attendre d'invitation, s'il est déjà en partie), **Retirer de mes amis**.
-- **Invitation reçue** : une carte en haut de la page, « Luca t'invite en partie vocale », Rejoindre / Refuser.
-  Un petit son la signale. Sans réponse en 35 s, elle disparaît.
-- **Ajouter un ami** :
-  - **Créer un code d'invitation** → six chiffres en grand (« 538 598 »), valables **10 minutes**. On le dit à son ami
-    (à voix haute, par SMS…). Lui : Partie vocale → Ajouter un ami → **J'ai un code**, il tape les six chiffres sur
-    le pavé (manette, souris ou touches du clavier) : on est amis **tout de suite, des deux côtés**. Le même code
-    peut servir à plusieurs amis pendant ses 10 minutes.
-  - **Code permanent** : l'ancien long code « npub1… », pour un ami qui n'a pas Gamer Room ouverte maintenant.
-    « Copier mon code permanent » / « Coller le code d'un ami » (presse-papiers) ; lui devra accepter la demande.
-- **Mon profil** : son pseudo (le nom de la session Windows au départ), modifiable, clavier à l'écran à la manette.
+### La page « Amis »
+
+En plein écran, la liste est à gauche ; à droite, la partie vocale, ou l'ami qu'on a choisi. Dans le menu sur le côté, tout est
+en une colonne : la partie vocale en haut, puis la liste, et un ami choisi prend la place de la liste.
+
+La liste, de haut en bas :
+
+- une **demande d'ami**, s'il y en a une : « Tom veut t'ajouter à ses amis », « Accepter » ou « Refuser » ;
+- **« Ajouter un ami »** ([plus bas](#ajouter-un-ami)) ;
+- **« En ligne »**, ceux qui jouent d'abord. Sous le nom, ce que fait l'ami : « Hades » (avec la jaquette du jeu), « Hades,
+  en vocal », « En partie vocale », « En ligne » ;
+- **« Pas là »** : les autres, et ceux dont on attend encore la réponse ;
+- **« Toi »** : le nom que les amis voient. Au départ, c'est celui de la session Windows ; on le change ici (clavier à l'écran
+  à la manette) ;
+- **« Avec une autre appli »** : **Discord**, s'il est installé sur le PC, et seulement en plein écran. Sa fenêtre s'ouvre dans
+  Gamer Room (voir [Musique et vocal](./musique-et-vocal.md)). Il est ici, et pas avec la musique : on l'ouvre pour parler à
+  ses amis.
+
+### Un ami : ce qu'on peut faire ensemble
+
+Choisir un ami montre son jeu du moment (en plein écran, avec sa grande image) et propose, selon ce qui est possible :
+
+| | |
+| --- | --- |
+| **« Appeler »** | L'appel arrive même en pleine partie. Quand on parle déjà avec quelqu'un : « Inviter dans ma partie » |
+| **« Rejoindre sa partie vocale »** | L'ami parle déjà avec d'autres : on y va, sans attendre d'invitation |
+| **« Sa voix »** | Son volume, pour soi seulement (pendant qu'on se parle) |
+| **« Voir son carnet »** | Ses notes et ses avis ([Carnet de jeux](./carnet.md)). Ouvert depuis la page du hub, le quitter ramène à cet ami. En jeu, le hub revient d'abord |
+| **« Retirer de mes amis »** | Demande confirmation : il faudra échanger un code pour se retrouver |
+
+### Se parler
+
+- En plein écran, un **cercle de visages** ; dans le menu sur le côté, une rangée de visages en haut de la page. Un **halo**
+  entoure la personne qui parle. « Ça sonne… » : on attend sa réponse.
+- **« Couper mon micro »** (puis « Remettre mon micro ») et **« Raccrocher »**. X (ou la touche `C`) coupe aussi le micro, d'où
+  qu'on soit dans la page.
+- **Choisir un visage** : le volume de sa voix. Si ce n'est pas un ami (c'est l'ami d'un ami), **« Demander en ami »** est à côté.
+- **Un appel** : « Luca t'appelle », avec « Répondre » et « Pas maintenant ». Une petite sonnerie le signale. Sans réponse en
+  35 s, il s'arrête. On parle déjà avec d'autres ? L'appel arrive au-dessus de sa partie, qu'on garde sous la main : répondre la
+  quitte, et c'est écrit.
+
+### Ajouter un ami
+
+Tout est sur **un seul écran**. Il suffit que l'un des deux tape le code de l'autre : on est amis **tout de suite, des deux
+côtés**, et « Appeler » est proposé dans la foulée.
+
+- **« Donne-lui ton code »** : six chiffres en grand, prêts dès qu'on arrive, valables **10 minutes** (le temps qui reste est
+  écrit dessous). On le dit à son ami, à voix haute, par SMS… ou avec « Copier le code ». Le même code peut servir à
+  plusieurs amis (12 au plus) pendant ses 10 minutes ; « Annuler ce code » l'arrête.
+- **« Ou tape le sien »** : au clavier, on tape les chiffres, où qu'on soit sur l'écran (on peut aussi les coller dans les
+  cases) ; au sixième, le code part tout seul. À la manette, A entre dans les cases, haut et bas changent le chiffre, droite
+  passe au suivant, et A envoie.
+- **« Code permanent »**, replié dessous : le long code « npub1… », pour un ami qui n'a pas Gamer Room ouverte maintenant.
+  « Copier mon code permanent » / « Coller le code d'un ami » (presse-papiers) ; de l'autre côté, il faudra accepter la demande.
 
 ### En dehors de la page
 
-- **Dans le hub** : une carte de verre en haut à droite (partie en cours avec les noms, ou invitation avec
-  Rejoindre / Refuser à la souris). Un clic dessus ouvre la page.
+- **Dans le hub** : quand on nous appelle, une petite carte de verre arrive en haut à droite, « Luca t'appelle », avec
+  « Répondre » et « Pas maintenant » à la souris. À la manette, ☰ ouvre la page « Amis », pour répondre.
 - **En jeu, ou hub caché** : une **notification** en haut à droite de l'écran, par-dessus le jeu (« Luca t'invite
   en partie vocale », « Tom a rejoint la partie vocale », « Luca a quitté la partie vocale »…). Elle ne prend
   jamais la main au jeu. Pour répondre : appui long sur le bouton Xbox / PS, ou un clic sur la notification. Elle dit
   l'un ou l'autre selon l'appareil utilisé (« Clique ici pour répondre » à la souris).
-- La partie **continue** quand on ferme le menu, pendant qu'on joue, et même si le hub est fermé.
+- La partie **continue** quand on ferme la page ou le menu, pendant qu'on joue, et même si le hub est fermé.
+
+### Dans les DA de test
+
+Elles gardent la page **« Partie vocale »** de leur menu à droite (appui long, leur tuile « Partie vocale », ou ☰ quand un ami
+appelle). On y fait la même chose, un écran à la fois : « Inviter en partie vocale », « Rejoindre sa partie », « Quitter »,
+« Ajouter un ami » (« Créer un code d'invitation », ou « J'ai un code » et son pavé de chiffres), « Code permanent », « Mon
+profil ». Leur carte en haut à droite du hub montre aussi avec qui on parle ; un clic ouvre cette page.
 
 ## Comment ça marche
 
@@ -112,7 +162,7 @@ et on se parle dans une **partie vocale** jusqu'à 6, façon console. Tout ça *
      Le « bonjour » est renvoyé toutes les minutes tant qu'il n'a pas répondu ;
    - **présence** : toutes les minutes (et tout de suite quand quelque chose change), on dit à chaque ami « je suis
      là », avec le jeu en cours et, si on est en partie vocale, son numéro et le nombre de membres (d'où
-     « Rejoindre sa partie »), et la **version de son carnet** (`cv`, voir [Carnet de jeux](./carnet.md) : les
+     « Rejoindre sa partie vocale »), et la **version de son carnet** (`cv`, voir [Carnet de jeux](./carnet.md) : les
      messages `carnet-…` ne sont acceptés que d'un ami). Sans nouvelles depuis 2 min 30 : hors ligne.
 5. **La partie vocale** (`party.ts`, [décision 0023](../decisions/0023-parties-vocales-en-maillage.md)) : une partie
    est un simple **numéro tiré au hasard**. Il n'y a pas de chef ni de serveur : **chaque membre est relié en direct
@@ -139,9 +189,11 @@ et on se parle dans une **partie vocale** jusqu'à 6, façon console. Tout ça *
    [photo du jeu](./bouton-xbox-ps-et-menu-en-jeu.md#le-principe-le-jeu-se-fige-sa-photo-prend-sa-place), une fois partie.
    Elle sert aussi à « Installé, prêt à jouer » ([Installations](./installations.md)) : **une seule carte à la fois**, la
    partie vocale passe devant, et le jeu installé attend son tour.
-8. **Le menu sur le côté** (`gameOverlay.ts` ; `gamemenu/` dans la DA principale, `OverlayPanel.tsx` dans les DA de
-   test) accueille la page (`PartyPanel.tsx`), la même partout : seule son allure change (`party.css`). Ouvert
-   alors que le hub est à l'écran, c'est le « menu du hub » : il ne fige aucun jeu et rend la main au hub.
+8. **La page « Amis »** est écrite une seule fois, en morceaux (`panels/friends/`). Le menu sur le côté en montre un à la
+   fois (`Friends.tsx`) ; le plein écran en pose deux côte à côte (`FriendsPage.tsx`). Ce que fait un ami, et ce qu'on peut
+   lui proposer, vient d'un seul endroit (`friendsKit.ts`) : les deux ne peuvent pas se contredire. Comment une page
+   s'ouvre et où « Retour » ramène : [Les pages en plein écran](./pages-en-plein-ecran.md#comment-ca-marche). Les DA de test
+   ont leur propre page (`PartyPanel.tsx`), dans leur menu.
 
 ## Pièges et choses à savoir
 
@@ -169,9 +221,9 @@ et on se parle dans une **partie vocale** jusqu'à 6, façon console. Tout ça *
   Sinon un jeu en plein écran serait réduit à chaque message.
 - **« La page est chargée » ne veut pas dire « elle écoute »** : envoyée trop tôt, la carte se perdait et rien ne
   s'affichait. La page prévient donc elle-même qu'elle est prête (`toastReady`), et la carte part à ce moment-là.
-- **La notification et la page « Partie vocale » du menu en jeu suivent la DA choisie** (Cinéma, Pop ou celle
-  d'origine) : leurs fenêtres reçoivent les mêmes classes que le hub (`theme/look.ts`), habillées par
-  [da-surfaces.css](../../src/renderer/src/theme/da-surfaces.css). Voir [Les DA Cinéma et Pop](./da-cinema-et-pop.md).
+- **La notification et le menu en jeu suivent la DA choisie** : leurs fenêtres reçoivent les mêmes classes que le hub
+  (`theme/look.ts`), habillées par [da-surfaces.css](../../src/renderer/src/theme/da-surfaces.css). Voir
+  [Les DA Cinéma et Pop](./da-cinema-et-pop.md).
 - Un relais peut répondre « ephemeral: will not be stored » : c'est normal, il transmet quand même.
 - Les relais publics peuvent changer ou fermer : la liste est en haut de `nostrLink.ts` (testés le 06/12/2026, et
   encore le 20/12/2026 pour le carnet public).
@@ -188,5 +240,5 @@ et on se parle dans une **partie vocale** jusqu'à 6, façon console. Tout ça *
   secours, répondre à une invitation directement depuis la notification.
 - Le choix de Nostr plutôt qu'un serveur à nous : [décision 0027](../decisions/0027-amis-sans-serveur-par-nostr.md).
 - Retrouver ses amis sur un autre PC (compte facultatif) : [décision 0050](../decisions/0050-compte-gamer-room.md).
-- Discord reste disponible dans [Musique et vocal](./musique-et-vocal.md).
 - Les notes et avis partagés entre amis : [Carnet de jeux](./carnet.md).
+- Pourquoi une seule page « Amis », et la même à deux endroits : [décision 0075](../decisions/0075-un-volet-et-des-pages.md).

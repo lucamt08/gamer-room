@@ -53,7 +53,7 @@ const svg = (path: ReactElement): ReactElement => (
     {path}
   </svg>
 )
-const ICON_PLAY = svg(<path d="M8 5.5v13l10.5-6.5z" fill="currentColor" />)
+const ICON_PLAY = svg(<path d="M7.4 5.5v13l10.5-6.5z" fill="currentColor" />)
 const ICON_FULLSCREEN = svg(<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />)
 const ICON_QUIT = svg(<path d="M6 6l12 12M18 6L6 18" />)
 const ICON_HEADPHONES = svg(<path d="M4 16v-4a8 8 0 0 1 16 0v4M4 15h3v5H4zM17 15h3v5h-3z" />)
@@ -185,7 +185,7 @@ export default function OverlayPanel() {
           setNow(Date.now())
           setNotice(null)
           closeVirtualKeyboard()
-          setPartyOpen(opened.view === 'party')
+          setPartyOpen(opened.view?.id === 'friends')
         }
         void window.api.getGames().then(setGames).catch(() => {})
         // Nom de la sortie du son actuelle (elle a pu changer depuis la dernière ouverture)

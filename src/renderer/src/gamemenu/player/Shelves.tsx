@@ -3,6 +3,7 @@
 // défile, le haut du lecteur se replie en même temps) ; de gauche à droite, on parcourt la famille.
 import { memo, useRef, type MutableRefObject, type ReactElement } from 'react'
 import type { MusicPlaylist } from '@shared/types'
+import Cover from '../../floors/Picture'
 import { Icon } from '../icons'
 import { clamp, setStyle, Spring } from '../motion'
 import type { Shelf } from '../data/useShelves'
@@ -176,13 +177,16 @@ const Card = memo(function Card({ playlist, image, shelf, col, left, side, on, n
       data-col={col}
       style={{ left: `${left}cqh`, width: `${side}cqh`, height: `${side}cqh` }}
     >
-      {image ? (
-        <img src={image} alt="" draggable={false} loading="lazy" />
-      ) : (
-        <i className="mp-blank">
-          <Icon name={playlist.uri === 'liked' ? 'heartFull' : 'music'} />
-        </i>
-      )}
+      <Cover
+        src={image}
+        className=""
+        lazy
+        instead={
+          <i className="mp-blank">
+            <Icon name={playlist.uri === 'liked' ? 'heartFull' : 'music'} />
+          </i>
+        }
+      />
       <span>{playlist.name}</span>
     </button>
   )

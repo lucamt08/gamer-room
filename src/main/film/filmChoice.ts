@@ -1,4 +1,4 @@
-// L'animation de lancement choisie (Paramètres → Apparence), vue du processus principal. (L'interface a la même règle :
+// L'animation de lancement choisie (Paramètres › Allure), vue du processus principal. (L'interface a la même règle :
 // renderer/src/film/choice.ts.)
 import { systemPreferences } from 'electron'
 import { launchAnimationOf, type StageStyle } from '@shared/launchAnimations'

@@ -2,12 +2,14 @@
 
 **Mots-clés :** onglets, filtres, catégories, collections, Tous les jeux, Joués récemment, Ajoutés récemment,
 Les plus joués, Jamais lancés, Oubliés, Installés, Non installés, Petits jeux, Gros jeux, par launcher, LB, RB,
-Tab, trier, ranger, rangée de mots, trait qui glisse, Launchers, groupe qui se déplie, molette sur les onglets
+Tab, trier, ranger, Leur ordre, rangée de mots, trait qui glisse, Launchers, groupe qui se déplie, molette sur les onglets,
++ Ajouter un jeu
 
 **Fichiers :**
 [libraries.ts](../../src/shared/libraries.ts) ·
-[LibrarySettings.tsx](../../src/renderer/src/components/LibrarySettings.tsx) ·
-[SettingsPanel.tsx](../../src/renderer/src/components/SettingsPanel.tsx) ·
+[groups.tsx](../../src/renderer/src/panels/settings/groups.tsx) et [OneSetting.tsx](../../src/renderer/src/panels/settings/OneSetting.tsx) (leurs réglages) ·
+[LibrarySettings.tsx](../../src/renderer/src/components/LibrarySettings.tsx) (les mêmes, dans la fenêtre des DA de test) ·
+[LibrariesRow.tsx](../../src/renderer/src/floors/LibrariesRow.tsx) (leur ligne dans le menu sous le hub) ·
 [App.tsx](../../src/renderer/src/App.tsx) ·
 [WordTabs.tsx](../../src/renderer/src/components/wordTabs/WordTabs.tsx) ·
 [WordRow.ts](../../src/renderer/src/components/wordTabs/WordRow.ts) ·
@@ -36,12 +38,16 @@ Les bibliothèques sont des **étagères qui ne montrent qu'une partie des jeux*
   **molette** sur la rangée, ou un clic. À la manette, une icône est posée de chaque côté ; à la souris et au clavier,
   aucune touche n'est écrite.
 - La rangée commence **là où est le carrousel** : au bord des jaquettes s'il est à gauche, au milieu sinon.
-- **Paramètres → Bibliothèques** : cocher celles à afficher, et changer leur ordre avec les flèches ↑ ↓.
+- Au bout de la rangée, à la souris : **« + Ajouter un jeu »**, qui ouvre la fenêtre
+  [Ajouter un jeu](./detection-des-jeux-du-pc.md). Un jeu manque ? C'est là qu'on regarde. À la manette, il n'y est pas : LB / RB
+  passent d'une bibliothèque à l'autre, ils ne pourraient pas s'arrêter dessus. On y va par Paramètres → Jeux.
+- **Les choisir** : Paramètres → Menus → « Les bibliothèques en haut du hub » (allumées, elles se montrent ; il en reste toujours
+  une). **Leur ordre** est dessous, dans « Pour les curieux » : gauche et droite changent la place d'une bibliothèque. (Dans
+  les DA de test : Paramètres → Bibliothèques, avec les flèches ↑ ↓.)
 - La bibliothèque affichée est **retenue** d'une fois sur l'autre.
-- Le [menu sous le carrousel](./etages-du-hub.md) a sa ligne **Bibliothèques** : un éventail de jaquettes par bibliothèque
-  affichée (A y mène), puis « À reprendre » (la bibliothèque Oubliés) et « Jamais lancés », même si elles ne sont pas
-  cochées, et « Ajouter des jeux ».
-- Un onglet vide (ex. « Riot Games » sans aucun jeu Riot) n'est pas affiché.
+- Le [menu sous le hub](./etages-du-hub.md) peut avoir sa ligne **Bibliothèques** (à ajouter avec « Personnaliser ») : un éventail
+  de jaquettes par bibliothèque affichée (A y mène), puis « Ajouter un jeu ».
+- Un onglet vide (ex. « Riot Games » sans aucun jeu Riot) n'est pas affiché. Une seule bibliothèque à montrer : pas de rangée.
 
 ## Les bibliothèques possibles
 
@@ -58,7 +64,7 @@ Les bibliothèques sont des **étagères qui ne montrent qu'une partie des jeux*
 | Petits jeux / Gros jeux | Moins de 10 Go / plus de 100 Go (taille connue seulement) | — |
 | **Steam, Epic Games, Battle.net, Riot Games, GOG, Sans launcher** | Les jeux de chaque origine | — |
 
-En **gras** : celles cochées sur une nouvelle installation (`DEFAULT_LIBRARIES`).
+En **gras** : celles allumées sur une nouvelle installation (`DEFAULT_LIBRARIES`).
 
 ## Comment ça marche
 
@@ -80,7 +86,7 @@ Le temps de jeu d'un jeu est celui de son exemplaire **le plus joué** : on n'ad
 
 ### Changer de bibliothèque ([App.tsx](../../src/renderer/src/App.tsx))
 
-- `visibleLibraries()` donne les onglets à afficher : ceux cochés, dans l'ordre choisi, sans les vides.
+- `visibleLibraries()` donne les onglets à afficher : ceux allumés, dans l'ordre choisi, sans les vides.
   « Tous les jeux » reste toujours s'il n'y a plus rien.
 - `showLibrary()` : en changeant d'onglet, on **reste sur le même jeu** s'il est dans la nouvelle bibliothèque, sinon
   on va au premier.
@@ -108,8 +114,9 @@ servir ailleurs (les catégories du Magasin, par exemple).
 - **La largeur des mots est mesurée**, jamais écrite dans le code : un nom plus long, une autre langue ou un autre écran
   ne demandent rien de plus.
 - **À la souris, le groupe s'ouvre quand elle s'y pose** (80 ms), pas quand elle passe, et attend 320 ms avant de se
-  replier : les mêmes habitudes que les tiroirs du [bandeau](./etages-du-hub.md). Un clic juste après l'ouverture est
-  ignoré : il visait encore « Launchers », pas le mot qui vient d'arriver dessous.
+  replier. Un clic juste après l'ouverture est ignoré : il visait encore « Launchers », pas le mot qui vient d'arriver dessous.
+- **Un mot `extra`** (« + Ajouter un jeu ») est un bouton, pas une bibliothèque : ni la molette ni LB / RB ne s'arrêtent
+  dessus, et il disparaît à la manette.
 
 ### Ajouter une bibliothèque
 
@@ -117,7 +124,7 @@ servir ailleurs (les catégories du Magasin, par exemple).
    `build` avec `byCopy(...)` ou `byGame(...)`.
 2. `keepOrder: true` si son ordre a un sens (date, temps de jeu) : le mur de jaquettes le gardera au lieu de ranger
    de A à Z.
-3. Si elle doit être cochée par défaut : l'ajouter à `DEFAULT_LIBRARIES`.
+3. Si elle doit être allumée par défaut : l'ajouter à `DEFAULT_LIBRARIES`.
 
 ## Pièges et choses à savoir
 

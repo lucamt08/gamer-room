@@ -52,6 +52,8 @@ interface Props {
   onClose: () => void
   onPlay: () => void
   onEdit: () => void
+  /** Le mot de son bouton : « Réglages » dans la DA principale (sa page s'appelle « Réglages du jeu »). */
+  editLabel?: string
   onCover: () => void
 }
 
@@ -240,7 +242,7 @@ function closeFlight(ghost: HTMLElement, trailerFrame: string | null, gameId: st
 }
 
 const GameDetails = forwardRef<HTMLDivElement, Props>(function GameDetails(
-  { game, otherCopies, stats, playLabel, download, opening, running, active, navRef, onClose, onPlay, onEdit, onCover },
+  { game, otherCopies, stats, playLabel, download, opening, running, active, navRef, onClose, onPlay, onEdit, editLabel = t('Modifier'), onCover },
   ref
 ) {
   const [info, setInfo] = useState<GameInfo | null>(null)
@@ -548,7 +550,7 @@ const GameDetails = forwardRef<HTMLDivElement, Props>(function GameDetails(
           />
           <div className="gd-left-actions">
             <button className={`btn action-word${focusClass('edit')}`} onClick={onEdit}>
-              {t('Modifier')}
+              {editLabel}
             </button>
             <button className={`btn action-word${focusClass('cover')}`} onClick={onCover}>
               {t('Jaquette')}
@@ -669,7 +671,7 @@ const GameDetails = forwardRef<HTMLDivElement, Props>(function GameDetails(
         {loading && <p className="hint">{t('Chargement de la fiche du jeu…')}</p>}
         {!loading && !sheet && (
           <p className="hint">
-            {t("Pas de fiche trouvée pour ce jeu (jeu peu connu, nom différent, ou pas d'Internet). Astuce : vérifie que son nom est exact dans « Modifier ».")}
+            {t("Pas de fiche trouvée pour ce jeu (jeu peu connu, nom différent, ou pas d'Internet). Astuce : vérifie que son nom est exact dans « {bouton} ».", { bouton: editLabel })}
           </p>
         )}
 
