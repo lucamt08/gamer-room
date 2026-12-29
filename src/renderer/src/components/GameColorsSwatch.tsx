@@ -1,4 +1,4 @@
-// La « pastille » du choix « Couleurs du jeu » (Paramètres → Apparence → « Couleurs », et premier démarrage).
+// La « pastille » du choix « Couleurs du jeu » (Paramètres › Allure › « Couleur du fond », et premier démarrage).
 // Ce n'est PAS une couleur parmi les autres : elle ne doit pas y ressembler. Avant, c'était un rond de la couleur du jeu
 // du moment ; un jour il était vert, et on croyait choisir du vert (Isaac, 22/12/2026).
 // D'où une petite bande de jaquettes de la bibliothèque, chacune posée sur SA couleur : on comprend sans lire, même

@@ -89,8 +89,8 @@ export function useKeyboard(
         if (!['back', 'up', 'down'].includes(action)) return
       }
       // Entrée gardée enfoncée : Windows la répète. Un seul « valider » (sinon l'avant-lancement, LaunchStage.tsx,
-      // s'ouvrait puis lançait le jeu tout seul)
-      if (event.repeat && action === 'confirm') {
+      // s'ouvrait puis lançait le jeu tout seul). La touche M aussi : le menu sur le côté s'ouvrait et se refermait sans fin.
+      if (event.repeat && (action === 'confirm' || (action === 'letter' && keyOf(event) === 'm'))) {
         event.preventDefault()
         return
       }

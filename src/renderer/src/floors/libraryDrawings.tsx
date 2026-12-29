@@ -1,9 +1,9 @@
-// Le dessin de la ligne des BIBLIOTHÈQUES (libraryLine.tsx) : un éventail de jaquettes, tenues comme des cartes en main.
-// Il s'ouvre quand on le choisit. C'est la ligne qu'Isaac trouvait déjà belle : elle n'a pas changé.
+// Le dessin de la ligne des BIBLIOTHÈQUES (LibrariesRow.tsx) : un éventail de jaquettes, tenues comme des cartes en main.
+// Il s'ouvre quand on le choisit.
 import { TILE_ICON_PATHS } from '../home/TileIcon'
 import Picture from './Picture'
 
-/** `covers` : trois jaquettes (null = le jeu n'en a pas : une carte vide) ; `plus` : « Ajouter des jeux ». */
+/** `covers` : trois jaquettes (null = le jeu n'en a pas : une carte vide) ; `plus` : « Ajouter un jeu ». */
 export function Fan({ covers, label, sub, plus = false }: { covers: (string | null)[]; label: string; sub?: string; plus?: boolean }) {
   const cards = plus ? [null, null, null] : covers.slice(0, 3)
   return (

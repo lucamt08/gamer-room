@@ -1,0 +1,951 @@
+/* ==========================================================================
+   LES PAGES EN PLEIN ÉCRAN du hub (FullPage.tsx) : Musique, Amis, Son, Paramètres, les réglages d'un jeu, les téléchargements.
+   DA principale seulement. Mesures en cqh (1 % de la hauteur de l'écran), couleurs de la palette. Comme le Carnet et le Magasin,
+   elles sont posées sur le fond animé, net : aucun voile, aucune grande surface ; le texte se lit grâce à son ombre.
+   Ce qu'il y a dedans : panels/panels.css (la même chose, en étroit, dans le menu sur le côté).
+   ========================================================================== */
+
+/* ---------- 1. Le hub s'en va d'abord, vite. Son fond et la barre du haut restent, et ce qui se pose par-dessus tout : la fenêtre
+   d'un autre programme (.launcher-panel), le clavier, les petits messages. ---------- */
+html:is(.fp-open, .fp-kept, .fp-window):not(.fp-peek) .app > :not(.lava-background, .topbar, .fp, .modal-backdrop, .control-hints, .voice-badge, .vkb, .toast, .installed-toast, .launcher-panel, .drop-overlay, .fps-counter) {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  transition: opacity 0.15s linear !important;
+}
+/* (et ce qu'il contient : « Reprendre le jeu », invisible dessous, reprend les clics pour lui, et toute la page était sourde à la souris) */
+html:is(.fp-open, .fp-kept, .fp-window):not(.fp-peek) .app > :not(.lava-background, .topbar, .fp, .modal-backdrop, .control-hints, .voice-badge, .vkb, .toast, .installed-toast, .launcher-panel, .drop-overlay, .fps-counter) * {
+  pointer-events: none !important;
+}
+html.fp-open .app > .control-hints {
+  opacity: 0 !important;
+}
+/* (sous le menu sur le côté, une autre fenêtre : c'est lui qui dit quoi faire, au même endroit) */
+html.under-menu .control-hints-corner {
+  opacity: 0 !important;
+}
+/* (en refermant : la page part, puis le hub revient sur une place libre) */
+html:is(.fp-back, .fp-peek) .app > :not(.lava-background, .topbar, .fp, .modal-backdrop, .control-hints, .voice-badge, .vkb, .toast, .installed-toast, .launcher-panel, .drop-overlay, .fps-counter) {
+  transition: opacity 0.3s 0.14s !important;
+}
+/* (une page est ouverte : ni « Jeux », ni « Carnet », ni « Magasin » n'est l'endroit où l'on est) */
+html:is(.fp-open, .fp-kept, .fp-window):not(.fp-peek) .page-tab-active:not(:hover) {
+  opacity: 0.5;
+}
+/* Le hub, à la même échelle que ses pages : la légende des touches, et la poignée du bas (lisible aussi sur un fond clair) */
+html.da-classic .app > .control-hints-corner {
+  right: 3.4vh;
+  bottom: 2.6vh;
+  gap: 0.8vh 2vh;
+  max-width: 58vw;
+  font-size: 1.4vh;
+  opacity: 0.95;
+  text-shadow: 0 0.1vh 0.3vh rgba(0, 0, 0, 0.75), 0 0 1.4vh rgba(0, 0, 0, 0.6);
+}
+html.da-classic .app > .control-hints-corner .pad-glyph {
+  height: 2.1vh;
+}
+html.da-classic .hub-floors-peek {
+  font-size: 1.3vh;
+  color: var(--text);
+  text-shadow: 0 0.1vh 0.3vh rgba(0, 0, 0, 0.7), 0 0 1.6vh rgba(0, 0, 0, 0.6);
+}
+html.da-classic .hub-floors-peek.is-shown {
+  opacity: 0.94;
+}
+html.da-classic .hub-floors-peek-chevron {
+  filter: drop-shadow(0 0.1vh 0.3vh rgba(0, 0, 0, 0.7));
+}
+html.fp-full .topbar {
+  opacity: 0 !important;
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+
+/* ---------- 2. La page ---------- */
+.gm.fp {
+  --fp-top: max(9cqh, 98px);
+  --fp-side: max(6cqw, (100cqw - 172cqh) / 2);
+  position: absolute;
+  z-index: 4;
+  opacity: 0;
+  transform: translateY(1.4vh);
+  pointer-events: none;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7), 0 0 14px rgba(0, 0, 0, 0.45);
+  transition: opacity 0.15s linear, transform 0s 0.15s;
+}
+.gm.fp.is-there {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+  transition: opacity 0.42s 0.13s ease-out, transform 0.62s 0.13s var(--glide);
+}
+html.fp-next .gm.fp.is-there {
+  transition-delay: 0s;
+}
+.fp > * {
+  font-size: 2.1cqh;
+}
+.fp-swap {
+  position: absolute;
+  inset: 0;
+}
+.fp-body {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+  mask-image: linear-gradient(transparent calc(var(--fp-top) - 1cqh), #000 calc(var(--fp-top) + 3cqh), #000 calc(100% - 9cqh), transparent calc(100% - 1cqh));
+}
+.fp-in {
+  box-sizing: border-box;
+  min-height: 100%;
+  padding: calc(var(--fp-top) + 5cqh) var(--fp-side) 13cqh;
+}
+.fp-body :is(button, input, [tabindex='0']) {
+  scroll-margin: calc(var(--fp-top) + 7cqh) 0 14cqh;
+}
+/* (une ligne allumée est claire : ses lettres sont foncées, sans ombre) */
+.fp :is(.gm-row, .gm-word, .fp-friend, .fp-tile, .pn-door, .fp-download, .pn-pictures button, .pn-chips button):focus,
+.fp :is(.gm-slide, .pn-field):has(:focus) {
+  text-shadow: none;
+}
+/* (à la manette, la légende est en bas à droite : la page s'efface juste au-dessus) */
+.pad-mode .fp-body {
+  mask-image: linear-gradient(transparent calc(var(--fp-top) - 1cqh), #000 calc(var(--fp-top) + 3cqh), #000 calc(100% - 17cqh), transparent calc(100% - 9cqh));
+}
+.pad-mode .fp-in {
+  padding-bottom: 20cqh;
+}
+.pad-mode .fp-body :is(button, input, [tabindex='0']) {
+  scroll-margin-bottom: 21cqh;
+}
+/* Le nom de la page */
+.fp-head {
+  position: relative;
+  margin: 0 0 4.4cqh;
+}
+.fp-head > h1 {
+  margin: 0;
+  font: 400 5.2cqh / 1.15 var(--font-title);
+  letter-spacing: -0.055em;
+}
+.fp-head > p {
+  margin-top: 0.8cqh;
+  font-size: 2cqh;
+  opacity: 0.75;
+}
+.gm.fp .fp-back-arrow.gm-back {
+  position: absolute;
+  left: -5.6cqh;
+  top: 0.75cqh;
+  width: 4.6cqh;
+  height: 4.6cqh;
+  margin: 0;
+  pointer-events: none;
+  transition: opacity 0.16s;
+}
+/* (au clavier et à la manette, « Retour » est une touche : la flèche n'est pas là, on ne peut pas tomber dessus) */
+.gm.fp:not(.with-mouse) .fp-back-arrow {
+  display: none;
+}
+.gm.with-mouse .fp-back-arrow {
+  pointer-events: auto;
+  opacity: 0.6;
+}
+.gm.with-mouse .fp-back-arrow:hover {
+  opacity: 1;
+}
+.fp .gm-face {
+  text-shadow: none;
+}
+.fp-body h2 {
+  margin: 0;
+  font: 500 2.9cqh / 1.25 var(--font-title);
+  letter-spacing: -0.045em;
+}
+/* (le petit mot d'en bas : sur sa plaque, car une page défile dessous, et le lecteur a ses pochettes là) */
+.fp .gm-notice {
+  z-index: 6;
+  padding: 0.55em 1.1em;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 13%, rgb(var(--glass-rgb)));
+  box-shadow: 0 1.2cqh 4cqh rgba(0, 0, 0, 0.45);
+  text-shadow: none;
+}
+.gm.gm.fp .control-hints-corner {
+  opacity: 0.85;
+  animation: none;
+  transition: none;
+}
+.fp .control-hints-corner::before {
+  content: none;
+}
+
+/* ---------- 3. Deux colonnes : celle de gauche ne bouge pas quand la page défile ---------- */
+.fp-two {
+  display: grid;
+  grid-template-columns: 42cqh minmax(0, 112cqh);
+  gap: 8cqh;
+  align-items: start;
+}
+.fp-side {
+  position: sticky;
+  top: calc(var(--fp-top) + 5cqh);
+  min-width: 0;
+}
+.fp-main {
+  min-width: 0;
+  padding-top: 1.9cqh;
+}
+
+/* ---------- 4. Paramètres ---------- */
+/* (les sept rubriques tiennent au-dessus de la légende de la manette) */
+.fp-settings .fp-head {
+  margin-bottom: 2.4cqh;
+}
+.fp-search {
+  display: contents;
+}
+.fp-settings .pn-search {
+  margin: 0 0 2cqh;
+}
+.fp-words {
+  display: grid;
+  justify-items: start;
+  gap: 0.2cqh;
+  margin-left: -0.4cqh;
+  transition: opacity 0.2s;
+}
+.fp-words.is-far {
+  opacity: 0.6;
+}
+.gm .fp-word {
+  display: block;
+  padding: 0.55cqh 0.4cqh 0.6cqh;
+  color: var(--gm-text);
+}
+.fp-word > b {
+  display: block;
+  font: 400 3.05cqh / 1.2 var(--font-title);
+  letter-spacing: -0.05em;
+  opacity: 0.6;
+  transition: opacity 0.18s;
+}
+.fp-word > b > span {
+  padding-bottom: 0.5cqh;
+  background: linear-gradient(var(--c-on), var(--c-on)) no-repeat 0 100% / 0 0.38cqh;
+  transition: background-size 0.36s var(--glide);
+}
+.fp-word > small {
+  display: block;
+  margin-top: 0.7cqh;
+  font-size: 1.7cqh;
+  line-height: 1.25;
+  opacity: 0.62;
+  white-space: nowrap;
+}
+.gm .fp-word:is(.is-here, :focus, :hover) > b {
+  opacity: 1;
+}
+.fp-word.is-here > b > span {
+  background-size: 100% 0.38cqh;
+}
+/* (à la manette, entré dans les réglages : le trait se raccourcit, on sait où l'on est) */
+.fp:not(.with-mouse) .fp-word.is-here:not(:focus) > b > span {
+  background-size: 34% 0.38cqh;
+}
+.fp-group {
+  position: relative;
+  display: grid;
+  gap: 4.6cqh;
+}
+.fp-part {
+  display: grid;
+  gap: 1.6cqh;
+}
+.gm .fp-peek-button {
+  position: absolute;
+  z-index: 1;
+  right: 0;
+  top: -0.3cqh;
+  display: flex;
+  align-items: center;
+  gap: 1cqh;
+  padding: 0.5cqh 0;
+  font-size: 2cqh;
+  opacity: 0.75;
+}
+.fp-peek-button > .gm-svg {
+  width: 2.2cqh;
+  height: 2.2cqh;
+}
+.fp-peek-button > span {
+  padding-bottom: 0.4cqh;
+  background: linear-gradient(var(--c-act), var(--c-act)) no-repeat 0 100% / 0 0.28cqh;
+  transition: background-size 0.34s var(--glide);
+}
+.gm .fp-peek-button:is(:focus, :hover) {
+  opacity: 1;
+}
+.fp-peek-button:is(:focus, :hover) > span {
+  background-size: 100% 0.28cqh;
+}
+/* Les choix en images : assez grands pour voir ce qu'ils donnent */
+.pn-open {
+  display: grid;
+  gap: 1.3cqh;
+}
+.pn-open > p {
+  display: flex;
+  align-items: baseline;
+  gap: 1.6cqh;
+  padding: 0 0.4cqh;
+}
+.pn-open > p > b {
+  flex: none;
+  font-weight: 500;
+}
+.pn-open > p > span {
+  font-size: 1.95cqh;
+  opacity: 0.78;
+}
+.fp-settings .pn-settings {
+  gap: 1cqh;
+}
+.fp-settings .pn-settings > .pn-open:not(:first-child) {
+  margin-top: 1.6cqh;
+}
+.fp-settings .pn-settings > .pn-open:not(:last-child) {
+  margin-bottom: 1.2cqh;
+}
+.fp-settings .pn-pictures {
+  grid-template-columns: repeat(auto-fill, minmax(16cqh, 1fr));
+  gap: 0.8cqh;
+  padding: 0;
+}
+.gm .fp-settings .pn-pictures button {
+  padding: 0.8cqh 0.8cqh 0.9cqh;
+  border-radius: 1.5cqh;
+  font-size: 1.85cqh;
+}
+.fp-settings .pn-chips {
+  gap: 1cqh;
+  padding: 0;
+}
+.gm .fp-settings .pn-chips button {
+  padding: 1.2cqh 2cqh;
+  font-size: 2.05cqh;
+}
+.fp-part:is(.is-background, .is-launch) .pn-open:first-child > p > b {
+  display: none;
+}
+/* (les petits films du lancement d'un jeu : assez grands pour bien les voir) */
+.fp-settings .pn-pictures.is-films {
+  grid-template-columns: repeat(2, 1fr);
+  gap: 1.2cqh;
+}
+.pn-said {
+  display: grid;
+  flex: 1;
+}
+.pn-said > span {
+  grid-area: 1 / 1;
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity 0.16s, visibility 0.16s;
+}
+.pn-said > .is-there {
+  visibility: visible;
+  opacity: 1;
+}
+/* (deux palettes côte à côte) */
+.fp-part.is-button-color > .pn-settings {
+  grid-template-columns: repeat(auto-fit, minmax(48cqh, 1fr));
+  gap: 1.4cqh;
+}
+.fp-part.is-button-color .pn-swatches {
+  align-content: start;
+  padding: 1.8cqh 2cqh 1.7cqh;
+  gap: 1.6cqh;
+}
+/* (toujours sur une seule ligne : elles rapetissent un peu plutôt que de passer dessous) */
+.fp-part.is-button-color .pn-swatches > div {
+  flex-wrap: nowrap;
+  gap: 1cqh;
+}
+.gm .fp-part .pn-game-colors {
+  --dot: 3.9cqh;
+}
+.gm .fp-part.is-button-color .pn-swatches button {
+  flex: 0 1 4.7cqh;
+  width: auto;
+  min-width: 0;
+  height: auto;
+  aspect-ratio: 1;
+}
+/* « Voir mon hub » */
+.gm .fp-eye {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  justify-items: center;
+  align-content: end;
+  gap: 1.2cqh;
+  width: 100%;
+  height: 100%;
+  padding-bottom: 4.4cqh;
+  opacity: 1;
+  font-size: 2.2cqh;
+  cursor: pointer;
+  animation: gm-swap-in 0.4s 0.3s ease-out backwards;
+}
+.fp-eye > span {
+  padding: 1.2cqh 2.4cqh;
+  border-radius: 1.2cqh;
+  color: var(--plate-ink);
+  background: var(--plate);
+  text-shadow: none;
+}
+/* (la bulle prend la place de la poignée du menu, en bas) */
+html.fp-peek .hub-floors-peek {
+  visibility: hidden;
+}
+html.fp-peek .fp > :not(.fp-eye) {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.15s linear, visibility 0s 0.15s;
+}
+.fp > .fp-swap {
+  transition: opacity 0.34s 0.14s;
+}
+
+/* ---------- 5. Son ---------- */
+.is-volume .pn-body {
+  gap: 0;
+}
+.fp-pc {
+  position: relative;
+}
+.fp-gauge {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+}
+.fp-gauge-name {
+  font-size: 2.2cqh;
+  opacity: 0.82;
+}
+.fp-gauge-number {
+  font: 300 3.4cqh / 1.1 var(--font-title);
+  letter-spacing: -0.06em;
+  font-variant-numeric: tabular-nums;
+}
+.fp-gauge-number > i {
+  margin-left: 0.18em;
+  font-style: normal;
+  font-size: 0.5em;
+  letter-spacing: 0;
+  opacity: 0.6;
+}
+.fp-gauge > .gm-range {
+  grid-column: 1 / -1;
+}
+.gm.gm.gm .fp-gauge > input.gm-range {
+  height: 4cqh;
+  font-size: 2.4cqh;
+}
+.fp-pc > .fp-gauge {
+  grid-template-columns: 1fr;
+}
+.fp-pc .fp-gauge-number {
+  margin-left: -0.05em;
+  font-size: 12.6cqh;
+  line-height: 1.1;
+  transition: opacity 0.2s;
+}
+.fp-pc .fp-gauge-number > i {
+  font-size: 0.32em;
+}
+.fp-pc.is-muted .fp-gauge-number {
+  opacity: 0.35;
+}
+.gm.gm.gm .fp-pc > .fp-gauge > input.gm-range {
+  height: 5.4cqh;
+  font-size: 3.1cqh;
+}
+.gm .fp-pc > .gm-word {
+  position: absolute;
+  right: 0;
+  bottom: 7.6cqh;
+}
+.fp-gauges {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7cqh;
+  margin-top: 2.6cqh;
+}
+.fp-sound-part {
+  display: grid;
+  align-content: start;
+  gap: 1.8cqh;
+  margin-top: 4.8cqh;
+}
+.fp-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(17cqh, 1fr));
+  gap: 1.2cqh;
+}
+.gm .fp-tile {
+  position: relative;
+  display: grid;
+  align-content: space-between;
+  gap: 1.6cqh;
+  min-height: 15.5cqh;
+  padding: 1.8cqh;
+  border-radius: 1.6cqh;
+  color: var(--gm-text);
+  background: color-mix(in srgb, var(--text) 8.5%, transparent);
+  transition: --gm-text 0.08s, background-color 0.16s;
+}
+.fp-tile > span {
+  display: grid;
+  gap: 0.3cqh;
+  min-width: 0;
+}
+.fp-tile > .gm-svg:first-child {
+  width: 4.6cqh;
+  height: 4.6cqh;
+  opacity: 0.85;
+}
+.fp-tile > span > b {
+  font-weight: 500;
+  line-height: 1.22;
+  text-wrap: balance;
+}
+.fp-tile > span > small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 1.8cqh;
+  opacity: 0.68;
+}
+.gm .fp-tile.is-here {
+  background: color-mix(in srgb, var(--text) 17%, transparent);
+}
+.gm .fp-tile:focus {
+  --gm-text: var(--plate-ink);
+  --c: color-mix(in srgb, var(--rc) 58%, var(--gm-deep));
+  background: var(--plate);
+}
+.fp-tile > .fp-tile-mark {
+  position: absolute;
+  right: 1.8cqh;
+  top: 1.9cqh;
+  width: 2.6cqh;
+  height: 2.6cqh;
+  color: var(--c);
+  opacity: 1;
+}
+.is-volume .fp-head {
+  margin-bottom: 3cqh;
+}
+.fp-noises > .gm-list {
+  grid-template-columns: 1fr 1fr;
+  gap: 1.2cqh 7cqh;
+}
+
+/* ---------- 6. Amis ---------- */
+.fp-friends {
+  grid-template-columns: minmax(0, 92cqh) minmax(40cqh, 54cqh);
+  justify-content: space-between;
+  gap: 9cqh;
+}
+.fp-friends-side {
+  position: sticky;
+  top: calc(var(--fp-top) + 5cqh);
+  min-width: 0;
+}
+.fp-friends .fp-head {
+  margin-bottom: 2cqh;
+}
+.gm .fp-add {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 1.6cqh;
+  justify-self: start;
+  margin: 0 0 1.4cqh -0.2cqh;
+  padding: 0.8cqh 0;
+  color: var(--gm-text);
+}
+.fp-add > .gm-svg {
+  width: 3cqh;
+  height: 3cqh;
+  color: var(--c);
+}
+.fp-add > b {
+  font: 400 2.9cqh / 1.25 var(--font-title);
+  letter-spacing: -0.045em;
+}
+.fp-add > b > span {
+  padding-bottom: 0.5cqh;
+  background: linear-gradient(var(--c), var(--c)) no-repeat 0 100% / 0 0.36cqh;
+  transition: background-size 0.36s var(--glide);
+}
+.fp-add:is(:focus, .is-here) > b > span {
+  background-size: 100% 0.36cqh;
+}
+.fp-add > small {
+  font-size: 1.9cqh;
+  opacity: 0.65;
+}
+.fp-add > b {
+  white-space: nowrap;
+}
+@media (max-aspect-ratio: 7/5) {
+  .fp-add > small {
+    display: none;
+  }
+}
+.fp-friend-rows {
+  display: grid;
+  gap: 1cqh;
+}
+.gm .fp-friend {
+  display: flex;
+  align-items: center;
+  gap: 2cqh;
+  width: 100%;
+  min-height: 10.6cqh;
+  padding: 1.1cqh 1.2cqh 1.1cqh 1.8cqh;
+  border-radius: 1.7cqh;
+  color: var(--gm-text);
+  background: color-mix(in srgb, var(--text) 8.5%, transparent);
+  transition: --gm-text 0.08s, background-color 0.16s;
+}
+.fp-friend .pn-face {
+  flex: none;
+  width: 6.8cqh;
+}
+.fp-friend .pn-brand {
+  width: 6.8cqh;
+  height: 6.8cqh;
+  border-radius: 1.4cqh;
+}
+.fp-friend .pn-online {
+  width: 1.7cqh;
+  height: 1.7cqh;
+}
+.fp-friend-who {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 0.3cqh;
+}
+.fp-friend-who > b {
+  font: 450 2.6cqh / 1.25 var(--font-title);
+  letter-spacing: -0.04em;
+}
+.fp-friend-who > small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 1.95cqh;
+  opacity: 0.74;
+}
+.fp-friend-game {
+  flex: none;
+  height: 8.4cqh;
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  border-radius: 0.8cqh;
+}
+.fp-friend-voice {
+  flex: none;
+  width: 2.6cqh;
+  height: 2.6cqh;
+  color: var(--c);
+}
+.gm .fp-friend.is-here {
+  background: color-mix(in srgb, var(--text) 17%, transparent);
+}
+.gm .fp-friend:focus {
+  --gm-text: var(--plate-ink);
+  --c: color-mix(in srgb, var(--rc) 58%, var(--gm-deep));
+  background: var(--plate);
+}
+.fp-friend:focus .pn-face {
+  --under: var(--plate);
+}
+.fp-friend-rows.is-far .fp-friend:not(:focus) > * {
+  opacity: 0.62;
+}
+.gm .fp-friend-rows.is-far .fp-friend,
+.gm .fp-friend.is-me {
+  min-height: 8.6cqh;
+}
+.gm .fp-say {
+  max-width: 52cqh;
+  margin-bottom: 2cqh;
+}
+/* À droite : la partie vocale */
+.fp-friends-side.is-party {
+  padding-top: 6cqh;
+}
+.fp-friends .pn-lounge {
+  gap: 3cqh;
+}
+.fp-friends .pn-circle {
+  width: min(44cqh, 100%);
+}
+.fp-friends .pn-seat {
+  width: 14cqh;
+  margin: -7.4cqh 0 0 -7cqh;
+}
+.fp-friends .pn-seat > .gm-face {
+  width: 10cqh;
+}
+.fp-friends .pn-seat > small {
+  font-size: 1.9cqh;
+}
+/* …ou l'ami qu'on a choisi */
+.fp-card {
+  display: grid;
+  gap: 2.4cqh;
+}
+.fp-card-top {
+  position: relative;
+  display: grid;
+  justify-items: start;
+  padding-top: 24cqh;
+}
+.fp-card-top > img {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 29cqh;
+  object-fit: cover;
+  object-position: 50% 25%;
+  border-radius: 1.8cqh;
+}
+.fp-card-face {
+  position: relative;
+  display: block;
+  width: 13cqh;
+  margin-left: 2.4cqh;
+}
+.gm .fp-card-top > h2 {
+  margin-top: 1.8cqh;
+  font: 400 4.2cqh / 1.2 var(--font-title);
+  letter-spacing: -0.055em;
+}
+.gm .fp-card-top > p {
+  margin-top: 0.6cqh;
+  font-size: 2.1cqh;
+  opacity: 0.85;
+}
+.fp-card-top > p > b {
+  font-weight: 550;
+}
+.fp-card-top > p > small {
+  display: block;
+  font-size: 1.95cqh;
+  opacity: 0.85;
+}
+.fp-card-top.is-empty {
+  padding-top: 0;
+}
+.fp-card-top.is-empty > .fp-card-face {
+  margin-left: 0;
+}
+
+/* ---------- 7. Réglages d'un jeu ---------- */
+.fp-game {
+  grid-template-columns: 40cqh minmax(0, 96cqh);
+}
+.fp-game-cover {
+  width: 34cqh;
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  border-radius: 1.4cqh;
+  box-shadow: 0 1.6cqh 4.5cqh rgba(0, 0, 0, 0.4);
+}
+.gm .fp-game-name {
+  display: grid;
+  gap: 0.5cqh;
+  margin-top: 2.2cqh;
+}
+.fp-game-name > b {
+  font: 450 2.6cqh / 1.25 var(--font-title);
+  letter-spacing: -0.04em;
+}
+.fp-game-name > small {
+  font-size: 1.95cqh;
+  opacity: 0.72;
+}
+.fp-game > .fp-main {
+  padding-top: 0;
+}
+.gm .fp-game .pn-body > .pn-h3:first-child {
+  margin-top: 0;
+}
+
+/* ---------- 8. Ta musique : trois grandes portes ---------- */
+.fp-service .pn-head-large {
+  margin: 0 0 1cqh;
+  opacity: 0.85;
+  cursor: default;
+}
+.fp-service .pn-doors {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2cqh;
+}
+.gm .fp-service .pn-door {
+  grid-template-columns: 1fr;
+  grid-template-rows: 1fr auto auto;
+  min-height: 50cqh;
+  padding: 3cqh 3cqh 3.4cqh;
+  border-radius: 2cqh;
+}
+.fp-service .pn-fan {
+  grid-row: auto;
+  align-self: start;
+  height: 27cqh;
+}
+.fp-service .pn-fan > :is(img, i) {
+  left: 0;
+  top: 0;
+  width: 25cqh;
+  height: 25cqh;
+  border-radius: 1.6cqh;
+}
+.fp-service .pn-fan > i > .gm-svg {
+  width: 9cqh;
+  height: 9cqh;
+}
+.fp-service .pn-fan > img:nth-child(2) {
+  transform: translateX(6cqh) scale(0.86);
+}
+.fp-service .pn-fan > img:nth-child(3) {
+  transform: translateX(11.6cqh) scale(0.72);
+}
+.fp-service .pn-door:focus .pn-fan > img:nth-child(1) {
+  transform: none;
+}
+.fp-service .pn-door:focus .pn-fan > img:nth-child(3) {
+  transform: translateX(13cqh) scale(0.74) rotate(3deg);
+}
+.fp-service .pn-door > b {
+  font-size: 3.4cqh;
+}
+.fp-service .pn-door > small {
+  /* (deux lignes pour toutes : les trois titres restent à la même hauteur) */
+  min-height: 2lh;
+  margin-top: 1cqh;
+  font-size: 2cqh;
+}
+.fp-service .pn-levels .gm-list {
+  grid-template-columns: repeat(auto-fit, minmax(62cqh, 1fr));
+  gap: 1.2cqh;
+}
+
+/* ---------- 9. Musique : le lecteur, sous la barre du haut, posé sur le fond animé (en plein écran, il a le sien) ---------- */
+.fp-music {
+  position: absolute;
+  inset: 0;
+}
+.gm.gm-box {
+  position: absolute;
+  inset: var(--fp-top) 0 0;
+  z-index: 2;
+  font-size: 2.1cqh;
+  transition: inset 0.5s var(--glide);
+}
+.gm-box .mp {
+  font-size: 2.1cqh;
+}
+.fp.is-full .gm.gm-box {
+  inset: 0;
+}
+.fp:not(.is-full) .mf-back {
+  opacity: 0 !important;
+}
+.gm .fp-music > .fp-back-arrow {
+  z-index: 3;
+  left: calc(var(--fp-side) - 5.6cqh);
+  top: calc(var(--fp-top) + 2.7cqh);
+}
+.fp.is-full .fp-music > .fp-back-arrow {
+  opacity: 0 !important;
+  pointer-events: none;
+}
+/* (une seule flèche « Retour » : celle de la page ; une playlist ouverte, elle revient d'abord aux autres) */
+.fp:not(.is-full) .mf > .mp-less {
+  display: none;
+}
+
+/* ---------- Un ami appelle ---------- */
+/* (sa petite carte, à la taille du reste, sous le bandeau ; et pas deux fois : la page Amis pose déjà la question) */
+html.da-classic .voice-badge {
+  --z: calc(100vh / 900px * 1.15);
+  zoom: var(--z);
+  top: calc(max(9.6vh, 84px) / var(--z));
+  right: calc(3.4vh / var(--z));
+}
+html.da-classic body:has(.fp.is-there .fp-friends-side.is-party) .voice-badge {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.2s, visibility 0s 0.2s;
+}
+
+/* ---------- 10. Téléchargements ---------- */
+.fp-downloads {
+  display: grid;
+  gap: 1.4cqh;
+  max-width: 120cqh;
+}
+.gm .fp-download {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 2.6cqh;
+  padding: 1.6cqh;
+  border-radius: 1.8cqh;
+  outline: none;
+  color: var(--gm-text);
+  background: color-mix(in srgb, var(--text) 8.5%, transparent);
+  transition: --gm-text 0.08s, background-color 0.16s;
+}
+.gm .fp-download:focus {
+  --gm-text: var(--plate-ink);
+  --c: color-mix(in srgb, var(--rc) 58%, var(--gm-deep));
+  background: var(--plate);
+}
+.fp-download > :is(img, .fp-download-blank) {
+  width: 11cqh;
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  border-radius: 1cqh;
+}
+/* (pas de jaquette pour ce jeu : une plaque, pour que les noms restent alignés) */
+.fp-download-blank {
+  display: grid;
+  place-items: center;
+  font-size: 3.4cqh;
+  background: color-mix(in srgb, currentColor 9%, transparent);
+}
+.fp-download > span {
+  flex: 1;
+  display: grid;
+  gap: 1.4cqh;
+}
+.fp-download b {
+  font: 450 3cqh / 1.25 var(--font-title);
+  letter-spacing: -0.045em;
+}
+.fp-download small {
+  font-size: 2cqh;
+  opacity: 0.78;
+}

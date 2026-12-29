@@ -8,7 +8,7 @@
 /** Comment une copie a été faite. */
 export type SavePointKind =
   | 'auto' // toute seule, à la fin d'une partie (seulement si quelque chose a changé)
-  | 'manual' // « Copier tous les jeux maintenant » (Paramètres › Sauvegardes)
+  | 'manual' // « Copier tous les jeux maintenant » (Paramètres › Jeux)
 
 export interface SavePoint {
   /** Nom de son dossier, ex. "2026-12-20_18-02-11" (unique pour un jeu). */
@@ -36,7 +36,7 @@ export interface GameSaves {
   canCopy: boolean
 }
 
-/** « Copier tous les jeux maintenant » (Paramètres › Sauvegardes). */
+/** « Copier tous les jeux maintenant » (Paramètres › Jeux). */
 export interface SavesAllResult {
   /** Jeux dont une copie vient d'être faite. */
   made: number
@@ -49,7 +49,7 @@ export interface SavesAllResult {
 /** Ce qu'a donné la copie d'un seul jeu (menu en jeu) : faite, rien de changé depuis la dernière, rien à copier, ratée. */
 export type SaveOneResult = 'made' | 'unchanged' | 'nothing' | 'failed'
 
-/** Un jeu qui a des copies (Paramètres › Sauvegardes › « Où sont rangées les copies »). */
+/** Un jeu qui a des copies (Paramètres › Jeux › « Où sont rangées les copies »). */
 export interface SavesCopiedGame {
   /** Nom du jeu, tel qu'il était à sa dernière copie (même s'il n'est plus dans la bibliothèque). */
   name: string
@@ -60,7 +60,7 @@ export interface SavesCopiedGame {
   sizeBytes: number
 }
 
-/** Ce que montre Paramètres › Sauvegardes. */
+/** Ce que montre Paramètres › Jeux. */
 export interface SavesInfo {
   /** Le dossier des copies (Documents\Gamer Room\Sauvegardes). */
   folder: string
@@ -76,7 +76,7 @@ export interface SavesInfo {
 /** Au-delà, pas de copie (une erreur dans la liste de Ludusavi qui viserait un très gros dossier). */
 export const SAVE_MAX_BYTES = 2 * 1024 * 1024 * 1024
 /**
- * Copies gardées par jeu, au départ (les épinglées des copies d'avant en plus). Réglable dans Paramètres › Sauvegardes
+ * Copies gardées par jeu, au départ (les épinglées des copies d'avant en plus). Réglable dans Paramètres › Jeux
  * (`savesKept`, un des SAVE_KEPT_CHOICES).
  */
 export const SAVE_POINTS_KEPT = 10

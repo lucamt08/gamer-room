@@ -338,7 +338,7 @@ async function step(action: AccountAction): Promise<AccountReply> {
   }
 }
 
-/** Un pas demandé par l'interface (Paramètres › Comptes). Les erreurs deviennent une phrase pour le joueur. */
+/** Un pas demandé par l'interface (Paramètres › Compte). Les erreurs deviennent une phrase pour le joueur. */
 export async function runAccountAction(action: AccountAction): Promise<AccountReply> {
   try {
     await loadSession()

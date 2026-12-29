@@ -2,7 +2,7 @@
 // hub (maquette choisie par Isaac : maquettes/premier-demarrage ; doc : docs/fonctionnalites/premier-demarrage.md).
 //   accueil → Compte → Ton PC → Magasins → Jeux → Style → Amis → « C'est prêt » → le hub
 // Il s'ouvre tout seul tant que le réglage firstRunDone est faux (un joueur qui avait déjà Gamer Room ne le voit
-// pas, main/settings.ts) ; Paramètres › Général permet de le revoir.
+// pas, main/settings.ts) ; Paramètres › Appli permet de le revoir.
 // L'écran où l'on en est est noté (firstRunStep) : Gamer Room redémarre après une connexion à un compte qui a une
 // autre identité d'amis (main/account/), et le premier démarrage reprend où il en était.
 //
@@ -14,6 +14,7 @@ import { t } from '@shared/i18n'
 import type { NavAction } from '../input/actions'
 import { focusElement, handleModalNav } from '../input/focusNav'
 import ControlHints from '../components/ControlHints'
+import { changeSettings, saveNow, useSettings } from '../settingsStore'
 import { FIRST_RUN_STEPS, SCREENS, screenOf, type FirstRunScreen } from './steps'
 import WelcomeScreen from './WelcomeScreen'
 import AccountStep from './AccountStep'
@@ -45,8 +46,6 @@ export interface StepProps {
 interface Props {
   /** Les boutons de la manette et les touches, envoyés par App.tsx. */
   actionRef: MutableRefObject<((action: NavAction) => boolean) | null>
-  /** Réglages enregistrés : App.tsx les applique (palette, fond animé…). */
-  onSettings: (settings: Settings) => void
   /** « Entrer dans Gamer Room » : le premier démarrage est fini. */
   onDone: () => void
   /** Jeux ajoutés à l'étape Jeux (App.tsx les ajoute à l'étagère et cherche leurs jaquettes). */
@@ -59,21 +58,15 @@ const CHECK = (
   </svg>
 )
 
-export default function FirstRun({ actionRef, onSettings, onDone, onGamesAdded }: Props): ReactElement | null {
-  const [settings, setSettings] = useState<Settings | null>(null)
-  const [screen, setScreen] = useState<FirstRunScreen>('welcome')
+export default function FirstRun({ actionRef, onDone, onGamesAdded }: Props): ReactElement | null {
+  // (App.tsx applique tout de suite ce qui change ici : palette, fond animé…)
+  const settings = useSettings()
+  const [screen, setScreen] = useState<FirstRunScreen>(() => screenOf(settings?.firstRunStep ?? ''))
   /** Sens du dernier passage (l'écran suivant arrive de la droite, le précédent de la gauche). */
   const [direction, setDirection] = useState<1 | -1>(1)
   const [leaving, setLeaving] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
   const backRef = useRef<(() => boolean) | null>(null)
-
-  useEffect(() => {
-    void window.api.getSettings().then((loaded) => {
-      setSettings(loaded)
-      setScreen(screenOf(loaded.firstRunStep))
-    })
-  }, [])
 
   const index = SCREENS.indexOf(screen)
   const nextScreen = SCREENS[index + 1] ?? 'ready'
@@ -82,7 +75,7 @@ export default function FirstRun({ actionRef, onSettings, onDone, onGamesAdded }
     backRef.current = null
     setDirection(dir)
     setScreen(to)
-    void window.api.saveSettings({ firstRunStep: to === 'welcome' ? '' : to })
+    changeSettings({ firstRunStep: to === 'welcome' ? '' : to }, 'now')
   }
   const next = (): void => go(nextScreen, 1)
   const back = (): void => {
@@ -91,20 +84,16 @@ export default function FirstRun({ actionRef, onSettings, onDone, onGamesAdded }
   }
 
   const save = async (patch: Partial<Settings>): Promise<void> => {
-    const saved = await window.api.saveSettings(patch)
-    setSettings(saved)
-    onSettings(saved)
+    changeSettings(patch, 'now')
+    await saveNow()
   }
 
   /** « Entrer dans Gamer Room » : l'écran s'efface en fondu, puis le hub fait son entrée. */
-  const finish = async (): Promise<void> => {
+  const finish = (): void => {
     if (leaving) return
     setLeaving(true)
-    const saved = await window.api.saveSettings({ firstRunDone: true, firstRunStep: '' })
-    window.setTimeout(() => {
-      onSettings(saved)
-      onDone()
-    }, 420)
+    changeSettings({ firstRunDone: true, firstRunStep: '' }, 'now')
+    window.setTimeout(onDone, 420)
   }
 
   /**

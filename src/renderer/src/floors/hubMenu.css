@@ -1,0 +1,798 @@
+/* CE QU'IL Y A dans les lignes du menu sous le hub (HubFloors.tsx) : ce qu'on peut choisir, la musique, les amis, les lignes
+   qu'on ajoute, et « Personnaliser ». Le cadre du menu : floors.css ; le tambour et la ligne du jeu : floorLines.css.
+   Une seule règle : pas de boîte, et UN trait de couleur sous ce qui est choisi (son rôle : theme/roles.css). Rien ne grossit,
+   rien ne bouge en passant la souris. Tout est en « vh » (% de la hauteur de l'écran). */
+.hm {
+  /* (des morceaux du menu en jeu servent aussi ici, gamemenu/parts.tsx : leurs couleurs) */
+  --gm-text: var(--text);
+  --gm-dark: 12 13 17;
+  --gm-night: 4 5 8;
+  --glide: cubic-bezier(0.22, 1, 0.36, 1);
+  font-size: 2.1vh;
+  line-height: 1.35;
+}
+/* (« :where » ne pèse rien : les dessins de la ligne du jeu gardent leurs lettres à eux) */
+:where(.hm) :is(h3, h4, p, b, small) {
+  margin: 0;
+  font-weight: inherit;
+}
+/* Le menu se ferme : ses mots partent d'abord, le nom du jeu et les bibliothèques reviennent sur une place libre (menuHints.ts) */
+html.hm-leaving .app.app.app :is(.details, .library-tabs) {
+  transition-delay: 0.11s;
+}
+.hm.is-arranging .hm-body {
+  pointer-events: none;
+}
+
+/* ---------- Ce qu'on peut choisir ---------- */
+.hm-choice {
+  --rc: var(--text);
+  position: relative;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-shadow: var(--floor-shadow);
+  cursor: pointer;
+  outline: none;
+}
+.hm-choice[data-role='act'] {
+  --rc: var(--c-act);
+}
+.hm-choice[data-role='on'] {
+  --rc: var(--c-on);
+}
+.hm-choice[data-role='note'] {
+  --rc: var(--c-note);
+}
+.hm-choice[data-role='social'] {
+  --rc: var(--c-social);
+}
+.hm-choice[data-role='price'] {
+  --rc: var(--c-price);
+}
+/* Son trait, sous le mot. (Sur deux lignes : sous chacune.) */
+.hm-underline {
+  padding-bottom: 0.45vh;
+  background: linear-gradient(var(--rc), var(--rc)) no-repeat 0 100% / 0 0.32vh;
+  transition: background-size 0.18s ease-in;
+  box-decoration-break: clone;
+}
+.hm-choice:focus .hm-underline {
+  background-size: 100% 0.32vh;
+  transition: background-size 0.38s var(--glide);
+}
+/* (un bouton sans mot : son nom, pour qui n'a pas l'image) */
+.hm-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.hm-choice.is-word {
+  opacity: 0.82;
+  transition: opacity 0.18s;
+  white-space: nowrap;
+}
+.hm-choice.is-word:focus {
+  opacity: 1;
+}
+.hm-choice.is-big {
+  font: 400 4vh / 1.35 var(--font-title);
+  letter-spacing: -0.055em;
+  opacity: 0.82;
+  transition: opacity 0.18s;
+  white-space: nowrap;
+}
+.hm-choice.is-big.is-pale {
+  opacity: 0.55;
+}
+.hm-choice.is-big:focus {
+  opacity: 1;
+}
+.hm-words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6vh 3.4vh;
+}
+/* La phrase qui dit ce qu'on vise : toujours là, à la même place */
+.hm-says {
+  position: relative;
+  min-height: 5.8vh;
+  margin-top: 2.8vh;
+  max-width: 96vh;
+  font-size: 2.15vh;
+  line-height: 1.38;
+}
+.hm-says > .gm-swap {
+  position: absolute;
+  inset: 0;
+}
+.hm-says p {
+  opacity: 0.86;
+  text-shadow: var(--floor-shadow);
+  text-wrap: pretty;
+}
+
+/* ---------- Une ligne ---------- */
+/* Son nom : il arrive de la gauche quand on est sur sa ligne, et s'efface avant de passer devant la pile de jaquettes */
+.hm-line-name {
+  position: absolute;
+  top: 0;
+  height: 3.6vh;
+  font: 500 2.5vh / 1.3 var(--font-title);
+  letter-spacing: -0.05em;
+  white-space: nowrap;
+  text-shadow: var(--floor-shadow);
+  transition:
+    transform 0.75s var(--floor-ease) 0.05s,
+    opacity 0.3s 0.08s;
+}
+.hm-line:not(.is-on) .hm-line-name {
+  transform: translateX(-1.6vh);
+}
+.hm-line.is-above .hm-line-name {
+  opacity: 0;
+  transition:
+    transform 0.75s var(--floor-ease) 0.05s,
+    opacity 0.07s;
+}
+.hm-line:not(.is-on) {
+  padding-bottom: 3vh;
+}
+.hm-line:not(.is-on) .hm-content {
+  pointer-events: none;
+}
+.hm-content {
+  transition: transform 0.7s var(--floor-ease);
+}
+.hm-line:is(.is-next, .is-far) .hm-content {
+  transform: translateY(1.4vh);
+}
+
+/* ---------- Le jeu choisi : ses dessins et ses tiroirs (GameRow.tsx, floorLines.css) ---------- */
+.hm-game {
+  position: relative;
+}
+/* (chaque interrupteur se bascule tout de suite, d'un clic) */
+.hm-game .floor-switches > span {
+  cursor: pointer;
+}
+
+/* ---------- Ce PC : trois chiffres ---------- */
+.hm-figures-in {
+  display: flex;
+  align-items: flex-end;
+  gap: 3vh 6.4vh;
+}
+.hm-figures .hm-choice {
+  display: grid;
+  gap: 1.2vh;
+  justify-items: start;
+  opacity: 0.74;
+  transition: opacity 0.2s;
+}
+.hm-figures .hm-choice:is(:focus, .is-told) {
+  opacity: 1;
+}
+.hm-figure {
+  display: flex;
+  align-items: flex-end;
+  height: 7.4vh;
+  font: 250 7.4vh / 1 var(--font-title);
+  letter-spacing: -0.085em;
+  white-space: nowrap;
+}
+.hm-figure > small {
+  font-size: 0.44em;
+  margin: 0 0 0.16em 0.22em;
+  letter-spacing: -0.05em;
+  opacity: 0.76;
+}
+.hm-under {
+  font-size: 2vh;
+  white-space: nowrap;
+}
+.hm-under > small {
+  display: block;
+  margin-top: 0.25vh;
+  font-size: 1.75vh;
+  opacity: 0.68;
+}
+.hm-figures.is-medium .hm-figures-in {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  justify-content: start;
+  gap: 5vh 9vh;
+}
+.hm-figures.is-small .hm-figures-in {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4vh 2vh;
+}
+.hm-figures.is-small .hm-figure {
+  height: 5.6vh;
+  font-size: 5.6vh;
+}
+.hm-figures.is-small .hm-under {
+  font-size: 1.8vh;
+}
+
+/* ---------- Les amis ---------- */
+.hm-friends {
+  display: flex;
+  align-items: flex-start;
+  gap: 2vh;
+}
+.hm-choice.is-friend {
+  width: 25vh;
+  flex: none;
+}
+.hm-panel {
+  position: relative;
+  display: block;
+  height: 13.4vh;
+}
+.hm-choice.is-friend .floor-img {
+  transition:
+    scale 0.9s var(--ease-soft),
+    filter 0.3s;
+}
+.hm-choice.is-friend:focus .floor-player .floor-img {
+  scale: 1.08;
+}
+.hm-choice.is-friend:focus .floor-player > span {
+  box-shadow:
+    0 1.4vh 3.4vh rgba(0, 0, 0, 0.5),
+    0 0 3.4vh color-mix(in srgb,
+    var(--c-social) 42%, transparent);
+}
+.hm-choice.is-friend .hm-under {
+  display: block;
+  margin-top: 1.4vh;
+  padding-left: 0.4vh;
+  overflow: hidden;
+}
+.hm-choice.is-friend .hm-under > .hm-underline {
+  display: inline-block;
+  max-width: 24vh;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: top;
+}
+.hm-friends-words {
+  display: grid;
+  align-content: start;
+  gap: 1.6vh;
+  padding: 0.6vh 0 0 2.6vh;
+}
+.hm-friends-words .is-word {
+  display: flex;
+  align-items: center;
+  gap: 1.6vh;
+  font-size: 2.35vh;
+}
+.hm-friends-words .is-word small {
+  display: block;
+  margin-top: 0.1vh;
+  font-size: 1.75vh;
+  opacity: 0.68;
+}
+.hm-friends-words .floor-icon {
+  width: 3vh;
+  height: 3vh;
+  color: var(--c-social);
+}
+.hm-faces {
+  display: flex;
+  margin-right: 0.6vh;
+}
+.hm-faces > .gm-face {
+  width: 3.6vh;
+  margin-right: -0.9vh;
+  font-size: 1.6vh;
+}
+.hm-friends.is-small .hm-choice.is-friend {
+  width: 21vh;
+}
+.hm-friends.is-small .hm-panel {
+  height: 12vh;
+}
+.hm-friends.is-small .hm-panel .floor-player > span {
+  height: 12vh;
+}
+.hm-friends.is-small .hm-friends-words {
+  padding-left: 0.6vh;
+}
+.hm-friends.is-small .hm-friends-words .is-word {
+  font-size: 2vh;
+  gap: 1.1vh;
+}
+
+/* ---------- La musique : ce qui joue, puis de quoi en changer ---------- */
+.hm-music {
+  display: grid;
+  grid-template-columns: 60vh minmax(0, 1fr);
+  gap: 7vh;
+}
+.hm-playing {
+  min-width: 0;
+}
+.hm-square {
+  position: relative;
+  display: block;
+  flex: none;
+  aspect-ratio: 1;
+  border-radius: 0.9vh;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.08);
+  box-shadow: 0 1vh 2.6vh rgba(0, 0, 0, 0.42);
+}
+.hm-square img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.hm-square > .gm-swap {
+  position: absolute;
+  inset: 0;
+}
+.hm-blank {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+.hm-blank > .gm-svg {
+  width: 34%;
+  height: 34%;
+  opacity: 0.5;
+}
+.hm-choice.is-cover {
+  display: flex;
+  align-items: flex-end;
+  gap: 2.4vh;
+  width: 100%;
+}
+.hm-choice.is-cover > .gm-swap {
+  display: flex;
+  align-items: flex-end;
+  gap: 2.4vh;
+  min-width: 0;
+}
+.hm-choice.is-cover .hm-square {
+  width: 17vh;
+}
+/* (Windows ne donne pas de pochette : le titre prend sa place, jamais un carré vide) */
+.hm-choice.is-cover.no-image .hm-title > b {
+  font-size: 4.4vh;
+}
+.hm-title {
+  min-width: 0;
+  padding-bottom: 0.4vh;
+}
+.hm-title > b {
+  display: block;
+  font: 400 3.5vh / 1.28 var(--font-title);
+  letter-spacing: -0.055em;
+  text-wrap: balance;
+}
+.hm-title > small {
+  display: block;
+  margin-top: 0.4vh;
+  font-size: 2.1vh;
+  opacity: 0.72;
+}
+.hm-commands {
+  display: flex;
+  align-items: center;
+  gap: 2.6vh;
+  margin-top: 2vh;
+}
+.hm-buttons {
+  display: flex;
+  align-items: center;
+  gap: 0.6vh;
+  margin-left: -1vh;
+}
+.hm-choice.is-button {
+  display: grid;
+  place-items: center;
+  width: 5vh;
+  height: 5vh;
+  border-radius: 50%;
+  opacity: 0.86;
+  transition:
+    background 0.16s,
+    opacity 0.16s;
+}
+.hm-choice.is-button > .gm-svg {
+  width: 2.7vh;
+  height: 2.7vh;
+}
+.hm-choice.is-button:focus {
+  opacity: 1;
+  background: color-mix(in srgb, var(--rc) 30%, transparent);
+}
+.hm-choice.is-button.is-lit {
+  color: var(--c-heart);
+}
+.hm-progress {
+  position: relative;
+  flex: 1;
+  height: 0.36vh;
+  border-radius: 1vh;
+  background: color-mix(in srgb, var(--c-on) 26%, transparent);
+  overflow: hidden;
+}
+.hm-progress::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--c-on);
+  transform: scaleX(var(--at, 0));
+  transform-origin: 0 50%;
+  transition: transform 0.5s linear;
+}
+.hm-shelves {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: start;
+  gap: 2vh 4vh;
+  min-width: 0;
+}
+.hm-shelves h4 {
+  margin-bottom: 1.1vh;
+  font-size: 1.95vh;
+  opacity: 0.62;
+  text-shadow: var(--floor-shadow);
+}
+.hm-covers {
+  display: flex;
+  gap: 1.5vh;
+}
+.hm-choice.is-record {
+  width: 11.8vh;
+}
+.hm-choice.is-record > small {
+  display: block;
+  margin-top: 0.8vh;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 1.75vh;
+  opacity: 0.74;
+  padding-bottom: 0.4vh;
+}
+.hm-choice.is-record:is(:focus, .is-here) > small {
+  opacity: 1;
+}
+.hm-choice.is-record.is-here > small {
+  color: var(--c-on);
+}
+.hm-choice.is-record > .hm-square::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 0 var(--c-on);
+  transition: box-shadow 0.16s;
+}
+.hm-choice.is-record:focus > .hm-square::after {
+  box-shadow: inset 0 0 0 0.34vh var(--c-on);
+}
+.hm-bars {
+  position: absolute;
+  right: 0.9vh;
+  bottom: 0.9vh;
+  display: flex;
+  align-items: flex-end;
+  gap: 0.3vh;
+  height: 1.8vh;
+}
+.hm-bars > i {
+  width: 0.42vh;
+  height: 100%;
+  border-radius: 1vh;
+  background: #fff;
+  box-shadow: 0 0 0.8vh rgba(0, 0, 0, 0.7);
+  transform-origin: 50% 100%;
+  animation: hm-bar 0.9s ease-in-out infinite alternate;
+}
+.hm-bars > i:nth-child(2) {
+  animation-duration: 0.7s;
+  animation-delay: -0.4s;
+}
+.hm-bars > i:nth-child(3) {
+  animation-duration: 1.1s;
+  animation-delay: -0.7s;
+}
+@keyframes hm-bar {
+  from {
+    transform: scaleY(0.3);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+.hm-shelves > .hm-words {
+  flex-basis: 100%;
+  margin-top: 0.4vh;
+  font-size: 2.05vh;
+}
+/* Rien de relié : où est sa musique ? */
+.hm-link h4 {
+  margin-bottom: 1.4vh;
+  font-size: 2.2vh;
+  opacity: 0.74;
+  text-shadow: var(--floor-shadow);
+}
+.hm-services {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6vh 3vh;
+}
+.hm-link .is-big {
+  font-size: 3.5vh;
+}
+.hm-music.is-medium {
+  grid-template-columns: 1fr;
+  gap: 4vh;
+}
+.hm-music.is-medium .hm-playing {
+  max-width: 78vh;
+}
+.hm-music.is-small {
+  grid-template-columns: 1fr;
+  gap: 1.8vh;
+}
+.hm-music.is-small .hm-playing {
+  display: flex;
+  align-items: center;
+  gap: 2vh;
+}
+.hm-music.is-small .hm-choice.is-cover {
+  align-items: center;
+  width: auto;
+  min-width: 0;
+  flex: 1;
+}
+.hm-music.is-small .hm-choice.is-cover > .gm-swap {
+  align-items: center;
+  gap: 1.6vh;
+}
+.hm-music.is-small .hm-choice.is-cover .hm-square {
+  width: 8.4vh;
+}
+.hm-music.is-small .hm-title > b {
+  font-size: 2.3vh;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hm-music.is-small .hm-title > small {
+  font-size: 1.8vh;
+}
+.hm-music.is-small .hm-commands {
+  flex: none;
+  margin: 0;
+}
+.hm-music.is-small .hm-progress,
+.hm-music.is-small .hm-shelves h4 {
+  display: none;
+}
+.hm-music.is-small .hm-shelves {
+  gap: 1.2vh 1.4vh;
+}
+.hm-music.is-small .hm-choice.is-record {
+  width: 8.6vh;
+}
+.hm-music.is-small .hm-choice.is-record > small {
+  font-size: 1.55vh;
+  margin-top: 0.5vh;
+}
+.hm-music.is-small .hm-covers {
+  gap: 1.3vh;
+}
+.hm-music.is-small .hm-words {
+  font-size: 1.85vh;
+  margin-top: 0;
+}
+.hm-music.is-small .hm-link .is-big {
+  font-size: 2.7vh;
+}
+
+/* ---------- Les nouveautés, les bibliothèques ---------- */
+.hm-cards {
+  display: flex;
+  gap: 1.2vh;
+}
+.hm-choice.is-card {
+  width: 29vh;
+  height: 17vh;
+  flex: none;
+}
+.hm-choice.is-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 1vh;
+  box-shadow: inset 0 0 0 0 var(--rc);
+  transition: box-shadow 0.16s;
+  pointer-events: none;
+}
+.hm-choice.is-card:focus::after {
+  box-shadow: inset 0 0 0 0.34vh var(--rc);
+}
+.hm-cards.is-small .hm-choice.is-card {
+  width: 24vh;
+  height: 14vh;
+}
+.hm-fans {
+  display: flex;
+  gap: 2vh;
+}
+.hm-choice.is-fan {
+  position: relative;
+  width: 22vh;
+  height: 20vh;
+  flex: none;
+}
+.hm-choice .floor-underline::after {
+  background: var(--rc);
+  box-shadow:
+    0 0 0.5em color-mix(in srgb,
+    var(--rc) 60%, transparent);
+}
+.hm-choice:focus .floor-underline::after {
+  transform: scaleX(1);
+}
+.hm-fans.is-small {
+  zoom: 0.78;
+}
+
+/* ---------- Ta partie ---------- */
+.hm-game-on {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 1vh 5vh;
+}
+.hm-game-on > p {
+  flex-basis: 100%;
+  opacity: 0.7;
+  text-shadow: var(--floor-shadow);
+}
+
+/* ---------- « Personnaliser » : le mot en bas à droite, et le volet qui sort du même côté (ArrangeLines.tsx) ---------- */
+.hm-arrange {
+  position: absolute;
+  z-index: 3;
+  right: 5vh;
+  bottom: 3.4vh;
+  display: flex;
+  align-items: center;
+  gap: 1.1vh;
+  padding: 0.8vh 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 1.95vh;
+  text-shadow: var(--floor-shadow);
+  cursor: pointer;
+  outline: none;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s;
+}
+.hm-arrange > .gm-svg {
+  width: 2.2vh;
+  height: 2.2vh;
+}
+.hm.is-open .hm-arrange {
+  opacity: 0.7;
+  pointer-events: auto;
+  transition: opacity 0.5s 0.3s;
+}
+.hm.is-open .hm-arrange:hover {
+  opacity: 1;
+  transition-delay: 0s;
+}
+.hm.is-open.is-arranging .hm-arrange {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+.gm.hm-side {
+  position: absolute;
+  z-index: 5;
+  inset: 0 0 0 auto;
+  width: 54vh;
+  background: rgb(var(--gm-dark) / 0.95);
+  box-shadow:
+    0 0 7vh rgba(0, 0, 0, 0.5),
+    inset 0.1vh 0 0 rgba(255, 255, 255, 0.1);
+  font-size: 2.1vh;
+  transform: translateX(104%);
+  visibility: hidden;
+  transition:
+    transform 0.28s cubic-bezier(0.5, 0, 0.9, 0.6),
+    visibility 0s 0.28s;
+  pointer-events: none;
+}
+.gm.hm-side.is-open {
+  transform: none;
+  visibility: visible;
+  transition: transform 0.6s var(--glide);
+  pointer-events: auto;
+}
+.hm-side .cu {
+  padding-top: 13vh;
+}
+.hm-side .cu-icon {
+  display: grid;
+  place-items: center;
+}
+.hm-side .cu-icon .floor-icon {
+  width: 2.7vh;
+  height: 2.7vh;
+}
+.hm-side .cu-row {
+  height: 5.6vh;
+  font-size: 2.3vh;
+  --c: var(--c-act);
+}
+.hm-side .cu-extra {
+  --c: var(--c-act);
+  font-size: 2.15vh;
+}
+.hm-side .cu-list {
+  margin-top: 2vh;
+  min-height: 0;
+}
+.hm-side .hm-help {
+  margin-top: 0.7vh;
+  font-size: 1.95vh;
+  opacity: 0.66;
+}
+.hm-side .cu > .cu-title {
+  margin-top: 3vh;
+}
+.hm-side button {
+  padding-left: 0;
+  padding-right: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  outline: none;
+}
+.hm-side .cu > .cu-about {
+  min-height: 5.4vh;
+}
+.hm-side .cu-foot {
+  justify-content: space-between;
+  margin-top: 2vh;
+  padding-bottom: 3vh;
+}
+.hm-side .cu-done {
+  font-size: 2.4vh;
+}
+
+/* Animations réduites (réglage de Windows) */
+@media (prefers-reduced-motion: reduce) {
+  .hm *,
+  .hm {
+    transition-duration: 0.01s !important;
+    transition-delay: 0s !important;
+    animation-duration: 0.01s !important;
+  }
+}

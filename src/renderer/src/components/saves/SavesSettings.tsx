@@ -68,12 +68,12 @@ const KEPT_HINTS: Record<number, string> = {
 }
 
 /** « 20 décembre » */
-function dayText(iso: string): string {
+export function dayText(iso: string): string {
   return new Date(iso).toLocaleDateString(locale(), { day: 'numeric', month: 'long' })
 }
 
 /** « 340 Ko », « 12 Mo », « 1,2 Go » */
-function sizeText(bytes: number): string {
+export function sizeText(bytes: number): string {
   if (bytes < 1024 * 1024) return t('{valeur} Ko', { valeur: Math.max(1, Math.round(bytes / 1024)) })
   if (bytes < 1024 * 1024 * 1024) return t('{valeur} Mo', { valeur: Math.round(bytes / (1024 * 1024)) })
   return t('{valeur} Go', { valeur: (bytes / (1024 * 1024 * 1024)).toLocaleString(locale(), { maximumFractionDigits: 1 }) })

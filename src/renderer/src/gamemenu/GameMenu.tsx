@@ -1,8 +1,9 @@
 // Le MENU EN JEU de la DA principale (appui long sur le bouton Xbox / PS, en jeu comme par-dessus le hub). Ce fichier est
 // sa COQUILLE : il écoute le processus principal (main/gameOverlay.ts), la manette, le clavier et la souris, et montre
-// celui des deux menus que le joueur a choisi (Paramètres › Apparence › Menu en jeu) :
-//  - « Le volet » (volet/Volet.tsx) : un panneau à gauche, de vrais boutons ;
+// celui des deux menus que le joueur a choisi (Paramètres › Menus) :
+//  - « Le volet » (volet/Volet.tsx) : un panneau à gauche, de vrais boutons. Dans le hub, c'est toujours lui ;
 //  - « Un seul trait » (trait/Trait.tsx) : des mots, un trait lumineux, rien d'autre.
+// Leurs grandes pages (amis, son, paramètres, choix du service de musique) sont dans panels/ : les mêmes que dans le hub.
 // À côté de lui, « Personnaliser » (customize/Customize.tsx) : ce qu'on met dedans, et lequel des deux on veut.
 // Les autres DA gardent leur panneau à droite (components/OverlayPanel.tsx).
 //
@@ -13,13 +14,16 @@
 import { useEffect, useRef, useState, type MutableRefObject, type ReactElement } from 'react'
 import type { Game, OverlayClosingStep, OverlayInfo } from '@shared/types'
 import { DEFAULT_SCROLL_SETTINGS } from '@shared/scroll'
-import { HUB_ITEMS, type GameMenuKind, type GameMenuLayout, type MenuItemId } from '@shared/gameMenu'
+import { hubItems, type GameMenuKind, type GameMenuLayout, type MenuItemId } from '@shared/gameMenu'
+import type { PageRequest } from '@shared/pages'
 import VirtualKeyboard, { virtualKeyboardAction } from '../components/VirtualKeyboard'
 import type { NavAction } from '../input/actions'
 import { useGamepad } from '../input/useGamepad'
 import { useKeyboard } from '../input/useKeyboard'
 import { closeVirtualKeyboard, keyboardTarget } from '../input/virtualKeyboard'
+import { registerPageHost } from '../panels/openPage'
 import { readShot } from '../readShot'
+import { changeSettings, onSettings } from '../settingsStore'
 import { usePaintAck } from '../usePaintAck'
 import Customize from './customize/Customize'
 import { useDragging } from './customize/useDragging'
@@ -27,6 +31,8 @@ import { isUseful, MenuDataProvider, useMenuData } from './data/menuData'
 import GameShot from './GameShot'
 import { softPhoto } from './softPhoto'
 import Trait from './trait/Trait'
+import { useHubGlass } from './useHubGlass'
+import { itemOfPage } from './volet/behaviour'
 import Volet from './volet/Volet'
 import './game-menu.css'
 import './volet/volet.css'
@@ -36,7 +42,6 @@ import './player/lists.css'
 import './player/left.css'
 import './player/full/full.css'
 import './customize/customize.css'
-import './party.css'
 
 /** Ce que chaque menu fait d'une touche (renvoyer false : la touche n'est pas pour lui). */
 export type MenuAction = (action: NavAction, key?: string) => boolean | void
@@ -57,8 +62,10 @@ export interface MenuViewProps {
   moving: MenuItemId | null
   /** Ouvre (ou referme) « Personnaliser » (absent : le bouton n'y est pas, menu par-dessus le hub). */
   onCustomize?: () => void
-  /** La page à montrer tout de suite (« Partie vocale », ouverte depuis le hub ou par une invitation). */
-  firstPage: MenuItemId | null
+  /** La page à montrer tout de suite (« Amis », ouverts par une invitation…). */
+  firstPage: PageRequest | null
+  /** De quoi lui faire montrer une page plus tard : une autre page le demande (panels/openPage.ts). */
+  showRef: MutableRefObject<((page: PageRequest) => void) | null>
   /** Le dernier geste venait de la souris : une page s'ouvre alors sans rien choisir d'avance. */
   byMouse: MutableRefObject<boolean>
   actionRef: MutableRefObject<MenuAction | null>
@@ -68,7 +75,7 @@ export interface MenuViewProps {
 
 interface Opened {
   info: OverlayInfo
-  /** La photo du jeu, toute floue (le « verre » du volet). */
+  /** La photo de ce qu'il y a derrière, le jeu ou le hub, toute floue (le « verre » du volet). */
   soft: string | null
   /** Sa photo (null : par-dessus le hub, ou elle n'a pas pu être lue). */
   shot: HTMLImageElement | null
@@ -92,7 +99,7 @@ export default function GameMenu(): ReactElement | null {
         .then(setGames)
         .catch(() => {})
       // (tout est décodé AVANT d'afficher le menu : sinon il apparaîtrait d'abord sans)
-      void Promise.all([softPhoto(info.small), info.background ? readShot(info.background) : null]).then(([soft, shot]) => {
+      void Promise.all([softPhoto(info.small, info.overHub), info.background ? readShot(info.background) : null]).then(([soft, shot]) => {
         if (count !== last) return
         closeVirtualKeyboard()
         setClosing(null)
@@ -100,6 +107,9 @@ export default function GameMenu(): ReactElement | null {
         setOpened({ info, soft, shot, count })
       })
     })
+    // (un jeu renommé, sa jaquette changée… pendant que le menu est ouvert)
+    const stopUpdated = window.api.onGameUpdated((game) => setGames((list) => list.map((one) => (one.id === game.id ? game : one))))
+    const stopRemoved = window.api.onGameRemoved((id) => setGames((list) => list.filter((one) => one.id !== id)))
     const stopEnter = window.api.onOverlayEnter(() => setShown(true))
     const stopClosing = window.api.onOverlayClosing((step) => {
       setClosing(step)
@@ -110,6 +120,8 @@ export default function GameMenu(): ReactElement | null {
     })
     return () => {
       stopOpened()
+      stopUpdated()
+      stopRemoved()
       stopEnter()
       stopClosing()
     }
@@ -156,24 +168,54 @@ const KIND_OUT = 260
 
 function Menu({ info, soft, shot, open, unfreezing, kind, layout, onKind, onLayout }: MenuProps): ReactElement {
   const data = useMenuData()
-  const overHub = !info.game
+  const { overHub } = data
   const [customizing, setCustomizing] = useState(false)
   const [moving, setMoving] = useState<MenuItemId | null>(null)
-  const [picked, setPicked] = useState<MenuItemId>(info.view === 'party' ? 'voice' : 'resume')
+  const [firstPage, setFirstPage] = useState<PageRequest | null>(info.view ?? null)
+  /** La ligne d'une page demandée. */
+  const [asked, setAsked] = useState(() => firstPage && itemOfPage(firstPage.id, []))
+  const [picked, setPicked] = useState<MenuItemId>(asked ?? 'resume')
 
-  // On change de menu dans « Personnaliser » : l'ancien sort d'abord
-  const [shownKind, setShownKind] = useState(kind)
+  // On change de menu dans « Personnaliser » : l'ancien sort d'abord. (Dans le hub, c'est toujours « Le volet ».)
+  const wanted: GameMenuKind = overHub ? 'volet' : kind
+  const [shownKind, setShownKind] = useState(wanted)
   useEffect(() => {
-    if (kind === shownKind) return
-    const timer = setTimeout(() => setShownKind(kind), KIND_OUT)
+    if (wanted === shownKind) return
+    const timer = setTimeout(() => setShownKind(wanted), KIND_OUT)
     return () => clearTimeout(timer)
-  }, [kind, shownKind])
+  }, [wanted, shownKind])
+  // On en change dans ses « Paramètres » : pareil, et le nouveau s'ouvre au même endroit
+  const latestKind = useRef(kind)
+  latestKind.current = kind
+  useEffect(() => {
+    if (overHub) return
+    return onSettings(({ gameMenu }) => {
+      if (gameMenu === latestKind.current) return
+      setFirstPage({ id: 'settings', detail: { group: 'menus', aim: 'game-menu' } })
+      setAsked('settings')
+      onKind(gameMenu)
+    })
+  }, [])
 
-  // Ce qui est dans le menu : la liste du joueur, sans ce qui serait vide. En partie vocale (ou invité), elle est toujours
-  // là, même retirée du menu : on doit pouvoir couper son micro.
-  const list: readonly MenuItemId[] = overHub ? HUB_ITEMS : layout[shownKind]
+  // Une page en ouvre une autre (« Tous les paramètres » › « Son »), ou demande au hub ce que lui seul sait faire
+  const showRef = useRef<MenuViewProps['showRef']['current']>(null)
+  useEffect(
+    () =>
+      registerPageHost({
+        show: (page) => {
+          setAsked(itemOfPage(page.id, []))
+          showRef.current?.(page)
+        },
+        askHub: (order) => void window.api.askHub(order)
+      }),
+    []
+  )
+
+  // Ce qui est dans le menu : la liste du joueur, sans ce qui serait vide. En partie vocale (ou invité), « Amis » est toujours
+  // là, même retiré du menu : on doit pouvoir couper son micro. Et la ligne d'une page qu'on a demandée aussi.
+  const list: readonly MenuItemId[] = overHub ? hubItems(!!info.game) : layout[shownKind]
   const talking = !!data.social?.party || !!data.social?.invite
-  const items = customizing ? [...list] : withVoice([...list], talking).filter((id) => isUseful(id, data))
+  const items = customizing ? [...list] : withThese([...list], [talking && 'friends', asked]).filter((id) => isUseful(id, data))
   const selected = items.includes(picked) ? picked : items[0]
 
   // Ce qu'on change part tout seul dans les réglages (une chose qu'on déplace : une fois posée)
@@ -182,8 +224,8 @@ function Menu({ info, soft, shot, open, unfreezing, kind, layout, onKind, onLayo
     if (moving) return
     const before = saved.current
     saved.current = { kind, layout }
-    if (kind !== before.kind) void window.api.saveSettings({ gameMenu: kind })
-    if (layout !== before.layout) void window.api.saveSettings({ gameMenuLayout: layout })
+    if (kind !== before.kind) changeSettings({ gameMenu: kind }, 'now')
+    if (layout !== before.layout) changeSettings({ gameMenuLayout: layout }, 'now')
   }, [kind, layout, moving])
 
   // ----- Manette, clavier, souris -----
@@ -201,7 +243,10 @@ function Menu({ info, soft, shot, open, unfreezing, kind, layout, onKind, onLayo
     if (action !== 'letter') setByMouse(false)
     // Clavier virtuel ouvert (pseudo rempli à la manette) : c'est lui qui écoute
     if (keyboardTarget()) return virtualKeyboardAction(action, key)
-    return (customizing ? customizeAction : menuAction).current?.(action, key)
+    // (sur le hub, ☰ et la touche M l'ouvrent : ils le referment aussi)
+    if (overHub && action === 'menu') return void window.api.overlayAction('resume')
+    const did = (customizing ? customizeAction : menuAction).current?.(action, key)
+    return did === false && overHub && action === 'letter' && key === 'm' ? void window.api.overlayAction('resume') : did
   }
   useKeyboard(onAction, open)
   useGamepad((action) => void onAction(action), open, {
@@ -219,23 +264,28 @@ function Menu({ info, soft, shot, open, unfreezing, kind, layout, onKind, onLayo
     }
   })
 
+  const box = useRef<HTMLDivElement>(null)
+  useHubGlass(box, overHub)
+
   const menu: MenuViewProps = {
     items,
     layout,
-    open: open && kind === shownKind,
+    open: open && wanted === shownKind,
     selected,
     onSelect: setPicked,
     customizing,
     moving,
     onCustomize: overHub ? undefined : () => setCustomizing(!customizing),
-    firstPage: info.view === 'party' && !customizing ? 'voice' : null,
+    firstPage: customizing ? null : firstPage,
+    showRef,
     byMouse,
     actionRef: menuAction,
     room
   }
   return (
     <div
-      className={`gm gm-${shownKind}${menu.open ? ' is-open' : ''}${unfreezing ? ' is-unfreezing' : ''}${mouse ? ' with-mouse' : ''}${overHub ? ' is-over-hub' : ''}${customizing ? ' is-custom' : ''}${moving && mouse ? ' is-grabbing' : ''}`}
+      ref={box}
+      className={`gm gm-${shownKind}${menu.open ? ' is-open' : ''}${unfreezing ? ' is-unfreezing' : ''}${mouse ? ' with-mouse' : ''}${overHub ? ' is-over-hub' : ''}${info.game ? ' has-game' : ''}${soft ? ' has-glass' : ''}${customizing ? ' is-custom' : ''}${moving && mouse ? ' is-grabbing' : ''}`}
       style={soft ? { ['--gm-photo' as string]: `url("${soft}")` } : undefined}
       onPointerMoveCapture={(event) => {
         // (une souris immobile sous le menu ne vole jamais le choix de la manette)
@@ -249,7 +299,7 @@ function Menu({ info, soft, shot, open, unfreezing, kind, layout, onKind, onLayo
       {KINDS.map((one) => (
         <div
           key={one}
-          className={`gm-veil gm-veil-${one}${open && one === kind ? ' is-on' : ''}`}
+          className={`gm-veil gm-veil-${one}${open && one === wanted ? ' is-on' : ''}`}
           onClick={() => (customizing ? setCustomizing(false) : void window.api.overlayAction('resume'))}
         />
       ))}
@@ -276,9 +326,10 @@ function Menu({ info, soft, shot, open, unfreezing, kind, layout, onKind, onLayo
   )
 }
 
-/** Ajoute la partie vocale à la liste si on est en train de parler et qu'elle n'y est pas (juste sous « Reprendre »). */
-function withVoice(items: MenuItemId[], talking: boolean): MenuItemId[] {
-  return talking && !items.includes('voice') ? [...items.slice(0, 1), 'voice', ...items.slice(1)] : items
+/** Ajoute à la liste celles qui n'y sont pas, juste sous « Reprendre ». */
+function withThese(items: MenuItemId[], more: (MenuItemId | false | null)[]): MenuItemId[] {
+  const missing = more.filter((id): id is MenuItemId => !!id && !items.includes(id))
+  return missing.length > 0 ? [...items.slice(0, 1), ...new Set(missing), ...items.slice(1)] : items
 }
 
 /** Le petit mot en bas de l'écran (« Clip publié dans ton carnet. »). Il garde son texte pendant qu'il s'en va. */

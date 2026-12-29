@@ -2,8 +2,7 @@
 // les autres lignes ne parlent pas du jeu). Il part vers le haut avec sa ligne, et revient avec elle.
 import { useRef, useState } from 'react'
 import { PILE } from '../shelf3d/pile'
-import { clamp, put, see, Spring, useFrame } from './motion'
-import { lineLeft } from './FloorLine'
+import { clamp, lineLeft, put, see, Spring, useFrame } from './motion'
 
 /** Où commence le logo, après la pile de jaquettes. */
 const AFTER_PILE = 19.6

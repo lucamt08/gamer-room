@@ -31,8 +31,14 @@
   background: linear-gradient(rgb(var(--gm-dark) / 0.74), rgb(var(--gm-dark) / 0.84) 40%);
   box-shadow: inset -0.1cqh 0 0 rgba(255, 255, 255, 0.1);
 }
-/* (par-dessus le hub, pas de photo : un fond plein, de la couleur du verre de la palette) */
-.gm.is-over-hub .gm-shade {
+/* (une photo du hub toute neuve, qui arrive en fondu sur l'ancienne : useHubGlass.ts) */
+.gm-soft-next {
+  position: absolute;
+  inset: 0;
+  background: center / cover;
+}
+/* (la photo du hub n'a pas pu être prise : un fond plein, de la couleur du verre de la palette) */
+.gm.is-over-hub:not(.has-glass) .gm-shade {
   background: linear-gradient(color-mix(in srgb, rgb(var(--glass-rgb)) 80%, rgb(var(--gm-dark))), color-mix(in srgb, rgb(var(--glass-rgb)) 45%, rgb(var(--gm-dark))));
 }
 /* La jaquette du jeu donne sa couleur au haut du volet */
@@ -81,7 +87,7 @@
   left: 12.8cqh;
   right: 0;
 }
-.gm.is-over-hub .gm-title {
+.gm:not(.has-game) .gm-title {
   left: 0;
 }
 .gm-title > h2 {
@@ -862,11 +868,6 @@
   margin: 0 0 0 -18.3cqh;
   opacity: 0;
   cursor: pointer;
-}
-/* « Partie vocale » et « Amis » : la page de la partie vocale (party/PartyPanel.tsx), qui défile toute seule */
-.gm-pg-party {
-  height: 67cqh;
-  padding-bottom: 0;
 }
 /* Le clip : son image */
 .gm-poster {

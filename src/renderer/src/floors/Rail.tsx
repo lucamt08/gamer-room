@@ -1,6 +1,6 @@
-// Une RANGÉE du menu sous le carrousel : des éléments côte à côte ; celui qui est choisi grandit, ses voisins s'écartent,
-// et la rangée ne glisse que s'il le faut (jamais un élément à moitié dehors). Sert aux lignes et à leurs tiroirs
-// (FloorLine.tsx). Les places sont calculées ici, image par image (motion.ts), en % de la hauteur de l'écran.
+// Une RANGÉE du menu sous le hub : des éléments côte à côte ; celui qui est choisi grandit, ses voisins s'écartent, et la
+// rangée ne glisse que s'il le faut (jamais un élément à moitié dehors). Sert à la ligne du jeu et à ses tiroirs
+// (GameRow.tsx). Les places sont calculées ici, image par image (motion.ts), en % de la hauteur de l'écran.
 //
 // Souris : la survoler choisit (seulement si elle bouge), un clic agit, et on peut attraper la rangée et la lancer.
 import { useEffect, useRef, type ReactNode } from 'react'
@@ -12,8 +12,6 @@ export interface RailItem {
   ratio: number
   /** Un peu effacé (un ami hors ligne…). */
   dim?: boolean
-  /** Place en plus avant lui (il commence un autre groupe). */
-  space?: number
 }
 
 interface Props<T extends RailItem> {
@@ -73,7 +71,7 @@ export default function Rail<T extends RailItem>(props: Props<T>) {
     return items.map((item, n) => {
       const near = ease(0, 1, clamp(1 - Math.abs(n - p))) * grow
       const h = mix(small, big, near)
-      x += (item.space ?? 0) + (n > 0 ? air * near : 0)
+      if (n > 0) x += air * near
       const spot = { x, w: h * item.ratio, h }
       x += spot.w + gap + air * near
       return spot

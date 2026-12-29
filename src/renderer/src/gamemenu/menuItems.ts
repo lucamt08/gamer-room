@@ -1,11 +1,13 @@
 // Chaque chose du menu en jeu : son nom, son dessin, sa couleur (son RÔLE, theme/roles.css), où elle en est, et ce que fait
 // le geste tout prêt (bouton X de la manette, ou « Valider » quand il n'y a rien à ouvrir). Commun aux deux menus.
 import type { MenuItemId } from '@shared/gameMenu'
-import { formatPercent, locale, t, tn } from '@shared/i18n'
+import { formatPercent, locale, t } from '@shared/i18n'
 import type { ControlHint } from '../components/ControlHints'
+import { friendsState, needsService, outputTitle } from '../panels/names'
+import { askHub } from '../panels/openPage'
 import type { IconName } from './icons'
 import type { MenuData } from './data/menuData'
-import { outputName, VOLUME_STEP } from './data/useSound'
+import { VOLUME_STEP } from './data/useSound'
 
 /** nav : se repérer ; act : jouer ; on : ce qui est allumé ; note : étoiles, succès ; social : amis ; heart : j'aime. */
 export type Role = 'nav' | 'act' | 'on' | 'note' | 'social' | 'heart' | 'danger'
@@ -14,7 +16,6 @@ export const ITEM_ICONS: Record<MenuItemId, IconName> = {
   resume: 'resume',
   music: 'music',
   playlists: 'playlists',
-  voice: 'voice',
   friends: 'friends',
   volume: 'volume',
   output: 'output',
@@ -23,6 +24,7 @@ export const ITEM_ICONS: Record<MenuItemId, IconName> = {
   note: 'note', // pas-a-traduire (le nom de l'icône)
   save: 'save',
   download: 'download',
+  settings: 'sliders',
   full: 'full',
   hub: 'hub',
   quit: 'quit'
@@ -32,7 +34,6 @@ export const ITEM_ROLES: Record<MenuItemId, Role> = {
   resume: 'act',
   music: 'on',
   playlists: 'on',
-  voice: 'social',
   friends: 'social',
   volume: 'on',
   output: 'on',
@@ -41,26 +42,28 @@ export const ITEM_ROLES: Record<MenuItemId, Role> = {
   note: 'note', // pas-a-traduire (le nom de la couleur)
   save: 'on',
   download: 'act',
+  settings: 'nav',
   full: 'nav',
   hub: 'nav',
   quit: 'danger'
 }
 
-/** Le nom d'une chose, sur son bouton. `overHub` : par-dessus le hub, « Reprendre » veut dire « Fermer le menu ». */
-export function itemName(id: MenuItemId, overHub = false): string {
+/**
+ * Le nom d'une chose, sur son bouton. `place` : où le menu est posé. Sur le hub, tout en haut, « Reprendre » s'il y a une partie
+ * en pause derrière, sinon « Revenir au hub » ; tout en bas, c'est Gamer Room qu'on quitte.
+ */
+export function itemName(id: MenuItemId, place?: Pick<MenuData, 'overHub' | 'game'>): string {
   switch (id) {
     case 'resume':
-      return overHub ? t('Fermer le menu') : t('Reprendre')
+      return place?.overHub && !place.game ? t('Revenir au hub') : t('Reprendre')
     case 'music':
       return t('Musique')
     case 'playlists':
       return t('Playlists')
-    case 'voice':
-      return t('Partie vocale')
     case 'friends':
       return t('Amis')
     case 'volume':
-      return t('Volume')
+      return t('Son')
     case 'output':
       return t('Sortie du son')
     case 'clip':
@@ -73,12 +76,14 @@ export function itemName(id: MenuItemId, overHub = false): string {
       return t('Sauvegarde')
     case 'download':
       return t('Téléchargements')
+    case 'settings':
+      return t('Paramètres')
     case 'full':
       return t('Plein écran')
     case 'hub':
-      return t('Gamer Room')
+      return t('Revenir au hub')
     case 'quit':
-      return t('Quitter le jeu')
+      return place?.overHub ? t('Quitter Gamer Room') : t('Quitter le jeu')
   }
 }
 
@@ -91,10 +96,8 @@ export function itemAbout(id: MenuItemId): string {
       return t('Ce qui joue, la pause, la suite')
     case 'playlists':
       return t('En lancer une sans quitter le jeu')
-    case 'voice':
-      return t('Qui parle, ton micro')
     case 'friends':
-      return t('Qui joue, à quoi, les inviter')
+      return t('Qui joue, à quoi, leur parler, ton micro')
     case 'volume':
       return t('Le son du PC, et la musique à part')
     case 'output':
@@ -109,6 +112,8 @@ export function itemAbout(id: MenuItemId): string {
       return t('Copier ta partie maintenant')
     case 'download':
       return t('Où en est le jeu qui s’installe')
+    case 'settings':
+      return t('Tout ce qui se règle')
     case 'full':
       return t('Remettre le jeu sur tout l’écran')
     case 'hub':
@@ -116,26 +121,6 @@ export function itemAbout(id: MenuItemId): string {
     case 'quit':
       return t('Fermer le jeu')
   }
-}
-
-const andList = (names: string[]): string => new Intl.ListFormat(locale(), { type: 'conjunction' }).format(names)
-
-function voiceState({ social }: MenuData): string {
-  if (!social) return ''
-  if (social.invite) return t("{fromName} t'invite", { fromName: social.invite.fromName })
-  if (!social.party) return social.friends.length === 0 ? t('Ajoute tes amis') : t('Personne')
-  if (social.party.muted) return t('Micro coupé')
-  const names = social.party.members.filter((one) => one.state === 'connected').map((one) => one.name)
-  if (names.length > 0) return t('Avec {amis}', { amis: andList(names) })
-  return social.party.invited.length > 0 ? t('Invitation envoyée à {name}…', { name: social.party.invited[0].name }) : t('Connexion…')
-}
-
-function friendsState({ social }: MenuData): string {
-  if (!social) return ''
-  if (social.requests.length > 0) return t('{name} veut devenir ton ami', { name: social.requests[0].name })
-  if (social.friends.length === 0) return t('Ajoute tes amis')
-  const online = social.friends.filter((one) => one.online).length
-  return online === 0 ? t('Aucun ami en ligne') : tn(online, '{n} ami en ligne', '{n} amis en ligne')
 }
 
 function clipState({ clip }: MenuData): string {
@@ -155,19 +140,18 @@ export function noteText(rating: number | null): string {
 export function itemState(id: MenuItemId, data: MenuData): string {
   switch (id) {
     case 'music':
+      if (needsService(data)) return t('Choisir mon service')
       if (!data.music.track) return t('Rien ne joue')
       return data.music.track.playing ? data.music.track.title : t('En pause')
     case 'playlists':
       return data.music.playlists.find((one) => one.uri === data.music.track?.contextUri)?.name ?? ''
-    case 'voice':
-      return voiceState(data)
     case 'friends':
       return friendsState(data)
     case 'volume':
       if (!data.sound.volume) return ''
       return data.sound.volume.muted ? t('Coupé') : formatPercent(data.sound.volume.level)
     case 'output':
-      return data.sound.output ? outputName(data.sound.output).title : ''
+      return outputTitle(data)
     case 'clip':
       return clipState(data)
     case 'trophies':
@@ -210,7 +194,7 @@ export function quickAction(id: MenuItemId, data: MenuData): boolean {
     case 'music':
       data.music.press('playPause')
       return true
-    case 'voice':
+    case 'friends':
       if (!data.social?.party) return false
       void window.api.setVoiceMuted(!data.social.party.muted)
       return true
@@ -227,13 +211,16 @@ export function quickAction(id: MenuItemId, data: MenuData): boolean {
       data.save.copy()
       return true
     case 'resume':
-      void window.api.overlayAction('resume')
+      // (sur le hub : la partie en pause reprend, ou le menu s'en va et on revient aux jeux)
+      if (data.overHub) askHub({ do: data.game ? 'resume' : 'home' })
+      else void window.api.overlayAction('resume')
       return true
     case 'full':
       void window.api.overlayAction('fullscreen')
       return true
     case 'hub':
-      void window.api.overlayAction('hub')
+      if (data.overHub) askHub({ do: 'home' })
+      else void window.api.overlayAction('hub')
       return true
     default:
       return false
@@ -245,7 +232,7 @@ export function quickLabel(id: MenuItemId, data: MenuData): string {
   switch (id) {
     case 'music':
       return data.music.track?.playing ? t('Pause') : t('Lecture')
-    case 'voice':
+    case 'friends':
       if (!data.social?.party) return ''
       return data.social.party.muted ? t('Ouvrir le micro') : t('Couper le micro')
     case 'volume':
@@ -261,7 +248,7 @@ export function quickLabel(id: MenuItemId, data: MenuData): string {
 export function confirmLabel(id: MenuItemId, data: MenuData): string {
   switch (id) {
     case 'resume':
-      return data.game ? t('Reprendre') : t('Fermer')
+      return data.game ? t('Reprendre') : t('Revenir')
     case 'music':
       return data.music.track?.playing ? t('Pause') : t('Lecture')
     case 'volume':
@@ -294,7 +281,7 @@ export function turnLabel(id: MenuItemId): string {
 }
 
 /** B ferme le menu, partout. */
-export const closeHint = (data: MenuData): ControlHint => ({ pad: 'face-right', label: data.game ? t('Reprendre') : t('Fermer') })
+export const closeHint = (data: MenuData): ControlHint => ({ pad: 'face-right', label: data.overHub ? t('Fermer') : t('Reprendre') })
 
 /** Fait sortir le son par la sortie d'après (ou d'avant). */
 export function nextOutput(data: MenuData, step: 1 | -1): void {

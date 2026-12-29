@@ -109,15 +109,22 @@ function toInput(game: CarnetGameRef, draft: Draft, before: CarnetCard | undefin
   }
 }
 
+/** La fiche ou le profil à montrer tout de suite (null : un écran du rail). */
+function screenToOpen(open: CarnetOpen): ScreenKind | null {
+  if (open.game) return { kind: 'game', game: open.game }
+  return open.friend ? { kind: 'friend', id: open.friend } : null
+}
+
 /** Un élément de quoi on peut repartir. */
 const activeElement = (): HTMLElement | null => (document.activeElement instanceof HTMLElement ? document.activeElement : null)
 
 /**
  * @param games  la bibliothèque du joueur
- * @param open   ce qui s'ouvre au début : un écran du rail, ou directement la fiche d'un jeu
- * @param onExit ouvert directement sur une fiche : B (ou « Retour ») sur elle fait ça, au lieu de montrer le rail
+ * @param open   ce qui s'ouvre au début : un écran du rail, ou directement la fiche d'un jeu, le profil d'un ami
+ * @param onExit ouvert directement sur une fiche ou un profil : B (ou « Retour ») dessus fait ça, au lieu de montrer le rail
  */
 export function useCarnetBook(games: Game[], open: CarnetOpen, onExit: () => void) {
+  const opened = screenToOpen(open)
   const state = useCarnet()
   const social = useSocialState()
   const [view, setViewState] = useState<CarnetView>(viewOfTab(open.tab))
@@ -126,7 +133,7 @@ export function useCarnetBook(games: Game[], open: CarnetOpen, onExit: () => voi
   const [feedSource, setFeedSourceState] = useState<FeedSource>('friends')
   /** Les lectures sur les relais : « discover », « game:<clé> », « person:<id> ». */
   const [publicLoad, setPublicLoad] = useState<Record<string, PublicLoad>>({})
-  const [screens, setScreens] = useState<Screen[]>(() => (open.game ? [{ kind: 'game', game: open.game, from: null, n: 0 }] : []))
+  const [screens, setScreens] = useState<Screen[]>(() => (opened ? [{ ...opened, from: null, n: 0 }] : []))
   const [modals, setModals] = useState<Modal[]>([])
   /** La publication dont on choisit la réaction (« propriétaire clé »), ou null. */
   const [reacting, setReacting] = useState<string | null>(null)
@@ -142,10 +149,10 @@ export function useCarnetBook(games: Game[], open: CarnetOpen, onExit: () => voi
   screensRef.current = screens
   const draftRef = useRef(draft)
   const counter = useRef(1)
-  /** Ouvert directement sur une fiche : y revenir en arrière « sort » du carnet (onExit). */
-  const direct = useRef(!!open.game)
+  /** Ouvert directement sur une fiche ou un profil : y revenir en arrière « sort » du carnet (onExit). */
+  const direct = useRef(!!opened)
   const closing = useRef(false)
-  const focusNext = useRef<FocusTarget | null>(open.game ? 'main' : null)
+  const focusNext = useRef<FocusTarget | null>(opened ? 'main' : null)
 
   // ---------- Le petit message ----------
   /** Un petit message en bas ; `{}` dans le texte = `strong`, écrit en gras (le nom d'un jeu, d'un ami). */
@@ -305,18 +312,19 @@ export function useCarnetBook(games: Game[], open: CarnetOpen, onExit: () => voi
     return true
   }
 
-  /** Montre autre chose (demandé de l'extérieur) : un écran du rail, ou directement la fiche d'un jeu. */
+  /** Montre autre chose (demandé de l'extérieur) : un écran du rail, ou directement la fiche d'un jeu, le profil d'un ami. */
   const show = (next: CarnetOpen): void => {
     void flushDraft()
-    direct.current = !!next.game
+    const screen = screenToOpen(next)
+    direct.current = !!screen
     if (next.tab) {
       setViewState(viewOfTab(next.tab))
       if (next.tab === 'diary') setProfileTab('diary')
     }
     setModals([])
     setReacting(null)
-    setScreens(next.game ? [{ kind: 'game', game: next.game, from: null, n: counter.current++ }] : [])
-    if (next.game) focusNext.current = 'main'
+    setScreens(screen ? [{ ...screen, from: null, n: counter.current++ }] : [])
+    if (screen) focusNext.current = 'main'
   }
 
   /** Revient d'un cran. Renvoie false s'il n'y a plus rien à refermer (on est sur le Fil). */

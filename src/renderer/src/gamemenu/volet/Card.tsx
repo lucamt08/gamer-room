@@ -5,6 +5,7 @@
 import type { ReactElement } from 'react'
 import type { MenuItemId } from '@shared/gameMenu'
 import { formatPercent, t } from '@shared/i18n'
+import { needsService, outputTitle } from '../../panels/names'
 import { friendCover } from '../../party/friendCover'
 import { Icon } from '../icons'
 import { itemName, itemState, quickAction } from '../menuItems'
@@ -23,7 +24,7 @@ interface Props {
 
 export function CardBody({ id, kind, cursor }: Props): ReactElement {
   const data = useMenuData()
-  let name = itemName(id, !data.game)
+  let name = itemName(id, data)
   if (id === 'clip' && data.clip.busy) name = t('Un instant…')
   // (en petit, il n'y a pas la place d'écrire où ça en est : c'est son nom qui le dit)
   if (id === 'save' && data.save.state !== 'idle' && (kind === 'tile' || kind === 'half')) name = itemState(id, data)
@@ -57,9 +58,14 @@ function CardLine({ id, name, big }: { id: MenuItemId; name: string; big: boolea
   if (id === 'volume') {
     const { volume, setLevel } = data.sound
     const level = !volume || volume.muted ? 0 : volume.level
+    const output = outputTitle(data)
     return (
       <div className="gm-r">
-        <b>{name}</b>
+        {/* (par où il sort : écrit dessous, et choisi dans sa page) */}
+        <b>
+          {name}
+          {output && <small>{output}</small>}
+        </b>
         <Range value={level} label={t('Volume')} onChange={setLevel} tabIndex={-1} disabled={!volume} />
         <span className="gm-v">{!volume ? '' : volume.muted ? t('Coupé') : formatPercent(level)}</span>
         {chevron}
@@ -75,22 +81,20 @@ function CardLine({ id, name, big }: { id: MenuItemId; name: string; big: boolea
       </div>
     )
   }
-  if (id === 'voice' && big) {
-    const party = data.social?.party
+  if (id === 'friends' && big && data.social?.party) {
+    const { party } = data.social
     return (
       <div className="gm-r">
         <b>{name}</b>
         <span className="gm-st">{itemState(id, data)}</span>
-        {party && (
-          <Tool
-            icon={party.muted ? 'micOff' : 'mic'}
-            label={party.muted ? t('Ouvrir le micro') : t('Couper le micro')}
-            className="is-round"
-            lit={!party.muted}
-            onPress={() => quickAction('voice', data)}
-            tabIndex={-1}
-          />
-        )}
+        <Tool
+          icon={party.muted ? 'micOff' : 'mic'}
+          label={party.muted ? t('Ouvrir le micro') : t('Couper le micro')}
+          className="is-round"
+          lit={!party.muted}
+          onPress={() => quickAction('friends', data)}
+          tabIndex={-1}
+        />
       </div>
     )
   }
@@ -104,18 +108,30 @@ function CardLine({ id, name, big }: { id: MenuItemId; name: string; big: boolea
   )
 }
 
-/** La musique, en grand : la pochette à gauche (c'est son icône), le titre, l'avancée et les boutons. */
+/**
+ * La musique, en grand : la pochette à gauche (c'est son icône), le titre, l'avancée et les boutons. Aucun service relié : pas de
+ * boutons qui ne feraient rien, un seul geste possible, en choisir un.
+ */
 function MusicCard(): ReactElement {
-  const { music } = useMenuData()
+  const data = useMenuData()
+  const { music } = data
   const track = music.track
+  const none = needsService(data)
   return (
     <div className="gm-in is-music">
       <div className="gm-mt">
-        <b>{track?.title || t('Rien ne joue')}</b>
-        <small>{track ? track.artist : music.connected ? t('Choisis une playlist') : t('Lance ta musique : elle arrive ici')}</small>
+        <b>{track?.title || (none ? t('Ta musique') : t('Rien ne joue'))}</b>
+        <small>{track ? track.artist : none ? t('Spotify, Apple Music, la radio…') : t('Choisis une playlist')}</small>
       </div>
       {music.progress() !== null ? <TrackLine /> : <span />}
-      <Transport tabIndex={-1} />
+      {none ? (
+        <span className="pn-pick-service">
+          {t('Choisir mon service')}
+          <Icon name="right" />
+        </span>
+      ) : (
+        <Transport tabIndex={-1} />
+      )}
     </div>
   )
 }
@@ -126,28 +142,21 @@ function More({ id, cursor }: { id: MenuItemId; cursor: number }): ReactElement 
   switch (id) {
     case 'playlists':
       return <PlaylistStrip cursor={cursor} />
-    case 'voice': {
-      const members = data.social?.party?.members ?? []
-      const online = data.social?.friends.filter((one) => one.online) ?? []
-      return (
-        <div className="gm-faces">
-          {members.length > 0
-            ? members.slice(0, 5).map((one) => (
-                <span key={one.id}>
-                  <Face id={one.id} name={one.name} speaking={one.speaking} off={one.state !== 'connected'} />
-                  <small>{one.name}</small>
-                </span>
-              ))
-            : online.slice(0, 5).map((one) => (
-                <span key={one.id} className="is-off">
-                  <Face id={one.id} name={one.name} />
-                  <small>{one.name}</small>
-                </span>
-              ))}
-        </div>
-      )
-    }
     case 'friends': {
+      // En partie vocale : ceux qui y sont, et qui parle
+      const members = data.social?.party?.members ?? []
+      if (members.length > 0) {
+        return (
+          <div className="gm-faces">
+            {members.slice(0, 5).map((one) => (
+              <span key={one.id}>
+                <Face id={one.id} name={one.name} speaking={one.speaking} off={one.state !== 'connected'} />
+                <small>{one.name}</small>
+              </span>
+            ))}
+          </div>
+        )
+      }
       // (ceux qui sont en ligne d'abord ; à quoi ils jouent : la petite jaquette posée sur leur visage)
       const list = [...(data.social?.friends ?? [])].filter((one) => one.status === 'ok').sort((a, b) => Number(b.online) - Number(a.online))
       return (

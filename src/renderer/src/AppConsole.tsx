@@ -1,13 +1,13 @@
 // Hub « nouvelle DA » (style console, réglage Apparence → Style du hub, voir main.tsx) : l'accueil (rangée de jeux
 // + sections), la page « Tous les jeux », la fiche du jeu, les fenêtres modales et la navigation (clavier + manette).
-// L'ancienne DA (étagère 3D, mur de jaquettes, étages sous le carrousel) est dans App.tsx.
+// L'ancienne DA (étagère 3D, mur de jaquettes, menu sous le hub) est dans App.tsx.
 //
 // Ce fichier sert à TROIS DA (`variant`) : la « Nouvelle DA » (home/), « Cinéma » (cinema/) et « Pop » (pop/).
 // Elles ont la même navigation et les mêmes fenêtres ; seuls changent l'accueil affiché (HOMES), le fond et les
 // sons (HUB_SOUNDS). Dans « Pop », le menu du dessous est une barre d'icônes (pop/dockItems.ts) et la rangée a une
 // case de plus au bout : « Tous les jeux ».
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { Game, MediaApp, NewsArticle, NewsGame, RunningState, SgdbGame, Settings, ShopGame } from '@shared/types'
+import type { Game, MediaApp, RunningState, SgdbGame, Settings, ShopGame } from '@shared/types'
 import type { Download } from '@shared/downloads'
 import { t, tn } from '@shared/i18n'
 import { formatPlaytime, formatSize, totalPlaytimeSeconds } from '@shared/playtime'
@@ -49,6 +49,7 @@ import { useInputMode } from './input/inputMode'
 import { handleModalNav } from './input/focusNav'
 import { cleanError, countColumns, COVER_SEARCHES_AT_ONCE, forEachFewAtATime } from './utils'
 import { playTick } from './sound'
+import { setUiSoundVolume } from './uiSounds'
 import ConsoleBackground from './home/ConsoleBackground'
 import LaunchBlack, { useLaunchSteps, type LaunchKind } from './components/LaunchBlack'
 import { downloadFacts, playButtonLabel, updateFact } from './downloads/downloadTexts'
@@ -62,7 +63,7 @@ import Home from './home/Home'
 import HomeBackdrop from './home/HomeBackdrop'
 import LibraryPage, { TOOLBAR, type ToolbarItem } from './home/LibraryPage'
 import { useShowcase } from './home/useShowcase'
-import { useHomeSections, type SectionActions } from './home/sections'
+import { useHomeSections, type NewsFirst, type SectionActions } from './home/sections'
 import type { EdgeBump, HomeZone, HubVariant } from './home/homeProps'
 import { useBlurredCover } from './components/LaunchBackdrop'
 import { useHubSounds, type HubSounds } from './home/hubSounds'
@@ -73,6 +74,7 @@ import { setAmbience } from './cinema/ambience'
 import { useSocialState } from './social/useSocialState'
 import { useInviteChime } from './party/chime'
 import VoiceBadge from './components/VoiceBadge'
+import { openVolet } from './panels/openPage'
 import HomePop from './pop/HomePop'
 import { usePopDock } from './pop/dockItems'
 import { popSounds } from './pop/popSounds'
@@ -135,9 +137,9 @@ type ModalState =
   | { kind: 'sound' } // « Sortie du son » (casque, enceintes…)
   | { kind: 'pc' }
   | { kind: 'media'; view?: MediaView } // « Musique et vocal » : Spotify, Deezer, Discord… (MediaPanel.tsx)
-  | { kind: 'news'; first?: { game?: NewsGame; article?: NewsArticle } } // « Nouveautés » (NewsPanel.tsx)
+  | { kind: 'news'; first?: NewsFirst } // « Nouveautés » (NewsPanel.tsx)
   | { kind: 'shop'; first?: ShopGame } // « Magasin » : acheter des jeux (ShopPanel.tsx)
-  | { kind: 'manage'; initialChecked?: string[] } // « Gérer la bibliothèque » (suppression en masse)
+  | { kind: 'manage'; initialChecked?: string[] } // « Retirer des jeux » (plusieurs d’un coup)
   | { kind: 'search'; withKeyboard: boolean } // « Rechercher un jeu » (clavier virtuel tout de suite à la manette)
   | { kind: 'controllers' } // « Mes manettes » : la manette dessinée et ses touches (ControllerMenu.tsx)
   | { kind: 'carnet'; open: CarnetOpen } // « Carnet » de jeux : notes, avis, journal, amis (carnet/CarnetPanel.tsx)
@@ -156,6 +158,8 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
   const [games, setGames] = useState<Game[]>([])
   const [modal, setModal] = useState<ModalState>(null)
   const [running, setRunning] = useState<RunningState>({ running: false, gameId: null })
+  /** Combien de fois le rideau s'est levé sur le hub, compté quand le message arrive (voir App.tsx). */
+  const [lifts, setLifts] = useState(0)
   const [toast, setToast] = useState<{ text: string; error?: boolean } | null>(null)
   const [dragging, setDragging] = useState(false)
   // Téléchargements, tous magasins confondus (id du jeu → où il en est) : ceux qui sont en cours, et tous (mises à jour qui
@@ -240,11 +244,13 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
     window.api.getSettings().then(applySettings)
     // Un jeu corrigé en arrière-plan au démarrage (ex. "Longshot" → son vrai nom et sa jaquette)
     const stopGameUpdates = window.api.onGameUpdated(replaceGame)
+    const stopGameRemovals = window.api.onGameRemoved((id) => setGames((list) => list.filter((g) => g.id !== id)))
     const stopRunning = window.api.onRunningState((state) => {
       // (Fin d'une partie : plus d'écran « Retour à Gamer Room… » dans le hub. Le rideau attend que le hub soit
       // dessiné avant de se lever, voir paintAck.ts, et la lave du hub, qui descend, doit se voir.)
       lastRunning.current = state
       setRunning(state)
+      if (state.covered === false) setLifts((n) => n + 1)
       if (state.message) showToast(state.message)
       // Le lancement a appris quelque chose (vrai nom, jaquette…) : on met le jeu à jour
       if (state.game) replaceGame(state.game)
@@ -253,6 +259,7 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
     })
     return () => {
       stopGameUpdates()
+      stopGameRemovals()
       stopRunning()
     }
   }, [])
@@ -277,6 +284,8 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
     setScroll(settings)
     setLook({ backgroundMotion: settings.backgroundMotion, homeAmbience: settings.homeAmbience })
     setLibraryIds(settings.libraries)
+    // (les petits bruits de la carte « Installer » et du Carnet, uiSounds.ts ; l'accueil a les siens)
+    setUiSoundVolume(settings.uiSound ? settings.uiSoundVolume / 10 : 0)
     applyColors(settings)
     // (le fond de la DA : appliqué ici ET retenu pour le rideau, voir theme/look.ts)
     if (settings.homeStyle === variant) applyLook(lookOf(settings))
@@ -503,10 +512,12 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
 
   const pickAndAdd = async (): Promise<void> => {
     const path = await window.api.pickExecutable()
-    if (path) await addPaths([path])
+    if (!path) return
+    if (modal?.kind === 'pc') setModal(null) // (depuis « Ajouter un jeu » : c'est fait)
+    await addPaths([path])
   }
 
-  /** Jeux ajoutés depuis la fenêtre « Jeux de ce PC » : on les affiche, puis on cherche leurs jaquettes. */
+  /** Jeux ajoutés depuis la fenêtre « Ajouter un jeu » : on les affiche, puis on cherche leurs jaquettes. */
   const onImported = async (added: Game[]): Promise<void> => {
     setModal(null)
     if (added.length === 0) return
@@ -553,7 +564,7 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
     openShop: (first) => setModal({ kind: 'shop', first }),
     openMedia: (mediaView) => setModal({ kind: 'media', view: mediaView }),
     openMediaApp,
-    openParty: () => void window.api.openPartyMenu(),
+    openParty: () => openVolet(true),
     openSound: () => setModal({ kind: 'sound' }),
     openSettings: (tab) => setModal({ kind: 'settings', tab }),
     openControllers: () => setModal({ kind: 'controllers' }),
@@ -925,7 +936,7 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
     if (loadingNow) return
     // 0 ter bis. Un ami nous invite en partie vocale (VoiceBadge.tsx) : le bouton Menu ☰ ouvre la partie vocale, pour répondre
     if (action === 'menu' && social?.invite && !modal) {
-      void window.api.openPartyMenu()
+      openVolet(true)
       return
     }
     // 0 bis. Panneau du launcher ouvert : seul « retour » (Échap / B) compte, il referme le panneau. (Les cartes de Gamer Room,
@@ -1013,10 +1024,9 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
     else onHomeAction(action)
   }
 
-  // Fenêtre fermée (ou remplacée) : le clavier virtuel qui la remplissait se ferme aussi
-  useEffect(() => {
-    closeVirtualKeyboard()
-  }, [modal?.kind])
+  // Fenêtre fermée (ou remplacée) : le clavier virtuel qui la remplissait se ferme aussi. (Au départ de la précédente, pas à
+  // l'arrivée de la suivante : « Rechercher », à la manette, ouvre le sien en arrivant.)
+  useEffect(() => closeVirtualKeyboard, [modal?.kind])
 
   // Plus de jeu choisi (bibliothèque vide) : on referme la fiche
   useEffect(() => {
@@ -1027,8 +1037,13 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
   // la manette ne doit pas le piloter en douce pendant qu'on joue
   const isActive = (): boolean => document.visibilityState === 'visible' && document.hasFocus()
   const [hubVisible, setHubVisible] = useState(isActive)
+  /** Sa fenêtre est là, même si la main est ailleurs (le menu sur le côté, un fichier à choisir) : l'interface reste. */
+  const [onScreen, setOnScreen] = useState(() => document.visibilityState === 'visible')
   useEffect(() => {
-    const onChange = (): void => setHubVisible(isActive())
+    const onChange = (): void => {
+      setOnScreen(document.visibilityState === 'visible')
+      setHubVisible(isActive())
+    }
     // La fenêtre a pu prendre le focus entre le premier affichage et ce moment (aucun événement ne le dira) :
     // on vérifie tout de suite
     onChange()
@@ -1059,20 +1074,20 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
   // L'interface reste EFFACÉE depuis le clic sur Jouer, pendant tout le chargement et toute la partie, jusqu'à ce
   // que le hub redevienne visible (menu PS, fin de partie) : elle revient alors en fondu, pendant que la lave
   // redescend. Après une partie, elle ne revient que quand le processus principal dit « rideau levé »
-  // (running.covered passe de true à false), pas dès que le hub a la main : il l'a parfois avant de savoir qu'il
+  // (running.covered === false), pas dès que le hub a la main : il l'a parfois avant de savoir qu'il
   // est sous le rideau. (« Rideau levé » une seule fois : un hub qui reprend la main en douce pendant la partie,
   // derrière le jeu, ne fait pas revenir l'interface.)
   const [cardsOut, setCardsOut] = useState(false)
-  const lastCovered = useRef(running.covered)
+  const seenLifts = useRef(lifts)
   useEffect(() => {
-    const lifted = lastCovered.current === true && running.covered === false
-    lastCovered.current = running.covered
+    const lifted = lifts !== seenLifts.current
+    seenLifts.current = lifts
     if (loadingNow) setCardsOut(true)
     else if (lifted) setCardsOut(false)
     else if (resuming) setCardsOut(true)
-    else if (running.covered || (playingNow && !hubVisible)) setCardsOut(true)
+    else if (running.covered || (playingNow && !onScreen)) setCardsOut(true)
     else if (hubVisible && !running.running && running.covered === undefined) setCardsOut(false) // (sans partie)
-  }, [loadingNow, resuming, hubVisible, playingNow, running.covered, running.running])
+  }, [loadingNow, resuming, hubVisible, onScreen, playingNow, lifts, running.covered, running.running])
   // Interface effacée tant que les cartes sont parties ; elle revient en fondu (classe « launch-return », styles.css)
   const cardsWereOut = useRef(false)
   useEffect(() => {
@@ -1455,7 +1470,7 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
       <HubNotices onGoTo={showGame} />
 
       {(social?.party || social?.invite) && (
-        <VoiceBadge party={social.party} invite={social.invite} onOpen={() => void window.api.openPartyMenu()} />
+        <VoiceBadge party={social.party} invite={social.invite} onOpen={() => openVolet(true)} />
       )}
 
       {/* --- Fenêtres modales --- */}
@@ -1505,7 +1520,9 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
           onChanged={(device) => showToast(t('Le son sort maintenant par : {name}', { name: device.name }))}
         />
       )}
-      {modal?.kind === 'pc' && <PcImport ref={modalRef} onClose={() => setModal(null)} onAdded={onImported} />}
+      {modal?.kind === 'pc' && (
+        <PcImport ref={modalRef} onClose={() => setModal(null)} onAdded={onImported} />
+      )}
       {modal?.kind === 'media' && (
         <MediaPanel
           ref={modalRef}
@@ -1517,7 +1534,7 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
         />
       )}
       {modal?.kind === 'news' && (
-        <NewsPanel ref={modalRef} openFirst={modal.first} onClose={() => setModal(null)} actionRef={newsActionRef} />
+        <NewsPanel ref={modalRef} initialTab={modal.first?.tab} openFirst={modal.first} onClose={() => setModal(null)} actionRef={newsActionRef} />
       )}
       {modal?.kind === 'carnet' && (
         <CarnetPanel
@@ -1556,6 +1573,7 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
             pickFromSearch(game)
             updateCard.play(game)
           }}
+          onAddGame={() => setModal({ kind: 'pc' })}
         />
       )}
       {modal?.kind === 'manage' && (

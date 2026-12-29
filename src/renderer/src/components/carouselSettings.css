@@ -132,13 +132,13 @@
   transform: translate(-40%, -50%);
 }
 /* Jaquette floutée */
+/* (jamais de vrai flou ici, ses dégradés sont déjà doux : la carte graphique devait apprendre à le dessiner, et l'image se bloquait
+   presque une seconde la première fois qu'on ouvrait les Paramètres) */
 .backdrop-preview-blurred > span {
   background:
     radial-gradient(50% 80% at 30% 50%, var(--accent), transparent 70%),
     radial-gradient(50% 80% at 70% 40%, var(--accent-2), transparent 70%),
     var(--bg);
-  filter: blur(5px);
-  transform: scale(1.2);
 }
 /* Fond animé : celui de l'appli (des nappes de la palette) */
 .backdrop-preview-motion > span {

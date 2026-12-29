@@ -14,6 +14,8 @@ export interface MusicView {
   /** « Spotify », « Apple Music » */
   name: string
   connected: boolean
+  /** On sait où il en est (faux : Gamer Room vient de le demander, il n'a pas encore répondu). */
+  known: boolean
   /** Ce qui joue (null : rien), et quand Spotify l'a dit (pour faire avancer la barre entre deux lectures) */
   playback: MusicPlayback | null
   playbackAt: number
@@ -25,7 +27,8 @@ export interface MusicView {
   note?: string
 }
 
-export function useSpotify(): MusicView {
+/** `live` : on suit ce qui joue (faux : on garde la dernière réponse). */
+export function useSpotify(live = true): MusicView {
   const [status, setStatus] = useState<SpotifyStatus | null>(lastStatus)
   const [playback, setPlayback] = useState(lastPlayback)
   const [playlists, setPlaylists] = useState<MusicPlaylist[] | string | null>(lastPlaylists)
@@ -40,29 +43,33 @@ export function useSpotify(): MusicView {
     return window.api.onSpotifyStatus(keep)
   }, [])
 
-  // Connecté : ce qui joue (toutes les 2 s, côté main) et les playlists
+  // Connecté : les playlists, et ce qui joue (toutes les 2 s, côté main)
   useEffect(() => {
     if (!connected) return
+    void window.api.spotifyPlaylists().then((list) => {
+      if (Array.isArray(list)) lastPlaylists = list
+      setPlaylists(Array.isArray(list) ? list : list.error)
+    })
+  }, [connected])
+  useEffect(() => {
+    if (!connected || !live) return
     const stop = window.api.onSpotifyPlayback((state) => {
       lastPlayback = { state, at: Date.now() }
       setPlayback(lastPlayback)
     })
     void window.api.watchSpotify(true)
-    void window.api.spotifyPlaylists().then((list) => {
-      if (Array.isArray(list)) lastPlaylists = list
-      setPlaylists(Array.isArray(list) ? list : list.error)
-    })
     return () => {
       stop()
       void window.api.watchSpotify(false)
     }
-  }, [connected])
+  }, [connected, live])
 
   return {
     service: 'spotify',
     name: 'Spotify',
     offerWeb: status?.state === 'missing-id',
     connected,
+    known: status !== null,
     playback: connected ? (playback?.state ?? null) : null,
     playbackAt: playback?.at ?? 0,
     playlists: connected ? playlists : null

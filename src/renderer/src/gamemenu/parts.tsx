@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
 import type { MusicPlaylist } from '@shared/types'
 import { t } from '@shared/i18n'
+import Cover from '../floors/Picture'
 import { Icon, type IconName } from './icons'
 import { clamp, setStyle, useFrame } from './motion'
 import { useMenuData } from './data/menuData'
@@ -190,10 +191,11 @@ export function Stars({ rating, onRate }: { rating: number | null; onRate?: (rat
 
 /**
  * Une image qui en remplace une autre sans jamais laisser de trou : la nouvelle est chargée d'abord, puis elle apparaît
- * par-dessus l'ancienne (la pochette du morceau suivant).
+ * par-dessus l'ancienne (la pochette du morceau suivant). Celle qui n'arrive pas : `instead` à sa place.
  */
-export function Picture({ src, className = '' }: { src: string; className?: string }): ReactElement {
+export function Picture({ src, className = '', instead = null }: { src: string; className?: string; instead?: ReactNode }): ReactElement {
   const [images, setImages] = useState<string[]>([src])
+  const [broken, setBroken] = useState('')
   useLayoutEffect(() => {
     if (images[images.length - 1] === src) return
     let here = true
@@ -207,17 +209,20 @@ export function Picture({ src, className = '' }: { src: string; className?: stri
       here = false
     }
   }, [src, images])
+  /** (et celle d'avant est oubliée : elle ne reviendra pas le temps que la suivante arrive) */
+  const forget = (one: string): void => {
+    setBroken(one)
+    setImages([one])
+  }
+  if (src === broken) return <>{instead}</>
   return (
     <span className={`gm-picture ${className}`}>
-      {images.map((one, i) => (
-        <img key={one} className={i > 0 ? 'is-new' : ''} src={one} alt="" draggable={false} />
-      ))}
+      {images.map((one, i) => one !== broken && <img key={one} className={i > 0 ? 'is-new' : ''} src={one} alt="" draggable={false} onError={() => forget(one)} />)}
     </span>
   )
 }
 
 /** La pochette d'une playlist (« Titres likés » : un cœur). */
 export function PlaylistCover({ playlist }: { playlist: MusicPlaylist }): ReactElement {
-  if (playlist.image) return <img className="gm-cover" src={playlist.image} alt="" draggable={false} />
-  return <span className="gm-cover gm-cover-empty">{playlist.uri === 'liked' ? '♥' : <Icon name="music" />}</span>
+  return <Cover src={playlist.image} className="gm-cover" instead={<span className="gm-cover gm-cover-empty">{playlist.uri === 'liked' ? '♥' : <Icon name="music" />}</span>} />
 }

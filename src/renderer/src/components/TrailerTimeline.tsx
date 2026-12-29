@@ -72,7 +72,7 @@ export default function TrailerTimeline({ video, visible }: Props) {
       >
         <svg viewBox="0 0 24 24" aria-hidden="true">
           {paused ? (
-            <path d="M8 5.5v13l10.5-6.5z" fill="currentColor" />
+            <path d="M7.4 5.5v13l10.5-6.5z" fill="currentColor" />
           ) : (
             <path d="M7.5 5.5h3v13h-3zm6 0h3v13h-3z" fill="currentColor" />
           )}

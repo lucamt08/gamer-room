@@ -1,7 +1,7 @@
 // La langue de Gamer Room, côté processus principal : quelle langue est choisie, ses textes, et comment la dire aux
 // sites qui donnent les fiches des jeux (Steam, GOG, Epic, Wikipédia).
 //
-//  - Le réglage (Paramètres › Langue) vaut « auto » au départ : la langue de Windows, si Gamer Room la parle.
+//  - Le réglage (Paramètres › Appli) vaut « auto » au départ : la langue de Windows, si Gamer Room la parle.
 //  - Les textes traduits sont dans shared/i18n/locales/ ; ici on lit SEULEMENT le fichier de la langue choisie.
 //  - Chaque fenêtre reçoit ces textes dès son chargement (IPC.getLanguage), puis à chaque changement
 //    (IPC.languageChanged) : tout change tout de suite, sans redémarrer.

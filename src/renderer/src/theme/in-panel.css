@@ -1,11 +1,11 @@
 /* ==========================================================================
-   L'élément choisi DANS un panneau : tiroir du bandeau, liste à cocher, onglets sur un rail, réglages…
+   L'élément choisi DANS un panneau : liste à cocher, onglets sur un rail, réglages…
    Une seule règle, dans les quatre DA (chargée après elles, main.tsx) :
 
     1. Une LIGNE (elle prend toute la largeur de son panneau) ne GROSSIT jamais : agrandie, elle sortait du panneau de
        chaque côté (deux bords l'un sur l'autre), ou elle était coupée par la liste. Elle s'éclaire sur place, et son
        cadre est dessiné à l'INTÉRIEUR d'elle (box-shadow « inset »).
-    2. Ses coins suivent ceux du panneau : l'arrondi du panneau moins sa marge (floors/band.css : --drawer-radius).
+    2. Ses coins suivent ceux du panneau : l'arrondi du panneau moins sa marge.
     3. Un seul cadre : ce qui a déjà le sien n'a pas en plus le gros trait de la manette (« outline »).
     4. Une zone qui défile garde de la place autour de ce qu'elle contient (--ring-room, styles.css), sinon le cadre
        d'un élément posé contre son bord est coupé.
@@ -15,7 +15,6 @@
 
 /* ---------- 1. Une ligne : elle s'éclaire sur place ---------- */
 /* (les onglets de « Cinéma » n'ont pas de rail : du texte souligné, libre. Ils gardent leur cadre.) */
-.band-item.pad-focus,
 .pad-mode .modal label.checkbox:focus-within,
 html.pad-mode:not(.da-cinema) .modal .tabs[role='tablist'] .tab:focus {
   color: var(--text);

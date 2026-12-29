@@ -48,6 +48,8 @@ interface Props {
   onSelect: (index: number) => void
   /** Clic sur la boîte du centre : comme Entrée (dans l'accueil principal, l'avant-lancement, App.tsx). */
   onOpen: (index: number) => void
+  /** Bibliothèque vide : chercher les jeux de ce PC. */
+  onFindGames: () => void
   /** Glisser vers le HAUT (souris enfoncée) : on « tire » les étages du hub, sous le carrousel (input/useDragScroll.ts). */
   onSwipeUp?: () => void
   /** Réglages de la molette et du glisser (venant des Paramètres). */
@@ -77,7 +79,7 @@ interface Props {
   onGridColumns: (columns: number) => void
   /** Change à la sortie de l'écran de lancement (LaunchIntro.tsx) : les cartes rejouent leur apparition. */
   entrance?: number
-  /** On est descendu dans le menu sous le carrousel (floors/) : il est replié en une petite pile de jaquettes, en haut à
+  /** On est descendu dans le menu sous le hub (floors/) : il est replié en une petite pile de jaquettes, en haut à
    *  gauche (ShelfScene.setDimmed, shelf3d/pile.ts). */
   dimmed?: boolean
   /** Téléchargements en cours : la jaquette d'un jeu qui s'installe se remplit (ShelfScene.setDownloads). */
@@ -85,7 +87,7 @@ interface Props {
   /** Avant-lancement (A sur le carrousel) : la carte du jeu se décale à gauche, les autres s'écartent (ShelfScene.setStaged). */
   staged?: boolean
   /**
-   * Style (3D / à plat) et place du carrousel (Paramètres → Apparence, shelf3d/carouselLayout.ts). Au milieu, en grand :
+   * Style (3D / à plat) et place du carrousel (Paramètres › Allure, shelf3d/carouselLayout.ts). Au milieu, en grand :
    * le dessin occupe la zone des cartes, comme au début ; les autres places : tout l'écran (carouselPlaces.css).
    */
   placement?: Placement
@@ -113,6 +115,7 @@ const Shelf = forwardRef<HTMLDivElement, Props>(function Shelf(
     selectedIndex,
     onSelect,
     onOpen,
+    onFindGames,
     onSwipeUp,
     scroll,
     checkedIds,
@@ -270,7 +273,7 @@ const Shelf = forwardRef<HTMLDivElement, Props>(function Shelf(
     }
   }, [empty])
 
-  // Autre style ou autre place (Paramètres → Apparence) : la scène se remet à la bonne taille et pose ses cartes. (Avant que l'écran
+  // Autre style ou autre place (Paramètres › Allure) : la scène se remet à la bonne taille et pose ses cartes. (Avant que l'écran
   // se redessine : les infos et les cartes changent de place à la même image. À l'ouverture, la scène n'est pas encore là : les
   // infos, elles, sont déjà à leur place.)
   useLayoutEffect(() => {
@@ -310,7 +313,7 @@ const Shelf = forwardRef<HTMLDivElement, Props>(function Shelf(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [launching, empty])
 
-  // Menu sous le carrousel : les cartes se rangent en pile derrière celle du jeu choisi (ShelfScene.setDimmed). (Avant le
+  // Menu sous le hub : les cartes se rangent en pile derrière celle du jeu choisi (ShelfScene.setDimmed). (Avant le
   // dessin de l'écran : la zone de l'étagère part à cette même image, floors.css.)
   useLayoutEffect(() => {
     if (dimmed) placePile()
@@ -493,9 +496,11 @@ const Shelf = forwardRef<HTMLDivElement, Props>(function Shelf(
     return (
       <div className="shelf-empty">
         <p className="shelf-empty-title">{t('Ta bibliothèque est vide')}</p>
+        <button type="button" className="big-word" onClick={onFindGames}>
+          <b>{t('Chercher les jeux de ce PC')}</b>
+        </button>
         <p>
-          {rich('Clique sur <b>+ Ajouter</b> ou glisse un {exe} / raccourci {lnk} dans la fenêtre.', {
-            b: (children) => <strong>{children}</strong>,
+          {rich('Tu peux aussi glisser un {exe} ou un raccourci {lnk} dans la fenêtre.', {
             exe: <code>.exe</code>,
             lnk: <code>.lnk</code>
           })}

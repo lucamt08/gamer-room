@@ -1,5 +1,5 @@
 // Les sauvegardes, vues du reste de l'appli : une COPIE des sauvegardes de chaque jeu à la fin de chaque partie
-// (seulement si elles ont changé), « Copier tous les jeux maintenant » et ce que montre Paramètres › Sauvegardes.
+// (seulement si elles ont changé), « Copier tous les jeux maintenant » et ce que montre Paramètres › Jeux.
 // Façon Ludusavi : où sont les fichiers (manifest.ts + savePaths.ts), les copies (savePoints.ts).
 // Page de la doc : docs/fonctionnalites/sauvegardes.md.
 //
@@ -57,7 +57,7 @@ function tooBig(files: SaveFile[]): boolean {
 
 /**
  * Copie les sauvegardes du jeu, si elles ont changé depuis une de ses copies (sinon, pas de copie en double), puis
- * efface les plus vieilles copies (Paramètres › Sauvegardes : combien en garder). Renvoie ce qui s'est passé.
+ * efface les plus vieilles copies (Paramètres › Jeux : combien en garder). Renvoie ce qui s'est passé.
  */
 async function copyIfChanged(game: Game, kind: 'auto' | 'manual'): Promise<'made' | 'unchanged' | 'nothing'> {
   const files = await filesOf(game)
@@ -86,7 +86,7 @@ function autoCopy(gameId: string): Promise<void> {
   })
 }
 
-/** « Copier tous les jeux maintenant » (Paramètres › Sauvegardes) : chaque jeu dont les sauvegardes ont changé. */
+/** « Copier tous les jeux maintenant » (Paramètres › Jeux) : chaque jeu dont les sauvegardes ont changé. */
 export async function makeAllPoints(): Promise<SavesAllResult> {
   const result: SavesAllResult = { made: 0, unchanged: 0, failed: 0 }
   for (const game of getGames()) {
@@ -131,7 +131,7 @@ export async function gameSaves(gameId: string): Promise<GameSaves> {
   return { points, canCopy: files.length > 0 && !tooBig(files) }
 }
 
-/** Ce que montre Paramètres › Sauvegardes. */
+/** Ce que montre Paramètres › Jeux. */
 export async function savesInfo(): Promise<SavesInfo> {
   const games = getGames()
   let known = 0

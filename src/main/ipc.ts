@@ -42,11 +42,11 @@ import { getPcHardware } from './pcHardware'
 import { listLaunchersOnPc, openLauncherInPanel } from './pcGames/launchersOnPc'
 import { getAccountStatus } from './account/accountStatus'
 import { refreshAccountSoon } from './account/accountSync'
-import { hideYtMusic, openYtMusic, setYtMusicSlot } from './ytMusic'
+import { hideYtMusic, openYtMusic, pauseYtMusic, setYtMusicSlot } from './ytMusic'
 import { getMusicVolume, setMusicVolume, setTrailerAudible } from './musicVolume'
 import { getAppleWebShelves, getAppleWebTracks, hopAppleWeb, likeAppleWeb, playAppleWebFrom, seekAppleWeb } from './appleMusicLists'
 import { watchNowPlaying } from './nowPlaying'
-import { sharedWatch } from './toWindows'
+import { saveAndTell, sendToHubAndMenu, sharedWatch, tellSettings } from './toWindows'
 import { openWebPlayer } from './webPlayers'
 import {
   controlAppleWeb,
@@ -91,7 +91,7 @@ import { applyLanguage } from './appLanguage'
 import { applyControllerPriority } from './controllerPriority'
 import * as fws from './flawless'
 import { fillMissingCovers } from './coverCatchUp'
-import { getHub, sendToHub } from './hub'
+import { getHub, isHubFullscreen, sendToHub } from './hub'
 import type { HubMark } from '@shared/hubZoom'
 import { onHubRedrawn, switchHubFullscreen, toggleHubFullscreen } from './hubZoom'
 import { isAlreadyInLibrary } from '@shared/duplicates'
@@ -142,9 +142,14 @@ export function registerIpcHandlers(): void {
     }
     // Correctif Flawless Widescreen : 'auto', 'off' ou la clé d'un correctif ("plugin/module")
     if (typeof fwsModule === 'string' && /^(auto|off|[\w.-]+\/[\w.-]+)$/.test(fwsModule)) safe.fwsModule = fwsModule
-    return library.updateGame(id, safe)
+    const game = library.updateGame(id, safe)
+    sendToHubAndMenu(IPC.gameUpdated, game) // (réglé dans le menu sur le côté : le hub suit, et l'inverse)
+    return game
   })
-  ipcMain.handle(IPC.removeGame, (_event, id: string) => library.removeGame(id))
+  ipcMain.handle(IPC.removeGame, (_event, id: string) => {
+    library.removeGame(id)
+    sendToHubAndMenu(IPC.gameRemoved, id)
+  })
   ipcMain.handle(IPC.removeGames, (_event, ids: unknown) => {
     // On ne garde que des identifiants texte (l'interface n'envoie jamais de chemin)
     if (!Array.isArray(ids)) throw new Error(t('Liste de jeux invalide.'))
@@ -187,7 +192,7 @@ export function registerIpcHandlers(): void {
     if (!result.canceled) {
       const folders = getSettings().gameFolders
       const folder = result.filePaths[0]
-      if (!folders.some((f) => f.toLowerCase() === folder.toLowerCase())) saveSettings({ gameFolders: [...folders, folder] })
+      if (!folders.some((f) => f.toLowerCase() === folder.toLowerCase())) saveAndTell({ gameFolders: [...folders, folder] })
     }
     return listPcGames()
   })
@@ -314,7 +319,7 @@ export function registerIpcHandlers(): void {
 
   // --- Paramètres ---
   ipcMain.handle(IPC.getSettings, () => getSettings())
-  ipcMain.handle(IPC.saveSettings, async (_event, patch: Partial<Settings>) => {
+  ipcMain.handle(IPC.saveSettings, async (event, patch: Partial<Settings>) => {
     if (patch.killShortcut !== undefined && patch.killShortcut !== getSettings().killShortcut) {
       if (!registerKillShortcut(patch.killShortcut)) {
         registerKillShortcut(getSettings().killShortcut) // on remet l'ancien
@@ -341,6 +346,8 @@ export function registerIpcHandlers(): void {
     if (patch.guideButton !== undefined || patch.guideButtonPriority !== undefined) applyControllerPriority()
     // Animation de lancement ou DA changée : le rideau n'a pas la même fenêtre pour toutes (curtain.ts)
     if (patch.launchAnimation !== undefined || patch.homeStyle !== undefined) refreshCurtain()
+    // Le menu sur le côté et le hub sont deux fenêtres : ce que l'une change, l'autre le montre tout de suite
+    tellSettings(saved, event.sender)
     // Touches des manettes changées : toutes les fenêtres (hub, menu en jeu, rideau) les prennent tout de suite
     if (patch.padRemap !== undefined) {
       for (const win of BrowserWindow.getAllWindows()) {
@@ -353,6 +360,10 @@ export function registerIpcHandlers(): void {
   // --- Fenêtre du hub ---
   // (Plein écran « fait maison » du hub, hub.ts : pas celui d'Electron ; son mouvement : hubZoom.ts)
   ipcMain.handle(IPC.toggleFullscreen, () => toggleHubFullscreen())
+  ipcMain.handle(IPC.hubFullscreen, () => {
+    const hub = getHub()
+    return !!hub && isHubFullscreen(hub)
+  })
   ipcMain.handle(IPC.setFullscreen, (_event, value: boolean) => switchHubFullscreen(value))
 
   // --- Mise à jour ---
@@ -381,7 +392,7 @@ export function registerIpcHandlers(): void {
     if (result.canceled) return fws.getStatus()
     const folder = fws.isValidFwsChoice(result.filePaths[0])
     if (!folder) throw new Error(t('FlawlessWidescreen.exe est introuvable dans ce dossier.'))
-    saveSettings({ fwsPath: folder })
+    saveAndTell({ fwsPath: folder })
     fws.forgetFwsFolder()
     return fws.getStatus()
   })
@@ -500,8 +511,14 @@ export function registerIpcHandlers(): void {
     const button = known.find((one) => one === control)
     return button ? controlAppleWeb(button) : { ok: false, message: t('Bouton inconnu.') }
   })
+  /** Une seule musique à la fois : ce qui démarre arrête la radio et met YouTube Music en pause (l'inverse : index.ts). */
+  const playAlone = <T>(play: () => T): T => {
+    void stopRadio()
+    pauseYtMusic()
+    return play()
+  }
   ipcMain.handle(IPC.appleWebPlay, (_event, uri: unknown) =>
-    typeof uri === 'string' ? playAppleWeb(uri) : { ok: false, message: t('Playlist inconnue.') }
+    typeof uri === 'string' ? playAlone(() => playAppleWeb(uri)) : { ok: false, message: t('Playlist inconnue.') }
   )
   ipcMain.handle(IPC.appleWebSearch, (_event, term: unknown) =>
     typeof term === 'string' ? searchAppleWeb(term) : { error: t('Recherche vide.') }
@@ -511,7 +528,7 @@ export function registerIpcHandlers(): void {
       return { ok: false, message: t('Musique inconnue.') }
     }
     const rest = Array.isArray(next) ? next.filter((n): n is string => typeof n === 'string') : []
-    return playAppleWebItem(kind, id, rest)
+    return playAlone(() => playAppleWebItem(kind, id, rest))
   })
   // Le lecteur du menu en jeu (appleMusicLists.ts)
   /** Un rang dans une liste : un nombre entier, jamais négatif (0 sinon). */
@@ -519,7 +536,7 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(IPC.appleWebShelves, () => getAppleWebShelves())
   ipcMain.handle(IPC.appleWebTracks, (_event, uri: unknown, offset: unknown) => getAppleWebTracks(String(uri), rank(offset)))
   ipcMain.handle(IPC.appleWebPlayFrom, (_event, uri: unknown, from: unknown, mix: unknown) =>
-    playAppleWebFrom(String(uri), rank(from), typeof mix === 'boolean' ? mix : null)
+    playAlone(() => playAppleWebFrom(String(uri), rank(from), typeof mix === 'boolean' ? mix : null))
   )
   ipcMain.handle(IPC.appleWebHop, (_event, steps: unknown) => hopAppleWeb(Math.max(1, rank(steps))))
   ipcMain.handle(IPC.appleWebSeek, (_event, ms: unknown) => seekAppleWeb(typeof ms === 'number' && Number.isFinite(ms) ? Math.max(0, ms) : 0))
@@ -555,7 +572,7 @@ export function registerIpcHandlers(): void {
     return controlSpotify(control, typeof value === 'number' ? value : undefined)
   })
   ipcMain.handle(IPC.spotifyPlay, (_event, uri: string) =>
-    typeof uri === 'string' ? playSpotify(uri) : { ok: false, message: t('Playlist inconnue.') }
+    typeof uri === 'string' ? playAlone(() => playSpotify(uri)) : { ok: false, message: t('Playlist inconnue.') }
   )
 
   // --- Amis et partie vocale (social/friends.ts) : demandés par le hub et par le menu sur le côté ---

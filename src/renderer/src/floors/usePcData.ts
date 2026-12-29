@@ -1,6 +1,5 @@
-// Ce PC, pour sa ligne du menu sous le carrousel (pcLine.tsx) : la place sur les disques, les manettes branchées et les
-// sorties du son. Relu à chaque ouverture du menu (on a pu brancher un casque), les manettes un peu plus souvent quand
-// la ligne est à l'écran.
+// Ce PC, pour sa ligne du menu sous le hub (PcRow.tsx) : la place sur les disques, les manettes branchées et les sorties du
+// son. Relu à chaque ouverture du menu (on a pu brancher un casque), les manettes un peu plus souvent.
 import { useEffect, useState } from 'react'
 import type { AudioDevice, AudioVolume, ControllerDevice, DiskSpace } from '@shared/types'
 import { describeControllers } from '../controllers/identify'
@@ -23,7 +22,7 @@ export interface PcData {
 let last: PcData = { disks: [], pads: [], outputs: [], volume: null }
 const PADS_EVERY_MS = 3000
 
-export function usePcData(open: boolean, near: boolean): { pc: PcData; readSound: () => void } {
+export function usePcData(open: boolean): PcData {
   const [pc, setPc] = useState(last)
   const put = (patch: Partial<PcData>): void =>
     setPc((now) => {
@@ -33,13 +32,10 @@ export function usePcData(open: boolean, near: boolean): { pc: PcData; readSound
       last = next
       return next
     })
-  const readSound = (): void => {
-    window.api.audioOutputs().then((outputs) => put({ outputs }), () => undefined)
-    window.api.audioVolume().then((volume) => put({ volume }), () => undefined)
-  }
   useEffect(() => {
     if (!open) return
-    readSound()
+    window.api.audioOutputs().then((outputs) => put({ outputs }), () => undefined)
+    window.api.audioVolume().then((volume) => put({ volume }), () => undefined)
     window.api.diskSpaces().then((disks) => put({ disks }), () => undefined)
   }, [open])
   useEffect(() => {
@@ -53,9 +49,8 @@ export function usePcData(open: boolean, near: boolean): { pc: PcData; readSound
       window.api.listControllers().then(show, () => show([]))
     }
     read()
-    if (!near) return
     const timer = setInterval(read, PADS_EVERY_MS)
     return () => clearInterval(timer)
-  }, [open, near])
-  return { pc, readSound }
+  }, [open])
+  return pc
 }

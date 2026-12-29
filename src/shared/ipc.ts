@@ -15,7 +15,8 @@ export const IPC = {
   updateGame: 'library:update',
   removeGame: 'library:remove',
   removeGames: 'library:remove-many', // suppression en masse (fenêtre « Gérer la bibliothèque »)
-  gameUpdated: 'library:game-updated', // main → renderer (un jeu a été corrigé en arrière-plan)
+  gameUpdated: 'library:game-updated', // main → renderer (un jeu a changé : corrigé en arrière-plan, ou réglé dans une autre fenêtre)
+  gameRemoved: 'library:game-removed', // main → renderer (un jeu retiré depuis ses réglages, dans une autre fenêtre)
 
   // Jeux de la bibliothèque Steam (installés ou non)
   steamListGames: 'steam:list',
@@ -97,9 +98,11 @@ export const IPC = {
   // Paramètres
   getSettings: 'settings:get',
   saveSettings: 'settings:save',
+  settingsChanged: 'settings:changed', // main → les autres fenêtres (le menu sur le côté change un réglage : le hub le montre)
 
   // Fenêtre du hub
   toggleFullscreen: 'window:toggle-fullscreen',
+  hubFullscreen: 'window:hub-fullscreen',
   setFullscreen: 'window:set-fullscreen',
 
   // Mise à jour
@@ -119,7 +122,12 @@ export const IPC = {
   overlayEnter: 'overlay:enter', // main → menu (il ne montrait que la photo du jeu, voir OverlayInfo.waits : il peut entrer)
   overlayClosing: 'overlay:closing', // main → menu (il se ferme : 'panel' = le panneau sort, 'photo' = la photo du jeu s'efface, 'hidden' = plus rien à l'écran)
   overlayAction: 'overlay:action',
-  overlayOpenParty: 'overlay:open-party', // hub → main : ouvrir ce menu directement sur la partie vocale
+  overlayOpen: 'overlay:open', // hub → main : ouvrir (ou fermer) ce menu par-dessus le hub, sur une page ou sur sa liste
+  overlayAskHub: 'overlay:ask-hub', // menu → main : le menu se ferme, et le hub fait ça (shared/pages.ts, HubOrder)
+  hubOrder: 'overlay:hub-order', // main → hub : la demande du menu
+  hubOrderWaiting: 'overlay:hub-order-waiting', // hub → main : ce que le menu avait demandé quand le hub était fermé (il vient de s'ouvrir)
+  overlayOverHub: 'overlay:over-hub', // main → hub : le menu est posé sur lui (il continue de bouger derrière)
+  overlayGlass: 'overlay:glass', // menu → main : une nouvelle photo du hub, pour son verre (une couleur vient de changer)
 
   // Menu « Nouveautés » (promos, jeux gratuits, sorties, actus ; voir main/news/)
   newsGet: 'news:get',
@@ -256,12 +264,12 @@ export const IPC = {
   clipRemove: 'clip:remove', // effacer un clip (et sa publication)
 
   // Sauvegardes : les copies des sauvegardes de chaque jeu (main/saves/)
-  savesAll: 'saves:all', // « Copier tous les jeux maintenant » (Paramètres › Sauvegardes)
+  savesAll: 'saves:all', // « Copier tous les jeux maintenant » (Paramètres › Jeux)
   savesOne: 'saves:one', // une copie des sauvegardes d'un seul jeu (menu en jeu)
-  savesInfo: 'saves:info', // le dossier des copies, les jeux copiés, la liste de Ludusavi (Paramètres › Sauvegardes)
-  savesOfGame: 'saves:game', // les copies d'un jeu (menu sous le carrousel, qui en fait aussi une par savesOne)
+  savesInfo: 'saves:info', // le dossier des copies, les jeux copiés, la liste de Ludusavi (Paramètres › Jeux)
+  savesOfGame: 'saves:game', // les copies d'un jeu (menu sous le hub, qui en fait aussi une par savesOne)
 
-  diskSpaces: 'disk:spaces', // la place libre sur les disques où il y a des jeux (menu sous le carrousel, « Ce PC »)
+  diskSpaces: 'disk:spaces', // la place libre sur les disques où il y a des jeux (menu sous le hub, « Ce PC »)
 
   getVersion: 'app:version'
 } as const

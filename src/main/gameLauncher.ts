@@ -1761,6 +1761,8 @@ interface HubFrom {
   menu?: boolean
   /** Le rideau cache tout : le menu peut disparaître dessous. */
   onCovered?: () => void
+  /** Le hub est là, le rideau levé (pas appelé si le hub n'a pas pu s'ouvrir). */
+  onShown?: () => void
 }
 
 /**
@@ -1773,7 +1775,7 @@ interface HubFrom {
  *
  * Ensuite, comme toujours : le rideau couvre le jeu, le hub apparaît derrière et se dessine, le rideau se lève.
  */
-export function openHubDuringGame({ photo = null, menu = false, onCovered = () => {} }: HubFrom = {}): boolean {
+export function openHubDuringGame({ photo = null, menu = false, onCovered = () => {}, onShown }: HubFrom = {}): boolean {
   const s = session
   if (!s || s.phase !== 'playing' || s.comingBack || openingHub || returning) return false
   const hub = getHub()
@@ -1858,6 +1860,7 @@ export function openHubDuringGame({ photo = null, menu = false, onCovered = () =
       // boutons de la manette. Il repart avec « Reprendre le jeu » (voir resumeGame). Hub qui n'a pas pu prendre la
       // main : le jeu repart tout de suite (un jeu ne doit jamais rester figé sans raison).
       if (session === s && !getHub()?.isFocused()) setGamePaused(false)
+      onShown?.()
     } finally {
       openingHub = false
       onCovered()

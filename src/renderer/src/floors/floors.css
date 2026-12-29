@@ -1,6 +1,7 @@
-/* Le MENU SOUS LE CARROUSEL (HubFloors.tsx) : son cadre. Ce qui bouge autour quand il s'ouvre (le carrousel qui se replie en
-   petite pile, le nom du jeu qui s'efface), son voile, le logo du jeu, les repères à droite, la poignée sous le carrousel.
-   Les lignes : floorLines.css ; les dessins : floorDrawings.css ; les cartes des tiroirs : floorCards.css.
+/* Le MENU SOUS LE HUB (HubFloors.tsx) : son cadre. Ce qui bouge autour quand il s'ouvre (le carrousel qui se replie en petite
+   pile, le nom du jeu qui s'efface), son voile, le logo du jeu, les repères à droite, la poignée sous le carrousel.
+   Ce qu'il y a dans les lignes : hubMenu.css ; la ligne du jeu : floorLines.css, ses dessins : floorDrawings.css, les cartes de
+   ses tiroirs : floorCards.css.
    Couleurs : celles de la palette (--accent, --glass-rgb, --text, --muted), comme partout. Blanc et noir transparents
    seulement pour les reflets et les ombres (comme le verre des fenêtres, styles.css).
    Pas de flou (backdrop-filter) sur les éléments : une vingtaine d'éléments floutés par-dessus la lave coûteraient trop cher
@@ -90,7 +91,7 @@
   z-index: 4;
   color: var(--text);
   pointer-events: none;
-  overflow: hidden;
+  overflow: clip; /* (pas « hidden » : choisir quelque chose près du bord ferait défiler tout le menu) */
   transition:
     transform 0.6s var(--ease-soft),
     filter 0.6s var(--ease-soft);

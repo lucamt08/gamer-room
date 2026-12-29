@@ -9,7 +9,8 @@
 
 import { app, Menu, nativeImage, Tray } from 'electron'
 import iconPath from '../../build/icon.png?asset'
-import { getSettings, saveSettings } from './settings'
+import { getSettings } from './settings'
+import { saveAndTell } from './toWindows'
 import { appLanguage, applyLanguage } from './appLanguage'
 import { getHub, showHub } from './hub'
 import { LANGUAGES, t } from '@shared/i18n'
@@ -91,7 +92,7 @@ export function refreshTray(): void {
           type: 'radio' as const,
           checked: l.id === appLanguage(),
           click: () => {
-            saveSettings({ language: l.id })
+            saveAndTell({ language: l.id })
             void applyLanguage()
           }
         }))

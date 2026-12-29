@@ -210,7 +210,8 @@ export function movePlayer(dt: number, { menu, line, button }: Cradle, scene: Sc
 
   // --- Ce qui joue, et la barre du morceau ---
   // (« En écoute » qui passe en plein écran ne s'efface pas ici : c'est là-bas que tout part de sa place)
-  const hush = taken && move.asNow ? ease(0, 0.5, searching) : quiet
+  // (du petit au grand : la pochette et le titre de ce qui joue partent toujours de leur place dans le petit)
+  const hush = taken ? 0 : quiet
   const at: Moment = { x, grow, flat, folded, deep, text: (glass ? ease(0.55, 1, menu) : 1) * (1 - hush), slip: 3 * tuck }
   let stand = standAt(g, at)
   stand.picture.a *= 1 - hush
@@ -226,12 +227,12 @@ export function movePlayer(dt: number, { menu, line, button }: Cradle, scene: Sc
     x: 0,
     reach: line?.length ?? 0,
     on: line ? line.on || out > 0.3 : true,
-    alpha: taken ? (move.asNow ? 0 : lit * (1 - quiet)) : lit,
+    alpha: taken ? 0 : lit,
     stand: out > 0.001 ? stand : null
   })
   if (root.current) root.current.classList.toggle('is-flat', !!button && out < 0.2)
   // (la recherche : la barre vient sous le champ, c'est la ligne sur laquelle on écrit)
-  const field = search.current?.frame(dt, searching, { x: x + g.edge, y: g.top + (glass ? 2.8 : 1.2), width: g.width - 2 * g.edge, height: g.height - (glass ? 2.8 : 1.2) })
+  const field = search.current?.frame(dt, taken ? 0 : searching, { x: x + g.edge, y: g.top + (glass ? 2.8 : 1.2), width: g.width - 2 * g.edge, height: g.height - (glass ? 2.8 : 1.2) })
   if (field) rule = mixBar(rule, field, ease(0, 1, searching))
   const alpha = button && move.lent && !taken ? (button.big ? 1 : ease(0.5, 1, out)) * ease(0.2, 1, move.share) : 0
   if (see(bar.current, alpha * (timed ? 1 : searching), false)) {
@@ -310,7 +311,7 @@ export function movePlayer(dt: number, { menu, line, button }: Cradle, scene: Sc
 
   // --- Le plein écran : tout ce qu'il montre part de sa place dans le petit ---
   setStyle(headCover.current, 'visibility', flying || (card && p > 0.5) ? 'hidden' : 'inherit')
-  full.current?.frame(dt, { menu, big, p, q, searching, pads, small: { card, stand: move.asNow ? stand : null, x: line?.left ?? 0, bar: rule } })
+  full.current?.frame(dt, { menu, big, p, q, searching, pads, small: { card, stand, x: line?.left ?? 0, bar: rule } })
   return {
     out,
     there: Math.max(ease(0, 0.2, out), song.current?.there() ?? 0),

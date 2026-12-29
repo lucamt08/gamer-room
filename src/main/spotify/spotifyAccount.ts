@@ -1,4 +1,4 @@
-// Le compte Spotify du joueur dans Gamer Room (Paramètres → Comptes, et la fenêtre Musique et vocal) :
+// Le compte Spotify du joueur dans Gamer Room (« Ma musique », panels/Service.tsx ; dans les DA de test, Paramètres → Comptes) :
 //   - où en est la connexion (pas connecté, en cours, connecté avec son nom) ;
 //   - « Se connecter » : la page de Spotify s'ouvre dans le navigateur du joueur, MONTRÉE DANS LE PANNEAU du hub
 //     (launcherEmbed.ts, openBrowserPagePanel), jamais par-dessus Gamer Room. Dès que Spotify a répondu, le

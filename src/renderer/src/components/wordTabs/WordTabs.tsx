@@ -24,6 +24,11 @@ export interface WordTab {
   count?: number
   /** Se range dans le groupe, avec ses voisins qui le sont aussi. */
   grouped?: boolean
+  /**
+   * Pas un vrai onglet : un bouton, au bout de la rangée (« + Ajouter un jeu »). Ni la molette ni LB / RB ne s'arrêtent dessus,
+   * et on ne le voit pas à la manette (elle ne pourrait pas y aller).
+   */
+  extra?: boolean
 }
 
 interface Props {
@@ -57,7 +62,7 @@ function findGroup(tabs: WordTab[]): { first: number; last: number } | null {
 }
 
 export default function WordTabs({
-  tabs,
+  tabs: everyTab,
   active,
   onPick,
   label,
@@ -70,6 +75,8 @@ export default function WordTabs({
   const nav = useRef<HTMLElement>(null)
   const row = useRef<WordRow | null>(null)
   const pad = useInputMode() === 'pad'
+  const tabs = pad ? everyTab.filter((tab) => !tab.extra) : everyTab
+  const real = everyTab.filter((tab) => !tab.extra).length
   const group = groupLabel ? findGroup(tabs) : null
 
   useLayoutEffect(() => {
@@ -85,7 +92,7 @@ export default function WordTabs({
   useLayoutEffect(() => {
     if (!row.current) return
     row.current.onPick = onPick
-    row.current.onStep = (step) => onPick((active + step + tabs.length) % tabs.length)
+    row.current.onStep = (step) => onPick((active + step + real) % real)
   })
 
   useLayoutEffect(() => row.current?.setLook(anchor, pad), [anchor, pad])

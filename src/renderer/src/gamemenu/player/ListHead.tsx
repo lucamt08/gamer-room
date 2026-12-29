@@ -4,6 +4,7 @@
 import { useLayoutEffect, useRef, type ReactElement } from 'react'
 import type { MusicPlaylist } from '@shared/types'
 import { t } from '@shared/i18n'
+import Cover from '../../floors/Picture'
 import { factsOf, type Tracks } from '../data/useTracks'
 import { Icon } from '../icons'
 import { Back, Corner, type Word } from './Corner'
@@ -51,14 +52,20 @@ export function ListHead({ parts, glass, one, cover, tracks, words, word, button
     <div ref={head} className="mp-head">
       <Back ref={headBack} onBack={onBack} />
       <Corner ref={headCorner} words={words} chosen={word} />
-      <span ref={headCover} className="mp-head-cover">
-        {cover ? (
-          <img src={cover} alt="" draggable={false} />
-        ) : (
-          <i className="mp-blank">
-            <Icon name="music" />
-          </i>
-        )}
+      {/* (cliquer sur sa pochette la range : toutes les autres reviennent) */}
+      <span ref={headCover} className="mp-head-cover is-back" role="button" title={t('Revenir aux playlists')} aria-label={t('Revenir aux playlists')} onClick={(event) => { event.stopPropagation(); onBack() }}>
+        <i className="mp-sign">
+          <Icon name="left" />
+        </i>
+        <Cover
+          src={cover}
+          className=""
+          instead={
+            <i className="mp-blank">
+              <Icon name="music" />
+            </i>
+          }
+        />
       </span>
       <div ref={headWords} className="mp-head-words">
         <h2 className={(one?.name.length ?? 0) > (glass ? 22 : 15) ? 'is-long' : ''}>{glued(one?.name)}</h2>

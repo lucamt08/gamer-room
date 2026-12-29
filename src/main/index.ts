@@ -50,6 +50,7 @@ import { getPlayingGame, initGameLauncher, isGameRunning, onceGameIsBack, openHu
 import { stopNowPlaying } from './nowPlaying'
 import { closeWebPlayers } from './webPlayers'
 import { closeRadioPlayer, setOnRadioStart, stopRadio } from './radio'
+import { pauseAppleWeb } from './appleMusicWeb'
 import { startMusicVolume, stopMusicVolume } from './musicVolume'
 import { listMediaApps } from './mediaApps'
 import { pauseYtMusic, setOnYtMusicStart } from './ytMusic'
@@ -93,9 +94,15 @@ app.whenReady().then(async () => {
 
   registerIpcHandlers()
   registerOverlayIpc()
-  // Une seule musique à la fois : une radio met YouTube Music en pause, et YouTube Music arrête la radio
-  setOnRadioStart(pauseYtMusic)
-  setOnYtMusicStart(() => void stopRadio())
+  // Une seule musique à la fois : une radio met les autres en pause, YouTube Music aussi (et Apple Music : playAlone, ipc.ts)
+  setOnRadioStart(() => {
+    pauseYtMusic()
+    void pauseAppleWeb()
+  })
+  setOnYtMusicStart(() => {
+    void stopRadio()
+    void pauseAppleWeb()
+  })
   // Volume de la musique : curseur Musique + baisse douce dans le hub et pendant les bandes-annonces
   startMusicVolume()
   // Liste des applis de musique préparée tout de suite : la fenêtre Musique s'ouvrira sans attendre
@@ -114,7 +121,7 @@ app.whenReady().then(async () => {
     watchLaunch(state.running && state.phase !== 'playing' && state.phase !== 'closing' ? state.gameId : null) // (% de sa mise à jour)
     noteGameChanged() // les amis voient à quoi on joue (social/friends.ts)
   }, menuTakesHand)
-  initUpdater((status) => sendToHub(IPC.updateStatus, status))
+  initUpdater((status) => sendToHubAndMenu(IPC.updateStatus, status)) // (la ligne « Mises à jour » des Paramètres est aussi dans le menu sur le côté)
   // Amis et partie vocale : identité, présence auprès des amis, invitations (social/friends.ts)
   startSocial()
   // Compte Gamer Room (facultatif) : son coffre suit les amis et le pseudo (account/accountSync.ts)
@@ -123,7 +130,7 @@ app.whenReady().then(async () => {
   // Jeux qui portent encore le nom de leur launcher : on cherche leur vrai nom une fois l'interface prête.
   // Ensuite (pas en même temps : même recherche), les jaquettes encore manquantes (coverCatchUp.ts).
   const fixNames = (): void => {
-    const onUpdated = (game: Game): void => sendToHub(IPC.gameUpdated, game)
+    const onUpdated = (game: Game): void => sendToHubAndMenu(IPC.gameUpdated, game)
     fixLauncherNamesAtStartup(onUpdated).finally(() => fillMissingCovers(onUpdated))
   }
   // Lancée par Windows au démarrage du PC : on reste discrète, près de l'horloge, sans ouvrir le hub
@@ -134,19 +141,19 @@ app.whenReady().then(async () => {
   }
 
   // Compteur de temps de jeu + icône près de l'horloge / démarrage avec Windows (si l'option est activée)
-  startPlaytimeTracker((game) => sendToHub(IPC.gameUpdated, game))
+  startPlaytimeTracker((game) => sendToHubAndMenu(IPC.gameUpdated, game))
   // Sauvegardes : la liste de Ludusavi, et une copie à la fin de chaque partie (saves/saves.ts)
   startSaves()
   // Installé ou non, et la taille : un suivi par magasin
   const onInstallChanged = (game: Game): void => {
-    sendToHub(IPC.gameUpdated, game)
+    sendToHubAndMenu(IPC.gameUpdated, game)
     noteGameUpdated(game) // (on l'a vu se télécharger, et il est prêt : sa petite notification)
   }
   startSteamInstallWatcher(onInstallChanged)
   startEpicInstallWatcher(onInstallChanged)
   startRiotInstallWatcher(onInstallChanged)
   startBattleNetInstallWatcher(onInstallChanged)
-  startGameSizes((game) => sendToHub(IPC.gameUpdated, game))
+  startGameSizes((game) => sendToHubAndMenu(IPC.gameUpdated, game))
   // Et les téléchargements en cours, tous magasins confondus
   startDownloads({
     onDownloads: (downloads) => {
@@ -194,7 +201,7 @@ app.whenReady().then(async () => {
     // (Pendant l'écran de chargement, on ne fait rien.)
     onLongPress: () => {
       if (!getSettings().guideButton) return
-      if (getPlayingGame() || !isGameRunning()) onceGameIsBack(() => toggleOverlay(hasPendingInvite() ? 'party' : undefined))
+      if (getPlayingGame() || !isGameRunning()) onceGameIsBack(() => toggleOverlay(hasPendingInvite() ? { id: 'friends', detail: { voice: true } } : undefined))
     }
   }
   startGuideButton(guideHandlers)

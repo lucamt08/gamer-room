@@ -77,7 +77,8 @@ export function moveInSmall(action: NavAction, repeated: boolean, tools: PlayerT
     return
   }
   if (zone === 'transport') {
-    if (action === 'left') return aside(-1, keys.length - 1)
+    // (de la première touche, la gauche ramène aux icônes du volet)
+    if (action === 'left') return at === 0 && screen === 'home' && small.leave ? (repeated ? undefined : small.leave()) : aside(-1, keys.length - 1)
     if (action === 'right') {
       if (at < keys.length - 1) return aside(1, keys.length - 1)
       return screen === 'now' && sound.music !== null ? go({ zone: 'volume' }) : undefined

@@ -2,7 +2,7 @@
 //  - Style du hub (DA d'origine, nouvelle DA, Cinéma ou Pop) ;
 //  - DA principale : le carrousel (3D ou à plat, sa place) et ce qu'il y a derrière lui (CarouselSettings.tsx) ;
 //  - DA principale : l'animation de lancement d'un jeu (LaunchAnimationSettings.tsx) ;
-//  - DA principale : ses « versions au choix » (forme des fenêtres, allure du menu en jeu : theme/da-classic.css) ;
+//  - DA principale : son menu en jeu (« Le volet » ou « Un seul trait » : gamemenu/) ;
 //  - le FOND de la DA choisie (chaque DA a ses propres fonds ; pour la DA d'origine, son fond animé : lampe à lave,
 //    ondes… et son mouvement) ;
 //  - les couleurs : celle des boutons, et celle du fond animé (ColorChoice.tsx) ;
@@ -25,7 +25,7 @@ const MOTIONS: { id: Settings['backgroundMotion']; label: string; hint: string }
 ]
 
 const STYLES: Choice<Settings['homeStyle']>[] = [
-  { id: 'classic', get label() { return t('Gamer Room (original)') }, get hint() { return t("L'étagère en 3D, son fond animé et les étages en dessous.") } },
+  { id: 'classic', get label() { return t('Gamer Room (original)') }, get hint() { return t("L'étagère en 3D, son fond animé et le menu en dessous.") } },
   { id: 'console', get label() { return t('Nouvelle DA (test)') }, get hint() { return t('Un accueil de console : jaquettes plates, sections, fiche en carte.') } },
   {
     id: 'cinema',
@@ -40,32 +40,12 @@ const STYLES: Choice<Settings['homeStyle']>[] = [
 ]
 
 /**
- * DA principale : les réglages qui ont deux versions. La première est celle du départ.
- *  - la forme des fenêtres : theme/da-classic.css (classes « dav-win-… » posées par theme/look.ts) ;
- *  - le menu en jeu (appui long sur le bouton Xbox / PS) : gamemenu/. Ce qu'on met dedans se choisit dans le menu
- *    lui-même (« Personnaliser »).
+ * DA principale : le menu en jeu (appui long sur le bouton Xbox / PS) : gamemenu/. Ce qu'on met dedans se choisit dans le
+ * menu lui-même (« Personnaliser »).
  */
-const VERSIONS: {
-  key: 'classicWindowForm' | 'gameMenu'
-  title: string
-  choices: { id: string; label: string; hint: string }[]
-}[] = [
-  {
-    key: 'classicWindowForm',
-    get title() { return t('Forme des fenêtres') },
-    choices: [
-      { id: 'side', get label() { return t('Volet sur le côté') }, get hint() { return t('La fenêtre arrive par la droite et prend toute la hauteur.') } },
-      { id: 'full', get label() { return t('Plein écran') }, get hint() { return t('La fenêtre prend tout l’écran, comme les réglages d’une console.') } }
-    ]
-  },
-  {
-    key: 'gameMenu',
-    get title() { return t('Menu en jeu') },
-    choices: [
-      { id: 'volet', get label() { return t('Le volet') }, get hint() { return t('Un panneau à gauche, avec de vrais boutons : musique, son, amis, succès…') } },
-      { id: 'trait', get label() { return t('Un seul trait') }, get hint() { return t('Plus minimaliste : des mots et un trait lumineux, rien d’autre.') } }
-    ]
-  }
+const GAME_MENUS: Choice<Settings['gameMenu']>[] = [
+  { id: 'volet', get label() { return t('Le volet') }, get hint() { return t('Un panneau à gauche, avec de vrais boutons : musique, son, amis, succès…') } },
+  { id: 'trait', get label() { return t('Un seul trait') }, get hint() { return t('Plus minimaliste : des mots et un trait lumineux, rien d’autre.') } }
 ]
 
 /** Un fond au choix : son identifiant (settings.json), son nom et une phrase qui le décrit. */
@@ -163,26 +143,17 @@ export function appearanceItems(ctx: SettingsContext): SettingsItem[] {
         label: t('Animation de lancement'),
         value: launchAnimationLabel(settings),
         render: () => <LaunchAnimationPage {...ctx} />
+      },
+      {
+        kind: 'page',
+        id: 'gameMenu',
+        label: t('Menu en jeu'),
+        value: GAME_MENUS.find((menu) => menu.id === settings.gameMenu)?.label,
+        render: () => (
+          <ChoiceList label={t('Menu en jeu')} choices={GAME_MENUS} value={settings.gameMenu} onChange={(gameMenu) => update({ gameMenu })} />
+        )
       }
     )
-    // Ses versions au choix (forme des fenêtres, menu en jeu) : une page chacune
-    for (const version of VERSIONS) {
-      const value = settings[version.key]
-      items.push({
-        kind: 'page',
-        id: version.key,
-        label: version.title,
-        value: version.choices.find((c) => c.id === value)?.label,
-        render: () => (
-          <ChoiceList
-            label={version.title}
-            choices={version.choices}
-            value={value}
-            onChange={(id) => update({ [version.key]: id } as Partial<Settings>)}
-          />
-        )
-      })
-    }
   }
 
   // Le fond de la DA choisie (chaque DA a les siens) ; pour la DA d'origine, avec son mouvement

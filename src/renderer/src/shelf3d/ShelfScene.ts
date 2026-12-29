@@ -432,7 +432,7 @@ export class ShelfScene {
   private vy = 0
   private floorY = 0
   /**
-   * Style et place du carrousel (Paramètres → Apparence, voir carouselLayout.ts). Au milieu, en grand, en 3D : le
+   * Style et place du carrousel (Paramètres › Allure, voir carouselLayout.ts). Au milieu, en grand, en 3D : le
    * carrousel du début. Les autres places : canvas plein écran (`free`), haut de la place libre à `freeTopInset` px,
    * carte du jeu choisi haute de `freeCard` px.
    */
@@ -742,7 +742,7 @@ export class ShelfScene {
   }
 
   // ---------------------------------------------------------------------------
-  // Style et place du carrousel (Paramètres → Apparence, voir carouselLayout.ts)
+  // Style et place du carrousel (Paramètres › Allure, voir carouselLayout.ts)
   // ---------------------------------------------------------------------------
 
   /**

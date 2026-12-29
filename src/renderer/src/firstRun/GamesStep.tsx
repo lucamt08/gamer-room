@@ -1,6 +1,6 @@
 // Premier démarrage, étape « Jeux » : tous les jeux trouvés sur ce PC (foundGames.ts), en jaquettes à cocher. Tout ce
 // qui est sûr est coché ; un filtre par magasin, et les jeux pas installés à montrer si on veut. « Ajouter » les met
-// dans Gamer Room (comme « + Jeux de ce PC », components/PcImport.tsx), et App.tsx cherche ensuite leurs jaquettes.
+// dans Gamer Room (comme « Ajouter un jeu », components/PcImport.tsx), et App.tsx cherche ensuite leurs jaquettes.
 import { useEffect, useMemo, useState, type ReactElement } from 'react'
 import type { Game } from '@shared/types'
 import { t, tn } from '@shared/i18n'
@@ -100,7 +100,7 @@ export default function GamesStep({ next, onGamesAdded }: StepProps): ReactEleme
       onGamesAdded(added)
       next()
     } catch {
-      setError(t('Impossible d’ajouter ces jeux pour l’instant. Réessaie, ou ajoute-les plus tard avec « + Jeux de ce PC ».'))
+      setError(t('Impossible d’ajouter ces jeux pour l’instant. Réessaie, ou ajoute-les plus tard avec « Ajouter un jeu ».'))
       setBusy(false)
     }
   }
@@ -126,7 +126,7 @@ export default function GamesStep({ next, onGamesAdded }: StepProps): ReactEleme
           ? t('Coche ceux que tu veux voir sur ton étagère : ceux dont on est sûrs le sont déjà.')
           : uninstalled > 0
             ? t('Tes jeux pas installés sont là, si tu veux les voir sur ton étagère.')
-            : t('Ajoute-les plus tard avec « + Jeux de ce PC », ou glisse un .exe dans la fenêtre de Gamer Room.')}
+            : t('Ajoute-les plus tard avec « Ajouter un jeu », ou glisse un .exe dans la fenêtre de Gamer Room.')}
       </p>
 
       {games.length > 0 && (

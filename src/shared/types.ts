@@ -405,7 +405,7 @@ export interface Settings {
   /** Dossier de Flawless Widescreen choisi à la main ('' = recherche automatique). */
   fwsPath: string
 
-  // --- Sauvegardes (main/saves/, Paramètres › Sauvegardes) ---
+  // --- Sauvegardes (main/saves/, Paramètres › Jeux) ---
   /** Une copie des sauvegardes du jeu toute seule à la fin de chaque partie (seulement si elles ont changé). */
   savesAuto: boolean
   /** Copies gardées par jeu (5, 10, 20 ou 50 ; les épinglées des copies d'avant en plus). */
@@ -485,7 +485,7 @@ export interface Settings {
    */
   clips: boolean
   /**
-   * Style du hub : 'classic' = la DA d'origine de Gamer Room (étagère 3D, lampe à lave, étages sous le carrousel) ;
+   * Style du hub : 'classic' = la DA d'origine de Gamer Room (étagère 3D, lampe à lave, menu sous le hub) ;
    * 'console' = la nouvelle DA de test (accueil en sections, jaquettes plates : home/) ;
    * 'cinema' = la DA « Cinéma » (le jeu en plein écran, bandeau de vignettes : cinema/) ;
    * 'pop' = la DA « Pop » (fond uni, grandes tuiles, barre d'icônes rondes : pop/). Changer recharge le hub.
@@ -525,18 +525,14 @@ export interface Settings {
    */
   hubBackdrop: HubBackdrop
   /**
-   * DA principale : la forme des fenêtres (Paramètres, Modifier, Jeux de ce PC…), au choix (Paramètres → Apparence,
-   * « Versions au choix »). 'side' = un volet collé à droite, sur toute la hauteur de l'écran ; 'full' = tout
-   * l'écran, comme les réglages d'une console. (Styles : renderer theme/da-classic.css.)
-   */
-  classicWindowForm: 'side' | 'full'
-  /**
    * DA principale : le menu en jeu (appui long sur le bouton Xbox / PS), au choix. 'volet' = un panneau à gauche, de
    * vrais boutons ; 'trait' = des mots et un seul trait, plus minimaliste. Voir shared/gameMenu.ts.
    */
   gameMenu: import('./gameMenu').GameMenuKind
   /** Ce que le joueur a mis dans chacun des deux, dans l'ordre (« Personnaliser » du menu en jeu). */
   gameMenuLayout: import('./gameMenu').GameMenuLayout
+  /** DA principale : les lignes du menu sous le hub, dans l'ordre (son « Personnaliser »). Voir shared/hubMenu.ts. */
+  hubMenu: import('./hubMenu').HubLineId[]
   /**
    * DA principale : l'animation de lancement (et de retour, de reprise, de fermeture…), au choix : 'line' = « Le trait »,
    * 'drape' = « Lever de rideau », 'title' = « Le titre », 'classic' = celle d'origine.
@@ -556,13 +552,15 @@ export interface Settings {
 /** Ce que le menu en jeu affiche (envoyé par le main à chaque ouverture du menu). */
 export interface OverlayInfo {
   /**
-   * Le jeu en cours. Absent hors jeu, ou quand le hub est devant le jeu (appui court) : le menu n'a alors que la
-   * partie vocale, le volume et la sortie du son.
+   * Le jeu en cours. Absent hors jeu. Le hub est devant le jeu (appui court) : la DA principale le montre « en pause »
+   * (`overHub`), les DA de test ne le reçoivent pas (leur menu n'a alors que la partie vocale et le son).
    */
   game?: Game
+  /** Le menu est posé sur le hub, pas sur un jeu (qui attend peut-être derrière, voir `game`). */
+  overHub?: boolean
   /** Moment où le jeu a été lancé (millisecondes, comme Date.now()). Absent hors jeu. */
   startedAt?: number
-  /** L'écran du jeu en tout petit (« data: ») : la page en fait le verre du menu. Absent si la capture a échoué. */
+  /** Ce qu'il y a derrière le menu (le jeu, ou le hub), en tout petit (« data: ») : son verre. Absent : capture ratée. */
   small?: string
   /** La photo du jeu figé (main/gamePhoto.ts), à poser derrière le menu AVANT de le montrer. Absente si la capture a échoué. */
   background?: string
@@ -578,8 +576,8 @@ export interface OverlayInfo {
   menu: { kind: import('./gameMenu').GameMenuKind; layout: import('./gameMenu').GameMenuLayout }
 }
 
-/** Les pages du menu qu'on peut ouvrir directement : 'party' = la partie vocale (amis, invitations). */
-export type OverlayView = 'party'
+/** La page du menu à ouvrir directement (shared/pages.ts). */
+export type OverlayView = import('./pages').PageRequest
 
 /** Un disque où il y a des jeux (main/diskSpace.ts). */
 export interface DiskSpace {
@@ -607,8 +605,11 @@ export interface AudioVolume {
   muted: boolean
 }
 
-/** Les choix du menu en jeu ('hub' : revenir au hub, le jeu attend derrière, comme un appui court). */
-export type OverlayAction = 'resume' | 'fullscreen' | 'hub' | 'quit'
+/**
+ * Les choix du menu en jeu ('hub' : revenir au hub, le jeu attend derrière, comme un appui court). Par-dessus le hub :
+ * 'resume' ferme le menu, 'quit-app' ferme Gamer Room, et le reste se demande au hub (shared/pages.ts, HubOrder).
+ */
+export type OverlayAction = 'resume' | 'fullscreen' | 'hub' | 'quit' | 'quit-app'
 
 /** La fermeture du menu en jeu, étape par étape : il sort, la photo du jeu s'efface, sa fenêtre est cachée. */
 export type OverlayClosingStep = 'panel' | 'photo' | 'hidden'
@@ -1417,7 +1418,7 @@ export type ToastContent =
 
 // --- Compte Gamer Room (main/account/, serveur : server/comptes) ---
 
-/** Où en est le compte Gamer Room de ce PC (Paramètres › Comptes). */
+/** Où en est le compte Gamer Room de ce PC (Paramètres › Compte). */
 export type AccountStatus =
   | {
       state: 'signed-out'

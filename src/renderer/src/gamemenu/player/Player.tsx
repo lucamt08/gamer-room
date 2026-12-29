@@ -3,7 +3,8 @@
 //  - « Un seul trait » : il sort de la ligne « Musique » dans un panneau de verre, et LE trait devient la barre du morceau ;
 //  - « Le volet » : il sort du bouton « Musique » et prend la place d'une page. Pas de verre à lui.
 //
-// En option, il passe en PLEIN ÉCRAN (full/Full.tsx) : le même, avec de la place.
+// En option, il passe en PLEIN ÉCRAN (full/Full.tsx) : le même, avec de la place. C'est aussi la page « Musique » du hub, où il est
+// tout de suite en grand (PlayerBox.tsx).
 //
 // Ce fichier : ce qu'on peut y faire, et ce qui est montré. Le mouvement : movement.ts (c'est le menu qui donne le rythme : il
 // appelle `frame` à chaque image, une fois ses propres choses posées, car le lecteur part de là où elles sont). Où on en est :
@@ -17,11 +18,12 @@ import { t } from '@shared/i18n'
 import ControlHints from '../../components/ControlHints'
 import type { NavAction } from '../../input/actions'
 import { useMenuData } from '../data/menuData'
+import { isRadio } from '../data/useRadio'
 import { useShelves } from '../data/useShelves'
 import { useTracks } from '../data/useTracks'
 import { clamp } from '../motion'
 import { Picture } from '../parts'
-import { Back, Corner, type Word } from './Corner'
+import { Back, Corner, serviceWord, type Word } from './Corner'
 import { Full } from './full/Full'
 import { hintsInFull, moveInFull } from './full/keys'
 import { artwork, GLASS, LEFT, type Geometry, type Key } from './geometry'
@@ -61,6 +63,8 @@ interface Props {
   onClose: () => void
   /** « Le volet » : la page d'avant, ou d'après. */
   onHop?: (step: 1 | -1) => void
+  /** Posé dans une page du hub (PlayerBox.tsx) : tout de suite en grand. « Plein écran » donne alors tout l'écran à sa boîte. */
+  box?: { large: boolean; change: () => void }
 }
 
 /** La même touche répétée (on la garde enfoncée) : elle ne fait pas sortir de la liste sans le vouloir. */
@@ -69,7 +73,7 @@ const REPEAT_MS = 400
 const REST_MS = 280
 
 export function Player(props: Props): ReactElement {
-  const { handle, open, glass, height, mine = true, byMouse, onOpen, onClose, onHop } = props
+  const { handle, open, glass, height, mine = true, byMouse, onOpen, onClose, onHop, box } = props
   const g: Geometry = glass ? GLASS : height ? { ...LEFT, height } : LEFT
   const { music, sound } = useMenuData()
   const { track } = music
@@ -82,14 +86,17 @@ export function Player(props: Props): ReactElement {
   const playlist = shelves[where.place.shelf]?.playlists[where.place.col] ?? null
   /** La playlist dont on montre les morceaux : celle qui est ouverte ; en plein écran, déjà celle sur laquelle on s'arrête. */
   const [rested, setRested] = useState<MusicPlaylist | null>(null)
-  const passing = where.big && where.screen === 'home'
+  // (ce qui joue passe en grand : l'aperçu des morceaux s'efface avec le reste, il ne se vide pas d'un coup)
+  const passing = where.big && (where.screen === 'home' || (where.screen === 'now' && where.before === 'home'))
   useEffect(() => {
     if (!passing) return setRested(where.big ? where.list : null)
     const timer = setTimeout(() => setRested(playlist), REST_MS)
     return () => clearTimeout(timer)
   }, [passing, where.big, where.list, playlist])
-  const shown = !music.apple ? null : passing ? rested : where.list
-  const tracks = useTracks(shown, where.screen !== 'home')
+  const asked = passing ? rested : where.list
+  // (une radio n'a pas de morceaux à montrer)
+  const shown = !music.apple || isRadio(asked?.uri) ? null : asked
+  const tracks = useTracks(shown, where.screen !== 'home' && !passing)
   /** La ligne qui joue, dans cette playlist. */
   const playing = ((): number => {
     if (!shown || !track?.title) return -1
@@ -146,61 +153,77 @@ export function Player(props: Props): ReactElement {
     go({ zone: 'cards', place })
     reveal(place)
   }
+  /** Où est sa pochette : une playlist trouvée par la recherche est souvent déjà dans une rangée (c'est elle qui s'ouvre, pas une deuxième). */
+  const placeOf = (one: MusicPlaylist): Place | null => {
+    if (shelves[where.place.shelf]?.playlists[where.place.col]?.uri === one.uri) return where.place
+    for (let shelf = 0; shelf < shelves.length; shelf++) {
+      const col = shelves[shelf].playlists.findIndex((other) => other.uri === one.uri)
+      if (col >= 0) return { shelf, col }
+    }
+    return null
+  }
   const openList = (one: MusicPlaylist, from: Place | null): void => {
-    if (!music.apple) return music.play(one)
+    if (!music.apple || isRadio(one.uri)) return music.play(one)
+    const place = from ?? placeOf(one)
     if (one.uri !== where.list?.uri) {
       list.current?.scroll.jump(0)
       if (where.screen !== 'home') full.current?.list.current?.scroll.jump(0)
     }
     move.landing = true
-    go({ screen: 'list', before: 'home', list: one, from, zone: 'rows', row: 0, search: false, ...(from ? { place: from } : {}) })
+    go({ screen: 'list', before: 'home', list: one, from, zone: 'rows', row: 0, search: false, ...(place ? { place } : {}) })
   }
-  const toNow = (): void => go({ screen: 'now', before: where.screen === 'list' ? 'list' : 'home', zone: 'transport', at: playKey })
+  const toNow = (): void => go({ screen: 'now', before: where.screen === 'list' ? 'list' : 'home', zone: 'transport', at: playKey, search: false })
+  /** Dans une page du hub : de tout l'écran, on revient d'abord à la page ; puis on la quitte. */
+  const quit = (): void => (box?.large ? box.change() : onClose())
   const goBack = (): void => {
     if (where.search) return go({ search: false })
     if (where.screen === 'now') {
+      // (en grand, « Retour » ramène d'où l'on vient : sur la pochette de ce qui joue)
+      if (where.big && (some || where.before === 'list')) return go({ screen: where.before, zone: 'head' })
       if (where.before === 'list') return go({ screen: 'list', zone: 'rows' })
       if (some) return toCards()
-      // (rien à parcourir : le plein écran n'avait que « En écoute »)
-      return where.big ? resize(false) : go({ screen: 'home', zone: 'transport' })
+      return box ? quit() : where.big ? resize(false) : go({ screen: 'home', zone: 'transport' })
     }
-    if (where.screen === 'list') return toCards()
+    if (where.screen === 'list') return some ? toCards() : go({ screen: 'home', zone: 'transport', at: playKey })
+    if (box) return quit()
     if (where.big) return resize(false)
     onClose()
   }
   /** Du petit lecteur au plein écran, et retour : au même endroit. */
   const resize = (big: boolean): void => {
+    if (box) return box.change()
     if (big === where.big || !open || !(some || track)) return
     const { screen } = where
-    move.asNow = screen === 'now' || (big && !some)
+    move.asNow = screen === 'now'
     move.halo = !glass && screen === 'home' && where.zone === 'cards' && !byMouse.current ? 1 : 0
-    // (rien à parcourir : le plein écran est « En écoute »)
-    if (big && screen === 'home' && !some) return go({ big, screen: 'now', before: 'home', zone: 'transport', at: playKey })
     if (screen === 'list' && ready && !big) list.current?.follow(where.row, true)
     if (screen === 'now') go({ big, zone: 'transport', at: playKey })
     else if (screen === 'list') go({ big, zone: ready ? 'rows' : 'acts', at: 0 })
-    else if (some) {
+    else if (some && where.zone === 'cards') {
       // (en repartant, les morceaux qu'il montrait s'effacent avec lui)
       go({ big, zone: 'cards', ...(big ? {} : { list: rested, from: null }) })
       reveal(where.place, true)
-    } else go({ big, zone: 'transport', at: playKey })
+    } else {
+      go({ big, zone: 'transport', at: playKey, ...(big ? {} : { list: rested, from: null }) })
+      reveal(null, true)
+    }
   }
 
-  // Il s'ouvre toujours sur les playlists, haut déplié : la première, ou celle qui joue si elle est dans la première famille
+  // La musique joue : il s'ouvre sur « Pause », pour l'arrêter d'un seul geste. Sinon sur les playlists, haut déplié : la première
   useLayoutEffect(() => {
     if (!open) return
     const col = track?.contextUri ? (shelves[0]?.playlists.findIndex((one) => one.uri === track.contextUri) ?? -1) : -1
     const place = { shelf: 0, col: Math.max(0, col) }
-    setWhere({ ...START, place, zone: shelves.length > 0 ? 'cards' : 'transport', at: playKey })
+    setWhere({ ...START, big: !!box, place, zone: shelves.length > 0 && !track ? 'cards' : 'transport', at: playKey })
     move.list.jump(0)
     move.now.jump(0)
-    move.big.jump(0)
+    move.big.jump(box ? 1 : 0)
     reveal(place, true)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
   // (les playlists arrivent après lui : le choix y va)
   useEffect(() => {
-    if (open && some && where.screen === 'home' && where.zone === 'transport') go({ zone: 'cards' })
+    if (open && some && !track && where.screen === 'home' && where.zone === 'transport') go({ zone: 'cards' })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [some])
 
@@ -218,11 +241,17 @@ export function Player(props: Props): ReactElement {
   }, [ready, where.list?.uri, where.screen])
 
   // ----- Écouter -----
-  const press = (key: Key): void => (key === 'play' ? music.press('playPause') : key === 'like' ? music.like() : music.press(key))
   const listen = (one: MusicPlaylist, mixed: boolean): void => {
-    if (!music.apple) return music.play(one)
+    if (!music.apple || isRadio(one.uri)) return music.play(one)
     const known = one.uri === shown?.uri ? tracks.list : []
     music.playFrom(one.uri, known, mixed ? Math.floor(Math.random() * Math.max(known.length, one.count ?? 1)) : 0, mixed)
+  }
+  const press = (key: Key): void => {
+    if (key === 'like') return music.like()
+    if (key !== 'play') return music.press(key)
+    // (rien n'a encore joué : « Lecture » lance la playlist choisie, au lieu de ne rien faire)
+    if (!track && music.apple && playlist) return listen(playlist, false)
+    music.press('playPause')
   }
   const pick = (row: number): void => {
     if (!shown) return
@@ -230,7 +259,7 @@ export function Player(props: Props): ReactElement {
       go({ zone: 'rows', row })
       return music.playFrom(shown.uri, tracks.list, row, null)
     }
-    if (track?.playing) toNow()
+    if (track?.playing && !where.big) toNow()
     else music.press('playPause')
   }
   const hop = (index: number): void => {
@@ -241,8 +270,9 @@ export function Player(props: Props): ReactElement {
   // ----- Les petits mots du coin -----
   const wordsOf = (big: boolean): Word[] => [
     ...(music.apple ? [{ id: 'search', label: t('Rechercher'), icon: 'search', go: () => go({ search: true }) } as const] : []),
+    serviceWord(),
     // (rien ne joue, et rien à écouter : le plein écran serait vide)
-    ...(some || track ? [big ? ({ id: 'full', label: t('Réduire'), icon: 'less', go: () => resize(false) } as const) : ({ id: 'full', label: t('Plein écran'), icon: 'full', go: () => resize(true) } as const)] : [])
+    ...(some || track ? [big && box?.large !== false ? ({ id: 'full', label: t('Réduire'), icon: 'less', go: () => resize(false) } as const) : ({ id: 'full', label: t('Plein écran'), icon: 'full', go: () => resize(true) } as const)] : [])
   ]
   const words = wordsOf(false)
   const chosenWord = where.zone === 'corner' && !where.search ? where.at : -1
@@ -266,8 +296,6 @@ export function Player(props: Props): ReactElement {
       case 'menu':
         return resize(!where.big)
       case 'back':
-        // (des commandes, B revient d'abord aux pochettes)
-        if (where.screen === 'home' && where.zone !== 'cards' && some) return toCards()
         if (where.screen === 'now' && where.zone === 'corner') return toTransport()
         return goBack()
       case 'cover':
@@ -281,13 +309,13 @@ export function Player(props: Props): ReactElement {
       case 'edit':
         if (where.screen === 'now') return music.press('shuffle')
         if (where.screen === 'list') return where.list ? listen(where.list, true) : undefined
-        return playlist ? listen(playlist, false) : undefined
+        return playlist && (where.zone === 'cards' || where.zone === 'acts') ? listen(playlist, false) : undefined
       case 'prevLibrary':
       case 'nextLibrary':
         // (dans « Le volet », ces boutons passent d'une page à l'autre, comme partout dans ce menu)
-        if (onHop && !where.big) return onHop(action === 'nextLibrary' ? 1 : -1)
+        if (onHop && (!where.big || box)) return onHop(action === 'nextLibrary' ? 1 : -1)
     }
-    if (where.big) return moveInFull(action, repeated, tools, full.current?.list.current ?? null)
+    if (where.big) return moveInFull(action, repeated, tools, full.current)
     const across = (other: number): number => shelf.current?.across(where.place, other) ?? 0
     const ahead = Math.min(g.queue.count, queue.list.filter((one) => one.rank > queue.at).length)
     return moveInSmall(action, repeated, { ...tools, words }, { toTransport, across, leave: glass ? null : onClose, ahead, list: list.current })
@@ -295,17 +323,9 @@ export function Player(props: Props): ReactElement {
 
   const wheel = (event: WheelEvent): void => {
     if (where.search || !open) return
-    if (where.screen === 'list') return (where.big ? full.current?.list : list)?.current?.wheel(event)
+    if (where.big) return full.current?.wheel(event)
+    if (where.screen === 'list') return list.current?.wheel(event)
     if (where.screen !== 'home') return
-    if (where.big) {
-      // (une playlist par cran)
-      const turned = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY
-      move.turned = Math.sign(turned) === Math.sign(move.turned) ? move.turned + turned : turned
-      if (Math.abs(move.turned) < 60) return
-      moveInFull(move.turned > 0 ? 'right' : 'left', false, { ...tools, where: { ...where, zone: 'cards' } }, null)
-      move.turned = 0
-      return
-    }
     const d = Math.abs(event.deltaY) < 40 ? event.deltaY / 6 : Math.sign(event.deltaY) * Math.max(1, Math.abs(event.deltaY) / 120) * 13
     const fold = Math.min(g.tall - g.flat, most)
     const to = clamp(move.scroll.target + d, 0, most)
@@ -359,7 +379,7 @@ export function Player(props: Props): ReactElement {
               />
               {shelves.length === 0 && (
                 <p ref={parts.nothing} className="mp-say">
-                  {music.connected ? t('Un instant…') : t('Relie Spotify ou Apple Music dans le Lecteur du hub. Tes playlists seront ici.')}
+                  {music.connected ? t('Un instant…') : t('Choisis ton service de musique : tes playlists seront ici.')}
                 </p>
               )}
               <TrackList
@@ -390,7 +410,8 @@ export function Player(props: Props): ReactElement {
                 }
               />
               <UpNext handle={parts.next} g={g} queue={queue} chosen={where.zone === 'queue' ? where.at : -1} onChoose={(at) => go({ zone: 'queue', at })} onPick={hop} />
-              {cover && <img ref={parts.fly} className="mp-fly" src={cover} alt="" draggable={false} />}
+              {/* (elle n'arrive pas ? rien ne vole, plutôt qu'une image cassée) */}
+              {cover && <img ref={parts.fly} className="mp-fly" src={cover} alt="" draggable={false} onError={(event) => (event.currentTarget.style.visibility = 'hidden')} onLoad={(event) => (event.currentTarget.style.visibility = '')} />}
               <button ref={parts.hit} type="button" tabIndex={-1} className={`mp-hit${where.zone === 'head' ? ' is-on' : ''}`} aria-label={t('En écoute')} onClick={toNow} />
             </>
           )}

@@ -1,7 +1,7 @@
 // Garder le coffre du compte Gamer Room à jour, dans les deux sens, sans rien demander au joueur :
 //  - un ami ajouté ou retiré, un pseudo changé sur CE PC → le coffre est refermé avec la nouvelle liste et renvoyé
 //    (5 s après le dernier changement : plusieurs changements d'un coup ne partent qu'une fois) ;
-//  - au démarrage, toutes les 30 min et à l'ouverture de Paramètres › Comptes, on regarde si un AUTRE PC du compte a changé le coffre : sa liste d'amis
+//  - au démarrage, toutes les 30 min et à l'ouverture de Paramètres › Compte, on regarde si un AUTRE PC du compte a changé le coffre : sa liste d'amis
 //    arrive ici (mêlée à la nôtre si on avait aussi des changements pas encore envoyés).
 // Internet coupé ou serveur en panne : on réessaie 2 min plus tard. Ce PC déconnecté par le serveur (mot de passe
 // changé ailleurs…) : on oublie la connexion et on le dit dans les Paramètres.
@@ -126,7 +126,7 @@ async function pullFromServer(): Promise<void> {
   friendsReplaced()
 }
 
-/** Paramètres › Comptes ouvert : on regarde tout de suite si un autre PC a changé le coffre (une fois par minute au plus). */
+/** Paramètres › Compte ouvert : on regarde tout de suite si un autre PC a changé le coffre (une fois par minute au plus). */
 export function refreshAccountSoon(): void {
   if (Date.now() - lastPull > 60_000) scheduleAccountSync(0, true)
 }

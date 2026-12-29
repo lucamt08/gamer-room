@@ -1,6 +1,6 @@
 // Premier démarrage, étape « Style » : les couleurs (components/ColorChoice.tsx) et le dessin du fond animé
 // (lava/backgroundStyles.ts). Tout change en direct : le fond derrière cet écran EST celui du hub.
-// Les mêmes choix que Paramètres › Apparence (AppearanceSettings.tsx), un réglage à la fois (save(morceau)).
+// Les mêmes choix que Paramètres › Allure (panels/settings/groups.tsx), un réglage à la fois (save(morceau)).
 import { useEffect, useState, type ReactElement } from 'react'
 import { t } from '@shared/i18n'
 import { GAME_BACKGROUND } from '@shared/palettes'

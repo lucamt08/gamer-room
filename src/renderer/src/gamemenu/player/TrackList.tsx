@@ -4,6 +4,7 @@ import { memo, useEffect, useRef, useState, type MutableRefObject, type ReactEle
 import { flushSync } from 'react-dom'
 import type { MusicTrack } from '@shared/types'
 import { formatTime } from '../../components/useSpotify'
+import Cover from '../../floors/Picture'
 import { Bars } from '../parts'
 import { clamp, setStyle, Spring } from '../motion'
 import { artwork, put, see, size, stage } from './geometry'
@@ -193,7 +194,7 @@ export function TrackWords({ track }: { track: MusicTrack }): ReactElement {
   const image = artwork(track.image, 120)
   return (
     <>
-      {image ? <img src={image} alt="" draggable={false} loading="lazy" /> : <i className="mp-blank" />}
+      <Cover src={image} className="" lazy instead={<i className="mp-blank" />} />
       <span className="mp-words">
         <b>{track.title}</b>
         <small>{track.artist}</small>

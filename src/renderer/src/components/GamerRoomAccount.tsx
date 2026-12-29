@@ -1,4 +1,4 @@
-// Paramètres › Comptes › « Compte Gamer Room » (facultatif) : le créer, s'y connecter, mot de passe oublié, et une
+// Paramètres › Compte › « Compte Gamer Room » (facultatif) : le créer, s'y connecter, mot de passe oublié, et une
 // fois connecté : changer de mot de passe, nouveau code de secours, se déconnecter, effacer le compte.
 // Tout se passe dans le main (main/account/) : ici, on montre un pas à la fois et on envoie ce que le joueur tape.
 // Le mot de passe ne reste que dans les champs, effacés dès que le pas a marché. Doc : docs/fonctionnalites/compte-gamer-room.md.

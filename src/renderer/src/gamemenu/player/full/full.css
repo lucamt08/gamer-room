@@ -1,7 +1,7 @@
 /* ==========================================================================
-   Le LECTEUR en PLEIN ÉCRAN (Full.tsx) : une page par-dessus le menu en jeu, la même pour ses deux allures.
-   Pas de boîtes : des pochettes, des mots, et le fond animé du joueur aux couleurs de la musique. Un mot choisi s'éclaire, avec UN
-   trait dessous ; une ligne choisie s'éclaire sur place.
+   Le LECTEUR en PLEIN ÉCRAN (Full.tsx) : la page « Musique » du hub, et « Plein écran » en jeu, la même pour les deux menus.
+   Ce qui joue en haut à gauche, une rangée de pochettes, des mots. Pas de boîtes. Ce qu'on choisit devient CLAIR (plaque claire, texte
+   foncé), comme dans les autres pages ; un mot choisi s'éclaire, avec UN trait dessous. Rien ne grossit.
    Où se trouve chaque chose, sa taille et de combien on la voit sont écrits à chaque image par le code : measures.ts, Fan.tsx.
    Ses pièces communes avec le petit lecteur (.mp-…) : ../player.css et ../lists.css.
    ========================================================================== */
@@ -37,33 +37,216 @@
   width: 100%;
   height: 100%;
 }
-/* (un voile sur tout : ce qu'on lit est posé dessus ; plus sombre en bas, sous les noms, ce qui joue et sa barre) */
+/* (un voile sur tout : ce qu'on lit est posé dessus ; plus sombre en bas, sous les noms des playlists) */
 .mf-back > i {
   background: rgb(var(--gm-night));
 }
 .mf-back::after {
   content: '';
   position: absolute;
-  inset: 70% 0 0;
-  background: linear-gradient(transparent, rgb(var(--gm-night) / 0.4) 62%, rgb(var(--gm-night) / 0.62));
+  inset: 60% 0 0;
+  background: linear-gradient(transparent, rgb(var(--gm-night) / 0.34) 62%, rgb(var(--gm-night) / 0.5));
 }
 
-/* ---------- La rangée de pochettes ---------- */
+/* ---------- Ce qui joue ---------- */
+/* Sa pochette le montre en grand, et l'en ramène : sous la souris, elle le dit ; à la manette, elle est cerclée */
+.mf > .mp-song > .mp-cover {
+  box-shadow: 0 1.2cqh 3.4cqh rgba(0, 0, 0, 0.4);
+  outline: 0.48cqh solid transparent;
+  outline-offset: 0.32cqh;
+}
+.gm:not(.with-mouse) .mf.on-cover > .mp-song > .mp-cover {
+  outline-color: var(--plate);
+}
+.mf .mp-sign {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: inherit;
+  background: rgb(var(--gm-night) / 0.46);
+  opacity: 0;
+  transition: opacity 0.16s;
+}
+.mp-sign > .gm-svg {
+  width: 5.4cqh;
+  height: 5.4cqh;
+}
+.gm.with-mouse .mf:not(.is-flying) > .mp-song > .mp-cover:hover > .mp-sign {
+  opacity: 1;
+}
+.mf > .mp-song > .mp-time {
+  font-size: 1.75cqh;
+  line-height: 2.5cqh;
+}
+/* Ses commandes. « Pause » est toujours posée sur un rond : on la trouve tout de suite */
+.mf > .mp-song > .mp-key {
+  transition: none;
+}
+.mf > .mp-song > .mp-key:not(.is-on, .is-lit) {
+  color: color-mix(in srgb, var(--gm-text) 92%, transparent);
+}
+.mf > .mp-song > .mp-key::before {
+  content: '';
+  position: absolute;
+  inset: -0.2cqh;
+  border-radius: 50%;
+  background: var(--plate);
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.mf > .mp-song > .mp-key.is-play::before {
+  inset: -2cqh;
+  background: color-mix(in srgb, var(--gm-text) 19%, transparent);
+  opacity: 1;
+  transition: background-color 0.12s;
+}
+/* À la manette, le rond clair est pour la commande choisie. À la souris, « Pause » est le seul : c'est elle qu'on cherche */
+.gm:not(.with-mouse) .mf > .mp-song > .mp-key.is-on::before,
+.gm.with-mouse .mf > .mp-song > .mp-key.is-play::before {
+  background: var(--plate);
+  opacity: 1;
+}
+.gm:not(.with-mouse) .mf > .mp-song > .mp-key.is-on,
+.gm.with-mouse .mf > .mp-song > .mp-key.is-play {
+  color: var(--plate-ink);
+}
+.gm:not(.with-mouse) .mf > .mp-song > .mp-key.is-on.is-lit {
+  color: color-mix(in srgb, var(--c) 58%, var(--gm-deep));
+}
+.gm:not(.with-mouse) .mf > .mp-song > .mp-key.is-on > .gm-svg,
+.gm.with-mouse .mf > .mp-song > .mp-key.is-play > .gm-svg {
+  filter: none;
+}
+/* (sous la souris : « Pause » est cerclée de clair, comme une pochette ; les autres ont un rond à peine posé) */
+.gm.with-mouse .mf > .mp-song > .mp-key.is-play:hover::before {
+  outline: 0.34cqh solid var(--plate);
+  outline-offset: 0.5cqh;
+}
+.gm.with-mouse .mf > .mp-song > .mp-key:not(.is-play):hover::before {
+  background: color-mix(in srgb, var(--gm-text) 19%, transparent);
+  opacity: 1;
+}
+.gm.with-mouse .mf > .mp-song > .mp-key:not(.is-play, .is-lit):hover {
+  color: var(--gm-text);
+}
+/* (tout le rond se clique, pas seulement le dessin) */
+.mf > .mp-song > .mp-key.is-play::after {
+  content: '';
+  position: absolute;
+  inset: -2cqh;
+  border-radius: 50%;
+}
+.gm:not(.with-mouse) .mf > .mp-song > .mp-volume.is-on {
+  --gm-text: var(--plate-ink);
+  --c: var(--mp-on-plate);
+  background: var(--plate);
+  border-radius: 0.6cqh;
+  box-shadow: 0 0 0 0.9cqh var(--plate);
+}
+.mf > .mp-song > .mp-volume:not(.is-on) {
+  color: color-mix(in srgb, var(--gm-text) 92%, transparent);
+}
+.mf-label {
+  overflow-x: clip;
+  text-overflow: ellipsis;
+  transform-origin: 0 0;
+  font-size: 2cqh;
+  line-height: 1.35;
+  white-space: nowrap;
+  color: color-mix(in srgb, var(--gm-text) 80%, transparent);
+}
+.mf-label b {
+  margin-right: 0.8em;
+  font-weight: 500;
+  color: var(--c-on);
+  transition: color 0.2s;
+}
+.mf-label b.is-paused {
+  color: color-mix(in srgb, var(--gm-text) 62%, transparent);
+}
+.mf-label button {
+  color: inherit;
+  background: linear-gradient(currentColor, currentColor) no-repeat 0 100% / 0 0.18cqh;
+  transition: background-size 0.3s var(--glide), color 0.16s;
+}
+.with-mouse .mf-label button:hover {
+  color: var(--gm-text);
+  background-size: 100% 0.18cqh;
+}
+.mf-next > .gm-swap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  max-width: 100cqh;
+  gap: 1.2cqh;
+  height: 4.7cqh;
+  font-size: 2cqh;
+  white-space: nowrap;
+}
+.mf-next::before {
+  content: '';
+  position: absolute;
+  inset: -0.4cqh -1.2cqh;
+  border-radius: 1.2cqh;
+  background: color-mix(in srgb, var(--gm-text) 10%, transparent);
+  opacity: 0;
+  transition: opacity 0.16s;
+}
+.with-mouse .mf-next:hover::before {
+  opacity: 1;
+}
+.gm:not(.with-mouse) .mf-next.is-on {
+  color: var(--plate-ink);
+  text-shadow: none;
+}
+.gm:not(.with-mouse) .mf-next.is-on::before {
+  background: var(--plate);
+  opacity: 1;
+}
+.mf-next :is(span, small) {
+  font-size: 1em;
+  opacity: 0.7;
+}
+.mf-next span {
+  flex: none;
+}
+.mf-next :is(b, small) {
+  overflow-x: clip;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+.mf-next b {
+  font-weight: 500;
+}
+.mf-next small {
+  flex-shrink: 3;
+}
+.mf-next img {
+  flex: none;
+  width: 3.9cqh;
+  height: 3.9cqh;
+  border-radius: 0.6cqh;
+  object-fit: cover;
+}
+
+/* ---------- La rangée de playlists ---------- */
 .mf-fan {
   width: 100%;
   height: 100%;
 }
-.mf-card {
+/* (la boîte a la taille de la grande pochette ; des autres, seul ce qu'on voit se clique) */
+.mf .mf-card {
   position: absolute;
   top: 0;
   left: 0;
-  width: 31cqh;
-  height: 31cqh;
+  width: 30cqh;
+  height: 30cqh;
+  pointer-events: none;
+}
+.mf-card > :is(.mf-picture, .mf-name) {
   pointer-events: auto;
   touch-action: none;
-}
-.mf.is-off .mf-card {
-  pointer-events: none;
 }
 /* (elle change de taille sans jamais se recharger : c'est toujours la grande image, plus ou moins réduite) */
 .mf-picture {
@@ -74,45 +257,91 @@
   box-shadow:
     0 0 0 calc(0.32cqh / var(--z, 1)) color-mix(in srgb, var(--gm-deep) calc(var(--halo, 0) * 100%), transparent),
     0 0 0 calc(0.8cqh / var(--z, 1)) color-mix(in srgb, var(--plate) calc(var(--halo, 0) * 100%), transparent),
-    0 1.2cqh 3cqh rgba(0, 0, 0, calc(0.45 * var(--shadow, 1)));
+    0 1.2cqh 3.4cqh rgba(0, 0, 0, calc(0.4 * var(--shadow, 1)));
   transform: scale(var(--z, 1));
-  transform-origin: 0 100%;
+  transform-origin: 0 0;
 }
-.mf-picture > * {
+.mf-picture > :is(img, .mp-blank) {
   width: 100%;
   height: 100%;
   border-radius: inherit;
   object-fit: cover;
 }
-/* Celles qui attendent sont un peu dans l'ombre ; la grande a un fin bord clair */
+/* (un fin bord clair, plus clair autour de la grande ; celles qui attendent sont un peu dans l'ombre) */
 .mf-picture::after {
   content: '';
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background: rgb(var(--mp-shade) / calc(0.26 * (1 - var(--lit, 0))));
-  box-shadow: inset 0 0 0 calc(0.12cqh / var(--z, 1)) rgba(255, 255, 255, calc((0.12 + 0.2 * var(--lit, 0)) * var(--ring, 1)));
+  background: rgb(var(--mp-shade) / var(--dim, 0));
+  box-shadow: inset 0 0 0 calc(0.12cqh / var(--z, 1)) rgba(255, 255, 255, calc((0.12 + 0.18 * var(--lit, 0)) * var(--ring, 1)));
+  transition: background-color 0.12s;
 }
-.with-mouse .mf-card:hover > .mf-picture::after {
+.gm.with-mouse .mf-fan.is-over > .mf-card:hover > .mf-picture::after {
   background: transparent;
+}
+/* Celle qu'on choisit : cerclée de clair, avec un jour entre les deux, comme dans le petit lecteur */
+.mf-picture::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow:
+    0 0 0 calc(0.32cqh / var(--z, 1)) var(--gm-deep),
+    0 0 0 calc(0.8cqh / var(--z, 1)) var(--plate);
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.gm:not(.with-mouse) .mf-card.is-on > .mf-picture::before,
+.gm.with-mouse .mf-fan.is-over > .mf-card:hover > .mf-picture::before {
+  opacity: 1;
 }
 .mf-name {
   position: absolute;
-  top: calc(100% + 1.4cqh);
+  top: calc(var(--z, 1) * 30cqh + 1.4cqh);
   left: 0;
   width: 19.4cqh;
   overflow-x: clip;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 1.68cqh;
+  text-align: left;
+  font-size: 1.75cqh;
   line-height: 1.3;
   opacity: calc(var(--name, 0) * 0.84);
+}
+.gm.with-mouse .mf-card:hover > .mf-name {
+  opacity: var(--name, 0);
 }
 .mf-card.is-now > .mf-name {
   color: var(--c-on);
 }
+/* Une playlist ouverte : cliquer sur sa pochette ramène toutes les autres. Sous la souris, une flèche le dit */
+/* (celle qui vient de la recherche s'en va dès qu'on la quitte : ni contour, ni clic) */
+.mf-fan:not(.is-still) > .mf-card[data-rank='-1'] {
+  pointer-events: none;
+}
+.is-still > .mf-card {
+  cursor: pointer;
+}
+.mf-sign {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: inherit;
+  background: rgb(var(--gm-night) / 0.46);
+  opacity: 0;
+  transition: opacity 0.16s;
+}
+.mf-sign > .gm-svg {
+  width: 6.4cqh;
+  height: 6.4cqh;
+}
+.gm.with-mouse .mf-fan.is-near > .mf-card.is-open > .mf-picture > .mf-sign {
+  opacity: 1;
+}
 
-/* ---------- Le nom de la playlist, et ce qu'on peut en faire ---------- */
+/* ---------- Une playlist ouverte : son nom, ce qu'on peut en faire, ses morceaux ---------- */
 .mf-head {
   display: flex;
   flex-direction: column;
@@ -126,7 +355,7 @@
   /* (de la place pour les accents et les jambages : la boîte les couperait) */
   margin: -0.18em 0 -0.14em -0.04em;
   padding: 0.18em 0.06em 0.14em 0;
-  font: 500 6.4cqh / 1.04 var(--font-title);
+  font: 500 5.8cqh / 1.04 var(--font-title);
   letter-spacing: -0.045em;
   text-wrap: balance;
 }
@@ -140,17 +369,38 @@
   overflow: hidden;
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  margin-top: 1.5cqh;
-  font-size: 2.05cqh;
-  opacity: 0.84;
+  -webkit-line-clamp: 2;
+  margin-top: 1.2cqh;
+  font-size: 2cqh;
+  opacity: 0.86;
 }
 /* (sa ligne est toujours là : rien ne saute quand on sait combien il y a de titres) */
 .gm .mf-facts {
   min-height: 1.4em;
-  margin-top: 1.1cqh;
+  margin-top: 0.7cqh;
   font-size: 1.75cqh;
-  opacity: 0.68;
+  opacity: 0.72;
+}
+.mf .mp-track {
+  color: var(--gm-text);
+  transition: --gm-text 0.08s;
+}
+.mf .mp-track::before {
+  inset: 0.15cqh 0;
+  border-radius: 1.4cqh;
+  background: var(--plate);
+  transition: opacity 0.12s;
+}
+.mf .mp-track.is-on {
+  --gm-text: var(--plate-ink);
+  --c-on: var(--mp-on-plate);
+  text-shadow: none;
+  transition: --gm-text 0.05s;
+}
+/* (l'aperçu : on voit que chaque morceau se clique) */
+.gm.with-mouse .mf:not(.is-list) .mp-track:hover::before {
+  background: color-mix(in srgb, var(--gm-text) 13%, transparent);
+  opacity: 1;
 }
 
 /* ---------- Des mots, et UN trait (Words.tsx) ---------- */
@@ -172,7 +422,7 @@
   gap: 0.5em;
   line-height: 1.35;
   white-space: nowrap;
-  color: color-mix(in srgb, var(--gm-text) 62%, transparent);
+  color: color-mix(in srgb, var(--gm-text) 68%, transparent);
   transition: color 0.2s;
 }
 .mf-word > .gm-svg {
@@ -205,7 +455,8 @@
     opacity 0.24s;
 }
 .mf-families {
-  font-size: 2.05cqh;
+  transform-origin: 0 100%;
+  font-size: 2.1cqh;
 }
 .mf-corner {
   font-size: 1.9cqh;
@@ -214,14 +465,16 @@
   gap: 2.8cqh;
 }
 .mf-acts {
-  margin-top: 2.6cqh;
+  /* (la boîte autour, elle, laisse passer la souris : elle recouvre un peu les commandes de ce qui joue) */
+  pointer-events: auto;
+  margin-top: 1.7cqh;
   font-size: 2.1cqh;
 }
 .mf-acts .mf-word:first-child {
   gap: 0.4em;
   font: 500 2.8cqh / 1.35 var(--font-title);
   letter-spacing: -0.035em;
-  color: color-mix(in srgb, var(--gm-text) 86%, transparent);
+  color: color-mix(in srgb, var(--gm-text) 88%, transparent);
 }
 .mf-acts .mf-word:first-child > .gm-svg {
   width: 0.9em;
@@ -230,64 +483,22 @@
 .mf .mf-acts .mf-word.is-on {
   color: var(--gm-text);
 }
-.mf > .mp-back {
-  font-size: 2.05cqh;
+/* « Retour » : une flèche dans la marge, comme sur les autres pages (à la souris : la manette et le clavier ont leur touche) */
+.mf > .mp-less {
+  width: 4.6cqh;
+  height: 4.6cqh;
 }
-
-/* ---------- Ce qui joue, tout en bas : on le choisit comme une ligne ---------- */
-.mf-hit {
-  width: 56cqh;
-  height: 6.8cqh;
+.gm:not(.with-mouse) .mf > .mp-less {
+  display: none;
 }
-:is(.mf-hit, .mf-next)::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: 1.2cqh;
-  background: linear-gradient(90deg, rgba(var(--accent-rgb), 0.3), rgba(var(--accent-rgb), 0.16) 55%, rgba(var(--accent-rgb), 0));
-  opacity: 0;
-  transition: opacity 0.16s;
+/* Aucun service relié : un grand mot, et rien à mettre en pause */
+.mf > .mf-pick {
+  margin-top: 0;
 }
-:is(.mf-hit, .mf-next).is-on::before {
-  opacity: 1;
+.mf > .mf-pick .mf-word:first-child {
+  font-size: 2.9cqh;
+  color: var(--gm-text);
 }
-
-/* ---------- « En écoute » ---------- */
-.mf-label {
-  font-size: 2cqh;
-  line-height: 1.35;
-  white-space: nowrap;
-  color: color-mix(in srgb, var(--gm-text) 74%, transparent);
-}
-.mf-label b {
-  margin-right: 0.7em;
-  font-weight: 500;
-  color: var(--c-on);
-}
-.mf-next > .gm-swap {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 1.5cqh;
-  max-width: 100cqh;
-  height: 6cqh;
-  font-size: 2cqh;
-  white-space: nowrap;
-}
-.mf-next::before {
-  inset: 0 -1.4cqh;
-}
-.mf-next span,
-.mf-next small {
-  font-size: 1em;
-  opacity: 0.68;
-}
-.mf-next b {
-  font-weight: 500;
-}
-.mf-next img {
-  width: 4cqh;
-  height: 4cqh;
-  border-radius: 0.6cqh;
-  object-fit: cover;
+.mf.is-pick .mp-sign {
+  display: none;
 }

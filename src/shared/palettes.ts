@@ -1,4 +1,4 @@
-// Les couleurs de Gamer Room, au choix dans Paramètres → Apparence → « Couleurs ». Deux réglages séparés :
+// Les couleurs de Gamer Room, au choix dans Paramètres › Allure. Deux réglages séparés :
 //  - la couleur des BOUTONS : « Normal » (une couleur par rôle, voir NORMAL_ROLES) ou une seule teinte pour tout ;
 //  - la couleur du FOND ANIMÉ : « Couleurs du jeu » (celles de la jaquette choisie) ou un fond fixe.
 // TOUTES les couleurs de l'interface et du fond animé viennent d'ici. Pour ajouter une teinte ou un fond : copier une

@@ -1,4 +1,4 @@
-// La liste des fonds animés de la DA principale (Paramètres → Apparence → « Fond animé »).
+// La liste des fonds animés de la DA principale (Paramètres › Allure › « Fond animé »).
 //
 // Un fond = seulement un DESSIN (un shader). Tout le reste est commun et vit dans LavaRenderer.ts : les couleurs de
 // la palette, la teinte du jeu choisi, la lueur derrière sa carte, l'embrasement au lancement d'un jeu, la

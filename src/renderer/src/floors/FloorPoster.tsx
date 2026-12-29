@@ -1,5 +1,5 @@
-// Une GRANDE CARTE dans une ligne du menu sous le carrousel (les Nouveautés, le jeu en cours) : une image, une petite icône
-// au trait, son nom et une phrase. Allure : floorCards.css.
+// Une GRANDE CARTE du menu sous le hub (les Nouveautés, NewsRow.tsx) : une image, une petite icône au trait, son nom et une
+// phrase. Allure : floorCards.css.
 import { TILE_ICON_PATHS, type TileIconName } from '../home/TileIcon'
 import { SwapImage } from './Swap'
 

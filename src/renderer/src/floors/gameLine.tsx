@@ -1,5 +1,6 @@
-// La ligne « CE JEU » du menu sous le carrousel : le jeu choisi. Chaque sujet a son dessin (gameDrawings.tsx), fait avec ce
-// que Gamer Room sait vraiment ; un sujet qui n'a rien à montrer n'est pas là (pas de succès, pas de clip…).
+// Ce qu'il y a dans la ligne « CE JEU » du menu sous le hub (GameRow.tsx) : le jeu choisi. Chaque sujet a son dessin
+// (gameDrawings.tsx), fait avec ce que Gamer Room sait vraiment ; un sujet qui n'a rien à montrer n'est pas là (pas de
+// succès, pas de clip…).
 import type { Game } from '@shared/types'
 import type { SaveOneResult } from '@shared/saves'
 import type { CarnetCard, CarnetState } from '@shared/carnet'
@@ -9,7 +10,7 @@ import { formatSize, totalPlaytimeSeconds } from '@shared/playtime'
 import { formatNumber, formatPercent, locale, t, tn } from '@shared/i18n'
 import type { SocialState } from '@shared/types'
 import { clipLength, coverOf, hoursText, relativeDay } from '../carnet/carnetView'
-import type { FloorActions, FloorCardItem, FloorLineData, FloorPiece } from './floorTypes'
+import type { FloorActions, FloorCardItem, FloorPiece } from './floorTypes'
 import { friendCall } from './friendCall'
 import { Copies, Headline, Hours, Names, Photos, Review, Ring, Switches, type PhotoClip } from './gameDrawings'
 import type { GameData } from './useGameData'
@@ -36,8 +37,8 @@ const day = (iso: string): string => {
 /** « 14:32 » */
 const clock = (iso: string): string => new Date(iso).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })
 
-export function gameLine(input: GameLineInput): FloorLineData {
-  const pieces = [
+export function gameLine(input: GameLineInput): FloorPiece[] {
+  return [
     achievements(input),
     clips(input),
     saves(input),
@@ -47,7 +48,6 @@ export function gameLine(input: GameLineInput): FloorLineData {
     sheet(input),
     options(input)
   ].filter((piece): piece is FloorPiece => !!piece)
-  return { id: 'game', label: t('Ce jeu'), pieces, aboutGame: true }
 }
 
 /** La grande image du jeu, sinon sa jaquette. */
@@ -63,9 +63,7 @@ function achievements({ data, actions }: GameLineInput): FloorPiece | null {
   const shown = [...got.slice(0, left.length ? 4 : CARDS), ...left.slice(0, CARDS - Math.min(4, got.length))]
   return {
     id: 'achievements',
-    group: 'achievements',
     width: 15,
-    form: 'object',
     role: 'note',
     icon: 'trophy',
     label: t('Succès'),
@@ -130,14 +128,12 @@ function clips({ game, carnet, actions }: GameLineInput): FloorPiece | null {
   if (shots.length === 0) return null
   return {
     id: 'clips',
-    group: 'clips',
     width: 25,
-    form: 'object',
     role: 'act',
     icon: 'play',
     label: t('Clips'),
     line: t('Le dernier : {quand}', { quand: relativeDay(shots[0].at) }),
-    draw: ({ on }) => <Photos clips={shots} on={on} />,
+    draw: (on) => <Photos clips={shots} on={on} />,
     drawer: shots.slice(0, CARDS).map((shot) => ({
       id: shot.id,
       label: shot.caption || t('Clip du {date}', { date: new Date(shot.at).toLocaleDateString(locale(), { day: 'numeric', month: 'long' }) }),
@@ -183,9 +179,7 @@ function saves(input: GameLineInput): FloorPiece | null {
   }
   return {
     id: 'saves',
-    group: 'saves',
     width: 20,
-    form: 'object',
     role: 'nav',
     icon: 'save',
     label: t('Sauvegardes'),
@@ -232,9 +226,7 @@ function review(input: GameLineInput): FloorPiece {
   const image = picture(input)
   const piece: FloorPiece = {
     id: 'review',
-    group: 'review',
     width: written || best ? 25 : 21,
-    form: 'object',
     role: 'note',
     icon: 'star',
     label: written ? t('Mon avis') : t('Avis'),
@@ -309,9 +301,7 @@ function friends(input: GameLineInput): FloorPiece | null {
     item.live ? t('y joue¦un ami joue à ce jeu en ce moment') : hoursText(item.entry?.playtimeMinutes ?? null) || statusLabel(item.entry?.status ?? null)
   return {
     id: 'friends',
-    group: 'friends',
     width: 19,
-    form: 'object',
     role: 'social',
     icon: 'users',
     label: t('Amis sur ce jeu'),
@@ -346,9 +336,7 @@ function news(input: GameLineInput): FloorPiece | null {
   const image = picture(input)
   return {
     id: 'news',
-    group: 'news',
     width: 30,
-    form: 'object',
     role: 'nav',
     icon: 'news',
     label: t('Actus du jeu'),
@@ -380,9 +368,7 @@ function sheet({ game, actions }: GameLineInput): FloorPiece {
   const short = minutes > 0 && minutes < 60
   return {
     id: 'sheet',
-    group: 'sheet',
     width: 17,
-    form: 'object',
     role: 'act',
     icon: 'info',
     label: t('Fiche du jeu'),
@@ -405,6 +391,8 @@ function options(input: GameLineInput): FloorPiece {
   const skip = canSkipLauncher(game) ? shouldSkipLauncher(game) : null
   const image = picture(input)
   const change = (patch: Partial<Game>): void => actions.current.updateGame(game.id, patch)
+  const flipBorderless = (): void => change({ forceFullscreen: !borderless })
+  const flipSkip = (): void => change({ skipLauncher: !skip })
   const toggle = (id: string, label: string, small: string, yes: boolean, why: string, flip: () => void): FloorCardItem => ({
     id,
     label,
@@ -412,18 +400,16 @@ function options(input: GameLineInput): FloorPiece {
     look: 'text',
     image,
     small,
-    big: yes ? t('Activé') : t('Désactivé'),
+    big: yes ? t('Oui') : t('Non'),
     live: yes,
     facts: [why],
-    verb: yes ? t('Désactiver') : t('Activer'),
+    verb: yes ? t('Mettre sur « Non »') : t('Mettre sur « Oui »'),
     role: 'act',
     run: flip
   })
   return {
     id: 'options',
-    group: 'options',
     width: 21,
-    form: 'object',
     role: 'nav',
     icon: 'gear',
     label: t('Réglages'),
@@ -431,43 +417,44 @@ function options(input: GameLineInput): FloorPiece {
     draw: () => (
       <Switches
         items={[
-          { id: 'borderless', label: t('Sans bordure'), yes: borderless },
-          ...(skip === null ? [] : [{ id: 'skip', label: t('Sans launcher'), yes: skip }])
+          { id: 'borderless', label: t('Plein écran'), yes: borderless, flip: flipBorderless },
+          ...(skip === null ? [] : [{ id: 'skip', label: t('Sans launcher'), yes: skip, flip: flipSkip }])
         ]}
       />
     ),
     drawer: [
-      toggle('borderless', t('Plein écran sans bordure'), t('Sans bordure'), borderless, t('Le jeu couvre tout l’écran, et tu passes d’une fenêtre à l’autre sans attendre'), () =>
-        change({ forceFullscreen: !borderless })
+      toggle(
+        'borderless',
+        t('Plein écran'),
+        t('Plein écran'),
+        borderless,
+        borderless ? t('Le jeu va jusqu’aux bords, sans cadre de fenêtre') : t('Le jeu garde la fenêtre qu’il choisit lui-même'),
+        flipBorderless
       ),
       ...(skip === null
         ? []
-        : [
-            toggle('skip', t('Lancer le jeu directement'), t('Sans launcher'), skip, t('Le jeu démarre sans la fenêtre de son éditeur'), () =>
-              change({ skipLauncher: !skip })
-            )
-          ]),
+        : [toggle('skip', t('Lancer le jeu directement'), t('Sans launcher'), skip, t('Le jeu démarre sans la fenêtre de son éditeur'), flipSkip)]),
       {
         id: 'cover',
         label: t('Jaquette'),
         ratio: 2 / 3,
         look: 'image',
         image: coverOf(game),
-        facts: [t('En choisir une autre, ou la tienne')],
+        facts: [t('En choisir une autre')],
         verb: t("Changer l'image"),
         role: 'nav',
         run: () => actions.current.changeCover()
       },
       {
         id: 'edit',
-        label: t('Nom, options du lancement'),
+        label: t('Tous les réglages de ce jeu'),
         ratio: WIDE,
         look: 'text',
         image,
-        small: t('Nom, options du lancement'),
-        big: t('Modifier'),
-        facts: [game.name],
-        verb: t('Modifier'),
+        small: t('Réglages du jeu'),
+        big: t('Tout voir'),
+        facts: [t('Son nom, sa jaquette, son launcher')],
+        verb: t('Ouvrir'),
         role: 'nav',
         run: () => actions.current.editGame()
       }

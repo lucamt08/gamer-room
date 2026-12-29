@@ -94,7 +94,7 @@ const ICONS = {
   ),
   play: (
     <svg viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M7 4.5v15l12.5-7.5z" fill="currentColor" />
+      <path d="M6.6 4.5v15l12.5-7.5z" fill="currentColor" />
     </svg>
   )
 } satisfies Record<string, ReactElement>

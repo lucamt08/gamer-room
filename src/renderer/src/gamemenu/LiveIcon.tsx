@@ -20,8 +20,6 @@ function drawing(id: MenuItemId): ReactElement {
       return <MusicIcon />
     case 'playlists':
       return <PlaylistsIcon />
-    case 'voice':
-      return <VoiceIcon />
     case 'friends':
       return <FriendsIcon />
     case 'volume':
@@ -43,20 +41,20 @@ function drawing(id: MenuItemId): ReactElement {
   }
 }
 
-/** Par-dessus le hub, rien à reprendre : le menu se ferme. */
+/** Sur le hub, sans partie en pause : « Revenir au hub ». */
 function ResumeIcon(): ReactElement {
   const { game } = useMenuData()
-  return <Icon name={game ? 'resume' : 'quit'} />
+  return <Icon name={game ? 'resume' : 'hub'} />
 }
 
 function MusicIcon(): ReactElement {
   const { music } = useMenuData()
-  if (music.track?.image) return <Picture src={music.track.image} className="gm-al-img" />
-  return (
+  const none = (
     <span className="gm-al-img gm-cover-empty">
       <Icon name="music" />
     </span>
   )
+  return music.track?.image ? <Picture src={music.track.image} className="gm-al-img" instead={none} /> : none
 }
 
 /** Trois pochettes en éventail. */
@@ -75,11 +73,20 @@ function PlaylistsIcon(): ReactElement {
   )
 }
 
-/** Les deux premiers visages de la partie, et un micro barré quand le nôtre est coupé. */
-function VoiceIcon(): ReactElement {
-  const party = useMenuData().social?.party
+/** En partie vocale : les deux premiers visages, et un micro barré quand le nôtre est coupé. Sinon, combien d'amis sont en ligne. */
+function FriendsIcon(): ReactElement {
+  const { social } = useMenuData()
+  const party = social?.party
   const members = party?.members.slice(0, 2) ?? []
-  if (members.length === 0) return <Icon name="voice" />
+  if (members.length === 0) {
+    const online = social?.friends.filter((one) => one.status === 'ok' && one.online).length ?? 0
+    return (
+      <>
+        <Icon name={party ? 'voice' : 'friends'} />
+        {online > 0 && !party && <b className="gm-al-count">{online}</b>}
+      </>
+    )
+  }
   return (
     <>
       <span className="gm-al-faces">
@@ -90,17 +97,6 @@ function VoiceIcon(): ReactElement {
       <span className={`gm-al-dot${party?.muted ? ' is-on' : ''}`}>
         <Icon name="micOff" />
       </span>
-    </>
-  )
-}
-
-/** Combien d'amis sont en ligne. */
-function FriendsIcon(): ReactElement {
-  const online = useMenuData().social?.friends.filter((one) => one.online).length ?? 0
-  return (
-    <>
-      <Icon name="friends" />
-      {online > 0 && <b className="gm-al-count">{online}</b>}
     </>
   )
 }

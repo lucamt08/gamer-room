@@ -1,7 +1,8 @@
 // Petite carte de verre en haut à droite du hub pour la partie vocale (docs/fonctionnalites/amis-et-partie-vocale.md) :
-//  - un ami nous invite : « Luca t'invite en partie vocale », Rejoindre / Refuser (à la souris) ; à la manette, le
-//    bouton Menu ☰ ouvre le menu sur le côté, directement sur la partie vocale, pour répondre (App.tsx, onAction) ;
-//  - partie en cours : avec qui, halo quand quelqu'un parle, micro coupé ou non. Un clic ouvre la partie vocale.
+//  - un ami nous appelle : « Luca t’appelle », Répondre / Pas maintenant (à la souris) ; à la manette, le bouton Menu ☰ ouvre
+//    le menu sur le côté, directement sur la partie vocale, pour répondre (App.tsx, onAction) ;
+//  - partie en cours : avec qui, halo quand quelqu'un parle, micro coupé ou non. Un clic ouvre la partie vocale. (DA de test
+//    seulement : dans la DA principale, c'est « Amis », en haut, qui le montre, floors/HubBand.tsx.)
 
 import type { PartyInvite, VoiceParty } from '@shared/types'
 import { t } from '@shared/i18n'
@@ -21,14 +22,14 @@ export default function VoiceBadge({ party, invite, onOpen }: Props) {
       <div className="voice-badge voice-badge-ringing glass" role="alert">
         <span className="voice-badge-text">
           <span className="voice-badge-icon">{ICON_PARTY}</span>
-          {t("{ami} t'invite en partie vocale", { ami: invite.fromName })}
+          {t('{name} t’appelle', { name: invite.fromName })}
         </span>
         <div className="voice-badge-buttons">
           <button className="btn btn-primary" tabIndex={-1} onClick={() => void window.api.answerVoiceInvite(true)}>
-            {t('Rejoindre')}
+            {t('Répondre')}
           </button>
           <button className="btn btn-ghost" tabIndex={-1} onClick={() => void window.api.answerVoiceInvite(false)}>
-            {t('Refuser')}
+            {t('Pas maintenant')}
           </button>
         </div>
         <ControlHints placement="inline" hints={[{ pad: 'menu', label: t('Répondre') }]} />

@@ -44,7 +44,7 @@ export default function FlawlessSettings({ initial = null }: { initial?: FwsStat
           {richn(status.moduleCount, 'Trouvé dans {dossier} — {n} correctif installé.', 'Trouvé dans {dossier} — {n} correctifs installés.', {
             dossier: <strong>{status.folder}</strong>
           })}{' '}
-          {t("Au lancement d'un jeu qui a un correctif, Gamer Room ouvre Flawless Widescreen avec « Fix Enabled » déjà coché (réglable jeu par jeu dans « Modifier »).")}
+          {t("Au lancement d'un jeu qui a un correctif, Gamer Room ouvre Flawless Widescreen avec « Fix Enabled » déjà coché (réglable jeu par jeu dans « {bouton} »).", { bouton: t('Modifier') })}
         </p>
       ) : (
         <p className="hint">{t("Pas trouvé sur ce PC. S'il est installé, indique son dossier.")}</p>

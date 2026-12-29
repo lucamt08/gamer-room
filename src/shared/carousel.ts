@@ -1,4 +1,4 @@
-// Le carrousel de la DA principale et ce qu'il y a derrière lui (Paramètres → Apparence) : trois réglages.
+// Le carrousel de la DA principale et ce qu'il y a derrière lui (Paramètres › Allure) : trois réglages.
 //  - `carouselStyle` : les cartes en 3D (tournées, en profondeur, comme au début) ou à plat, en ligne ;
 //  - `carouselPlace` : où est le carrousel à l'écran (au milieu en grand = la place du début, ou plus petit en bas
 //    / en haut, à gauche ou au milieu) ;

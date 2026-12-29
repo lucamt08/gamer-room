@@ -1,4 +1,4 @@
-// L'image ANIMÉE d'un jeu, pour le fond du hub (Paramètres → Apparence → Fond : « Image animée »,
+// L'image ANIMÉE d'un jeu, pour le fond du hub (Paramètres › Allure › « Derrière les jeux »,
 // renderer components/HubBackdrop.tsx). Ce sont les « heroes » animés de SteamGridDB : des WEBP ou APNG animés faits
 // par la communauté (en 1920 × 620 ou 3840 × 1240), de 3 à 70 Mo. Il faut la clé SteamGridDB du joueur, ou le
 // serveur des jaquettes (steamgriddb.ts).

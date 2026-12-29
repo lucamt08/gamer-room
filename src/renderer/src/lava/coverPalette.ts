@@ -1,5 +1,5 @@
-// Les couleurs d'une jaquette, pour que le fond animé prenne celles du jeu choisi (Paramètres → Apparence →
-// « Derrière le carrousel » → « Fond animé »). Pas UNE couleur moyenne (coverColor.ts, pour la lueur) : les QUATRE
+// Les couleurs d'une jaquette, pour que le fond animé prenne celles du jeu choisi (Paramètres › Allure ›
+// « Couleur du fond » : « Couleurs du jeu »). Pas UNE couleur moyenne (coverColor.ts, pour la lueur) : les QUATRE
 // couleurs principales de l'image, rangées de la plus sombre à la plus claire, comme les quatre couleurs de la lave
 // d'une palette (shared/palettes.ts).
 // La jaquette est réduite à 24 × 36 pixels, puis ses pixels sont rangés en 4 groupes de couleurs voisines (méthode

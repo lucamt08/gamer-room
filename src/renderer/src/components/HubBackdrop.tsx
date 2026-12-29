@@ -1,4 +1,4 @@
-// Le fond du hub quand il montre le JEU CHOISI (Paramètres → Apparence → « Derrière le carrousel », shared/carousel.ts) :
+// Le fond du hub quand il montre le JEU CHOISI (Paramètres › Allure › « Derrière les jeux », shared/carousel.ts) :
 //  - « Image animée » : sa grande image, puis son image animée SteamGridDB par-dessus dès qu'elle est chargée ; si
 //    cette « image animée » est en fait un extrait de vidéo (caméra qui bouge, plans qui changent), l'image fixe
 //    reste (animationCheck.ts, choix d'Isaac) ;

@@ -32,7 +32,8 @@
       rgb(var(--mp-shade) / 0.88)
     );
 }
-/* Une commande, un mot, une ligne choisis : une plaque claire, le texte foncé */
+/* Une commande, un mot, une ligne choisis : une plaque claire, le texte foncé. À la souris, le seul rond clair est « Pause » : c'est elle
+   qu'on cherche. Sous la souris, elle est cerclée de clair ; les autres commandes ont un rond à peine posé */
 .is-left .mp-key {
   transition: none;
 }
@@ -52,20 +53,33 @@
   color: color-mix(in srgb, var(--gm-text) 88%, transparent);
 }
 .gm:not(.with-mouse) .is-left .mp-key.is-on::before,
+.gm.with-mouse .is-left .mp-key.is-play::before,
 .gm.with-mouse .is-left .mp-key:hover::before {
   opacity: 1;
 }
 .gm:not(.with-mouse) .is-left > .mp-song > .mp-key.is-on,
-.gm.with-mouse .is-left > .mp-song > .mp-key:hover {
+.gm.with-mouse .is-left > .mp-song > .mp-key.is-play {
   color: var(--plate-ink);
 }
-.gm:not(.with-mouse) .is-left > .mp-song > .mp-key.is-on.is-lit,
-.gm.with-mouse .is-left > .mp-song > .mp-key.is-lit:hover {
+.gm:not(.with-mouse) .is-left > .mp-song > .mp-key.is-on.is-lit {
   color: color-mix(in srgb, var(--c) 58%, var(--gm-deep));
 }
 .gm:not(.with-mouse) .is-left .mp-key.is-on > .gm-svg,
-.gm.with-mouse .is-left .mp-key:hover > .gm-svg {
+.gm.with-mouse .is-left .mp-key.is-play > .gm-svg {
   filter: none;
+}
+.gm.with-mouse .is-left .mp-key.is-play:hover::before {
+  outline: 0.26cqh solid var(--plate);
+  outline-offset: 0.36cqh;
+}
+.gm.with-mouse .is-left .mp-key:not(.is-play):hover::before {
+  background: color-mix(in srgb, var(--gm-text) 19%, transparent);
+}
+.gm.with-mouse .is-left > .mp-song > .mp-key:not(.is-play, .is-lit):hover {
+  color: var(--gm-text);
+}
+.gm.with-mouse .is-left > .mp-song > .mp-key.is-lit:not(.is-play):hover {
+  color: var(--c);
 }
 .gm:not(.with-mouse) .is-left .mp-volume.is-on {
   --gm-text: var(--plate-ink);

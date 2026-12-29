@@ -1,5 +1,5 @@
 // Premier démarrage : les jeux trouvés sur ce PC (Steam, Epic, Battle.net, GOG, Riot, et les autres), pas encore dans
-// Gamer Room. Les mêmes recherches que « + Jeux de ce PC » (components/PcImport.tsx). Cherchés une seule fois (ça
+// Gamer Room. Les mêmes recherches que « Ajouter un jeu » (components/PcImport.tsx). Cherchés une seule fois (ça
 // prend quelques secondes) : la page « Tes magasins » lance la recherche, la page « Jeux » la reprend. Ouvrir un
 // magasin (pour s'y connecter) l'oublie : ses jeux ont pu changer.
 import type { GameSource } from '@shared/types'

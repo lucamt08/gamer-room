@@ -4,7 +4,7 @@
 //  - à la manette et au clavier : « Valider » prend une ligne, haut / bas la déplacent, « Valider » la pose.
 // Les changements partent dans les réglages tout seuls (GameMenu.tsx) : pas de bouton « Enregistrer ».
 import { useEffect, useLayoutEffect, useRef, useState, type MutableRefObject, type ReactElement } from 'react'
-import { formOf, isFixed, ITEM_FORMS, MENU_ITEMS, MENU_PRESETS, type GameMenuKind, type GameMenuLayout, type MenuForm, type MenuItemId } from '@shared/gameMenu'
+import { formOf, isFixed, ITEM_FORMS, MENU_ITEMS, MENU_PRESETS, onePerPlace, type GameMenuKind, type GameMenuLayout, type MenuForm, type MenuItemId } from '@shared/gameMenu'
 import { t } from '@shared/i18n'
 import ControlHints, { type ControlHint } from '../../components/ControlHints'
 import { focusOptions, handleModalNav, moveFocus } from '../../input/focusNav'
@@ -69,7 +69,8 @@ export default function Customize(props: Props): ReactElement | null {
   const { open, kind, layout, selected, moving, onSelect, onKind, onLayout, onMoving, onClose, grabRow, room, actionRef } = props
   const pad = useInputMode() === 'pad'
   const items = layout[kind]
-  const extras = MENU_ITEMS.filter((id) => !items.includes(id))
+  // (jamais deux lignes qui mènent au même endroit : dans « Le volet », la sortie du son se choisit dans « Son »)
+  const extras = onePerPlace([...items, ...MENU_ITEMS.filter((id) => !items.includes(id))], kind).filter((id) => !items.includes(id))
   /** Dans la page tant qu'elle n'est pas complètement sortie de l'écran. */
   const [there, setThere] = useState(open)
   if (open && !there) setThere(true)
@@ -139,7 +140,7 @@ export default function Customize(props: Props): ReactElement | null {
     onMoving(id)
   }
   const add = (id: MenuItemId): void => {
-    setItems(addItem(items, id))
+    setItems(onePerPlace(addItem(items, id), kind))
     setAimed(id)
     onSelect(id)
   }

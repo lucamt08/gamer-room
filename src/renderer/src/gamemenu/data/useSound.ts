@@ -1,7 +1,7 @@
 // Menu en jeu : le SON. Le volume de Windows, celui de la musique, et par où le son sort (casque, enceintes…).
 // Côté Windows : main/audioDevices.ts et main/musicVolume.ts. Les dernières valeurs connues sont gardées d'une ouverture
 // à l'autre : le menu s'affiche tout de suite avec les bons chiffres.
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { AudioDevice, AudioVolume } from '@shared/types'
 import type { IconName } from '../icons'
 
@@ -37,6 +37,8 @@ export interface MenuSound {
   /** Celle qui sert en ce moment. */
   output: AudioDevice | null
   pickOutput: (device: AudioDevice) => void
+  /** Relit tout : le son a pu changer ailleurs (touches du clavier, autre programme, casque branché). */
+  refresh: () => void
 }
 
 const percent = (value: number): number => Math.round(Math.min(100, Math.max(0, value)))
@@ -46,12 +48,15 @@ export function useSound(): MenuSound {
   const [music, setMusicLevel] = useState(lastMusic)
   const [outputs, setOutputs] = useState(lastOutputs)
 
-  // À chaque ouverture : le son a pu changer (touches du clavier, autre programme, casque branché)
-  useEffect(() => {
+  const readVolume = useCallback(() => {
     window.api
       .audioVolume()
       .then((state) => setVolume((lastVolume = state)))
       .catch(() => {})
+  }, [])
+  // (à chaque ouverture, et en arrivant sur la page « Son »)
+  const refresh = useCallback(() => {
+    readVolume()
     window.api
       .musicVolume()
       .then((level) => setMusicLevel((lastMusic = level)))
@@ -60,7 +65,8 @@ export function useSound(): MenuSound {
       .audioOutputs()
       .then((list) => setOutputs((lastOutputs = list)))
       .catch(() => {})
-  }, [])
+  }, [readVolume])
+  useEffect(refresh, [refresh])
 
   /** Affiché tout de suite ; Windows suit, sans attendre sa réponse. Monter le son le remet. */
   const setLevel = (value: number): void => {
@@ -86,8 +92,9 @@ export function useSound(): MenuSound {
   const pickOutput = (device: AudioDevice): void => {
     lastOutputs = outputs.map((one) => ({ ...one, isDefault: one.id === device.id }))
     setOutputs(lastOutputs)
-    void window.api.setAudioOutput(device.id)
+    // (chaque sortie a son volume à elle)
+    void window.api.setAudioOutput(device.id).then(readVolume, readVolume)
   }
 
-  return { volume, setLevel, toggleMute, music, setMusic, outputs, output: outputs.find((one) => one.isDefault) ?? null, pickOutput }
+  return { volume, setLevel, toggleMute, music, setMusic, outputs, output: outputs.find((one) => one.isDefault) ?? null, pickOutput, refresh }
 }
