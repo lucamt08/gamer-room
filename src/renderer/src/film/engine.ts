@@ -145,6 +145,11 @@ export function aim(name: string, value: number, t: number, ms: number): void {
   const off = list[next].ms === 0 ? value - last.to : 0
   parts[name] = list.map((seg, i) => (i < next ? seg : { ...seg, from: seg.from + off, to: seg === last ? value : seg.to + off }))
 }
+/** Garde la partition telle qu'elle est. Rend de quoi y revenir, si ce qu'on écrit ensuite ne va pas. */
+export function keepPlan(): () => void {
+  const kept = { ...parts }
+  return () => void Object.assign(parts, kept)
+}
 /** Calcule tous les nombres à l'heure `t`. */
 export function evaluate(t: number): void {
   for (const name in parts) P[name] = valueAt(name, t)

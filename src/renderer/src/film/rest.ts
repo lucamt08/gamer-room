@@ -22,12 +22,14 @@ export function rest(state: State, style: StageStyle, focus = 0): Record<string,
     oth: 0,
     // Barre du haut et onglets
     top: 1, topY: 0,
-    // Logo (ou nom), ligne d'infos, « Jouer », ce que l'avant-lancement ajoute, et la pénombre derrière ces mots. `iz` : devant
-    // la boîte, ou derrière elle le temps de la croiser
+    // Logo (ou nom), ligne d'infos, « Jouer », ce que l'avant-lancement ajoute, et la pénombre derrière ces mots
     lx: pl.hub.logo.x, ly: pl.hub.logo.y, ls: 1, la: 1,
     fx: pl.hub.facts.x, fy: pl.hub.facts.y, fa: 1,
     px: pl.hub.play.x, py: pl.hub.play.y, pa: 1,
-    inf: 0, sh: 0, iz: 1,
+    inf: 0, sh: 0,
+    // Ces mots en plus font la route avec le logo (« Prêt à jouer ») ou avec « Jouer » (« Infos », « Retour ») : de combien ils
+    // sont encore loin de leur place
+    nx: 0, ny: 0, qx: 0, qy: 0,
     // Le trait : place, largeur, hauteur, épaisseur, présence, lumière, d'un bord à l'autre, avancement (-1 : aucun), attente,
     // devant la boîte
     tx: under.x, ty: under.y, tw: under.w, th: LINE, ta: size.gauge ? 0 : 1, tg: 1, tb: 0, tp: -1, tpu: 0, tz: 1,
@@ -107,7 +109,7 @@ export function pose(state: State, style: StageStyle, focus = 0): void {
 /** Les nombres qui comptent dans un état posé : la place d'un élément invisible, par exemple, ne compte pas. */
 export function matters(values: Record<string, number>): string[] {
   const seen: Array<[boolean, string[]]> = [
-    [true, ['ba', 'la', 'fa', 'pa', 'inf', 'ta', 'sa', 'can', 'ga', 'ha', 'va', 'top', 'oth', 'cy', 'foot', 'hal', 'att', 'sl', 'vb', 'vt', 'vw', 'vz', 'iz']],
+    [true, ['ba', 'la', 'fa', 'pa', 'inf', 'ta', 'sa', 'can', 'ga', 'ha', 'va', 'top', 'oth', 'cy', 'foot', 'hal', 'att', 'sl', 'vb', 'vt', 'vw', 'vz', 'nx', 'ny', 'qx', 'qy']],
     [values.ba > 0, ['bk', 'bx', 'by', 'bh', 'bry', 'bf', 'bg', 'bs', 'bd']],
     [values.la > 0, ['lx', 'ly', 'ls']],
     [values.fa > 0, ['fx', 'fy']],

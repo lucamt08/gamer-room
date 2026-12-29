@@ -1,7 +1,8 @@
 // « LEVER DE RIDEAU ». La grande image du jeu est un rideau de théâtre : elle tombe quand on lance, et se lève sur le jeu,
 // avec tout ce qui est accroché à elle (la boîte, le logo, le trait).
-import { fromTop, infosIn, infosOut, SINK_MS, topIn, waitIn } from '../common'
+import { fromTop, infosIn, infosOut, nameWaits, SINK_MS, swapping, topIn, waitIn } from '../common'
 import { bez, FADE, lin, OUT, SETTLE } from '../engine'
+import { pre } from '../passage'
 import { hub, LINE, lineUnder, places } from '../places'
 import { infosAt, lineTo, type Score } from '../score'
 import type { StyleScenes } from './types'
@@ -11,12 +12,11 @@ const FALL = bez(0.4, 0.02, 0.16, 1)
 /** Il se lève : lourd au départ (c'est un grand rideau), puis file. */
 const RISE = bez(0.62, 0, 0.2, 1)
 
-/** La petite affiche en bas à gauche : la boîte, le logo, le trait. */
-function toPoster(s: Score, at: number, ms: number): void {
+/** La petite affiche en bas à gauche : la boîte, puis (`late` ms après) le logo et le trait. Ils arrivent ensemble. */
+function toPoster(s: Score, at: number, ms: number, late: number): void {
   const { poster } = places()
   s.all({ bx: poster.box.x, by: poster.box.y, bh: poster.box.h, bry: 0 }, at, ms, SETTLE)
-  s.all({ lx: poster.logo.x, ly: poster.logo.y, ls: poster.grow }, at, ms, SETTLE)
-  s.all(lineTo(poster.line), at, ms, SETTLE)
+  s.all({ lx: poster.logo.x, ly: poster.logo.y, ls: poster.grow, ...lineTo(poster.line) }, at + late, ms - late, SETTLE)
 }
 /** Tout ce qui est accroché au rideau est parti avec lui. */
 const gone = { ba: 0, la: 0, ta: 0, att: 0, cs: 0, sa: 0, fa: 0, pa: 0, inf: 0, bf: 0, bs: 0, bg: 1, bk: 1 }
@@ -54,9 +54,7 @@ export const drape: StyleScenes = {
     s.go('att', 0, 0)
     fallAgain(s, 60, 760, 0)
     s.go('la', 1, 0, 200, FADE).go('ta', 1, 0, 200, FADE)
-    toPoster(s, 90, 860)
-    // (lancé directement du carrousel : le logo passe derrière la boîte, puis se range à côté d'elle)
-    s.all({ iz: 1, tz: 1 }, 720)
+    toPoster(s, 90, 860, nameWaits(s))
     s.go('att', 1, 952)
     return 956
   },
@@ -67,6 +65,8 @@ export const drape: StyleScenes = {
     return end
   },
   cancel(s) {
+    // (annulé à peine parti : la boîte et le nom du jeu finissent de changer de place, dans le bon ordre)
+    if (swapping(s)) return pre(s)
     const { stage } = places()
     const b = stage.box
     const to = infosAt('stage')
@@ -133,11 +133,12 @@ export const drape: StyleScenes = {
     const l = lineUnder('hub')
     // La grande image s'efface sur le fond du hub ; la boîte n'a qu'un petit pas à faire jusqu'à l'étagère
     s.go('att', 0, 0).go('ca', 0, 0, 640, FADE).all({ cy: -1, cs: 0 }, 650).go('ca', 1, 660)
-    // Le logo ne se mélange jamais à elle. Étagère en haut : la boîte monte la première, et il prend la place qu'elle laisse.
-    // Étagère en bas : c'est lui qui monte le premier, puis il se range au-dessus d'elle. Au milieu, il va droit à sa place,
-    // et la boîte vient se poser derrière lui
-    const [boxUp, boxAside, nameUp, nameAside] = hub.up ? [0, 170, 180, 180] : hub.over ? [90, 170, 0, 0] : [90, 90, 0, 130]
-    s.all({ by: b.y, bh: b.h }, boxUp, 820, SETTLE).go('bx', b.x, boxAside, 820, SETTLE).all({ bf: 1, bs: 1 }, 300, 500, FADE)
+    // Le logo ne se mélange jamais à elle. Il se range sous l'étagère : la boîte monte la première (elle ne grandit qu'ensuite :
+    // plus large, elle le toucherait), et il prend la place qu'elle laisse. Au-dessus : c'est lui qui monte le premier. Posé sur
+    // le bas de la boîte : il va droit à sa place, et elle vient se poser derrière lui
+    const [boxUp, boxGrows, boxAside, nameUp, nameAside] = hub.over ? [90, 90, 170, 0, 0] : hub.up ? [0, 120, 170, 180, 180] : [90, 90, 90, 0, 130]
+    s.go('by', b.y, boxUp, 820, SETTLE).go('bh', b.h, boxGrows, 820, SETTLE).go('bx', b.x, boxAside, 820, SETTLE)
+    s.all({ bf: 1, bs: 1 }, 300, 500, FADE)
     s.go('oth', 0, 60, SINK_MS, lin)
     s.go('ly', to.ly, nameUp, 640, SETTLE).all({ lx: to.lx, ls: to.ls }, nameAside, 760, SETTLE)
     s.go('tz', 0, 0).go('ty', l.y, nameUp, 640, SETTLE).all({ tx: l.x, tw: l.w }, nameAside, 760, SETTLE).go('tz', 1, 700)

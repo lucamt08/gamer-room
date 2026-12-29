@@ -12,8 +12,7 @@ html.film-on .app.app .shelf-scroll {
 html.film-on .app :is(.topbar, .library-tabs) {
   pointer-events: none;
 }
-/* Le trait de « Jouer » est maintenant celui du calque. (Les infos du jeu passent devant la lumière et le trait, ou derrière la
-   boîte quand elle les croise : move.ts.) */
+/* Le trait de « Jouer » est maintenant celui du calque. (Les infos du jeu passent devant la lumière et le trait : move.ts.) */
 html.film-on .app .details .action-line {
   visibility: hidden;
 }

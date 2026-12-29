@@ -118,6 +118,7 @@ export function measureHub(): HubParts | null {
     dx: lineX - play.x / u,
     lineW: snap((exact.x + play.w) / u) - lineX,
     gauge: button.classList.contains('has-progress'),
+    factsW: facts.w / u,
     factsH: facts.h / u
   })
   hub.logo = { x: logo.x / u, y: logo.y / u }
@@ -126,9 +127,9 @@ export function measureHub(): HubParts | null {
   const view = shelf.view()
   const box = view.spot(0)
   hub.box = { x: box.x / u, y: box.y / u, h: box.h / u, ry: 0 }
-  // (les infos sont juste sous la boîte : elle doit s'écarter la première. Et parfois, leur nom est même posé sur elle)
-  hub.boxFirst = hub.play.y > hub.box.y && Math.abs(hub.play.x + size.play / 2 - hub.box.x) < hub.box.h / 3
-  hub.over = hub.boxFirst && hub.logo.y < hub.box.y + hub.box.h / 2 - 2
+  // (carrousel au milieu, en grand : les infos sont juste sous la boîte. Et parfois, leur nom est même posé sur elle)
+  const below = hub.play.y > hub.box.y && Math.abs(hub.play.x + size.play / 2 - hub.box.x) < hub.box.h / 3
+  hub.over = below && hub.logo.y < hub.box.y + hub.box.h / 2 - 2
   hub.up = rowUp(view)
   const canvas = document.querySelector<HTMLElement>('.app .cf-canvas')
   const edge = canvas ? parseFloat(getComputedStyle(canvas).getPropertyValue('--edge')) || 0 : 0
