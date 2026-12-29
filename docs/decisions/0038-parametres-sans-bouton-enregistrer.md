@@ -1,7 +1,8 @@
 # 0038. Les Paramètres s'enregistrent tout seuls, rangés comme une console
 
 - **Date :** 17/12/2026
-- **Statut :** Acceptée
+- **Statut :** Acceptée · complétée par [0075](./0075-un-volet-et-des-pages.md) (une page en plein écran, d'autres rubriques ; toujours
+  sans « Enregistrer »)
 - **Qui :** Isaac
 
 ## Contexte

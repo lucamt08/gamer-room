@@ -29,6 +29,9 @@ teinté, bande verticale, masque, ombre du texte, lisible, Pénombre, point du n
 Dans la DA principale, le hub a **trois grands écrans posés côte à côte** : le **Carnet** à gauche, les **Jeux** (le
 carrousel) au milieu, le **Magasin** à droite. Une **gâchette** suffit pour glisser de l'un à l'autre.
 
+(À ne pas confondre avec Musique, Amis, Son et Paramètres : ce sont des [pages en plein écran](./pages-en-plein-ecran.md), qui
+s'ouvrent **par-dessus** ces trois-là et se referment.)
+
 ```
    Carnet   ←   Jeux   →   Magasin
     (LT)    (le carrousel)    (RT)
@@ -43,7 +46,7 @@ carrousel) au milieu, le **Magasin** à droite. Une **gâchette** suffit pour gl
 | Aller à la page de droite | `Ctrl` + `→`, ou clic sur son nom en haut | RT / R2 |
 | Aller à la page de gauche | `Ctrl` + `←`, ou clic sur son nom en haut | LT / L2 |
 | Revenir aux jeux | `Échap` (quand il n'y a plus rien à refermer), ou clic sur « Jeux » | B / Rond |
-| Monter dans le bandeau (Rechercher, Amis, Son…) | `↑` tout en haut de la page | Haut tout en haut de la page |
+| Monter dans le bandeau (Rechercher, Musique, Amis…) | `↑` tout en haut de la page | Haut tout en haut de la page |
 
 - **Les onglets « Carnet · Jeux · Magasin »** sont dans la barre du haut, à côté du logo : de simples mots, la page où
   l'on est en clair. Pas de trait dessous : il n'y en a qu'un en haut du hub, sous la
@@ -59,8 +62,9 @@ carrousel) au milieu, le **Magasin** à droite. Une **gâchette** suffit pour gl
   ([décision 0064](../decisions/0064-fond-nuit-derriere-les-pages.md)).
 - **« Carnet » porte un point** de la couleur de la palette quand il y a du nouveau dans son fil depuis notre
   dernière visite (un ami a noté un jeu, publié un clip, aimé un de nos avis). Il s'efface quand on y est.
-- Les gâchettes marchent aussi depuis les étages, le bandeau et le mur de jaquettes. Elles ne font rien pendant
-  l'avant-lancement, dans la fiche d'un jeu, pendant qu'on coche des jeux sur l'étagère, ni pendant un lancement.
+- Les gâchettes marchent aussi depuis le menu sous le hub, le bandeau, le mur de jaquettes et une page en plein écran (elle se
+  ferme). Elles ne font rien pendant l'avant-lancement, dans la fiche d'un jeu, dans une fenêtre (Rechercher, Mes manettes…),
+  pendant qu'on coche des jeux sur l'étagère, ni pendant un lancement.
 - Lancer un jeu, ou choisir un jeu dans la recherche, ramène aux jeux.
 
 ### La page Magasin (à droite)
@@ -90,9 +94,9 @@ Refaite le 20/12/2026 « façon réseau social » :
   [clip](./clips.md) en grand (haut / bas passent au clip voisin) ; et au-dessus de tout, des calques (« Ton avis »,
   « Noter un jeu », « Conseiller »). B revient d'un cran ; quand il n'y a plus rien à refermer, il ramène aux jeux.
 - Clic du stick gauche (L3) ou `Ctrl+F` : « Noter un jeu ».
-- **« Mon avis »**, « Clips » et « Leurs avis » du [menu sous le carrousel](./etages-du-hub.md), et **« Leurs avis »** du
-  tiroir Amis du bandeau, mènent à cette page, déjà sur le bon écran. Ce qu'on y fait est décrit dans
-  [Carnet de jeux](./carnet.md).
+- **« Mon avis »** et **« Clips »**, dans la ligne du jeu du [menu sous le hub](./etages-du-hub.md), et **« Voir son carnet »**, sur un
+  ami de la page Amis, mènent à cette page, déjà sur le bon écran. Venu de la page Amis, on y revient en quittant le Carnet. Ce
+  qu'on y fait est décrit dans [Carnet de jeux](./carnet.md).
 
 ## Comment ça marche
 
@@ -105,7 +109,8 @@ Refaite le 20/12/2026 « façon réseau social » :
   JavaScript pendant l'animation : la carte graphique l'anime seule.
 - **Une page rangée n'est plus dessinée** (`visibility: hidden`), mais seulement **une fois partie** (un délai égal
   à la durée du glissement).
-- **Le fond des pages, c'est le fond animé du hub**, aux couleurs de « Nuit ». Aucun voile ne glisse avec une page :
+- **Le fond des pages, c'est le fond animé du hub**, aux couleurs de « Nuit » (pareil derrière une page en plein écran ou une
+  fenêtre du hub). Aucun voile ne glisse avec une page :
   - **c'est le moteur du fond qui change de couleurs** (`nightBackground` dans `App.tsx` → `night` dans
     [LavaBackground.tsx](../../src/renderer/src/lava/LavaBackground.tsx)) : elles glissent pendant que la page glisse,
     sans bord qui traverse l'écran. Avec une image du jeu derrière le carrousel, le fond est en pause dessous : ses
@@ -118,7 +123,7 @@ Refaite le 20/12/2026 « façon réseau social » :
   - **le texte se lit** grâce à une ombre portée douce sous les lettres (`--page-text-shadow`, sur `.hub-page` dans
     `pages.css`, transmise à tout ce qui est dans la page) ;
   - fiche d'un jeu ouverte dans le Magasin : les lignes s'effacent, et l'image de la fiche s'efface quand on descend.
-- **Les boutons** : dans `App.tsx`, les gâchettes sont regardées **avant** les étages et le bandeau (actions
+- **Les boutons** : dans `App.tsx`, les gâchettes sont regardées **avant** le menu sous le hub et le bandeau (actions
   `pagePrev` et `pageNext`). Sur une autre page que les jeux, tous les autres boutons vont d'abord à la page, par son
   `actionRef` (une fonction qui répond `true` si elle a pris le bouton). Ce qu'elle ne prend pas revient à `App.tsx` :
   Haut tout en haut = le bandeau, B = retour aux jeux.
@@ -130,8 +135,8 @@ Refaite le 20/12/2026 « façon réseau social » :
   [CarnetSheets.tsx](../../src/renderer/src/carnet/CarnetSheets.tsx) pour le Carnet. Seule la mise en page change.
 - **La grande image du Magasin** ([ShopHero.tsx](../../src/renderer/src/pages/ShopHero.tsx)) est la très grande image
   Steam du jeu (`library_hero`, sans titre dessus), envoyée par le processus principal (`NewsGame.hero`). Quand on ne
-  la connaît pas, elle est cherchée sur Steam par le nom du jeu ([Magasin](./magasin.md)) ; à défaut : la bannière du magasin, **floutée** (elle est petite ; agrandie telle quelle, elle serait toute
-  pixellisée).
+  la connaît pas, elle est cherchée sur Steam par le nom du jeu ([Magasin](./magasin.md)) ; à défaut : la bannière du magasin,
+  **floutée** (elle est petite ; agrandie telle quelle, elle serait toute pixellisée).
 - **Dans les lignes du Magasin, rien n'est choisi par le focus du navigateur** : la carte choisie est un simple numéro,
   tenu par [shopStage.ts](../../src/renderer/src/pages/shopStage.ts). Dans le Carnet, c'est la navigation « à l'écran »
   des fenêtres ([focusNav.ts](../../src/renderer/src/input/focusNav.ts)).
@@ -160,13 +165,13 @@ Refaite le 20/12/2026 « façon réseau social » :
   du fond animé : ne pas la retirer sans donner un fond à l'élément.
 - **Fond animé net, mais sombre** : avec ses couleurs vives, Isaac trouvait le texte « peu lisible » (les fines lignes
   claires des Ondes brouillaient les petits textes gris). Un calque fixe l'a d'abord adouci ; depuis le 23/12/2026, il
-  prend les couleurs de « Nuit ». La couleur du fond changée dans les Paramètres depuis une de ces pages ne se voit donc
-  qu'en revenant aux jeux.
+  prend les couleurs de « Nuit ». Les Paramètres sont posés sur le même fond : une « Couleur du fond » qu'on y change ne se
+  voit derrière eux qu'avec **« Voir mon hub »**, ou en revenant aux jeux.
 - **Un clic sur un onglet de page ne lui donne pas le focus** (`tabIndex={-1}` et `preventDefault` sur l'appui de la
   souris) : sinon les flèches du clavier restaient « dans l'onglet » au lieu d'aller dans la page.
 - **La grande image du Magasin ne change jamais d'un coup** : la nouvelle est d'abord chargée, cachée, puis elle arrive
   par-dessus l'ancienne, retirée une fois couverte. On ne voit jamais deux images mêlées.
-- **La souris ne choisit une carte que si elle BOUGE** (`movementX`), comme dans les étages : une souris immobile
+- **La souris ne choisit une carte que si elle BOUGE** (`movementX`), comme dans le menu sous le hub : une souris immobile
   volait le choix de la manette dès que la rangée glissait sous elle.
 - **Carnet : un écran ouvert se referme une fois la page rangée** (`LEAVE_MS`, un peu plus long que le glissement).
   Avant, en revenant sur le Carnet, on retombait sur une vieille fiche « Mon avis », onglets cachés.
@@ -174,8 +179,8 @@ Refaite le 20/12/2026 « façon réseau social » :
   DA de test.
 - **Les anciens réglages de « Mes manettes »** qui parlaient de `zoomOut` / `zoomIn` sont lus comme page de gauche /
   page de droite (`LEGACY_ACTIONS`, `padRemap.ts`).
-- **Le mur de jaquettes n'est plus sur les gâchettes** : touche `Z`, `Ctrl` + molette, ou le bouton « Vue
-  d'ensemble ». On peut le remettre sur un bouton dans [Mes manettes](./mes-manettes.md) (« Vue d'ensemble »).
+- **Le mur de jaquettes n'est plus sur les gâchettes** : touche `Z`, ou `Ctrl` + molette. On peut le remettre sur un
+  bouton de la manette dans [Mes manettes](./mes-manettes.md) (« Vue d'ensemble »).
 - Les pages n'existent que dans la DA principale. Dans les autres DA, LT ouvre toujours « Tous les jeux », et le
   Magasin et le Carnet restent des fenêtres.
 - Vérifié le 19/12/2026 dans une copie d'essai, au clavier, à la souris et avec une fausse manette (protocole
@@ -190,8 +195,8 @@ Refaite le 20/12/2026 « façon réseau social » :
 ## Pour aller plus loin
 
 - [Magasin](./magasin.md) · [Carnet de jeux](./carnet.md) ·
-  [Le menu sous le carrousel et le bandeau](./etages-du-hub.md) · [Navigation](./navigation.md) ·
-  [Mes manettes](./mes-manettes.md)
+  [Le menu sous le hub et le bandeau](./etages-du-hub.md) · [Les pages en plein écran](./pages-en-plein-ecran.md) ·
+  [Navigation](./navigation.md) · [Mes manettes](./mes-manettes.md)
 - Pourquoi des pages plutôt que deux étages :
   [décision 0043](../decisions/0043-magasin-et-carnet-en-pages.md).
 - Pourquoi le fond animé net plutôt qu'un voile par page :

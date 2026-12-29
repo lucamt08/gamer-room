@@ -76,7 +76,7 @@ Le même code React affiche plusieurs fenêtres différentes :
 | **Hub** | L'étagère de jeux, plein écran | [hub.ts](../src/main/hub.ts), [App.tsx](../src/renderer/src/App.tsx) |
 | **Rideau** | Écran qui couvre tout pendant les passages hub ↔ jeu | [curtain.ts](../src/main/curtain.ts), [CurtainApp.tsx](../src/renderer/src/components/CurtainApp.tsx) |
 | **Voile du plein écran** | Fenêtre transparente (page à part, sans React) : le hub qui grandit ou rétrécit (F11) | [hubZoom.ts](../src/main/hubZoom.ts), [zoom.ts](../src/renderer/src/hubZoom/zoom.ts) |
-| **Menu en jeu** | Le menu sur le côté (appui long sur le bouton Xbox / PS) | [gameOverlay.ts](../src/main/gameOverlay.ts), [GameOverlay.tsx](../src/renderer/src/components/GameOverlay.tsx) |
+| **Menu sur le côté** | Le [menu en jeu](./fonctionnalites/menu-en-jeu.md), par-dessus un jeu (appui long sur le bouton Xbox / PS) ; dans le hub aussi (☰, touche `M`) | [gameOverlay.ts](../src/main/gameOverlay.ts), [GameOverlay.tsx](../src/renderer/src/components/GameOverlay.tsx) |
 | **Notification** | La petite carte en haut à droite, par-dessus un jeu : un ami appelle, un jeu est installé | [toastWindow.ts](../src/main/toastWindow.ts), [ToastWindow.tsx](../src/renderer/src/components/ToastWindow.tsx) |
 
 ## Où est quoi dans le code
@@ -98,15 +98,18 @@ Le même code React affiche plusieurs fenêtres différentes :
 | `src/main/windowManager.ts` | **Tout** le code qui parle à Windows (fenêtres, processus, manettes, barre des tâches) |
 | `src/preload/` | Le pont : `index.ts` (les fonctions de `window.api`) et `index.d.ts` (leurs types, pour l'interface) |
 | `src/renderer/index.html` | La page HTML de départ de l'interface |
-| `src/renderer/src/main.tsx` | Le point d'entrée React : affiche le hub, le rideau (`#curtain`), le menu en jeu (`#overlay`), l'enregistreur des clips (`#clips`)… selon l'adresse |
-| `src/renderer/src/App.tsx` | Le hub : l'étagère, le bouton Menu du haut, toutes les fenêtres (Modifier, Paramètres…) |
+| `src/renderer/src/main.tsx` | Le point d'entrée React : affiche le hub, le rideau (`#curtain`), le menu sur le côté (`#overlay`), l'enregistreur des clips (`#clips`)… selon l'adresse |
+| `src/renderer/src/App.tsx` | Le hub : l'étagère, la barre du haut, les pages, les fenêtres (Rechercher, Ajouter un jeu…). Celui des trois [DA de test](./fonctionnalites/da-cinema-et-pop.md) est dans `AppConsole.tsx` |
 | `src/renderer/src/components/` | Les morceaux d'interface. `Modal.tsx` = le cadre commun de toutes les fenêtres |
-| `src/renderer/src/floors/` | Le [menu sous le carrousel et le bandeau](./fonctionnalites/etages-du-hub.md) : un fichier par ligne du menu |
+| `src/renderer/src/floors/` | Le [menu sous le hub et le bandeau](./fonctionnalites/etages-du-hub.md) : un fichier par ligne du menu |
+| `src/renderer/src/pages/` | Le Carnet et le Magasin, [à côté des jeux](./fonctionnalites/pages-du-hub.md) (LT / RT) |
+| `src/renderer/src/fullpage/` | Les [pages en plein écran](./fonctionnalites/pages-en-plein-ecran.md) : Musique, Amis, Son, Paramètres, les réglages d'un jeu… |
+| `src/renderer/src/panels/` | Ce qu'il y a **dans** ces pages. Le menu sur le côté montre les mêmes, en plus étroit : rien n'est écrit deux fois |
 | `src/renderer/src/input/` | Clavier, manette, molette, glisser |
 | `src/renderer/src/shelf3d/` | L'étagère 3D (WebGL) |
 | `src/renderer/src/downloads/` | Les téléchargements à l'écran : leurs textes, la case du bandeau, la carte « Mise à jour », la notification « Installé » |
 | `src/renderer/src/film/` | Les mêmes [animations](./fonctionnalites/animations-de-lancement.md), dessinées : `styles/` (une par fichier), `hub/` et `curtain/` (chaque fenêtre) |
-| `src/renderer/src/gamemenu/` | Le [menu en jeu](./fonctionnalites/menu-en-jeu.md) de la DA principale : « Le volet », « Un seul trait », « Personnaliser », et le [lecteur de musique](./fonctionnalites/lecteur-en-jeu.md) (`player/`) |
+| `src/renderer/src/gamemenu/` | Le [menu sur le côté](./fonctionnalites/menu-en-jeu.md) de la DA principale, en jeu et dans le hub : « Le volet », « Un seul trait », « Personnaliser », et le [lecteur de musique](./fonctionnalites/lecteur-en-jeu.md) (`player/`) |
 | `src/renderer/src/firstRun/` | Le [premier démarrage](./fonctionnalites/premier-demarrage.md) : les écrans juste après l'installation |
 | `src/renderer/src/styles.css` | Tout le style de l'interface (couleurs, tailles, animations) |
 | `src/renderer/src/utils.ts` | Petites fonctions de l'interface (ex. raccourcir un message d'erreur, faire plusieurs tâches à la fois) |
@@ -140,8 +143,8 @@ Pas de base de données : de simples fichiers dans le dossier de l'appli sur cha
 | `ludusavi/` | La liste de Ludusavi (où chaque jeu range ses parties) et les jeux de la bibliothèque qui y sont ([Sauvegardes](./fonctionnalites/sauvegardes.md)) |
 | `sauvegardes-dossiers.json` | Le dossier des copies de chaque jeu (les anciens `sauvegardes-joueurs.json`, `-en-place.json`, `-retours.json` ne sont plus lus) |
 
-Les **copies de sauvegarde** elles-mêmes ne sont pas là : ils sont dans `Documents\Gamer Room\Sauvegardes\` (on les
-retrouve, et ils restent si on désinstalle Gamer Room).
+Les **copies de sauvegarde** elles-mêmes ne sont pas là : elles sont dans `Documents\Gamer Room\Sauvegardes\` (on les
+retrouve, et elles restent si on désinstalle Gamer Room).
 
 ::: danger Piège : Claude installé depuis le Microsoft Store
 Pour les applis du Store, Windows **redirige en cachette** ce que leurs programmes écrivent dans `%APPDATA%` vers
@@ -160,7 +163,7 @@ ce que contient vraiment `%APPDATA%\Gamer Room`, il faut lancer la lecture depui
 
 ```mermaid
 flowchart TD
-    A["1. Ajout<br/>(« + Jeux de ce PC » ou à la main)"] --> B["2. Jaquette<br/>(SteamGridDB)"]
+    A["1. Ajout<br/>(« Ajouter un jeu », ou à la main)"] --> B["2. Jaquette<br/>(SteamGridDB)"]
     B --> C["3. Sur l'étagère"]
     C --> D["4. Lancement<br/>rideau → launcher → jeu trouvé"]
     D --> E["5. Plein écran sans bordure<br/>(windowManager.ts)"]

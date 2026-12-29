@@ -13,18 +13,21 @@ articles, flux RSS, lecteur, WebContentsView, news, prix, monnaie
 [NewsPanel.tsx](../../src/renderer/src/components/NewsPanel.tsx) ·
 [NewsCards.tsx](../../src/renderer/src/components/NewsCards.tsx) ·
 [NewsReader.tsx](../../src/renderer/src/components/NewsReader.tsx) ·
-[newsLine.tsx](../../src/renderer/src/floors/newsLine.tsx) (la ligne « Nouveautés » du menu sous le carrousel) ·
-[TopBar.tsx](../../src/renderer/src/components/TopBar.tsx)
+[NewsRow.tsx](../../src/renderer/src/floors/NewsRow.tsx) (la ligne « Nouveautés » du menu sous le hub)
 
 ## En une phrase
 
-**Toutes les nouveautés**, au bout de la ligne « Nouveautés » du [menu sous le carrousel](./etages-du-hub.md) (après les tiroirs
-Jeux gratuits, Promos Steam, Actus et Sorties, qui ouvrent chacun une carte directement), ouvre une fenêtre qui montre ce qui se
-passe en ce moment dans le jeu vidéo, sans quitter Gamer Room.
+La fenêtre **Nouveautés** montre ce qui se passe en ce moment dans le jeu vidéo, sans quitter Gamer Room.
 
 ## Ce que voit le joueur
 
-Quatre onglets (**LB / RB** à la manette pour en changer) :
+**Pour l'ouvrir** : la ligne « Nouveautés » du [menu sous le hub](./etages-du-hub.md). Elle n'y est pas au départ, on l'ajoute avec
+« Personnaliser ». Ses cartes (Jeux gratuits, Promos Steam, Actus, Sorties, et « Toutes les nouveautés » quand il reste de la place)
+ouvrent toutes la même fenêtre. (Dans les [DA de test](./accueil.md), chaque vignette de la section « Nouveautés » ouvre tout de
+suite son jeu ou son article.)
+
+La fenêtre a le même format qu'une [page en plein écran](./pages-en-plein-ecran.md), et quatre onglets (**LB / RB** à la manette
+pour en changer) :
 
 | Onglet | Contenu |
 | --- | --- |
@@ -46,8 +49,9 @@ au milieu de la fenêtre : haut / bas font défiler la page, **B** revient à la
   ceux du joueur. Les DLC sont écartés, et les jeux sexuels, trolls ou politiques aussi : le même tri que le
   [Magasin](./magasin.md) ([décision 0056](../decisions/0056-tri-des-jeux-proposes.md)).
 - **Un seul paquet** : [news.ts](../../src/main/news/news.ts) rassemble tout et le garde **15 minutes** en
-  mémoire (rouvrir est instantané). Une partie qui échoue (site en panne, pas d'Internet) donne une liste vide : le
-  reste s'affiche quand même. Si tout est vide, rien n'est gardé : on réessaie à l'ouverture suivante.
+  mémoire (rouvrir est instantané ; « ↻ Actualiser » le redemande). Une partie qui échoue (site en panne, pas d'Internet)
+  donne une liste vide : le reste s'affiche quand même. Si tout est vide, rien n'est gardé : on réessaie à l'ouverture
+  suivante.
 - **Le lecteur** est une petite page web posée dans la fenêtre du hub ([newsReader.ts](../../src/main/news/newsReader.ts)),
   isolée de Gamer Room : pas de Node, pas de `window.api`, bac à sable, et ses propres cookies. Seules les adresses
   `http(s)` s'ouvrent, et un lien « nouvel onglet » s'ouvre dans le même lecteur.

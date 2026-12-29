@@ -1,9 +1,10 @@
 # Le carrousel et le fond du hub
 
-**Mots-clés :** carrousel, place du carrousel, en bas à gauche, en haut, au milieu, en grand, 3D, à plat, fond du hub,
-derrière le carrousel, image animée, hero animé, extrait de vidéo, SteamGridDB, bande-annonce, trailer, image du jeu, jaquette floutée,
-fond animé aux couleurs du jeu, retrait, défilement sans clignotement, logo du jeu, taille des jaquettes, jaquettes plus
-grandes, petit écran, maquette carrousel-fond, maquette places-du-carrousel
+**Mots-clés :** carrousel, place du carrousel, en bas à gauche, en haut, au milieu, en grand, 3D, en relief, à plat, fond du hub,
+derrière les jeux, derrière le carrousel, image animée, hero animé, extrait de vidéo, SteamGridDB, bande-annonce, trailer,
+image du jeu, jaquette floutée, fond animé aux couleurs du jeu, retrait, défilement sans clignotement, logo du jeu, taille des
+jaquettes, jaquettes plus grandes, petit écran, écran bas, nom sur la jaquette, maquette carrousel-fond, maquette
+places-du-carrousel
 
 **Fichiers :**
 [carousel.ts](../../src/shared/carousel.ts) ·
@@ -21,24 +22,27 @@ grandes, petit écran, maquette carrousel-fond, maquette places-du-carrousel
 [LavaBackground.tsx](../../src/renderer/src/lava/LavaBackground.tsx) ·
 [lavaColors.ts](../../src/renderer/src/lava/lavaColors.ts) ·
 [LavaRenderer.ts](../../src/renderer/src/lava/LavaRenderer.ts) ·
-[CarouselSettings.tsx](../../src/renderer/src/components/CarouselSettings.tsx) ·
-[carouselSettings.css](../../src/renderer/src/components/carouselSettings.css) ·
+[groups.tsx](../../src/renderer/src/panels/settings/groups.tsx) (ses lignes dans les Paramètres) ·
+[carouselSettings.css](../../src/renderer/src/components/carouselSettings.css) (leurs petites vignettes) ·
+[CarouselSettings.tsx](../../src/renderer/src/components/CarouselSettings.tsx) (les mêmes choix, dans la fenêtre des DA de test) ·
+[styles.css](../../src/renderer/src/styles.css) (`--box-width`, la carte au milieu en grand) ·
 [App.tsx](../../src/renderer/src/App.tsx)
 
 ## En une phrase
 
 Dans la DA principale, on choisit où est le carrousel (en grand au milieu, ou plus petit en bas ou en haut), s'il est
-en 3D ou à plat, et ce qu'il y a derrière lui : une image du jeu choisi (animée, sa bande-annonce, sa grande image,
+en relief ou à plat, et ce qu'il y a derrière lui : une image du jeu choisi (animée, sa bande-annonce, sa grande image,
 sa jaquette floutée) ou le fond animé, aux couleurs du jeu ou d'une couleur fixe.
 
 ## Ce que voit le joueur
 
-Tout se règle dans **Paramètres → Apparence** (seulement avec le style « Gamer Room (original) ») :
+Tout se règle dans **Paramètres → Allure**, et se voit tout de suite (**« Voir mon hub »** efface la page un instant, pour regarder) :
 
 | Ligne | Choix |
 | --- | --- |
-| **Carrousel** | **En 3D** (cartes tournées, en profondeur, comme au début) ou **À plat** (en ligne). Puis sa **place** : au milieu en grand (celle du début), en bas à gauche, en haut à gauche, en bas au milieu, en haut au milieu |
-| **Derrière le carrousel** | **Image animée** (les images animées faites par la communauté de SteamGridDB ; un extrait de vidéo est écarté, l'image fixe reste) · **Bande-annonce** (Steam, sans le son, 3 s après s'être arrêté sur le jeu) · **Image du jeu** (sa grande image, fixe) · **Jaquette floutée** (marche pour tous les jeux) · **Fond animé** (la lampe à lave, les ondes… choisis dans « Fond animé », de la couleur choisie dans « Couleurs ») |
+| **« Leur place à l'écran »** (celle des jaquettes) | **Au milieu, en grand** (celle du début) · **En bas à gauche** · **En haut à gauche** · **En bas, au milieu** · **En haut, au milieu** |
+| **« Les jaquettes »** | **En relief** (tournées, en profondeur, comme au début : « en 3D » dans cette page) ou **À plat** (en ligne) |
+| **« Derrière les jeux »** | **Le fond animé** (celui du début : la lampe à lave, les ondes… choisis dans « Fond animé », de la couleur choisie dans « Couleur du fond ») · **L'image animée du jeu** (faite par la communauté de SteamGridDB ; un extrait de vidéo est écarté, l'image fixe reste) · **La bande-annonce** (Steam, sans le son, 3 s après s'être arrêté sur le jeu) · **La grande image** (fixe) · **La jaquette floutée** (marche pour tous les jeux) |
 
 - **À plat, la jaquette choisie ne bouge pas sous la souris** : ni inclinaison, ni reflet (demande d'Isaac). En 3D, elle
   penche un peu vers la souris.
@@ -53,6 +57,8 @@ Tout se règle dans **Paramètres → Apparence** (seulement avec le style « Ga
   (voir [L'étagère 3D](./etagere-3d.md#la-lueur-de-la-carte-choisie)). Elle est la même à toutes les places.
 - Au **lancement** d'un jeu, l'image s'efface et la lave prend la suite comme d'habitude (elle s'embrase puis finit
   au noir). Au retour au hub, l'image revient en fondu.
+- Dans le Carnet et le Magasin, et derrière une [page en plein écran](./pages-en-plein-ecran.md) ou une fenêtre du hub, l'image
+  s'efface aussi : il ne reste que le fond animé, en « Nuit » ([Les pages du hub](./pages-du-hub.md)).
 
 ## Comment ça marche
 
@@ -72,14 +78,14 @@ Tout se règle dans **Paramètres → Apparence** (seulement avec le style « Ga
 | [coverPalette.ts](../../src/renderer/src/lava/coverPalette.ts) | Les 4 couleurs principales d'une jaquette, pour le fond animé |
 | [lavaColors.ts](../../src/renderer/src/lava/lavaColors.ts) | En fait les couleurs du fond animé, jamais trop claires |
 | [LavaRenderer.ts](../../src/renderer/src/lava/LavaRenderer.ts) | Le fond animé glisse vers ces couleurs (`setPalette`) |
-| [CarouselSettings.tsx](../../src/renderer/src/components/CarouselSettings.tsx) | Les deux pages des Paramètres, avec leurs petits aperçus |
+| [groups.tsx](../../src/renderer/src/panels/settings/groups.tsx) | Les lignes des Paramètres, et leurs vignettes. (Dans la fenêtre des DA de test : [CarouselSettings.tsx](../../src/renderer/src/components/CarouselSettings.tsx)) |
 
 ### Les places du carrousel
 
 Le carrousel du début (au milieu, en grand, en 3D) est dessiné comme avant. Pour les autres places, la zone de dessin
 de l'étagère couvre tout l'écran et `carouselLayout.ts` calcule la place de chaque carte : plus petite, en bas ou en
 haut, à gauche ou au milieu. À gauche, le jeu choisi est le premier : ceux d'avant s'effacent sur sa gauche. Le calcul
-est **continu** : pendant un défilement, une carte glisse d'une place à l'autre sans saut. Le menu sous le carrousel, le mur
+est **continu** : pendant un défilement, une carte glisse d'une place à l'autre sans saut. Le menu sous le hub, le mur
 de jaquettes et l'avant-lancement marchent à toutes les places.
 
 ### La taille des jaquettes
@@ -96,7 +102,7 @@ Hauteur de la carte du jeu choisi, en part de la hauteur de l'écran (les autres
 Isaac les a choisies une par une dans une maquette, sur son écran ([décision 0074](../decisions/0074-places-du-carrousel.md)). Ce
 n'est pas un réglage de l'appli. Pour les changer : le tableau `CARD_HEIGHT` de
 [carouselLayout.ts](../../src/renderer/src/shelf3d/carouselLayout.ts), et rien d'autre. Au milieu en grand, la taille ne vient
-pas de là : elle n'a pas bougé.
+pas de là : c'est `--box-width`, dans `styles.css` ([plus bas](#au-milieu-en-grand-sur-un-petit-ecran)).
 
 **La carte et les infos se partagent la hauteur de l'écran** (`shareHeight`, dans le même fichier) : la carte prend la taille
 choisie, et le logo du jeu ce qui reste. Sur un petit écran, le logo rétrécit d'abord ; quand il est déjà petit (9,5 % de la
@@ -115,9 +121,29 @@ permet d'échanger leurs places sans se croiser quand on choisit un jeu
 `carouselPlaces.css` s'en sert pour poser les infos. Avant, la taille était écrite à deux endroits, dans le code et dans le
 CSS, qu'il fallait garder égaux à la main.
 
-### Le menu sous le carrousel, à toutes les places
+### Au milieu en grand, sur un petit écran
 
-Quand on descend dans le [menu sous le carrousel](./etages-du-hub.md), le carrousel se range en une **petite pile de
+À cette place, la largeur d'une carte suit la hauteur de l'écran (27 %, 380 points au plus), et la carte du jeu choisi est encore
+agrandie. Mais la barre du haut et le nom du jeu, eux, ne rétrécissent presque plus sur un écran bas : le nom finissait par
+**mordre sur la jaquette**. Sous 950 points de haut environ, la carte **rétrécit donc un peu plus vite que l'écran** et leur laisse
+la place :
+
+| Hauteur de l'écran | Exemple | Largeur d'une carte (avant → maintenant) |
+| --- | --- | --- |
+| 1080 points et plus | 1920 × 1080 à 100 % | La même : rien ne change |
+| 864 points | 1920 × 1080 à 125 % | 233 → 225 |
+| 768 points | 1366 × 768 | 207 → 190 |
+| 720 points | 1920 × 1080 à 150 % | 194 → 173 |
+| 600 points | La plus petite fenêtre | 162 → 130 (jamais moins) |
+
+(Un **point**, c'est un pixel une fois compté l'agrandissement choisi dans les réglages d'affichage de Windows : à 125 %, un écran
+de 1080 pixels de haut n'a plus que 864 points.) Tout tient en une ligne de `styles.css` :
+`--box-width: clamp(130px, min(27vh, 36.5vh - 90px), 380px)`. La hauteur et l'épaisseur de la boîte en dépendent, et l'étagère la
+relit toute seule. Aux quatre autres places, c'est `shareHeight` qui s'en occupe (juste au-dessus).
+
+### Le menu sous le hub, à toutes les places
+
+Quand on descend dans le [menu sous le hub](./etages-du-hub.md), le carrousel se range en une **petite pile de
 jaquettes**, en haut à gauche, la même d'où qu'il parte :
 
 - **La place et la taille de la pile sont calculées** ([pile.ts](../../src/renderer/src/shelf3d/pile.ts)) d'après la place
@@ -158,11 +184,11 @@ arrêté.
 - Un jeu **sans grande image** : sa jaquette floutée.
 
 Sous une image, la lave est **en pause** (elle ne se voit pas, inutile de la dessiner) : c'est elle qui reprend au
-lancement d'un jeu.
+lancement d'un jeu, ou quand on va sur une autre page.
 
 ### Le fond animé aux couleurs du jeu
 
-C'est le choix « **Couleurs du jeu** » de Paramètres → Apparence → « Couleurs » (celui du départ). Avec un fond fixe
+C'est le choix « **Couleurs du jeu** » de Paramètres → Allure → « Couleur du fond » (celui du départ). Avec un fond fixe
 (Braise, Océan…), rien de ce qui suit : le fond garde ses couleurs quel que soit le jeu.
 
 Le fond animé a 4 couleurs, de la plus sombre à la plus claire. `coverPalette.ts` réduit la jaquette du jeu choisi à
@@ -206,7 +232,7 @@ seule fois.
 - Une fenêtre d'essai qui n'a pas la main (pilotée par le protocole DevTools) a sa lave en pause : c'est voulu (le hub
   ne dessine que s'il est devant). Pour une photo, émuler le focus (`Emulation.setFocusEmulationEnabled`).
 - ⚠️ **Le point autour duquel le carrousel rapetisse** (`transform-origin` de `.shelf-scroll`, `carouselPlaces.css`)
-  est posé **tout le temps**, pas seulement dans le menu sous le carrousel. Avant (19/12/2026), il n'était posé que dans le
+  est posé **tout le temps**, pas seulement dans le menu sous le hub. Avant (19/12/2026), il n'était posé que dans le
   menu : à la remontée, il revenait d'un coup en haut au milieu de l'écran, et le carrousel, encore petit, **sautait
   tout en haut** avant de redescendre à sa place.
 - **La classe `floors-leaving` est calculée pendant le rendu**, pas dans un effet (`App.tsx`) : elle doit être là à la
@@ -222,7 +248,7 @@ seule fois.
 ## Pour aller plus loin
 
 - [Apparence](./apparence.md) · [L'étagère 3D](./etagere-3d.md) · [Paramètres](./parametres.md) ·
-  [Le menu sous le carrousel et le bandeau](./etages-du-hub.md) · [Panneau de détails](./panneau-de-details.md) (bande-annonce) ·
+  [Le menu sous le hub et le bandeau](./etages-du-hub.md) · [Panneau de détails](./panneau-de-details.md) (bande-annonce) ·
   [Les animations de lancement](./animations-de-lancement.md)
 - Les décisions : [le fond en retrait](../decisions/0039-fond-du-hub-en-retrait.md) ·
   [les places du carrousel](../decisions/0074-places-du-carrousel.md)

@@ -84,6 +84,7 @@ déjà faite.
 | [0072](./0072-vrai-jeu-deja-vu-par-windows.md) | Le vrai jeu dès la première fois, si Windows l'a déjà vu tourner sur ce PC | 25/12/2026 |
 | [0073](./0073-jeu-fige-des-l-appui.md) | Le jeu est figé dès l'appui et sa photo prend sa place ; s'il tient l'écran, il le rend d'abord | 27/12/2026 |
 | [0074](./0074-places-du-carrousel.md) | Aux cinq places du carrousel, la boîte et les infos ne se croisent jamais : celui qui a la voie libre part le premier ; et une taille de jaquettes par place | 28/12/2026 |
+| [0075](./0075-un-volet-et-des-pages.md) | Un volet pour ce qui se fait à la volée (le même en jeu et dans le hub), une page en plein écran pour chaque chose | 28/12/2026 |
 
 *Les fiches 0001 à 0008 ont été reconstituées le 29/11/2026 à partir du code, de ses commentaires et de l'historique
 Git. Les « alternatives écartées » sont celles qu'on peut déduire du code : relisez-les et corrigez-les si vous vous

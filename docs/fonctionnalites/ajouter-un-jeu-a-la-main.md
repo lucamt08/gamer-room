@@ -1,7 +1,7 @@
 # Ajouter un jeu à la main
 
-**Mots-clés :** ajout manuel, glisser-déposer, drag and drop, choisir un .exe, raccourci .lnk, launcher ou jeu,
-relais, vrai .exe, administrateur, nom du jeu
+**Mots-clés :** ajout manuel, « Ajouter un jeu à la main », « Montrer un programme (.exe) », glisser-déposer, drag and drop,
+choisir un .exe, raccourci .lnk, launcher ou jeu, relais, vrai .exe, administrateur, nom du jeu
 
 **Fichiers :**
 [library.ts](../../src/main/library.ts) ·
@@ -9,7 +9,8 @@ relais, vrai .exe, administrateur, nom du jeu
 [launchLearning.ts](../../src/main/launchLearning.ts) ·
 [compatFlags.ts](../../src/main/compatFlags.ts) ·
 [exeInfo.ts](../../src/main/exeInfo.ts) ·
-[App.tsx](../../src/renderer/src/App.tsx)
+[App.tsx](../../src/renderer/src/App.tsx) (`pickAndAdd`, le glisser-déposer) ·
+[PcImport.tsx](../../src/renderer/src/components/PcImport.tsx) (« Montrer un programme (.exe) »)
 
 ## En une phrase
 
@@ -18,9 +19,18 @@ retire l'option « administrateur » qui bloquerait le lancement, puis cherche l
 
 ## Ce que voit le joueur
 
-- Il **glisse** un `.exe` ou un raccourci sur la fenêtre de Gamer Room, ou il clique sur « + Ajouter » en haut
-  (ou touche `A` au clavier) et choisit le fichier. Pas de bouton de manette : choisir un fichier demande une souris.
-- La boîte apparaît sur l'étagère, d'abord avec une couleur unie, puis avec sa jaquette quelques secondes plus tard.
+Plusieurs chemins mènent au même endroit :
+
+- **glisser** un `.exe` ou un raccourci sur la fenêtre de Gamer Room (« Dépose ton .exe ou raccourci ici ») ;
+- la touche `A`, sur l'étagère ;
+- **Paramètres → Jeux → « Ajouter un jeu à la main »** (« En montrant son programme (.exe). ») ;
+- dans la fenêtre [Ajouter un jeu](./detection-des-jeux-du-pc.md), quand Gamer Room n'a pas trouvé le jeu tout seul :
+  « + Un programme (.exe)… », ou « Montrer un programme (.exe) » s'il n'y a plus rien à ajouter.
+
+Sauf en glissant, c'est la fenêtre de Windows qui s'ouvre pour choisir le fichier. La manette ne la pilote pas : il faut une
+souris ou un clavier.
+
+La boîte apparaît sur l'étagère, d'abord avec une couleur unie, puis avec sa jaquette quelques secondes plus tard.
 
 ## Comment ça marche
 
@@ -68,10 +78,10 @@ ouvre vraiment la fenêtre du jeu ([launchLearning.ts](../../src/main/launchLear
 ## Pièges et choses à savoir
 
 - **Raccourcis vers une adresse** (`steam://…`) : pas pris en charge pour l'instant. Pour Steam, il vaut mieux
-  passer par « + Jeux de ce PC ».
+  passer par « Ajouter un jeu », qui lit toute sa bibliothèque.
 - Le `.exe` d'un **anti-triche** (BattlEye, EasyAntiCheat) n'est jamais retenu comme « vrai jeu » (voir
   [Lancement d'un jeu](./lancement-d-un-jeu.md)).
-- On peut corriger le nom, les arguments ou le choix « sauter le launcher » dans **Modifier** (voir
+- On peut corriger le nom, les options de lancement ou le choix « Passer le launcher » dans les **réglages du jeu** (voir
   [Gérer la bibliothèque](./gerer-la-bibliotheque.md)).
 
 ## Pour aller plus loin

@@ -83,7 +83,7 @@ scripts\robot\lancer-appli.cmd               (dans l'onglet Terminal : l'appli e
 node scripts/robot/robot.mjs tester          (tous les scénarios, ~15 minutes)
 node scripts/robot/robot.mjs tester annuler  (seulement ceux dont le nom contient « annuler »)
 node scripts/robot/robot.mjs liste           (la liste des scénarios)
-node scripts/robot/robot.mjs menus           (les fenêtres du hub : ouverture, taille, fermeture ; ~1 minute)
+node scripts/robot/robot.mjs menus           (pages et fenêtres du hub : ouverture, taille, fermeture ; ~1 minute)
 ```
 
 **L'accord d'abord.** Le robot prend tout l'écran et peut durer longtemps : Claude doit **demander l'accord du joueur
@@ -248,7 +248,7 @@ Sept scénarios vérifient [la règle des fenêtres appelées](./fonctionnalites
 - le **clavier virtuel** : le robot n'a pas de manette, la prise de test « appuie » sur les touches (`POST /clavier`),
   et la page note ce qu'elle reçoit (`page-texte …`). Le texte tapé est un texte d'essai, jamais un vrai mot de passe.
 
-Le panneau du **hub** s'ouvre sur un faux launcher par `POST /panneau` (comme le menu « Musique » ouvre une appli). Avec
+Le panneau du **hub** s'ouvre sur un faux launcher par `POST /panneau` (comme la page « Musique » ouvre une appli). Avec
 `"seul": true`, il n'emprunte jamais la fenêtre d'un autre programme : le vrai navigateur du joueur reste tranquille.
 
 Le **gyroscope** du clavier virtuel du hub (manette PlayStation) se teste sans manette : `POST /gyro` avec
@@ -336,16 +336,14 @@ n'y a pas encore de scénario qui les rejoue tout seul.
 
 ## La campagne « menus »
 
-`menus` ([menus.mjs](../scripts/robot/menus.mjs)) ouvre une par une les fenêtres du hub (Rechercher, Nouveautés,
-Musique et vocal, Radios, Jeux de ce PC, Gérer la bibliothèque, Son, Paramètres) et vérifie que chacune s'ouvre, se
-ferme avec Échap, et surtout **ne change pas de taille après son ouverture**. Une fenêtre qui s'ouvre petite puis
-grandit d'un coup quand son contenu arrive (la liste des radios mettait une demi-seconde à venir d'Internet) fait
-« pas fini » : la place doit être réservée dès le début. La taille est lue dans la page à chaque image.
+`menus` ([menus.mjs](../scripts/robot/menus.mjs)) ouvre tour à tour, dans la DA principale, les
+[pages en plein écran](./fonctionnalites/pages-en-plein-ecran.md) (Musique, Amis, Son, Paramètres) et des fenêtres du hub :
+Rechercher, puis, en passant par les Paramètres, Ajouter un jeu, Retirer des jeux et Mes manettes. Il vérifie que chacune
+s'ouvre, se ferme avec Échap jusqu'au hub, et surtout **ne change pas de taille après son ouverture**. Une fenêtre qui s'ouvre
+petite puis grandit d'un coup quand son contenu arrive (la liste des radios mettait une demi-seconde à venir d'Internet) fait
+« pas fini » : la place doit être réservée dès le début. La taille est lue dans la page à chaque image, pendant 4 secondes.
 
-::: warning À mettre à jour
-Cette campagne ouvre les fenêtres par l'ancien menu ☰, remplacé depuis par les
-[étages et le bandeau](./fonctionnalites/etages-du-hub.md) : dans la DA principale, elle ne trouve plus ses boutons.
-:::
+Il ne regarde pas ce qu'il y a **dedans**. `menus son` n'ouvre que celles dont le nom contient « son ».
 
 ## Ce qu'il a trouvé à sa première utilisation
 
@@ -358,7 +356,7 @@ Cette campagne ouvre les fenêtres par l'ancien menu ☰, remplacé depuis par l
 | « Voulez-vous vraiment quitter ? » : la question du jeu n'avait pas la main (ni clavier ni manette) | `bringToFront` donne la main à la boîte de dialogue |
 | La barre des tâches sortait un instant au retour au hub | Cachée aussi tant que le rideau est à l'écran |
 | Une image de « Retour à Gamer Room… » en pleine lumière avant son fondu | `useLayoutEffect` dans `CurtainApp.tsx` |
-| Fenêtres Radios, Jeux de ce PC, Paramètres : petites, puis plus grandes | Place réservée dès l'ouverture |
+| Fenêtres Radios, Ajouter un jeu, Paramètres : petites, puis plus grandes | Place réservée dès l'ouverture |
 
 Le détail de chacun est dans [Lancement d'un jeu](./fonctionnalites/lancement-d-un-jeu.md),
 [Le rideau](./fonctionnalites/rideau.md) et [Apparence](./fonctionnalites/apparence.md).
@@ -372,12 +370,10 @@ Le détail de chacun est dans [Lancement d'un jeu](./fonctionnalites/lancement-d
 | Premier lancement : le panneau montre la grande fenêtre de Steam, le launcher de l'éditeur posé dessus | Divinity 2 | La fenêtre demandée passe avant « la plus grande » (`pickWindow`) |
 | Écran tout blanc 3 s entre l'écran de chargement et le jeu | Elden Ring | L'écran de chargement reste tant que la fenêtre du jeu est blanche |
 | « Quitter le jeu » : fenêtre figée remise devant, écran noir, puis « Retour à Gamer Room… » une deuxième fois | Elden Ring (20 s pour se fermer) | Un jeu dont la fenêtre ne répond plus est attendu, pas remis devant |
-
 | « Afficher le launcher » montre la grande fenêtre du magasin au lieu de son message d'erreur | Hearthstone (Battle.net déconnecté) | La petite boîte de message du même programme passe avant sa grande fenêtre |
 | « Installer » : la fenêtre du magasin, rouverte, se voit 0,1 s par-dessus le hub avant d'être dans le panneau | A Short Hike (Epic) | Hub « toujours au-dessus » **avant** de rouvrir la fenêtre réduite |
 | « Installer » fermé : le clavier reste 8 s à la fenêtre invisible d'Epic (10 clics sur un « Annuler » qui n'obéit pas) | A Short Hike (Epic en attente de sa mise à jour) | Arrêt après 2 clics sans effet (1,7 s) |
 | Appui court en jeu : la dernière image du jeu reste sur tout l'écran, le hub est derrière, plus rien d'accessible (PC redémarré) | Divinity 2 (plein écran exclusif) | Un jeu qui tient l'écran le rend avant d'être figé pour de bon ([décision 0073](./decisions/0073-jeu-fige-des-l-appui.md)) ; garde-fou qui relance un jeu figé resté devant |
-
 | « Quitter le jeu » : le jeu est fermé, mais « Retour à Gamer Room… » reste affiché sans fin | Zelda (un Chrome du PC avait repris le numéro d'un programme du jeu) | Un numéro de programme repris est oublié ; un programme du jeu resté sans fenêtre n'est attendu que quelques secondes |
 | Appui court en jeu : le hub revient sur l'avant-lancement, qui ne répond à rien | Zelda (lancé par l'avant-lancement) | L'avant-lancement répond pendant la partie, avec « Reprendre le jeu », et revient à chaque appui |
 

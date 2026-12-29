@@ -1,7 +1,8 @@
 # 0067. Deux menus en jeu au choix : « Le volet » et « Un seul trait »
 
 - **Date :** 24/12/2026
-- **Statut :** Acceptée
+- **Statut :** Acceptée · complétée par [0075](./0075-un-volet-et-des-pages.md) (« Le volet » s'ouvre aussi dans le hub, avec les mêmes
+  pages)
 - **Qui :** Isaac
 
 ## Contexte

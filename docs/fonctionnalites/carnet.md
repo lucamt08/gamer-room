@@ -5,8 +5,8 @@ cœur, cœur, jeux de chevet, favoris, top 4, journal, à jouer, pile, pile de l
 terminé, fini à 100 %, abandonné, humeurs, spoiler, secrets, J'aime, réaction, réactions rapides, GG, Pareil, conseil,
 conseiller un jeu, Merci, Activité, fil, fil d'actualité, rail, visage, goûts en commun, compatibilité, désaccord,
 trophées, pioche au hasard, Tu en as pensé quoi, partage, Nostr, morceaux, version du carnet, carnet public, Tout le
-monde, message durable, pierre tombale, relais, masquer, ajouter en ami, clip, publication, du nouveau, point sur
-l'onglet Carnet, sons du carnet, police Sitka, AI slop
+monde, message durable, pierre tombale, relais, masquer, ajouter en ami, voir le carnet d'un ami, clip, publication, du
+nouveau, point sur l'onglet Carnet, sons du carnet, police Sitka, AI slop
 
 **Fichiers :**
 [carnet.ts](../../src/shared/carnet.ts) (types et règles communes) ·
@@ -50,11 +50,12 @@ l'onglet Carnet, sons du carnet, police Sitka, AI slop
 [useCarnet.ts](../../src/renderer/src/carnet/useCarnet.ts) ·
 [carnet.css](../../src/renderer/src/carnet/carnet.css) ·
 [PageTabs.tsx](../../src/renderer/src/pages/PageTabs.tsx) (le point « du nouveau ») ·
-[App.tsx](../../src/renderer/src/App.tsx) · [AppConsole.tsx](../../src/renderer/src/AppConsole.tsx) (la fenêtre du carnet) ·
-[sections.ts](../../src/renderer/src/home/sections.ts) (la section « Carnet ») ·
-[gameLine.tsx](../../src/renderer/src/floors/gameLine.tsx) (« Mon avis » et « Clips », dans le menu sous le carrousel) ·
-[friendsLine.tsx](../../src/renderer/src/floors/friendsLine.tsx) (« Leurs avis ») ·
-[bandList.ts](../../src/renderer/src/floors/bandList.ts) (« Leurs avis » dans le tiroir Amis) ·
+[App.tsx](../../src/renderer/src/App.tsx) (ouvrir le carnet d'un ami, et en revenir : `carnetBack`) ·
+[AppConsole.tsx](../../src/renderer/src/AppConsole.tsx) (la fenêtre du carnet, autres DA) ·
+[gameLine.tsx](../../src/renderer/src/floors/gameLine.tsx) (« Mon avis » et « Clips », dans le menu sous le hub) ·
+[FriendsRow.tsx](../../src/renderer/src/floors/FriendsRow.tsx) (l'image du dernier jeu du carnet d'un ami) ·
+[FriendCard.tsx](../../src/renderer/src/panels/friends/FriendCard.tsx) (« Voir son carnet ») ·
+[sections.ts](../../src/renderer/src/home/sections.ts) (la section « Carnet » des autres DA) ·
 [dockItems.ts](../../src/renderer/src/pop/dockItems.ts) (Pop) ·
 [GameDetails.tsx](../../src/renderer/src/components/GameDetails.tsx) (ta note et celle des amis dans la fiche) ·
 [uiSounds.ts](../../src/renderer/src/uiSounds.ts) (le volume des sons) ·
@@ -77,11 +78,11 @@ social » et ressemblait à de l'« AI slop » (gros boutons, plein de petites i
 - **DA principale** : une **page en plein écran**, à gauche des jeux : gâchette **LT** (`Ctrl+←`, ou « Carnet » dans
   la barre du haut), voir [Les pages du hub](./pages-du-hub.md). « Carnet » porte un **point** de la couleur de la
   palette quand il y a du nouveau depuis notre dernière visite.
-- **[Menu sous le carrousel](./etages-du-hub.md)** : sur la ligne du jeu choisi, **« Mon avis »** montre ce qu'on en a écrit
-  et ses étoiles, avec les avis des amis dans son tiroir (A mène à la fiche du jeu dans le carnet) ; pas encore noté : « Avis »,
-  avec le meilleur avis d'un ami. Sur la ligne Amis, **« Leurs avis »** montre le dernier avis écrit par un ami. Jamais un avis qui
-  dévoile l'histoire.
-- **Bandeau du haut** : dans le tiroir **Amis**, une tuile **« Leurs avis »** avec le nombre de nouveautés.
+- **[Menu sous le hub](./etages-du-hub.md)** : sur la ligne du jeu choisi, **« Mon avis »** montre ce qu'on en a écrit et
+  ses étoiles, avec les avis des amis dans son tiroir (A mène à la fiche du jeu dans le carnet) ; pas encore noté : « Avis »,
+  avec le meilleur avis d'un ami. Jamais un avis qui dévoile l'histoire.
+- **Le carnet d'un ami** : dans la page [Amis](./amis-et-partie-vocale.md), **« Voir son carnet »** ouvre directement son profil.
+  B (ou « Retour ») le quitte et ramène à cet ami, là d'où l'on venait. Ouvert depuis le menu sur le côté, il ramène aux jeux.
 - **DA de test** : une **fenêtre**, ouverte par la section **Carnet** de l'accueil (`home/sections.ts`) ou par le
   bouton « Carnet de jeux » de la barre d'icônes de Pop. Même contenu que la page.
 - **La fiche d'un jeu** (Infos) : un badge « ta note » et la moyenne des notes des amis.
@@ -94,7 +95,8 @@ stick gauche, `Ctrl+F`).
 - **Fil** (celui sur lequel le carnet s'ouvre : c'est ce qui change d'une visite à l'autre). Tout en haut, deux
   onglets : **Amis** et **Tout le monde** (voir « Le carnet public » plus bas). Puis :
   - nos **amis** en rangée de **visages** (un morceau de la jaquette de leur jeu de chevet préféré, `Face.tsx`) ; un
-    anneau de la couleur de la palette autour de ceux qui ont du nouveau. Choisir un visage ouvre **son profil** ;
+    anneau de la couleur de la palette autour de ceux qui ont du nouveau. Choisir un visage ouvre **son profil**. Pas
+    encore d'ami : « Ajouter un ami » mène à la page [Amis](./amis-et-partie-vocale.md) ;
   - les **publications**, de la plus récente à la plus ancienne. Elles ne se ressemblent pas toutes (`Post.tsx`) : un
     long avis en grand, sur la grande image du jeu ; un avis court en citation ; une simple note en une ligne ;
     plusieurs notes d'affilée en rangée de jaquettes ; un clip ; un conseil d'un ami (« Merci ! »). **« Tu es à
@@ -144,8 +146,9 @@ stick gauche, `Ctrl+F`).
   visages de ceux qui les ont dites.
 - **+ À jouer** : le jeu d'un autre va dans notre pile.
 - Chaque geste a son **petit son** (`carnetSounds.ts`, fabriqué avec `home/synth.ts`, aucun fichier audio) : une note
-  par demi-étoile (5 étoiles = la plus haute, avec un anneau de lumière), un « pop » pour J'aime… Ils suivent le
-  volume des **sons de l'interface** des Paramètres : coupés là-bas, coupés ici.
+  par demi-étoile (5 étoiles = la plus haute, avec un anneau de lumière), un « pop » pour J'aime… Ils suivent le réglage
+  **« Quand je me déplace dans les menus »** (page [Son](./sortie-du-son.md), ou Paramètres → Son ; « Sons de l'interface »
+  dans les DA de test) : coupés là-bas, coupés ici.
 
 ### Le style (« pas d'AI slop »)
 
@@ -220,7 +223,7 @@ Choix fait le 20/12/2026 : [décision 0047](../decisions/0047-carnet-public-sur-
    donc même si on n'a jamais été en ligne en même temps que lui.
 9. **Le fil** (`feed.ts`) est fabriqué par l'interface à partir de l'état du carnet. Le nombre de **nouveautés**
    (ce que les amis ont noté ou publié, et ce qui est arrivé dans l'Activité, depuis notre dernière visite) sert au
-   point de « Carnet » dans la barre du haut et à la section Carnet de l'accueil.
+   point de « Carnet » dans la barre du haut, et à la section Carnet des DA de test.
 10. **Les petits messages** (« Luca a noté Hades ★★★★½. », « Luca aime ton avis sur Celeste. ») ne s'affichent que si
     le hub est à l'écran et a la main, et jamais à la toute première réception d'un carnet (sinon des dizaines d'un
     coup). Ceux d'inconnus (« quelqu'un aime ton avis ») : seulement si notre carnet est public, 2 au plus d'un coup.
@@ -232,6 +235,9 @@ Choix fait le 20/12/2026 : [décision 0047](../decisions/0047-carnet-public-sur-
 13. **Tout est dessiné pour un écran de 1080 lignes**, puis agrandi ou réduit d'un bloc (`zoom`) à la place qu'on a.
     La taille est mesurée par `ResizeObserver`, jamais par `getBoundingClientRect` (la page est rétrécie quand une
     fenêtre ou le bandeau s'ouvre).
+14. **Ouvert tout droit sur un jeu ou sur un ami** (`CarnetOpen`), « Retour » **sort** du carnet (`direct`, `onExit`), au
+    lieu de laisser dans le Fil, qu'on n'a pas demandé. Pour un ami ouvert depuis la page « Amis », `App.tsx` a retenu
+    cette page (`carnetBack`) et la rouvre ; changer de page entre-temps l'oublie.
 
 ## Pièges et choses à savoir
 
@@ -262,7 +268,7 @@ Choix fait le 20/12/2026 : [décision 0047](../decisions/0047-carnet-public-sur-
   Une fiche vidée de tout est retirée du carnet.
 - **Les touches de la manette** passent toutes par `useCarnetBook.ts` (`handleAction`) : B revient d'un cran (calque,
   puis écran posé, puis rail) ; tout en haut, Haut monte dans le bandeau. Attention en testant au clavier : un Haut de
-  trop ouvre le bandeau, qui prend ensuite les touches (Échap le referme).
+  trop allume le bandeau, qui prend ensuite les touches (Échap l'éteint).
 - **La série** (« 3 semaines d'affilée dans ton carnet ») n'est plus affichée depuis la refonte : `weekStreak` et
   `recentWeeks` restent dans `shared/carnet.ts`.
 - Vérifié le 20/12/2026, dans une copie de test (`GAMER_ROOM_PROFILE`) avec de faux relais faits maison et 6 faux
@@ -275,7 +281,8 @@ Choix fait le 20/12/2026 : [décision 0047](../decisions/0047-carnet-public-sur-
 ## Pour aller plus loin
 
 - Noter le jeu **sans quitter la partie** : « Ta note », dans [Le menu en jeu](./menu-en-jeu.md).
-- Idées : des **listes** à soi (« Mes jeux de pluie »), proposer de noter le jeu à la fin d'une partie, répondre à un avis, une année en résumé (« Ton année 2026 »).
+- Idées : des **listes** à soi (« Mes jeux de pluie »), proposer de noter le jeu à la fin d'une partie, répondre à un avis,
+  une année en résumé (« Ton année 2026 »).
 - Le choix du partage par les amis : [décision 0041](../decisions/0041-carnet-partage-par-les-amis.md) ; celui du
   carnet public : [décision 0047](../decisions/0047-carnet-public-sur-nostr.md).
 - Les clips, et pourquoi la vidéo ne part pas chez les amis : [Les clips](./clips.md),

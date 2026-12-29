@@ -1,50 +1,74 @@
 # Son : volume et sortie (casque, enceintes…)
 
-**Mots-clés :** son, volume, niveau sonore, couper le son, muet, mute, jauge, curseur, audio, périphérique audio, sortie audio, casque, enceintes, haut-parleurs, écran HDMI,
-changer de sortie, périphérique par défaut, COM, IPolicyConfig, IAudioEndpointVolume, MMDevice,
-sons de l'interface, bip, clic, tic, valider, retour, refus, lancement, notification, Web Audio
+**Mots-clés :** son, page Son, volume, niveau sonore, Tout le PC, La musique, Les bandes-annonces, couper le son, remettre le
+son, muet, mute, jauge, curseur, audio, périphérique audio, sortie audio, Le son sort par, casque, enceintes, haut-parleurs,
+écran HDMI, changer de sortie, périphérique par défaut, COM, IPolicyConfig, IAudioEndpointVolume, MMDevice, sons de
+l'interface, petits bruits, bip, clic, tic, valider, retour, refus, lancement, notification, Web Audio
 
 **Fichiers :**
-[audioDevices.ts](../../src/main/audioDevices.ts) ·
-[AudioPicker.tsx](../../src/renderer/src/components/AudioPicker.tsx) ·
+[audioDevices.ts](../../src/main/audioDevices.ts) (parler au son de Windows) ·
+**les écrans** : [SoundPage.tsx](../../src/renderer/src/fullpage/SoundPage.tsx) (la page « Son » du hub) ·
+[Sound.tsx](../../src/renderer/src/panels/Sound.tsx) (la même, dans le menu sur le côté) ·
+[Noises.tsx](../../src/renderer/src/panels/Noises.tsx) (les petits bruits, dans les deux) ·
+[useSound.ts](../../src/renderer/src/gamemenu/data/useSound.ts) (le volume, la musique et les sorties, pour les deux) ·
+**les DA de test** : [AudioPicker.tsx](../../src/renderer/src/components/AudioPicker.tsx) (leur fenêtre « Son ») ·
+[OverlayPanel.tsx](../../src/renderer/src/components/OverlayPanel.tsx) (leur menu en jeu) ·
 [soundIcons.tsx](../../src/renderer/src/components/soundIcons.tsx) ·
-[TopBar.tsx](../../src/renderer/src/components/TopBar.tsx) ·
-[useSound.ts](../../src/renderer/src/gamemenu/data/useSound.ts) (dans le menu en jeu) ·
-[OverlayPanel.tsx](../../src/renderer/src/components/OverlayPanel.tsx) (le menu en jeu des DA de test) ·
-[uiSounds.ts](../../src/renderer/src/uiSounds.ts) ·
+**les sons de l'interface** : [uiSounds.ts](../../src/renderer/src/uiSounds.ts) ·
 [sound.ts](../../src/renderer/src/sound.ts) ·
 [introSound.ts](../../src/renderer/src/intro/introSound.ts)
 
 ## En une phrase
 
-On règle le **volume** de Windows et on choisit par où **sort** le son (casque, enceintes, écran…) sans quitter
-Gamer Room : depuis le **hub** (case « Son » du [bandeau du haut](./etages-du-hub.md) : stick vers le haut) ou **en jeu** (appui long sur le bouton
-Xbox / PS → « Volume » et « Sortie du son »). L'appui long marche aussi **hors jeu**, depuis le hub : le même
-menu s'ouvre, sans ce qui parle d'un jeu (voir [Bouton Xbox / PS](./bouton-xbox-ps-et-menu-en-jeu.md)). À sa fermeture, le
-hub reprend la main (sinon la manette ne répondait plus).
+On règle le **volume** de Windows et on choisit par où **sort** le son (casque, enceintes, écran…) sans quitter Gamer Room : dans
+la page **« Son »** du hub (un des mots du [bandeau du haut](./etages-du-hub.md)), ou **à la volée** dans le
+[menu sur le côté](./menu-en-jeu.md) (☰, `M`, ou un appui long sur le bouton Xbox / PS), même en pleine partie.
 
 ## Ce que voit le joueur
 
-Sous le volume général, un curseur **Musique** (♫) règle la musique seule (Spotify, radio, YouTube Music…) : voir
-[Musique et vocal](./musique-et-vocal.md).
+### La page « Son »
 
-- **Dans le hub** : la case haut-parleur « Son » du bandeau du haut (stick vers le haut depuis le carrousel, entre
-  « Amis » et « Paramètres »). Son tiroir se déroule tout seul : la ligne **Volume** (avec le niveau), puis les
-  sorties du son, une coche sur celle par où le son sort ; A sur une sortie la choisit tout de suite. A sur
-  « Volume » ouvre la petite fenêtre de verre **« Son »** :
-  - en haut, la **jauge du volume** (la fenêtre s'ouvre dessus) : gauche / droite à la manette ou aux flèches
-    (5 % par cran, on peut maintenir), **A** coupe ou remet le son ; à la souris, on la fait glisser, et le bouton
-    haut-parleur à droite coupe / remet le son ;
-  - dessous, la liste des sorties branchées ; la coche ✓ montre celle utilisée en ce moment.
-  Un clic (ou A à la manette) choisit une sortie et ferme la fenêtre ; un message confirme « Le son sort maintenant
-  par : … ».
-- **Dans le [menu sous le carrousel](./etages-du-hub.md)**, la ligne « Ce PC » montre aussi les sorties du son (5 au plus), avec
-  les barres du volume sur celle par où le son sort : A en choisit une autre, ou ouvre le réglage du volume.
-- **En jeu** : le [menu en jeu](./menu-en-jeu.md) a **« Volume »** (gauche / droite règlent le son sans rien ouvrir, X le
-  coupe ou le remet ; ouvert, il règle aussi la musique à part) et **« Sortie du son »**, avec le nom de la sortie
-  actuelle (X passe à la suivante ; ouvert, on choisit dans la liste). Dans les DA de test, c'est A qui coupe le son.
+Tout ce qui s'entend est au même endroit, déjà déplié : on tire, ou on clique.
 
-Les noms sont ceux de Windows (Paramètres → Son), par exemple « Casque (Razer Nari Ultimate - Game) ».
+- **« Tout le PC »** : une grande ligne à tirer, avec son chiffre. C'est le volume de Windows. À côté, « Couper le son », qui
+  devient « Remettre le son ».
+- **« La musique »** : son volume, à part de celui du PC (voir [Musique et vocal](./musique-et-vocal.md)), et **« Les
+  bandes-annonces »** : celui des vidéos des jeux.
+- **« Le son sort par »** : une tuile par sortie branchée. Une coche montre celle qui sert ; un clic (ou A) en choisit une autre,
+  tout de suite.
+- **« Les petits bruits de Gamer Room »** : allumés ou non, et leur volume (voir [plus bas](#les-sons-de-l-interface)).
+
+Pour tirer une ligne : gauche / droite à la manette ou aux flèches (on peut maintenir), ou la souris. Elle avance de 5 % en 5 %
+(de 1 à 10 pour les petits bruits). **X** (ou la touche `C`) coupe le son, et le remet, d'où qu'on soit dans la page.
+
+Les noms des sorties sont ceux de Windows, coupés en deux : « Casque », et dessous « Razer Nari Ultimate - Game ». Le petit
+dessin (casque, télé, enceinte) est deviné d'après ce nom : Windows ne dit pas ce que c'est.
+
+### À la volée, dans le menu sur le côté
+
+| | **Le volet** (toujours lui dans le hub) | **Un seul trait** |
+| --- | --- | --- |
+| Régler le volume, sans rien ouvrir | gauche / droite, ou la molette, sur « Son » | gauche / droite sur « Son » : le trait **est** le volume |
+| Couper le son, le remettre | X sur « Son » | X sur « Son » |
+| Changer de sortie | ouvrir « Son », puis « Le son sort par » | « Sortie du son » : X passe à la suivante, ou on choisit parmi les dessins |
+
+Dans « Le volet », « Son » s'ouvre sur les mêmes choses que la page du hub, en plus étroit. Dans les DA de test, le menu en jeu a
+« Volume » (gauche / droite ; **A** coupe ou remet le son) et « Sortie du son ».
+
+### Ailleurs dans le hub
+
+La ligne **« Ce PC »** du [menu sous le hub](./etages-du-hub.md) (à ajouter par « Personnaliser ») donne aussi le volume, et par
+où le son sort ; A dessus ouvre la page « Son ».
+
+### Dans les DA de test : la fenêtre « Son »
+
+Leurs tuiles « Sortie du son » ouvrent une petite fenêtre de verre :
+
+- en haut, la **jauge du volume** (la fenêtre s'ouvre dessus) : gauche / droite à la manette ou aux flèches, **A** coupe ou
+  remet le son ; à la souris, on la fait glisser, et le bouton haut-parleur, à droite, coupe ou remet le son ;
+- puis le curseur « Musique », et la liste des sorties branchées ; la coche ✓ montre celle qui sert.
+
+Un clic (ou A) choisit une sortie et ferme la fenêtre ; un message confirme : « Le son sort maintenant par : … ».
 
 ## Comment ça marche
 
@@ -67,41 +91,48 @@ Ces appels prennent quelques millisecondes : on les fait directement dans le pro
 
 Interface (`window.api.audioOutputs()`, `setAudioOutput(id)`, `audioVolume()`, `setAudioVolume(niveau)`,
 `setAudioMuted(oui/non)`) → [preload](../../src/preload/index.ts) → canaux `audio:…` ([ipc.ts](../../src/main/ipc.ts)) → [audioDevices.ts](../../src/main/audioDevices.ts).
-Le hub et la fenêtre du menu en jeu utilisent les mêmes fonctions.
 
-## Les sons de l'interface (le « retour » des menus)
+Dans la DA principale, la page du hub et le menu sur le côté passent tous les deux par `useSound`
+([useSound.ts](../../src/renderer/src/gamemenu/data/useSound.ts)). Il garde les dernières valeurs connues : l'écran s'affiche
+tout de suite avec les bons chiffres. Et il n'attend pas Windows : la jauge bouge d'abord, le son suit.
+
+## Les sons de l'interface
 
 Un hub de console, ça s'**entend** : de petits sons répondent à ce qu'on fait. Aucun fichier audio : chaque son est
 **fabriqué à la volée** avec la Web Audio API (notes courtes, souffle filtré, cloches), comme le clic du défilement.
 
 | Son | Quand | Fichier |
 | --- | --- | --- |
-| **Clic** | à chaque jaquette qu'on dépasse en faisant défiler | [sound.ts](../../src/renderer/src/sound.ts) (`playTick`) |
-| **Valider** (deux notes qui montent) | une fenêtre ou la fiche d'un jeu s'ouvre | [uiSounds.ts](../../src/renderer/src/uiSounds.ts) |
-| **Retour** (une note qui descend) | l'un d'eux se ferme | `uiSounds.ts` |
-| **Étage** (« fwip ») | on change de ligne dans le [menu sous le carrousel](./etages-du-hub.md) : il descend quand on descend, monte quand on remonte | `uiSounds.ts` (`playFloor`) |
-| **Refus** (« bonk » grave) | un jeu refuse de se lancer (message d'erreur) | `uiSounds.ts` |
+| **Clic** | à chaque jaquette qu'on dépasse en faisant défiler, et quand le choix bouge dans le bandeau ou la ligne « Ce jeu » | [sound.ts](../../src/renderer/src/sound.ts) (`playTick`) |
+| **Valider** (deux notes qui montent) | une [page](./pages-en-plein-ecran.md), une fenêtre ou la fiche d'un jeu s'ouvre | [uiSounds.ts](../../src/renderer/src/uiSounds.ts) |
+| **Retour** (une note qui descend) | l'une d'elles se ferme | `uiSounds.ts` |
+| **Étage** (« fwip ») | on change de ligne dans le [menu sous le hub](./etages-du-hub.md) : il descend quand on descend, monte quand on remonte. Aussi en allant au bandeau, à l'[avant-lancement](./avant-lancement.md), au Carnet ou au Magasin | `uiSounds.ts` (`playFloor`) |
+| **Refus** (« bonk » grave) | un jeu refuse de se lancer (message d'erreur) ; plus de page de ce côté | `uiSounds.ts` |
 | **Lancement** (3 cloches qui montent) | on lance un jeu | `uiSounds.ts` |
 | **Retour au hub** (3 cloches qui descendent) | le rideau se lève après une partie | `uiSounds.ts` |
-| **Notification** (une cloche) | prévue pour les messages d'amis et les appels ; pas encore branchée | `uiSounds.ts` |
+| **Notification** (une cloche) | prévue pour les messages d'amis ; pas encore branchée. Un appel a déjà sa sonnerie, à part ([chime.ts](../../src/renderer/src/party/chime.ts)) | `uiSounds.ts` |
 | **Sons du Carnet** (une note par demi-étoile, « pop » du J'aime…) | les gestes du [carnet](./carnet.md) | [carnetSounds.ts](../../src/renderer/src/carnet/carnetSounds.ts) (lit le volume par `uiSoundVolume`) |
 
-- Les deux réglages (case + volume de 1 à 10) sont dans **Paramètres → Général → Son**, sous ceux du clic. Le volume
-  est donné **une seule fois** à `setUiSoundVolume` (au démarrage et à l'enregistrement) : les endroits qui jouent un
-  son n'ont pas à le connaître. Case décochée = volume 0 = muet.
+- **Les réglages** sont dans la page « Son », et dans **Paramètres → Son** (ce sont les mêmes lignes) : **« Quand je me
+  déplace dans les menus »** pour tous ces sons, **« Quand les jeux défilent »** pour le clic, chacun avec son volume, de 1
+  à 10. On l'entend dès qu'on le change. Dans les DA de test : Paramètres → Général → « Son ».
+- Le volume est donné **une seule fois** à `setUiSoundVolume` (au démarrage, puis à chaque changement) : les endroits qui
+  jouent un son n'ont pas à le connaître. Éteint = volume 0 = muet.
 - Ces sons jouent seulement **dans le hub**. Pendant une partie, il est caché : le son du jeu n'est jamais gêné.
   Ils passent par la sortie du son de Windows, comme tout le reste.
-- Si une fenêtre s'ouvre pendant qu'une autre se ferme (la fiche d'un jeu qui ouvre Modifier), un seul son est
-  joué (« valider »), sinon on entendrait un double bruit.
+- Si une page ou une fenêtre s'ouvre pendant qu'une autre se ferme (la fiche d'un jeu qui ouvre ses réglages), un seul
+  son est joué (« valider »), sinon on entendrait un double bruit.
+- Les DA de test « Cinéma » et « Pop » ont [leurs propres sons](./da-cinema-et-pop.md) sur l'accueil.
 - Les briques (`bell`, `snap`, `masterGain`) viennent de [introSound.ts](../../src/renderer/src/intro/introSound.ts) (le son de
   l'écran de démarrage) : un seul endroit pour les « cloches », partagé.
 
 ## Pièges et choses à savoir
 
-- **A sur la jauge du hub** : pour la manette, A « clique » sur l'élément choisi ([focusNav.ts](../../src/renderer/src/input/focusNav.ts)).
-  Sur la jauge, ce faux clic coupe / remet le son. Un vrai clic de souris (`event.detail > 0`) sert seulement à
-  la faire glisser, sinon chaque glissement couperait le son.
-- Le volume est relu à chaque ouverture (il a pu changer avec les touches du clavier ou un autre programme).
+- **A sur la jauge de la fenêtre « Son »** (DA de test) : pour la manette, A « clique » sur l'élément choisi
+  ([focusNav.ts](../../src/renderer/src/input/focusNav.ts)). Sur la jauge, ce faux clic coupe / remet le son. Un vrai clic de
+  souris (`event.detail > 0`) sert seulement à la faire glisser, sinon chaque glissement couperait le son.
+- Le volume est relu à chaque ouverture (il a pu changer avec les touches du clavier ou un autre programme), et après un
+  changement de sortie : **chaque sortie a son volume à elle** dans Windows, celui du casque n'est pas celui de la télé.
 - **Seulement la sortie « principale »** (rôles *Console* et *Multimédia* de Windows), comme les Paramètres de
   Windows. La sortie **« communications »** (utilisée par Discord, Teams…) n'est pas touchée : un joueur qui a un
   casque « Chat » pour Discord et un « Game » pour le jeu garde son réglage.
@@ -114,4 +145,7 @@ Un hub de console, ça s'**entend** : de petits sons répondent à ce qu'on fait
 
 ## Pour aller plus loin
 
-- [Bouton Xbox / PS et menu en jeu](./bouton-xbox-ps-et-menu-en-jeu.md) · [Navigation](./navigation.md)
+- [Les pages en plein écran](./pages-en-plein-ecran.md) · [Le menu en jeu, et le volet du hub](./menu-en-jeu.md) ·
+  [Musique et vocal](./musique-et-vocal.md) · [Navigation](./navigation.md)
+- Pourquoi une page, et plus une case qui se déroule en haut du hub :
+  [décision 0075](../decisions/0075-un-volet-et-des-pages.md).

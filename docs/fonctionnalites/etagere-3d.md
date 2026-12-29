@@ -1,8 +1,5 @@
 # L'étagère 3D
 
-> **Branche `accueil-en-sections` :** cet écran est remplacé par [l'accueil](./accueil.md) (jaquettes plates,
-> sections, page « Tous les jeux »). Cette page décrit l'ancienne version.
-
 **Mots-clés :** carrousel, boîtes, cartes, jaquettes, shelf, WebGL, three.js, 3D, reflet, lueur, lueur jaune, lueur coupée, jaquette
 choisie, ombre, trait clair, voile, badges, nouveau, animation, jeu qui s'installe, carte grise, couleurs qui montent,
 pourcentage sur la jaquette, performances, ça rame, FPS, F3, carte graphique, son du défilement, clic
@@ -26,13 +23,14 @@ pourcentage sur la jaquette, performances, ça rame, FPS, F3, carte graphique, s
 
 L'étagère est une petite **scène 3D dessinée par la carte graphique** (WebGL, avec la bibliothèque three.js) :
 le jeu choisi au centre, de face et agrandi, les autres tournés de chaque côté, flottant devant le fond
-du hub (la lampe à lave, ou une image du jeu). Seule la jaquette choisie est éclairée.
+du hub (la lampe à lave, ou une image du jeu). Seule la jaquette choisie est éclairée. C'est le carrousel de la DA principale ;
+les trois DA de test ont des jaquettes plates ([L'accueil](./accueil.md)).
 
 ## Ce que voit le joueur
 
 - Chaque jeu est une **carte** : sa jaquette, aux coins arrondis, avec un contour neutre à peine visible. Pas de
   boîtier, pas de tranche, et plus de bord en verre depuis le 22/12/2026.
-- La carte du centre **flotte au rythme de la lave** (plus lentement en « Ralenti »), les autres ondulent à peine ;
+- La carte du centre **flotte au rythme de la lave** (plus lentement si le fond bouge « Lentement »), les autres ondulent à peine ;
   un éclat de lumière la balaie. En 3D, elle pivote un peu pour suivre la souris ; **à plat**, elle ne bouge pas (demande
   d'Isaac).
 - **Seule la carte choisie est éclairée** : une **lueur** courte aux couleurs de sa jaquette, la même des quatre côtés,
@@ -117,14 +115,15 @@ La carte grise reste dessous. [downloadFill.ts](../../src/renderer/src/shelf3d/d
 ### L'étagère suit l'horloge du fond
 
 Le fond animé et l'étagère sont deux dessins séparés, posés l'un sur l'autre. Le fond écrit son **horloge** dans un petit
-objet partagé, `lavaLink.ts`, et la carte du centre monte et descend à ce rythme : lave « Ralentie » = flottement
-ralenti ; lave « Fixe » (ou en pause sous une image) = la carte garde son propre tempo, elle ne s'arrête pas.
+objet partagé, `lavaLink.ts`, et la carte du centre monte et descend à ce rythme. Réglage « Il bouge » (Paramètres → Allure,
+sous « Fond animé ») : sur « Lentement », elle flotte au ralenti ; sur « Pas du tout » (ou fond en pause sous une image), elle
+garde son propre tempo, elle ne s'arrête pas.
 
 Jusqu'au 22/12/2026, ils échangeaient aussi de la lumière ([décision 0026](../decisions/0026-etagere-et-lave-liees.md)).
 
 ### Ce que l'étagère fait pour les autres écrans
 
-- **Menu sous le carrousel** ([Le menu sous le carrousel](./etages-du-hub.md)) : quand on y descend, le cadre de l'étagère
+- **Menu sous le hub** ([Le menu sous le hub et le bandeau](./etages-du-hub.md)) : quand on y descend, le cadre de l'étagère
   rapetisse et va en haut à gauche, en CSS ([pile.ts](../../src/renderer/src/shelf3d/pile.ts) calcule de combien). `setDimmed`
   prévient l'étagère : elle range ses cartes en une petite pile derrière celle du jeu choisi (`fold`, une « vague » : chaque
   carte part de là où elle en est, une après l'autre en partant de la carte choisie, d'un seul mouvement qui ralentit). La
@@ -160,7 +159,7 @@ Jusqu'au 22/12/2026, ils échangeaient aussi de la lumière ([décision 0026](..
 - **Pas de lave devant les cartes** : des gouttes floues qui montaient devant les cartes de côté ont été essayées,
   puis retirées à la demande d'Isaac (voir [décision 0026](../decisions/0026-etagere-et-lave-liees.md)).
 - **Plus de grain par-dessus l'écran** : un grain très léger et des coins assombris recouvraient la lave et les
-  cartes, en option (case « Grain » dans Paramètres → Apparence). Retirés le 21/12/2026 à la demande d'Isaac
+  cartes, en option. Retirés le 21/12/2026 à la demande d'Isaac
   (voir [décision 0026](../decisions/0026-etagere-et-lave-liees.md)).
 - **Changer de [langue](./langues.md) redessine les boîtes petit à petit** (`redrawSoon`, `REDRAW_BUDGET_MS`) : « NON
   INSTALLÉ » et « NOUVEAU » sont peints sur la jaquette. Plus de 200 boîtes refaites d'un coup figeaient l'écran une
@@ -169,7 +168,9 @@ Jusqu'au 22/12/2026, ils échangeaient aussi de la lumière ([décision 0026](..
   l'écran de chargement, qui n'a pas de lueur. Sinon, on verrait un saut au passage de l'une à l'autre.
 - **Au milieu en grand, la taille de la carte choisie est écrite à deux endroits** : `FOCUS_SCALE` (`ShelfScene.ts`) et
   `--focus-scale` (`styles.css`). Ils doivent rester égaux, sinon la carte touche les onglets ou les infos du jeu. (Aux autres
-  places, elle ne l'est qu'à un seul : [la taille des jaquettes](./carrousel-et-fond.md#la-taille-des-jaquettes).)
+  places, elle ne l'est qu'à un seul : [la taille des jaquettes](./carrousel-et-fond.md#la-taille-des-jaquettes). Et sur un
+  écran bas, la carte rétrécit un peu plus vite que l'écran :
+  [sur un petit écran](./carrousel-et-fond.md#au-milieu-en-grand-sur-un-petit-ecran).)
 
 ::: danger Ne jamais revenir aux boîtes en 3D CSS
 Au début, chaque boîte était faite de `<div>` en 3D CSS (`preserve-3d`, `box-reflect`…). Le processeur devait

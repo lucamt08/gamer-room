@@ -50,7 +50,7 @@ la jaquette de la fiche, [décision 0034](./0034-la-boite-devient-la-jaquette.md
 - ⚠️ Un appui de plus pour lancer un jeu à la manette et au clavier. La souris, elle, lance toujours d'un clic
   sur « Jouer » (sous le jeu), et A dans la grande fiche lance aussi directement.
 - ⚠️ Hub ouvert pendant une partie (bouton Xbox / PS) : A reprend le jeu sans avant-lancement, comme avant.
-- ⚠️ Seulement dans l'accueil principal : les DA de test (`AppConsole.tsx`) lancent toujours au premier A.
+- ⚠️ Seulement dans l'accueil principal : les DA de test (`AppConsole.tsx`) ne l'ont pas (A y ouvre la carte du jeu, avec « Jouer »).
 
 ## Liens
 

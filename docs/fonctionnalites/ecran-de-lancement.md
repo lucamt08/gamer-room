@@ -25,7 +25,7 @@
    apparaît dessous, les cartes montent en cascade.
 
 - Une touche, un clic ou un bouton de manette **passe** l'animation (sans rien faire d'autre dans le hub).
-- Le volume est celui du clic des jaquettes (Paramètres → Son). Son coupé = intro muette.
+- Le volume est celui du petit clic des jaquettes (Paramètres → Son → « Quand les jeux défilent »). Éteint = intro muette.
 - Animations réduites (réglage de Windows) : le titre directement, sans mouvement ni son.
 - Si l'appli n'est pas prête à la fin de l'animation, un petit trait patiente sous le titre.
 - Seulement à l'ouverture de la fenêtre du hub (pas dans le rideau, ni le menu en jeu).

@@ -26,7 +26,7 @@ c'est prêt, revoir l'accueil, firstRunDone, firstRunStep, profil neuf, premier-
 [epicSources.ts](../../src/main/pcGames/epicSources.ts) ·
 [battleNetGames.ts](../../src/main/pcGames/battleNetGames.ts) ·
 [settings.ts](../../src/main/settings.ts) ·
-[GeneralSettings.tsx](../../src/renderer/src/components/GeneralSettings.tsx) ·
+[groups.tsx](../../src/renderer/src/panels/settings/groups.tsx) (« Revoir l'accueil ») ·
 [App.tsx](../../src/renderer/src/App.tsx) ·
 [premier-demarrage.cmd](../../scripts/premier-demarrage.cmd)
 
@@ -51,7 +51,7 @@ légendes en bas disent quoi appuyer : Choisir, Valider, Retour (B ou Échap rec
 | **Amis** | Son code à 6 chiffres à donner, et le champ pour écrire celui d'un ami (les mêmes codes que [Partie vocale](./amis-et-partie-vocale.md)) |
 | **C'est prêt** | Le résumé (jeux, compte, style, amis), le temps de jeu compté hors de Gamer Room, puis « Entrer dans Gamer Room » |
 
-Pour le revoir : **Paramètres › Général › « Revoir l'accueil de Gamer Room »**.
+Pour le revoir : **Paramètres → Appli → « Revoir l'accueil »**.
 
 ## Comment ça marche
 
@@ -77,9 +77,9 @@ Pour le revoir : **Paramètres › Général › « Revoir l'accueil de Gamer Ro
 
 ### L'étape Style ([StyleStep.tsx](../../src/renderer/src/firstRun/StyleStep.tsx))
 
-- Les couleurs sont **la même page que dans les Paramètres** ([ColorChoice.tsx](../../src/renderer/src/components/ColorChoice.tsx),
-  voir [Apparence](./apparence.md#les-couleurs)) : ce qu'on apprend ici sert là-bas. Le choix du départ est « Normal » et
-  « Couleurs du jeu ».
+- Les couleurs ([ColorChoice.tsx](../../src/renderer/src/components/ColorChoice.tsx)) sont **les mêmes choix que dans
+  Paramètres → Allure** (voir [Apparence](./apparence.md#les-couleurs)) : ce qu'on apprend ici sert là-bas. Le choix du départ
+  est « Normal » et « Couleurs du jeu ».
 - **« Couleurs du jeu » se voit sans jeu choisi** : le hub est caché, il n'y a donc pas de jeu dont prendre les couleurs. Le
   vrai fond prend alors celles de la jaquette qui passe dans la pastille
   ([demoColors.ts](../../src/renderer/src/lava/demoColors.ts)). Avec un fond fixe, il ne bouge pas.
@@ -94,7 +94,7 @@ Pour le revoir : **Paramètres › Général › « Revoir l'accueil de Gamer Ro
 - **Les launchers** ([launchersOnPc.ts](../../src/main/pcGames/launchersOnPc.ts)) : trouvés comme partout ailleurs, en
   lisant le registre et les fichiers de chaque launcher (jamais un chemin en dur), et ouverts dans le panneau.
 - **Les jeux** ([foundGames.ts](../../src/renderer/src/firstRun/foundGames.ts)) : les mêmes recherches que
-  « + Jeux de ce PC » ([Détection des jeux du PC](./detection-des-jeux-du-pc.md)), faites une seule fois pour les
+  « Ajouter un jeu » ([Détection des jeux du PC](./detection-des-jeux-du-pc.md)), faites une seule fois pour les
   deux étapes, et refaites quand on ouvre un magasin (on vient peut-être de s'y connecter).
 
 ### Le tester comme un nouveau joueur

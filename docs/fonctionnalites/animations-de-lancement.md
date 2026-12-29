@@ -12,9 +12,12 @@ qui passe d'abord, ordre de passage, croisement, passer derrière la jaquette
 [filmCurtain.ts](../../src/main/film/filmCurtain.ts) ·
 [askFilm.ts](../../src/main/film/askFilm.ts) ·
 [filmKit.ts](../../src/main/film/filmKit.ts) ·
-[LaunchAnimationSettings.tsx](../../src/renderer/src/components/LaunchAnimationSettings.tsx) ·
+[groups.tsx](../../src/renderer/src/panels/settings/groups.tsx) ·
+[OneSetting.tsx](../../src/renderer/src/panels/settings/OneSetting.tsx) (le réglage, dans la page Paramètres) ·
 [launchAnimationSettings.css](../../src/renderer/src/components/launchAnimationSettings.css) ·
-[launchPreviewArt.ts](../../src/renderer/src/components/launchPreviewArt.ts) ·
+[launchPreviewArt.ts](../../src/renderer/src/components/launchPreviewArt.ts) (ses petits films, et leurs images) ·
+[LaunchAnimationSettings.tsx](../../src/renderer/src/components/LaunchAnimationSettings.tsx) (la même chose dans la fenêtre
+Paramètres des DA de test, quand « Gamer Room (original) » y est choisi) ·
 [engine.ts](../../src/renderer/src/film/engine.ts) ·
 [clock.ts](../../src/renderer/src/film/clock.ts) ·
 [waits.ts](../../src/renderer/src/film/waits.ts) ·
@@ -58,7 +61,7 @@ qui passe d'abord, ordre de passage, croisement, passer derrière la jaquette
 ## En une phrase
 
 Dans la DA principale, le joueur choisit **comment un jeu se lance** : Le trait, Lever de rideau, Le titre, ou
-L'originale (Paramètres → Apparence → « Animation de lancement »). Son choix vaut pour **tout le voyage** entre le hub
+L'originale (Paramètres → Allure → « Quand un jeu se lance »). Son choix vaut pour **tout le voyage** entre le hub
 et le jeu : lancer, revenir au hub, reprendre, quitter.
 
 ## Ce que voit le joueur
@@ -72,8 +75,8 @@ et le jeu : lancer, revenir au hub, reprendre, quitter.
 | **Le titre** | Comme au cinéma : tout s'éteint, le **nom du jeu** s'avance seul dans le noir. Ses lettres deviennent des fenêtres, et on entre dans le jeu à travers l'une d'elles |
 | **L'originale** (au départ) | Celle qui existait avant : la jaquette s'envole, un écran de chargement, puis des fondus. Elle est expliquée dans [Le rideau](./rideau.md) |
 
-Dans les Paramètres, chaque choix a un petit **aperçu** qui rejoue l'animation en boucle, avec les images du jeu choisi
-dans le carrousel. Le changement vaut dès le lancement suivant : rien à redémarrer.
+Dans les Paramètres, chaque choix est un petit **film** de l'animation, avec les images du jeu choisi dans le carrousel : celui
+qui est choisi et celui qu'on vise rejouent en boucle. Le changement vaut dès le lancement suivant : rien à redémarrer.
 
 ### Tout le voyage
 
@@ -259,8 +262,9 @@ graphique met jusqu'à 80 ms à fabriquer son programme, et l'image sautait en p
 1. Son nom dans [launchAnimations.ts](../../src/shared/launchAnimations.ts) (`LAUNCH_ANIMATIONS`).
 2. Un fichier dans `film/styles/`, avec ses dix scènes, déclaré dans `styles/index.ts` ; ses images fixes dans
    `rest.ts` et `places.ts` ; les photos de la boîte dont le rideau a besoin dans `kit.ts` (`SHOTS`).
-3. Son choix et son aperçu dans
-   [LaunchAnimationSettings.tsx](../../src/renderer/src/components/LaunchAnimationSettings.tsx), puis ses deux textes dans
+3. Son choix dans le réglage `launch` de [groups.tsx](../../src/renderer/src/panels/settings/groups.tsx) (et dans
+   [LaunchAnimationSettings.tsx](../../src/renderer/src/components/LaunchAnimationSettings.tsx)), son petit film dans
+   [launchAnimationSettings.css](../../src/renderer/src/components/launchAnimationSettings.css), puis ses textes dans
    les 11 langues ([Les langues](./langues.md)).
 
 TypeScript signale ce qui manque. Pour en retirer une, le même chemin à l'envers : un réglage inconnu redevient tout seul

@@ -1,8 +1,5 @@
 # Mur de jaquettes (vue d'ensemble)
 
-> **Branche `accueil-en-sections` :** cet écran est remplacé par [l'accueil](./accueil.md) (jaquettes plates,
-> sections, page « Tous les jeux »). Cette page décrit l'ancienne version.
-
 **Mots-clés :** vue d'ensemble, grille, grid, dézoomer, zoomer, toutes les jaquettes, lettres A à Z, alphabet,
 colonne des lettres, aller à une lettre, LT, RT, touche Z, Ctrl + molette, stick droit
 
@@ -19,12 +16,13 @@ colonne des lettres, aller à une lettre, LT, RT, touche Z, Ctrl + molette, stic
 
 Le mur de jaquettes **dézoome** l'étagère : les mêmes boîtes quittent le carrousel et se rangent en **grille**, de
 face et plus petites, pour voir beaucoup de jeux d'un coup. Une colonne de lettres à droite permet de sauter de A à Z.
+(Dans la DA principale. Les trois DA de test ont leur propre page « Tous les jeux » : [L'accueil](./accueil.md).)
 
 ## Ce que voit le joueur
 
 | Pour… | Clavier / souris | Manette |
 | --- | --- | --- |
-| Ouvrir le mur | `Z`, `Ctrl` + molette vers soi, ou le bouton « ▦ Vue d'ensemble » | — (voir dessous) |
+| Ouvrir le mur | `Z`, ou `Ctrl` + molette vers soi | — (voir dessous) |
 | Revenir au carrousel | `Z`, `Ctrl` + molette, `Entrée`, `Échap`, ou un clic sur une boîte | A, B |
 | Se déplacer dans la grille | Flèches | Croix / stick gauche |
 | Aller à une lettre | Taper la lettre (un chiffre = `#`), ou cliquer dans la colonne | Stick droit haut / bas |
@@ -72,12 +70,13 @@ nouvelle DA, voir [L'étagère 3D](./etagere-3d.md)).
 
 ## Pièges et choses à savoir
 
-- Au clavier, dans le mur, **toutes les lettres** (sauf `Z`) servent à aller à une lettre : `E`, `C`, `P`, `A`, `I`…
-  ne font plus Modifier, Jaquette, Paramètres, Ajouter, Détails tant que le mur est ouvert (dans une bibliothèque sans
-  colonne des lettres, elles ne font rien). Hors du mur, une lettre sans rôle garde son effet normal.
+- Au clavier, dans le mur, **toutes les lettres** (sauf `Z`) servent à aller à une lettre : `E`, `C`, `P`, `A`, `I`, `M`…
+  n'ouvrent plus les réglages du jeu, sa jaquette, les Paramètres, l'ajout d'un jeu, sa fiche, le volet tant que le mur est
+  ouvert (dans une bibliothèque sans colonne des lettres, elles ne font rien). Hors du mur, une lettre sans rôle garde son effet
+  normal.
 - Le nombre de colonnes dépend de la taille de l'écran : haut / bas dans la grille sautent d'une rangée entière
-  (`gridColumns`). « Haut » sur la première rangée allume le bandeau du haut (Rechercher, Amis, Son…), au clavier
-  comme à la manette (voir [Le menu sous le carrousel et le bandeau](./etages-du-hub.md) ; [Navigation](./navigation.md)).
+  (`gridColumns`). « Haut » sur la première rangée allume le bandeau du haut (Rechercher, Musique, Amis…), au clavier
+  comme à la manette (voir [Le menu sous le hub et le bandeau](./etages-du-hub.md) ; [Navigation](./navigation.md)).
 - **Le carrousel caché ne doit pas « défiler » pendant le mur.** Bug vu sur un écran large (13 colonnes) : en
   tournant vite la molette dans le mur, les boîtes se tassaient en UNE colonne, puis tout disparaissait (sélection
   sur le dernier jeu, plus aucune boîte). Pourquoi : chaque cran saute une rangée (13 jeux), et `setSelected` prenait

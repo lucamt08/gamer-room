@@ -1,11 +1,13 @@
 # Mises à jour et publication d'une version
 
 **Mots-clés :** nouvelle version, release, publier, tag, v0.2.0, GitHub Action, installateur, setup.exe, NSIS,
-electron-builder, electron-updater, latest.yml, bandeau de mise à jour, SmartScreen, numéro de version
+electron-builder, electron-updater, latest.yml, bandeau de mise à jour, Paramètres, Appli, Redémarrer et installer,
+SmartScreen, numéro de version
 
 **Fichiers :**
 [updater.ts](../../src/main/updater.ts) ·
-[UpdateBanner.tsx](../../src/renderer/src/components/UpdateBanner.tsx) ·
+[UpdateBanner.tsx](../../src/renderer/src/components/UpdateBanner.tsx) (le bandeau) ·
+[live.tsx](../../src/renderer/src/panels/settings/live.tsx) (la ligne des Paramètres) ·
 [release.yml](../../.github/workflows/release.yml) ·
 [electron-builder.yml](../../electron-builder.yml) ·
 [package.json](../../package.json)
@@ -19,7 +21,9 @@ On pousse un **tag** de version sur GitHub ; une GitHub Action fabrique l'instal
 
 - Au démarrage, si une version plus récente existe : un bandeau **« Nouvelle version X disponible ! »** avec
   « Télécharger et installer » ou « Plus tard ».
-- Au clic : téléchargement, puis Gamer Room redémarre sur la nouvelle version.
+- Au clic : téléchargement, puis « Redémarrer et installer » : Gamer Room se ferme et revient avec la nouvelle version.
+- La même chose se fait dans [Paramètres](./parametres.md) → Appli → **« Mises à jour »**. La ligne dit la version qu'on a ;
+  un clic regarde s'il y en a une autre. Oui ? La même ligne la télécharge, puis l'installe. Non ? « X, à jour ».
 - En développement (`npm run dev`), il n'y a jamais de mise à jour.
 
 ## Comment publier une version (pas à pas)
@@ -49,7 +53,8 @@ flowchart LR
   installateur « NSIS » avec des étapes (choix du dossier), installation pour l'utilisateur seul (sans droits admin).
   Le nom du fichier n'a pas d'espace : GitHub les remplace par des points, ce qui casserait la mise à jour.
 - **La mise à jour** est faite par **electron-updater** ([updater.ts](../../src/main/updater.ts)) : il lit le fichier
-  `latest.yml` de la dernière Release. Il ne télécharge rien sans l'accord du joueur.
+  `latest.yml` de la dernière Release. Il ne télécharge rien sans l'accord du joueur. Où il en est (`UpdateStatus`) part au hub
+  **et** au menu sur le côté : les Paramètres s'ouvrent dans les deux.
 - **koffi** contient du code natif (`.node`) : il reste **hors** de l'archive de l'appli (`asarUnpack`).
 
 ## Pièges et choses à savoir
@@ -60,8 +65,8 @@ quand la Release n'existait pas encore. La publication est faite par `gh release
 :::
 
 - L'appli **n'est pas signée** : Windows affiche un avertissement SmartScreen à l'installation.
-- Une erreur de vérification au démarrage (pas d'Internet…) n'est jamais affichée : seulement si le joueur a cliqué
-  lui-même sur « Vérifier les mises à jour ».
+- Une erreur de vérification au démarrage (pas d'Internet…) n'est jamais affichée : seulement si le joueur a demandé
+  lui-même, dans les Paramètres.
 
 ## Pour aller plus loin
 

@@ -23,15 +23,17 @@ avec LB / RB ; chacun montre une rangée de tuiles. Voir [L'accueil](./fonctionn
 *Code : [sections.ts](../src/renderer/src/home/sections.ts)*
 
 ### DA (direction artistique) et style du hub
-L'« habillage » du hub : ce qu'on voit, comment ça bouge et quels sons ça fait. Gamer Room en a plusieurs, au choix
-dans Paramètres → Apparence → Style du hub : l'originale (étagère 3D), la « Nouvelle DA », « Cinéma » et « Pop ».
+L'« habillage » du hub : ce qu'on voit, comment ça bouge et quels sons ça fait. Gamer Room en a plusieurs : l'originale
+(étagère 3D), la **DA principale**, et trois **DA de test**, la « Nouvelle DA », « Cinéma » et « Pop », au choix dans
+Paramètres → Allure → « Les trois autres styles » (pour en revenir : Paramètres → Apparence → « Style du hub »).
 Voir [Les DA « Cinéma » et « Pop »](./fonctionnalites/da-cinema-et-pop.md). *Code :
 [main.tsx](../src/renderer/src/main.tsx)*
 
 ### Allure (« look ») et fond de la DA
 La DA choisie ET son fond (chaque DA de test en propose plusieurs : dégradé, affiche floue, blanc…). Elle est posée
 en deux classes sur la page (`da-pop`, `bg-light`…) et notée pour le rideau, qui prend la même. Voir
-[Les DA « Cinéma » et « Pop »](./fonctionnalites/da-cinema-et-pop.md#le-fond-de-chaque-da). *Code :
+[Les DA « Cinéma » et « Pop »](./fonctionnalites/da-cinema-et-pop.md#le-fond-de-chaque-da). (« Allure » est aussi le nom de
+la première rubrique des [Paramètres](./fonctionnalites/parametres.md), où tout ça se choisit.) *Code :
 [look.ts](../src/renderer/src/theme/look.ts)*
 
 ### Barre d'icônes (DA « Pop »)
@@ -99,7 +101,7 @@ jaquette du jeu choisi. *Code : [coverPalette.ts](../src/renderer/src/lava/cover
 
 ### Enregistrement automatique
 Dans les Paramètres, il n'y a pas de bouton « Enregistrer » : chaque changement est envoyé tout seul, juste après
-(un champ de texte : quand on arrête d'écrire). Voir [Paramètres](./fonctionnalites/parametres.md#enregistre-tout-seul).
+(un champ de texte : quand on a fini d'écrire). Voir [Paramètres](./fonctionnalites/parametres.md#enregistre-tout-seul).
 
 ### Mur de jaquettes (vue d'ensemble)
 L'étagère « dézoomée » : toutes les boîtes rangées en grille, avec une colonne de lettres A → Z.
@@ -109,11 +111,11 @@ Voir [Mur de jaquettes](./fonctionnalites/mur-de-jaquettes.md).
 Un clavier dessiné à l'écran, qu'on utilise à la manette pour écrire (recherche, nom d'un jeu…). Voir
 [Recherche et clavier virtuel](./fonctionnalites/recherche-et-clavier-virtuel.md).
 
-### Étages du hub (menu sous le carrousel)
-Les **lignes** sous le carrousel (le jeu choisi, Nouveautés, Amis, Musique, Bibliothèques, Ce PC) : un coup de stick vers
-le bas range le carrousel en une petite pile de jaquettes et les montre. Elles tournent comme posées sur un tambour. Elles
-remplacent l'ancien **menu rapide** (une liste qui s'ouvrait sur la gauche avec le bouton Menu ☰). Voir
-[Le menu sous le carrousel et le bandeau](./fonctionnalites/etages-du-hub.md).
+### Menu sous le hub (les étages)
+Les **lignes** sous le carrousel : Ce jeu, Musique et Amis au départ, et celles qu'on ajoute avec « Personnaliser ». Un coup
+de stick vers le bas range le carrousel en une petite pile de jaquettes et les montre. Elles tournent comme posées sur un
+tambour. Dans le code, ce sont encore des **étages** (`floors`), leur premier nom. Voir
+[Le menu sous le hub et le bandeau](./fonctionnalites/etages-du-hub.md).
 *Code : [floors/](../src/renderer/src/floors/HubFloors.tsx)*
 
 ### Pages du hub
@@ -122,18 +124,24 @@ Magasin à droite. Les gâchettes (LT / RT) font glisser de l'un à l'autre. Voi
 [Les pages du hub](./fonctionnalites/pages-du-hub.md).
 *Code : [pages/](../src/renderer/src/pages/hubPages.ts)*
 
+### Page (en plein écran)
+Ce qu'ouvrent les mots en haut du hub : Musique, Amis, Son, Paramètres. La page prend tout l'écran, sous la barre du haut, à la
+place du carrousel ; `Échap`, B, ou un deuxième clic sur son mot la referment. La même page existe en plus étroit dans le
+[volet](#volet-menu-sur-le-cote). À ne pas confondre avec les pages du hub, juste au-dessus. Voir
+[Les pages en plein écran](./fonctionnalites/pages-en-plein-ecran.md). *Code :
+[fullpage/](../src/renderer/src/fullpage/FullPage.tsx), [panels/](../src/renderer/src/panels/openPage.ts)*
+
 ### Bandeau du hub
-La rangée de cases en haut à droite du hub : Rechercher, Amis, Son, Paramètres, Plein écran (et Téléchargements, pendant
-que des jeux s'installent). Stick vers le haut depuis le carrousel : il s'allume, et le tiroir de la case choisie se
-déroule dessous. Avec les étages en bas, il fait du hub une **croix** autour du carrousel. Voir
-[Le menu sous le carrousel et le bandeau](./fonctionnalites/etages-du-hub.md).
+Les mots en haut à droite du hub : Rechercher, Musique, Amis, Son, Paramètres (et le pourcentage des téléchargements, pendant
+que des jeux s'installent). Chacun ouvre sa [page](#page-en-plein-ecran) ou sa fenêtre. Stick vers le haut depuis le
+carrousel : on y monte. Avec le menu sous le hub, il fait du hub une **croix** autour du carrousel. Voir
+[Le menu sous le hub et le bandeau](./fonctionnalites/etages-du-hub.md).
 *Code : [HubBand.tsx](../src/renderer/src/floors/HubBand.tsx)*
 
 ### Tiroir
-Ce qu'il y a dans un élément du menu sous le carrousel (les succès, les jeux gratuits, les applis…) ou dans une case du
-bandeau (Son, Amis…). Son contenu se montre dessous dès qu'on s'arrête dessus ; A y entre. Sert à garder des rangées
-courtes, sans longue file d'icônes. Voir
-[Le menu sous le carrousel et le bandeau](./fonctionnalites/etages-du-hub.md#les-tiroirs).
+Les cartes rangées sous un élément de la ligne « Ce jeu », dans le menu sous le hub : les succès sous « Succès », les copies sous
+« Sauvegardes »… Elles se montrent dessous dès qu'on s'arrête sur lui ; A y entre. Sert à garder une ligne courte, sans longue
+file d'icônes. Voir [Le menu sous le hub](./fonctionnalites/etages-du-hub.md#les-tiroirs).
 
 ### Avant-lancement
 Ce qui s'affiche quand on appuie sur A (ou `Entrée`) sur un jeu de l'étagère : la boîte du jeu se décale, ses infos
@@ -251,12 +259,13 @@ pendant que l'une devient l'autre. Voir [Panneau de détails](./fonctionnalites/
 ### Courbe « ressort »
 La façon dont une animation avance dans le temps. Un « ressort » part vite, dépasse un tout petit peu sa cible, puis
 revient s'y poser, comme un objet au bout d'un ressort : le mouvement paraît vivant. En CSS, la fonction `linear()`
-reprend les points d'un vrai ressort calculé à l'avance. Dans le menu sous le carrousel, le ressort est calculé **image par
+reprend les points d'un vrai ressort calculé à l'avance. Dans le menu sous le hub, le ressort est calculé **image par
 image** : il garde son élan quand on change d'avis en route. Voir
-[Le menu sous le carrousel](./fonctionnalites/etages-du-hub.md#le-tambour-et-les-ressorts).
+[Le menu sous le hub](./fonctionnalites/etages-du-hub.md#le-tambour-et-les-ressorts).
 Dans le [menu en jeu](./fonctionnalites/menu-en-jeu.md), le ressort est calculé à chaque image : on peut changer d'avis en
 plein mouvement, il repart de là où il est, sans à-coup.
-*Code : [floors.css](../src/renderer/src/floors/floors.css), [motion.ts](../src/renderer/src/floors/motion.ts) · [motion.ts](../src/renderer/src/gamemenu/motion.ts)*
+*Code : [floors.css](../src/renderer/src/floors/floors.css), [motion.ts](../src/renderer/src/floors/motion.ts) ·
+[motion.ts](../src/renderer/src/gamemenu/motion.ts)*
 
 ### Gyroscope
 Un capteur dans la manette (DualSense, DualShock 4, manettes Switch) qui mesure à quelle **vitesse** elle tourne,
@@ -363,6 +372,12 @@ appelé une fenêtre pendant un lancement. *Code : `listenForFlashes` dans [summ
 Une image de la fenêtre d'un autre programme, prise par Windows même quand elle est cachée. Le panneau l'affiche
 pendant qu'il s'ouvre et se ferme, pour que la vraie fenêtre arrive et parte sans trou.
 *Code : `captureWindow` dans [windowManager.ts](../src/main/windowManager.ts)*
+
+### Volet (menu sur le côté)
+Le menu qui glisse sur la gauche de l'écran, pour ce qui se fait **à la volée** : la musique, les amis, le son, un réglage. Dans le
+hub, il s'ouvre avec ☰, la touche `M` ou un appui long sur le bouton Xbox / PS ; en jeu, avec l'appui long : c'est alors un des
+deux menus en jeu, juste en dessous. Voir [Le menu en jeu, et le volet du hub](./fonctionnalites/menu-en-jeu.md).
+*Code : [Volet.tsx](../src/renderer/src/gamemenu/volet/Volet.tsx)*
 
 ### Menu en jeu (Le volet, Un seul trait)
 Le menu qui s'ouvre sur le côté, par-dessus le jeu, avec un appui long sur le bouton Xbox / PS. Dans la DA principale,
@@ -489,7 +504,7 @@ L'ordinateur vérifie qu'on ne se trompe pas avant même de lancer l'appli (`npm
 
 ### React
 La bibliothèque qui construit l'interface en petits morceaux réutilisables, les **composants**
-(ex. `PcImport.tsx` = la fenêtre « Jeux de ce PC »).
+(ex. `PcImport.tsx` = la fenêtre « Ajouter un jeu »).
 
 ### Composant
 Un morceau d'interface React, dans un fichier `.tsx` (ex. un bouton, un menu, une fenêtre).
@@ -521,7 +536,7 @@ devient un disque doux. Le fond animé « Lucioles » en est fait. Voir
 
 ### Palette
 L'ensemble des couleurs de Gamer Room du moment (boutons, fond animé, teinte du verre). Elle vient de deux choix faits dans
-Paramètres → Apparence → « Couleurs » : celle des boutons et celle du fond. *Code : [palettes.ts](../src/shared/palettes.ts)*
+Paramètres → Allure : « Couleur des boutons » et « Couleur du fond ». *Code : [palettes.ts](../src/shared/palettes.ts)*
 
 ### Rôle (d'une couleur)
 Ce à quoi sert un élément coloré : se repérer, jouer, montrer un prix, une note, un ami… Avec les boutons « Normal », chaque

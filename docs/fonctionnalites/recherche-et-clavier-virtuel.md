@@ -1,8 +1,9 @@
 # Recherche et clavier virtuel (tout le hub à la manette)
 
 **Mots-clés :** rechercher, recherche, chercher un jeu, faute de frappe, orthographe, abréviation, clavier virtuel,
-clavier à l'écran, QWERTY, majuscule, manette dans les menus, barre du haut, navigation spatiale, Ctrl+F, L3,
-Damerau-Levenshtein, gyroscope, viser en bougeant la manette, pointeur, DualSense, DualShock 4, dérive, biais
+clavier à l'écran, QWERTY, majuscule, manette dans les menus, barre du haut, navigation spatiale, Ctrl+F, L3, « Il manque un
+jeu ? », Damerau-Levenshtein, gyroscope, « Écrire en inclinant la manette », viser en bougeant la manette, pointeur, DualSense,
+DualShock 4, dérive, biais
 
 **Fichiers :**
 [TopBar.tsx](../../src/renderer/src/components/TopBar.tsx) ·
@@ -18,25 +19,27 @@ Damerau-Levenshtein, gyroscope, viser en bougeant la manette, pointeur, DualSens
 
 ## En une phrase
 
-Tout le hub s'utilise à la manette : le bandeau du haut (« haut » depuis l'étagère), toutes les fenêtres
-(Paramètres, Jeux de ce PC, Gérer…), et les champs de texte grâce à un **clavier virtuel** ; et une fenêtre
+Tout le hub s'utilise à la manette : le bandeau du haut (« haut » depuis l'étagère), toutes les pages et les fenêtres
+(Paramètres, Ajouter un jeu, Retirer des jeux…), et les champs de texte grâce à un **clavier virtuel** ; et la fenêtre
 **Rechercher** retrouve un jeu même mal orthographié.
 
 ## Ce que voit le joueur
 
-- **Barre du haut** : à gauche le bouton « ☰ Menu » (clic : le [menu sous le carrousel](./etages-du-hub.md)), à droite le
-  **bandeau** (Rechercher, Amis, Son, Paramètres, Plein écran). Au clavier comme à la manette, haut depuis l'étagère
-  allume le bandeau : gauche / droite changent de case, bas descend dans son tiroir, A ouvre, B ou bas tout en bas
-  redescendent aux jeux. Dans le mur de jaquettes, « haut » sur la première rangée l'allume aussi. **Rechercher** est
-  sa première case (et toujours `Ctrl+F`, ou L3 à la manette).
-- **Dans les fenêtres** : la manette va à l'élément le plus proche dans la direction poussée (comme sur une
+- **Barre du haut** : à gauche le bouton ☰ (clic : [le volet](./menu-en-jeu.md)), à droite le
+  **[bandeau](./etages-du-hub.md)** (Rechercher, Musique, Amis, Son, Paramètres). Au clavier comme à la manette, haut depuis
+  l'étagère l'allume : gauche / droite changent de mot, A ouvre sa page, B ou bas
+  redescendent aux jeux. Dans le mur de jaquettes, « haut » sur la première rangée l'allume aussi.
+- **Dans les pages et les fenêtres** : la manette va à l'élément le plus proche dans la direction poussée (comme sur une
   console). A clique, coche une case ou ouvre le clavier virtuel sur un champ de texte. Gauche / droite changent
-  une jauge ou une liste déroulante. LB / RB changent d'onglet dans les Paramètres. B ferme la fenêtre.
-- **Pendant une partie** (hub ouvert avec le bouton Xbox / PS), « Forcer la fermeture » est dans le menu, à
-  la ligne « Jeu en cours » ([Le menu sous le carrousel](./etages-du-hub.md)).
-- **Rechercher** : bouton en haut, `Ctrl+F` au clavier, clic du stick gauche (**L3**) à la manette. Les résultats
+  une jauge ou une valeur. LB / RB changent d'onglet, ou de page dans une [page en plein écran](./pages-en-plein-ecran.md). B
+  revient d'où l'on vient.
+- **Pendant une partie** (hub ouvert avec le bouton Xbox / PS), « Reprendre » et « Fermer le jeu » sont dans
+  [le menu sous le hub](./etages-du-hub.md), à la ligne « Ta partie ».
+- **Rechercher** : le premier mot du bandeau, `Ctrl+F` au clavier, clic du stick gauche (**L3**) à la manette. La liste, et à
+  côté la jaquette du jeu visé, en grand. Les résultats
   s'affichent pendant qu'on tape, le plus ressemblant en premier, dans toute la bibliothèque. A / Entrée = aller au
-  jeu sur l'étagère ; `→` puis A sur ▶ = le lancer directement. Sans rien taper : les jeux joués récemment.
+  jeu sur l'étagère ; `→` puis A sur ▶ = le lancer directement. Sans rien taper : les jeux joués récemment. Dessous, « Il manque
+  un jeu ? » ouvre [« Ajouter un jeu »](./detection-des-jeux-du-pc.md) : on cherche souvent un jeu qui n'est pas encore là.
 - **Clavier virtuel** (seulement à la manette) : en bas de l'écran, disposition QWERTY.
 
 | Manette | Effet |
@@ -54,7 +57,8 @@ Tout le hub s'utilise à la manette : le bandeau du haut (« haut » depuis l'é
 Le bouton de la manette est écrit en petit sur la touche qui fait la même chose (« X » sur ⌫, « Y » sur Espace,
 « RT » sur ⇧…) : pas besoin de retenir le tableau.
 
-Dans « Rechercher », OK descend dans les résultats ; dans la fenêtre Jaquette, OK lance la recherche.
+Dans « Rechercher », OK descend dans les résultats ; dans un formulaire (le [compte](./compte-gamer-room.md)), il passe au champ
+suivant, et envoie au dernier.
 
 **Viser les touches au gyroscope** (manette PlayStation : DualSense ou DualShock 4). Quand le clavier est ouvert, il
 suffit de **bouger la manette** : un petit anneau de la couleur de la palette apparaît sur les touches et suit le
@@ -64,9 +68,9 @@ mouvement, comme un pointeur. La touche sous l'anneau devient la touche choisie,
 - **Gauche / droite** : tourner la manette (comme une lampe torche) **ou** l'incliner comme un volant, au choix.
 - **Haut / bas** : lever ou baisser le haut de la manette.
 - La croix et le stick marchent toujours : après eux, l'anneau **saute** sur la touche choisie, et repart de là.
-- Ça marche aussi dans le **menu en jeu** (appui long sur le bouton PS), qui utilise le même clavier.
-- Réglages dans **Paramètres › Manette** : la case « Clavier virtuel : viser les touches en bougeant la manette »
-  (cochée au départ) et la **sensibilité** de 1 à 9. À 5 (moyen), tourner la manette d'environ 24° traverse tout le
+- Ça marche aussi dans [le volet](./menu-en-jeu.md) (appui long sur le bouton PS), qui utilise le même clavier.
+- Réglages dans **Paramètres → Manette** : « Écrire en inclinant la manette »
+  (allumé au départ) et, dessous, sa « Sensibilité », de 1 à 9. À 5 (moyen), tourner la manette d'environ 24° traverse tout le
   clavier ; vers 1 il faut bouger plus (1 ≈ 48°), vers 9 moins (9 ≈ 12°).
 - Une manette Xbox n'a pas de gyroscope : rien ne change pour elle.
 
@@ -85,7 +89,8 @@ mouvement, comme un pointeur. La touche sous l'anneau devient la touche choisie,
 
 **Le clavier virtuel** écrit dans le vrai champ de la fenêtre ([virtualKeyboard.ts](../../src/renderer/src/input/virtualKeyboard.ts)).
 Il marche aussi dans une zone de texte de plusieurs lignes (`<textarea>`, l'avis du [carnet](./carnet.md)) : elle
-doit avoir `tabIndex={0}` pour que la manette puisse s'y arrêter. React ne voit pas un simple `input.value = …` : on passe par le « setter » d'origine du navigateur puis on envoie
+doit avoir `tabIndex={0}` pour que la manette puisse s'y arrêter. React ne voit pas un simple `input.value = …` : on passe par
+le « setter » d'origine du navigateur, puis on envoie
 l'événement `input`, exactement comme une vraie frappe. Pendant qu'il est ouvert, [App.tsx](../../src/renderer/src/App.tsx)
 lui envoie tous les boutons de la manette (étape « 0 ter » de `onAction`).
 
@@ -118,7 +123,7 @@ flowchart LR
      additionnés (sinon un geste qui fait un peu des deux irait deux fois trop loin).
 3. **Envoyer à l'interface** ([padRelay.ts](../../src/main/padRelay.ts)) : environ 60 fois par seconde, le cumul
    (`takeMotion()` : tant de degrés vers la droite, tant vers le haut) part vers les fenêtres qui l'ont demandé,
-   seulement si la case des Paramètres est cochée. Le clavier le demande en s'ouvrant
+   seulement si « Écrire en inclinant la manette » est allumé. Le clavier le demande en s'ouvrant
    (`window.api.setPadMotionWanted(true)`) et arrête en se fermant.
 4. **Déplacer l'anneau** ([useGyroPointer.ts](../../src/renderer/src/input/useGyroPointer.ts)) : les degrés deviennent
    des pixels (largeur du clavier ÷ degrés pour le traverser, selon la sensibilité). Le navigateur dit quelle touche
@@ -140,13 +145,13 @@ ligne seulement ; s'il n'y a rien, l'élément précédent / suivant.
   qu'on sait s'il faut ouvrir le clavier virtuel (« Rechercher » ouvert à la manette). Au vrai clavier, on tape
   directement dans le champ, et `Échap` ferme le clavier virtuel.
 - **Le choix de la touche « Tab »** : dans une fenêtre, `Tab` garde son effet normal (champ suivant) ; LB / RB et
-  `Page↑` / `Page↓` changent d'onglet.
+  `Page↑` / `Page↓` changent d'onglet. (Dans une page en plein écran, les trois passent à la page d'à côté.)
 - **Écrire dans la fenêtre d'un autre programme** (page de connexion d'un launcher montrée dans le panneau) : ce
   clavier-ci ne le peut pas, il écrit dans les champs de Gamer Room. C'est un deuxième clavier, avec les mêmes
   touches ([keyboardLayout.ts](../../src/shared/keyboardLayout.ts)) et les mêmes boutons, qui « tape » comme un vrai
   clavier : voir [Panneau des fenêtres](./panneau-des-fenetres.md) (« Écrire dans la fenêtre à la manette »).
-- **Les fenêtres de Windows** (choisir un .exe avec « + Ajouter », « + Dossier de jeux… ») ne se pilotent pas à la
-  manette : ce ne sont pas des pages de Gamer Room.
+- **Les fenêtres de Windows** (choisir un .exe avec « Ajouter un jeu à la main », un dossier avec « + Dossier de jeux… ») ne se
+  pilotent pas à la manette : elles ne sont pas à Gamer Room.
 - **Le gyroscope d'une manette en Bluetooth** : tout juste connectée, une DualSense ou une DualShock 4 en Bluetooth
   envoie des rapports « simples », **sans** gyroscope. Quand le clavier demande le gyroscope, Gamer Room lui demande
   ses données d'étalonnage (`enableSonyFullReports`, une seule fois par connexion), comme le font Steam et les jeux :
@@ -166,7 +171,7 @@ ligne seulement ; s'il n'y a rien, l'élément précédent / suivant.
   (`POST /gyro`, [robot testeur](../robot-testeur.md)).
 - Le **deuxième clavier** (celui qui écrit dans la fenêtre d'un autre programme, dans le panneau) n'a pas le
   gyroscope.
-- Une fenêtre ouverte met maintenant le focus sur son premier élément de contenu, pas sur la croix ✕
+- Une fenêtre ouverte met le focus sur son premier élément de contenu, pas sur sa flèche `‹` (la croix ✕ dans les DA de test)
   ([Modal.tsx](../../src/renderer/src/components/Modal.tsx)).
 
 ## Pour aller plus loin

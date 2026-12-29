@@ -29,12 +29,16 @@ style du hub, fiche du jeu, carte, options de lancement, fond dégradé
 ## En une phrase
 
 Tout Gamer Room tient sur **un seul écran** qu'on parcourt à la manette : les jeux récents en haut, et dessous des
-**sections** (Nouveautés, Bibliothèque, Musique, Paramètres) qu'on change avec LB / RB, sans ouvrir de menu.
+**sections** (Nouveautés, Magasin, Carnet, Bibliothèque, Musique, Paramètres) qu'on change avec LB / RB, sans ouvrir de menu.
 
 ## Ce que voit le joueur
 
-Cet accueil est la **nouvelle DA, en test** : on l'allume dans **Paramètres → Apparence → Style du hub →
-« Nouvelle DA (test) »**. « Gamer Room (original) » (le réglage de départ) garde l'étagère 3D et la lampe à lave.
+Cet accueil est la **nouvelle DA, en test** : on l'allume dans **Paramètres → Allure → « Les trois autres styles » →
+« Nouvelle DA (test) »**, et le hub se recharge tout de suite. « Gamer Room (original) » (le réglage de départ) garde l'étagère
+3D et la lampe à lave.
+
+**Pour revenir** : ses Paramètres à elle sont encore l'ancienne fenêtre (Général, Apparence, Bibliothèques…). C'est
+**Paramètres → Apparence → « Style du hub »** ; le hub change quand on ferme la fenêtre.
 
 1. **En haut, le jeu choisi** : son logo (ou son nom), une ligne « 61 h de jeu · RPG · 2015 · Steam », et sa grande
    image en fond d'écran. L'image change en fondu quand on passe à un autre jeu.
@@ -45,11 +49,14 @@ Cet accueil est la **nouvelle DA, en test** : on l'allume dans **Paramètres →
 4. **Les sections**, chacune avec sa rangée de tuiles :
    - **Nouveautés** : les vraies cartes (jeux gratuits Epic, actus, promos Steam). A ouvre directement la carte
      (page Steam, ou l'article dans le lecteur), puis « Toutes les nouveautés » ouvre la fenêtre complète ;
+   - **Magasin** : les meilleurs prix du moment et des clés en promo, puis « Tout le magasin »
+     (voir [Magasin](./magasin.md)) ;
    - **Carnet** : Mon carnet, Fil des amis, Journal, À jouer (voir [Carnet de jeux](./carnet.md)) ;
-   - **Bibliothèque** : une tuile par bibliothèque (« Tous les jeux », Steam, Installés…), puis Rechercher, Jeux de
-     ce PC, Ajouter un jeu, Gérer la bibliothèque ;
-   - **Musique** : les applis (Spotify, Discord…), les radios, YouTube Music, la sortie du son ;
-   - **Paramètres** : un onglet des Paramètres par tuile, la sortie du son, le plein écran ;
+   - **Bibliothèque** : une tuile par bibliothèque (« Tous les jeux », Steam, Installés…), puis « Rechercher un jeu »,
+     « Ajouter un jeu » (ceux de ce PC), « Ajouter un jeu (.exe) » et « Retirer des jeux » ;
+   - **Musique** : les applis (Spotify, Discord…), les radios, YouTube Music, la partie vocale, le « Lecteur audio », la sortie
+     du son ;
+   - **Paramètres** : une tuile par rubrique, les manettes, la sortie du son, le plein écran, la langue ;
    - pendant une partie (hub ouvert avec le bouton Xbox / PS), **Jeu en cours** arrive en premier : Reprendre,
      Forcer la fermeture.
 5. **La page « Tous les jeux »** (une tuile de Bibliothèque, ou LT) : toute la bibliothèque en grille, avec les
@@ -94,8 +101,8 @@ Cet accueil est la **nouvelle DA, en test** : on l'allume dans **Paramètres →
 ## Comment ça marche
 
 - **Deux fichiers pour le hub** : `main.tsx` lit le réglage `homeStyle` avant d'afficher le hub, puis montre
-  `App.tsx` (DA d'origine, inchangée) ou `AppConsole.tsx` (cette DA). Changer le réglage recharge le hub
-  (`SettingsPanel.tsx`) : passer de l'une à l'autre sans recharger demanderait de tout remettre à zéro à la main.
+  `App.tsx` (la DA principale) ou `AppConsole.tsx` (cette DA). Changer le réglage recharge le hub (`App.tsx` d'un côté,
+  `SettingsPanel.tsx` de l'autre) : passer de l'une à l'autre sans recharger demanderait de tout remettre à zéro à la main.
 - `AppConsole.tsx` sert aussi aux DA **« Cinéma » et « Pop »** (il reçoit `variant`) : même navigation, mêmes
   fenêtres, un autre accueil. Voir [Les DA « Cinéma » et « Pop »](./da-cinema-et-pop.md). Ce que reçoit un accueil
   est décrit une seule fois, dans `homeProps.ts`.
@@ -125,7 +132,7 @@ Cet accueil est la **nouvelle DA, en test** : on l'allume dans **Paramètres →
 
 ## Pièges et limites
 
-- **Rien ne recule quand une fenêtre s'ouvre** (contrairement à l'ancienne DA, `html.window-open`) : la grande
+- **Rien ne recule quand une fenêtre s'ouvre** : la grande
   image du jeu rétrécie laissait voir le fond tout autour (une bordure de lave). La fiche du jeu n'utilise pas
   `morphIn` : elle a sa propre petite animation d'apparition.
 - La fiche ne montre pas les durées « Histoire principale / complétion » de la vidéo d'exemple : Gamer Room n'a
@@ -134,5 +141,5 @@ Cet accueil est la **nouvelle DA, en test** : on l'allume dans **Paramètres →
 - Les icônes des tuiles sont dessinées pour Gamer Room : jamais de logos de marques (Steam, Spotify…).
 - Lancer un jeu efface l'interface en fondu (comme avant), mais il n'y a plus l'envol de la boîte 3D vers l'écran de
   chargement.
-- Si la nouvelle DA est gardée pour de bon : supprimer `App.tsx` et ce qu'il est seul à utiliser (`floors/`,
-  `TopBar.tsx`, `Shelf.tsx`, `GridLetters.tsx`, `shelf3d/`…). Tant qu'elle est en test, les deux restent.
+- Si la nouvelle DA est gardée pour de bon : supprimer `App.tsx` et ce qu'il est seul à utiliser (`floors/`, `pages/`,
+  `fullpage/`, `TopBar.tsx`, `Shelf.tsx`, `GridLetters.tsx`, `shelf3d/`…). Tant qu'elle est en test, les deux restent.

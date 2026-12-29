@@ -7,7 +7,8 @@ bizarre, 640 × 480
 **Fichiers :**
 [windowManager.ts](../../src/main/windowManager.ts) ·
 [gameLauncher.ts](../../src/main/gameLauncher.ts) ·
-[GameEditor.tsx](../../src/renderer/src/components/GameEditor.tsx)
+[GameSettings.tsx](../../src/renderer/src/panels/GameSettings.tsx) (l'interrupteur d'un jeu) ·
+[GameEditor.tsx](../../src/renderer/src/components/GameEditor.tsx) (le même, dans les DA de test)
 
 ## En une phrase
 
@@ -58,7 +59,8 @@ regarde si c'est encore utile : le jeu qui remplit déjà son écran, à sa faç
 
 - Le jeu continue d'être surveillé 5 s : s'il remet sa bordure, on recommence. Jamais pendant qu'il n'est pas devant (réduit,
   menu ouvert, joueur dans un autre programme : `isGameAside`) : il est peut-être en train de ranger sa fenêtre.
-- Le menu en jeu a un bouton **« Remettre en plein écran »** pour les jeux qui se redimensionnent plus tard.
+- Pour les jeux qui se redimensionnent plus tard, le [menu en jeu](./menu-en-jeu.md) sait les remettre à la bonne taille :
+  **« Plein écran »** dans « Le volet » (« Remettre en plein écran » dans les DA de test).
 
 ### Laisser le jeu poser sa fenêtre d'abord
 
@@ -73,14 +75,14 @@ bougé** (place, taille, style) depuis 2,5 s (`WINDOW_SETTLE_MS`, [gameLauncher.
 ::: warning Pourquoi (Metro 2033 Redux)
 Avant, le style de la fenêtre était changé dès son arrivée, en plein pendant que le jeu préparait son propre plein
 écran. Metro 2033 Redux plantait 10 à 20 secondes plus tard, à **chaque** lancement (erreur de `metro.exe` dans
-le journal de Windows), alors qu'il tournait bien lancé depuis Epic. Essai fait : option « plein écran forcé »
-décochée, plus de plantage. Et le joueur voyait la fenêtre provisoire grandir, avec un bord blanc en haut.
+le journal de Windows), alors qu'il tournait bien lancé depuis Epic. Essai fait : l'option « Plein écran » de ce jeu
+éteinte, plus de plantage. Et le joueur voyait la fenêtre provisoire grandir, avec un bord blanc en haut.
 :::
 
 ## Pièges et choses à savoir
 
 - **Ça dépend des jeux** : plein écran exclusif, anti-triche, jeux qui se redimensionnent eux-mêmes… Chaque jeu
-  a une option **« plein écran forcé »** dans « Modifier », à décocher si ça se passe mal.
+  a son interrupteur **« Plein écran »**, dans ses [réglages](./gerer-la-bibliotheque.md) : à éteindre si ça se passe mal.
 - **koffi 3** : un `HWND` (le numéro d'une fenêtre) est un `bigint` (ex. `103483298n`), et un pointeur nul vaut `null`.
 - [windowManager.ts](../../src/main/windowManager.ts) **n'importe rien d'Electron** : on peut le tester avec Node seul.
   Tout nouveau code Win32 va dans ce fichier.

@@ -155,8 +155,8 @@ puis écartés : le hub qui rapetisse en s'effaçant, et la jaquette qui s'agran
 Le retour au hub (bouton Xbox / PS, fin de partie) passe par le rideau « Retour à Gamer Room… », jaquette petite à
 gauche. Dessous, le hub se dessine avec ses cartes encore **parties** et la jaquette **pile à la même place** :
 le fondu du rideau ne se voit pas. Le processus principal envoie `covered: true` (« tu es sous le rideau »), puis
-`covered: false` une fois le rideau levé (`RunningState.covered`). C'est **seulement** à ce passage de `true` à
-`false` que les cartes reviennent, en vague depuis le centre : un seul mouvement par carte, rapide au départ puis
+`covered: false` une fois le rideau levé (`RunningState.covered`). C'est **seulement** quand ce `false` arrive
+que les cartes reviennent, en vague depuis le centre : un seul mouvement par carte, rapide au départ puis
 qui ralentit (`RETURN_EASE`, `ShelfScene.ts`). L'interface revient en fondu, **sans flou**. Sous le rideau, la lave
 du hub garde celle du rideau (couleurs du jeu) : elle ne se calme qu'une fois le rideau levé, sous nos yeux.
 
@@ -167,6 +167,9 @@ Pourquoi tant de soin (filmé image par image, 04/12/2026) :
 - la lave du hub se calmait sous le rideau : au fondu, elle passait du vert au bleu d'un coup ;
 - deux courbes d'animation empilées : les cartes restaient immobiles puis traversaient l'écran d'un coup ;
 - un flou de 14 px sur toute l'interface : « flouté », et très lourd pour la carte graphique ;
+- sur un PC très chargé, « caché dessous » et « levé » arrivent **d'un coup** : le hub ne se redessine qu'une fois, ne voyait jamais
+  passer le premier, et ses cartes (avec toute l'interface) ne revenaient plus. Chaque « levé » est maintenant compté à son arrivée
+  (`lifts`, App.tsx et AppConsole.tsx) ;
 - le jeu n'était figé qu'après l'arrivée du hub : il tournait encore à pleine vitesse pendant le retour des cartes.
   Il est maintenant figé dès l'appui sur le bouton
   ([Bouton Xbox / PS](./bouton-xbox-ps-et-menu-en-jeu.md#le-principe-le-jeu-se-fige-sa-photo-prend-sa-place)).
@@ -247,7 +250,7 @@ au-dessus » et sans bords, et celle-là ne doit surtout pas être rangée derri
 
 ### Le rideau dans les DA de test
 
-Le rideau est une fenêtre à part : il ne reçoit pas les réglages. Le hub note donc la DA choisie et son fond dans
+Le rideau est une fenêtre à part, qui ne lit pas les réglages pour son allure. Le hub note donc la DA choisie et son fond dans
 `localStorage` ([look.ts](../../src/renderer/src/theme/look.ts)), et le rideau la lit là (il est prévenu tout seul
 quand elle change). `CurtainApp.tsx` choisit alors :
 

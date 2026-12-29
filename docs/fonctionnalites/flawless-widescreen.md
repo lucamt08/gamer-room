@@ -6,8 +6,10 @@ plugin, administrateur, autorisation une seule fois, tâche planifiée, schtasks
 **Fichiers :**
 [flawless.ts](../../src/main/flawless.ts) ·
 [adminTasks.ts](../../src/main/adminTasks.ts) ·
-[FlawlessOption.tsx](../../src/renderer/src/components/FlawlessOption.tsx) ·
+[inside.tsx](../../src/renderer/src/panels/settings/inside.tsx) (sa page, dans les Paramètres) ·
+[GameSettings.tsx](../../src/renderer/src/panels/GameSettings.tsx) (le correctif d'un jeu) ·
 [FlawlessSettings.tsx](../../src/renderer/src/components/FlawlessSettings.tsx) ·
+[FlawlessOption.tsx](../../src/renderer/src/components/FlawlessOption.tsx) (la même chose dans les DA de test) ·
 [gameLauncher.ts](../../src/main/gameLauncher.ts)
 
 ## En une phrase
@@ -18,12 +20,14 @@ Gamer Room le démarre avant le jeu avec le bon correctif **déjà activé**, al
 
 ## Ce que voit le joueur
 
-- **Paramètres → Général → Flawless Widescreen** : où FWS a été trouvé (ou un bouton pour indiquer son dossier),
-  et l'**autorisation administrateur**, donnée une seule fois.
-- **Modifier → Flawless Widescreen** (seulement si FWS est installé) :
+- **Paramètres → Appli → « Flawless Widescreen »** (sous « Pour les curieux ») : où FWS a été trouvé (ou un bouton pour
+  indiquer son dossier), et l'**autorisation administrateur**, donnée une seule fois.
+- **[Réglages du jeu](./gerer-la-bibliotheque.md) → « Correctif Flawless Widescreen »** (aussi sous « Pour les curieux », et
+  seulement si FWS est installé) :
   - **Automatique** : le correctif reconnu pour ce jeu ;
   - **Désactivé** : jamais de correctif ;
   - un correctif précis, choisi à la main.
+- Dans les [DA de test](./da-cinema-et-pop.md) : Paramètres → Général, et la fenêtre « Modifier le jeu ».
 - Au clic sur « Jouer », l'écran de chargement indique la préparation de FWS, puis le jeu démarre avec le correctif.
 
 ## Comment ça marche
