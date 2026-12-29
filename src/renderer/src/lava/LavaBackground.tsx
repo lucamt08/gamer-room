@@ -4,10 +4,12 @@
 // Il réagit doucement à ce que fait le joueur :
 //  - le jeu choisi → le fond prend TOUTES les couleurs de sa jaquette (`gameColors` : coverPalette.ts), sauf si le
 //    joueur a choisi un fond fixe (Paramètres → Apparence → « Couleurs ») ;
+//  - on va sur le Carnet ou le Magasin → le même fond, aux couleurs de « Nuit » (`night`), puis il reprend les siennes ;
 //  - on lance un jeu → la lave prend les couleurs de sa jaquette, s'illumine, accélère et grossit jusqu'à tout
 //    envahir, pendant le fondu au noir.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Game } from '@shared/types'
+import { NIGHT_BACKGROUND } from '@shared/palettes'
 import { LavaRenderer, type LavaMotion } from './LavaRenderer'
 import { coverColor } from './coverColor'
 import { coverPalette } from './coverPalette'
@@ -39,7 +41,12 @@ interface Props {
    * « Couleurs du jeu ». Avec un fond fixe, il garde les siennes, quel que soit le jeu.
    */
   gameColors?: boolean
+  /** Le Carnet ou le Magasin est affiché : le même fond, aux couleurs de « Nuit » (presque noir), quel que soit le choix. */
+  night?: boolean
 }
+
+/** Changement de page : les couleurs glissent avec elle (0,8 s, pages/pages.css), bien plus vite que d'un jeu à l'autre. */
+const PAGE_COLOR_PACE = 4.5
 
 /**
  * Temps sans changer de jeu avant que le fond prenne ses couleurs (ms) : comme l'image du jeu derrière le carrousel
@@ -54,7 +61,7 @@ const GAME_COLORS_SETTLE_MS = 450
  */
 const BURST_MS = 350
 
-export default function LavaBackground({ active, motion, game, launching: launchingProp, instant = false, warm = false, disperse = false, disperseMs, gameColors = false }: Props) {
+export default function LavaBackground({ active, motion, game, launching: launchingProp, instant = false, warm = false, disperse = false, disperseMs, gameColors = false, night = false }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const rendererRef = useRef<LavaRenderer | null>(null)
   // Lave reçue de l'autre fenêtre (main/lavaSync.ts) : mêmes gouttes, même énergie, couleurs de la jaquette tout de
@@ -74,8 +81,11 @@ export default function LavaBackground({ active, motion, game, launching: launch
   const [gameCover, setGameCover] = useState<Rgb[] | null>(null)
   const followsGame = gameColors && palette.followsGame
   const colors = useMemo(
-    () => lavaColors(palette, followsGame ? (demo ?? gameCover) : null, style),
-    [palette, followsGame, demo, gameCover, style]
+    () =>
+      night
+        ? lavaColors({ ...palette, ...NIGHT_BACKGROUND, followsGame: false }, null, style)
+        : lavaColors(palette, followsGame ? (demo ?? gameCover) : null, style),
+    [palette, followsGame, demo, gameCover, style, night]
   )
   const colorsRef = useRef(colors)
   colorsRef.current = colors
@@ -98,7 +108,12 @@ export default function LavaBackground({ active, motion, game, launching: launch
   }, [])
 
   // (le moteur glisse doucement des anciennes couleurs aux nouvelles)
-  useEffect(() => rendererRef.current?.setPalette(colors.background, colors.lava, colors.lampGlow), [colors])
+  const shownNight = useRef(night)
+  useEffect(() => {
+    const pageChanged = shownNight.current !== night
+    shownNight.current = night
+    rendererRef.current?.setPalette(colors.background, colors.lava, colors.lampGlow, pageChanged ? PAGE_COLOR_PACE : undefined)
+  }, [colors, night])
 
   useEffect(() => {
     let timer = 0

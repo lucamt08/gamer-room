@@ -47,6 +47,16 @@ const INTENT_STILL_PX = 14
  *  juste l'espace entre la case et le tiroir en biais). */
 const LEAVE_GRACE_MS = 320
 
+/** L'anneau qui se remplit autour de la flèche des téléchargements. */
+function BandRing({ progress, waiting, paused }: NonNullable<BandEntry['ring']>) {
+  return (
+    <svg className={`band-ring${waiting ? ' is-waiting' : ''}${paused ? ' is-paused' : ''}`} viewBox="0 0 36 36" aria-hidden="true">
+      <circle className="band-ring-track" cx="18" cy="18" r="16" />
+      <circle className="band-ring-fill" cx="18" cy="18" r="16" pathLength={100} style={{ strokeDashoffset: 100 - progress }} />
+    </svg>
+  )
+}
+
 export default function HubBand({ entries, focus, item, awake, padUi, onHover, onItemHover, onRun, onRunItem }: Props) {
   // Où est la souris (pour savoir si elle se pose), la case qui attend qu'elle s'y pose, le repli qui attend
   const pointer = useRef({ x: 0, y: 0 })
@@ -125,7 +135,7 @@ export default function HubBand({ entries, focus, item, awake, padUi, onHover, o
         return (
           <div
             key={entry.id}
-            className={`band-slot${chosen ? ' is-open' : ''}${inside ? ' is-inside' : ''}`}
+            className={`band-slot${chosen ? ' is-open' : ''}${inside ? ' is-inside' : ''}${entry.ring ? ' band-slot-ring' : ''}${entry.leaving ? ' is-leaving' : ''}`}
             style={{ '--i': i } as CSSProperties}
           >
             <button
@@ -146,6 +156,7 @@ export default function HubBand({ entries, focus, item, awake, padUi, onHover, o
               }}
             >
               <span className="band-icon">
+                {entry.ring && <BandRing {...entry.ring} />}
                 <FloorIcon name={entry.icon} size={22} />
                 {entry.badge && <span className="band-dot" />}
               </span>
@@ -174,10 +185,13 @@ export default function HubBand({ entries, focus, item, awake, padUi, onHover, o
                       }}
                       onClick={() => onRunItem(i, j)}
                     >
-                      {tile.icon && <FloorIcon name={tile.icon} size={22} />}
+                      {tile.image ? <img className="band-item-cover" src={tile.image} alt="" /> : tile.icon && <FloorIcon name={tile.icon} size={22} />}
                       <span className="band-item-text">
                         <span className="band-item-label">{tile.label}</span>
                         {tile.sub && <span className="band-item-sub">{tile.sub}</span>}
+                        {tile.progress !== undefined && (
+                          <i className="band-item-gauge" style={{ '--progress': `${tile.progress}%` } as CSSProperties} aria-hidden="true" />
+                        )}
                       </span>
                       {tile.badge && <span className="band-badge">{tile.badge}</span>}
                       {tile.checked && <span className="band-check" aria-label={t('Choisi')} />}

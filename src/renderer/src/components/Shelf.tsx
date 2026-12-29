@@ -22,12 +22,15 @@ import {
 } from '../input/useMomentum'
 import { FOCUS_SCALE, ShelfScene } from '../shelf3d/ShelfScene'
 import { isFreePlace, TODAY_PLACEMENT, type Placement } from '../shelf3d/carouselLayout'
+import { foldToPile } from '../shelf3d/pile'
 import { registerStageRect } from '../shelf3d/stageRect'
 import { handoffShelf } from '../shelf3d/handoffMeasure'
 import { registerHandoffShelf } from './coverHandoff'
 import { registerShelfDrawn } from '../hubZoom/hubResized'
+import { registerFilmShelf } from '../film/box'
 import { registerCardProvider, registerCardRectProvider } from '../lava/lavaSync'
 import { currentPalette, onPaletteChange } from '../theme/theme'
+import type { Downloads } from '@shared/downloads'
 import { hexToRgb, type Palette } from '@shared/palettes'
 import { useLanguage } from '../i18n/language'
 import { rich } from '../i18n/rich'
@@ -74,8 +77,11 @@ interface Props {
   onGridColumns: (columns: number) => void
   /** Change à la sortie de l'écran de lancement (LaunchIntro.tsx) : les cartes rejouent leur apparition. */
   entrance?: number
-  /** On est descendu dans les étages du hub (floors/) : le carrousel est remonté en petit (ShelfScene.setDimmed). */
+  /** On est descendu dans le menu sous le carrousel (floors/) : il est replié en une petite pile de jaquettes, en haut à
+   *  gauche (ShelfScene.setDimmed, shelf3d/pile.ts). */
   dimmed?: boolean
+  /** Téléchargements en cours : la jaquette d'un jeu qui s'installe se remplit (ShelfScene.setDownloads). */
+  downloads: Downloads
   /** Avant-lancement (A sur le carrousel) : la carte du jeu se décale à gauche, les autres s'écartent (ShelfScene.setStaged). */
   staged?: boolean
   /**
@@ -83,6 +89,8 @@ interface Props {
    * le dessin occupe la zone des cartes, comme au début ; les autres places : tout l'écran (carouselPlaces.css).
    */
   placement?: Placement
+  /** Le dessin couvre tout l'écran, même carrousel au milieu : les animations de lancement y font voyager la boîte (film/). */
+  wholeScreen?: boolean
 }
 
 /**
@@ -119,8 +127,10 @@ const Shelf = forwardRef<HTMLDivElement, Props>(function Shelf(
     onGridColumns,
     entrance,
     dimmed = false,
+    downloads,
     staged = false,
-    placement = TODAY_PLACEMENT
+    placement = TODAY_PLACEMENT,
+    wholeScreen = false
   },
   ref
 ) {
@@ -141,7 +151,17 @@ const Shelf = forwardRef<HTMLDivElement, Props>(function Shelf(
   // (style et place du carrousel, lus par la mise à la taille ci-dessous)
   const placementRef = useRef(placement)
   placementRef.current = placement
+  // (carrousel au milieu : le canvas couvre tout l'écran. Le mur, lui, garde sa zone.)
+  const whole = wholeScreen && !grid
+  const wholeRef = useRef(whole)
+  wholeRef.current = whole
   const resizeRef = useRef<() => void>(() => {})
+  /** Dit à la zone de l'étagère où et de combien se replier (pile.ts), d'après la place du carrousel. */
+  const placePile = (): void => {
+    const shelf = stage.current?.closest<HTMLElement>('.shelf-scroll')
+    const card = scene.current?.restCard()
+    if (shelf && canvas.current && card) foldToPile(shelf, canvas.current, card)
+  }
 
   // Création de la scène 3D, et mise à la bonne taille quand la fenêtre change
   useEffect(() => {
@@ -156,6 +176,15 @@ const Shelf = forwardRef<HTMLDivElement, Props>(function Shelf(
     }
     applyColors(currentPalette())
     const stopPalette = onPaletteChange(applyColors)
+    /** La taille du canvas à l'écran. */
+    const cover = (height: number): void => {
+      // (animations de lancement : un point du dessin = un pixel de l'écran, même réglé à 150 ou 175 %. Sinon le dessin est
+      // étiré d'un rien, un peu flou, et la photo de la boîte, dans le rideau, n'est pas exactement au même endroit.)
+      const ratio = Math.min(window.devicePixelRatio, 2)
+      const dots = (size: number): number => (wholeRef.current ? Math.floor(size * ratio) / ratio : size)
+      canvas.current!.style.height = `${dots(height)}px`
+      canvas.current!.style.width = wholeRef.current ? `${dots(stage.current!.clientWidth)}px` : ''
+    }
     const resize = (): void => {
       const boxWidth = probe.current?.offsetWidth ?? 200
       const boxHeight = boxWidth * 1.5
@@ -166,18 +195,33 @@ const Shelf = forwardRef<HTMLDivElement, Props>(function Shelf(
         // Autre place que celle du début : le canvas couvre tout l'écran (la zone des cartes aussi, carouselPlaces.css),
         // et les cartes sont posées par carouselLayout.ts. Le mur de jaquettes commence sous les onglets.
         const height = Math.max(1, stage.current!.clientHeight)
-        canvas.current!.style.height = `${height}px`
+        cover(height)
         canvas.current!.style.top = '0px'
+        canvas.current!.style.removeProperty('--fade-from')
         shelf.setSize(stage.current!.clientWidth, height, stageHeight, boxWidth, inset + 12, true)
       } else {
         // Le canvas dépasse sous l'étagère (place pour l'ombre), et AU-DESSUS (TOP_ROOM) : sinon la lueur et l'ombre
         // de la carte du centre étaient coupées net en haut, une ligne droite bien visible sur la lave
-        const height = TOP_ROOM + stageHeight + boxHeight * 0.6
-        canvas.current!.style.height = `${height}px`
-        canvas.current!.style.top = `${-TOP_ROOM}px`
-        shelf.setSize(stage.current!.clientWidth, height, stageHeight, boxWidth, TOP_ROOM)
+        let height = TOP_ROOM + stageHeight + boxHeight * 0.6
+        let above = TOP_ROOM
+        if (wholeRef.current) {
+          // (animations de lancement : la boîte voyage dans tout l'écran, film/. Rien ne change de place pour autant.)
+          above = 0
+          for (let node: HTMLElement | null = stage.current; node; node = node.offsetParent as HTMLElement | null) above += node.offsetTop
+          height = window.innerHeight
+        }
+        cover(height)
+        canvas.current!.style.top = `${-above}px`
+        if (wholeRef.current) {
+          // (`offsetTop` est arrondi : sur un écran réglé à 125 ou 150 %, la boîte serait à un pixel de sa photo dans le rideau)
+          const { top } = canvas.current!.getBoundingClientRect()
+          canvas.current!.style.top = `${-above - (Math.abs(top) < 2 ? top : top - Math.round(top))}px`
+        }
+        canvas.current!.style.setProperty('--fade-from', `${above - TOP_ROOM}px`)
+        shelf.setSize(stage.current!.clientWidth, height, stageHeight, boxWidth, above)
       }
       columnsChanged.current(shelf.gridColumns)
+      placePile()
     }
     resizeRef.current = resize
     resize()
@@ -190,8 +234,14 @@ const Shelf = forwardRef<HTMLDivElement, Props>(function Shelf(
     const stopHandoff = registerHandoffShelf(handoffShelf(shelf, canvas.current))
     // Passage en plein écran : la photo du hub attend que l'étagère soit dessinée (hubZoom/hubResized.ts)
     const stopDrawn = registerShelfDrawn(() => shelf.isDrawn(), () => shelf.cardMark())
-    const observer = new ResizeObserver(resize)
+    // Animations de lancement : elles posent elles-mêmes les cartes (film/)
+    const stopFilm = registerFilmShelf(shelf)
+    const observer = new ResizeObserver((changed) => {
+      if (wholeRef.current || changed.some((one) => one.target === stage.current)) resize()
+    })
     observer.observe(stage.current)
+    // (animations de lancement : une fenêtre plus haute peut déplacer la zone des cartes sans changer sa taille)
+    observer.observe(stage.current.parentElement!)
     return () => {
       stopPalette()
       stopStage()
@@ -199,6 +249,7 @@ const Shelf = forwardRef<HTMLDivElement, Props>(function Shelf(
       stopRect()
       stopHandoff()
       stopDrawn()
+      stopFilm()
       observer.disconnect()
       shelf.dispose()
       scene.current = null
@@ -208,7 +259,7 @@ const Shelf = forwardRef<HTMLDivElement, Props>(function Shelf(
   // Autre style ou autre place (Paramètres → Apparence) : la scène se remet à la bonne taille et pose ses cartes
   useEffect(() => {
     resizeRef.current()
-  }, [placement.style, placement.place])
+  }, [placement.style, placement.place, whole])
 
   // Hub au premier plan ? Sinon (derrière un jeu pendant la partie, autre fenêtre devant), la scène arrête
   // de se dessiner : elle ne prend plus rien à la carte graphique (voir ShelfScene.setActive)
@@ -242,8 +293,10 @@ const Shelf = forwardRef<HTMLDivElement, Props>(function Shelf(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [launching, empty])
 
-  // Étages du hub : les cartes se replient derrière celle du jeu choisi (ShelfScene.setDimmed)
-  useEffect(() => {
+  // Menu sous le carrousel : les cartes se rangent en pile derrière celle du jeu choisi (ShelfScene.setDimmed). (Avant le
+  // dessin de l'écran : la zone de l'étagère part à cette même image, floors.css.)
+  useLayoutEffect(() => {
+    if (dimmed) placePile()
     scene.current?.setDimmed(dimmed)
   }, [dimmed, empty])
 
@@ -292,6 +345,10 @@ const Shelf = forwardRef<HTMLDivElement, Props>(function Shelf(
     scene.current?.setGames(games, libraryChanged)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [games, libraryId, empty])
+
+  useEffect(() => {
+    scene.current?.setDownloads(downloads)
+  }, [downloads, empty])
 
   // Boîtes des autres bibliothèques préparées à l'avance (changement de bibliothèque immédiat)
   useEffect(() => {

@@ -1,8 +1,8 @@
-// Le « logo » d'une tuile des étages du hub (HubFloors.tsx) : le dessin au trait de TileIcon.tsx (dessiné pour
-// Gamer Room, aucun logo de marque), en deux couches :
+// L'icône d'une case du bandeau, ou d'un élément de son tiroir (HubBand.tsx) : le dessin au trait de TileIcon.tsx (dessiné
+// pour Gamer Room, aucun logo de marque), en deux couches :
 //  - le trait normal, couleur du texte ;
 //  - par-dessus, le même trait aux couleurs de la palette (dégradé accent → accent 2), avec une lueur. Il est
-//    invisible au repos, et SE DESSINE quand la tuile est choisie (floors.css, animation `floor-icon-draw` :
+//    invisible au repos, et SE DESSINE quand la case est choisie (band.css, animation `floor-icon-draw` de floors.css :
 //    `pathLength="1"` permet d'animer le trait de 0 à 100 % sans connaître sa vraie longueur).
 
 import { useId } from 'react'

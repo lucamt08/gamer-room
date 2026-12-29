@@ -13,11 +13,15 @@
 // Les NOTIFICATIONS des launchers aussi, pendant un lancement ou tant que le panneau est ouvert dans le hub : Steam
 // qu'on vient de démarrer affichait la sienne (« Votre rétrospective est prête ! ») par-dessus Gamer Room.
 // Pareil pour l'écran d'accueil du JEU qu'on lance (un programme du lancement en cours), s'il est petit.
+//
+// Seule exception : une liste ou un menu que le joueur ouvre dans la fenêtre du panneau (« Langue ▾ »…). Pour Windows, c'est
+// aussi une petite fenêtre sans bords « toujours au-dessus » : panelPopups.ts la reconnaît, et elle reste devant.
 
 import * as wm from './windowManager'
 import { isKnownLauncherExe } from './knownLaunchers'
 import { isCurtainCovering } from './curtain'
-import { isHubPanelOpen, isPanelWindow, panelWindowRect } from './launcherEmbed'
+import { isHubPanelOpen, isPanelWindow, panelWindowRect, shownPanelWindow } from './launcherEmbed'
+import { adoptPopup, startPanelPopups } from './panelPopups'
 import { belongsToCurrentLaunch } from './gameLauncher'
 
 let started = false
@@ -30,22 +34,26 @@ function isSmall(info: wm.WindowInfo): boolean {
   return area < (monitor.right - monitor.left) * (monitor.bottom - monitor.top) * 0.6
 }
 
-/**
- * Une notification de launcher : petite, « toujours au-dessus », dans le coin en bas à droite de l'écran. Pas sur la
- * fenêtre du panneau : là, une petite fenêtre du launcher est un de ses menus (choix du disque de « Installer »…), dont
- * le joueur a besoin.
- */
-function isCornerNotification(info: wm.WindowInfo): boolean {
+/** Petite, « toujours au-dessus », dans le coin en bas à droite de l'écran : la place des notifications. */
+function isInNotificationCorner(info: wm.WindowInfo): boolean {
   if (!wm.isTopmost(info.hwnd)) return false
   const monitor = wm.getMonitorRectForWindow(info.hwnd)
   if (!monitor) return false
   const { left, top, right, bottom } = info.rect
   const small = right - left < (monitor.right - monitor.left) * 0.3 && bottom - top < (monitor.bottom - monitor.top) * 0.25
   // (Elle arrive en glissant : au tout début, elle est encore sous le bas de l'écran)
-  const inCorner = right > monitor.right - 60 && top > monitor.top + (monitor.bottom - monitor.top) * 0.6
+  return small && right > monitor.right - 60 && top > monitor.top + (monitor.bottom - monitor.top) * 0.6
+}
+
+/**
+ * Une notification de launcher : dans le coin de l'écran, et pas sur la fenêtre du panneau : là, une petite fenêtre du
+ * launcher est un de ses menus (choix du disque de « Installer »…), dont le joueur a besoin.
+ */
+function isCornerNotification(info: wm.WindowInfo): boolean {
+  const { left, top, right, bottom } = info.rect
   const panel = panelWindowRect()
   const onPanel = !!panel && left < panel.right && right > panel.left && top < panel.bottom && bottom > panel.top
-  return small && inCorner && !onPanel
+  return isInNotificationCorner(info) && !onPanel
 }
 
 /** On regarde une petite fenêtre de launcher plusieurs fois (ms) : elle ne passe « au-dessus » qu'après être apparue */
@@ -67,25 +75,32 @@ function watchNotification(hwnd: wm.Hwnd): void {
   }
 }
 
+/** Une fenêtre vient d'apparaître : un écran d'accueil ou une notification passent derrière. */
+function guard(hwnd: wm.Hwnd): void {
+  const curtain = isCurtainCovering()
+  if ((!curtain && !isHubPanelOpen()) || isPanelWindow(hwnd) || !wm.isWindowShown(hwnd)) return
+  const info = wm.getWindowInfo(hwnd)
+  const fromLauncher = isKnownLauncherExe(wm.getProcessPath(info.pid))
+  if (fromLauncher) watchNotification(hwnd)
+  if (!wm.isSplashWindow(info)) return
+  // D'un launcher connu, ou d'un programme du lancement en cours (l'écran d'accueil du JEU lui-même). Pour
+  // celui-ci, seulement s'il est petit : la vraie fenêtre d'un jeu en plein écran est souvent, elle aussi,
+  // « toujours au-dessus » et sans bords, et elle ne doit pas être rangée derrière.
+  if (!curtain || (!fromLauncher && !(belongsToCurrentLaunch(info.pid) && isSmall(info)))) return
+  console.log(`[splash] Écran d'accueil "${info.title}" remis derrière le rideau`)
+  wm.sendToBack(hwnd) // (tout en bas de la pile : Windows lui retire aussi « toujours au-dessus »)
+}
+
 /** À appeler une fois au démarrage. */
 export function startSplashGuard(): void {
   if (started) return
   started = true
+  startPanelPopups(shownPanelWindow, guard)
   try {
     wm.watchWindowsShown((hwnd) => {
       try {
-        const curtain = isCurtainCovering()
-        if ((!curtain && !isHubPanelOpen()) || isPanelWindow(hwnd) || !wm.isWindowShown(hwnd)) return
-        const info = wm.getWindowInfo(hwnd)
-        const fromLauncher = isKnownLauncherExe(wm.getProcessPath(info.pid))
-        if (fromLauncher) watchNotification(hwnd)
-        if (!wm.isSplashWindow(info)) return
-        // D'un launcher connu, ou d'un programme du lancement en cours (l'écran d'accueil du JEU lui-même). Pour
-        // celui-ci, seulement s'il est petit : la vraie fenêtre d'un jeu en plein écran est souvent, elle aussi,
-        // « toujours au-dessus » et sans bords, et elle ne doit pas être rangée derrière.
-        if (!curtain || (!fromLauncher && !(belongsToCurrentLaunch(info.pid) && isSmall(info)))) return
-        console.log(`[splash] Écran d'accueil "${info.title}" remis derrière le rideau`)
-        wm.sendToBack(hwnd) // (tout en bas de la pile : Windows lui retire aussi « toujours au-dessus »)
+        // (Dans le coin des notifications, même contre une grande fenêtre de launcher : traitée comme une notification)
+        if (isInNotificationCorner(wm.getWindowInfo(hwnd)) || !adoptPopup(hwnd)) guard(hwnd)
       } catch (error) {
         console.error("[splash] Erreur sur un écran d'accueil", error)
       }

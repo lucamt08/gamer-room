@@ -4,7 +4,7 @@
 poussières, faisceau, tuiles carrées, jaquette carrée, logo, image de fond, fond uni, barre d'icônes, dock, boutons ronds, cadre, dégradé, rebond, butée,
 sons, son de l'interface, tic, souffle, ambiance, nappe, Web Audio, variante, variant, inspiré des consoles,
 fond de la DA, fond blanc, fond clair, affiche floue, salle obscure, rideau, écran de chargement, bandes noires,
-rond, iris, fenêtres, boutons du haut, manette, allure, look
+rond, iris, fenêtres, boutons du haut, manette, allure, look, carte « Installer », jeu qui s'installe
 
 **Fichiers :**
 [HomeCinema.tsx](../../src/renderer/src/cinema/HomeCinema.tsx) ·
@@ -109,7 +109,9 @@ Plus de lampe à lave dans ces DA : chacune a sa sortie, son écran de chargemen
 | **Nouvelle DA** | L'interface s'efface sur son dégradé | Une fente s'ouvre sur le dégradé : la jaquette au milieu, le titre, une barre aux couleurs de la palette | L'interface revient en fondu |
 
 Les textes (« Lancement du jeu… », « Retour à Gamer Room… »), la barre de mise à jour et les boutons « Afficher le
-launcher » / « Annuler » sont les mêmes que dans la DA d'origine.
+launcher » / « Annuler » sont les mêmes que dans la DA d'origine. Les [animations de lancement au
+choix](./animations-de-lancement.md) (Le trait, Lever de rideau, Le titre) n'existent que dans la DA principale : ici, le
+réglage est gardé, mais ne sert pas.
 
 ### Les fenêtres
 
@@ -122,10 +124,17 @@ Paramètres, « Modifier le jeu », Rechercher, Sortie du son… prennent l'allu
   onglet choisi **rempli de couleur**, et un **cadre de couleur détaché** autour du bouton choisi.
 - **Nouvelle DA** : le verre d'origine.
 
-**Tout le reste suit aussi la DA**, avec les mêmes idées : le **menu en jeu** (et sa page « Partie vocale »), le
+**Tout le reste suit aussi la DA**, avec les mêmes idées : le **menu en jeu** (un panneau à droite, et sa page « Partie
+vocale » ; la DA principale a [ses deux menus à elle](./menu-en-jeu.md)), le
 **menu rapide** de la manette, la **vitrine d'une fenêtre d'un autre programme** (son cadre, sa bande de titre, ses
-tuiles), le **cadre de la manette** dans cette fenêtre, le **clavier virtuel**, la carte et la notification de la
-partie vocale, le **Lecteur** de musique (pochette, boutons, playlists) et les cartes de Paramètres → **Comptes**. En Cinéma, ce qui est choisi devient clair ; en Pop, il est entouré d'un cadre de couleur détaché.
+tuiles), la [carte « Installer »](./installations.md) et les petites questions des magasins, le **cadre de la manette** dans
+une fenêtre, le **clavier virtuel**, la carte de la partie vocale, les **notifications** (partie vocale, « Installé, prêt à
+jouer »), le **Lecteur** de musique (pochette, boutons, playlists) et les cartes de Paramètres → **Comptes**. En Cinéma, ce
+qui est choisi devient clair ; en Pop, il est entouré d'un cadre de couleur détaché.
+
+**Un jeu qui s'installe** se voit aussi sur l'accueil : sa vignette dit « 42 % » (« En pause », « En attente »…). Les
+couleurs qui montent sur la jaquette, elles, n'existent que dans la DA principale
+([Installer un jeu](./installations.md)).
 
 ## Les commandes
 
@@ -168,7 +177,7 @@ Tous les boutons de l'accueil sont donc atteignables à la manette : aucun n'est
   (`da-pop`, `bg-light`…). Tout le style qui dépend de la DA part de ces deux classes. L'allure est aussi notée
   dans `localStorage` : le **rideau** est une autre fenêtre, qui ne reçoit pas les réglages ; il la lit là, et le
   navigateur le prévient quand elle change (évènement `storage`).
-  Dans la DA principale s'ajoutent les classes de ses **versions au choix** (`dav-win-…`, `dav-ov-…`), et son
+  Dans la DA principale s'ajoutent les classes de ses **versions au choix** (`dav-win-…`, `dav-la-…`), et son
   allure à elle est dans `da-classic.css` (voir [Apparence](./apparence.md#la-da-de-la-maquette)) : un changement
   d'un fichier commun (`styles.css`, `Modal.tsx`, `morph.ts`…) se vérifie aussi dans la DA principale.
 - **Les fonds** (`da-backgrounds.css`) : chaque fond est rangé dans une variable, `--da-background`, que le hub ET
@@ -189,15 +198,19 @@ Tous les boutons de l'accueil sont donc atteignables à la manette : aucun n'est
   `--iris-y`) pour que le rond se referme SUR elle.
 - **Les fenêtres** (`da-windows.css`) retouchent les règles de base de `styles.css` (`.modal`, `.btn`, `.tabs`,
   champs…) sous `html.da-cinema` et `html.da-pop`.
-- **Le reste** (`da-surfaces.css`) fait pareil pour ce qui n'est pas une fenêtre classique : menu en jeu, menu
-  rapide, vitrine et masque du panneau des fenêtres, clavier virtuel, notifications. Le menu en jeu, le masque et la
-  notification sont d'**autres fenêtres** de l'appli : `look.ts` leur pose les mêmes classes (`da-…`), et elles
-  sont prévenues d'un changement par l'évènement `storage`, comme le rideau.
+- **Le reste** (`da-surfaces.css`) fait pareil pour ce qui n'est pas une fenêtre classique : menu en jeu
+  (`OverlayPanel.tsx`), menu rapide, vitrine et masque du panneau des fenêtres, carte « Installer », clavier virtuel,
+  notifications. Le menu en jeu, le masque et la notification sont d'**autres fenêtres** de l'appli : `look.ts` leur pose les
+  mêmes classes (`da-…`), et elles sont prévenues d'un changement par l'évènement `storage`, comme le rideau.
 - **Le cadre de la manette** dans une fenêtre d'un autre programme est dessiné par le processus principal
   (`main/highlight.ts`), qui ne voit pas ces classes : il lit les réglages `homeStyle` et `buttonColor`
   (`paletteOf`, `shared/palettes.ts`) à chaque fois qu'il se montre.
 - **Le cadre de la vitrine** : sa couleur (`--panel-bezel`) et son arrondi (`--panel-well-radius`) sont deux
   variables, lues par le cadre du hub ET par le masque posé sur la fenêtre : les deux restent identiques.
+- **L'arrivée de cette vitrine** est la même dans toutes les DA : la
+  [mise au point](../decisions/0063-mise-au-point-des-fenetres.md). Seul le fond change : Cinéma l'assombrit plus, Pop ne le
+  floute pas. Dans la DA principale, la carte « Installer » n'a pas de boîte, ses mots sont posés sur le hub flou ; Cinéma et
+  Pop lui donnent la leur (`.launcher-card`).
 - **La manette** : sur l'accueil, le cadre a quatre « étages » (`HomeZone`, `homeProps.ts`) : les boutons du haut
   (`top`), la rangée (`row`), Jouer et « ⋯ » (`actions`, Cinéma seulement) et le menu du dessous (`sections`).
   `AppConsole.tsx` tient la liste des boutons du haut (`topButtons`), dans l'ordre où chaque accueil les affiche.

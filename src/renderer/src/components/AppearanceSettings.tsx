@@ -1,6 +1,7 @@
 // Rubrique « Apparence » des Paramètres (SettingsPanel.tsx), une ligne par réglage, chacune avec sa page :
 //  - Style du hub (DA d'origine, nouvelle DA, Cinéma ou Pop) ;
 //  - DA principale : le carrousel (3D ou à plat, sa place) et ce qu'il y a derrière lui (CarouselSettings.tsx) ;
+//  - DA principale : l'animation de lancement d'un jeu (LaunchAnimationSettings.tsx) ;
 //  - DA principale : ses « versions au choix » (forme des fenêtres, allure du menu en jeu : theme/da-classic.css) ;
 //  - le FOND de la DA choisie (chaque DA a ses propres fonds ; pour la DA d'origine, son fond animé : lampe à lave,
 //    ondes… et son mouvement) ;
@@ -14,6 +15,7 @@ import { backgroundColorName, buttonColorName } from '@shared/palettes'
 import { BACKGROUND_STYLES } from '../lava/backgroundStyles'
 import { BackdropPage, CarouselPage, backdropLabel, carouselSummary } from './CarouselSettings'
 import ColorChoice from './ColorChoice'
+import { LaunchAnimationPage, launchAnimationLabel } from './LaunchAnimationSettings'
 import { ChoiceList, type Choice, type SettingsContext, type SettingsItem } from './settingsItems'
 
 const MOTIONS: { id: Settings['backgroundMotion']; label: string; hint: string }[] = [
@@ -38,11 +40,13 @@ const STYLES: Choice<Settings['homeStyle']>[] = [
 ]
 
 /**
- * DA principale : les réglages qui ont deux versions (choisies dans la maquette de la DA, le « + »). La première
- * est celle du départ. Leur allure : theme/da-classic.css (classes « dav-… » posées par theme/look.ts).
+ * DA principale : les réglages qui ont deux versions. La première est celle du départ.
+ *  - la forme des fenêtres : theme/da-classic.css (classes « dav-win-… » posées par theme/look.ts) ;
+ *  - le menu en jeu (appui long sur le bouton Xbox / PS) : gamemenu/. Ce qu'on met dedans se choisit dans le menu
+ *    lui-même (« Personnaliser »).
  */
 const VERSIONS: {
-  key: 'classicWindowForm' | 'classicOverlayLayout'
+  key: 'classicWindowForm' | 'gameMenu'
   title: string
   choices: { id: string; label: string; hint: string }[]
 }[] = [
@@ -55,11 +59,11 @@ const VERSIONS: {
     ]
   },
   {
-    key: 'classicOverlayLayout',
+    key: 'gameMenu',
     get title() { return t('Menu en jeu') },
     choices: [
-      { id: 'words', get label() { return t('Grosses lettres') }, get hint() { return t('Pas de panneau : de grands mots sur un dégradé sombre.') } },
-      { id: 'rail', get label() { return t('Rail d’icônes') }, get hint() { return t('Une colonne d’icônes rondes à gauche ; celle choisie déplie son nom.') } }
+      { id: 'volet', get label() { return t('Le volet') }, get hint() { return t('Un panneau à gauche, avec de vrais boutons : musique, son, amis, succès…') } },
+      { id: 'trait', get label() { return t('Un seul trait') }, get hint() { return t('Plus minimaliste : des mots et un trait lumineux, rien d’autre.') } }
     ]
   }
 ]
@@ -152,6 +156,13 @@ export function appearanceItems(ctx: SettingsContext): SettingsItem[] {
         label: t('Derrière le carrousel'),
         value: backdropLabel(settings),
         render: () => <BackdropPage {...ctx} />
+      },
+      {
+        kind: 'page',
+        id: 'launchAnimation',
+        label: t('Animation de lancement'),
+        value: launchAnimationLabel(settings),
+        render: () => <LaunchAnimationPage {...ctx} />
       }
     )
     // Ses versions au choix (forme des fenêtres, menu en jeu) : une page chacune

@@ -1,7 +1,8 @@
 # 0035. Le hub en croix : un bandeau en haut, des étages en bas, des tiroirs pour regrouper
 
 - **Date :** 17/12/2026
-- **Statut :** Acceptée
+- **Statut :** Acceptée · complétée par [0068](./0068-menu-sous-le-carrousel-en-lignes.md) (ce qu'il y a dans les étages, et leur
+  allure)
 - **Qui :** Isaac
 
 ## Contexte

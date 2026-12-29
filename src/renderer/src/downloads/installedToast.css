@@ -1,0 +1,108 @@
+/* « Hollow Knight · Installé, prêt à jouer » (InstalledToast.tsx) : la petite carte en haut à droite, dans le hub et par-dessus un
+   jeu. Elle glisse depuis le bord de l'écran (jamais en fondu : un verre en fondu laisse voir le fond net) ; sa jaquette
+   reprend ses couleurs pendant que le trait finit de se remplir, comme sur l'étagère (shelf3d/downloadFill.ts).
+   DA Cinéma et Pop : theme/da-surfaces.css. */
+.installed-toast {
+  /* (1 pixel de la maquette : grandit avec l'écran dans le hub ; la fenêtre par-dessus un jeu, elle, a une taille fixe) */
+  --n: max(1px, 0.0926vh);
+  position: fixed;
+  top: calc(96 * var(--n));
+  right: calc(26 * var(--n));
+  z-index: 46;
+  display: flex;
+  align-items: center;
+  gap: calc(16 * var(--n));
+  max-width: calc(400 * var(--n));
+  padding: calc(10 * var(--n)) calc(24 * var(--n)) calc(10 * var(--n)) calc(10 * var(--n));
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: calc(16 * var(--n));
+  background: rgba(var(--glass-rgb), var(--glass-tint));
+  backdrop-filter: blur(var(--glass-blur)) saturate(1.35);
+  box-shadow:
+    var(--glass-edge),
+    0 calc(14 * var(--n)) calc(40 * var(--n)) rgba(0, 0, 0, 0.42);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  animation: installed-toast-in 0.7s var(--ease-soft) backwards;
+}
+@keyframes installed-toast-in {
+  from {
+    transform: translateX(calc(100% + 60 * var(--n)));
+  }
+}
+.installed-toast.leaving {
+  transform: translateX(calc(100% + 60 * var(--n)));
+  transition: transform 0.35s cubic-bezier(0.5, 0, 0.9, 0.5);
+}
+/* Par-dessus un jeu : la fenêtre est transparente, il n'y a rien à flouter. Le verre est plus foncé pour rester lisible. */
+html.overlay-window .installed-toast {
+  --n: 1px;
+  top: 24px;
+  right: 24px;
+  background:
+    linear-gradient(155deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.02) 45%, transparent 65%),
+    rgba(var(--glass-rgb), 0.9);
+  backdrop-filter: none;
+}
+
+.installed-toast-cover {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: calc(46 * var(--n));
+  height: calc(69 * var(--n));
+  border-radius: calc(8 * var(--n));
+  object-fit: cover;
+  background: color-mix(in srgb, var(--text) 12%, transparent);
+  font-size: calc(22 * var(--n));
+  font-weight: 700;
+  animation: installed-toast-color 0.9s var(--ease-soft) 0.45s backwards;
+}
+@keyframes installed-toast-color {
+  from {
+    filter: grayscale(0.85) brightness(0.65);
+  }
+}
+.installed-toast-text {
+  display: flex;
+  flex-direction: column;
+  min-width: calc(150 * var(--n));
+}
+.installed-toast-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: calc(16 * var(--n));
+  font-weight: 600;
+  line-height: 1.35;
+}
+.installed-toast-state {
+  font-size: calc(13.5 * var(--n));
+  line-height: 1.4;
+  color: var(--muted);
+}
+.installed-toast-line {
+  height: calc(3 * var(--n));
+  margin-top: calc(9 * var(--n));
+  border-radius: 99px;
+  background: var(--accent);
+  box-shadow: 0 0 calc(14 * var(--n)) rgba(var(--accent-rgb), 0.5);
+  transform-origin: 0 50%;
+  animation: installed-toast-fill 0.9s var(--ease-soft) 0.45s backwards;
+}
+html[dir='rtl'] .installed-toast-line {
+  transform-origin: 100% 50%;
+}
+@keyframes installed-toast-fill {
+  from {
+    transform: scaleX(0.72);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .installed-toast,
+  .installed-toast * {
+    animation: none;
+  }
+}

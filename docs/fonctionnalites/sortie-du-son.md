@@ -9,7 +9,8 @@ sons de l'interface, bip, clic, tic, valider, retour, refus, lancement, notifica
 [AudioPicker.tsx](../../src/renderer/src/components/AudioPicker.tsx) ·
 [soundIcons.tsx](../../src/renderer/src/components/soundIcons.tsx) ·
 [TopBar.tsx](../../src/renderer/src/components/TopBar.tsx) ·
-[GameOverlay.tsx](../../src/renderer/src/components/GameOverlay.tsx) ·
+[useSound.ts](../../src/renderer/src/gamemenu/data/useSound.ts) (dans le menu en jeu) ·
+[OverlayPanel.tsx](../../src/renderer/src/components/OverlayPanel.tsx) (le menu en jeu des DA de test) ·
 [uiSounds.ts](../../src/renderer/src/uiSounds.ts) ·
 [sound.ts](../../src/renderer/src/sound.ts) ·
 [introSound.ts](../../src/renderer/src/intro/introSound.ts)
@@ -19,7 +20,7 @@ sons de l'interface, bip, clic, tic, valider, retour, refus, lancement, notifica
 On règle le **volume** de Windows et on choisit par où **sort** le son (casque, enceintes, écran…) sans quitter
 Gamer Room : depuis le **hub** (case « Son » du [bandeau du haut](./etages-du-hub.md) : stick vers le haut) ou **en jeu** (appui long sur le bouton
 Xbox / PS → « Volume » et « Sortie du son »). L'appui long marche aussi **hors jeu**, depuis le hub : le même
-menu s'ouvre avec seulement le son (voir [Bouton Xbox / PS](./bouton-xbox-ps-et-menu-en-jeu.md)). À sa fermeture, le
+menu s'ouvre, sans ce qui parle d'un jeu (voir [Bouton Xbox / PS](./bouton-xbox-ps-et-menu-en-jeu.md)). À sa fermeture, le
 hub reprend la main (sinon la manette ne répondait plus).
 
 ## Ce que voit le joueur
@@ -37,10 +38,11 @@ Sous le volume général, un curseur **Musique** (♫) règle la musique seule (
   - dessous, la liste des sorties branchées ; la coche ✓ montre celle utilisée en ce moment.
   Un clic (ou A à la manette) choisit une sortie et ferme la fenêtre ; un message confirme « Le son sort maintenant
   par : … ».
-- **En jeu** : le [menu en jeu](./bouton-xbox-ps-et-menu-en-jeu.md) a une ligne **« Volume »** avec sa jauge :
-  quand elle est choisie, gauche / droite règlent le son et A le coupe ou le remet. Puis un choix **« Sortie du son »**, avec le nom
-  de la sortie actuelle en petit dessous. A ouvre la liste à la place du menu : haut / bas pour choisir, A pour
-  valider, B pour revenir au menu.
+- **Dans le [menu sous le carrousel](./etages-du-hub.md)**, la ligne « Ce PC » montre aussi les sorties du son (5 au plus), avec
+  les barres du volume sur celle par où le son sort : A en choisit une autre, ou ouvre le réglage du volume.
+- **En jeu** : le [menu en jeu](./menu-en-jeu.md) a **« Volume »** (gauche / droite règlent le son sans rien ouvrir, X le
+  coupe ou le remet ; ouvert, il règle aussi la musique à part) et **« Sortie du son »**, avec le nom de la sortie
+  actuelle (X passe à la suivante ; ouvert, on choisit dans la liste). Dans les DA de test, c'est A qui coupe le son.
 
 Les noms sont ceux de Windows (Paramètres → Son), par exemple « Casque (Razer Nari Ultimate - Game) ».
 
@@ -77,7 +79,7 @@ Un hub de console, ça s'**entend** : de petits sons répondent à ce qu'on fait
 | **Clic** | à chaque jaquette qu'on dépasse en faisant défiler | [sound.ts](../../src/renderer/src/sound.ts) (`playTick`) |
 | **Valider** (deux notes qui montent) | une fenêtre ou la fiche d'un jeu s'ouvre | [uiSounds.ts](../../src/renderer/src/uiSounds.ts) |
 | **Retour** (une note qui descend) | l'un d'eux se ferme | `uiSounds.ts` |
-| **Étage** (« fwip ») | on change d'étage dans le hub : il descend quand on descend, monte quand on remonte | `uiSounds.ts` (`playFloor`) |
+| **Étage** (« fwip ») | on change de ligne dans le [menu sous le carrousel](./etages-du-hub.md) : il descend quand on descend, monte quand on remonte | `uiSounds.ts` (`playFloor`) |
 | **Refus** (« bonk » grave) | un jeu refuse de se lancer (message d'erreur) | `uiSounds.ts` |
 | **Lancement** (3 cloches qui montent) | on lance un jeu | `uiSounds.ts` |
 | **Retour au hub** (3 cloches qui descendent) | le rideau se lève après une partie | `uiSounds.ts` |

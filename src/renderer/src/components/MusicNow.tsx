@@ -8,7 +8,7 @@
 // Aussi le petit lecteur en bas de l'onglet Playlists et des résultats de recherche (MusicMini).
 // Les dessins des boutons : musicIcons.tsx.
 import { useEffect, useState, type ReactElement } from 'react'
-import type { NowPlaying, MusicPlaylist } from '@shared/types'
+import type { NowPlaying, MusicPlaylist, MusicRepeat, MusicTrack } from '@shared/types'
 import { t } from '@shared/i18n'
 import MusicVolumeSlider from './MusicVolumeSlider'
 import { NextIcon, PauseIcon, PlayIcon, PreviousIcon, ShuffleIcon } from './musicIcons'
@@ -30,6 +30,11 @@ export interface Track {
   contextUri: string | null
   /** Le numéro du titre chez son service (Apple Music), s'il le donne */
   itemId: string | null
+  /** Pour le lecteur du menu en jeu (gamemenu/player/) : les morceaux d'après, et répéter */
+  next: MusicTrack[]
+  repeat: MusicRepeat
+  /** Le cœur (null : son service n'en a pas ; undefined : pas encore su) */
+  liked: boolean | null | undefined
 }
 
 /** Ce qui joue : le service (s'il joue, ou si rien d'autre ne joue), sinon ce que dit Windows. */
@@ -48,7 +53,10 @@ export function currentTrack(music: MusicView, nowPlaying: NowPlaying | null, ap
       progressMs: s.progressMs,
       durationMs: s.durationMs,
       contextUri: s.contextUri,
-      itemId: s.itemId ?? null
+      itemId: s.itemId ?? null,
+      next: s.next ?? [],
+      repeat: s.repeat ?? 'off',
+      liked: music.service === 'applemusic' ? s.liked : null
     }
   }
   if (!nowPlaying) return null
@@ -63,7 +71,10 @@ export function currentTrack(music: MusicView, nowPlaying: NowPlaying | null, ap
     progressMs: 0,
     durationMs: 0,
     contextUri: null,
-    itemId: null
+    itemId: null,
+    next: [],
+    repeat: 'off',
+    liked: null
   }
 }
 

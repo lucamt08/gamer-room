@@ -35,6 +35,7 @@ import {
 } from '@shared/carnet'
 import { clipView, getClip, listClips, pruneClips, removeClip } from '../clips/clipStore'
 import { getHub, sendToHub } from '../hub'
+import { sendToHubAndMenu } from '../toWindows'
 import { getGames } from '../library'
 import { getIdentity } from '../social/identity'
 import { listFriends } from '../social/friendsStore'
@@ -459,7 +460,7 @@ export async function carnetPublicPerson(id: string): Promise<boolean> {
 
 /** Renvoie l'état à l'interface (après un changement chez nous ou chez un ami). */
 export function broadcastCarnet(): void {
-  sendToHub(IPC.carnetState, getCarnetState())
+  sendToHubAndMenu(IPC.carnetState, getCarnetState())
 }
 
 /** Petit message du carnet (« Luca a noté Hades ») : seulement si le joueur regarde le hub, jamais par-dessus un jeu. */

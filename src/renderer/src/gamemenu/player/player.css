@@ -1,0 +1,314 @@
+/* ==========================================================================
+   Le LECTEUR du menu en jeu (Player.tsx) : son verre, ce qui joue, la barre du morceau, les petits mots du coin. Les playlists,
+   les morceaux et la recherche : lists.css. Le même dans les deux menus, avec l'allure de chacun :
+    - « Un seul trait » (.is-glass) : dans son verre à lui. Ce qu'on choisit s'éclaire, le reste baisse d'un ton ;
+    - « Le volet » (.is-left) : posé dans le volet. Ce qu'on choisit devient CLAIR (plaque claire, texte foncé) : left.css.
+   En plein écran : full/full.css.
+   Où se trouve chaque chose, sa taille et de combien on la voit sont écrits à chaque image par le code : pas ici.
+   Mesures : 1cqh = 1 % de la hauteur de l'écran. Les mêmes nombres sont dans geometry.ts.
+   ========================================================================== */
+.mp,
+.mp-over,
+.mp-song {
+  position: absolute;
+  inset: 0;
+}
+.mp {
+  --mp-shade: 8 9 12;
+  /* (la couleur de ce qui est allumé, assombrie pour la plaque claire) */
+  --mp-on-plate: color-mix(in srgb, var(--c-on) 58%, var(--gm-deep));
+  color: var(--gm-text);
+  text-shadow: var(--gm-shadow);
+}
+:is(.mp-panel, .mp-over, .mp-song, .mp-low, .mp-home, .mp-next) > *,
+.mp > :is(.mp-panel, .mp-bar, .mp-seek, .mp-search),
+.mp-row > * {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+/* (il arrive, il s'en va, ou autre chose est écrit à sa place : rien ne s'y clique) */
+.mp .is-off * {
+  pointer-events: none !important;
+}
+.mp-blank {
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--gm-text) 9%, transparent);
+}
+.mp-blank > .gm-svg {
+  width: 38%;
+  height: 38%;
+  opacity: 0.6;
+}
+
+/* ---------- Son verre (« Un seul trait ») ---------- */
+.mp-panel {
+  overflow: hidden;
+}
+.is-glass > .mp-panel {
+  /* (un clic entre deux choses reste dans le lecteur : il ne referme pas le menu) */
+  pointer-events: auto;
+  box-shadow: 0 2cqh 7cqh rgba(0, 0, 0, 0.55);
+}
+.is-glass > .mp-panel::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.09);
+  pointer-events: none;
+}
+/* Le jeu, tout flou : il ne bouge pas avec le lecteur (Player.tsx le retient), comme à travers du verre */
+.mp-photo {
+  width: 100cqw;
+  height: 100cqh;
+  background: var(--gm-photo, linear-gradient(rgb(var(--glass-rgb)), rgb(var(--glass-rgb)))) center / cover;
+  filter: saturate(1.35);
+}
+.mp-photo::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(var(--glass-rgb), 0.62);
+}
+/* La pochette donne sa couleur au verre */
+.mp-panel > .mp-tint {
+  top: -19cqh;
+  left: -22cqh;
+  width: 100cqh;
+  height: 134cqh;
+  opacity: 0.5;
+  filter: blur(7cqh) saturate(1.5) brightness(0.5);
+}
+.mp-tint > .gm-picture {
+  width: 100%;
+  height: 100%;
+}
+
+/* ---------- Ce qui joue : la pochette, le titre, le temps, les commandes ---------- */
+.mp-waiting {
+  width: 31cqh;
+  height: 31cqh;
+  transform-origin: 0 100%;
+}
+.mp-waiting > img {
+  width: 100%;
+  height: 100%;
+  border-radius: 0.9cqh;
+  object-fit: cover;
+  box-shadow: 0 1cqh 4cqh rgba(0, 0, 0, 0.5);
+}
+.mp-cover {
+  overflow: hidden;
+  background: var(--gm-deep);
+  box-shadow: 0 1cqh 4cqh rgba(0, 0, 0, calc(0.5 * var(--deep, 0)));
+}
+.mp-cover > .gm-picture,
+.mp-nothing {
+  position: absolute;
+  inset: 0;
+}
+.mp-nothing {
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--c-on) 16%, rgb(var(--glass-rgb)));
+}
+.mp-nothing > .gm-svg {
+  width: 26%;
+  height: 26%;
+  opacity: 0.5;
+}
+/* (de l'ombre sous les mots du haut, et sous le titre) */
+.mp-dark {
+  position: absolute;
+  inset: 0;
+  opacity: var(--dark, 0);
+  background:
+    linear-gradient(rgb(var(--mp-shade) / 0.74), rgb(var(--mp-shade) / 0.5) 8%, rgb(var(--mp-shade) / 0.14) 20%, transparent 32%),
+    linear-gradient(
+      transparent 46%,
+      rgb(var(--mp-shade) / 0.16) 58%,
+      rgb(var(--mp-shade) / 0.52) 74%,
+      rgb(var(--mp-shade) / 0.82) 90%,
+      rgb(var(--mp-shade) / 0.88)
+    );
+}
+.mp-title {
+  font: 500 5.2cqh / 1.08 var(--font-title);
+  letter-spacing: -0.045em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transform-origin: 0 0;
+}
+.mp-artist {
+  overflow-x: clip;
+  text-overflow: ellipsis;
+  font-size: 2.35cqh;
+  line-height: 1.25;
+  white-space: nowrap;
+  transform-origin: 0 0;
+}
+.mp-time {
+  font-size: 1.8cqh;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.mp-key {
+  display: grid;
+  place-items: center;
+  width: 5.6cqh;
+  height: 5.6cqh;
+  color: color-mix(in srgb, var(--gm-text) 82%, transparent);
+  transition: color 0.2s;
+}
+.mp-key > .gm-svg {
+  position: relative;
+  width: 3.3cqh;
+  height: 3.3cqh;
+  filter: drop-shadow(0 1px 0.4cqh rgba(0, 0, 0, 0.6));
+}
+.mp-key.is-play > .gm-svg {
+  width: 5cqh;
+  height: 5cqh;
+}
+.mp-key:is(.is-shuffle, .is-repeat, .is-like) > .gm-svg {
+  width: 2.7cqh;
+  height: 2.7cqh;
+}
+/* Une commande est choisie : les autres baissent d'un ton */
+.has-focus > .mp-key,
+.has-focus > .mp-volume {
+  color: color-mix(in srgb, var(--gm-text) 44%, transparent);
+}
+.mp-song > :is(.mp-key, .mp-volume).is-on,
+.with-mouse .mp-song > .mp-key:hover {
+  color: var(--gm-text);
+}
+.mp-song > .mp-key.is-lit {
+  color: var(--c);
+}
+.mp-song.has-focus > .mp-key.is-lit:not(.is-on) {
+  color: color-mix(in srgb, var(--c) 70%, transparent);
+}
+.mp-volume {
+  display: flex;
+  align-items: center;
+  gap: 1.2cqh;
+  width: 20.8cqh;
+  color: color-mix(in srgb, var(--gm-text) 82%, transparent);
+  transition: color 0.2s;
+}
+.mp-volume > .gm-svg {
+  width: 2.7cqh;
+  height: 2.7cqh;
+}
+.gm .mp-volume:not(.is-on) {
+  --c: var(--gm-text);
+}
+.mp-after {
+  font-size: 2cqh;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+.mp-after > b {
+  margin-left: 0.55em;
+  font-weight: 550;
+}
+
+/* La barre du morceau (« Le volet » : dans « Un seul trait », c'est LE trait), et là où on l'attrape à la souris */
+.mp-bar > i {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: 9cqh;
+}
+.mp-bar > i:first-child {
+  width: 100%;
+  height: 0.22cqh;
+  margin-top: -0.11cqh;
+  background: color-mix(in srgb, var(--gm-text) 26%, transparent);
+}
+.mp-bar > i:last-child {
+  width: var(--lit, 0);
+  height: 0.5cqh;
+  margin-top: -0.25cqh;
+  background: var(--c-on);
+  box-shadow: 0 0 1.5cqh color-mix(in srgb, var(--c-on) 62%, transparent);
+}
+.mp-seek {
+  height: 3.4cqh;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+/* ---------- Les petits mots en haut, et « Retour » ---------- */
+.mp-corner {
+  display: flex;
+  align-items: center;
+  gap: 2.2cqh;
+}
+.mp-word {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+  font-size: 1.66cqh;
+  line-height: 1.35;
+  white-space: nowrap;
+  color: color-mix(in srgb, var(--gm-text) 84%, transparent);
+  transition: color 0.2s;
+}
+.mp-word > .gm-svg {
+  width: 1.15em;
+  height: 1.15em;
+}
+.mp-back {
+  gap: 0.18em;
+}
+.mp-word.is-on,
+.with-mouse :is(.mp-word, .mp-less):hover {
+  color: var(--gm-text);
+}
+.is-glass .mp-word.is-on > .gm-svg {
+  color: var(--c-on);
+}
+.is-glass .mp-corner:has(.is-on) > :not(.is-on) {
+  color: color-mix(in srgb, var(--gm-text) 48%, transparent);
+}
+/* (la manette et le clavier ont leur bouton « retour ») */
+.gm:not(.with-mouse) .mp-back {
+  display: none;
+}
+.mp-less {
+  display: grid;
+  place-items: center;
+  width: 3.4cqh;
+  height: 5.8cqh;
+  color: color-mix(in srgb, var(--gm-text) 78%, transparent);
+}
+.mp-less > .gm-svg {
+  width: 2.3cqh;
+  height: 2.3cqh;
+}
+/* Le haut replié, qu'on choisit pour revenir à « En écoute » */
+.mp-hit::before {
+  content: '';
+  position: absolute;
+  inset: 1.5cqh 0 1.8cqh;
+  border-radius: 1.2cqh;
+  background: linear-gradient(90deg, rgba(var(--accent-rgb), 0.3), rgba(var(--accent-rgb), 0.16) 55%, rgba(var(--accent-rgb), 0.05));
+  opacity: 0;
+  transition: opacity 0.16s;
+}
+.mp-hit.is-on::before {
+  opacity: 1;
+}
+.mp-say {
+  max-width: 46cqh;
+  font-size: 2cqh;
+  line-height: 1.45;
+  text-wrap: pretty;
+  opacity: 0.74;
+}

@@ -19,8 +19,10 @@
 // Ce qui n'est jamais fermé : les magasins (Steam, Epic… restent ouverts), les programmes vitaux de Windows,
 // et tout ce qui tournait déjà avant le lancement.
 //
-// Durée : 60 s, prolongée tant que le magasin télécharge une mise à jour du jeu (30 min au plus). Elle s'arrête
-// dès qu'on relance un jeu (voir stopCancelGuard) : sinon elle fermerait le nouveau lancement.
+// Durée : 60 s, prolongée tant que le magasin met le jeu à jour. Le joueur est revenu dans le hub pendant une mise à jour ? Le magasin
+// la finit, puis lancerait le jeu tout seul : la garde l'attend, même des heures (elle regarde alors moins souvent, et ne tient plus
+// le hub devant). Elle s'arrête quand on relance ce jeu (makeWayForLaunch), sinon elle fermerait le nouveau lancement. Si c'est un
+// AUTRE qu'on lance, elle reste « de côté » : elle ne surveille plus que les programmes du premier.
 
 import { execFile } from 'node:child_process'
 import type { Game } from '@shared/types'
@@ -33,8 +35,8 @@ import { isInstallerExe, isKnownLauncherExe, isPublisherLauncherExe, isSteamClie
 const CHECK_INTERVAL = 150
 /** Durée de la garde après l'annulation (ou après la fin du téléchargement d'une mise à jour). */
 const GUARD_TIME = 60_000
-/** Durée maximale, mise à jour comprise. */
-const GUARD_MAX = 30 * 60_000
+/** Une mise à jour qui dure : passée la première minute, on ne regarde que tous les … ms. */
+const CALM_INTERVAL = 500
 
 /** Ce que la garde doit savoir du lancement annulé. */
 export interface CancelledLaunch {
@@ -50,10 +52,10 @@ export interface CancelledLaunch {
   /** Appelé quand la garde vient de fermer un programme du jeu (pour redonner la main au hub). */
   afterKill: () => void
   /**
-   * Le hub, s'il est seul à l'écran (affiché, pas de partie ni de lancement en cours), sinon null. `panelOpen` :
-   * le panneau des fenêtres est ouvert dessus (c'est lui qui règle alors « toujours au-dessus », voir launcherEmbed.ts).
+   * Le hub, s'il est seul à l'écran (affiché, pas de partie ni de lancement en cours), sinon null. `busy` : un autre s'en occupe
+   * en ce moment et règle « toujours au-dessus » (le panneau des fenêtres, launcherEmbed.ts ; un ordre à Steam, steamButton.ts).
    */
-  hub: () => { hwnd: wm.Hwnd; panelOpen: boolean } | null
+  hub: () => { hwnd: wm.Hwnd; busy: boolean } | null
   /** Redonne la main au hub (une fenêtre du magasin, ouverte derrière lui, vient de la prendre). */
   refocusHub: () => void
 }
@@ -61,6 +63,9 @@ export interface CancelledLaunch {
 interface Guard {
   launch: CancelledLaunch
   startedAt: number
+  checkedAt: number
+  /** Un autre jeu a été lancé depuis (voir en haut du fichier). */
+  aside: boolean
   /** Fin prévue (repoussée tant qu'une mise à jour se télécharge). */
   until: number
   /** Programmes déjà examinés qui ne sont pas « du jeu » (lire le chemin d'un programme coûte un peu). */
@@ -78,14 +83,17 @@ interface Guard {
   timer: NodeJS.Timeout
 }
 
-let guard: Guard | null = null
+/** Une garde par jeu : celle du dernier lancement annulé, et celles d'avant dont le jeu se met encore à jour. */
+const guards = new Map<string, Guard>()
 
-/** Démarre la garde pour ce lancement annulé (remplace la précédente). */
+/** Démarre la garde pour ce lancement annulé. */
 export function startCancelGuard(launch: CancelledLaunch): void {
-  stopCancelGuard()
+  makeWayForLaunch(launch.game)
   const g: Guard = {
     launch,
     startedAt: Date.now(),
+    checkedAt: 0,
+    aside: false,
     until: Date.now() + GUARD_TIME,
     ignored: new Set(),
     killed: new Set(),
@@ -101,17 +109,27 @@ export function startCancelGuard(launch: CancelledLaunch): void {
       }
     }, CHECK_INTERVAL)
   }
-  guard = g
+  guards.set(launch.game.id, g)
   console.log(`[launcher] Garde d'après annulation démarrée pour "${launch.game.name}"`)
   check(g) // (tout de suite : un programme du jeu tourne peut-être déjà, sans fenêtre)
 }
 
-/** Arrête la garde (un nouveau lancement commence, ou Gamer Room se ferme). */
-export function stopCancelGuard(): void {
-  if (!guard) return
-  clearInterval(guard.timer)
-  releaseHub(guard)
-  guard = null
+/** Ce jeu se lance : sa garde s'arrête, et celle d'un autre qui se met encore à jour lui laisse la place (voir en haut du fichier). */
+export function makeWayForLaunch(game: Game): void {
+  for (const [id, g] of [...guards]) {
+    if (id === game.id || !g.launch.stillUpdating()) {
+      stop(g)
+      continue
+    }
+    g.aside = true
+    releaseHub(g)
+  }
+}
+
+function stop(g: Guard): void {
+  clearInterval(g.timer)
+  releaseHub(g)
+  guards.delete(g.launch.game.id)
 }
 
 /** Le hub redevient une fenêtre normale (si c'est la garde qui l'avait mis « toujours au-dessus »). */
@@ -135,8 +153,8 @@ function isWindowOfLaunch(g: Guard, hwnd: wm.Hwnd): boolean {
 function keepHubInFront(g: Guard): void {
   const hub = g.launch.hub()
   if (!hub) return releaseHub(g) // (hub caché, autre partie… : plus rien à tenir)
-  if (hub.panelOpen) {
-    g.topmostHub = null // (le panneau des fenêtres a pris le relais : c'est lui qui défera « toujours au-dessus »)
+  if (hub.busy) {
+    g.topmostHub = null // (l'autre a pris le relais : c'est lui qui défera « toujours au-dessus »)
     return
   }
   if (g.userLeft) return
@@ -173,16 +191,22 @@ function isGameOfLaunch(g: Guard, pid: number, path: string | null): boolean {
 }
 
 function check(g: Guard): void {
-  if (guard !== g) return
+  if (guards.get(g.launch.game.id) !== g) return
   const now = Date.now()
-  if (g.launch.stillUpdating()) g.until = Math.max(g.until, now + GUARD_TIME)
-  if (now > g.until || now - g.startedAt > GUARD_MAX) {
-    console.log("[launcher] Garde d'après annulation terminée")
-    stopCancelGuard()
-    return
+  const updating = g.launch.stillUpdating()
+  if (updating) g.until = now + GUARD_TIME
+  if (now > g.until) {
+    console.log(`[launcher] Garde d'après annulation terminée pour "${g.launch.game.name}"`)
+    return stop(g)
   }
+  const calm = updating && now - g.startedAt > GUARD_TIME
+  if (calm && now - g.checkedAt < CALM_INTERVAL) return
+  g.checkedAt = now
 
-  keepHubInFront(g)
+  if (calm) {
+    releaseHub(g)
+    g.userLeft = false // (à la fin de la mise à jour, le hub se tient de nouveau devant ce que le magasin ouvre… s'il est à l'écran)
+  } else if (![...guards.values()].some((other) => other !== g && other.topmostHub !== null)) keepHubInFront(g)
 
   const { game, launchTime, knownPids, windowsBeforeLaunch } = g.launch
   const processes = wm.snapshotProcesses()
@@ -219,7 +243,9 @@ function check(g: Guard): void {
   // Le programme fermé avait pris la main : Windows ne la rend à personne tout seul (clavier dans le vide)
   if (stolen) g.launch.afterKill()
 
-  // Fenêtres de launchers ouvertes par ce lancement (launcher de l'éditeur démarré par Steam…) : fermées poliment
+  // Fenêtres de launchers ouvertes par ce lancement (launcher de l'éditeur démarré par Steam…) : fermées poliment.
+  // (Pas une garde « de côté » : ce sont peut-être celles de l'autre jeu)
+  if (g.aside) return
   for (const w of wm.listAppWindows()) {
     if (w.pid === process.pid || windowsBeforeLaunch.has(w.hwnd) || g.closed.has(w.hwnd) || g.killed.has(w.pid)) continue
     const path = wm.getProcessPath(w.pid)

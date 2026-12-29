@@ -29,6 +29,17 @@ export const IPC = {
   launcherPanelPad: 'launcher-panel:pad', // main → renderer : la manette dans le panneau (aide, boutons de la fenêtre)
   launcherPanelPress: 'launcher-panel:press', // appuyer sur un bouton de la fenêtre (son numéro dans la liste)
   launcherPanelMail: 'launcher-panel:mail', // « Mes mails » : ouvrir la boîte mail du joueur dans le panneau
+  // La carte « Installer » de Gamer Room, à la place de la fenêtre du magasin (main/installCard/)
+  installChoose: 'install:choose', // un disque, un dossier ou une case : fait tout de suite dans la boîte du magasin
+  installOrder: 'install:order', // « Installer »
+  installShowStore: 'install:show-store', // « Voir la fenêtre de Steam » : la vraie fenêtre, à la place de la carte
+  listFolders: 'install:folders', // choisir un autre dossier : les disques, puis leurs dossiers
+  // Le programme du panneau demande un dossier : il se choisit dans Gamer Room (main/folderWindow.ts)
+  folderAnswer: 'launcher-panel:folder', // le dossier choisi, ou null (annulé)
+  folderShowReal: 'launcher-panel:folder-window', // « Voir la fenêtre de Windows »
+  // Il pose une petite question : elle est posée par Gamer Room (main/questionCard/)
+  questionAnswer: 'launcher-panel:question', // la réponse du joueur
+  questionShowReal: 'launcher-panel:question-window', // « Voir la fenêtre de Steam »
   panelMaskState: 'panel-mask:state', // main → masque posé sur la fenêtre du panneau (titre, tailles)
   panelKeyboard: 'panel-keyboard:state', // main → clavier virtuel du panneau (main/panelKeyboard.ts) : ce qu'il montre
   panelKeyboardReady: 'panel-keyboard:ready', // la page du clavier est prête à dessiner
@@ -41,6 +52,10 @@ export const IPC = {
 
   steamInstallProgress: 'steam:install-progress', // main → renderer (téléchargements en cours)
   getInstallProgress: 'steam:get-install-progress', // renderer → main : où en sont les téléchargements (à l'ouverture)
+  downloads: 'downloads:changed', // main → renderer : les téléchargements en cours, tous magasins (shared/downloads.ts)
+  getDownloads: 'downloads:get', // renderer → main : les mêmes, demandés à l'ouverture
+  controlDownload: 'downloads:control', // renderer → main : le mettre en route, ou en pause
+  gameReady: 'downloads:ready', // main → renderer : ce jeu vient de finir de s'installer, ou de se mettre à jour (petite notification)
   gameInfo: 'game:info', // fiche du jeu (Steam ou Wikipédia) + succès Steam (panneau de détails)
   gameArt: 'game:art', // grande image de fond + logo du jeu (accueil, voir gameArt.ts)
   animatedHero: 'game:animated-hero', // images animées possibles du jeu (fond du hub, SteamGridDB, voir animatedHero.ts)
@@ -54,6 +69,9 @@ export const IPC = {
   resumeGame: 'game:resume', // « Reprendre le jeu » : cache le hub et remet le jeu devant
   showLauncher: 'game:show-launcher', // « Afficher le launcher » de l'écran de chargement
   curtainContent: 'curtain:content', // main → rideau : ce qu'il doit afficher (voir main/curtain.ts)
+  filmCue: 'film:cue', // main → hub, rideau : un ordre de l'animation de lancement (voir main/film/)
+  filmReply: 'film:reply', // hub, rideau → main : la réponse à un ordre
+  filmKit: 'film:kit', // hub → main → rideau : de quoi dessiner la même image que le hub (voir film/hub/kit.ts)
   lavaRequest: 'lava:request', // main → fenêtre : « donne l'état de ta lave » (voir main/lavaSync.ts)
   lavaState: 'lava:state', // fenêtre → main : la réponse (temps et énergie de la lave)
   lavaApply: 'lava:apply', // main → fenêtre : « prends cet état » (le hub et le rideau n'ont qu'une seule lave)
@@ -98,7 +116,8 @@ export const IPC = {
 
   // Menu en jeu (appui long sur le bouton Guide / PS)
   overlayOpened: 'overlay:opened', // main → menu (le menu vient de s'ouvrir, avec les infos du jeu)
-  overlayClosing: 'overlay:closing', // main → menu (il se ferme : 'panel' = le panneau sort, puis 'photo' = la photo du jeu s'efface)
+  overlayEnter: 'overlay:enter', // main → menu (il ne montrait que la photo du jeu, voir OverlayInfo.waits : il peut entrer)
+  overlayClosing: 'overlay:closing', // main → menu (il se ferme : 'panel' = le panneau sort, 'photo' = la photo du jeu s'efface, 'hidden' = plus rien à l'écran)
   overlayAction: 'overlay:action',
   overlayOpenParty: 'overlay:open-party', // hub → main : ouvrir ce menu directement sur la partie vocale
 
@@ -114,6 +133,7 @@ export const IPC = {
   // Magasin : acheter des jeux (voir main/shop/)
   shopHome: 'shop:home',
   shopMore: 'shop:more', // la suite d'une rangée (« Tout voir »)
+  shopPictures: 'shop:pictures', // la grande image (Steam) des jeux d'un autre magasin
   shopSearch: 'shop:search',
   shopPage: 'shop:page', // la fiche d'un jeu et où l'acheter
   shopBuy: 'shop:buy', // ouvre une offre dans le panneau (Steam, ou le navigateur du joueur)
@@ -139,6 +159,13 @@ export const IPC = {
   appleWebPlay: 'apple-web:play',
   appleWebSearch: 'apple-web:search', // recherche de musique du Lecteur (titres, albums, playlists)
   appleWebPlayItem: 'apple-web:play-item', // lance un résultat de la recherche
+  // Le lecteur du menu en jeu (main/appleMusicLists.ts)
+  appleWebShelves: 'apple-web:shelves', // les familles de playlists : les siennes, et celles qu'Apple propose
+  appleWebTracks: 'apple-web:tracks', // tous les morceaux d'une playlist, par centaines
+  appleWebPlayFrom: 'apple-web:play-from', // jouer une playlist à partir d'un morceau
+  appleWebHop: 'apple-web:hop', // aller droit à un morceau d'« Ensuite »
+  appleWebSeek: 'apple-web:seek',
+  appleWebLike: 'apple-web:like',
   mediaWatch: 'media:watch',
   mediaNowPlaying: 'media:now-playing', // main → interface
   // Spotify connecté par son API (main/spotify/)
@@ -194,8 +221,10 @@ export const IPC = {
   voiceVolume: 'voice:volume', // volume d'un membre de la partie, chez nous
   voiceCommand: 'voice:command', // main → fenêtre cachée de la voix
   voiceEvent: 'voice:event', // fenêtre cachée de la voix → main
-  partyToast: 'party-toast:content', // main → notification par-dessus le jeu (main/social/partyToast.ts)
-  partyToastClick: 'party-toast:click', // clic sur la notification : ouvre la partie vocale
+  toast: 'toast:content', // main → notification par-dessus le jeu (main/toastWindow.ts)
+  toastReady: 'toast:ready', // la page de la notification écoute : on peut lui envoyer sa carte
+  toastClick: 'toast:click', // clic sur la notification : ouvre la partie vocale, ou le hub sur le jeu installé
+  goToGame: 'hub:go-to-game', // main → hub : montre ce jeu sur l'étagère
   // Carnet de jeux : notes, avis, journal, et le carnet des amis (main/carnet/)
   carnetGetState: 'carnet:get-state',
   carnetState: 'carnet:state', // main → interface (notre carnet a changé, ou celui d'un ami est arrivé)
@@ -228,7 +257,11 @@ export const IPC = {
 
   // Sauvegardes : les copies des sauvegardes de chaque jeu (main/saves/)
   savesAll: 'saves:all', // « Copier tous les jeux maintenant » (Paramètres › Sauvegardes)
+  savesOne: 'saves:one', // une copie des sauvegardes d'un seul jeu (menu en jeu)
   savesInfo: 'saves:info', // le dossier des copies, les jeux copiés, la liste de Ludusavi (Paramètres › Sauvegardes)
+  savesOfGame: 'saves:game', // les copies d'un jeu (menu sous le carrousel, qui en fait aussi une par savesOne)
+
+  diskSpaces: 'disk:spaces', // la place libre sur les disques où il y a des jeux (menu sous le carrousel, « Ce PC »)
 
   getVersion: 'app:version'
 } as const

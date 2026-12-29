@@ -64,6 +64,22 @@ export function readMergedPad(): wm.PadState {
   return merged
 }
 
+/** Les boutons qui ferment un menu. (Une gâchette ou la croix, déjà tenues pour la suite du jeu, ne font attendre personne.) */
+const CHOOSING: wm.PadButton[] = ['a', 'b', 'x', 'y', 'start']
+
+/**
+ * Attend que ces boutons soient relâchés, au plus `maxMs`. Pour un jeu figé qui va repartir : celui qui vient de fermer notre menu, encore
+ * enfoncé, compterait aussi pour lui.
+ */
+export async function buttonsReleased(maxMs: number): Promise<void> {
+  const end = Date.now() + maxMs
+  while (Date.now() < end) {
+    const pad = readMergedPad()
+    if (!CHOOSING.some((button) => pad[button])) return
+    await new Promise((resolve) => setTimeout(resolve, 16))
+  }
+}
+
 /** Le stick gauche le plus poussé des manettes PlayStation (pour le fil du curseur, cursorWorker.ts). */
 export function readSonyLeftStick(): { x: number; y: number } {
   let best = { x: 0, y: 0 }

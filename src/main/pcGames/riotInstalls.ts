@@ -4,16 +4,23 @@
 //  - un jeu de Gamer Room vient d'être installé dans le Riot Client → il devient jouable (dossier, vrai .exe, taille) ;
 //  - un jeu a été désinstallé → il repasse en « Non installé » (bouton « Installer », ses heures restent affichées) ;
 //  - le Riot Client a été déplacé → on met à jour la commande de lancement.
-// (Riot n'écrit pas l'avancement du téléchargement : pas de pourcentage, contrairement à Steam.)
+// (L'avancement du téléchargement : downloads/riotDownloads.ts.)
 
 import type { Game } from '@shared/types'
 import { getGames, updateGame } from '../library'
+import { isRiotDownloading } from '../downloads/riotDownloads'
 import { isKnownLauncherExe } from '../knownLaunchers'
 import { findRiotClient, listRiotGames, readUninstallEntriesAsync } from './riotGames'
 
 const CHECK_INTERVAL = 10_000
 
 let timer: NodeJS.Timeout | null = null
+let checkNow: (() => void) | null = null
+
+/** Une vérification tout de suite, sans attendre les 10 s (un téléchargement vient de se terminer : downloads/downloads.ts). */
+export function checkRiotInstalls(): void {
+  checkNow?.()
+}
 
 /** Démarre le suivi. `onGameUpdated` prévient l'interface quand un jeu change. */
 export function startRiotInstallWatcher(onGameUpdated: (game: Game) => void): void {
@@ -37,6 +44,8 @@ export function startRiotInstallWatcher(onGameUpdated: (game: Game) => void): vo
         const patch: Partial<Game> = {}
         if (game.exePath !== client) patch.exePath = client
         if (found) {
+          // (son .exe arrive bien avant la fin du téléchargement)
+          if (game.installed === false && isRiotDownloading(game.storeId!)) continue
           if (game.installed === false) {
             console.log(`[riot] "${game.name}" est installé`)
             patch.installed = true
@@ -66,6 +75,7 @@ export function startRiotInstallWatcher(onGameUpdated: (game: Game) => void): vo
       running = false
     }
   }
-  void check()
-  timer = setInterval(() => void check(), CHECK_INTERVAL)
+  checkNow = () => void check()
+  checkNow()
+  timer = setInterval(checkNow, CHECK_INTERVAL)
 }

@@ -1,15 +1,25 @@
 # Bouton Xbox / PS et menu en jeu
 
 **Mots-clés :** bouton Guide, bouton PS, bouton maison, home, appui court, appui long, menu en jeu, overlay,
-Reprendre le jeu, Quitter le jeu, Remettre en plein écran, pause, jeu figé, Xbox Game Bar, overlay Steam,
+Reprendre le jeu, Quitter le jeu, Remettre en plein écran, retour au hub, pause, jeu figé, Xbox Game Bar, overlay Steam,
 Steam Input, DualSense, XInput, HID, priorité de la manette, clip des 30 dernières secondes, avant-lancement en
-partie, Partie en cours, Retour à Gamer Room figé
+partie, Partie en cours, Retour à Gamer Room figé, animation de lancement, leaveUnderCurtain, photo du jeu, saccade,
+plein écran exclusif, toujours au-dessus, le jeu tient l'écran, résolution bizarre, 640 × 480, menu invisible, écran noir au
+retour, Baldur's Gate 3, SDL
 
 **Fichiers :**
 [guideButton.ts](../../src/main/guideButton.ts) ·
 [gamepads.ts](../../src/main/gamepads.ts) ·
 [gameOverlay.ts](../../src/main/gameOverlay.ts) ·
+[gamePhoto.ts](../../src/main/gamePhoto.ts) (la photo du jeu) ·
+[gameScreen.ts](../../src/main/gameScreen.ts) (les jeux qui tiennent l'écran) ·
+[gameEnvironment.ts](../../src/main/gameEnvironment.ts) ·
 [GameOverlay.tsx](../../src/renderer/src/components/GameOverlay.tsx) ·
+[GameShot.tsx](../../src/renderer/src/gamemenu/GameShot.tsx) ·
+[game-shot.css](../../src/renderer/src/gamemenu/game-shot.css) ·
+[readShot.ts](../../src/renderer/src/readShot.ts) ·
+[GameMenu.tsx](../../src/renderer/src/gamemenu/GameMenu.tsx) (DA principale) ·
+[OverlayPanel.tsx](../../src/renderer/src/components/OverlayPanel.tsx) (DA de test) ·
 [controllerPriority.ts](../../src/main/controllerPriority.ts) ·
 [gameLauncher.ts](../../src/main/gameLauncher.ts) ·
 [windowManager.ts](../../src/main/windowManager.ts) ·
@@ -25,8 +35,8 @@ Le bouton « maison » de la manette (logo Xbox ou PS) est surveillé en permane
 
 | Situation | Appui court | Appui long (0,6 s) |
 | --- | --- | --- |
-| Gamer Room fermée (icône près de l'horloge) ou derrière | Le hub s'ouvre en plein écran | Le **menu du son** (voir plus bas), sans jeu |
-| En jeu | Le hub apparaît sur l'**avant-lancement du jeu en cours**, avec **« Reprendre le jeu »** déjà choisi | Le **menu en jeu** sur le côté droit |
+| Gamer Room fermée (icône près de l'horloge) ou derrière | Le hub s'ouvre en plein écran | Le **menu du hub** (voir plus bas), sans jeu |
+| En jeu | Le hub apparaît sur l'**avant-lancement du jeu en cours**, avec **« Reprendre le jeu »** déjà choisi | Le **menu en jeu** sur le côté |
 
 **Appui court en jeu** (DA principale) : on retombe **à chaque fois** sur l'[avant-lancement](./avant-lancement.md)
 du jeu en cours (sa boîte à gauche, « Partie en cours », et les boutons **Reprendre le jeu**, Infos, Retour). Un
@@ -34,31 +44,21 @@ appui sur A reprend la partie. « Retour » le referme pour se promener dans le 
 le carrousel le rouvre, et Retour sur le carrousel ramène directement au jeu
 ([décision 0045](../decisions/0045-avant-lancement-pendant-la-partie.md)).
 
-Le menu en jeu : **Reprendre le jeu**, **Clip des 30 dernières secondes** (voir [Les clips](./clips.md)),
-**Remettre en plein écran**, **Volume** (une jauge : gauche / droite) et
-**Sortie du son** (casque, enceintes… voir [Son](./sortie-du-son.md)), **Quitter le jeu**. Le jeu est assombri à gauche
-et **figé** pendant que le menu est ouvert. Le menu suit l'[apparence](./apparence.md) du hub : un panneau de
-**verre** flottant (il floute l'image du jeu derrière lui), des icônes dans des bulles, et le choix sélectionné mis en
-avant aux couleurs de la palette.
+**Appui long en jeu** : le menu s'ouvre à côté du jeu, assombri et **figé** pendant ce temps-là. Ce qu'il y a dedans
+dépend de la DA :
 
-Dans la **DA principale**, le menu a l'allure choisie dans la maquette, en deux versions au choix (Paramètres →
-Apparence → Versions au choix → « Menu en jeu ») ; les deux sont à **gauche**, sans panneau, sur un dégradé sombre :
+- **DA principale** : « Le volet » ou « Un seul trait », au choix (Paramètres → Apparence → « Menu en jeu »), à gauche.
+  Musique, amis, son, succès, clip… : le joueur choisit ce qu'il y met. Tout est dans
+  [Le menu en jeu](./menu-en-jeu.md).
+- **DA de test** : un panneau de **verre** à droite (il floute l'image du jeu derrière lui), avec Reprendre le jeu, Clip
+  des 30 dernières secondes ([Les clips](./clips.md)), Remettre en plein écran, Partie vocale, Volume, Sortie du son
+  ([Son](./sortie-du-son.md)) et Quitter le jeu.
 
-- **Grosses lettres** (au départ) : le nom du jeu en petites capitales, puis les choix en **grands mots** pâles ;
-  celui choisi s'allume, avance un peu, et une barre de la couleur de la palette le désigne. Le nom de la sortie du
-  son est écrit en petit à côté de « Sortie du son » ; la liste des sorties garde une coche devant celle utilisée.
-- **Rail d'icônes** : une colonne de **ronds** avec une icône ; seul le rond choisi déplie son nom dans une bulle
-  (et sa jauge, pour « Volume »). La jaquette et le nom du jeu sont en bas à gauche. La liste des sorties du son et
-  « Es-tu sûr ? » reviennent en liste normale, sur une plaque de verre (des icônes seules seraient à deviner).
+Si une invitation à une partie vocale attend, l'appui long ouvre directement la page
+[Partie vocale](./amis-et-partie-vocale.md).
 
-La page **Partie vocale** garde son panneau de verre, à gauche (trop de choses pour de grands mots).
-
-La ligne **Partie vocale** ouvre, dans ce même panneau, la page des amis et de la partie vocale (inviter,
-rejoindre, couper son micro, ajouter un ami…) : voir [Amis et partie vocale](./amis-et-partie-vocale.md). Si une
-invitation attend, l'appui long ouvre directement cette page.
-
-**Dans le hub**, le même panneau s'ouvre par-dessus le hub avec **Partie vocale**, **Volume**, **Sortie du son** et
-**Fermer le menu** (il n'y a ni jeu à reprendre ni à quitter, et rien n'est figé). C'est aussi vrai quand le hub a
+**Dans le hub**, le même menu s'ouvre par-dessus le hub, sans rien de ce qui parle d'un jeu : la partie vocale, le son
+(et, dans la DA principale, la musique, les amis et les téléchargements), **Fermer le menu**. Rien n'est figé. C'est aussi vrai quand le hub a
 été ouvert PENDANT un jeu (appui court) : tant que le hub est à l'écran, c'est le menu du hub, et il ne touche pas
 au jeu ([décision 0023](../decisions/0023-parties-vocales-en-maillage.md)).
 Pendant l'écran de chargement d'un jeu, l'appui long ne fait rien ; si un jeu se lance ou se ferme, le menu se ferme.
@@ -79,15 +79,76 @@ quand le hub est affiché et a la main. Seule exception : les manettes PlayStati
 l'interface, car Chromium ne les comprend plus en Bluetooth « mode complet » (voir
 [Navigation](./navigation.md#les-manettes-playstation-passent-par-le-processus-principal)).
 
+### Le principe : le jeu se fige, sa photo prend sa place
+
+Ouvrir le menu ou le hub, c'est prendre la main au jeu. Et un jeu qui perd la main réagit : il se réduit, change de
+taille, devient noir… Le joueur le voyait disparaître et revenir. Donc, pour le menu **et** pour le hub, toujours dans
+cet ordre :
+
+1. **à l'instant de l'appui**, le jeu est **figé** (`pauseAtPress`) : son image s'arrête net, et il ne peut plus réagir à
+   rien ;
+2. Gamer Room prend une **photo** de l'écran, exactement la même image ;
+3. la photo est posée devant le jeu : rien ne change à l'écran, et le vrai jeu peut bouger derrière elle sans qu'on le
+   voie ;
+4. au retour, le jeu reprend la main **puis** se réveille, **sous** sa photo. Elle ne s'efface (0,18 s) qu'une fois le jeu
+   **vraiment** revenu ([gameScreen.ts](../../src/main/gameScreen.ts), `waitGameInPlace`).
+
+```mermaid
+sequenceDiagram
+    actor J as Joueur
+    participant G as Gamer Room
+    participant P as Photo du jeu
+    participant X as Le vrai jeu
+    J->>G: appui sur le bouton
+    G->>X: figé tout de suite
+    G->>P: prise en 30 ms, posée devant lui
+    G-->>J: le menu (ou le hub) arrive
+    Note over X: Il peut se réduire,<br/>devenir noir : ça ne se voit pas
+    J->>G: « Reprendre »
+    G->>X: reprends la main, réveille-toi
+    X-->>G: je suis là
+    G->>P: efface-toi
+    Note over J: Le jeu continue
+```
+
+**La photo** ([gamePhoto.ts](../../src/main/gamePhoto.ts)) doit être la même image que le jeu **au point près**, sinon on
+la voit arriver :
+
+- elle est copiée directement depuis l'écran, en 30 ms (`copyScreen`). La capture d'Electron, bien plus lente (une
+  demi-seconde), ne sert que de secours ;
+- elle n'est pas compressée (BMP). En JPEG, les petits textes colorés bavaient ;
+- elle est posée **point pour point** (`fitShot`, [readShot.ts](../../src/renderer/src/readShot.ts)), même si Windows
+  agrandit tout à 125 ou 150 % ;
+- elle n'est **jamais écrite sur le disque**. Il n'y en a qu'une à la fois, à l'adresse `cover://jeu/…`, et elle est
+  oubliée dès qu'elle ne sert plus ;
+- nos notifications n'y sont pas (`setContentProtection`, [toastWindow.ts](../../src/main/toastWindow.ts)) : celle qui
+  était à l'écran serait restée collée sur l'image du jeu.
+
+**Jamais figés** : les jeux **Riot**, à cause de leur anti-triche. Et si le jeu n'a déjà plus la main au moment de l'appui
+(le joueur est dans un autre programme), il range peut-être encore sa fenêtre : il est figé dès qu'il a fini
+(`freezeOnceTidy`).
+
+**Appuyer pendant que le jeu revient** : l'appui n'est pas perdu, il est fait dès que le jeu est là (`onceGameIsBack`).
+
+Chez Isaac, avec Baldur's Gate 3 (28/12/2026) : le menu est là en 0,13 s (0,26 s la première fois), le hub en 1 s, et le jeu
+revient en 1,3 s.
+
 ### Appui court en jeu (`openHubDuringGame`)
 
 Même principe que les autres transitions (voir [le rideau](./rideau.md)) : le rideau couvre le jeu, le hub apparaît
-dessous et se dessine, le rideau se lève, puis les cartes reviennent. Le jeu est **figé** sous le rideau, avant le
-retour des cartes (sinon certains jeux recevaient aussi les boutons de la manette, et il ralentissait le retour des
-cartes), mais **seulement une fois passé derrière le hub** (voir « Un jeu figé ne doit jamais être devant » plus bas).
-« Reprendre le jeu » (`resumeGame`) fait l'inverse : les cartes repartent (le retour joué à l'envers), tout
-passe au noir absolu, le rideau prend la suite sur ce noir et le jeu repart (voir
-[le rideau](./rideau.md#reprendre-le-jeu-aussi-sur-du-noir-en-plus-court)).
+dessous et se dessine, le rideau se lève, puis les cartes reviennent. Le jeu reste figé tant que le hub est là : sinon
+certains jeux recevaient aussi les boutons de la manette, et il ralentissait le retour des cartes.
+
+« Reprendre le jeu » (`resumeGame`) fait l'inverse :
+
+1. les cartes repartent (le retour joué à l'envers), et le rideau prend la suite ;
+2. le hub se cache **pendant que le jeu est encore figé** : un jeu qui tient l'écran le rendrait en voyant une fenêtre
+   bouger (voir plus bas) ;
+3. le rideau s'ouvre sur la **photo** du jeu, ou reste sur le noir absolu avec L'originale (voir
+   [le rideau](./rideau.md#reprendre-le-jeu-aussi-sur-du-noir-en-plus-court)), qui n'a donc pas besoin de photo ;
+4. le jeu se réveille dessous, reprend tout l'écran s'il l'avait perdu (`giveWholeScreen`), et se montre.
+
+Il n'est pas revenu ? Le hub se rouvre : le joueur ne reste jamais devant du noir.
 
 **Ce que le hub montre en revenant** (DA principale, `App.tsx`) : l'avant-lancement du jeu en cours, à chaque fois
 (`openStageInGame`). Les cartes sont encore « parties » quand il s'installe : la boîte du jeu revient donc **d'un
@@ -104,35 +165,79 @@ calmait lentement : ça traînait ~4 s.
 ### Le menu en jeu ([gameOverlay.ts](../../src/main/gameOverlay.ts))
 
 - C'est une **2e fenêtre** Electron, transparente, sans bordure, « toujours au-dessus », qui couvre l'écran du jeu.
-- Elle charge la même interface que le hub, avec `#overlay` à la fin de l'adresse ([GameOverlay.tsx](../../src/renderer/src/components/GameOverlay.tsx)).
-- Créée une seule fois puis gardée cachée : la réafficher est instantané.
+- Elle charge la même interface que le hub, avec `#overlay` à la fin de l'adresse.
+  [GameOverlay.tsx](../../src/renderer/src/components/GameOverlay.tsx) y montre le menu de la DA : `gamemenu/` pour la DA
+  principale ([Le menu en jeu](./menu-en-jeu.md)), `OverlayPanel.tsx` pour les DA de test.
+- Créée **d'avance**, cachée, 2,5 s après l'arrivée du jeu à l'écran (`prepareOverlay`), puis gardée : la réafficher est
+  instantané. Avant, la première ouverture d'une partie prenait une seconde de plus.
 - **Les clips s'arrêtent de filmer** dès que le menu s'ouvre (`freezeClips`), et reprennent quand il se referme : un
   clip finit juste avant le menu, jamais sur lui. Voir [Les clips](./clips.md).
-- Le fond est une **capture de l'écran** prise juste avant ; le jeu est figé (`setGamePaused`), **jamais pour les jeux
-  Riot**. Le verre du panneau floute cette capture (`backdrop-filter`), comme celui du hub floute la lave.
-- **Apparition sans saut** : la fenêtre est d'abord affichée **invisible** (opacité 0), le nouveau menu se dessine
-  (avec la capture déjà décodée), et elle ne devient visible qu'à ce moment-là (`paintAck.ts`, comme le rideau).
-  L'animation d'arrivée du panneau rejoue à chaque ouverture : il **glisse** depuis la droite, sans changer de taille.
-- **Le menu ne prend la main au jeu qu'une fois visible** (`showInactive`, puis `bringToFront` après l'opacité 1) :
-  ce que le jeu fait en perdant la main (se réduire, devenir noir) est alors caché derrière sa photo.
-- **Fermeture en deux temps** (`hideOverlay`, quand on revient au jeu ou au hub) : le panneau repart vers la droite
-  et l'ombre s'efface (`EXIT_MS`) ; puis le jeu repart et reprend la main **sous** le menu, et la photo s'efface en
-  fondu sur le vrai jeu (`UNFREEZE_MS`). Si le jeu s'était réduit, la photo attend que Windows l'ait rouvert
-  (`RESTORE_HOLD_MS`). Le main donne le rythme à l'interface (`IPC.overlayClosing` : `'panel'` puis `'photo'`).
-  Les autres fermetures (Alt+Tab, « Quitter », jeu fermé) restent immédiates : autre chose prend l'écran.
-- **Il suit la DA choisie** (Cinéma : sobre, choix clair ; Pop : plein, cadre de couleur ; sinon le verre d'origine) :
-  sa fenêtre reçoit les mêmes classes que le hub (`theme/look.ts`), et
-  [da-surfaces.css](../../src/renderer/src/theme/da-surfaces.css) l'habille. Voir [Les DA Cinéma et Pop](./da-cinema-et-pop.md).
-  Dans la DA principale, ses deux versions sont dans [da-classic.css](../../src/renderer/src/theme/da-classic.css)
-  (classes `dav-ov-words` / `dav-ov-rail`, voir [Apparence](./apparence.md#la-da-de-la-maquette)). Le panneau y
-  prend **tout l'écran** sans fond (seuls ses éléments attrapent la souris : un clic ailleurs tombe sur le fond, qui
-  referme le menu) : sinon l'horloge, posée en haut à droite de l'écran, sauterait pendant le glissement (un élément
-  qui bouge par `transform` devient le repère de ce qui est placé dedans). Les durées du glissement (depuis la gauche)
-  sont les mêmes qu'avant : le main attend `EXIT_MS`.
+- Le fond est la **photo du jeu figé** ([GameShot.tsx](../../src/renderer/src/gamemenu/GameShot.tsx)). Le verre du panneau
+  des DA de test la floute (`backdrop-filter`), comme celui du hub floute la lave ; « Le volet » reçoit en plus une
+  **petite** photo, floutée d'avance (moins de travail pour la carte graphique).
+- **L'ouverture, dans l'ordre** : la fenêtre est affichée **invisible** (opacité 0), la photo et le menu s'y dessinent
+  (`paintAck.ts`, comme le rideau), elle devient visible, et **alors seulement** elle prend la main au jeu. À ce moment-là,
+  elle ne montre encore que la photo : rien n'a changé à l'écran. Un fond noir se glisse devant le vrai jeu
+  ([pourquoi](./rideau.md#devant-un-jeu-fige-le-cache-noir)), puis le menu entre (`IPC.overlayEnter`) : il **glisse** depuis
+  son bord, sans changer de taille.
+- **La fermeture, dans l'ordre** (`hideOverlay`, puis `giveScreenBack`) : le menu repart vers son bord ; on attend que le
+  bouton qui l'a fermé soit relâché (0,4 s au plus, sinon il compterait aussi pour le jeu) ; le jeu se réveille **sous** sa
+  photo ; elle s'efface (`UNFREEZE_MS`). Le main donne le rythme à l'interface (`IPC.overlayClosing` : `'panel'`, puis
+  `'photo'`, puis `'hidden'` quand il n'y a plus rien à l'écran : la page arrête alors d'écouter la musique et le reste).
+- **« Remettre en plein écran »** est fait une fois le jeu **revenu** : demandé avant, ça attendrait chez lui, et tomberait
+  au pire moment.
+- **La durée de la sortie dépend du menu** (`exitMs`) : `EXIT_MS` pour les DA de test, `MENU_EXIT_MS` en jeu et
+  `MENU_HUB_EXIT_MS` par-dessus le hub pour la DA principale. L'interface a ses propres durées, un peu plus courtes
+  (`motion.ts`) : changer l'une = changer l'autre.
+- **« Quitter » et « Gamer Room »** (revenir au hub) : dans la DA principale, le menu sort d'abord, puis le rideau couvre
+  l'écran (`leaveMenuThen`). Coupé d'un coup, un menu qui prend la moitié de l'écran disparaîtrait d'une image à l'autre.
+  Les autres fermetures (Alt+Tab, jeu fermé) restent immédiates : autre chose prend l'écran.
+- **« Gamer Room »** fait comme un appui court (`openHubDuringGame`) : le hub revient sous le rideau, le jeu attend.
+- **Il suit la DA choisie** : sa fenêtre reçoit les mêmes classes que le hub (`theme/look.ts`). Le panneau des DA de test
+  (Cinéma : sobre, choix clair ; Pop : plein, cadre de couleur ; sinon le verre d'origine) est habillé par
+  [da-surfaces.css](../../src/renderer/src/theme/da-surfaces.css), voir [Les DA Cinéma et Pop](./da-cinema-et-pop.md).
+
+### Les jeux qui tiennent l'écran à eux tout seuls ([gameScreen.ts](../../src/main/gameScreen.ts))
+
+La plupart des jeux sont dans une fenêtre, et une autre peut se poser dessus. Quelques-uns prennent l'écran **pour eux** :
+le plein écran « exclusif », ou une fenêtre « toujours au-dessus » de toutes les autres (Baldur's Gate 3, Divinity:
+Original Sin 2). **Rien ne se voit par-dessus eux** : ni le menu, ni le hub, ni même le Gestionnaire des tâches. Notre
+fenêtre a beau être devant, avec la main, l'écran montre toujours la dernière image du jeu (filmé le 27/12/2026).
+
+Le jeu doit donc **rendre l'écran**, et lui seul peut le faire : quand il apprend qu'il n'a plus la main, il range sa
+fenêtre (souvent, il la réduit). Tout se passe derrière sa photo :
+
+| Étape | Ce qui se passe | Pourquoi |
+| --- | --- | --- |
+| **À l'appui** | Figé, photographié, comme les autres ; puis le menu ou le rideau prend la main | Rien ne bouge à l'écran |
+| **Il rend l'écran** | Il repart **un instant** (`pauseOnceGiven`), et le menu entre dès que l'écran est libre | Figé, il ne le rendrait jamais |
+| **Il finit de se ranger** | Il n'est figé de nouveau qu'après (`watchTidying`) | Figé **au milieu**, il se perd (voir dessous) |
+| **Au retour** | Il rouvre d'abord une fenêtre ordinaire, avec ses bordures, puis reprend l'écran un tiers de seconde après. Notre image reste devant, et il passe par-dessus en le reprenant | Sinon, on voyait l'image du jeu se décaler |
+| **Une fois revenu** | Plus **aucune** fenêtre ne bouge, même derrière lui (`park`, `lowerOnceGiven`) | Il rendrait l'écran aussitôt |
+
+Un jeu vraiment « exclusif », lui, ne peut pas reprendre l'écran si une fenêtre le couvre : notre image s'écarte donc
+**avant** son retour (`stepAside`).
+
+::: danger Jamais figé au milieu
+Le 27/12/2026, Baldur's Gate 3 est revenu en **640 × 480**, et tout Windows avec lui (barre des tâches minuscule). Il avait
+été figé pendant qu'il réduisait sa fenêtre. À son réveil, il finissait de la réduire alors qu'on lui rendait la main : il a
+cru que sa taille était celle d'une fenêtre réduite. Depuis, on attend qu'il ait **fini**, à des signes : il est réduit et
+il répond à Windows ; ou il est toujours là, il répond, et plus rien ne bouge. On ne lui rend pas non plus la main avant.
+:::
+
+Combien de temps attendre ? Ça dépend du jeu, et Gamer Room **l'apprend** pendant la partie (`TidyHabit`) : 1,5 s la
+première fois, puis 0,3 s pour un jeu qui reste en place. S'il ne rend vraiment pas l'écran, le menu ou le hub renonce, et le
+jeu reprend la main : jamais un menu que personne ne voit.
+
+**Le mieux est qu'il n'en arrive jamais là.** Un jeu figé avant de perdre la main n'a rien remarqué. Et beaucoup de jeux
+confient leur fenêtre à une bibliothèque très répandue, **SDL**, qui a des réglages officiels pour ne pas se réduire ni passer
+« toujours au-dessus ». Gamer Room les donne au jeu en le démarrant
+([gameEnvironment.ts](../../src/main/gameEnvironment.ts)), mais seulement quand il démarre **lui-même** le `.exe` : donnés à
+Steam, ils vaudraient pour tous les jeux qu'il lance.
 
 ### « Quitter le jeu » (`quitGameFromMenu`)
 
-1. Le rideau « Retour à Gamer Room… » couvre d'abord l'écran ;
+1. Le menu sort (DA principale), et le rideau « Retour à Gamer Room… » couvre l'écran ;
 2. **puis** on demande au jeu de se fermer, comme un clic sur sa croix (`WM_CLOSE`) ;
 3. la fin de partie ramène le hub sous le rideau, qui se lève.
 
@@ -150,6 +255,21 @@ cas (`wm.isWindowHung`, ou fenêtre plus visible), « Retour à Gamer Room… »
 depuis, expliquées dans [Lancement d'un jeu](./lancement-d-un-jeu.md#fermer-le-jeu) : un numéro de programme repris
 par un autre programme est oublié, et une fois la fenêtre du jeu fermée, ses programmes restés en arrière-plan ne
 sont attendus que **3 s** après « Quitter ».
+
+### Avec une autre animation de lancement
+
+L'animation choisie dans les Paramètres (voir [Les animations de lancement](./animations-de-lancement.md)) vaut aussi ici :
+
+- **Appui court** : le rideau se referme sur la **photo** du jeu, à la façon de l'animation, puis le hub continue le même
+  geste (`filmCover`, puis `filmArrive`). **« Reprendre »** : l'inverse. Le rideau s'ouvre sur la photo (`filmLeave`, puis
+  `filmReopen`) pendant que le jeu est encore figé : l'animation a toute la carte graphique pour elle. Le jeu ne se réveille
+  qu'ensuite, et la photo s'efface sur lui (`filmReveal`).
+- **Le menu en jeu** arrive et repart toujours de la même façon, quelle que soit l'animation choisie : la sienne
+  ([Le menu en jeu](./menu-en-jeu.md)).
+- **« Quitter le jeu »** et **« Gamer Room »** (revenir au hub) : le rideau se referme **par-dessus le menu**
+  (`leaveUnderCurtain`, `gameOverlay.ts`). Le menu sort, la photo du jeu, toujours figé, reste jusqu'à ce que le rideau
+  cache tout : 4 s au plus (`CURTAIN_MAX_MS`). Pour « Gamer Room », le hub garde cette même photo : « Reprendre » s'ouvrira
+  dessus.
 
 ### La priorité du bouton ([controllerPriority.ts](../../src/main/controllerPriority.ts))
 
@@ -174,24 +294,32 @@ après un plantage.
   avec `SteamController_Enable_Chord` à 0. Aucun réglage connu ne l'empêche (seulement couper Steam Input ou
   l'overlay pour ce jeu).
 - Avec Steam Input, Gamer Room ne voit souvent pas la manette PS directement, seulement la manette Xbox virtuelle de Steam.
-- **Plein écran exclusif** : le jeu passe au-dessus de tout, le menu ne peut pas s'afficher par-dessus.
-- **Un jeu figé ne doit jamais être devant.** Un jeu en plein écran exclusif garde sa fenêtre « toujours
+- **Un jeu figé ne doit jamais rester devant.** Un jeu en plein écran exclusif garde sa fenêtre « toujours
   au-dessus » tant qu'il a la main, et la range **lui-même** quand il apprend qu'il ne l'a plus. Figé, il n'apprend
-  plus rien. Avec Divinity: Original Sin 2 (réglé en plein écran exclusif), le jeu était figé dès que le rideau le
-  cachait, donc **avant** que le hub prenne la main : sa fenêtre restait « toujours au-dessus », par-dessus le hub.
+  plus rien. Avec Divinity: Original Sin 2 (réglé en plein écran exclusif), sa fenêtre restait donc par-dessus le hub.
   Résultat : la dernière image du jeu sur tout l'écran, les sons de Gamer Room derrière, plus rien d'accessible,
   même le Gestionnaire des tâches restait dessous. Il a fallu redémarrer le PC. Trois protections depuis
   (`gameLauncher.ts`) :
-  1. le hub prend la main **d'abord**, puis Gamer Room attend que le jeu soit passé derrière lui (1,2 s au plus,
-     `waitGameBehindHub`) ; il n'est figé qu'à ce moment-là. Un jeu qui a rangé sa fenêtre retombe en haut des
-     fenêtres normales, donc encore devant le hub : le hub se range juste au-dessus (`putHubAboveGame`) ;
-  2. un jeu qui ne se range pas n'est **pas figé**, et c'est le hub qui passe « toujours au-dessus »
-     (`raiseHubOverGame`, défait à « Reprendre » et à la fin de la partie) ;
+  1. figé à l'appui, un jeu qui tient l'écran **repart** dès que Gamer Room a la main, le temps de le rendre
+     ([voir plus haut](#les-jeux-qui-tiennent-l-ecran-a-eux-tout-seuls-gamescreen-ts)) ;
+  2. le hub ouvert, Gamer Room vérifie que le jeu est bien passé derrière lui (1,2 s au plus, `waitGameBehindHub`). Un jeu
+     qui a rangé sa fenêtre retombe en haut des fenêtres normales, donc encore devant le hub : le hub se range juste
+     au-dessus (`putHubAboveGame`). Un jeu qui ne se range pas n'est **pas figé**, et c'est le hub qui passe « toujours
+     au-dessus » (`raiseHubOverGame`, défait à « Reprendre » et à la fin de la partie) ;
   3. un **garde-fou** tourne tant qu'un jeu est figé (`watchPausedGame`, toutes les 0,3 s) : il doit être sous une
      grande fenêtre de Gamer Room (hub, rideau, menu en jeu). Vu deux fois de suite devant toutes, il est relancé
-     tout de suite, puis le hub repasse devant.
+     tout de suite, puis le hub repasse devant. Il ne regarde qu'après 1,8 s : avant, le menu ou le rideau est encore en train
+     d'arriver, et un jeu relancé à ce moment-là se rangerait en pleine animation.
   En cas de blocage, **Ctrl+Alt+F4** (la fermeture forcée) relance le jeu figé puis le ferme : pas besoin de
   redémarrer. Le [robot testeur](../robot-testeur.md) rejoue ce cas avec ses faux jeux `exclusif` et `exclusif-tetu`.
+- **Un jeu qui se réduit à peine revenu** (un autre programme lui a pris la main) : dans les 4 s, Gamer Room le rouvre, 3 fois
+  au plus (`reopenGame`), au lieu de laisser le joueur devant du noir. Pas si c'est le joueur qui s'en va (Alt+Tab, touche
+  Windows, un clic ailleurs).
+- **« Passe devant » ne suffit pas toujours** : tant que Gamer Room n'a pas la main, Windows peut répondre « oui » à
+  `setTopmost`… et ne rien faire. Le rideau restait derrière le jeu figé, et toute l'animation avec lui, une fois sur trois.
+  `putOnTop` regarde donc où est la fenêtre, et prend la main s'il le faut.
+- **Alt+Tab juste après un retour** : avec un jeu qui tient l'écran, un peu de noir (environ 0,1 s) peut se voir. C'est le
+  rideau resté dessous, qui se range à ce moment-là seulement.
 - **Le menu s'affichait deux fois** (une image, un trou, puis le vrai menu) : quand une fenêtre cachée réapparaît,
   Windows remontre d'abord sa **dernière image**, ici l'ancien menu (autre choix sélectionné). D'où l'opacité 0 en
   attendant que le nouveau menu soit dessiné (voir plus haut).
@@ -199,13 +327,13 @@ après un plantage.
   fenêtre qui apparaît, en la faisant grandir en fondu. Ici, c'était la fenêtre du menu, photo du jeu comprise, posée
   sur le vrai jeu. Cette animation est coupée pour cette fenêtre (`disableWindowAnimations`,
   `DWMWA_TRANSITIONS_FORCEDISABLED`) : seule notre animation joue.
-- **On voyait « une capture d'écran se faire »** : la photo du jeu prenait une demi-seconde (capture d'Electron,
-  `desktopCapturer`), pendant laquelle le jeu continuait, puis il n'était figé que 300 ms après l'ouverture. La
-  photo, plus vieille que le jeu, le faisait « sauter » en arrière en apparaissant. Maintenant le jeu est figé **dès
-  l'appui long**, avant la photo : l'image s'arrête net, et la photo est exactement cette image. Elle est copiée
-  directement depuis l'écran (`copyScreen`, `wm.captureScreenRect` : pixels exacts, bien plus rapide) ; la capture
-  d'Electron ne sert plus que de secours (photo impossible ou toute noire). À la fermeture, le jeu reprend la main
-  avant de repartir.
+- **On voyait « une capture d'écran se faire »** : la photo du jeu prenait une demi-seconde, pendant laquelle le jeu
+  continuait, puis il n'était figé que 300 ms après l'ouverture. La photo, plus vieille que le jeu, le faisait « sauter »
+  en arrière en apparaissant. D'où l'ordre d'aujourd'hui : figé **dès l'appui**, photographié ensuite. Puis, en JPEG, elle
+  n'avait pas tout à fait les mêmes couleurs que le jeu, et on la voyait encore : d'où l'image non compressée.
+- **Toute fenêtre transparente apparaissait en fondu**, un quart de seconde (menu, rideau), même avec les animations de
+  Windows coupées : le menu glissait à moitié effacé. C'est Chromium qui le fait ; c'est coupé pour toute l'appli
+  (`wm-window-animations-disabled`, [index.ts](../../src/main/index.ts)).
 - **Le menu s'ouvrait et repartait aussitôt**, parfois : l'interface envoyait « Reprendre » dans les 300 ms, avant
   même que le jeu soit figé. Un bouton de la manette déjà enfoncé quand la page prend la main comptait comme un
   nouvel appui. Deux protections : `useGamepad.ts` attend qu'un tel bouton soit relâché, et le main ignore un choix
@@ -223,4 +351,7 @@ après un plantage.
 
 ## Pour aller plus loin
 
+- Pourquoi le jeu est figé dès l'appui, et tout ce qui a été essayé avant :
+  [décision 0073](../decisions/0073-jeu-fige-des-l-appui.md).
+- [Le menu en jeu : « Le volet » et « Un seul trait »](./menu-en-jeu.md) : ce qu'on y met, « Personnaliser ».
 - [Navigation](./navigation.md) · [Plein écran sans bordure](./plein-ecran-sans-bordure.md)

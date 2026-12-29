@@ -3,7 +3,8 @@
 **Mots-clés :** avant-lancement, confirmer avant de jouer, Lancer ce jeu, lancé par erreur, double appui, Prêt à
 jouer, Jouer, Infos, Retour, boîte qui se décale, vers le haut, setStaged, stageRect, vague, clip-path, lueur coupée,
 départ des cartes, saccadé, ressort, la boîte devient la jaquette, texte par-dessus, superposition, ordre d'arrivée,
-pendant une partie, Reprendre le jeu, Partie en cours, bouton PS, écran bloqué, raiseStage, openStageInGame
+pendant une partie, Reprendre le jeu, Partie en cours, bouton PS, écran bloqué, raiseStage, openStageInGame,
+animation de lancement au choix, StageWords
 
 **Fichiers :**
 [LaunchStage.tsx](../../src/renderer/src/components/LaunchStage.tsx) ·
@@ -31,9 +32,11 @@ lancé par erreur.
   - les infos du jeu **descendent d'en haut**, une ligne après l'autre, se poser à droite de la boîte (une fois sa
     place libre, voir « L'ordre d'arrivée » plus bas ; dans une colonne de 30 % de l'écran : un nom long passe à la
     ligne) : d'où vient
-    le jeu, « Prêt à jouer » (ou « À installer »), son nom, le **temps de jeu**, la **dernière partie**, la
-    **taille** (« 33,6 Go sur 78,2 Go » pendant un téléchargement), puis trois boutons en texte seul, avec un trait
-    sous celui qui est choisi : **Jouer** (ou « Installer », « Installation 42 % »), **Infos**, **Retour**.
+    le jeu, « Prêt à jouer » (ou « Mise à jour à faire », « À installer », « Installation en cours », « En pause »), son nom, le
+    **temps de jeu**, la
+    **dernière partie**, la **taille** (« 33,6 Go sur 78,2 Go » pendant un téléchargement, avec le **temps restant**), puis
+    trois boutons en texte seul, avec un trait sous celui qui est choisi : **Jouer** (ou « Installer »,
+    « Installation 42 % »), **Infos**, **Retour**.
 - C'est l'**inverse des étages du hub** : eux arrivent par le bas (on descend), l'avant-lancement arrive par le haut
   (on monte vers le jeu).
 
@@ -51,8 +54,8 @@ lancé par erreur.
 - **Retour** : tout est joué à l'envers. Les infos s'en vont d'abord (vite, en remontant un peu), puis la boîte
   reprend sa place, les cartes reviennent, et la barre du haut et le nom du jeu reviennent une fois les infos parties.
 - **Jouer** : la boîte part de là où elle est vers l'écran de chargement (l'animation de lancement habituelle,
-  [Le rideau](./rideau.md)). Un jeu pas installé : « Installer » ouvre la fenêtre du magasin et l'avant-lancement
-  se referme.
+  [Le rideau](./rideau.md)). Un jeu pas installé : « Installer » ouvre la
+  [carte « Installer »](./installations.md) et l'avant-lancement se referme.
 - À la manette, la légende des contrôles (en bas à droite) montre Choisir, Valider, Infos, Retour.
 
 ### Pendant une partie
@@ -65,6 +68,16 @@ jeu en cours**, à chaque fois ([décision 0045](../decisions/0045-avant-lanceme
 - **A sur le jeu en cours**, dans le carrousel, le rouvre (comme hors partie : un appui ouvre, le suivant lance,
   ici reprend) ;
 - **B sur le carrousel** ramène directement au jeu, comme avant.
+
+### Avec une autre animation de lancement
+
+Paramètres → Apparence → « Animation de lancement » : avec **Le trait**, **Lever de rideau** ou **Le titre**,
+l'avant-lancement garde les mêmes boutons et les mêmes touches, mais pas la même allure. Ce sont le logo du jeu, « Jouer »,
+son trait et la ligne d'infos **du hub** qui voyagent jusqu'à côté de la boîte ; seuls « Prêt à jouer », « Infos » et
+« Retour » s'ajoutent. Tout est raconté dans [Les animations de lancement](./animations-de-lancement.md).
+
+Le reste de cette page parle de L'originale. Ce qui vaut pour toutes : les états d'`App.tsx` (sauf la durée du départ :
+c'est l'animation qui dit quand tout est rentré), les doubles appuis, la souris qui doit bouger.
 
 ## Comment ça marche
 

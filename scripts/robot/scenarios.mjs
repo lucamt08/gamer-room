@@ -15,6 +15,22 @@ import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { JOURNAL, PAGE_ARGS, PAGE_EXE, PAGE_PLACE, SHOP_ARGS, SHOP_EXE } from './faux-jeux.mjs'
 
+/**
+ * L'AVANT-LANCEMENT dans la page du hub (du code, lu par hub.eval). Il a deux allures, selon l'animation de lancement choisie
+ * dans les Paramètres : celle d'origine (LaunchStage.tsx), ou celles de film/ : « Jouer » est alors celui du hub, seuls
+ * quelques mots s'ajoutent à côté (film/hub/StageWords.tsx).
+ */
+const STAGE = {
+  /** Il est là, et il répond. */
+  live: `!!document.querySelector('.launch-stage:not(.is-leaving):not(.is-launching), .film-words.is-live')`,
+  /** Il est encore à l'écran, même en train de partir. */
+  shown: `!!document.querySelector('.launch-stage, .app.staging, html.film-on')`,
+  /** Le mot choisi. */
+  chosen: `document.querySelector('.launch-stage .is-focus, .film-words .is-focus, .details .play-btn.is-focus')?.textContent?.trim() ?? ''`,
+  /** Son bouton « Jouer », ou « Reprendre le jeu ». */
+  play: `(document.querySelector('.launch-stage-play') ?? document.querySelector('.details .play-btn'))?.textContent?.trim() ?? ''`
+}
+
 /** Clique sur une grosse tuile sous la fenêtre du panneau (« Mes mails », « Gmail »…), dans la page `where`. */
 async function clickTile(r, where, label) {
   const page = await r.page(where)
@@ -142,10 +158,41 @@ async function staysResponsive(r, ms, when) {
   r.expect(worst < 1_500, `Gamer Room n'a pas répondu pendant ${(worst / 1000).toFixed(1)} s ${when}`)
 }
 
+/** Le milieu d'un rectangle « gauche,haut,largeur,hauteur » noté par un faux jeu, ou un point plus précis (`dx`, `dy` de 0 à 1). */
+function pointIn(place, dx = 0.5, dy = 0.5) {
+  const [x, y, width, height] = place.split(',').map(Number)
+  return [x + width * dx, y + height * dy]
+}
+
+/** Où est cet élément de la fenêtre de réglages en ce moment (101 et 102 : ses listes, 103 : sa case, 1 : « OK »). */
+function settingsPlace(r, id) {
+  const places = r.journal().filter((e) => /^reglages-places/.test(e.what)).at(-1)?.what ?? ''
+  return new RegExp(` ${id}:([-\\d,]+)`).exec(places)?.[1] ?? null
+}
+
+/** Attend que la fenêtre de réglages du jeu soit dans le panneau, et qu'elle ne bouge plus. */
+async function settingsShown(r) {
+  await r.launch('reglages')
+  const shown = await r.until('Fenêtre de réglages montrée dans le panneau', (s) => s.panneau.rideau && s.panneau.montree, 25_000)
+  if (!shown) return false
+  r.step('Fenêtre de réglages à l’écran')
+  await r.sleep(1_500)
+  return true
+}
+
 /** Après le scénario : le faux jeu n'a jamais ouvert sa fenêtre (d'après son propre journal). */
 const windowNeverOpened = (r) => {
   const opened = r.journal().filter((e) => /^fenetre-visible/.test(e.what))
   r.expect(opened.length === 0, `Le jeu a quand même ouvert sa fenêtre (${opened.map((e) => e.exe).join(', ')})`)
+}
+
+/** Les faux jeux qui tiennent l'écran à eux tout seuls, et ce que chacun fait en perdant la main. */
+const EXCLUSIVE_GAMES = {
+  exclusif: 'plein écran exclusif',
+  'exclusif-tetu': 'exclusif qui ne se range jamais',
+  'dessus-reduit': 'toujours au-dessus, et qui se réduit, comme Baldur’s Gate 3',
+  'exclusif-reduit': 'exclusif qui se réduit',
+  'exclusif-lent': 'exclusif qui se réduit un peu plus tard'
 }
 
 export const SCENARIOS = [
@@ -319,9 +366,9 @@ export const SCENARIOS = [
     name: 'double-lancement',
     title: 'Deux demandes de lancement coup sur coup : un seul jeu doit s’ouvrir',
     async run(r) {
-      await r.launch('normal')
+      await r.launch('normal', { direct: true })
       await r.sleep(120)
-      await r.launch('normal')
+      await r.launch('normal', { direct: true })
       if (!(await inGame(r))) return
       await r.sleep(2_000)
       const opened = r.journal().filter((e) => /^fenetre-visible/.test(e.what))
@@ -371,10 +418,10 @@ export const SCENARIOS = [
       if (await hub.eval(`document.documentElement.classList.contains('da-classic')`)) {
         r.photo('hub-pendant-la-partie')
         r.expect(
-          await hub.eval(`!!document.querySelector('.launch-stage:not(.is-leaving):not(.is-launching)')`),
+          await hub.eval(STAGE.live),
           'Hub rouvert pendant la partie (jeu lancé sans l’avant-lancement) : l’avant-lancement n’est pas là'
         )
-        const label = await hub.eval(`document.querySelector('.launch-stage .is-focus')?.textContent?.trim() ?? ''`)
+        const label = await hub.eval(STAGE.chosen)
         r.expect(/Reprendre le jeu/.test(label), `Hub rouvert pendant la partie : le bouton choisi dit « ${label} » au lieu de « Reprendre le jeu »`)
       }
       await r.resume()
@@ -401,20 +448,8 @@ export const SCENARIOS = [
     title: 'Jeu lancé par l’avant-lancement (Entrée, Entrée) : appui court, l’avant-lancement revient avec « Reprendre le jeu », utilisable',
     async run(r) {
       const hub = await r.page('hub')
-      const staged = `(!!document.querySelector('.launch-stage') || !!document.querySelector('.app')?.classList.contains('staging'))`
-      // D'abord revenir sur le carrousel (une fiche ou un avant-lancement laissé ouvert par le scénario d'avant)
-      await hub.key('Escape')
-      await r.sleep(300)
-      // Le faux jeu « Jeu normal » choisi dans le carrousel, aux flèches (vers la droite, puis vers la gauche)
-      const onGame = async () => (await hub.eval(`document.querySelector('.details-title')?.textContent ?? ''`)) === 'Jeu normal'
-      for (let i = 0; i < 180 && !(await onGame()); i++) {
-        await hub.key(i < 60 ? 'ArrowRight' : 'ArrowLeft')
-        await r.sleep(220)
-      }
-      if (!(await onGame())) return r.fail('« Jeu normal » introuvable dans le carrousel (DA principale ? bibliothèque du robot ?)')
-      await hub.key('Enter')
-      await r.sleep(1_200) // (l'avant-lancement s'installe ; un 2e appui trop rapproché ne compte pas)
-      if (!(await hub.eval(`!!document.querySelector('.launch-stage:not(.is-leaving)')`))) return r.fail('Entrée sur le carrousel n’a pas ouvert l’avant-lancement')
+      if (!(await r.openStage('normal'))) return
+      if (!(await hub.eval(STAGE.live))) return r.fail('Entrée sur le carrousel n’a pas ouvert l’avant-lancement')
       r.step('Lancer « normal » par l’avant-lancement')
       r.launchedAt = Date.now()
       await hub.key('Enter')
@@ -426,11 +461,10 @@ export const SCENARIOS = [
       await r.sleep(2_500) // (le temps que les cartes reviennent)
       r.photo('hub-pendant-la-partie')
       // L'avant-lancement du jeu est revenu, et il RÉPOND (avant : affiché mais sourd, le joueur restait bloqué devant)
-      const live = `!!document.querySelector('.launch-stage:not(.is-leaving):not(.is-launching)')`
-      const focused = `document.querySelector('.launch-stage .is-focus')?.textContent?.trim() ?? ''`
+      const { live, shown: staged, chosen: focused } = STAGE
       r.expect(await hub.eval(live), 'Hub rouvert pendant la partie : l’avant-lancement n’est pas là, ou il ne répond pas (is-launching)')
-      const playLabel = await hub.eval(`document.querySelector('.launch-stage-play')?.textContent ?? ''`)
-      r.expect(/Reprendre le jeu/.test(playLabel), `Le bouton de l’avant-lancement dit « ${playLabel.trim()} » au lieu de « Reprendre le jeu »`)
+      const playLabel = await hub.eval(STAGE.play)
+      r.expect(/Reprendre le jeu/.test(playLabel), `Le bouton de l’avant-lancement dit « ${playLabel} » au lieu de « Reprendre le jeu »`)
       r.expect(/Reprendre le jeu/.test(await hub.eval(focused)), 'À l’arrivée, le bouton choisi n’est pas « Reprendre le jeu »')
       await hub.key('ArrowRight')
       await r.sleep(350)
@@ -496,9 +530,10 @@ export const SCENARIOS = [
   // Jeu en plein écran EXCLUSIF (fenêtre « toujours au-dessus », comme Divinity: Original Sin 2) : figé trop tôt par
   // Gamer Room, il restait PAR-DESSUS le hub (image figée sur tout l'écran, plus rien d'accessible, PC à redémarrer).
   // Le « têtu » ne range jamais sa fenêtre : c'est le hub qui doit passer au-dessus.
-  ...['exclusif', 'exclusif-tetu'].map((id) => ({
+  // Ceux qui se RÉDUISENT en perdant la main (Baldur's Gate 3) : au retour, le jeu se réduisait encore, et il ne restait que du noir.
+  ...Object.entries(EXCLUSIVE_GAMES).map(([id, kind]) => ({
     name: `bouton-court-jeu-${id}`,
-    title: `En jeu (${id === 'exclusif' ? 'plein écran exclusif' : 'exclusif qui ne se range jamais'}) : appui court, le hub doit être DEVANT le jeu, puis reprise`,
+    title: `En jeu (${kind}) : appui court, le hub doit être DEVANT le jeu, puis reprise`,
     async run(r) {
       await r.launch(id)
       if (!(await inGame(r))) return
@@ -521,11 +556,50 @@ export const SCENARIOS = [
       })
     }
   })),
-  {
-    name: 'menu-en-jeu-jeu-exclusif',
-    title: 'En jeu (plein écran exclusif) : ouvrir le menu (appui long), le refermer, le jeu reprend la main',
+  // Un VRAI plein écran exclusif (Direct3D 11) : ce que les faux jeux d'avant imitent, fait ici par Windows lui-même. L'espion ne
+  // sait pas toujours photographier un tel jeu (Windows ne le montre qu'à l'écran) : on se fie donc à ce que le jeu note.
+  ...['direct3d', 'direct3d-seul'].map((id) => ({
+    name: `plein-ecran-${id}`,
+    title: `Vrai plein écran exclusif${id === 'direct3d' ? '' : ' (sans les optimisations de Windows)'} : menu de l’appui long, puis hub, et retour au jeu à chaque fois`,
+    desktopAllowed: true, // (devant un tel jeu, l'espion croit voir ce qu'il y avait avant lui)
     async run(r) {
-      await r.launch('exclusif')
+      const last = (pattern) => r.journal().filter((e) => pattern.test(e.what)).at(-1)?.what
+      const backOnScreen = async (when) => {
+        await r.sleep(3_000)
+        r.expect(last(/^exclusif-(pris|rendu)/) === 'exclusif-pris', `${when} : le jeu n’a pas repris l’écran`)
+        r.expect(last(/^(reduit|rouvert)$/) !== 'reduit', `${when} : la fenêtre du jeu est réduite, il ne reste que du noir`)
+        r.expect(last(/^(a|perd)-la-main$/) === 'a-la-main', `${when} : le jeu n’a pas la main`)
+      }
+      await r.launch(id)
+      if (!(await inGame(r))) return
+      await r.sleep(2_500)
+      r.expect(last(/^exclusif-/) === 'exclusif-pris', `Windows n’a pas donné l’écran à ce faux jeu (${last(/^exclusif-/) ?? 'rien de noté'}) : cet essai ne prouve rien`)
+      await r.longPress()
+      await r.until('Menu en jeu prêt', (s) => s.menuPret, 8_000)
+      await r.sleep(800)
+      r.photo('menu-en-jeu')
+      await r.overlayChoice('resume')
+      await r.until('Menu en jeu fermé', (s) => !s.menuEnJeu, 8_000)
+      await backOnScreen('Menu refermé')
+
+      await r.shortPress()
+      await r.until('Hub ouvert pendant la partie', (s) => s.hub?.visible && s.hub.aLaMain && !s.rideau.couvre, 15_000)
+      r.step('Hub à l’écran')
+      await r.sleep(1_500)
+      r.photo('hub-pendant-la-partie')
+      await r.resume()
+      await r.until('Jeu repris', (s) => s.enJeu && !s.hub?.visible && !s.rideau.couvre, 15_000)
+      r.step('Jeu repris')
+      await backOnScreen('Jeu repris')
+      await quitFromMenu(r)
+    }
+  })),
+  // (Pas le « têtu » : il reste devant tout, même devant le menu)
+  ...['exclusif', 'dessus-reduit', 'exclusif-reduit', 'exclusif-lent'].map((id) => ({
+    name: `menu-en-jeu-jeu-${id}`,
+    title: `En jeu (${EXCLUSIVE_GAMES[id]}) : ouvrir le menu (appui long), le refermer, le jeu reprend la main`,
+    async run(r) {
+      await r.launch(id)
       if (!(await inGame(r))) return
       await r.sleep(2_500)
       await r.longPress()
@@ -534,8 +608,113 @@ export const SCENARIOS = [
       await r.overlayChoice('resume')
       await r.until('Menu en jeu fermé', (s) => !s.menuEnJeu, 8_000)
       await r.sleep(1_500)
+      // (il a dû rendre l'écran, sinon le menu ne se verrait pas ; refermé, le jeu l'a repris, et il a la main)
+      const last = (words) => r.journal().filter((e) => e.t > r.timeOf('appui long') && words.test(e.what)).at(-1)?.what
+      r.expect(last(/^(a|perd)-la-main$/) !== 'perd-la-main', 'Menu refermé : le jeu n’a pas la main')
+      r.expect(!/reduit$/.test(last(/^(se-reduit|reduit|rouvert|a-la-main)$/) ?? ''), 'Menu refermé : la fenêtre du jeu est réduite')
       r.afterwards(gameFocusedAfterResume)
+      // (le menu refermé, le jeu est vraiment revenu à l'écran : pas réduit derrière du noir)
+      r.afterwards((seen) => {
+        const back = seen({ from: 'Menu en jeu : resume', to: 'Bouton Xbox / PS : appui long', after: 700 })
+        r.expect(back.jeu.some((e) => e.max >= 0.9), 'Menu refermé : le jeu n’est pas revenu en plein écran')
+      })
       await quitFromMenu(r)
+    }
+  })),
+  // Un jeu qui s'en va dès qu'il APPREND qu'il n'a plus la main (Baldur's Gate 3, 25/12/2026). Le hub prenait la main avant que le jeu
+  // soit figé : il se réduisait, revenait, puis prenait l'écran pour lui seul et repartait à la moindre fenêtre qui bougeait (au retour :
+  // le nom du jeu, du noir, le jeu, du noir… ; et le menu s'ouvrait derrière lui). Figé dès l'appui, il ne remarque plus rien.
+  {
+    name: 'jeu-susceptible-hub-et-menu',
+    title: 'Un jeu qui s’en va dès qu’il perd la main (comme Baldur’s Gate 3) : hub et retour deux fois, puis le menu ; il ne remarque rien',
+    async run(r) {
+      const calm = []
+      /** Depuis `since`, le jeu ne s'est ni réduit ni emparé de l'écran. `from` : l'étape où il doit être bien à l'écran (vérifié à l'image). */
+      const undisturbed = async (when, since, from, after = 300) => {
+        await r.sleep(2_500)
+        const start = r.timeOf(since)
+        const noticed = r.journal().filter((e) => e.t > start && /^(se-reduit|prend-l-ecran|derange|ecran-refuse)/.test(e.what))
+        r.expect(noticed.length === 0, `${when} : le jeu a remarqué qu’on passait devant lui (${noticed.map((e) => e.what.split(' ')[0]).join(', ')})`)
+        r.step(`${when} : vérifié`)
+        calm.push({ when, from, to: `${when} : vérifié`, after })
+      }
+      await r.launch('susceptible')
+      if (!(await inGame(r))) return
+      await undisturbed('Lancement', 'Jeu à l’écran', 'Jeu à l’écran')
+      // (la 2e fois, on repart dès que le hub arrive)
+      for (const [turn, stay] of [['1er', 2_000], ['2e', 200]]) {
+        await r.shortPress()
+        await r.until(`Hub ouvert (${turn} appui)`, (s) => s.hub?.visible && s.hub.aLaMain && !s.rideau.couvre, 15_000)
+        await r.sleep(stay)
+        await r.resume()
+        await r.until(`Jeu repris (${turn} retour)`, (s) => s.enJeu && !s.hub?.visible && !s.rideau.couvre, 15_000)
+        r.step(`Jeu repris (${turn} retour)`)
+        await undisturbed(`${turn} retour`, 'appui court', `Jeu repris (${turn} retour)`)
+      }
+      await r.longPress()
+      await r.until('Menu en jeu prêt', (s) => s.menuPret, 8_000)
+      await r.sleep(800)
+      r.photo('menu-en-jeu')
+      await r.overlayChoice('resume')
+      await r.until('Menu en jeu fermé', (s) => !s.menuEnJeu, 8_000)
+      r.step('Menu refermé')
+      await undisturbed('Menu', 'appui long', 'Menu refermé', 700)
+      await quitFromMenu(r)
+      r.afterwards((seen) => {
+        for (const { when, from, to, after } of calm) {
+          const { jeu, noir } = seen({ from, to, after })
+          r.expect(jeu.length === 1 && jeu[0].max >= 0.9, `${when} : le jeu ${jeu.length > 1 ? 'a disparu puis est revenu' : 'n’est pas en plein écran'}`)
+          for (const e of noir) r.fail(`${when} : écran noir pendant ${(e.duration / 1000).toFixed(2)} s`)
+        }
+      })
+    }
+  },
+  // Le même quand son launcher l'a démarré (27/12/2026) : il prend l'écran pour lui pendant qu'il charge, et le reprend à chaque retour. Rien
+  // ne se voit par-dessus : il doit d'abord rendre l'écran. Au retour, il rouvre une fenêtre à bordures : elle reste cachée sous notre image.
+  {
+    name: 'jeu-qui-tient-l-ecran',
+    title: 'Un jeu qui prend l’écran pour lui en chargeant (comme Baldur’s Gate 3) : hub et menu, deux fois chacun ; il le reprend toujours',
+    async run(r) {
+      const calm = []
+      /** Le jeu a repris l'écran et le garde. `from` : l'étape où il doit être bien à l'écran (vérifié à l'image). */
+      const holds = async (when, from) => {
+        await r.sleep(2_500)
+        const last = r.journal().filter((e) => /^(se-reduit|rend-l-ecran|prend-l-ecran)/.test(e.what)).at(-1)?.what ?? 'rien'
+        r.expect(last.startsWith('prend-l-ecran'), `${when} : le jeu n’a pas repris l’écran (${last})`)
+        r.step(`${when} : vérifié`)
+        calm.push({ when, from, to: `${when} : vérifié` })
+      }
+      await r.launch('susceptible-charge')
+      if (!(await inGame(r))) return
+      await r.sleep(6_000) // (il charge encore : il ne répond pas, puis il prend l'écran)
+      await holds('Lancement', 'Jeu à l’écran')
+      for (const turn of ['1er', '2e']) {
+        await r.shortPress()
+        await r.until(`Hub ouvert (${turn} appui)`, (s) => s.hub?.visible && s.hub.aLaMain && !s.rideau.couvre, 15_000)
+        await r.sleep(1_500)
+        await r.resume()
+        await r.until(`Jeu repris (${turn} retour)`, (s) => s.enJeu && !s.hub?.visible && !s.rideau.couvre, 15_000)
+        r.step(`Jeu repris (${turn} retour)`)
+        await holds(`${turn} retour du hub`, `Jeu repris (${turn} retour)`)
+      }
+      for (const turn of ['1er', '2e']) {
+        await r.longPress()
+        await r.until(`Menu en jeu prêt (${turn})`, (s) => s.menuPret, 8_000)
+        await r.sleep(800)
+        r.photo(`menu-en-jeu-${turn}`)
+        await r.overlayChoice('resume')
+        await r.until(`Menu en jeu fermé (${turn})`, (s) => !s.menuEnJeu, 8_000)
+        r.step(`Menu refermé (${turn})`)
+        await holds(`${turn} menu`, `Menu refermé (${turn})`)
+      }
+      await quitFromMenu(r)
+      r.afterwards((seen) => {
+        for (const { when, from, to } of calm.slice(1)) {
+          const { jeu, noir } = seen({ from, to, after: 700 })
+          r.expect(jeu.length === 1 && jeu[0].max >= 0.9, `${when} : le jeu ${jeu.length > 1 ? 'a disparu puis est revenu' : 'n’est pas en plein écran'}`)
+          for (const e of noir) r.fail(`${when} : écran noir pendant ${(e.duration / 1000).toFixed(2)} s`)
+        }
+      })
     }
   },
   {
@@ -614,6 +793,64 @@ export const SCENARIOS = [
       if (!(await inGame(r))) return
       await r.sleep(2_000)
       await quitFromMenu(r)
+    }
+  },
+  // Comme la démo d'Attack on Titan 2 (Isaac, 25/12) : un petit programme demande la langue et la résolution avant de démarrer le
+  // jeu. Gamer Room prenait sa liste déroulante, à peine ouverte, pour un écran d'accueil et la rangeait derrière ; et Échap (rond)
+  // ne faisait rien. Le joueur ne pouvait qu'accepter des réglages qu'il ne voulait pas.
+  {
+    name: 'reglages-avant-le-jeu',
+    title: 'Le jeu demande ses réglages avant de démarrer : ses listes restent ouvertes, et le choix est gardé',
+    async run(r) {
+      if (!(await settingsShown(r))) return
+      const place = settingsPlace(r, 101)
+      if (!place) return r.fail('La fenêtre de réglages n’a pas dit où est sa liste')
+      r.clickScreen(...pointIn(place, 0.94))
+      if (!(await r.untilJournal(/^liste-ouverte 101/, 4_000))) return
+      await r.sleep(1_800)
+      r.photo('liste-ouverte')
+      const notes = () => r.journal().map((e) => e.what)
+      r.expect(!notes().some((what) => /^liste-fermee/.test(what)), 'La liste s’est refermée toute seule')
+      const seen = notes().filter((what) => /^liste-(devant|sous)/.test(what)).at(-1)
+      r.expect(seen === 'liste-devant', `La liste ouverte est cachée (${seen ?? 'rien de noté'})`)
+      // La 3e ligne : la liste dépasse souvent de la fenêtre, par-dessus Gamer Room
+      const list = notes().filter((what) => /^liste-place/.test(what)).at(-1)?.slice('liste-place '.length)
+      if (list) r.clickScreen(...pointIn(list, 0.3, 2.5 / 5))
+      await r.sleep(600)
+      r.expect(notes().includes('liste-fermee 101 2'), 'Un clic sur la 3e ligne ne l’a pas choisie')
+
+      // L'autre liste : Échap la referme, ELLE seule
+      r.clickScreen(...pointIn(settingsPlace(r, 102), 0.94))
+      if (!(await r.untilJournal(/^liste-ouverte 102/, 4_000))) return
+      await r.sleep(700)
+      r.escape('Échap : refermer la liste')
+      await r.sleep(1_200)
+      r.expect(notes().some((what) => /^liste-fermee 102/.test(what)), 'Échap n’a pas refermé la liste')
+      const still = (await r.state()).panneau
+      r.expect(still.rideau && still.montree, 'Échap a fermé toute la fenêtre au lieu de la liste')
+
+      r.step('« OK »')
+      r.clickScreen(...pointIn(settingsPlace(r, 1)))
+      const done = await r.untilJournal(/^reglages-valides/, 4_000)
+      if (!done) return
+      r.expect(done.what === 'reglages-valides 2 0 0', `Les choix du joueur n’ont pas été gardés (${done.what})`)
+      if (!(await inGame(r))) return
+      await r.sleep(2_000)
+      await quitFromMenu(r)
+      r.afterwards(gameSeenFullscreen)
+    }
+  },
+  {
+    name: 'reglages-puis-renoncer',
+    title: 'Le jeu demande ses réglages : Échap (rond) renonce, le hub revient et le jeu ne démarre pas',
+    async run(r) {
+      if (!(await settingsShown(r))) return
+      r.escape('Échap : renoncer au jeu')
+      await r.untilHubBack(8_000)
+      await r.sleep(5_000)
+      windowNeverOpened(r)
+      r.expect(!r.journal().some((e) => /^reglages-valides/.test(e.what)), 'Les réglages ont été validés à la place du joueur')
+      r.afterwards(neverGameAfter('Échap : renoncer'))
     }
   },
   {
@@ -1151,6 +1388,38 @@ export const SCENARIOS = [
       // (Rendue réduite dans la barre des tâches, « à rouvrir agrandie » : voir wm.restoreWindowPlacement)
       pageGivenBack(r, 'Minimized')
       r.afterwards(neverPageAfter('Échap : fermer le panneau'))
+    }
+  },
+  {
+    name: 'hub-panneau-dossier',
+    title: 'Panneau du hub : le launcher demande un dossier, choisi dans Gamer Room (la fenêtre de Windows ne se voit jamais)',
+    async run(r) {
+      await r.openPanel('Boutique', SHOP_EXE, SHOP_ARGS.dossier)
+      if (!(await r.until('Launcher montré dans le panneau', (s) => s.panneau.hub && s.panneau.montree, 20_000))) return
+      r.step('Launcher dans le panneau')
+      if (!(await r.until('Dossier demandé, à choisir dans Gamer Room', (s) => s.panneau.dossier === 'open', 10_000))) return
+      await r.sleep(1_200)
+      r.step('Choix du dossier à l’écran')
+      r.photo('choix-du-dossier')
+      const hub = await r.page('hub')
+      r.expect(await hub.eval(`!!document.querySelector('.folder-card.visible .install-row')`), 'La carte « Choisis un dossier » n’est pas à l’écran')
+      r.expect((await r.state()).hub?.aLaMain, 'Le hub n’a pas la main pendant le choix : le clavier et la manette iraient dans la fenêtre cachée')
+      // (un dossier qui existe sur tous les PC)
+      const folder = process.env.SystemRoot ?? 'C:\\Windows'
+      r.step('Dossier choisi')
+      await hub.eval(`void window.api.answerFolder(${JSON.stringify(folder)})`)
+      if (!(await r.until('Fenêtre du launcher revenue', (s) => s.panneau.hub && s.panneau.montree && !s.panneau.dossier, 8_000))) return
+      r.step('Fenêtre du launcher revenue')
+      const got = r.journal().filter((e) => /^dossier /.test(e.what)).at(-1)?.what.slice('dossier '.length)
+      r.expect(got?.toLowerCase() === folder.toLowerCase(), `Le launcher devait recevoir « ${folder} », il a reçu « ${got ?? 'rien'} »`)
+      await r.sleep(1_500)
+      r.escape('Échap : fermer le panneau')
+      await r.until('Panneau fermé', (s) => !s.panneau.hub, 8_000)
+      r.afterwards((seen) => {
+        r.expect(seen({ from: 'Launcher dans le panneau', to: 'Échap : fermer le panneau' }).boites.length === 0, 'La fenêtre « Choisir un dossier » de Windows s’est vue')
+        r.expect(seen({ from: 'Choix du dossier à l’écran', to: 'Dossier choisi' }).launcher.length === 0, 'La fenêtre du launcher se voyait derrière le choix du dossier')
+        r.expect(seen({ from: 'Fenêtre du launcher revenue', to: 'Échap : fermer le panneau' }).launcher.length > 0, 'La fenêtre du launcher n’est pas revenue à l’écran')
+      })
     }
   },
   {

@@ -1,7 +1,8 @@
 # Plein écran sans bordure
 
 **Mots-clés :** borderless, plein écran fenêtré, fullscreen, bordure, barre de titre, Win32, koffi, HWND,
-SetWindowPos, jeu figé, plein écran exclusif, remettre en plein écran, option par jeu
+SetWindowPos, jeu figé, plein écran exclusif, remettre en plein écran, option par jeu, jeu qui ne répond pas, résolution
+bizarre, 640 × 480
 
 **Fichiers :**
 [windowManager.ts](../../src/main/windowManager.ts) ·
@@ -19,9 +20,11 @@ barre de titre et de l'étirer sur **tout** l'écran. Le jeu a l'air en plein é
 | --- | --- | --- |
 | Qui contrôle l'écran | Le jeu, tout seul | Windows, comme pour toute fenêtre |
 | Passer à une autre fenêtre | Écran noir, clignotement | Instantané |
-| Menu en jeu de Gamer Room par-dessus | ❌ Impossible | ✅ Possible |
+| Menu en jeu de Gamer Room par-dessus | Le jeu doit d'abord **rendre l'écran** | ✅ Tout de suite |
 
-Le menu en jeu et le rideau n'ont de sens qu'avec le plein écran sans bordure.
+Le menu en jeu et le rideau sont faits pour le plein écran sans bordure. Quand un jeu prend quand même l'écran pour lui, Gamer
+Room s'adapte :
+[Les jeux qui tiennent l'écran](./bouton-xbox-ps-et-menu-en-jeu.md#les-jeux-qui-tiennent-l-ecran-a-eux-tout-seuls-gamescreen-ts).
 
 ## Comment ça marche
 
@@ -43,9 +46,18 @@ Ces étapes se font donc dans un autre fil (`.async` de koffi). Pendant ce temps
 devant (15 s maximum).
 :::
 
+::: warning Demander seulement à un jeu qui répond
+Une demande faite à un jeu occupé n'est pas perdue : elle **attend** chez lui, et tombe plus tard, au pire moment. Baldur's
+Gate 3 avait pris l'écran tout seul en chargeant ; l'ordre, arrivé 10 secondes après, l'en a fait sortir à moitié, et tout
+l'écran de Windows a fini en 640 × 480 (27/12/2026). Gamer Room demande donc d'abord « tu réponds ? » (`untilItListens`), puis
+regarde si c'est encore utile : le jeu qui remplit déjà son écran, à sa façon ou à la nôtre, est laissé tranquille
+(`fillsItsScreen`).
+:::
+
 ### Après le lancement
 
-- Le jeu continue d'être surveillé 5 s : s'il remet sa bordure, on recommence.
+- Le jeu continue d'être surveillé 5 s : s'il remet sa bordure, on recommence. Jamais pendant qu'il n'est pas devant (réduit,
+  menu ouvert, joueur dans un autre programme : `isGameAside`) : il est peut-être en train de ranger sa fenêtre.
 - Le menu en jeu a un bouton **« Remettre en plein écran »** pour les jeux qui se redimensionnent plus tard.
 
 ### Laisser le jeu poser sa fenêtre d'abord

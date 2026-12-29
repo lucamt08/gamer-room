@@ -48,6 +48,6 @@ réglable **depuis le jeu**, par l'appui long sur le bouton Xbox / PS.
 
 - Fichiers concernés : `src/main/social/party.ts`, `src/main/social/partyToast.ts`,
   `src/renderer/src/voice/voiceEngine.ts`, `src/main/gameOverlay.ts`,
-  `src/renderer/src/components/GameOverlay.tsx`, `src/renderer/src/party/PartyPanel.tsx`
+  `src/renderer/src/components/OverlayPanel.tsx` (`GameOverlay.tsx` à l'époque), `src/renderer/src/party/PartyPanel.tsx`
 - Pages de la doc : [Amis et partie vocale](../fonctionnalites/amis-et-partie-vocale.md),
   [Bouton Xbox / PS et menu en jeu](../fonctionnalites/bouton-xbox-ps-et-menu-en-jeu.md)

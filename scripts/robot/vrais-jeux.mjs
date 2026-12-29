@@ -223,6 +223,84 @@ export function realScenarios(game, { forget = false, play = null, storeClosed =
     },
     {
       ...base,
+      // (À la demande : les jeux qui se réduisent en perdant la main, comme Baldur's Gate 3 en plein écran exclusif. Le menu s'ouvrait
+      //  sans que personne le voie, et le retour au jeu laissait un écran noir. Rien n'est touché dans le jeu.)
+      onRequest: true,
+      name: 'vrai-menu-et-hub',
+      title: `${game.name} : menu de l’appui long, puis hub (appui court), et retour au jeu à chaque fois`,
+      async run(r) {
+        const backOnScreen = async (when) => {
+          await r.sleep(4_000)
+          r.photo(when)
+          const windows = await r.gameWindows()
+          r.expect(windows.some((w) => w.devant), `${when} : ${windows.length ? 'le jeu est resté derrière Gamer Room' : 'la fenêtre du jeu est réduite, il ne reste que du noir'}`)
+        }
+        await r.launchReal()
+        if (!(await inGame(r, play))) return
+        await r.sleep(20_000) // (ses logos, puis son menu principal)
+        r.photo('en-jeu')
+        await r.longPress()
+        await r.until('Menu en jeu prêt', (s) => s.menuPret, 10_000)
+        await r.sleep(1_000)
+        r.photo('menu-en-jeu')
+        await r.overlayChoice('resume')
+        await r.until('Menu en jeu fermé', (s) => !s.menuEnJeu, 10_000)
+        await backOnScreen('apres-le-menu')
+
+        await r.shortPress()
+        await r.until('Hub affiché pendant la partie', (s) => s.hub?.visible && s.hub.aLaMain && !s.rideau.couvre, 20_000)
+        r.step('Hub à l’écran')
+        await r.sleep(2_500)
+        r.photo('hub-pendant-la-partie')
+        await r.resume()
+        await r.until('Jeu de retour à l’écran', (s) => s.enJeu && !s.hub?.visible && !s.rideau.couvre, 30_000)
+        await backOnScreen('apres-le-hub')
+        await quitFromMenu(r)
+      }
+    },
+    {
+      ...base,
+      // (À la demande : un jeu qui demande ses réglages avant de démarrer, démo d'Attack on Titan 2. Il doit passer par son launcher :
+      //  « Lancer le jeu directement » éteint. Le robot ne choisit et ne valide RIEN.)
+      onRequest: true,
+      name: 'vrai-reglages',
+      title: `${game.name} : sa fenêtre de réglages. Une liste ouverte reste ouverte, Échap la referme, un 2e Échap renonce au jeu`,
+      async run(r) {
+        const shown = (s) => s.panneau.rideau && s.panneau.montree
+        await r.launchReal()
+        if (!(await loadingScreen(r))) return
+        // Elle doit être proposée toute seule. Sinon, comme le joueur : « Afficher le launcher », une fois
+        for (let waited = 0; waited < 30_000 && !shown(await r.state()); waited += 300) await r.sleep(300)
+        if (!shown(await r.state())) {
+          r.warn('Fenêtre de réglages pas montrée toute seule en 30 s : « Afficher le launcher »')
+          const curtain = await r.page('curtain')
+          await curtain.click(`[...document.querySelectorAll('button')].find((b) => b.textContent.includes('Afficher le launcher'))`)
+        }
+        if (!(await r.until('Fenêtre de réglages montrée', shown, 30_000))) return r.cancel()
+        r.step(`Fenêtre montrée : « ${(await r.state()).panneau.fenetre} »`)
+        await r.sleep(2_500)
+        r.photo('reglages')
+        const list = (await r.panelElements()).find((e) => e.liste)
+        if (!list) {
+          r.fail('Aucune liste déroulante trouvée dans cette fenêtre')
+          return r.cancel()
+        }
+        r.clickScreen(list.x, list.y)
+        await r.until('Liste ouverte', (s) => s.panneau.liste, 3_000)
+        await r.sleep(2_000)
+        r.photo('liste-ouverte')
+        r.expect((await r.state()).panneau.liste, 'La liste s’est refermée toute seule')
+        r.escape('Échap : refermer la liste')
+        await r.sleep(1_500)
+        const after = (await r.state()).panneau
+        r.expect(!after.liste, 'Échap n’a pas refermé la liste')
+        r.expect(after.montree, 'Échap a fermé toute la fenêtre au lieu de la liste')
+        r.escape('Échap : renoncer au jeu')
+        await staysCancelled(r, 12_000)
+      }
+    },
+    {
+      ...base,
       // (À la demande seulement : pour un jeu qui ne démarre pas parce que son magasin attend le joueur, compte
       //  déconnecté par exemple. Le robot regarde la fenêtre du magasin dans le panneau, sans y cliquer.)
       onRequest: true,

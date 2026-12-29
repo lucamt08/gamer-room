@@ -1,6 +1,6 @@
 // L'état du carnet de jeux, tenu à jour par le main (main/carnet/carnet.ts) : notre carnet et celui de nos amis.
-// Utilisé par la fenêtre du carnet (CarnetPanel.tsx), les étages du hub (tuile « Mon avis », étage Carnet) et la
-// fiche d'un jeu (GameDetails.tsx).
+// Utilisé par la fenêtre du carnet (CarnetPanel.tsx), le hub (App.tsx, qui le donne au menu sous le carrousel : avis, clips,
+// amis), le bandeau et la fiche d'un jeu (GameDetails.tsx).
 import { useEffect, useState } from 'react'
 import type { CarnetState } from '@shared/carnet'
 

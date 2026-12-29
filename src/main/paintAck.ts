@@ -8,24 +8,27 @@
 // Interface trop lente (ou fenêtre cachée) : on n'attend pas plus de `timeoutMs`.
 
 let nextId = 1
-const waiters = new Map<number, () => void>()
+const waiters = new Map<number, (complete: boolean) => void>()
 
-/** Prépare une demande : `id` à envoyer avec l'état, `done` se résout quand l'interface a dessiné. */
-export function newPaintRequest(timeoutMs = 400): { id: number; done: Promise<void> } {
+/**
+ * Prépare une demande : `id` à envoyer avec l'état, `done` se résout quand l'interface a dessiné. Elle dit alors VRAI si TOUT y est ; faux
+ * si elle n'a pas répondu à temps, ou s'il manque quelque chose (la photo du jeu, illisible).
+ */
+export function newPaintRequest(timeoutMs = 400): { id: number; done: Promise<boolean> } {
   const id = nextId++
-  const done = new Promise<void>((resolve) => {
-    const finish = (): void => {
+  const done = new Promise<boolean>((resolve) => {
+    const finish = (complete: boolean): void => {
       clearTimeout(timer)
       waiters.delete(id)
-      resolve()
+      resolve(complete)
     }
-    const timer = setTimeout(finish, timeoutMs)
+    const timer = setTimeout(() => finish(false), timeoutMs)
     waiters.set(id, finish)
   })
   return { id, done }
 }
 
 /** L'interface confirme que l'état numéro `id` est à l'écran. */
-export function onPainted(id: number): void {
-  waiters.get(id)?.()
+export function onPainted(id: number, complete = true): void {
+  waiters.get(id)?.(complete)
 }

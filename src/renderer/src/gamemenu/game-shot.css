@@ -1,0 +1,10 @@
+/* La photo du jeu figé, sous le menu (GameShot.tsx), dans toutes les DA. */
+.gm-shot {
+  position: absolute;
+  inset: 0;
+}
+.gm-shot > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}

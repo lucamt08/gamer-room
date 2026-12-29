@@ -12,12 +12,14 @@ display-capture, son du PC, loopback, gel, freeze, vignette, cover://clip, Range
 [clipRecorder.ts](../../src/renderer/src/clips/clipRecorder.ts) (le moteur qui filme) ·
 [main.tsx](../../src/renderer/src/main.tsx) (la page `#clips`) ·
 [covers.ts](../../src/main/covers.ts) (l'adresse `cover://clip/…`) ·
-[gameOverlay.ts](../../src/main/gameOverlay.ts) · [GameOverlay.tsx](../../src/renderer/src/components/GameOverlay.tsx) (la ligne du menu en jeu) ·
+[gameOverlay.ts](../../src/main/gameOverlay.ts) · [useClip.ts](../../src/renderer/src/gamemenu/data/useClip.ts) (dans le menu en jeu) ·
+[OverlayPanel.tsx](../../src/renderer/src/components/OverlayPanel.tsx) (la ligne du menu en jeu des DA de test) ·
 [carnet.ts (main)](../../src/main/carnet/carnet.ts) (publier) ·
 [ClipScreen.tsx](../../src/renderer/src/carnet/ClipScreen.tsx) ·
 [ClipPlayer.tsx](../../src/renderer/src/carnet/ClipPlayer.tsx) ·
 [Post.tsx](../../src/renderer/src/carnet/Post.tsx) (le clip dans le fil) ·
 [feed.ts](../../src/renderer/src/carnet/feed.ts) ·
+[gameDrawings.tsx](../../src/renderer/src/floors/gameDrawings.tsx) (les clips du jeu, dans le menu sous le carrousel) ·
 [GeneralSettings.tsx](../../src/renderer/src/components/GeneralSettings.tsx) (l'interrupteur) ·
 [index.html](../../src/renderer/index.html) (la permission de lire `cover:` en vidéo) ·
 [testBridge.ts](../../src/main/testBridge.ts) (`POST /clips`)
@@ -30,12 +32,12 @@ bouton « Partager » d'une console).
 
 ## Ce que voit le joueur
 
-1. **En jeu**, appui long sur le bouton Xbox / PS : le [menu en jeu](./bouton-xbox-ps-et-menu-en-jeu.md) a une ligne
-   **« Clip des 30 dernières secondes »**, avec une petite phrase dessous qui dit où on en est :
-   - « Clips éteints : valider pour les allumer » : la première fois, valider **allume** les clips (Gamer Room se met
+1. **En jeu**, appui long sur le bouton Xbox / PS : le [menu en jeu](./menu-en-jeu.md) a une ligne **« Clip »**
+   (« Clip des 30 dernières secondes » dans les DA de test), avec quelques mots qui disent où on en est :
+   - « Éteints : valider pour les allumer » : la première fois, valider **allume** les clips (Gamer Room se met
      à filmer la partie) ;
    - « Ça filme… encore quelques secondes » : pas encore assez d'images (il en faut 3 secondes) ;
-   - « Puis publie-le dans ton carnet » : prêt.
+   - « 30 dernières secondes » : prêt.
 2. **Valider** enregistre le clip (30 secondes, ou moins si la partie vient de commencer). Le menu montre alors
    l'image du clip et demande quoi en faire :
    - **Publier dans mon carnet** (choisi d'avance : un seul appui suffit) ;
@@ -44,6 +46,8 @@ bouton « Partager » d'une console).
 3. **Dans le [carnet](./carnet.md)**, écran **Fil** : nos clips pas encore publiés sont dans la colonne de droite
    (« un geste pour les publier »), et les clips publiés (les nôtres et ceux des amis) sont mêlés au fil, image en
    grand. Un clip ne part jamais en public : seulement chez les amis.
+   Dans le [menu sous le carrousel](./etages-du-hub.md), la ligne du jeu choisi montre aussi ses clips : le dernier joue dans
+   sa petite photo quand on est dessus (sans le son), et A mène au carnet.
 4. **Un clip en grand** : la vidéo joue toute seule, en boucle. À côté : de qui il est, de quel jeu, ses quelques
    mots. **Haut / bas passent au clip voisin**, comme on fait défiler des vidéos sur un téléphone.
    - notre clip pas publié : « Publier dans mon carnet », avec quelques mots si on veut (200 caractères au plus) ;

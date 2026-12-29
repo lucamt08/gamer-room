@@ -36,6 +36,7 @@ import { ShopBig, ShopCardsLayer, ShopNamesLayer, type ShopRow } from './ShopRow
 import ShopSheet, { type SheetSource } from './ShopSheet'
 import ShopSpotlight from './ShopSpotlight'
 import { NO_GAME, OPENING_ROWS, SEARCHING_ROWS } from './shopGhosts'
+import { preparePictures } from './shopPictures'
 import { ShopPointer } from './shopPointer'
 import { ShopStage, type StageView } from './shopStage'
 import { useShopMore } from './useShopMore'
@@ -110,6 +111,8 @@ export default function ShopPage({ active, library, request, actionRef, onMessag
       ),
     [home]
   )
+  // (les grandes images qui manquent : demandées tout de suite, pour qu'elles soient là quand on arrive sur le jeu)
+  useEffect(() => preparePictures(homeRows.flatMap((row) => row.games)), [homeRows])
   const opening = !home && (loading || !seen)
   const wanted = useMemo<Content>(() => {
     if (!searchMode) return opening ? OPENING : { rows: homeRows, flat: false }

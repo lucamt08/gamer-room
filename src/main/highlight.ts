@@ -44,7 +44,8 @@ window.place=function(x,y,w,h,show,dot){var f=document.getElementById('f');
 if(show&&f.style.opacity!=='1'){f.style.transition='none';}
 f.className=dot?'dot':'';
 f.style.left=x+'px';f.style.top=y+'px';f.style.width=w+'px';f.style.height=h+'px';f.style.opacity=show?'1':'0';
-if(f.style.transition==='none'){f.getBoundingClientRect();f.style.transition='';}};
+if(f.style.transition==='none'){f.getBoundingClientRect();f.style.transition='';
+f.animate([{opacity:0},{opacity:1}],{duration:200,easing:'ease-out'});}};
 window.look=function(rgb,da){document.documentElement.style.setProperty('--a',rgb);document.documentElement.className=da};
 window.fadeOut=function(){document.getElementById('f').style.opacity='0'}
 </script></body></html>`
@@ -88,6 +89,11 @@ const DOT_RADIUS = 7
 /** Le cadre est remis au-dessus de la fenêtre du panneau au moins toutes les TOPMOST_EVERY ms */
 const TOPMOST_EVERY = 1_000
 let topmostAt = 0
+
+/** Une autre fenêtre vient de s'ouvrir par-dessus lui (une liste) : le cadre repasse devant dès qu'il bouge. */
+export function raiseHighlight(): void {
+  topmostAt = 0
+}
 
 /**
  * Le stick vise entre deux éléments : le cadre devient un petit point lumineux, là où est le curseur

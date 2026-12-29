@@ -3,7 +3,8 @@
 **Mots-clés :** curtain, transition, fondu, écran de chargement, Retour à Gamer Room, flash, clignotement,
 bureau visible, vieille image, paintAck, c'est dessiné, écran d'accueil, splash, Riot, toujours au-dessus,
 animation de lancement, envol de la jaquette, dispersion de la lave, noir, fente, jaquette floutée, téléportation,
-Reprendre le jeu, plongée de la jaquette
+Reprendre le jeu, plongée de la jaquette, rideau transparent, refreshCurtain, curtainTools, fond noir, saccade, G-Sync,
+FreeSync, 48 images par seconde, shadeGame
 
 **Fichiers :**
 [curtain.ts](../../src/main/curtain.ts) ·
@@ -32,6 +33,13 @@ Reprendre le jeu, plongée de la jaquette
 Le rideau est une fenêtre plein écran, au-dessus de tout, qui **couvre l'écran en fondu** pendant chaque passage
 du hub au jeu (et inversement). Derrière lui, il peut se passer n'importe quoi ; il ne se lève qu'une fois la suite
 **prête et dessinée**. Comme sur une console : jamais de bureau, jamais de fenêtre qui clignote.
+
+::: tip Une autre animation est choisie ?
+Cette page raconte **L'originale**, l'animation du départ. Dans la DA principale, le joueur peut en choisir une autre (Le
+trait, Lever de rideau, Le titre) : c'est alors elle qui tient le rideau, et elle a sa page,
+[Les animations de lancement](./animations-de-lancement.md). Les règles d'or plus bas valent pour toutes, et L'originale
+prend le relais dès qu'une autre ne peut pas se jouer.
+:::
 
 ## Ce que voit le joueur
 
@@ -70,6 +78,20 @@ lui, en fondu, en partant de transparent. Pendant cette demi-seconde, plus rien 
 
 Une deuxième fenêtre, toute noire et sans page web (elle ne coûte rien), reste donc derrière le jeu avec le rideau. Le
 jeu disparaît pendant le fondu ? On voit du noir. Elle est cachée dès que le rideau couvre tout.
+
+### Devant un jeu figé : le cache noir
+
+La même fenêtre noire a un deuxième travail (`shadeGame`). Menu en jeu ouvert, rideau qui s'ouvre ou se referme : le jeu est
+**figé**, et c'est sa photo qu'on voit. Le fond noir se glisse alors **entre les deux** : devant le vrai jeu, sous la photo.
+On ne le voit jamais.
+
+À quoi sert-il ? Beaucoup d'écrans suivent le rythme du jeu (G-Sync, FreeSync). Windows voyait encore le jeu figé derrière notre
+fenêtre transparente : un jeu qui ne dessine plus rien faisait tomber l'écran à **48 images par seconde au lieu de 174**, et nos
+animations avec lui. Elles saccadaient juste quand on voyait le jeu, jamais quand le hub le cachait (mesuré avec Baldur's
+Gate 3, 26/12/2026). Caché par une fenêtre opaque, le jeu ne compte plus.
+
+Deux règles : il ne passe devant le jeu qu'une fois la photo **à l'écran** (sinon on verrait du noir), et il s'en va
+**toujours** avant que le jeu se réveille (`unshadeGame`).
 
 ### Exemple : le retour au hub
 
@@ -146,7 +168,8 @@ Pourquoi tant de soin (filmé image par image, 04/12/2026) :
 - deux courbes d'animation empilées : les cartes restaient immobiles puis traversaient l'écran d'un coup ;
 - un flou de 14 px sur toute l'interface : « flouté », et très lourd pour la carte graphique ;
 - le jeu n'était figé qu'après l'arrivée du hub : il tournait encore à pleine vitesse pendant le retour des cartes.
-  Il est maintenant figé dès que le rideau le cache.
+  Il est maintenant figé dès l'appui sur le bouton
+  ([Bouton Xbox / PS](./bouton-xbox-ps-et-menu-en-jeu.md#le-principe-le-jeu-se-fige-sa-photo-prend-sa-place)).
 
 Le fond de l'écran de chargement est la jaquette **floutée** ([blurredCover.ts](../../src/renderer/src/blurredCover.ts)) :
 elle est dessinée dans une **petite** image au format de l'écran (320 px de large), floutée, puis étirée. Très
@@ -239,6 +262,29 @@ Ce qui ne change PAS : le hub passe la main au rideau sur le noir absolu, aux m�
 hub propres à chaque DA sont dans [da-transitions.css](../../src/renderer/src/theme/da-transitions.css) : ils se
 terminent tous avant l'heure du noir.
 
+### Quand une autre animation tient le rideau
+
+- La fenêtre du rideau est alors **transparente** : on voit le jeu à travers pendant qu'il s'ouvre et se referme. Ça se
+  décide à la création d'une fenêtre, jamais après : `refreshCurtain` la **refait**, pendant qu'elle est cachée, quand
+  l'animation ou la DA change dans les Paramètres.
+- C'est [filmCurtain.ts](../../src/main/film/filmCurtain.ts) qui la conduit, avec les outils `curtainTools` (en bas de
+  `curtain.ts`) : mêmes trois états, même file d'attente, une seule opération à la fois.
+- Pendant la partie, elle est **noire** derrière le jeu, comme dans L'originale. Elle n'est transparente que le temps de
+  s'ouvrir ou de se refermer, et la doublure noire reste alors sous elle : le bureau ne se voit jamais.
+- Un jeu **figé** est remplacé par sa **photo**, posée au fond du rideau : il se referme sur elle à l'aller, il s'ouvre dessus au
+  retour, et elle s'efface une fois le jeu revenu dessous.
+
+### Quand le jeu veut l'écran pour lui tout seul
+
+Certains jeux [tiennent l'écran à eux tout seuls](./bouton-xbox-ps-et-menu-en-jeu.md#les-jeux-qui-tiennent-l-ecran-a-eux-tout-seuls-gamescreen-ts).
+Le rideau s'adapte, au lancement comme au retour :
+
+- le jeu **passe devant le rideau tout seul** en prenant l'écran (`isGameOverCurtain`) : le rideau devient alors son fond noir
+  **sans bouger** (`stepAside(over)`). Bouger une fenêtre, même derrière un tel jeu, lui fait rendre l'écran. Le rideau reste donc
+  « toujours au-dessus » sur le papier ; il ne redevient une fenêtre normale (`lowerOnceGiven`) qu'une fois l'écran rendu ;
+- le jeu est vraiment **exclusif**, ou il se réduit au lieu de passer devant : le rideau, noir, s'écarte **avant** (`stepAside()`).
+  Windows ne rend pas l'écran à un jeu exclusif couvert par une autre fenêtre.
+
 ## Pièges et choses à savoir
 
 ::: danger Les règles d'or des transitions
@@ -274,6 +320,9 @@ terminent tous avant l'heure du noir.
   `thickFrame: false`, et Windows 11 ne lui dessine ni coins arrondis ni bordure (`wm.removeWindowDecorations`).
   Essai écarté : « recaler » le rideau en pixels réels. Ces 8 pixels sont des bordures **invisibles** : le rideau
   était déjà bien placé, et le recaler l'a rétréci de 8 pixels (bande à gauche).
+- **Rangé derrière un jeu, il devenait « toujours au-dessus »** : juste derrière une fenêtre « toujours au-dessus », Windows met la
+  nôtre au même étage. Quand le jeu rendait l'écran, le rideau restait par-dessus lui et tous les programmes : écran noir.
+  `tuckBehindGame` lui retire cet étage : il va en haut des fenêtres **normales**.
 - **Deux écrans de chargement l'un sur l'autre** (« Lancement du jeu… » et « Retour à Gamer Room… ») : dans
   `CurtainApp.tsx`, l'écran de chargement et la fente avaient la **même clé React** (`key`). Avec deux éléments
   voisins de même clé, React garde l'ancien écran au lieu de le remplacer. Chaque élément a donc sa propre clé

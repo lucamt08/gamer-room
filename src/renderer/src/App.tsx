@@ -1,10 +1,10 @@
 // Composant principal : l'étagère + les fenêtres modales + la navigation.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { Game, InstallProgress, MediaApp, NewsArticle, NewsGame, RunningState, SgdbGame, Settings, ShopGame } from '@shared/types'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import type { Game, MediaApp, NewsArticle, NewsGame, RunningState, SgdbGame, Settings, ShopGame } from '@shared/types'
+import type { Download } from '@shared/downloads'
 import { compareNames, t, tn } from '@shared/i18n'
 import { formatPlaytime, formatSize, playtimeFromSteam, totalPlaytimeSeconds } from '@shared/playtime'
 import { DEFAULT_SCROLL_SETTINGS, type ScrollSettings } from '@shared/scroll'
-import { storeName } from '@shared/launch'
 import { LAUNCH_TIMELINE, RESUME_TIMELINE } from '@shared/launchTimeline'
 import { gameOrigin, groupDuplicates, originLabel } from '@shared/duplicates'
 import { DEFAULT_LIBRARIES, visibleLibraries } from '@shared/libraries'
@@ -22,7 +22,6 @@ import NewsPanel from './components/NewsPanel'
 import MediaPanel, { type MediaView } from './components/MediaPanel'
 import { useCarnet } from './carnet/useCarnet'
 import { refFromGame, type CarnetOpen } from './carnet/carnetView'
-import { carnetKey, starsText, statusLabel } from '@shared/carnet'
 import { useSocialState } from './social/useSocialState'
 import { useInviteChime } from './party/chime'
 import VoiceBadge from './components/VoiceBadge'
@@ -33,20 +32,28 @@ import FpsCounter from './components/FpsCounter'
 import GridLetters, { gridLetter, LETTERS } from './components/GridLetters'
 import LaunchIntro from './intro/LaunchIntro'
 import FirstRun from './firstRun/FirstRun'
-import LauncherPanel, { useLauncherPanel } from './components/LauncherPanel'
+import LauncherPanel from './components/LauncherPanel'
+import { useLauncherPanel } from './components/useLauncherPanel'
+import { useInstall } from './components/useInstall'
 import TopBar from './components/TopBar'
-import HubFloors from './floors/HubFloors'
+import HubFloors, { type FloorPlace } from './floors/HubFloors'
+import type { FloorActions } from './floors/floorTypes'
 import HubBand from './floors/HubBand'
 import ShopPage from './pages/ShopPage'
 import CarnetPage from './pages/CarnetPage'
 import PageTabs from './pages/PageTabs'
 import { neighbourPage, pagePlace, type HubPageId, type PageAction } from './pages/hubPages'
-import { useHubFloors } from './floors/floorList'
-import { useHubBand, type BandActions } from './floors/bandList'
+import { useHubBand } from './floors/bandList'
 import { useHomeSections } from './home/sections'
 import ControlHints, { type ControlHint } from './components/ControlHints'
 import WordTabs from './components/wordTabs/WordTabs'
 import SearchPanel from './components/SearchPanel'
+import { downloadedSize, downloadFacts, isUpdateMoving, playButtonLabel, timeLeft, timeLeftSentence, toDownload, updateFact } from './downloads/downloadTexts'
+import { useDownloads } from './downloads/useDownloads'
+import { useUpdateCard } from './downloads/useUpdateCard'
+import UpdateCard from './downloads/UpdateCard'
+import { useDownloadsBand } from './downloads/downloadsBand'
+import HubNotices from './downloads/HubNotices'
 import VirtualKeyboard, { virtualKeyboardAction } from './components/VirtualKeyboard'
 import { closeVirtualKeyboard, keyboardTarget } from './input/virtualKeyboard'
 import type { NavAction } from './input/actions'
@@ -61,6 +68,11 @@ import LavaBackground from './lava/LavaBackground'
 import HubBackdrop from './components/HubBackdrop'
 import './components/carouselPlaces.css'
 import { isFreePlace, type Placement } from './shelf3d/carouselLayout'
+import FilmLayer from './film/FilmLayer'
+import StageWords from './film/hub/StageWords'
+import { useFilmStyle } from './film/choice'
+import { filmLaunch, filmLeave, filmPlaying, filmRefused, useHubFilm } from './film/hub/useHubFilm'
+import './film/hub/hub.css'
 import { loadArt } from './home/useShowcase'
 import {
   DEFAULT_CAROUSEL_PLACE,
@@ -89,21 +101,14 @@ function formatLastPlayed(lastPlayedAt: string | null): string {
   return tn(days, 'Joué il y a {n} jour', 'Joué il y a {n} jours')
 }
 
-/** Pendant un téléchargement : « 33,6 Go sur 78,2 Go ». Sinon (ou taille pas connue) : null. */
-function downloadedSize(game: Game, installPercent: number | undefined): string | null {
-  if (installPercent === undefined || game.installed !== false || !game.sizeBytes) return null
-  return t('{fait} sur {total}¦téléchargement', {
-    fait: formatSize((game.sizeBytes * installPercent) / 100) || t('0 Go'),
-    total: formatSize(game.sizeBytes)
-  })
-}
-
 /**
  * Les infos d'un jeu, une par une : temps de jeu total, dernière partie et taille. Écrites sous « Jouer »
  * (GameFooter.tsx) et dans la grande fiche. Ex. ["12 h 30 de jeu", "Joué hier", "48,2 Go"],
- * ["Jamais joué", "Pas installé", "≈ 65 Go"], ou ["98 h 32 de jeu", "33,6 Go sur 78,2 Go"] pendant un téléchargement.
+ * ["Jamais joué", "Pas installé", "≈ 65 Go"], ou ["33,6 Go sur 78,2 Go", "Encore 12 min"] pendant son installation (rien
+ * d'autre : c'est ce qu'on regarde à ce moment-là).
  */
-function gameStats(game: Game, installPercent: number | undefined): string[] {
+function gameStats(game: Game, download: Download | undefined): string[] {
+  if (download && game.installed === false) return downloadFacts(game, download)
   const parts: string[] = []
   const playtime = formatPlaytime(totalPlaytimeSeconds(game))
   if (playtime) parts.push(t('{playtime} de jeu', { playtime }))
@@ -111,40 +116,40 @@ function gameStats(game: Game, installPercent: number | undefined): string[] {
   if (game.lastPlayedAt || !playtime) parts.push(formatLastPlayed(game.lastPlayedAt))
   const size = formatSize(game.sizeBytes)
   if (game.installed === false) {
-    const downloaded = downloadedSize(game, installPercent)
-    if (downloaded) parts.push(downloaded)
-    else if (installPercent === undefined) parts.push(t('Pas installé'), ...(size ? [`≈ ${size}`] : []))
+    parts.push(t('Pas installé'), ...(size ? [`≈ ${size}`] : []))
   } else if (size) {
     parts.push(size)
   }
   return parts
 }
 
+/** Dans la grande fiche : pareil, et d'abord sa mise à jour, à faire ou en route. */
+function detailStats(game: Game, download: Download | undefined): string[] {
+  return [...(download?.update ? [updateFact(download)] : []), ...gameStats(game, download)]
+}
+
 /**
  * La ligne d'infos sous « Jouer » : d'où vient le jeu, puis où il en est. `playingName` : le jeu en cours de partie, s'il
  * y en a un (`isPlaying` : c'est celui-ci).
  */
-function footerFacts(game: Game, copies: Game[], playingName: string | null, isPlaying: boolean, installPercent: number | undefined): FooterFact[] {
+function footerFacts(game: Game, copies: Game[], playingName: string | null, isPlaying: boolean, download: Download | undefined): FooterFact[] {
   const facts: FooterFact[] = [{ text: gameOrigin(game) === 'pc' ? t('Jeu local') : originLabel(game) }]
   if (isPlaying) facts.push({ text: t('Partie en cours'), live: true })
   else if (playingName) return [...facts, { text: t('{playingName} est en cours', { playingName }), live: true }]
   const title = playtimeFromSteam(game) ? t('Temps de jeu importé de Steam') : t('Temps de jeu compté par Gamer Room')
   const played = t('{playtime} de jeu', { playtime: formatPlaytime(totalPlaytimeSeconds(game)) })
-  for (const text of gameStats(game, installPercent)) facts.push({ text, title: text === played ? title : undefined })
+  // Une mise à jour est à faire, ou en route : on le dit d'abord (il faudra l'attendre pour y jouer)
+  if (download?.update && !isPlaying) {
+    facts.push({ text: updateFact(download), live: isUpdateMoving(download) })
+    const left = timeLeftSentence(download)
+    if (left) facts.push({ text: left })
+  }
+  for (const text of gameStats(game, download)) facts.push({ text, title: text === played ? title : undefined })
   if (copies.length > 0) {
     const places = copies.map((copy) => (copy.installed === false ? t('{magasin} (pas installé)', { magasin: originLabel(copy) }) : originLabel(copy)))
     facts.push({ text: t('Aussi : {magasins}', { magasins: places.join(', ') }) })
   }
   return facts
-}
-
-/**
- * Texte du gros bouton : « Jouer », « Installer », ou « Installation 42 % » pendant un téléchargement
- * Steam (un clic ouvre alors la page des téléchargements de Steam).
- */
-function playButtonLabel(game: Game, installPercent: number | undefined): string {
-  if (game.installed !== false) return t('Jouer')
-  return installPercent !== undefined ? t('Installation {installPercent} %', { installPercent }) : t('Installer')
 }
 
 /**
@@ -158,14 +163,20 @@ const STAGE_LEAVE_MS = 480
 const STAGE_LAUNCH_TIMEOUT_MS = 4000
 
 /** Les infos de l'avant-lancement (LaunchStage.tsx) : temps de jeu, dernière partie, taille… */
-function launchFacts(game: Game, installPercent: number | undefined): GameFact[] {
+function launchFacts(game: Game, download: Download | undefined): GameFact[] {
   const facts: GameFact[] = []
   const playtime = formatPlaytime(totalPlaytimeSeconds(game))
   facts.push({ label: t('Temps de jeu'), value: playtime || t('Jamais joué') })
   if (game.lastPlayedAt) facts.push({ label: t('Dernière partie'), value: formatLastPlayed(game.lastPlayedAt) })
   const size = formatSize(game.sizeBytes)
   // (« À installer » et le pourcentage sont déjà écrits au-dessus du nom et sur le bouton)
-  if (size) facts.push({ label: t('Taille'), value: downloadedSize(game, installPercent) ?? size })
+  const installing = game.installed === false ? download : undefined
+  const downloaded = installing && downloadedSize(game, installing)
+  if (downloaded || size) facts.push({ label: t('Taille'), value: downloaded || size })
+  const left = download && timeLeft(download)
+  if (left) facts.push({ label: t('Temps restant'), value: left })
+  const waiting = download?.update && toDownload(download)
+  if (waiting) facts.push({ label: t('Mise à jour'), value: waiting })
   return facts
 }
 
@@ -221,8 +232,9 @@ export default function App() {
   const [running, setRunning] = useState<RunningState>({ running: false, gameId: null })
   const [toast, setToast] = useState<{ text: string; error?: boolean } | null>(null)
   const [dragging, setDragging] = useState(false)
-  // Téléchargements Steam en cours (id du jeu → pourcentage)
-  const [installProgress, setInstallProgress] = useState<InstallProgress>({})
+  // Téléchargements, tous magasins confondus (id du jeu → où il en est) : ceux qui sont en cours, et tous (mises à jour qui
+  // attendent comprises : elles ne sont écrites que sous leur jeu)
+  const { downloads, all: allDownloads } = useDownloads()
   // Réglages de défilement (molette, glisser, manette), mis à jour quand on enregistre les Paramètres
   const [scroll, setScroll] = useState<ScrollSettings>(DEFAULT_SCROLL_SETTINGS)
   // Bibliothèques cochées dans les Paramètres (onglets au-dessus de l'étagère), et celle affichée.
@@ -236,11 +248,18 @@ export default function App() {
   const [backdrop, setBackdrop] = useState<HubBackdropMode>(DEFAULT_HUB_BACKDROP)
   /** L'image du jeu en fond recouvre entièrement la lave : elle se met en pause (HubBackdrop.tsx). */
   const [backdropCovering, setBackdropCovering] = useState(false)
+  // Derrière le Carnet et le Magasin, le fond animé passe aux couleurs de « Nuit » (lava/LavaBackground.tsx). Au retour,
+  // il reprend les siennes ; avec une image du jeu en fond, seulement une fois qu'elle est revenue par-dessus lui
+  // (hubBackdrop.css : 0,15 + 0,9 s), sinon un éclat de couleur se verrait entre les deux.
+  const [nightBackground, setNightBackground] = useState(false)
   const freePlace = isFreePlace(placement)
   // Panneau où s'affiche la vraie fenêtre du launcher (connexion, installation) : voir LauncherPanel.tsx
   // (pendant son fondu de fermeture, il ne bloque déjà plus la navigation)
   const shownPanel = useLauncherPanel()
   const launcherPanel = shownPanel && !shownPanel.closing ? shownPanel.state : null
+  /** La carte « Installer » de Gamer Room, dans ce panneau (InstallCard.tsx) : elle reçoit les touches et la manette */
+  const panelActionRef = useRef<((action: NavAction) => void) | null>(null)
+  const { openingId, install } = useInstall(shownPanel)
 
   // Panneau de détails ouvert (clic sur la boîte du centre, touche I, bouton View) : voir GameDetails.tsx
   const [detailsOpen, setDetailsOpen] = useState(false)
@@ -253,10 +272,11 @@ export default function App() {
   const [bandItem, setBandItem] = useState(-1)
   const [bandAwake, setBandAwake] = useState(false)
   const lastBand = useRef(1) // (la 1re fois : « Amis », son tiroir se déroule tout de suite)
-  // Étages du hub (floors/) : l'étage où l'on est (0 = le carrousel), la tuile choisie dans chaque étage, l'élément
-  // choisi dans le tiroir de la tuile choisie (-1 = sur la tuile), et « on y est déjà descendu » (les étages ne se
-  // remplissent qu'à partir de là : les Nouveautés demandent Internet)
+  // Menu sous le carrousel (floors/) : la ligne où l'on est (0 = le carrousel). Ce qui est choisi dans chaque ligne, et la
+  // navigation, sont dans HubFloors.tsx : il reçoit les boutons par `floorsActionRef`, et dit où il en est (pour la légende).
   const [floor, setFloor] = useState(0)
+  const floorsActionRef = useRef<((action: NavAction) => boolean) | null>(null)
+  const [floorPlace, setFloorPlace] = useState<FloorPlace>('piece')
   // « On remonte des étages » : vrai un court instant après le retour au carrousel. Carrousel en bas de l'écran
   // (carouselPlaces.css) : il redescend en passant PAR la place des infos du jeu, qui attendent qu'il soit passé.
   // (Calculé pendant le rendu, pas dans un effet : la classe doit être là à la MÊME image que le retour, sinon la
@@ -272,8 +292,6 @@ export default function App() {
     const timer = setTimeout(() => setFloorsLeaving(false), 700)
     return () => clearTimeout(timer)
   }, [floorsLeaving])
-  const [floorFocus, setFloorFocus] = useState<number[]>([])
-  const [floorDrawer, setFloorDrawer] = useState(-1)
   // Avant-lancement (A sur le carrousel, LaunchStage.tsx) : 'open' = ouvert ; 'leaving' = en train de se refermer
   // (les infos remontent) ; 'launch' = le jeu se lance depuis lui : la boîte reste où elle est et part de là vers
   // l'écran de chargement (ShelfScene.setStaged), jusqu'à la fin de la partie
@@ -284,8 +302,10 @@ export default function App() {
   const stageGameId = useRef<string | null>(null)
   /** Lancement parti de l'avant-lancement : la partie a bien commencé (on attend sa fin pour tout ranger). */
   const stageLaunchSeen = useRef(false)
-  const staged = stage === 'open' || stage === 'launch'
-  const [floorsSeen, setFloorsSeen] = useState(false)
+  // L'animation de lancement choisie (Paramètres → Apparence). null : celle d'origine. Les autres (film/) déplacent les
+  // vrais éléments du hub : l'avant-lancement d'origine (LaunchStage.tsx, cartes qui s'écartent) ne sert alors plus.
+  const filmStyle = useFilmStyle()
+  const staged = (stage === 'open' || stage === 'launch') && !filmStyle
   // Les PAGES du hub, côte à côte : Carnet ← Jeux → Magasin (gâchettes LT / RT, pages/hubPages.ts). Celle qu'on regarde,
   // ce qu'une page doit ouvrir en arrivant (demandé ailleurs : tuile « Mon avis », carte d'un jeu à acheter ; `id`
   // change à chaque demande), et la fonction que chaque page remplit pour recevoir les boutons de la manette.
@@ -337,9 +357,6 @@ export default function App() {
     window.api.getSettings().then(applySettings)
     // Un jeu corrigé en arrière-plan au démarrage (ex. "Longshot" → son vrai nom et sa jaquette)
     const stopGameUpdates = window.api.onGameUpdated(replaceGame)
-    const stopInstallProgress = window.api.onInstallProgress(setInstallProgress)
-    // Téléchargements déjà en cours à l'ouverture (l'avancement n'est envoyé que quand il change)
-    window.api.getInstallProgress().then(setInstallProgress)
     const stopRunning = window.api.onRunningState((state) => {
       // (Fin d'une partie : plus d'écran « Retour à Gamer Room… » dans le hub. Le rideau attend que le hub soit
       // dessiné avant de se lever, voir paintAck.ts, et la lave du hub, qui descend, doit se voir.)
@@ -353,7 +370,6 @@ export default function App() {
     })
     return () => {
       stopGameUpdates()
-      stopInstallProgress()
       stopRunning()
     }
   }, [])
@@ -469,7 +485,8 @@ export default function App() {
     }
   }, [selectedGame, freePlace])
   // (au milieu, en grand : le jeu choisi, sans attendre)
-  const infoGame = freePlace ? (info.game ?? selectedGame) : selectedGame
+  // (le même jeu qui vient de changer, installé par exemple : tout de suite aussi, en même temps que le bouton)
+  const infoGame = freePlace && info.game && info.game.id !== selectedGame?.id ? info.game : selectedGame
   const infoLogo = freePlace && info.game?.id === infoGame?.id ? info.logo : null
 
   // --- Mur de jaquettes : ordre des cases (A → Z, sauf bibliothèques rangées autrement) et lettres ---
@@ -581,6 +598,8 @@ export default function App() {
   }, [games, selectId])
 
   // --- Actions principales ---
+  /** Le joueur est devant le carrousel : le jeu choisi peut partir de là (animations de lancement, film/). */
+  const onShelf = page === 'games' && floor === 0 && !gridMode && !modal
   /** Ce jeu est-il celui en cours de partie ? (ou un autre exemplaire du même jeu, voir duplicates.ts) */
   const isPlaying = (game: Game | undefined): boolean =>
     !!game &&
@@ -598,11 +617,18 @@ export default function App() {
   const [resuming, setResuming] = useState(false)
   const resumeFromHub = (): void => {
     setResuming(true)
+    if (filmStyle) {
+      // (animation choisie : elle part tout de suite, film/)
+      const game = onShelf && isPlaying(selectedGame) ? selectedGame : undefined
+      if (game && stage === 'off') openStageInGame(game.id)
+      filmLeave(game ?? null)
+    }
     window.api.resumeGame()
   }
 
+  /** Lance ce jeu pour de bon (« Jouer » passe d'abord par updateCard.play : une mise à jour l'attend peut-être). */
   const launch = useCallback(
-    async (game: Game | undefined) => {
+    async (game: Game | undefined, updateFirst = false) => {
       if (!game) return
       // Hub ouvert en pleine partie (bouton Xbox / PS) : « Reprendre le jeu »
       if (isPlaying(game)) {
@@ -611,24 +637,34 @@ export default function App() {
       }
       if (running.running) return
       try {
-        // Jeu Steam, Epic ou Riot pas installé : « Jouer » devient « Installer » (le magasin ouvre sa fenêtre
-        // d'installation, affichée dans un panneau de Gamer Room : voir LauncherPanel.tsx)
+        // Jeu d'un magasin, pas installé : « Jouer » devient « Installer » (la carte de Gamer Room, InstallCard.tsx)
         if (game.installed === false) {
-          // Téléchargement déjà en cours (« Installation 42 % ») : la page des téléchargements de Steam
-          if (installProgress[game.id] !== undefined) await window.api.openDownloads()
-          else await window.api.installGame(game.id)
+          // Déjà en cours (« Installation 42 % ») : sa carte, ou les téléchargements de son magasin
+          if (downloads[game.id]) updateCard.show(game)
+          else await install(game.id)
           return
         }
         playLaunch()
-        await window.api.launchGame(game.id)
+        if (filmStyle) {
+          // (animation choisie : elle part tout de suite. D'ailleurs que du carrousel, l'écran passe au noir : film/)
+          const direct = onShelf && selectedGame?.id === game.id
+          stageLaunchSeen.current = false
+          if (direct) setStage('launch')
+          filmLaunch(game, direct)
+        }
+        await window.api.launchGame(game.id, updateFirst)
       } catch (e) {
         playDeny()
         showToast(cleanError(e), true)
+        if (filmStyle) setStage(filmRefused() ? 'open' : 'off') // (refusé : l'avant-lancement revient)
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [running, otherCopies, installProgress]
+    [running, otherCopies, downloads, filmStyle, onShelf, selectedGame, stage]
   )
+  // Une mise à jour attend le jeu : la carte « Mise à jour » la propose, avant de le lancer (downloads/UpdateCard.tsx)
+  const updateCard = useUpdateCard(allDownloads, running.running, (game, updateFirst) => void launch(game, updateFirst))
+  const updateCardGame = updateCard.card ? games.find((g) => g.id === updateCard.card!.gameId) : undefined
 
   /** Ajoute des jeux à partir de chemins de fichiers, puis cherche leurs jaquettes. */
   const addPaths = async (paths: string[]): Promise<void> => {
@@ -689,6 +725,8 @@ export default function App() {
   /** Ouvre « Rechercher un jeu ». `withKeyboard` : ouverte à la manette, le clavier virtuel s'affiche tout de suite. */
   const openSearch = (withKeyboard: boolean): void => setModal({ kind: 'search', withKeyboard })
 
+  const notShown = (game: Game): string => t("« {name} » n'est dans aucune des bibliothèques affichées.", { name: game.name })
+
   /** Résultat de recherche choisi : on ferme la fenêtre et l'étagère va sur ce jeu (carrousel). */
   const pickFromSearch = (game: Game): void => {
     setModal(null)
@@ -696,7 +734,17 @@ export default function App() {
     closeBand(false)
     setDetailsOpen(false)
     setGridMode(false)
-    if (!goToGame(game.id)) showToast(t("« {name} » n'est dans aucune des bibliothèques affichées.", { name: game.name }))
+    if (!goToGame(game.id)) showToast(notShown(game))
+  }
+  /** Va sur ce jeu d'où qu'on soit dans le hub (menu, téléchargement choisi dans le bandeau, notification « jeu installé »). */
+  const showGame = (gameId: string): void => {
+    const game = games.find((g) => g.id === gameId)
+    if (!game) return
+    // (dans aucune bibliothèque affichée : on le dit, et on reste où l'on est)
+    if (!libraries.some(({ content }) => content.visible.some((g) => isSameGame(g, gameId)))) return showToast(notShown(game))
+    if (stage !== 'off') closeStage(false)
+    goToFloor(0)
+    pickFromSearch(game)
   }
 
   // --- Suppression en masse : mode sélection sur l'étagère ---
@@ -727,7 +775,9 @@ export default function App() {
   // Fin de l'animation du hub, étape par étape (voir shared/launchTimeline.ts) : la jaquette s'envole (lancement) ou
   // les cartes repartent (« Reprendre »), la lave se disperse, puis un noir absolu. Le rideau prend la suite sur ce
   // noir. (Pas pour « Quitter » : phase 'closing'.)
-  const launchKind: LaunchKind = resuming
+  const launchKind: LaunchKind = filmStyle
+    ? null // (animation choisie dans les Paramètres : film/ s'occupe de tout)
+    : resuming
     ? 'resume'
     : loadingNow && running.phase !== 'closing'
       ? 'launch'
@@ -739,10 +789,23 @@ export default function App() {
     // 0. Un jeu se lance : l'écran de chargement est sur le rideau, c'est lui qui écoute les boutons
     //    (CurtainApp.tsx). Le hub ne fait rien : sinon le A qui lance le jeu déclenchait aussi « Afficher le
     //    launcher », et les launchers n'étaient plus cachés pendant ce lancement.
-    if (loadingNow) return
-    // 0 bis. Panneau du launcher ouvert : seul « retour » (Échap / B) compte, il referme le panneau
+    if (loadingNow) {
+      // (animation choisie : tant qu'elle joue dans le hub, le jeu n'a pas démarré, on peut encore changer d'avis)
+      if (filmStyle && action === 'back') window.api.killGame()
+      return
+    }
+    // 0 bis. Panneau du launcher ouvert : seul « retour » (Échap / B) compte, il referme le panneau. (Les cartes de Gamer Room,
+    // elles, ont leurs propres boutons : InstallCard.tsx, FolderCard.tsx, QuestionCard.tsx)
     if (launcherPanel) {
-      if (action === 'back') window.api.closeLauncherPanel()
+      const card = launcherPanel.card || launcherPanel.folder || launcherPanel.question ? panelActionRef.current : null
+      if (card) card(action)
+      // (Aussi avant qu'une carte soit à l'écran : le magasin met une seconde ou deux à répondre, le joueur peut déjà annuler)
+      else if (action === 'back') window.api.closeLauncherPanel()
+      return
+    }
+    // … et la carte « Mise à jour », pareil (downloads/UpdateCard.tsx)
+    if (updateCard.listens) {
+      updateCard.actionRef.current?.(action)
       return
     }
     // 0 ter. Clavier virtuel ouvert (champ de texte rempli à la manette) : c'est lui qui écoute
@@ -805,68 +868,14 @@ export default function App() {
       return
     }
 
-    // 1 bis. On est descendu dans les étages (floors/) : bas va TOUJOURS à l'étage suivant (jamais dans un tiroir :
-    //        ça cassait la fluidité, a dit Isaac), haut remonte (tout en haut, on revient au carrousel), gauche /
-    //        droite choisissent une tuile, A l'ouvre, B ou Menu ramènent aux jeux.
-    //        Un TIROIR (tuile qui en range plusieurs) : A y entre ; gauche / droite y choisissent (gauche au début :
-    //        retour sur la tuile), A ouvre l'élément choisi, haut ou B ressortent sur la tuile, bas descend d'étage.
-    //        Rechercher, LB / RB (bibliothèques) et les Paramètres gardent leur effet ; la touche Z remonte d'abord.
-    if (floor > 0) {
-      const tiles = floors[floor]?.tiles ?? []
-      const at = Math.min(floorFocus[floor] ?? 0, Math.max(0, tiles.length - 1))
-      const items = tiles[at]?.items
-      const inside = !!items && floorDrawer >= 0
-      switch (action) {
-        case 'up':
-          if (inside) {
-            setFloorDrawer(-1)
-            tick()
-          } else goToFloor(floor - 1)
-          return
-        case 'down':
-          goToFloor(floor + 1)
-          return
-        case 'left':
-        case 'right': {
-          if (inside) {
-            const next = floorDrawer + (action === 'right' ? 1 : -1)
-            if (next < items.length) {
-              setFloorDrawer(Math.max(-1, next))
-              tick()
-            }
-            return
-          }
-          const next = at + (action === 'right' ? 1 : -1)
-          if (next >= 0 && next < tiles.length) {
-            focusFloorTile(floor, next)
-            tick()
-          }
-          return
-        }
-        case 'confirm':
-          runFloorTile(floor, at)
-          return
-        case 'back':
-          if (inside) {
-            setFloorDrawer(-1)
-            playBack()
-          } else goToFloor(0)
-          return
-        case 'menu':
-          goToFloor(0)
-          return
-        case 'zoom':
-          goToFloor(0)
-          break
-        case 'search':
-        case 'prevLibrary':
-        case 'nextLibrary':
-        case 'settings':
-          break
-        default:
-          return
-      }
+    // 1 bis. On est descendu dans le menu sous le carrousel : il s'occupe de tout (HubFloors.tsx, act), sauf de Rechercher et
+    //        des Paramètres, qui gardent leur effet, et de la touche Z (le mur de jaquettes : il remonte d'abord).
+    //        La fiche du jeu ouverte par-dessus lui répond avant (2.) ; le bouton Menu la referme.
+    if (floor > 0 && detailsOpen && action === 'menu') {
+      setDetailsOpen(false)
+      return
     }
+    if (floor > 0 && !detailsOpen && floorsActionRef.current?.(action)) return
 
     // 1 quater. Le BANDEAU est allumé (stick vers le haut depuis le carrousel) : gauche / droite changent de case (le
     //        tiroir de la case choisie se déroule tout seul), bas entre dans le tiroir et le descend (tout en bas :
@@ -955,7 +964,7 @@ export default function App() {
     }
 
     // Touche Z : mur de jaquettes ↔ carrousel. (Les gâchettes LT / RT ne s'en occupent plus : elles changent de
-    // page. À la manette, le mur s'ouvre depuis les étages : tuile « Vue d'ensemble ».)
+    // page. À la manette, on peut remettre le mur sur un bouton : « Mes manettes », « Vue d'ensemble ».)
     if (action === 'zoom') {
       setGrid(!gridMode)
       return
@@ -1120,7 +1129,7 @@ export default function App() {
   const confirmShelfGame = (): void => {
     if (selectedGame && !running.running) openStage()
     else if (selectedGame && isPlaying(selectedGame)) openStageInGame(selectedGame.id, true)
-    else launch(selectedGame)
+    else updateCard.play(selectedGame)
   }
   /** Ouvre l'avant-lancement (A sur le carrousel) : la boîte du jeu se décale, ses infos descendent d'en haut. */
   const openStage = (): void => {
@@ -1165,20 +1174,26 @@ export default function App() {
       return
     }
     // Jouer : la boîte reste à sa place et part de là vers l'écran de chargement. (Jeu pas installé : « Installer »
-    // ouvre la fenêtre du magasin, l'avant-lancement se referme.)
-    if (game.installed === false) closeStage(false)
-    else {
+    // ouvre sa carte, l'avant-lancement se referme.)
+    updateCard.play(game, () => {
+      if (game.installed === false) return closeStage(false)
       stageLaunchSeen.current = false
       setStage('launch')
-    }
-    launch(game)
+    })
+  }
+  /**
+   * Un clic dans l'avant-lancement. (Juste après l'ouverture, il ne compte pas, comme le 2e A : un double-clic sur le jeu
+   * l'ouvrait, et son 2e clic tombait sur « Jouer », « Retour » ou à côté.)
+   */
+  const chooseFromStage = (button: StageButton): void => {
+    if (performance.now() - stageOpenedAt.current >= STAGE_GRACE_MS) chooseStage(button)
   }
   // Fermeture : retiré une fois que ses infos sont remontées
   useEffect(() => {
-    if (stage !== 'leaving') return
+    if (stage !== 'leaving' || filmStyle) return // (film/ : il dit lui-même quand tout est rentré, voir useHubFilm)
     const timer = window.setTimeout(() => setStage((now) => (now === 'leaving' ? 'off' : now)), STAGE_LEAVE_MS)
     return () => window.clearTimeout(timer)
-  }, [stage])
+  }, [stage, filmStyle])
   // Lancement parti de l'avant-lancement : tout reste en place pendant la partie (le hub est caché), et se range à la
   // fin, sous le rideau. S'il n'a pas lieu (lancement refusé…), l'avant-lancement se referme.
   // Hub rouvert EN PLEINE PARTIE (bouton Xbox / PS) : on retrouve l'avant-lancement du jeu, de nouveau utilisable,
@@ -1189,13 +1204,14 @@ export default function App() {
       stageLaunchSeen.current = true
       return
     }
+    if (filmStyle && filmPlaying()) return // (film/ : c'est l'animation qui dit quand tout est rentré)
     if (stageLaunchSeen.current) {
       setStage('off')
       return
     }
     const timer = window.setTimeout(() => setStage('leaving'), STAGE_LAUNCH_TIMEOUT_MS)
     return () => window.clearTimeout(timer)
-  }, [stage, running.running])
+  }, [stage, running.running, running.covered, filmStyle])
   // Plus de jeu choisi (ou un autre), une fenêtre ou un jeu qui s'ouvre (autrement que par l'avant-lancement) : il se
   // referme. (Une fenêtre ouverte depuis la grande fiche, ex. « Modifier », ne le referme pas : il attend dessous.)
   useEffect(() => {
@@ -1212,14 +1228,14 @@ export default function App() {
   const playFromDetails = (): void => {
     const game = selectedGame
     if (!game) return
-    if (game.installed !== false && !isPlaying(game) && !running.running) {
+    updateCard.play(game, () => {
+      if (game.installed === false || isPlaying(game) || running.running) return
       setDetailsOpen(false)
       if (stage === 'open') {
         stageLaunchSeen.current = false
         setStage('launch')
       }
-    }
-    launch(game)
+    })
   }
 
   // Fenêtre fermée (ou remplacée) : le clavier virtuel qui la remplissait se ferme aussi
@@ -1283,7 +1299,7 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playingNow, hubVisible])
 
-  // --- Étages du hub (floors/) : ce qu'il y a sous le carrousel ---
+  // --- Menu sous le carrousel (floors/) ---
   /** Ouvre une appli de musique / vocal (comme dans la fenêtre Musique et vocal). */
   const openMediaApp = (app: MediaApp): void => {
     void window.api.openMediaApp(app.id).then((result) => {
@@ -1291,10 +1307,20 @@ export default function App() {
       else if (result === 'store') showToast(t("{name} n'est pas installé : voici sa page du Microsoft Store.", { name: app.name }))
     })
   }
-  // (les tuiles des étages et les cases du bandeau font les mêmes choses : une seule liste d'actions)
-  const floorActions = useRef<BandActions>(null as unknown as BandActions)
+  // (le menu et les cases du bandeau font les mêmes choses : une seule liste d'actions)
+  const floorActions = useRef<FloorActions>(null as unknown as FloorActions)
   floorActions.current = {
-    // Bandeau → Son : fait sortir le son par cet appareil (et le dit)
+    say: showToast,
+    // Un jeu du menu (« Jamais lancés », un jeu sur le disque…) ou du bandeau (un téléchargement) : on va dessus dans le carrousel
+    goToGame: showGame,
+    updateGame: (gameId, patch) => {
+      window.api.updateGame(gameId, patch).then(replaceGame, (e) => showToast(cleanError(e), true))
+    },
+    openDownloads: (gameId) => {
+      const game = games.find((g) => g.id === gameId)
+      if (game) updateCard.show(game)
+    },
+    // Son : fait sortir le son par cet appareil (et le dit)
     setAudioOutput: (device) =>
       window.api.setAudioOutput(device.id).then(() => showToast(t('Le son sort maintenant par : {name}', { name: device.name }))),
     // Une bibliothèque : elle s'affiche dans le carrousel, et on y remonte
@@ -1330,15 +1356,10 @@ export default function App() {
       resumeFromHub()
     },
     killGame: () => window.api.killGame(),
-    showGrid: () => {
-      goToFloor(0)
-      setGrid(true)
-    },
-    // Fiche du jeu : on remonte sur l'étagère (sans le son des étages : la fiche a déjà le sien) et elle s'ouvre
+    // Fiche du jeu : elle s'ouvre par-dessus le menu (la jaquette de la petite pile y va, et en revient), et on retrouve
+    // le menu là où on était en la fermant
     openGamePage: () => {
-      if (!selectedGame) return
-      setFloor(0)
-      setDetailsOpen(true)
+      if (selectedGame) setDetailsOpen(true)
     },
     editGame: () => {
       if (selectedGame) setModal({ kind: 'edit', gameId: selectedGame.id })
@@ -1359,7 +1380,7 @@ export default function App() {
         id: def.id,
         label: def.label,
         count: content.visible.length,
-        // (ses 3 premières jaquettes : l'étage des bibliothèques les montre en éventail)
+        // (ses 3 premières jaquettes : la ligne des bibliothèques les montre en éventail)
         covers: content.visible
           .filter((game) => game.coverFile)
           .slice(0, 3)
@@ -1367,48 +1388,49 @@ export default function App() {
       })),
     [libraries, lang]
   )
-  // (ce qu'on pense du jeu choisi, d'après le carnet : sous la tuile « Mon avis » de son étage)
   const carnet = useCarnet()
-  const selectedEntry = selectedGame ? carnet?.mine.find((entry) => entry.key === carnetKey(selectedGame.name)) : undefined
-  const floorGame = useMemo(
-    () =>
-      selectedGame
-        ? {
-            name: selectedGame.name,
-            cover: selectedGame.coverFile ? `cover://img/${encodeURIComponent(selectedGame.coverFile)}` : null,
-            review: selectedEntry
-              ? [starsText(selectedEntry.rating), selectedEntry.liked ? '♥' : '', statusLabel(selectedEntry.status)].filter(Boolean).join(' · ') ||
-                t('Dans ton carnet')
-              : undefined
-          }
-        : null,
-    [selectedGame, selectedEntry, lang]
-  )
-  const playingName = playingNow ? (games.find((g) => g.id === running.gameId)?.name ?? null) : null
-  // Le contenu des étages et du bandeau : les sections de l'accueil (home/sections.ts), rangées par floorList.ts et
-  // bandList.ts. (Les Nouveautés ne sont demandées à Internet qu'à la 1re descente dans les étages : floorsSeen)
-  const sections = useHomeSections(floorsSeen, librarySummaries, playingName, floorActions)
-  const floors = useHubFloors(sections, floorGame, floorActions)
-  const band = useHubBand(bandFocus !== null, sections, social?.friends ?? [], !!social?.invite, floorActions)
+  const playingGame = playingNow ? games.find((g) => g.id === running.gameId) : undefined
+  const playingName = playingGame?.name ?? null
+  // Le contenu du bandeau (bandList.ts) : les onglets des Paramètres viennent des sections de l'accueil (home/sections.ts), la
+  // case des téléchargements de downloads/downloadsBand.ts. (Celui du menu sous le carrousel : floors/useFloorLines.tsx.)
+  const sections = useHomeSections(false, librarySummaries, playingName, floorActions)
+  const bandDownloads = useDownloadsBand(downloads, games, floorActions)
+  const band = useHubBand(bandFocus !== null, sections, social?.friends ?? [], !!social?.invite, bandDownloads, floorActions)
+  // La case des téléchargements arrive (ou s'en va) à gauche des autres : celle qu'on avait choisie reste choisie
+  const downloading = bandDownloads !== null
+  const wasDownloading = useRef(false)
+  useLayoutEffect(() => {
+    if (downloading === wasDownloading.current) return
+    wasDownloading.current = downloading
+    const shift = downloading ? 1 : -1
+    lastBand.current = Math.max(0, lastBand.current + shift)
+    setBandFocus((at) => (at === null ? null : Math.max(0, at + shift)))
+    if (!downloading && bandFocus === 0) setBandItem(-1) // (on était dans son tiroir)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [downloading])
 
   /** Petit « tic » quand le choix bouge (comme sur l'étagère), si le son du défilement est activé. */
   const tick = (): void => {
     if (scroll.scrollSound) playTick(scroll.scrollSoundVolume / 10)
   }
 
-  /** Va à l'étage `next` (0 = le carrousel), avec son petit son qui descend ou qui monte. */
-  const goToFloor = (next: number): void => {
-    const target = Math.max(0, Math.min(floors.length - 1, next))
+  /** Va à la ligne `target` du menu (0 = le carrousel), avec son petit son qui descend ou qui monte. (HubFloors.tsx ne
+   *  demande jamais une ligne qui n'existe pas ; `quiet` : la même ligne, qui a changé de rang.) */
+  const goToFloor = (target: number, quiet = false): void => {
     if (target === floor) return
-    playFloor(target > floor)
+    if (!quiet) playFloor(target > floor)
     if (target > 0) {
-      setFloorsSeen(true)
       closeBand(false)
       setDetailsOpen(false)
       if (gridMode) setGridMode(false)
     }
     setFloor(target)
   }
+  useEffect(() => {
+    if (page !== 'games' || backdrop === 'motion') return setNightBackground(page !== 'games')
+    const timer = setTimeout(() => setNightBackground(false), 1100)
+    return () => clearTimeout(timer)
+  }, [page, backdrop])
   /**
    * Montre une page du hub (pages/hubPages.ts) : tout glisse sur le côté (pages.css). On quitte d'abord ce qu'on
    * faisait sur l'ancienne : étages, bandeau, grande fiche et mur de jaquettes.
@@ -1429,31 +1451,6 @@ export default function App() {
     if (next) showPage(next)
     else playDeny()
   }
-  /** Choisit la tuile `index` de l'étage `at` (on sort du tiroir où l'on était). */
-  const focusFloorTile = (at: number, index: number): void => {
-    setFloorDrawer(-1)
-    setFloorFocus((list) => {
-      const next = [...list]
-      next[at] = index
-      return next
-    })
-  }
-  /** A (ou clic) sur une tuile d'un étage : un tiroir, on y entre (sur son 1er élément) ; sinon, elle s'ouvre. */
-  const runFloorTile = (at: number, index: number): void => {
-    const tile = floors[at]?.tiles[index]
-    if (!tile) return
-    const items = tile.items
-    if (!items) return tile.run()
-    if (floorDrawer >= 0) return items[floorDrawer]?.run()
-    if (items.length === 0) return
-    setFloorDrawer(0)
-    playConfirm()
-  }
-  // (on change d'étage, ou il y en a un de moins : on n'est plus dans aucun tiroir)
-  useEffect(() => {
-    setFloorDrawer(-1)
-  }, [floor])
-
   /** Allume le bandeau (stick vers le haut depuis le carrousel), sur la dernière case choisie. */
   const openBand = (): void => {
     if (band.length === 0) return
@@ -1498,11 +1495,6 @@ export default function App() {
     setBandItem(-1)
     setBandAwake(false)
   }, [igniting])
-  // Moins d'étages qu'avant (fin de la partie : plus de « Jeu en cours ») : on ne reste pas dans le vide
-  useEffect(() => {
-    if (floor > floors.length - 1) setFloor(floors.length - 1)
-  }, [floor, floors.length])
-
   // « Reprendre » terminé (le hub est caché derrière le jeu) : on remet la lave au calme
   useEffect(() => {
     if (!playingNow || !hubVisible) setResuming(false)
@@ -1518,7 +1510,7 @@ export default function App() {
   // (« Rideau levé » = le passage de covered de true à false, une seule fois : un hub qui reprend la main en douce
   // pendant la partie, derrière le jeu, ne fait pas revenir les cartes.)
   const [cardsOut, setCardsOut] = useState(false)
-  /** Le carrousel est à l'écran, seul : la souris peut descendre dans les étages (poignée « Menu », coup vers le haut). */
+  /** Le carrousel est à l'écran, seul : la souris peut descendre dans le menu (poignée « Menu », coup vers le haut). */
   const floorsReachable =
     page === 'games' && floor === 0 && stage === 'off' && !gridMode && !shelfChecked && !detailsOpen && !cardsOut && !firstRun
   const lastCovered = useRef(running.covered)
@@ -1526,12 +1518,14 @@ export default function App() {
     const lifted = lastCovered.current === true && running.covered === false
     lastCovered.current = running.covered
     if (lifted) playReturn() // retour au hub après une partie : petit « ding » qui descend
-    if (loadingNow) setCardsOut(true)
+    // (animation choisie dans les Paramètres : c'est elle qui fait partir et revenir les cartes, film/)
+    if (filmStyle) setCardsOut(false)
+    else if (loadingNow) setCardsOut(true)
     else if (lifted) setCardsOut(false)
     else if (resuming) setCardsOut(true) // (« Reprendre » : le retour des cartes à l'envers, voir launchMirror)
     else if (running.covered || (playingNow && !hubVisible)) setCardsOut(true)
     else if (hubVisible && !running.running && running.covered === undefined) setCardsOut(false) // (sans partie)
-  }, [loadingNow, resuming, hubVisible, playingNow, running.covered, running.running])
+  }, [loadingNow, resuming, hubVisible, playingNow, running.covered, running.running, filmStyle])
   // Interface effacée tant que les cartes sont parties ; elle revient en fondu (classe « launch-return », styles.css)
   const cardsWereOut = useRef(false)
   useEffect(() => {
@@ -1572,21 +1566,20 @@ export default function App() {
       ]
     }
     if (stage !== 'off' && !detailsOpen) return []
-    if (floor > 0) {
-      const tile = floors[floor]?.tiles[floorFocus[floor] ?? 0]
-      // Dans un tiroir : choisir dedans, l'ouvrir, en ressortir, ou passer à l'étage suivant
-      if (tile?.items && floorDrawer >= 0) {
+    if (floor > 0 && !detailsOpen) {
+      // Dans un tiroir : choisir dedans, l'ouvrir, en ressortir, ou passer à la ligne suivante
+      if (floorPlace === 'drawer') {
         return [
           { pad: 'dpad-h', keys: ['←→'], label: t('Choisir') },
           { pad: 'face-down', keys: [t('Entrée'), 'clic'], label: t('Ouvrir') },
           { pad: 'face-right', keys: [t('Échap'), '↑'], label: t('Remonter') },
-          { pad: 'dpad-down', keys: ['↓'], label: t('Étage suivant') }
+          { pad: 'dpad-down', keys: ['↓'], label: t('Ligne suivante') }
         ]
       }
       return [
         { pad: 'dpad-h', keys: ['←→'], label: t('Choisir') },
-        { pad: 'dpad-v', keys: ['↑↓', 'molette'], label: t('Étages') },
-        { pad: 'face-down', keys: [t('Entrée'), 'clic'], label: tile?.items ? t('Ouvrir le tiroir') : t('Ouvrir') },
+        { pad: 'dpad-v', keys: ['↑↓', 'molette'], label: t('Changer de ligne') },
+        { pad: 'face-down', keys: [t('Entrée'), 'clic'], label: floorPlace === 'closed-drawer' ? t('Ouvrir le tiroir') : t('Ouvrir') },
         { pad: 'face-right', keys: [t('Échap')], label: t('Retour aux jeux') }
       ]
     }
@@ -1716,12 +1709,53 @@ export default function App() {
 
   const modalGame = modal && 'gameId' in modal ? games.find((g) => g.id === modal.gameId) : undefined
 
+  // Animations de lancement (film/) : elles suivent l'avant-lancement, et tout ce qui est écrit à côté du jeu
+  const shownGame = infoGame ?? selectedGame
+  useHubFilm({
+    style: filmStyle,
+    stage,
+    game: selectedGame,
+    playing: isPlaying(selectedGame),
+    hidden: !!running.covered,
+    swapping: infoSwapping,
+    content: shownGame
+      ? [
+          shownGame.id,
+          shownGame.name,
+          infoLogo,
+          isPlaying(shownGame) ? 'playing' : playButtonLabel(shownGame, downloads[shownGame.id], openingId === shownGame.id),
+          footerFacts(shownGame, otherCopies.get(shownGame.id) ?? [], playingName, isPlaying(shownGame), allDownloads[shownGame.id]).map((fact) => fact.text).join(' '),
+          lang,
+          placement.place,
+          placement.style
+        ].join('|')
+      : '',
+    focus: stageFocus,
+    covered: detailsOpen,
+    backdrop,
+    onClosed: () => setStage((now) => (now === 'leaving' || now === 'open' ? 'off' : now)),
+    onNeed: (gameId, state) => {
+      setPage('games')
+      setFloor(0)
+      setModal(null)
+      setDetailsOpen(false)
+      setGridMode(false)
+      goToGame(gameId)
+      if (state === 'still') openStageInGame(gameId)
+    },
+    onStage: (now) => {
+      stageOpenedAt.current = performance.now()
+      stageGameId.current = selectedGame?.id ?? null
+      setStageFocus(0)
+      setStage(now)
+    }
+  })
+
   return (
     <div
-      className={`app hub-pages page-${page}${floor > 0 ? ' floors-open' : ''}${floorsLeaving ? ' floors-leaving' : ''}${bandFocus !== null && bandAwake ? ' band-open' : ''}${staged ? ' staging' : ''}${stage === 'leaving' ? ' stage-leaving' : ''} cp-${placement.place} cs-${placement.style}${freePlace ? ' cp-free' : ''}${gridMode ? ' grid-open' : ''}${backdrop !== 'motion' ? ' bd-image' : ''}${backdropCovering ? ' bd-covering' : ''}${firstRun ? ' first-run-open' : ''}` /* (place et style du carrousel : components/carouselPlaces.css ; une image du jeu en fond, et si elle couvre tout l'écran : pour les ondes derrière les pages, pages/pages.css) */}
-      // (étage où l'on est : plus on descend, plus le carrousel s'éloigne en haut, floors.css ; page affichée :
-      // -1 Carnet, 0 Jeux, 1 Magasin, tout glisse sur le côté, pages/pages.css)
-      style={{ '--floor': floor, '--page-at': pagePlace(page) } as React.CSSProperties}
+      className={`app hub-pages page-${page}${floor > 0 ? ' floors-open' : ''}${floorsLeaving ? ' floors-leaving' : ''}${bandFocus !== null && bandAwake ? ' band-open' : ''}${staged ? ' staging' : ''}${stage === 'leaving' && !filmStyle ? ' stage-leaving' : ''} cp-${placement.place} cs-${placement.style}${freePlace ? ' cp-free' : ''}${gridMode ? ' grid-open' : ''}${firstRun ? ' first-run-open' : ''}` /* (place et style du carrousel : components/carouselPlaces.css) */}
+      // (page affichée : -1 Carnet, 0 Jeux, 1 Magasin, tout glisse sur le côté, pages/pages.css)
+      style={{ '--page-at': pagePlace(page) } as React.CSSProperties}
       onDragOver={(e) => {
         // Seulement pour des fichiers venus de Windows : glisser une image ou un texte
         // de l'appli (souris qui bouge pendant un clic) ne doit pas afficher le cadre
@@ -1738,20 +1772,18 @@ export default function App() {
       {/* Le fond : lampe à lave en 3D, derrière tout le reste (voir lava/) */}
       <LavaBackground
         gameColors /* (« Couleurs du jeu » : le fond animé suit le jeu choisi, quand on s'arrête dessus : LavaBackground.tsx) */
-        active={!backdropCovering && (hubVisible || lavaGrace || !!shownPanel) && (intro !== 'playing' || introReady) /* (allumée SOUS l'écran de
+        active={!backdropCovering && (hubVisible || lavaGrace || !!shownPanel || !!updateCard.card) && (intro !== 'playing' || introReady) /* (allumée SOUS l'écran de
           lancement, dès que l'appli est prête : son démarrage, un peu lourd, se fait caché et pas pendant l'ouverture
           sur le hub. Et pendant le panneau des fenêtres : c'est la fenêtre de Steam… qui a la main, mais la lave se
           voit floutée derrière la vitrine) */}
+        night={nightBackground}
         motion={lavaMotion}
         game={firstRun ? undefined : selectedGame /* (premier démarrage : pas les couleurs d'un jeu, il n'y en a pas de choisi) */}
-        launching={igniting || !!running.covered /* (sous le rideau, le hub garde la lave du rideau, aux couleurs
+        launching={(igniting && !filmStyle) || !!running.covered /* (sous le rideau, le hub garde la lave du rideau, aux couleurs
           du jeu : elle se calme une fois le rideau levé, sous nos yeux, au lieu de changer de couleur d'un coup) */}
         disperse={launchSteps.disperse}
         disperseMs={launchKind === 'resume' ? RESUME_TIMELINE.DISPERSE_MS : LAUNCH_TIMELINE.DISPERSE_MS}
       />
-      {/* Sur le Carnet ou le Magasin, les ondes plus douces (le texte s'y lit). Fixe : il ne glisse pas avec les pages,
-          il arrive et repart en fondu (pages/pages.css) */}
-      <div className="hub-pages-calm" aria-hidden="true" />
       {/* Une image du jeu choisi en fond, par-dessus la lave (Paramètres → Apparence → « Derrière le carrousel ») : la
           lave se met en pause dessous, et reprend la main au lancement d'un jeu (voir HubBackdrop.tsx) */}
       <HubBackdrop
@@ -1761,6 +1793,20 @@ export default function App() {
         active={hubVisible}
         onCoveringChange={setBackdropCovering}
       />
+      {/* Animations de lancement : les mots de leur avant-lancement, puis ce qu'elles dessinent en plus du hub (film/). Dans cet
+          ordre : la pénombre qui est derrière ces mots passe SOUS tout ce qu'elles dessinent */}
+      {filmStyle && (
+        <StageWords
+          game={selectedGame}
+          download={selectedGame && allDownloads[selectedGame.id]}
+          playing={isPlaying(selectedGame)}
+          focus={stageFocus}
+          live={stageLive && !detailsOpen}
+          onFocus={setStageFocus}
+          onChoose={chooseFromStage}
+        />
+      )}
+      {filmStyle && <FilmLayer />}
       {launchSteps.black && (
         <LaunchBlack durationMs={launchKind === 'resume' ? RESUME_TIMELINE.BLACK_MS : LAUNCH_TIMELINE.BLACK_MS} />
       )}
@@ -1770,11 +1816,11 @@ export default function App() {
       <TopBar
         count={shelfGames.length}
         padUi={padUi}
+        menuOpen={floor > 0}
         onOpenMenu={() => {
-          // (depuis le Carnet ou le Magasin : les étages sont sous les jeux, on y revient d'abord)
+          // (depuis le Carnet ou le Magasin : le menu est sous les jeux, on y revient d'abord)
           if (page === 'games') return goToFloor(floor > 0 ? 0 : 1)
           showPage('games')
-          setFloorsSeen(true)
           setFloor(1)
         }}
         pages={
@@ -1832,7 +1878,8 @@ export default function App() {
         />
       )}
 
-      <main className="shelf-scroll">
+      {/* (--pile-far : dans le menu, la petite pile de jaquettes s'éloigne un peu à chaque ligne, floors.css) */}
+      <main className="shelf-scroll" style={{ '--pile-far': Math.min(Math.max(floor - 1, 0), 5) } as React.CSSProperties}>
         <Shelf
           ref={shelfRef}
           games={shelfGames}
@@ -1863,7 +1910,9 @@ export default function App() {
           onGridColumns={setGridColumns}
           entrance={entrance}
           dimmed={floor > 0}
+          downloads={downloads}
           staged={staged}
+          wholeScreen={!!filmStyle}
           placement={placement}
         />
         {/* Mur de jaquettes : la colonne des lettres (pas pour les bibliothèques rangées par date, temps de jeu…) */}
@@ -1906,39 +1955,45 @@ export default function App() {
             otherCopies.get((infoGame ?? selectedGame).id) ?? [],
             playingName,
             isPlaying(infoGame ?? selectedGame),
-            installProgress[(infoGame ?? selectedGame).id]
+            allDownloads[(infoGame ?? selectedGame).id]
           )}
-          playLabel={isPlaying(selectedGame) ? t('Reprendre le jeu') : playButtonLabel(selectedGame, installProgress[selectedGame.id])}
+          playLabel={
+            isPlaying(selectedGame)
+              ? t('Reprendre le jeu')
+              : playButtonLabel(selectedGame, downloads[selectedGame.id], openingId === selectedGame.id)
+          }
           install={selectedGame.installed === false && !isPlaying(selectedGame)}
-          progress={isPlaying(selectedGame) || selectedGame.installed !== false ? undefined : installProgress[selectedGame.id]}
+          download={isPlaying(selectedGame) || selectedGame.installed !== false ? undefined : downloads[selectedGame.id]}
+          opening={openingId === selectedGame.id}
           disabled={running.running && !isPlaying(selectedGame)}
           launching={running.running && running.phase !== 'playing' && running.gameId === selectedGame.id}
-          onPlay={() => launch(selectedGame)}
+          chosen={!!filmStyle && stageLive && stageFocus === 0}
+          onPlay={() => (filmStyle && stage !== 'off' ? chooseFromStage('play') : updateCard.play(selectedGame))}
+          onPlayHover={() => {
+            if (filmStyle && stageLive) setStageFocus(0)
+          }}
         />
       )}
 
       {/* Légende des contrôles, dans le coin en bas à droite (seulement ceux de la manette OU du clavier) */}
       {/* (sur le Carnet ou le Magasin, la page a sa propre légende ; celle-ci ne revient que pour le bandeau allumé) */}
-      {!modal && !launcherPanel && (page === 'games' || (bandFocus !== null && bandAwake)) && <ControlHints hints={hubHints()} />}
+      {!modal && !launcherPanel && !updateCard.listens && (page === 'games' || (bandFocus !== null && bandAwake)) && <ControlHints hints={hubHints()} />}
 
-      {/* Les étages sous le carrousel (stick vers le bas, ou bouton Menu ☰) : voir floors/ */}
+      {/* Le menu sous le carrousel (stick vers le bas, ou bouton Menu ☰) : voir floors/ */}
       <HubFloors
-        floors={floors}
+        game={selectedGame}
+        playing={playingGame}
+        games={games}
+        libraries={librarySummaries}
+        carnet={carnet}
+        social={social}
+        downloads={allDownloads}
+        actions={floorActions}
         floor={floor}
-        focus={floorFocus}
-        drawer={floorDrawer}
         onFloor={goToFloor}
-        onFocus={focusFloorTile}
-        onRun={(at, index) => {
-          // (clic sur la tuile « parent » d'un tiroir où l'on est : on en ressort, sur elle)
-          if (floorDrawer >= 0 && floors[at]?.tiles[index]?.items) setFloorDrawer(-1)
-          else runFloorTile(at, index)
-        }}
-        onDrawerFocus={(at, index, item) => {
-          if ((floorFocus[at] ?? 0) !== index) focusFloorTile(at, index)
-          setFloorDrawer(item)
-        }}
-        onRunItem={(at, index, item) => floors[at]?.tiles[index]?.items?.[item]?.run()}
+        onTick={tick}
+        actionRef={floorsActionRef}
+        onPlace={setFloorPlace}
         peek={floorsReachable && !padUi && !modal}
       />
 
@@ -1970,9 +2025,10 @@ export default function App() {
           ref={detailsRef}
           game={selectedGame}
           otherCopies={otherCopies.get(selectedGame.id) ?? []}
-          stats={gameStats(selectedGame, installProgress[selectedGame.id])}
-          progress={installProgress[selectedGame.id]}
-          playLabel={playButtonLabel(selectedGame, installProgress[selectedGame.id])}
+          stats={detailStats(selectedGame, isPlaying(selectedGame) ? undefined : allDownloads[selectedGame.id])}
+          download={downloads[selectedGame.id]}
+          playLabel={playButtonLabel(selectedGame, downloads[selectedGame.id], openingId === selectedGame.id)}
+          opening={openingId === selectedGame.id}
           running={running.running}
           active={hubVisible && !cardsOut}
           navRef={detailsNavRef}
@@ -1985,24 +2041,25 @@ export default function App() {
 
       {/* Avant-lancement : A sur le carrousel ; un 2e A lance le jeu (LaunchStage.tsx). Gardé pendant le lancement
           qui en part : il s'efface avec le reste du hub (html.launching) */}
-      {stage !== 'off' && selectedGame && (
+      {stage !== 'off' && selectedGame && !filmStyle && (
         <LaunchStage
           game={selectedGame}
           origin={gameOrigin(selectedGame) === 'pc' ? t('Jeu local') : originLabel(selectedGame)}
-          facts={launchFacts(selectedGame, installProgress[selectedGame.id])}
-          playLabel={isPlaying(selectedGame) ? t('Reprendre le jeu') : playButtonLabel(selectedGame, installProgress[selectedGame.id])}
-          progress={installProgress[selectedGame.id]}
+          facts={launchFacts(selectedGame, allDownloads[selectedGame.id])}
+          playLabel={
+            isPlaying(selectedGame)
+              ? t('Reprendre le jeu')
+              : playButtonLabel(selectedGame, downloads[selectedGame.id], openingId === selectedGame.id)
+          }
+          download={allDownloads[selectedGame.id]}
+          opening={openingId === selectedGame.id}
           playing={isPlaying(selectedGame)}
           focus={stageFocus}
           leaving={stage === 'leaving'}
           launching={stage === 'launch' && !stageLive}
           covered={detailsOpen}
           onFocus={setStageFocus}
-          onChoose={(button) => {
-            // (un clic juste après l'ouverture ne compte pas, comme le 2e A : un double-clic sur le jeu l'ouvrait, et
-            // son 2e clic tombait sur « Jouer », « Retour » ou à côté)
-            if (performance.now() - stageOpenedAt.current >= STAGE_GRACE_MS) chooseStage(button)
-          }}
+          onChoose={chooseFromStage}
         />
       )}
 
@@ -2032,11 +2089,23 @@ export default function App() {
       )}
 
 
-      {shownPanel && <LauncherPanel state={shownPanel.state} closing={shownPanel.closing} />}
+      {shownPanel && <LauncherPanel key={shownPanel.state.id} panel={shownPanel} games={games} actionRef={panelActionRef} />}
+      {updateCardGame && (
+        <UpdateCard
+          key={updateCardGame.id}
+          control={updateCard}
+          game={updateCardGame}
+          download={allDownloads[updateCardGame.id]}
+          onError={(e) => showToast(cleanError(e), true)}
+        />
+      )}
 
       {dragging && <div className="drop-overlay">{t('Dépose ton .exe ou raccourci ici')}</div>}
 
       {toast && <div className={`toast${toast.error ? ' toast-error' : ''}`}>{toast.text}</div>}
+
+      {/* « Hollow Knight · prêt à jouer » : un jeu vient de finir de s'installer */}
+      <HubNotices onGoTo={showGame} />
 
       {(social?.party || social?.invite) && (
         <VoiceBadge party={social.party} invite={social.invite} onOpen={() => void window.api.openPartyMenu()} />
@@ -2113,7 +2182,7 @@ export default function App() {
           onPick={pickFromSearch}
           onPlay={(game) => {
             pickFromSearch(game)
-            launch(game)
+            updateCard.play(game)
           }}
         />
       )}

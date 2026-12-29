@@ -2,7 +2,7 @@
 
 **Mots-clés :** pages, plein écran, gâchettes, LT, RT, L2, R2, Ctrl + flèche, onglets de la barre du haut, glisser,
 horizontal, à gauche des jeux, à droite des jeux, page Magasin, page Carnet, grande image, rangées de cartes,
-catégories, ma carte, Noter un jeu, retour aux jeux, fond des pages, fond animé net, ondes adoucies, voile, flou
+catégories, ma carte, Noter un jeu, retour aux jeux, fond des pages, fond animé net, fond sombre, Nuit, voile, flou
 teinté, bande verticale, masque, ombre du texte, lisible, Pénombre, point du nouveau, rail
 
 **Fichiers :**
@@ -54,9 +54,9 @@ carrousel) au milieu, le **Magasin** à droite. Une **gâchette** suffit pour gl
 - **Toute la page des jeux glisse** (onglets des bibliothèques, carrousel, nom du jeu) pendant que la nouvelle page
   arrive de l'autre côté, d'un seul mouvement. Le fond animé, lui, ne bouge pas.
 - **Le Carnet et le Magasin sont posés directement sur le fond animé**, net : pas de voile ni de surface teintée
-  entre les deux. Le fond y est seulement **moins éclatant** (moitié moins fort), pour que les petits textes se
-  lisent ([décision 0046](../decisions/0046-pages-sur-le-fond-anime-sans-voile.md)). Avec le fond « Pénombre », déjà
-  presque noir, il n'est pas adouci.
+  entre les deux. Il continue de bouger, mais il passe tout seul aux couleurs de **« Nuit »** (presque noir), pour que les
+  petits textes se lisent ; il reprend les siennes en revenant sur les jeux
+  ([décision 0064](../decisions/0064-fond-nuit-derriere-les-pages.md)).
 - **« Carnet » porte un point** de la couleur de la palette quand il y a du nouveau dans son fil depuis notre
   dernière visite (un ami a noté un jeu, publié un clip, aimé un de nos avis). Il s'efface quand on y est.
 - Les gâchettes marchent aussi depuis les étages, le bandeau et le mur de jaquettes. Elles ne font rien pendant
@@ -90,8 +90,9 @@ Refaite le 20/12/2026 « façon réseau social » :
   [clip](./clips.md) en grand (haut / bas passent au clip voisin) ; et au-dessus de tout, des calques (« Ton avis »,
   « Noter un jeu », « Conseiller »). B revient d'un cran ; quand il n'y a plus rien à refermer, il ramène aux jeux.
 - Clic du stick gauche (L3) ou `Ctrl+F` : « Noter un jeu ».
-- La tuile **« Mon avis »** de l'étage du jeu choisi, et **« Leurs avis »** du tiroir Amis, mènent à cette page, déjà
-  sur le bon écran. Ce qu'on y fait est décrit dans [Carnet de jeux](./carnet.md).
+- **« Mon avis »**, « Clips » et « Leurs avis » du [menu sous le carrousel](./etages-du-hub.md), et **« Leurs avis »** du
+  tiroir Amis du bandeau, mènent à cette page, déjà sur le bon écran. Ce qu'on y fait est décrit dans
+  [Carnet de jeux](./carnet.md).
 
 ## Comment ça marche
 
@@ -104,13 +105,12 @@ Refaite le 20/12/2026 « façon réseau social » :
   JavaScript pendant l'animation : la carte graphique l'anime seule.
 - **Une page rangée n'est plus dessinée** (`visibility: hidden`), mais seulement **une fois partie** (un délai égal
   à la durée du glissement).
-- **Le fond des pages, c'est le fond animé du hub**, adouci. Aucun voile ne glisse avec une page :
-  - **les ondes sont adoucies par un calque FIXE** (`.hub-pages-calm`, dans `App.tsx` entre la lave et l'image du
-    jeu ; règles dans `pages.css`) : la couleur du fond de la palette (presque noire dans toutes), à moitié
-    transparente (`--pages-calm: 0.5`). Il ne glisse pas : il arrive et repart en fondu (0,6 s) pendant que seul le
-    contenu glisse, donc aucun bord ne traverse l'écran. Avec une image du jeu derrière le carrousel, il se pose
-    d'un coup sous l'image tant qu'elle couvre tout l'écran (`bd-covering`), et au retour aux jeux il attend 0,8 s
-    qu'elle soit revenue par-dessus lui (`bd-image`). Fond « Pénombre » : `--pages-calm: 0` (`html.bg-shade`) ;
+- **Le fond des pages, c'est le fond animé du hub**, aux couleurs de « Nuit ». Aucun voile ne glisse avec une page :
+  - **c'est le moteur du fond qui change de couleurs** (`nightBackground` dans `App.tsx` → `night` dans
+    [LavaBackground.tsx](../../src/renderer/src/lava/LavaBackground.tsx)) : elles glissent pendant que la page glisse,
+    sans bord qui traverse l'écran. Avec une image du jeu derrière le carrousel, le fond est en pause dessous : ses
+    couleurs sont posées d'un coup, cachées, et au retour aux jeux il attend 1,1 s que l'image soit revenue par-dessus
+    lui (sinon un éclat de couleur se verrait) ;
   - ce qui doit **s'effacer sur un bord** le fait avec un **masque** (`mask-image`) posé sur lui : la grande image du
     Magasin (`.shp-big .shp-card-image`, `.shp-fading` : à gauche, en bas, un peu en haut), le haut et le bas des lignes
     et de la fiche d'un jeu (`shopPage.css`, `.shps-scroll`), le bas du Carnet (`.cn-page`). Un masque ne pose aucune
@@ -130,7 +130,7 @@ Refaite le 20/12/2026 « façon réseau social » :
   [CarnetSheets.tsx](../../src/renderer/src/carnet/CarnetSheets.tsx) pour le Carnet. Seule la mise en page change.
 - **La grande image du Magasin** ([ShopHero.tsx](../../src/renderer/src/pages/ShopHero.tsx)) est la très grande image
   Steam du jeu (`library_hero`, sans titre dessus), envoyée par le processus principal (`NewsGame.hero`). Quand on ne
-  la connaît pas : la bannière du magasin, **floutée** (elle est petite ; agrandie telle quelle, elle serait toute
+  la connaît pas, elle est cherchée sur Steam par le nom du jeu ([Magasin](./magasin.md)) ; à défaut : la bannière du magasin, **floutée** (elle est petite ; agrandie telle quelle, elle serait toute
   pixellisée).
 - **Dans les lignes du Magasin, rien n'est choisi par le focus du navigateur** : la carte choisie est un simple numéro,
   tenu par [shopStage.ts](../../src/renderer/src/pages/shopStage.ts). Dans le Carnet, c'est la navigation « à l'écran »
@@ -158,9 +158,10 @@ Refaite le 20/12/2026 « façon réseau social » :
   une ombre posée.
 - **Un texte posé dans une page compte sur l'ombre portée de `.hub-page`** pour rester lisible sur une partie claire
   du fond animé : ne pas la retirer sans donner un fond à l'élément.
-- **Fond animé net, mais adouci** : sans rien du tout, Isaac trouvait le texte « peu lisible » (les fines lignes
-  claires des Ondes brouillaient les petits textes gris). L'adoucissement est un calque **fixe**, de la couleur du
-  fond de la palette, jamais teintée (sinon le « flou bleuté » revient) et jamais posé dans une page (il glisserait).
+- **Fond animé net, mais sombre** : avec ses couleurs vives, Isaac trouvait le texte « peu lisible » (les fines lignes
+  claires des Ondes brouillaient les petits textes gris). Un calque fixe l'a d'abord adouci ; depuis le 23/12/2026, il
+  prend les couleurs de « Nuit ». La couleur du fond changée dans les Paramètres depuis une de ces pages ne se voit donc
+  qu'en revenant aux jeux.
 - **Un clic sur un onglet de page ne lui donne pas le focus** (`tabIndex={-1}` et `preventDefault` sur l'appui de la
   souris) : sinon les flèches du clavier restaient « dans l'onglet » au lieu d'aller dans la page.
 - **La grande image du Magasin ne change jamais d'un coup** : la nouvelle est d'abord chargée, cachée, puis elle arrive
@@ -183,15 +184,18 @@ Refaite le 20/12/2026 « façon réseau social » :
 - Les pages sans voile : vérifiées le 20/12/2026 dans une copie d'essai (films des quatre glissements, onglets du
   Carnet, fiche d'un jeu du Magasin). Puis les ondes adoucies : revérifiées pareil (photos, films des quatre
   glissements avec une bande-annonce derrière le carrousel), et gardées par Isaac.
+- Le fond « Nuit » : vérifié le 23/12/2026 dans une copie d'essai (photos, fond « Ondes » seulement, avec et sans image du
+  jeu derrière le carrousel). Les autres dessins : mêmes couleurs, pas essayés.
 
 ## Pour aller plus loin
 
 - [Magasin](./magasin.md) · [Carnet de jeux](./carnet.md) ·
-  [Les étages et le bandeau du hub](./etages-du-hub.md) · [Navigation](./navigation.md) ·
+  [Le menu sous le carrousel et le bandeau](./etages-du-hub.md) · [Navigation](./navigation.md) ·
   [Mes manettes](./mes-manettes.md)
 - Pourquoi des pages plutôt que deux étages :
   [décision 0043](../decisions/0043-magasin-et-carnet-en-pages.md).
 - Pourquoi le fond animé net plutôt qu'un voile par page :
-  [décision 0046](../decisions/0046-pages-sur-le-fond-anime-sans-voile.md).
+  [décision 0046](../decisions/0046-pages-sur-le-fond-anime-sans-voile.md) ; pourquoi il y passe en « Nuit » :
+  [décision 0064](../decisions/0064-fond-nuit-derriere-les-pages.md).
 - Pourquoi des lignes à attraper et « Tout voir » dans le Magasin :
   [décision 0057](../decisions/0057-magasin-lignes-et-tout-voir.md).

@@ -1,0 +1,100 @@
+/* Le hub pendant une animation de lancement (film/hub/). Ses éléments sont posés image par image par move.ts : leurs
+   transitions CSS habituelles sont donc coupées, sinon elles traîneraient derrière. */
+html.film-on .app.app.app.app :is(.topbar, .library-tabs, .shelf-scroll, .cf-canvas),
+html.film-on .app.app.app.app > :is(.lava-background, .hub-backdrop, .topbar, .library-tabs) {
+  transition: none;
+}
+/* (la zone de l'étagère coupe ce qui dépasse d'elle : ici, la boîte voyage dans tout l'écran) */
+html.film-on .app.app .shelf-scroll {
+  clip-path: none;
+  pointer-events: none;
+}
+html.film-on .app :is(.topbar, .library-tabs) {
+  pointer-events: none;
+}
+/* Le trait de « Jouer » est maintenant celui du calque. (Les infos du jeu passent devant la lumière et le trait, ou derrière la
+   boîte quand elle les croise : move.ts.) */
+html.film-on .app .details .action-line {
+  visibility: hidden;
+}
+/* Le logo reste net en changeant de taille. (Une image toute seule sur son calque : Chromium garde le dessin fait pour sa
+   première taille, et le réduit ; il scintille. Avec un fond, même invisible, il est redessiné à la bonne taille. Voir aussi
+   `see`, film/paint.ts.) */
+html.film-on .details .details-logo {
+  background: linear-gradient(transparent, transparent);
+}
+/* Écran très bas, carrousel en bas à gauche : plus de place pour le logo, et le hub ne montre alors aucun nom (il reste lu par les
+   lecteurs d'écran, carouselPlaces.css). L'animation, elle, en a la place : elle écrit celui du jeu. */
+.app.cp-free:not(.grid-open) .details.has-logo[data-film-name] .details-title {
+  bottom: 100%;
+  left: 0;
+  width: max-content;
+  height: auto;
+  overflow: visible;
+  clip-path: none;
+  opacity: 0;
+}
+/* Le jeu se lance (ou se ferme) : il ne reste que l'animation. (`data-film-other` : ce qu'elle ne pose pas elle-même, move.ts.) */
+html.film-on .app > [data-film-other] {
+  transition: opacity 0.24s linear;
+}
+/* (l'image est posée d'un coup, cachée sous le rideau : rien ne finit de s'effacer pendant l'échange) */
+html.film-cut.film-on .app > :is([data-film-other], .topbar, .library-tabs, .shelf-scroll, .details, .film-words) {
+  transition: none;
+}
+html.film-away .app > [data-film-other] {
+  opacity: 0;
+}
+/* (rien de ce qui est effacé ne prend les clics : une vitre devant tout. `pointer-events: none` sur chacun ferait recalculer
+   tout ce qu'il contient, étages et pages compris : une image sautait) */
+.film-shield {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: none;
+}
+html.film-away .film-shield {
+  display: block;
+}
+
+/* --- Ce que l'avant-lancement ajoute (StageWords.tsx) --- */
+.film-words {
+  position: fixed;
+  inset: 0;
+  z-index: 7;
+  pointer-events: none;
+}
+html.da-classic .film-words.action-row {
+  position: fixed;
+  display: block;
+  width: auto;
+  max-width: none;
+}
+html.da-classic .film-words.action-row .film-word.film-word.film-word {
+  position: absolute;
+  left: 0;
+  top: 0;
+  visibility: hidden;
+  white-space: nowrap;
+  /* (leur présence suit l'animation : pas le fondu habituel d'un mot, il traînerait derrière) */
+  transition: color 0.25s var(--ease-soft);
+}
+.film-words.is-live button {
+  pointer-events: auto;
+}
+.film-aside {
+  position: fixed;
+  inset: 0;
+  z-index: 6;
+}
+/* Une ombre douce derrière les infos : elles doivent se lire aussi sur une image claire (forme de launchStage.css) */
+.film-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  visibility: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 34% 38% at 60% 50%, rgba(var(--glass-rgb), 0.62), rgba(var(--glass-rgb), 0.42) 45%, transparent 100%),
+    radial-gradient(ellipse 80% 75% at 45% 48%, transparent 45%, rgba(var(--glass-rgb), 0.6) 100%);
+}

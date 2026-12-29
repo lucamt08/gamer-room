@@ -58,7 +58,13 @@ peut s'en servir. *Code : [webPlayers.ts](../src/main/webPlayers.ts), [cdpPipe.t
 
 ### MusicKit
 L'outil d'Apple qui joue la musique sur le site music.apple.com. Gamer Room lui demande, DANS la page, ce qui joue
-et les playlists du joueur connecté, et appuie sur ses boutons. *Code : [appleMusicWeb.ts](../src/main/appleMusicWeb.ts)*
+et les playlists du joueur connecté, et appuie sur ses boutons. *Code : [appleMusicWeb.ts](../src/main/appleMusicWeb.ts),
+[appleMusicPage.ts](../src/main/appleMusicPage.ts) (le [lecteur en jeu](./fonctionnalites/lecteur-en-jeu.md))*
+
+### Liste virtuelle
+Une longue liste dont on ne dessine que ce qui se voit : pour une playlist de 2 000 morceaux, une quinzaine de lignes
+existent vraiment, et elles changent pendant qu'on défile. Sans ça, l'ouvrir prendrait longtemps et défiler ferait des
+à-coups. *Code : [TrackList.tsx](../src/renderer/src/gamemenu/player/TrackList.tsx)*
 
 ### PKCE (connexion officielle à Spotify)
 Une façon de se connecter à un service sans mot de passe ni secret dans l'appli : le joueur se connecte sur la page
@@ -103,10 +109,11 @@ Voir [Mur de jaquettes](./fonctionnalites/mur-de-jaquettes.md).
 Un clavier dessiné à l'écran, qu'on utilise à la manette pour écrire (recherche, nom d'un jeu…). Voir
 [Recherche et clavier virtuel](./fonctionnalites/recherche-et-clavier-virtuel.md).
 
-### Étages du hub
-Les rangées de tuiles sous le carrousel (le jeu choisi, Nouveautés, Bibliothèques, Musique) : un coup de stick vers
-le bas fait remonter le carrousel et les montre. Ils remplacent l'ancien **menu rapide** (une liste qui s'ouvrait sur
-la gauche avec le bouton Menu ☰). Voir [Les étages et le bandeau du hub](./fonctionnalites/etages-du-hub.md).
+### Étages du hub (menu sous le carrousel)
+Les **lignes** sous le carrousel (le jeu choisi, Nouveautés, Amis, Musique, Bibliothèques, Ce PC) : un coup de stick vers
+le bas range le carrousel en une petite pile de jaquettes et les montre. Elles tournent comme posées sur un tambour. Elles
+remplacent l'ancien **menu rapide** (une liste qui s'ouvrait sur la gauche avec le bouton Menu ☰). Voir
+[Le menu sous le carrousel et le bandeau](./fonctionnalites/etages-du-hub.md).
 *Code : [floors/](../src/renderer/src/floors/HubFloors.tsx)*
 
 ### Pages du hub
@@ -116,15 +123,17 @@ Magasin à droite. Les gâchettes (LT / RT) font glisser de l'un à l'autre. Voi
 *Code : [pages/](../src/renderer/src/pages/hubPages.ts)*
 
 ### Bandeau du hub
-La rangée de cases en haut à droite du hub : Rechercher, Amis, Son, Paramètres, Plein écran. Stick vers le haut depuis
-le carrousel : il s'allume, et le tiroir de la case choisie se déroule dessous. Avec les étages en bas, il fait du hub
-une **croix** autour du carrousel. Voir [Les étages et le bandeau du hub](./fonctionnalites/etages-du-hub.md).
+La rangée de cases en haut à droite du hub : Rechercher, Amis, Son, Paramètres, Plein écran (et Téléchargements, pendant
+que des jeux s'installent). Stick vers le haut depuis le carrousel : il s'allume, et le tiroir de la case choisie se
+déroule dessous. Avec les étages en bas, il fait du hub une **croix** autour du carrousel. Voir
+[Le menu sous le carrousel et le bandeau](./fonctionnalites/etages-du-hub.md).
 *Code : [HubBand.tsx](../src/renderer/src/floors/HubBand.tsx)*
 
 ### Tiroir
-Une tuile du hub qui en range plusieurs (Jeux gratuits, Mes applis, la case Son du bandeau…). Son contenu se devine
-dessous dès qu'on s'arrête dessus ; A y entre. Sert à garder des rangées courtes, sans longue file d'icônes. Voir
-[Les étages et le bandeau du hub](./fonctionnalites/etages-du-hub.md#les-tiroirs).
+Ce qu'il y a dans un élément du menu sous le carrousel (les succès, les jeux gratuits, les applis…) ou dans une case du
+bandeau (Son, Amis…). Son contenu se montre dessous dès qu'on s'arrête dessus ; A y entre. Sert à garder des rangées
+courtes, sans longue file d'icônes. Voir
+[Le menu sous le carrousel et le bandeau](./fonctionnalites/etages-du-hub.md#les-tiroirs).
 
 ### Avant-lancement
 Ce qui s'affiche quand on appuie sur A (ou `Entrée`) sur un jeu de l'étagère : la boîte du jeu se décale, ses infos
@@ -242,8 +251,12 @@ pendant que l'une devient l'autre. Voir [Panneau de détails](./fonctionnalites/
 ### Courbe « ressort »
 La façon dont une animation avance dans le temps. Un « ressort » part vite, dépasse un tout petit peu sa cible, puis
 revient s'y poser, comme un objet au bout d'un ressort : le mouvement paraît vivant. En CSS, la fonction `linear()`
-reprend les points d'un vrai ressort calculé à l'avance. Voir [Les étages du hub](./fonctionnalites/etages-du-hub.md).
-*Code : [floors.css](../src/renderer/src/floors/floors.css)*
+reprend les points d'un vrai ressort calculé à l'avance. Dans le menu sous le carrousel, le ressort est calculé **image par
+image** : il garde son élan quand on change d'avis en route. Voir
+[Le menu sous le carrousel](./fonctionnalites/etages-du-hub.md#le-tambour-et-les-ressorts).
+Dans le [menu en jeu](./fonctionnalites/menu-en-jeu.md), le ressort est calculé à chaque image : on peut changer d'avis en
+plein mouvement, il repart de là où il est, sans à-coup.
+*Code : [floors.css](../src/renderer/src/floors/floors.css), [motion.ts](../src/renderer/src/floors/motion.ts) · [motion.ts](../src/renderer/src/gamemenu/motion.ts)*
 
 ### Gyroscope
 Un capteur dans la manette (DualSense, DualShock 4, manettes Switch) qui mesure à quelle **vitesse** elle tourne,
@@ -286,6 +299,17 @@ Une fenêtre plein écran, au-dessus de tout, qui couvre l'écran pendant les pa
 Elle cache tout ce qui se passe derrière (launchers qui s'ouvrent, fenêtres qui clignotent) et affiche l'écran de
 chargement. *Code : [curtain.ts](../src/main/curtain.ts)*
 
+### Partition (d'une animation)
+Dans les [animations de lancement](./fonctionnalites/animations-de-lancement.md) : la liste, écrite d'avance, de tout ce qui
+bouge et à quelle heure (« la boîte va de là à là, entre 0,1 et 0,9 seconde »). Le hub et le rideau suivent la même : ils
+dessinent donc la même image au même instant. *Code : [engine.ts](../src/renderer/src/film/engine.ts),
+[score.ts](../src/renderer/src/film/score.ts)*
+
+### Valise (du rideau)
+Ce que le hub donne au rideau pour qu'il sache dessiner la même image que lui : ses mesures, le logo du jeu, ses couleurs,
+des photos de la boîte 3D. Elle est prête avant qu'on appuie sur « Jouer ».
+*Code : [kit.ts](../src/renderer/src/film/hub/kit.ts), [filmKit.ts](../src/main/film/filmKit.ts)*
+
 ### Voile (du plein écran)
 Une fenêtre transparente posée un instant sur tout l'écran quand le hub passe en plein écran, ou en fenêtre. Elle montre
 une photo du hub qui grandit pendant que le vrai change de taille dessous. *Code : [hubZoom.ts](../src/main/hubZoom.ts)*
@@ -295,9 +319,9 @@ Le rideau en mode « toujours au-dessus » pendant un lancement : les launchers 
 passer devant.
 
 ### Garde d'après annulation
-Pendant la minute qui suit « Annuler », Gamer Room ferme tout programme du jeu qu'un magasin ou un launcher
-démarrerait quand même. Sans elle, le jeu surgissait par-dessus le hub quelques secondes après l'annulation. Voir
-[Lancement d'un jeu](./fonctionnalites/lancement-d-un-jeu.md).
+Pendant la minute qui suit « Annuler » (ou jusqu'à la fin d'une mise à jour), Gamer Room ferme tout programme du jeu qu'un
+magasin ou un launcher démarrerait quand même. Sans elle, le jeu surgissait par-dessus le hub quelques secondes après
+l'annulation. Voir [Lancement d'un jeu](./fonctionnalites/lancement-d-un-jeu.md).
 
 ### Robot testeur, faux jeu, fond témoin, espion
 Le robot joue à la place du joueur avec de **faux jeux** (petits programmes à la fenêtre rose, au comportement
@@ -306,8 +330,19 @@ Room : du vert à l'écran = on a vu « le bureau ». L'**espion** lit l'écran 
 Voir [Le robot testeur](./robot-testeur.md).
 
 ### Panneau des fenêtres
-Le cadre au milieu de Gamer Room qui montre la fenêtre d'un autre programme (Steam, Epic, une question
-« Voulez-vous… ? ») sans quitter Gamer Room. *Code : [launcherEmbed.ts](../src/main/launcherEmbed.ts)*
+Le cadre au milieu de Gamer Room qui montre la fenêtre d'un autre programme (une connexion, une page web, un launcher), ou
+la carte de Gamer Room qui la remplace, sans quitter Gamer Room. *Code : [launcherEmbed.ts](../src/main/launcherEmbed.ts)*
+
+### Carte « Installer »
+La carte de Gamer Room qui remplace la boîte d'installation d'un magasin : où installer, les cases à cocher, « Installer ».
+C'est un **miroir** : la vraie boîte est cachée derrière, chaque clic y est fait tout de suite, et la carte montre ce
+qu'elle répond. Voir [Installer un jeu](./fonctionnalites/installations.md).
+*Code : [storeCard.ts](../src/main/installCard/storeCard.ts)*
+
+### Mise au point
+La façon dont la fenêtre d'un autre programme apparaît dans Gamer Room : le hub devient flou, et la fenêtre devient nette
+sur place, en une demi-seconde, comme un appareil photo qui fait la mise au point. Jamais pour les fenêtres de Gamer Room.
+Voir [la décision 0063](./decisions/0063-mise-au-point-des-fenetres.md).
 
 ### Masque du panneau
 Une fenêtre transparente de Gamer Room posée juste au-dessus de la fenêtre montrée dans le panneau : sa bande
@@ -329,9 +364,11 @@ Une image de la fenêtre d'un autre programme, prise par Windows même quand ell
 pendant qu'il s'ouvre et se ferme, pour que la vraie fenêtre arrive et parte sans trou.
 *Code : `captureWindow` dans [windowManager.ts](../src/main/windowManager.ts)*
 
-### Menu en jeu
-Le menu qui s'ouvre sur le côté, par-dessus le jeu, avec un appui long sur le bouton Xbox / PS.
-*Code : [gameOverlay.ts](../src/main/gameOverlay.ts)*
+### Menu en jeu (Le volet, Un seul trait)
+Le menu qui s'ouvre sur le côté, par-dessus le jeu, avec un appui long sur le bouton Xbox / PS. Dans la DA principale,
+il y en a deux au choix : **Le volet** (un panneau à gauche, de vrais boutons) et **Un seul trait** (des mots et un trait
+lumineux). « Personnaliser » y range ce qu'on veut. Voir [Le menu en jeu](./fonctionnalites/menu-en-jeu.md).
+*Code : [gameOverlay.ts](../src/main/gameOverlay.ts), [GameMenu.tsx](../src/renderer/src/gamemenu/GameMenu.tsx)*
 
 ### Plein écran sans bordure (borderless)
 La fonction clé de Gamer Room : la fenêtre du jeu est étirée sur tout l'écran, sans barre de titre ni bord.
@@ -344,7 +381,22 @@ l'écran. Celui d'Electron rétrécissait d'1 pixel quand un autre programme pre
 *Code : `setHubFullscreen` dans [hub.ts](../src/main/hub.ts)*
 
 ### Plein écran exclusif
-Le mode où le jeu prend le contrôle total de l'écran. Plus difficile à gérer pour Gamer Room.
+Le mode où le jeu prend le contrôle total de l'écran : aucune autre fenêtre ne se voit par-dessus lui. Certains jeux obtiennent
+le même résultat avec une fenêtre « toujours au-dessus ». Gamer Room attend alors qu'ils **rendent l'écran** avant de montrer son
+menu. *Code : [gameScreen.ts](../src/main/gameScreen.ts)*
+
+### Photo du jeu (jeu figé)
+L'image exacte de l'écran, prise à l'instant où le jeu est figé. Elle est posée devant lui pendant que le menu ou le hub
+arrive : on ne voit rien de ce que fait le vrai jeu derrière. *Code : [gamePhoto.ts](../src/main/gamePhoto.ts)*
+
+### G-Sync, FreeSync (écran qui suit le jeu)
+D'habitude, un écran montre toujours le même nombre d'images par seconde. Avec G-Sync (Nvidia) ou FreeSync (AMD), c'est lui qui
+s'adapte au jeu : pas d'image coupée en deux. Le piège : un jeu **figé** ne donne plus d'images, et tout l'écran ralentit avec lui.
+*Voir : [le cache noir](./fonctionnalites/rideau.md#devant-un-jeu-fige-le-cache-noir)*
+
+### SDL
+Une bibliothèque gratuite que beaucoup de jeux utilisent pour ouvrir leur fenêtre, lire la manette et le clavier. Ses réglages se
+donnent au jeu quand on le démarre. *Code : [gameEnvironment.ts](../src/main/gameEnvironment.ts)*
 
 ### Doublon
 Le même jeu présent deux fois (ex. Rocket League sur Steam **et** sur Epic). Gamer Room garde les deux, mais
@@ -366,8 +418,8 @@ compte, anti-triche, mises à jour). Gamer Room demande alors au launcher de lan
 quand une fenêtre apparaît dans son dossier.
 
 ### Jeu non installé
-Un jeu que tu possèdes mais qui n'est pas sur le disque. Il a une boîte avec un bouton « Installer », qui ouvre
-le launcher sur la page du jeu.
+Un jeu que tu possèdes mais qui n'est pas sur le disque. Sa boîte est grise, avec un bouton « Installer ». Voir
+[Installer un jeu](./fonctionnalites/installations.md).
 
 ### Anti-triche
 Petit programme qui démarre avant certains jeux en ligne (BattlEye, EasyAntiCheat, Vanguard…) pour empêcher la
@@ -586,6 +638,13 @@ Une « porte d'entrée » qu'un programme ou un site ouvre aux autres programmes
 ### API Win32
 Les fonctions que Windows met à disposition des programmes : trouver une fenêtre, la déplacer, enlever ses
 bordures… Tout notre code Win32 est dans [windowManager.ts](../src/main/windowManager.ts).
+
+### UI Automation
+L'outil de Windows qui dit ce qu'il y a dans une fenêtre : ses textes, ses cases, ses boutons, et qui sait appuyer dessus
+**sans la souris**. Il est fait pour les lecteurs d'écran des personnes aveugles. Gamer Room s'en sert pour montrer en gros
+les boutons d'une fenêtre (à la manette), et pour lire la petite boîte « Installer » d'un magasin, dans un petit programme à
+part. Voir [Lire une petite fenêtre](./fonctionnalites/panneau-des-fenetres.md#lire-une-petite-fenetre).
+*Code : [windowReader/](../src/main/windowReader/index.ts)*
 
 ### Rapport HID et mode complet
 **HID** est la famille de Windows des claviers, souris et manettes. Une manette PlayStation y envoie en continu des

@@ -1,7 +1,8 @@
 # 0016. La vitrine du panneau : un masque par-dessus la fenêtre, et sa photo pendant les animations
 
 - **Date :** 04/12/2026
-- **Statut :** Acceptée
+- **Statut :** Acceptée. Le masque et la photo restent ; l'animation (« naît du bouton », « s'y rétracte ») est remplacée par
+  la mise au point de la [0063](./0063-mise-au-point-des-fenetres.md).
 - **Qui :** Isaac
 
 ## Contexte

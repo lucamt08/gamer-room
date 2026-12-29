@@ -1,0 +1,318 @@
+/* ==========================================================================
+   « Personnaliser » (Customize.tsx) : la colonne qui sort du bord droit, faite du même verre que « Le volet ». Le menu
+   reste à côté et change en direct.
+   Ce qui bouge (la colonne, les lignes qui changent de place) est écrit par le code : pas ici.
+   Mesures : 1cqh = 1 % de la hauteur de l'écran. La largeur est la même que dans Customize.tsx (WIDTH).
+   ========================================================================== */
+.gm-custom-panel {
+  position: absolute;
+  z-index: 4;
+  inset: 0 0 0 auto;
+  width: 54cqh;
+  overflow: clip;
+  box-shadow: 0 0 7cqh rgba(0, 0, 0, 0.5);
+  will-change: transform;
+}
+/* (l'image floue du jeu est calée sur le bord DROIT de l'écran : Customize.tsx la retient pendant que la colonne glisse) */
+.gm-custom-panel > .gm-soft {
+  inset: 0 0 0 auto;
+}
+.gm-custom-panel > .gm-shade {
+  box-shadow: inset 0.1cqh 0 0 rgba(255, 255, 255, 0.1);
+}
+/* Pendant qu'on range, rien ne s'ouvre et rien ne se règle : on attrape la chose entière */
+.gm.is-custom :is([data-mod] *, .tr-right *, .tr-hit) {
+  pointer-events: none !important;
+}
+.gm.is-custom [data-mod]:not([data-mod='resume'], [data-mod='quit']) {
+  cursor: grab;
+}
+.gm.is-grabbing,
+.gm.is-grabbing * {
+  cursor: grabbing !important;
+}
+
+.cu {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 4.4cqh 4.4cqh 3cqh;
+}
+.cu > h2 {
+  font: 500 3.7cqh / 1.2 var(--font-title);
+  letter-spacing: -0.045em;
+}
+
+/* ---------- Les deux menus : un petit dessin et son nom ; celui qu'on a est cerclé ---------- */
+.cu-kinds {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.6cqh;
+  margin-top: 1.7cqh;
+}
+.cu-kind {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: baseline;
+  gap: 0.8cqh 0.9cqh;
+}
+.cu-kind > svg {
+  grid-column: 1 / 3;
+  width: 100%;
+  aspect-ratio: 96 / 46;
+  border-radius: 1.1cqh;
+  background: rgba(255, 255, 255, 0.075);
+  box-shadow: 0 0 0 0 var(--c-act);
+  transition:
+    box-shadow 0.18s,
+    background-color 0.18s;
+}
+.cu-kind > svg .is-lit {
+  fill: var(--c-act);
+}
+.cu-kind > b {
+  font-weight: 550;
+  white-space: nowrap;
+  opacity: 0.72;
+  transition: opacity 0.18s;
+}
+.cu-kind > small {
+  overflow: hidden;
+  font-size: 1.75cqh;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.58;
+}
+.cu-kind.is-lit > svg {
+  box-shadow: 0 0 0 0.3cqh var(--c-act);
+}
+.cu-kind:is(.is-lit, :focus) > b {
+  opacity: 1;
+}
+.cu-kind:focus > svg {
+  background: rgba(255, 255, 255, 0.17);
+}
+
+/* ---------- Les ensembles tout prêts : des mots, un trait sous celui qu'on a ---------- */
+.cu-sets {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 1.6cqh;
+  margin: 1.7cqh 0 0.9cqh;
+  font-size: 1.8cqh;
+}
+.cu-set {
+  position: relative;
+  padding: 0.5cqh 0 0.8cqh;
+  white-space: nowrap;
+  opacity: 0.66;
+  transition: opacity 0.16s;
+}
+.cu-set::after,
+.cu-extra::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0.2cqh;
+  height: 0.28cqh;
+  border-radius: 1cqh;
+  background: var(--c-act);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  transition: transform 0.14s ease-in;
+}
+.cu-set.is-lit {
+  color: var(--c-act);
+}
+.cu-set:is(.is-lit, :focus),
+.cu-extra:focus {
+  opacity: 1;
+}
+.cu-set:focus::after,
+.cu-extra:focus::after {
+  transform: none;
+  transition: transform 0.3s var(--glide);
+}
+
+/* ---------- Ce qu'il y a dedans, dans l'ordre ---------- */
+.cu-list {
+  position: relative;
+  flex: 0 1 auto;
+  min-height: 20cqh;
+  margin: 0 -1.2cqh;
+  overflow-y: auto;
+  scrollbar-width: none;
+  /* (la ligne choisie reste au-dessus du bord qui s'efface) */
+  scroll-padding-block: 5.6cqh;
+}
+.cu-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 1.3cqh;
+  height: 4.5cqh;
+  padding: 0 1.2cqh;
+  border-radius: 1.2cqh;
+  outline: none;
+  cursor: grab;
+}
+.cu-row.is-fixed {
+  cursor: default;
+}
+.cu-row::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--c) 32%, transparent), color-mix(in srgb, var(--c) 8%, transparent));
+  opacity: 0;
+  transition: opacity 0.16s;
+}
+.cu-row:focus::before {
+  opacity: 1;
+}
+.cu-row > * {
+  position: relative;
+}
+/* (prise : elle passe au-dessus des autres, sur un fond plein) */
+.cu-row.is-held {
+  z-index: 2;
+}
+.cu-row.is-held::before {
+  opacity: 1;
+  background: color-mix(in srgb, var(--c) 46%, rgb(var(--gm-dark)));
+  box-shadow: 0 0.8cqh 2.4cqh rgba(0, 0, 0, 0.5);
+}
+.cu-grip {
+  width: 2cqh;
+  height: 2cqh;
+  opacity: 0.4;
+}
+.cu-row.is-fixed .cu-grip {
+  visibility: hidden;
+}
+.cu-icon {
+  width: 2.7cqh;
+  height: 2.7cqh;
+  color: var(--c);
+}
+.cu-row > b {
+  flex: 1;
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cu-size,
+.cu-always {
+  font-size: 1.85cqh;
+  white-space: nowrap;
+}
+.cu-size {
+  padding: 0.8cqh 0;
+  opacity: 0.72;
+  cursor: pointer;
+  transition: opacity 0.16s;
+}
+.cu-always {
+  opacity: 0.45;
+}
+.cu-remove {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 3.4cqh;
+  height: 3.4cqh;
+  margin-right: -0.6cqh;
+  opacity: 0.5;
+  cursor: pointer;
+  transition: opacity 0.16s;
+}
+.cu-remove > .gm-svg {
+  width: 2.1cqh;
+  height: 2.1cqh;
+}
+:is(.cu-size, .cu-remove):hover {
+  opacity: 1;
+}
+.cu-remove:hover {
+  color: var(--danger);
+}
+
+/* ---------- Ce qu'on peut y ajouter ---------- */
+.cu > .cu-title {
+  margin-top: 1.4cqh;
+  font-size: 1.95cqh;
+  opacity: 0.6;
+}
+.cu-more {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.1cqh 2.2cqh;
+  padding-top: 0.4cqh;
+}
+.cu-extra {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6cqh;
+  padding: 0.5cqh 0 0.8cqh;
+  white-space: nowrap;
+  opacity: 0.84;
+  transition: opacity 0.16s;
+}
+.cu-extra > .gm-svg {
+  width: 1.8cqh;
+  height: 1.8cqh;
+  color: var(--c);
+}
+.cu-extra::after {
+  background: var(--c);
+}
+
+/* ---------- En bas : ce que fait la chose choisie, puis « Terminé » (ou les boutons de la manette) ---------- */
+.cu > .cu-about {
+  min-height: 4cqh;
+  margin-top: auto;
+  padding-top: 1.2cqh;
+  font-size: 1.95cqh;
+  line-height: 1.4;
+  text-wrap: pretty;
+  opacity: 0.74;
+}
+.cu-foot {
+  display: flex;
+  align-items: center;
+  min-height: 4.4cqh;
+}
+.cu-done {
+  position: relative;
+  padding: 0.4cqh 0 0.8cqh;
+  font-size: 2.3cqh;
+  opacity: 0.9;
+}
+.cu-done::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 0.32cqh;
+  border-radius: 1cqh;
+  background: var(--c-act);
+}
+.cu-done:is(:hover, :focus) {
+  opacity: 1;
+}
+.gm.gm .cu-foot .control-hints {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 0.6cqh 2.4cqh;
+  font-size: 1.8cqh;
+  letter-spacing: 0;
+  opacity: 0.86;
+  animation: none;
+}
+.gm.gm .cu-foot .pad-glyph {
+  height: 2.5cqh;
+}

@@ -63,8 +63,9 @@
     linear-gradient(118deg, rgba(var(--accent-rgb), 0.6) 0%, rgba(var(--accent-rgb), 0.15) 30%, transparent 55%),
     color-mix(in srgb, var(--bg) 55%, #000);
 }
-/* (le titre du jeu, en bas à gauche) */
-[class*='look-preview-cinema-'] > span {
+/* (le titre du jeu, en bas à gauche. Jamais `[class*='…'] > span` ici : une règle qui dépend de l'attribut « class » fait
+   recalculer TOUS les <span> de l'appli chaque fois que <html> change de classe, une image saute au lancement d'un jeu) */
+:is(.look-preview-cinema-poster, .look-preview-cinema-blurred, .look-preview-cinema-dark) > span {
   left: 9px;
   bottom: 8px;
   width: 34px;
@@ -91,7 +92,7 @@
     color-mix(in srgb, var(--accent-2) 72%, var(--bg))
   );
 }
-[class*='look-preview-pop-'] > span {
+:is(.look-preview-pop-dark, .look-preview-pop-light, .look-preview-pop-color, .look-preview-pop-gradient) > span {
   left: 50%;
   top: 50%;
   width: 20px;

@@ -138,11 +138,11 @@
 }
 
 /* ---------------------------------------------------------------------------------------------------------------
-   Étages du hub (floors/) : le carrousel remonte en petit en haut de l'écran, d'où qu'il parte (floors.css le fait
-   pour la place du début)
+   Menu sous le carrousel (floors/) : le carrousel se replie en une petite pile, en haut à gauche, d'où qu'il parte
+   (floors.css, shelf3d/pile.ts)
    --------------------------------------------------------------------------------------------------------------- */
-/* Le point autour duquel le carrousel rapetisse : là où IL est, et le même que les étages soient ouverts ou non.
-   (Avant, il n'était posé que pendant les étages : à la remontée, il revenait d'un coup en haut au milieu de l'écran,
+/* Le point autour duquel le carrousel rapetisse : là où IL est, et le même que le menu soit ouvert ou non.
+   (Avant, il n'était posé que pendant qu'on y était : à la remontée, il revenait d'un coup en haut au milieu de l'écran,
    et le carrousel, encore petit, sautait tout en haut avant de redescendre à sa place, 19/12/2026.) */
 .app.cp-bottom-left .shelf-scroll {
   transform-origin: 6% 90%;
@@ -156,17 +156,9 @@
 .app.cp-top-center .shelf-scroll {
   transform-origin: 50% 15%;
 }
-.app.cp-bottom-left.floors-open .shelf-scroll,
-.app.cp-bottom-center.floors-open .shelf-scroll {
-  transform: translateY(-50vh) scale(calc(0.6 - var(--depth) * 0.03));
-}
-.app.cp-top-left.floors-open .shelf-scroll,
-.app.cp-top-center.floors-open .shelf-scroll {
-  transform: translateY(-2vh) scale(calc(0.72 - var(--depth) * 0.03));
-}
-/* À la remontée des étages, les infos du jeu attendent que leur place soit libre pour revenir (floors-leaving : posé
-   un court instant par App.tsx). Carrousel en bas : il redescend en passant par elles, le logo s'affichait par-dessus
-   les cartes. Carrousel en haut : elles sont en bas, là où les tuiles de l'étage finissent de s'effacer. */
+/* Au retour du menu, les infos du jeu attendent que leur place soit libre pour revenir (floors-leaving : posé un court
+   instant par App.tsx). Carrousel en bas : il redescend en passant par elles, le logo s'affichait par-dessus les cartes.
+   Carrousel en haut : elles sont en bas, là où la ligne du menu finit de s'effacer. */
 .app.cp-free.floors-leaving .details {
   transition-delay: 0.32s;
 }

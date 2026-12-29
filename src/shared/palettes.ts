@@ -126,6 +126,9 @@ export const BACKGROUND_COLORS: BackgroundColor[] = [
   { id: 'nuit', get name() { return t('Nuit') }, get word() { return t('presque noir') }, background: '#010102', lava: ['#0b0d13', '#161a24', '#262c3a', '#454d60'], lampGlow: '#0c1018', glass: '#15171d' }
 ]
 
+/** « Nuit » : le fond animé la prend tout seul derrière le Carnet et le Magasin (renderer lava/LavaBackground.tsx). */
+export const NIGHT_BACKGROUND: BackgroundColor = BACKGROUND_COLORS.find((c) => c.id === 'nuit') ?? BACKGROUND_COLORS[0]
+
 /** Le verre de « Couleurs du jeu » : presque gris, il va avec toutes les jaquettes. */
 const GAME_GLASS = '#17191e'
 

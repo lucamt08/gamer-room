@@ -180,16 +180,31 @@ function mergeNeighbors(rects: SnapRect[]): SnapRect[] {
   return list
 }
 
+type Direction = 'up' | 'down' | 'left' | 'right'
+
+/**
+ * Rien dans l'axe (pickInDirection) : l'élément suivant plus loin dans cette direction, même complètement de côté. Le plus proche
+ * en avançant ; à la même hauteur, le plus proche sur le côté. `here` : l'élément où l'on est.
+ */
+export function pickBeyond<T extends SnapRect>(targets: T[], here: SnapRect, direction: Direction): T | null {
+  const gap = (a1: number, a2: number, b1: number, b2: number): number => Math.max(0, b1 - a2, a1 - b2)
+  const vertical = direction === 'up' || direction === 'down'
+  const ahead = (t: T): number =>
+    direction === 'down' ? t.top - here.bottom : direction === 'up' ? here.top - t.bottom : direction === 'right' ? t.left - here.right : here.left - t.right
+  const aside = (t: T): number => (vertical ? gap(here.left, here.right, t.left, t.right) : gap(here.top, here.bottom, t.top, t.bottom))
+  // (Sur les côtés, seulement ce qui est à peu près à la même hauteur : « droite » ne descend pas en bas de la fenêtre)
+  const next = targets.filter((t) => ahead(t) > -4 && (vertical || aside(t) < Math.max(24, here.bottom - here.top)))
+  // La rangée suivante (ses éléments sont alignés à quelques pixels près), puis le plus proche dans cette rangée
+  const row = Math.min(...next.map(ahead)) + 12
+  return next.filter((t) => ahead(t) <= row).sort((a, b) => aside(a) - aside(b))[0] ?? null
+}
+
 /**
  * L'élément le plus proche de `from` dans cette direction (null s'il n'y en a pas). Comme sur une console :
  * on préfère un élément bien dans l'axe (un écart sur le côté compte double), et jamais celui où l'on est déjà.
  */
-export function pickInDirection(
-  targets: SnapRect[],
-  from: { x: number; y: number },
-  direction: 'up' | 'down' | 'left' | 'right'
-): SnapRect | null {
-  let best: SnapRect | null = null
+export function pickInDirection<T extends SnapRect>(targets: T[], from: { x: number; y: number }, direction: Direction): T | null {
+  let best: T | null = null
   let bestScore = Infinity
   for (const t of targets) {
     if (from.x >= t.left && from.x < t.right && from.y >= t.top && from.y < t.bottom) continue // (on y est déjà)

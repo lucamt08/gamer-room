@@ -7,10 +7,12 @@
 // sons (HUB_SOUNDS). Dans « Pop », le menu du dessous est une barre d'icônes (pop/dockItems.ts) et la rangée a une
 // case de plus au bout : « Tous les jeux ».
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { Game, InstallProgress, MediaApp, NewsArticle, NewsGame, RunningState, SgdbGame, Settings, ShopGame } from '@shared/types'
+import type { Game, MediaApp, NewsArticle, NewsGame, RunningState, SgdbGame, Settings, ShopGame } from '@shared/types'
+import type { Download } from '@shared/downloads'
 import { t, tn } from '@shared/i18n'
 import { formatPlaytime, formatSize, totalPlaytimeSeconds } from '@shared/playtime'
 import { DEFAULT_SCROLL_SETTINGS, type ScrollSettings } from '@shared/scroll'
+import { storeName } from '@shared/launch'
 import { LAUNCH_TIMELINE, RESUME_TIMELINE } from '@shared/launchTimeline'
 import { groupDuplicates } from '@shared/duplicates'
 import { DEFAULT_LIBRARIES, visibleLibraries } from '@shared/libraries'
@@ -33,7 +35,9 @@ import GameCard from './home/GameCard'
 import LibraryManager from './components/LibraryManager'
 import FpsCounter from './components/FpsCounter'
 import LaunchIntro from './intro/LaunchIntro'
-import LauncherPanel, { useLauncherPanel } from './components/LauncherPanel'
+import LauncherPanel from './components/LauncherPanel'
+import { useLauncherPanel } from './components/useLauncherPanel'
+import { useInstall } from './components/useInstall'
 import ControlHints, { type ControlHint } from './components/ControlHints'
 import SearchPanel from './components/SearchPanel'
 import VirtualKeyboard, { virtualKeyboardAction } from './components/VirtualKeyboard'
@@ -47,6 +51,11 @@ import { cleanError, countColumns, COVER_SEARCHES_AT_ONCE, forEachFewAtATime } f
 import { playTick } from './sound'
 import ConsoleBackground from './home/ConsoleBackground'
 import LaunchBlack, { useLaunchSteps, type LaunchKind } from './components/LaunchBlack'
+import { downloadFacts, playButtonLabel, updateFact } from './downloads/downloadTexts'
+import { useDownloads } from './downloads/useDownloads'
+import { useUpdateCard } from './downloads/useUpdateCard'
+import UpdateCard from './downloads/UpdateCard'
+import HubNotices from './downloads/HubNotices'
 import { applyColors } from './theme/theme'
 import { applyLook, lookOf, useLook } from './theme/look'
 import Home from './home/Home'
@@ -93,31 +102,22 @@ function formatLastPlayed(lastPlayedAt: string | null): string {
 /**
  * Ligne de la fiche du jeu : temps de jeu total, dernière partie et taille.
  * Ex. "12 h 30 de jeu · Joué hier · 48,2 Go", "Jamais joué · ⬇ Non installé · ≈ 65 Go",
- * ou "98 h 32 de jeu · Installation… 42 %" pendant un téléchargement Steam.
+ * ou "33,6 Go sur 78,2 Go · Encore 12 min" pendant son installation.
  */
-function formatGameStats(game: Game, installPercent: number | undefined): string {
-  const parts: string[] = []
+function formatGameStats(game: Game, download: Download | undefined): string {
+  if (download && game.installed === false) return downloadFacts(game, download).join(' · ')
+  const parts: string[] = download ? [updateFact(download)] : []
   const playtime = formatPlaytime(totalPlaytimeSeconds(game))
   if (playtime) parts.push(t('{playtime} de jeu', { playtime }))
   // Temps de départ saisi à la main mais jamais lancé : pas de "Jamais joué" à côté
   if (game.lastPlayedAt || !playtime) parts.push(formatLastPlayed(game.lastPlayedAt))
   const size = formatSize(game.sizeBytes)
   if (game.installed === false) {
-    if (installPercent !== undefined) parts.push(t('Installation… {installPercent} %', { installPercent }))
-    else parts.push(size ? t('⬇ Non installé · ≈ {size}', { size }) : t('⬇ Non installé'))
+    parts.push(size ? t('⬇ Non installé · ≈ {size}', { size }) : t('⬇ Non installé'))
   } else if (size) {
     parts.push(size)
   }
   return parts.join(' · ')
-}
-
-/**
- * Texte du gros bouton : « Jouer », « Installer », ou « Installation… 42 % » pendant un téléchargement
- * Steam (un clic ouvre alors la page des téléchargements de Steam).
- */
-function playButtonLabel(game: Game, installPercent: number | undefined): string {
-  if (game.installed !== false) return t('Jouer')
-  return installPercent !== undefined ? t('Installation… {installPercent} %', { installPercent }) : t('Installer')
 }
 
 /** Temps laissé à l'accueil pour charger ses jaquettes, sous l'écran de lancement (ms après le chargement des jeux). */
@@ -158,8 +158,9 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
   const [running, setRunning] = useState<RunningState>({ running: false, gameId: null })
   const [toast, setToast] = useState<{ text: string; error?: boolean } | null>(null)
   const [dragging, setDragging] = useState(false)
-  // Téléchargements Steam en cours (id du jeu → pourcentage)
-  const [installProgress, setInstallProgress] = useState<InstallProgress>({})
+  // Téléchargements, tous magasins confondus (id du jeu → où il en est) : ceux qui sont en cours, et tous (mises à jour qui
+  // attendent comprises : elles ne sont écrites que sous leur jeu)
+  const { downloads, all: allDownloads } = useDownloads()
   // Réglages de défilement (molette, glisser, manette), mis à jour quand on enregistre les Paramètres
   const [scroll, setScroll] = useState<ScrollSettings>(DEFAULT_SCROLL_SETTINGS)
   // Réglages d'apparence utiles ici : le fond animé / ralenti / fixe, et l'ambiance sonore de la DA Cinéma
@@ -175,6 +176,9 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
   // (pendant son fondu de fermeture, il ne bloque déjà plus la navigation)
   const shownPanel = useLauncherPanel()
   const launcherPanel = shownPanel && !shownPanel.closing ? shownPanel.state : null
+  /** La carte « Installer » de Gamer Room, dans ce panneau (InstallCard.tsx) : elle reçoit les touches et la manette */
+  const panelActionRef = useRef<((action: NavAction) => void) | null>(null)
+  const { openingId, install } = useInstall(shownPanel)
 
   // --- Où on est : l'accueil (rangée de jeux, ou sections en dessous) ou la page « Tous les jeux » ---
   const [view, setView] = useState<'home' | 'library'>('home')
@@ -236,9 +240,6 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
     window.api.getSettings().then(applySettings)
     // Un jeu corrigé en arrière-plan au démarrage (ex. "Longshot" → son vrai nom et sa jaquette)
     const stopGameUpdates = window.api.onGameUpdated(replaceGame)
-    const stopInstallProgress = window.api.onInstallProgress(setInstallProgress)
-    // Téléchargements déjà en cours à l'ouverture (l'avancement n'est envoyé que quand il change)
-    window.api.getInstallProgress().then(setInstallProgress)
     const stopRunning = window.api.onRunningState((state) => {
       // (Fin d'une partie : plus d'écran « Retour à Gamer Room… » dans le hub. Le rideau attend que le hub soit
       // dessiné avant de se lever, voir paintAck.ts, et la lave du hub, qui descend, doit se voir.)
@@ -252,7 +253,6 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
     })
     return () => {
       stopGameUpdates()
-      stopInstallProgress()
       stopRunning()
     }
   }, [])
@@ -415,6 +415,9 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
     running.running &&
     running.phase === 'playing' &&
     (game.id === running.gameId || !!otherCopies.get(game.id)?.some((c) => c.id === running.gameId))
+  /** La mise à jour du jeu choisi, à faire ou en route (rien pendant qu'on y joue) */
+  const itsDownload = selectedGame && allDownloads[selectedGame.id]
+  const selectedUpdate = itsDownload?.update && !isPlaying(selectedGame) ? itsDownload : undefined
 
   /**
    * « Reprendre le jeu » : l'interface s'efface, la lave prend la couleur de la jaquette puis se disperse, et
@@ -427,8 +430,9 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
     window.api.resumeGame()
   }
 
+  /** Lance ce jeu pour de bon (« Jouer » passe d'abord par updateCard.play : une mise à jour l'attend peut-être). */
   const launch = useCallback(
-    async (game: Game | undefined) => {
+    async (game: Game | undefined, updateFirst = false) => {
       if (!game) return
       // Hub ouvert en pleine partie (bouton Xbox / PS) : « Reprendre le jeu »
       if (isPlaying(game)) {
@@ -440,19 +444,22 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
         // Jeu Steam, Epic ou Riot pas installé : « Jouer » devient « Installer » (le magasin ouvre sa fenêtre
         // d'installation, affichée dans un panneau de Gamer Room : voir LauncherPanel.tsx)
         if (game.installed === false) {
-          // Téléchargement déjà en cours (« Installation… 42 % ») : la page des téléchargements de Steam
-          if (installProgress[game.id] !== undefined) await window.api.openDownloads()
-          else await window.api.installGame(game.id)
+          // Déjà en cours (« Installation 42 % ») : sa carte, ou les téléchargements de son magasin
+          if (downloads[game.id]) updateCard.show(game)
+          else await install(game.id)
           return
         }
-        await window.api.launchGame(game.id)
+        await window.api.launchGame(game.id, updateFirst)
       } catch (e) {
         showToast(cleanError(e), true)
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [running, otherCopies, installProgress]
+    [running, otherCopies, downloads]
   )
+  // Une mise à jour attend le jeu : la carte « Mise à jour » la propose, avant de le lancer (downloads/UpdateCard.tsx)
+  const updateCard = useUpdateCard(allDownloads, running.running, (game, updateFirst) => void launch(game, updateFirst))
+  const updateCardGame = updateCard.card ? games.find((g) => g.id === updateCard.card!.gameId) : undefined
 
   /** Ajoute des jeux à partir de chemins de fichiers, puis cherche leurs jaquettes. */
   const addPaths = async (paths: string[]): Promise<void> => {
@@ -525,6 +532,11 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
     setModal(null)
     setDetailsOpen(false)
     if (!goToGame(game.id)) showToast(t("« {name} » n'est dans aucune des bibliothèques affichées.", { name: game.name }))
+  }
+  /** Notification « jeu installé » : va sur ce jeu. */
+  const showGame = (gameId: string): void => {
+    const game = games.find((g) => g.id === gameId)
+    if (game) pickFromSearch(game)
   }
 
   // --- Les sections de l'accueil (home/sections.ts) ---
@@ -747,7 +759,7 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
         openDetails()
         break
       case 'menu':
-        launch(selectedGame)
+        updateCard.play(selectedGame)
         break
       case 'edit':
         if (selectedGame) setModal({ kind: 'edit', gameId: selectedGame.id })
@@ -845,14 +857,14 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
           scrollHome(true)
           break
         case 'confirm':
-          if (actionIndex === 0) launch(selectedGame)
+          if (actionIndex === 0) updateCard.play(selectedGame)
           else openDetails()
           break
         case 'details':
           openDetails()
           break
         case 'menu':
-          launch(selectedGame)
+          updateCard.play(selectedGame)
           break
       }
       return
@@ -887,7 +899,7 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
         else openDetails()
         break
       case 'menu':
-        launch(selectedGame)
+        updateCard.play(selectedGame)
         break
       case 'edit':
         if (selectedGame) setModal({ kind: 'edit', gameId: selectedGame.id })
@@ -916,9 +928,18 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
       void window.api.openPartyMenu()
       return
     }
-    // 0 bis. Panneau du launcher ouvert : seul « retour » (Échap / B) compte, il referme le panneau
+    // 0 bis. Panneau du launcher ouvert : seul « retour » (Échap / B) compte, il referme le panneau. (Les cartes de Gamer Room,
+    // elles, ont leurs propres boutons : InstallCard.tsx, FolderCard.tsx, QuestionCard.tsx)
     if (launcherPanel) {
-      if (action === 'back') window.api.closeLauncherPanel()
+      const card = launcherPanel.card || launcherPanel.folder || launcherPanel.question ? panelActionRef.current : null
+      if (card) card(action)
+      // (Aussi avant qu'une carte soit à l'écran : le magasin met une seconde ou deux à répondre, le joueur peut déjà annuler)
+      else if (action === 'back') window.api.closeLauncherPanel()
+      return
+    }
+    // … et la carte « Mise à jour », pareil (downloads/UpdateCard.tsx)
+    if (updateCard.listens) {
+      updateCard.actionRef.current?.(action)
       return
     }
     // 0 ter. Clavier virtuel ouvert (champ de texte rempli à la manette) : c'est lui qui écoute
@@ -967,7 +988,7 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
           break
         case 'confirm':
         case 'menu':
-          launch(selectedGame)
+          updateCard.play(selectedGame)
           break
         case 'edit':
           if (selectedGame) setModal({ kind: 'edit', gameId: selectedGame.id })
@@ -1099,7 +1120,7 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
     const play: ControlHint | null = selectedGame
       ? {
           pad: 'menu',
-          label: isPlaying(selectedGame) ? t('Reprendre') : playButtonLabel(selectedGame, installProgress[selectedGame.id])
+          label: isPlaying(selectedGame) ? t('Reprendre') : playButtonLabel(selectedGame, downloads[selectedGame.id])
         }
       : null
     if (view === 'library') {
@@ -1297,7 +1318,10 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
           games={recentGames}
           rowIndex={rowIndex}
           zone={zone}
-          showcase={showcase}
+          showcase={
+            // (une mise à jour à faire, ou en route : elle ouvre la ligne d'infos du jeu)
+            selectedUpdate ? { ...showcase, meta: `${updateFact(selectedUpdate)} · ${showcase.meta}` } : showcase
+          }
           game={recentGames[rowIndex]}
           sections={sections}
           sectionIndex={Math.min(sectionIndex, sections.length - 1)}
@@ -1306,7 +1330,7 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
           actionIndex={actionIndex}
           padUi={padUi}
           playingId={playingGame?.id ?? null}
-          installProgress={installProgress}
+          downloads={downloads}
           onPickGame={(index) => {
             setZone('row')
             if (index === rowIndex) setDetailsOpen(true)
@@ -1329,10 +1353,10 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
             selectedGame
               ? isPlaying(selectedGame)
                 ? t('Reprendre')
-                : playButtonLabel(selectedGame, installProgress[selectedGame.id])
+                : playButtonLabel(selectedGame, downloads[selectedGame.id], openingId === selectedGame.id)
               : ''
           }
-          onPlay={() => launch(selectedGame)}
+          onPlay={() => updateCard.play(selectedGame)}
           onDetails={openDetails}
           onOpenLibrary={() => openLibraryPage(variant === 'pop' ? allGamesIndex : libraryIndex)}
           onSettings={() => setModal({ kind: 'settings' })}
@@ -1360,7 +1384,7 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
             else setPageIndex(index)
           }}
           playingId={playingGame?.id ?? null}
-          installProgress={installProgress}
+          downloads={downloads}
           padUi={padUi}
           gridRef={gridRef}
           searchRef={searchRef}
@@ -1368,18 +1392,21 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
       )}
 
       {/* Légende des contrôles, dans le coin en bas à droite (seulement ceux de la manette OU du clavier) */}
-      {!modal && !launcherPanel && <ControlHints hints={hubHints()} />}
+      {!modal && !launcherPanel && !updateCard.listens && <ControlHints hints={hubHints()} />}
 
       {/* Fiche du jeu : une carte au milieu (comme la vidéo d'exemple) */}
       {detailsOpen && !fullDetails && selectedGame && (
         <GameCard
           game={selectedGame}
           playLabel={
-            isPlaying(selectedGame) ? t('Reprendre') : playButtonLabel(selectedGame, installProgress[selectedGame.id])
+            isPlaying(selectedGame)
+              ? t('Reprendre')
+              : playButtonLabel(selectedGame, downloads[selectedGame.id], openingId === selectedGame.id)
           }
+          update={selectedUpdate ? updateFact(selectedUpdate) : null}
           navRef={detailsNavRef}
           onClose={() => setDetailsOpen(false)}
-          onPlay={() => launch(selectedGame)}
+          onPlay={() => updateCard.play(selectedGame)}
           onEdit={() => setModal({ kind: 'edit', gameId: selectedGame.id })}
           onCover={() => setModal({ kind: 'cover', gameId: selectedGame.id })}
           onFull={() => setFullDetails(true)}
@@ -1392,13 +1419,14 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
           ref={detailsRef}
           game={selectedGame}
           otherCopies={otherCopies.get(selectedGame.id) ?? []}
-          stats={[formatGameStats(selectedGame, installProgress[selectedGame.id])]}
-          playLabel={playButtonLabel(selectedGame, installProgress[selectedGame.id])}
+          stats={[formatGameStats(selectedGame, allDownloads[selectedGame.id])]}
+          playLabel={playButtonLabel(selectedGame, downloads[selectedGame.id], openingId === selectedGame.id)}
+          opening={openingId === selectedGame.id}
           running={running.running}
           active={hubVisible && !cardsOut}
           navRef={detailsNavRef}
           onClose={() => setFullDetails(false)}
-          onPlay={() => launch(selectedGame)}
+          onPlay={() => updateCard.play(selectedGame)}
           onEdit={() => setModal({ kind: 'edit', gameId: selectedGame.id })}
           onCover={() => setModal({ kind: 'cover', gameId: selectedGame.id })}
         />
@@ -1409,11 +1437,22 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
         <LaunchIntro ready={introReady} onLeave={() => setIntro('leaving')} onDone={() => setIntro('done')} />
       )}
 
-      {shownPanel && <LauncherPanel state={shownPanel.state} closing={shownPanel.closing} />}
+      {shownPanel && <LauncherPanel key={shownPanel.state.id} panel={shownPanel} games={games} actionRef={panelActionRef} />}
+      {updateCardGame && (
+        <UpdateCard
+          key={updateCardGame.id}
+          control={updateCard}
+          game={updateCardGame}
+          download={allDownloads[updateCardGame.id]}
+          onError={(e) => showToast(cleanError(e), true)}
+        />
+      )}
 
       {dragging && <div className="drop-overlay">{t('Dépose ton .exe ou raccourci ici')}</div>}
 
       {toast && <div className={`toast${toast.error ? ' toast-error' : ''}`}>{toast.text}</div>}
+
+      <HubNotices onGoTo={showGame} />
 
       {(social?.party || social?.invite) && (
         <VoiceBadge party={social.party} invite={social.invite} onOpen={() => void window.api.openPartyMenu()} />
@@ -1515,7 +1554,7 @@ export default function AppConsole({ variant = 'console' }: { variant?: HubVaria
           onPick={pickFromSearch}
           onPlay={(game) => {
             pickFromSearch(game)
-            launch(game)
+            updateCard.play(game)
           }}
         />
       )}

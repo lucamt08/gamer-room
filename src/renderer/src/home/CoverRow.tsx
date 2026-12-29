@@ -3,7 +3,8 @@
 // ensuite la rangée glisse pour qu'il reste à la 4e place (on voit toujours ce qui vient après).
 
 import { useLayoutEffect, useRef, useState } from 'react'
-import type { Game, InstallProgress } from '@shared/types'
+import type { Downloads } from '@shared/downloads'
+import type { Game } from '@shared/types'
 import CoverCard from './CoverCard'
 
 /** Place (en partant de 0) où reste le jeu choisi une fois que la rangée glisse. */
@@ -15,14 +16,14 @@ interface Props {
   focus: number
   /** Le jeu en cours de partie, ou null. */
   playingId: string | null
-  installProgress: InstallProgress
+  downloads: Downloads
   /** Clic sur une jaquette. */
   onPick: (index: number) => void
   /** Dernier jeu choisi (la rangée reste à sa place quand on descend dans les sections). */
   anchor: number
 }
 
-export default function CoverRow({ games, focus, playingId, installProgress, onPick, anchor }: Props) {
+export default function CoverRow({ games, focus, playingId, downloads, onPick, anchor }: Props) {
   const track = useRef<HTMLDivElement>(null)
   // Largeur d'une jaquette + l'espace entre deux (px), mesurée : elle dépend de la taille de l'écran
   const [step, setStep] = useState(0)
@@ -51,7 +52,7 @@ export default function CoverRow({ games, focus, playingId, installProgress, onP
             game={game}
             focused={index === focus}
             playing={game.id === playingId}
-            installPercent={installProgress[game.id]}
+            download={downloads[game.id]}
             onClick={() => onPick(index)}
           />
         ))}

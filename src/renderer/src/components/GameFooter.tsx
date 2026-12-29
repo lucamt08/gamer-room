@@ -4,6 +4,7 @@
 // dans la grande fiche, et gardent leur touche et leur bouton de manette ; « Forcer la fermeture » est à l'étage « Jeu en
 // cours » du menu.
 
+import type { Download } from '@shared/downloads'
 import ActionRow from './ActionRow'
 import PlayButton from './PlayButton'
 
@@ -26,16 +27,22 @@ interface Props {
   playLabel: string
   /** Pas installé : la flèche au lieu du triangle. */
   install: boolean
-  /** Téléchargement en cours (0 à 100). */
-  progress?: number
+  /** Son téléchargement, s'il est en cours. */
+  download?: Download
+  /** « Installer » vient d'être cliqué : la fenêtre du magasin arrive. */
+  opening: boolean
   /** Un autre jeu tourne : on ne peut pas en lancer un 2e. */
   disabled: boolean
   /** Ce jeu est en train de se lancer. */
   launching: boolean
   onPlay: () => void
+  /** Avant-lancement (film/) : « Jouer » est le mot choisi. */
+  chosen?: boolean
+  /** La souris passe sur « Jouer ». */
+  onPlayHover?: () => void
 }
 
-export default function GameFooter({ name, logo, swapping, facts, playLabel, install, progress, disabled, launching, onPlay }: Props) {
+export default function GameFooter({ name, logo, swapping, facts, playLabel, install, download, opening, disabled, launching, onPlay, chosen, onPlayHover }: Props) {
   return (
     <footer className={`details${swapping ? ' details-swapping' : ''}${logo ? ' has-logo' : ''}`}>
       {/* (le nom reste pour les lecteurs d'écran quand le logo le remplace) */}
@@ -45,10 +52,14 @@ export default function GameFooter({ name, logo, swapping, facts, playLabel, ins
         <PlayButton
           label={playLabel}
           install={install}
-          progress={progress}
+          download={download}
+          opening={opening}
           disabled={disabled}
-          className={launching ? 'is-launching' : undefined}
+          className={launching ? 'is-launching' : chosen ? 'is-focus' : undefined}
           onClick={onPlay}
+          onMouseMove={(event) => {
+            if (event.movementX !== 0 || event.movementY !== 0) onPlayHover?.()
+          }}
         />
       </ActionRow>
       <div className="game-facts">

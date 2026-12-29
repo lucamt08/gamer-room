@@ -26,6 +26,11 @@ interface Props {
   waiting: RunningState['waiting']
   /** Steam met le jeu à jour avant de le lancer : avancement en % (undefined = pas de mise à jour). */
   downloadPercent: number | undefined
+  /** Une fenêtre du launcher est peut-être à montrer (CurtainApp.tsx) */
+  canShowLauncher: boolean
+  /** « Annuler », ou « Retour au hub » pendant une mise à jour ; et si le bouton « Retour » de la manette le fait */
+  cancelLabel: string
+  backCancels: boolean
   storeUpdating?: boolean
   /** Rideau figé derrière le jeu pendant la partie : rien ne bouge, texte et boutons invisibles mais à leur place. */
   still?: boolean
@@ -44,6 +49,9 @@ export default function DaLoadingScreen({
   phase,
   waiting,
   downloadPercent,
+  canShowLauncher,
+  cancelLabel,
+  backCancels,
   storeUpdating = false,
   still,
   text,
@@ -95,17 +103,18 @@ export default function DaLoadingScreen({
           {/* En quittant le jeu, pas de boutons : le jeu est en train de se fermer */}
           {phase !== 'closing' && !text && (
             <div className="da-loading-actions">
-              {phase !== 'flawless' && (
+              {canShowLauncher && (
                 <button
-                  className={`btn ${waiting === 'launcher' ? 'btn-primary loading-attention' : 'btn-ghost'}`}
+                  className={`btn ${waiting === 'launcher' || waiting === 'login' ? 'btn-primary loading-attention' : 'btn-ghost'}`}
                   onClick={() => window.api.showLauncher()}
                 >
-                  {waiting === 'launcher' && <ControlKey pad="face-down" keyName={t('Entrée')} />}
+                  {(waiting === 'launcher' || waiting === 'login') && <ControlKey pad="face-down" keyName={t('Entrée')} />}
                   {t('Afficher le launcher')}
                 </button>
               )}
               <button className="btn btn-ghost" onClick={onCancel}>
-                {t('Annuler')}
+                {backCancels && <ControlKey pad="face-right" keyName={t('Échap')} />}
+                {cancelLabel}
               </button>
             </div>
           )}

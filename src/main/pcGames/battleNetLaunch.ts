@@ -8,11 +8,15 @@
 //  2. Battle.net fermé → on l'ouvre d'abord, on attend sa fenêtre, puis quelques secondes de connexion,
 //     et seulement ensuite gameLauncher.ts envoie la commande de lancement ;
 //  3. si le jeu n'a toujours pas démarré 20 s après la commande (connexion lente…), gameLauncher.ts la
-//     renvoie une fois (voir BATTLE_NET_RETRY_DELAY).
+//     renvoie une fois (voir BATTLE_NET_RETRY_DELAY) ;
+//  4. Battle.net demande le mot de passe → inutile d'attendre plus : gameLauncher.ts montre sa fenêtre au joueur
+//     (launchQuestions.ts), et refait la demande une fois qu'il est connecté.
 
 import { spawn } from 'node:child_process'
 import { basename, dirname } from 'node:path'
 import type { Game } from '@shared/types'
+import { clearFrozenStore } from '../frozenStore'
+import { loginTitleAge, loginWait } from '../loginWindow'
 import * as wm from '../windowManager'
 
 const BATTLE_NET_EXE = 'battle.net.exe'
@@ -31,6 +35,12 @@ function battleNetPids(): number[] {
   return [...wm.snapshotProcesses().values()].filter((p) => p.exeName.toLowerCase() === BATTLE_NET_EXE).map((p) => p.pid)
 }
 
+/** Battle.net attend-il vraiment que le joueur se connecte ? (Quand il se connecte tout seul, la même fenêtre ne fait que passer.) */
+function asksToLogIn(): boolean {
+  const pids = battleNetPids()
+  return wm.listAppWindows(true).some((w) => pids.includes(w.pid) && loginTitleAge(BigInt(w.hwnd), w.title) >= loginWait('title', true))
+}
+
 /** Petite pause (en tenant compte du bouton « Annuler »). */
 async function wait(ms: number, cancelled: () => boolean): Promise<void> {
   const end = Date.now() + ms
@@ -38,12 +48,14 @@ async function wait(ms: number, cancelled: () => boolean): Promise<void> {
 }
 
 /**
- * Si Battle.net est fermé : l'ouvre et attend qu'il soit prêt. Ne fait rien s'il est déjà ouvert.
+ * Si Battle.net est fermé (ou figé : il est d'abord arrêté, voir frozenStore.ts) : l'ouvre et attend qu'il soit prêt. Ne fait rien
+ * s'il est déjà ouvert.
  * `onStart` est appelé quand on commence à l'ouvrir (pour afficher l'étape à l'écran).
  * Ne lance jamais d'erreur : au pire, la commande de lancement ouvrira Battle.net sur la page du jeu.
  */
 export async function ensureBattleNetReady(game: Game, onStart: () => void, cancelled: () => boolean): Promise<void> {
-  if (!isBattleNetLaunch(game) || battleNetPids().length > 0) return
+  if (!isBattleNetLaunch(game)) return
+  if (battleNetPids().length > 0 && !(await clearFrozenStore('Battle.net', cancelled))) return
   try {
     onStart()
     console.log('[battle.net] Battle.net est fermé : ouverture avant le lancement du jeu')
@@ -58,7 +70,11 @@ export async function ensureBattleNetReady(game: Game, onStart: () => void, canc
       if (wm.listAppWindows().some((w) => pids.includes(w.pid))) break
       await wait(500, cancelled)
     }
-    await wait(SETTLE_DELAY, cancelled)
+    const settledAt = Date.now() + SETTLE_DELAY
+    while (Date.now() < settledAt && !cancelled()) {
+      if (asksToLogIn()) return console.log('[battle.net] Il demande de se connecter')
+      await wait(250, cancelled)
+    }
     console.log(`[battle.net] Prêt après ${Math.round((Date.now() - started) / 1000)} s`)
   } catch (error) {
     console.warn('[battle.net] Erreur pendant l\'ouverture de Battle.net', error)
